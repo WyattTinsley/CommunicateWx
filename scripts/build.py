@@ -1,4 +1,4 @@
-import sys
+import sys, os
 """Builds the whole site: CPC images, index charts, GFS maps -> site/data/manifest.json.
 Every step is isolated: if one source fails, the rest still publish."""
 import json, datetime as dt, pathlib, traceback, io
@@ -158,12 +158,12 @@ def tele_forecasts():
 MODELS = []
 def models_step():
     sys.path.insert(0, str(ROOT / "scripts")); import models
+    run = dt.datetime.fromisoformat(os.environ["RUN"]) if os.environ.get("RUN") else models.SOURCES["gfs"].latest_run(now)
     test = (ROOT / "scripts" / "model_test").exists()
-    kw = dict(hours=[0, 24, 48], only={"t2m", "t2m_anom", "mslp", "z500_anom", "precip6", "wind10"}) if test else {}
-    entry, notes = models.render_model("gfs", OUT / "models", now, cache=ROOT / ".cache", **kw)
+    hrs = [0, 24, 48] if test else models.SOURCES["gfs"].hours
+    entry, notes = models.assemble("gfs", OUT / "models", run, ROOT / "mcache", hrs)   # frames were rendered by the shard jobs
     MODELS.append(entry)
     for n in notes[:12]: errors.append("gfs map: " + n)
-    if len(notes) > 12: errors.append(f"gfs map: {len(notes) - 12} more notes")
 
 for name, fn in [("cpc images", cpc_images), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("gfs strat", gfs_maps), ("model maps", models_step)]:
     safe(name, fn)

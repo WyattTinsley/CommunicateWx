@@ -418,46 +418,47 @@ def warm_cartopy():
 
 RENDER_VERSION = 2   # bump when map styling changes so cached frames are redrawn
 
-def render_model(mid, outroot, now, hours=None, only=None, procs=None, cache=None):
-    """Incremental: hours already rendered for the current run (marked in `cache`) are skipped, so repeated builds only draw what NOAA has newly published."""
+def _sig(run, ids): return f"{run.isoformat()}|v{RENDER_VERSION}|{','.join(ids)}"
+
+def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
+    """Render the given forecast hours for one run (skipping hours already finished in `cache`). Returns notes."""
     from pathlib import Path
     import shutil
-    outroot = Path(outroot); S = SOURCES[mid]
-    cache = Path(cache) if cache else None
-    run = S.latest_run(now)
-    hrs = hours or S.hours
+    outroot = Path(outroot); cache = Path(cache); S = SOURCES[mid]
     ids = [p["id"] for p in PARAMS if (only is None or p["id"] in only)]
-    pdir = None
-    if cache:
-        pdir = cache / mid / "pts"; rf = cache / mid / "run.txt"
-        sig = f"{run.isoformat()}|v{RENDER_VERSION}|{','.join(ids)}"
-        if not rf.exists() or rf.read_text().strip() != sig:      # new model run: start clean
-            shutil.rmtree(outroot / mid, ignore_errors=True); shutil.rmtree(cache / mid, ignore_errors=True)
-            pdir.mkdir(parents=True, exist_ok=True); rf.write_text(sig)
-        pdir.mkdir(parents=True, exist_ok=True)
-    have = {f for f in hrs if pdir and (pdir / f"{f:03d}.npz").exists()}
-    todo = [f for f in hrs if f not in have]
-    print(f"{mid} run {run:%Y-%m-%d %HZ}: {len(have)} hours cached, {len(todo)} to render", flush=True)
+    pdir = cache / mid / "pts"; rf = cache / mid / "run.txt"; sig = _sig(run, ids)
+    if not rf.exists() or rf.read_text().strip() != sig:          # new model run or new styling: start clean
+        shutil.rmtree(outroot / mid, ignore_errors=True); shutil.rmtree(cache / mid, ignore_errors=True)
+        pdir.mkdir(parents=True, exist_ok=True); rf.write_text(sig)
+    pdir.mkdir(parents=True, exist_ok=True)
+    todo = [f for f in hrs if not (pdir / f"{f:03d}.npz").exists()]
+    print(f"{mid} run {run:%Y-%m-%d %HZ}: {len(hrs) - len(todo)} hours cached, {len(todo)} to render: {todo}", flush=True)
     warm_cartopy(); build_regions()
+    notes = []
     try: load_airports()
-    except Exception as e: notes0 = [f"airports: {type(e).__name__}: {str(e)[:100]}"]
-    else: notes0 = []
+    except Exception as e: notes.append(f"airports: {type(e).__name__}: {str(e)[:100]}")
     jobs = [(mid, run.isoformat(), f, outroot, ids) for f in todo]
-    notes = list(notes0)
     if jobs:
         with Pool(procs or os.cpu_count() or 2, maxtasksperchild=4) as pool:
             for (done, nt, pts), job in zip(pool.imap(work, jobs), jobs):
                 notes += [n for n in nt if "not published yet" not in n]
-                f = job[2]
-                if pts is not None and pdir is not None and not nt:            # only mark an hour finished if nothing went wrong
-                    np.savez(pdir / f"{f:03d}.npz", **pts)
-                elif pts is not None and pdir is None: pass
-    pbh = {}
-    if pdir:
-        for f in hrs:
-            fn = pdir / f"{f:03d}.npz"
-            if fn.exists():
-                z = np.load(fn); pbh[f] = {k: z[k] for k in z.files}
+                if pts is not None and not nt:                            # only mark an hour finished if nothing went wrong
+                    np.savez(pdir / f"{job[2]:03d}.npz", **pts)
+    return notes
+
+def assemble(mid, outroot, run, cache, hrs):
+    """Build the manifest entry + airport JSON from whatever frames and point files exist on disk."""
+    from pathlib import Path
+    outroot = Path(outroot); cache = Path(cache); S = SOURCES[mid]
+    notes = []
+    build_regions()
+    try: load_airports()
+    except Exception as e: notes.append(f"airports: {type(e).__name__}: {str(e)[:100]}")
+    pbh, pdir = {}, cache / mid / "pts"
+    for f in hrs:
+        fn = pdir / f"{f:03d}.npz"
+        if fn.exists():
+            z = np.load(fn); pbh[f] = {k: z[k] for k in z.files}
     params = []
     for p in PARAMS:
         rr = {}
@@ -473,3 +474,10 @@ def render_model(mid, outroot, now, hours=None, only=None, procs=None, cache=Non
     try: entry["meteo"] = write_meteo(mid, run, outroot, pbh)
     except Exception as e: notes.append(f"meteo json: {type(e).__name__}: {str(e)[:100]}")
     return entry, notes
+
+def render_model(mid, outroot, now, hours=None, only=None, procs=None, cache=None, run=None):
+    """Single-machine path: render everything, then assemble."""
+    S = SOURCES[mid]; run = run or S.latest_run(now); hrs = hours or S.hours
+    notes = render_hours(mid, outroot, run, hrs, cache, only=only, procs=procs)
+    entry, n2 = assemble(mid, outroot, run, cache, hrs)
+    return entry, notes + n2
