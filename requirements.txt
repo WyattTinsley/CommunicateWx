@@ -10,3 +10,4 @@ requests
 gcsfs
 zarr
 fsspec
+scipy
