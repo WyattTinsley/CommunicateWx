@@ -276,7 +276,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     proj = ccrs.LambertConformal(central_longitude=-100, central_latitude=45, standard_parallels=(33, 60)) if R["proj"] == "lcc" else ccrs.NorthPolarStereo(central_longitude=-100)
     fig = plt.figure(figsize=R["size"], dpi=100)
     fig.patch.set_facecolor("#ffffff")
-    ax = fig.add_axes([0.012, 0.085, 0.976, 0.845], projection=proj)
+    ax = fig.add_axes([0.012, 0.115, 0.976, 0.815], projection=proj)
     if R["ext"]: ax.set_extent(R["ext"], pc)
     else:
         ax.set_extent([-180, 180, 18, 90], pc)
@@ -318,18 +318,20 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     try:
         gl = ax.gridlines(draw_labels=(region != "nh"), linewidth=.3, color="#00000030", linestyle=":", x_inline=False, y_inline=False)
         if region != "nh":
-            gl.top_labels = False; gl.right_labels = False; gl.xlabel_style = gl.ylabel_style = {"size": 7.5, "color": "#111"}
+            gl.top_labels = False; gl.right_labels = False; gl.rotate_labels = False; gl.xlabel_style = gl.ylabel_style = {"size": 7.5, "color": "#111"}
     except Exception:
         ax.gridlines(draw_labels=False, linewidth=.3, color="#00000030", linestyle=":")
     try:
         vv = np.asarray(arr, dtype="float64"); vv = vv[np.isfinite(vv)]
-        if vv.size: fig.text(.985, .012, f"Max: {vv.max():.1f} \u2022 Min: {vv.min():.1f}", fontsize=8.5, fontweight="bold", ha="right", va="bottom", color="#111")
+        if vv.size: fig.text(.988, .052, f"Max: {vv.max():.1f} \u2022 Min: {vv.min():.1f}", fontsize=8.5, fontweight="bold", ha="right", va="bottom", color="#111")
     except Exception: pass
     # header strip + colour bar
     fig.patches.append(Rectangle((0, .935), 1, .065, transform=fig.transFigure, facecolor="#0a1b30", edgecolor="none", zorder=0))
-    fig.text(.015, .967, title_l + (f"  ·  {region_label}" if R["group"] != "Global & Continental" else ""), color="#ffffff", fontsize=12.5, fontweight="bold", va="center")
-    fig.text(.985, .967, title_r, color="#f2a900", fontsize=11, fontweight="bold", va="center", ha="right")
-    cax = fig.add_axes([0.14, 0.032, 0.72, 0.02])
+    tl_full = title_l + (f"  \u2022  {region_label}" if R["group"] != "Global & Continental" else "")
+    fs = min(12.5, R["size"][0] * 72 * .97 / (0.56 * (len(tl_full) + len(title_r) + 3)))        # shrink so left and right text never collide
+    fig.text(.012, .967, tl_full, color="#ffffff", fontsize=fs, fontweight="bold", va="center")
+    fig.text(.988, .967, title_r, color="#f2a900", fontsize=fs, fontweight="bold", va="center", ha="right")
+    cax = fig.add_axes([0.08, 0.05, 0.62, 0.02])
     cb = fig.colorbar(cs, cax=cax, orientation="horizontal"); cb.ax.tick_params(labelsize=8, length=2)
     lv_ = P_["levels"]; nl = len(lv_)
     if nl > 40: cb.set_ticks(lv_[::5])
@@ -416,7 +418,7 @@ def warm_cartopy():
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces_lines")
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces")
 
-RENDER_VERSION = 2   # bump when map styling changes so cached frames are redrawn
+RENDER_VERSION = 3   # bump when map styling changes so cached frames are redrawn
 
 def _sig(run, ids): return f"{run.isoformat()}|v{RENDER_VERSION}|{','.join(ids)}"
 
