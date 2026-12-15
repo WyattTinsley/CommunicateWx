@@ -262,7 +262,7 @@ class GEFS:
 class _ECMWFOpen:
     """ECMWF open data on Google storage: read the .index, then pull only the messages we need with HTTP range requests."""
     meteo = False
-    path = ""; res = "0.25°"; run_step = 12
+    path = ""; res = "0.25°"; run_step = 12; tp_scale = 1000.0   # IFS gives precipitation in metres, AIFS in millimetres
     fields = {}
     hours = list(range(0, 241, 6)) + list(range(252, 361, 12))
     @classmethod
@@ -315,7 +315,7 @@ class _ECMWFOpen:
                 da = cls.grab(run, f, rows, *spec)
                 if da is not None: out[k] = da
             except Exception as e: print(f"  [{cls.path} f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
-        if "tcc" in out: out["tcc"] = out["tcc"] * 100
+        if "tcc" in out and float(out["tcc"].max()) <= 1.01: out["tcc"] = out["tcc"] * 100
         if "apcp" in out: cls.precip(run, f, rows, out, need)
         return out
     @classmethod
@@ -330,7 +330,7 @@ class _ECMWFOpen:
         if tp0 is None:
             if f - 6 > 0: return
             tp0 = tp1 * 0                                           # nothing has fallen at step 0
-        out["apcp"] = (tp1 - tp0).clip(min=0) * 1000.0
+        out["apcp"] = (tp1 - tp0).clip(min=0) * cls.tp_scale
         out["_tp6"] = out["apcp"]
         cls.ptype(run, f, rows, prev, out)
     @classmethod
@@ -353,6 +353,7 @@ class IFS(_ECMWFOpen):
 
 class AIFS(_ECMWFOpen):
     id, name, run_step, path = "aifs", "ECMWF AIFS", 6, "aifs-single"
+    tp_scale = 1.0
     derived = ("crain", "csnow", "cicep", "cfrzr")
     hours = list(range(0, 241, 6)) + list(range(252, 361, 12))
     fields = {"t2m": ("2t", "sfc"), "d2m": ("2d", "sfc"), "msl": ("msl", "sfc"), "u10": ("10u", "sfc"), "v10": ("10v", "sfc"),
@@ -364,7 +365,7 @@ class AIFS(_ECMWFOpen):
         sf1 = cls.grab(run, f, rows, "sf", "sfc"); sf0 = cls.grab(run, f - 6, prev, "sf", "sfc")
         if sf0 is None and f - 6 == 0 and sf1 is not None: sf0 = sf1 * 0
         if sf1 is None or sf0 is None or "t2m" not in out: return
-        tp = out["apcp"].values; snow = np.clip((sf1 - sf0).values * 1000.0, 0, None)
+        tp = out["apcp"].values; snow = np.clip((sf1 - sf0).values * cls.tp_scale, 0, None)
         frac = np.where(tp > 0.05, snow / np.maximum(tp, 1e-6), 0.0); t = out["t2m"].values
         wet = tp > 0.05
         fl = {"csnow": wet & (frac >= .7), "cicep": wet & (frac >= .3) & (frac < .7), "cfrzr": wet & (frac < .3) & (t <= 273.15)}
@@ -423,7 +424,8 @@ class GDPS:
             if k in out and test(float(np.nanmean(out[k].values))): out[k] = out[k].copy(data=fn(out[k].values))
         for k in ("t2m", "d2m", "t850"): fix(k, lambda m: m < 100, lambda v: v + 273.15)
         fix("msl", lambda m: m < 2000, lambda v: v * 100)
-        for k in ("z500", "z1000"): fix(k, lambda m: abs(m) < 700, lambda v: v * 10)
+        fix("z500", lambda m: abs(m) < 700, lambda v: v * 10)        # decametres -> metres
+        fix("z1000", lambda m: abs(m) < 20, lambda v: v * 10)
         fix("tcc", lambda m: m <= 1.01, lambda v: v * 100)
         if "d2m" not in out and "t2m" in out:
             try:
