@@ -52,12 +52,16 @@ jobs:
           restore-keys: mc-${{ matrix.model }}-s${{ matrix.shard }}-
       - run: pip install -r requirements.txt
       - run: python scripts/shard.py ${{ matrix.model }} ${{ matrix.shard }} ${{ matrix.n }}
+        timeout-minutes: 80
+        continue-on-error: true
       - name: Upload new frames to R2
+        if: always()
         run: |
           if [ -d site/data/models/${{ matrix.model }} ]; then
             aws s3 sync site/data/models/${{ matrix.model }} s3://$R2_BUCKET/${{ matrix.model }} --endpoint-url "$R2_ENDPOINT" --size-only --only-show-errors --content-type image/webp --cache-control "public, max-age=600"
           fi
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: shard-${{ matrix.model }}-${{ matrix.shard }}
           path: mcache

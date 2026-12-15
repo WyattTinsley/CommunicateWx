@@ -671,25 +671,31 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         import matplotlib.path as mpath
         th = np.linspace(0, 2 * np.pi, 100); circ = mpath.Path(np.vstack([np.sin(th), np.cos(th)]).T * 0.5 + 0.5)
         ax.set_boundary(circ, transform=ax.transAxes)
+    # Convert the grid to map coordinates once and draw contours there. Letting cartopy reproject every
+    # filled-contour polygon (transform=pc) can take forever on detailed high-resolution fields.
+    _LO, _LA = np.meshgrid(np.asarray(lon, dtype="float64"), np.asarray(lat, dtype="float64"))
+    _xyz = proj.transform_points(pc, _LO, _LA); X, Y = _xyz[..., 0], _xyz[..., 1]
+    _ok = np.isfinite(X) & np.isfinite(Y)
+    if not _ok.all(): X = np.where(_ok, X, np.nan); Y = np.where(_ok, Y, np.nan)
     pcs = {}
     if P_.get("ptype"):
         pr, masks = arr; fz, ic, sn, rn = masks[3], masks[2], masks[1], masks[0]
         sel = {"frzr": fz, "sleet": ic & ~fz, "snow": sn & ~fz & ~ic, "rain": rn & ~fz & ~ic & ~sn}
         for nm in ("rain", "snow", "sleet", "frzr"):
             z = np.where(sel[nm], pr, np.nan)
-            pcs[nm] = ax.contourf(lon, lat, np.ma.masked_invalid(z), levels=P_["levels"], cmap=ramp(PT_RAMPS[nm], P_["levels"]), extend="max", transform=pc, antialiased=True)
+            pcs[nm] = ax.contourf(X, Y, np.ma.masked_invalid(z), levels=P_["levels"], cmap=ramp(PT_RAMPS[nm], P_["levels"]), extend="max", antialiased=True)
         cs = pcs["rain"]
         msl, thick = cont
-        c3 = ax.contour(lon, lat, msl, levels=lv(940, 1080, 4), colors="#1a1a1a", linewidths=.7, transform=pc)
+        c3 = ax.contour(X, Y, msl, levels=lv(940, 1080, 4), colors="#1a1a1a", linewidths=.7)
         try: ax.clabel(c3, fmt="%d", fontsize=7, inline=True)
         except Exception: pass
         for lo_, hi_, col in ((400, 540, "#2f6fe0"), (540.001, 700, "#e0402a")):
             lvs = sorted({float(x) for x in lv(450, 640, 6) + [540] if lo_ <= x <= hi_})
-            if lvs: ax.contour(lon, lat, thick, levels=lvs, colors=col, linewidths=[1.6 if x == 540 else .8 for x in lvs], transform=pc)
+            if lvs: ax.contour(X, Y, thick, levels=lvs, colors=col, linewidths=[1.6 if x == 540 else .8 for x in lvs])
     else:
-        cs = ax.contourf(lon, lat, arr, levels=P_["levels"], cmap=P_["cmap"], extend=P_["extend"], transform=pc, antialiased=True)
+        cs = ax.contourf(X, Y, arr, levels=P_["levels"], cmap=P_["cmap"], extend=P_["extend"], antialiased=True)
     if cont is not None and P_["cont_levels"] and not P_.get("ptype"):
-        c2 = ax.contour(lon, lat, cont, levels=P_["cont_levels"], colors="#1a1a1a", linewidths=.7, transform=pc)
+        c2 = ax.contour(X, Y, cont, levels=P_["cont_levels"], colors="#1a1a1a", linewidths=.7)
         try: ax.clabel(c2, fmt="%d", fontsize=7, inline=True)
         except Exception: pass
     if wind is not None:
@@ -840,6 +846,8 @@ def work(args):
         notes.append(f"f{f:03d}: {type(e).__name__}: {str(e)[:120]}")
     return done, notes, pts
 
+def _work_tagged(args): return args[2], work(args)
+
 def warm_cartopy():
     """Download Natural Earth files once, before the workers fork."""
     import cartopy.io.shapereader as shp
@@ -878,13 +886,22 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
         except Exception as e: notes.append(f"airports: {type(e).__name__}: {str(e)[:100]}")
     jobs = [(mid, run.isoformat(), f, outroot, ids) for f in todo]
     if jobs:
-        with Pool(procs or os.cpu_count() or 2, maxtasksperchild=4) as pool:
-            for (done, nt, pts), job in zip(pool.imap(work, jobs), jobs):
+        import multiprocessing as mp
+        limit = int(os.environ.get("HOUR_TIMEOUT", "900"))
+        pool = Pool(procs or os.cpu_count() or 2, maxtasksperchild=4)
+        try:
+            it = pool.imap_unordered(_work_tagged, jobs)
+            for _ in jobs:
+                try: fh, (done, nt, pts) = it.next(timeout=limit)
+                except mp.TimeoutError:
+                    notes.append(f"gave up: no forecast hour finished within {limit // 60} min"); print(notes[-1], flush=True); break
                 notes += [n for n in nt if "not published yet" not in n]
                 if pts is not None and not nt:                            # only mark an hour finished if nothing went wrong
                     ddir = cache / mid / "done"; ddir.mkdir(parents=True, exist_ok=True)
-                    (ddir / f"{job[2]:03d}.json").write_text(json.dumps([list(x) for x in done]))
-                    np.savez(pdir / f"{job[2]:03d}.npz", **pts)
+                    (ddir / f"{fh:03d}.json").write_text(json.dumps([list(x) for x in done]))
+                    np.savez(pdir / f"{fh:03d}.npz", **pts)
+        finally:
+            pool.terminate(); pool.join()
     return notes
 
 def assemble(mid, outroot, run, cache, hrs):
