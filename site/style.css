@@ -101,3 +101,5 @@ body[data-page=home] main{max-width:none;padding:0}
 .mtip{display:none;position:absolute;top:6px;right:8px;background:#111e;color:#fff;padding:5px 9px;font-size:13px;pointer-events:none;max-width:70%}
 @media(max-width:900px){.mstage{order:-1}}
 .vbar .slider{flex:1 1 100%;order:9;min-width:0}.vbar .hsel{min-width:128px}
+.tabs.etabs{margin-top:-8px;border-bottom-width:1px}.tabs.etabs button{font-size:15px;padding:5px 12px}
+.tabs .ensb[aria-current]{color:var(--acc)}

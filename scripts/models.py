@@ -95,16 +95,31 @@ BASE_REGIONS = {
     "conus": dict(label="CONUS", group="Global & Continental", ext=[-125.5, -66, 23, 50.5], proj="lcc", size=(10.4, 7.2)),
     "nh":    dict(label="Northern Hemisphere", group="Global & Continental", ext=None, proj="polar", size=(9.4, 9.6)),
 }
-US_REGIONS = {  # id: (label, extent)
-    "ne": ("Northeast", [-82.5, -66.5, 38, 47.5]), "se": ("Southeast", [-92, -75, 24.5, 37.5]),
-    "mw": ("Midwest & Great Lakes", [-99, -80, 36, 49.5]), "sp": ("Southern Plains", [-106, -90, 25.5, 38]),
-    "np": ("Northern Plains", [-112, -93, 38, 50]), "rk": ("Rockies", [-117, -102, 31, 49]),
-    "pnw": ("Pacific Northwest", [-126, -114, 41.5, 49.5]), "sw": ("California & Southwest", [-125, -108, 31, 42.5]),
+US_REGIONS = {  # id: (label, [west, east, south, north]) -- East Coast and central US
+    "central": ("Central", [-105, -85, 30, 45.5]),
+    "dakotas": ("Dakotas - North and South", [-105.5, -95.5, 42, 49.5]),
+    "deepsouth": ("Deep South", [-95.5, -80.5, 28.5, 36.8]),
+    "east": ("East", [-92, -66.5, 29.5, 47.6]),
+    "glakes": ("Great Lakes", [-93, -74, 40, 49.5]),
+    "ilin": ("Illinois and Indiana", [-92, -84, 36.8, 42.8]),
+    "ilmo": ("Illinois/St. Louis/Missouri", [-96, -87, 35.8, 42.6]),
+    "midatl": ("Mid Atlantic", [-83, -72, 35.8, 42.5]),
+    "newengland": ("New England", [-74.5, -66.5, 40.5, 47.6]),
+    "ncentral": ("North Central", [-104, -86, 39, 49.5]),
+    "neast": ("North East", [-81, -66.5, 39.5, 47.6]),
+    "nplains": ("North Plains", [-108, -94, 40, 49.5]),
+    "carolinas": ("North and South Carolina", [-85, -75, 31.8, 36.8]),
+    "ohvalley": ("Ohio Valley", [-91, -79, 35.5, 42.5]),
+    "shenandoah": ("Shenandoah", [-81, -76.3, 37, 40.2]),
+    "scentral": ("South Central", [-104, -88, 26, 37.5]),
+    "seast": ("South East", [-90, -75, 24.5, 37]),
+    "sapps": ("Southern Appalachians", [-87, -79, 33.5, 38.5]),
+    "umidwest": ("Upper Midwest", [-98, -84, 41.5, 49.5]),
     "ak": ("Alaska", [-170, -130, 53, 72]), "hi": ("Hawaii", [-161, -154, 18.5, 22.5]),
 }
 REGION_PARAMS = ["t2m", "t2m_anom", "mslp", "precip6", "ptype", "wind10", "z500_anom"]; REGION_MAXH = 999
 STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10"]; STATE_MAXH = 999
-STATE_SHORT = {"t2m_anom": 120, "wind10": 120}   # states only get these out to day 5 (keeps the site under the 1 GB Pages limit)
+STATE_SHORT = {}   # (frames now live on R2 in bundles, so states get every product to the end of the run)
 STATE_OVERRIDE = {"ak": [-170, -130, 53, 72], "hi": [-161, -154, 18.5, 22.5]}
 REGIONS = dict(BASE_REGIONS)
 
@@ -207,7 +222,7 @@ def _dew_from_rh(t_k, rh):
 
 class GEFS:
     """GEFS ensemble mean (and spread) from the 0.5 degree 'a' files, which reach day 16."""
-    id, name, res, meteo, spread = "gefs", "GEFS Mean", "0.5°", False, True
+    id, name, res, meteo, spread, ens = "gefs", "GEFS Mean", "0.5°", False, True, True
     hours = list(range(0, 241, 6)) + list(range(252, 385, 12))
     fields = {"t2m": ":TMP:2 m above ground", "rh2": ":RH:2 m above ground", "msl": ":PRMSL:mean sea level",
               "u10": ":UGRD:10 m above ground", "v10": ":VGRD:10 m above ground", "apcp": ":APCP:surface",
@@ -930,7 +945,7 @@ def assemble(mid, outroot, run, cache, hrs):
         rr = {reg: sorted(h) for reg, h in have.get(p["id"], {}).items() if reg in REGIONS}
         if not rr: continue
         params.append({"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "regions": rr})
-    entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), "init": f"{run:%HZ %m/%d}",
+    entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), "init": f"{run:%HZ %m/%d}", "ens": bool(getattr(S, "ens", False)),
              "regions": [{"id": k, "label": v["label"], "group": v["group"]} for k, v in REGIONS.items()], "params": params}
     if S.meteo:
         try: entry["meteo"] = write_meteo(mid, run, outroot, pbh)

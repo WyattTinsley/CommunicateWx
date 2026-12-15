@@ -1,0 +1,17 @@
+name: Remove old single-frame images from R2
+on: workflow_dispatch
+env:
+  R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+  R2_BUCKET: wyattsweather
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+    steps:
+      - run: |
+          aws s3 rm s3://$R2_BUCKET/ --recursive --exclude "*" --include "*.webp" --include "*.png" --include "test/*" --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          echo "left: $(aws s3 ls s3://$R2_BUCKET/ --recursive --endpoint-url "$R2_ENDPOINT" | wc -l) objects"

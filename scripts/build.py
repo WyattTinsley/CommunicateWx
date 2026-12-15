@@ -157,13 +157,31 @@ def tele_forecasts():
 
 MODELS = []
 def models_step():
-    sys.path.insert(0, str(ROOT / "scripts")); import models
+    """Manifest entries for every model; bundle the frames into packs (one per map) for the ones worth re-publishing."""
+    sys.path.insert(0, str(ROOT / "scripts")); import models, pack, requests
     runs = json.loads(os.environ.get("RUNS") or "{}")
     base = (os.environ.get("R2_PUBLIC_URL") or "").rstrip("/")
+    live = {}
+    try:                                                     # what the site is showing right now
+        r = requests.get(os.environ.get("LIVE_MANIFEST", "https://wyatttinsley.github.io/WyattsWeatherModel/data/manifest.json"), timeout=30)
+        if r.ok: live = {m["id"]: m for m in r.json().get("models", [])}
+    except Exception as e: print("live manifest:", e)
     for mid, iso in runs.items():
-        entry, notes = models.assemble(mid, OUT / "models", dt.datetime.fromisoformat(iso), ROOT / "mcache", models.SOURCES[mid].hours)   # frames were rendered and uploaded by the shard jobs
-        if base: entry["base"] = base
-        MODELS.append(entry)
+        S = models.SOURCES[mid]
+        entry, notes = models.assemble(mid, OUT / "models", dt.datetime.fromisoformat(iso), ROOT / "mcache", S.hours)
+        old = live.get(mid)
+        if base and pack.decide(entry, old, S.hours):
+            k = pack.build(entry, ROOT / "mcache" / "frames", ROOT / "packs")
+            nh = len(pack.hours_in(entry))
+            entry.update(base=base, pack=True, nh=nh, v=f"{dt.datetime.fromisoformat(iso):%Y%m%d%H}-{nh}")
+            print(f"{mid}: {k} packs, {nh} hours")
+            MODELS.append(entry)
+        elif old and old.get("pack"):
+            print(f"{mid}: keeping live entry ({old.get('init')}, {old.get('nh')} hours); this build has {len(pack.hours_in(entry))}")
+            MODELS.append(old)
+        else:
+            if base: entry["base"] = base
+            if entry["params"]: MODELS.append(entry)
         for n in notes[:12]: errors.append(f"{mid} map: " + n)
 
 for name, fn in [("cpc images", cpc_images), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("gfs strat", gfs_maps), ("model maps", models_step)]:

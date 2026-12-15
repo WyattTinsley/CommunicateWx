@@ -42,13 +42,29 @@ function models(){
     if(!S.m.regions.some(r=>r.id===S.r))S.r=S.m.regions.some(r=>r.id==="conus")?"conus":S.m.regions[0].id;
     if(!cur()||!regOK(S.r,cur()))S.p=(S.m.params.find(p=>p.id==="t2m"&&regOK(S.r,p))||S.m.params.find(p=>regOK(S.r,p))||S.m.params[0]).id};
   fix();
-  const pad=n=>String(n).padStart(3,"0"),url=f=>`${S.m.base?S.m.base+"/":"data/models/"}${S.m.id}/${S.r}/${S.p}/${pad(f)}.webp?r=${encodeURIComponent(S.m.run)}`;
+  const pad=n=>String(n).padStart(3,"0"),url=f=>`${S.m.base?S.m.base+"/":"data/models/"}${S.m.id}/${S.r}/${S.p}/${pad(f)}.webp?r=${encodeURIComponent(S.m.v||S.m.run)}`;
   const hrs=()=>cur().regions[S.r]||[];
   // ---- frame cache + canvas: every frame is decoded before it is shown, so stepping and playing never flicker
   const cache=new Map(),cv=h("canvas",{class:"mapcv"}),ctx=cv.getContext("2d");
   const status=h("span",{class:"ldg"});
+  // Bundled maps: one .pk file per model/region/product holds every hour. Read its index once (small Range
+  // request), then each hour's bytes with another Range request. If Range is refused, fetch the file once.
+  const packs=new Map();
+  function packIdx(){const pu=`${S.m.base}/${S.m.id}/${S.r}/${S.p}.pk?v=${encodeURIComponent(S.m.v||S.m.run)}`;if(packs.has(pu))return packs.get(pu);
+    const pr=(async()=>{const r=await fetch(pu,{headers:{Range:"bytes=0-2047"}});if(!r.ok)throw new Error(r.status);const b=new Uint8Array(await r.arrayBuffer()),dv=new DataView(b.buffer);
+      if(String.fromCharCode(...b.slice(0,4))!=="WWP1")throw new Error("bad bundle");const n=dv.getUint16(4,true),idx=new Map();
+      for(let i=0;i<n;i++){const o=6+10*i;idx.set(dv.getUint16(o,true),[dv.getUint32(o+2,true),dv.getUint32(o+6,true)])}
+      return {pu,idx,whole:r.status===200?b:null}})();
+    packs.set(pu,pr);pr.catch(()=>packs.delete(pu));return pr}
+  async function packBlob(f){const P=await packIdx(),e=P.idx.get(f);if(!e)return null;const [o,l]=e;
+    if(!P.whole){try{const r=await fetch(P.pu,{headers:{Range:`bytes=${o}-${o+l-1}`}});if(r.status===206)return new Blob([await r.arrayBuffer()],{type:"image/webp"});
+        if(r.ok)P.whole=new Uint8Array(await r.arrayBuffer())}catch(err){P.whole=P.whole||new Uint8Array(await (await fetch(P.pu)).arrayBuffer())}}
+    return new Blob([P.whole.subarray(o,o+l)],{type:"image/webp"})}
   function fetchFrame(f){const key=url(f);if(cache.has(key))return cache.get(key);
-    const im=new Image();im.decoding="async";const pr=new Promise(res=>{im.onload=()=>{(im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>res(im))};im.onerror=()=>res(null)});im.src=key;cache.set(key,pr);pr.then(v=>{if(v)cache.set(key+"#",v)});return pr}
+    const im=new Image();im.decoding="async";const pr=new Promise(res=>{im.onload=()=>{(im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>res(im))};im.onerror=()=>res(null)});
+    if(S.m.pack)packBlob(f).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());else im.src=key;
+    function res0(){im.onerror()}
+    cache.set(key,pr);pr.then(v=>{if(v)cache.set(key+"#",v)});return pr}
   const ready=f=>cache.get(url(f)+"#");
   function show(f){const im=ready(f);if(!im)return false;if(cv.width!==im.naturalWidth){cv.width=im.naturalWidth;cv.height=im.naturalHeight}ctx.drawImage(im,0,0);return true}
   async function preload(){const g=++S.gen,H=hrs(),i0=Math.max(H.indexOf(S.f),0),order=[...H.slice(i0),...H.slice(0,i0)];let n=0;
@@ -118,9 +134,16 @@ function models(){
     }
     right.replaceChildren(h("h3",{text:"Region Selection"}),q);regList();right.append(box);
   }
-  function tabs(){mtabs.replaceChildren(...MS.map(m=>h("button",{text:m.name,"aria-current":m.id===S.m.id?"true":false,onclick(){if(m===S.m)return;stop();S.m=m;S.f=0;S.open={};fix();tabs();side();setView()}})),...soon.filter(n=>!MS.some(m=>m.name.split(" ")[0]===n||m.name===n)).map(n=>h("button",{text:n,disabled:true,title:"Coming soon"})))}
+  const ENS=MS.filter(m=>m.ens),DET=MS.filter(m=>!m.ens),etabs=h("div",{class:"tabs sub etabs"});
+  const pick=m=>{if(m===S.m)return;stop();S.m=m;S.f=0;S.open={};fix();tabs();side();setView()};
+  function tabs(){const inEns=!!S.m.ens;
+    mtabs.replaceChildren(...DET.map(m=>h("button",{text:m.name,"aria-current":m.id===S.m.id?"true":false,onclick(){pick(m)}})),
+      ...(ENS.length?[h("button",{class:"ensb",text:"Ensembles ▾","aria-current":inEns?"true":false,onclick(){pick(inEns?S.m:ENS[0])}})]:[]),
+      ...soon.map(n=>h("button",{text:n,disabled:true,title:"Coming soon"})));
+    etabs.hidden=!inEns;etabs.replaceChildren(...ENS.map(m=>h("button",{text:m.name,"aria-current":m.id===S.m.id?"true":false,onclick(){pick(m)}})),
+      ...["ECMWF EPS","CMC GEPS"].filter(n=>!ENS.some(m=>m.name===n)).map(n=>h("button",{text:n,disabled:true,title:"Coming soon"})))}
   tabs();
-  app.append(h("h1",{text:"Models"}),mtabs,h("div",{class:"vwrap"},[left,h("div",{class:"vmid"},[bar,stage]),right]));
+  app.append(h("h1",{text:"Models"}),mtabs,etabs,h("div",{class:"vwrap"},[left,h("div",{class:"vmid"},[bar,stage]),right]));
   document.onkeydown=e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
   side();setView();
 }

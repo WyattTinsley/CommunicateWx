@@ -54,18 +54,13 @@ jobs:
       - run: python scripts/shard.py ${{ matrix.model }} ${{ matrix.shard }} ${{ matrix.n }}
         timeout-minutes: 80
         continue-on-error: true
-      - name: Upload new frames to R2
-        if: always()
-        run: |
-          if [ -d site/data/models/${{ matrix.model }} ]; then
-            aws s3 sync site/data/models/${{ matrix.model }} s3://$R2_BUCKET/${{ matrix.model }} --endpoint-url "$R2_ENDPOINT" --size-only --only-show-errors --content-type image/webp --cache-control "public, max-age=600"
-          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: shard-${{ matrix.model }}-${{ matrix.shard }}
           path: mcache
           retention-days: 1
+          compression-level: 0
   site:
     needs: [plan, shard]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
@@ -87,6 +82,16 @@ jobs:
           merge-multiple: true
           path: mcache
       - run: python scripts/build.py
+      - name: Upload map bundles to R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          if [ -d packs ]; then
+            echo "$(find packs -name '*.pk' | wc -l) bundles, $(du -sh packs | cut -f1)"
+            aws s3 cp packs s3://$R2_BUCKET --recursive --endpoint-url "$R2_ENDPOINT" --only-show-errors --content-type application/octet-stream --cache-control "public, max-age=86400"
+          fi
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
       - run: sleep 30   # let GitHub finish registering the uploaded site package
