@@ -1,51 +1,41 @@
-import datetime as dt, traceback, requests, re
+import datetime as dt, traceback, requests, re, json
 def sec(x): print(f"\n===== {x}", flush=True)
-def ls(u, n=40):
+def ls(u, n=40, flt=None):
     try:
-        r = requests.get(u, timeout=40); names = re.findall(r'href="([^"]+)"', r.text); print(u, r.status_code, len(names), names[:n]); return names
+        r = requests.get(u, timeout=40); names = re.findall(r'href="([^"]+)"', r.text)
+        if flt: names = [x for x in names if re.search(flt, x)]
+        print(u, r.status_code, len(names), names[:n]); return names
     except Exception as e: print(u, e); return []
-sec("DWD crawl")
-for u in ["https://opendata.dwd.de/weather/nwp/v1/", "https://opendata.dwd.de/weather/nwp/v1/m/", "https://opendata.dwd.de/weather/nwp/v1/m/icon/", "https://opendata.dwd.de/weather/nwp/v1/m/icon/p/", "https://opendata.dwd.de/weather/nwp/v1/m/icon/p/00/"]:
-    ls(u, 30)
-sec("DWD deeper")
-base = "https://opendata.dwd.de/weather/nwp/v1/"
-top = ls(base, 5)
-for d in [x for x in top if x.endswith("/") and not x.startswith("..")][:6]:
-    sub = ls(base + d, 12)
-    for d2 in [x for x in sub if x.endswith("/") and not x.startswith("..")][:3]:
-        ls(base + d + d2, 12)
-sec("GEFS hours (0p5 a, 0p25 s) HEAD")
-for f in (0, 120, 240, 246, 300, 384):
-    for prod, fn in (("pgrb2ap5", "geavg.t00z.pgrb2a.0p50"), ("pgrb2sp25", "geavg.t00z.pgrb2s.0p25"), ("pgrb2bp5", "geavg.t00z.pgrb2b.0p50")):
-        u = f"https://noaa-gefs-pds.s3.amazonaws.com/gefs.20261215/00/atmos/{prod}/{fn}.f{f:03d}"
-        print(prod, f, requests.head(u, timeout=30).status_code)
-sec("GEFS a inventory (full) + spread")
-from herbie import Herbie
-H = Herbie(dt.datetime(2026,12,15,0), model="gefs", product="atmos.5", member="avg", fxx=120, verbose=False, save_dir="/tmp/herbie")
-inv = H.inventory(); print(inv[~inv.level.str.contains("mb")][["variable","level"]].to_string()[:3000])
-H = Herbie(dt.datetime(2026,12,15,0), model="gefs", product="atmos.5", member="spr", fxx=120, verbose=False, save_dir="/tmp/herbie"); print("spr", H.grib)
-sec("IFS/AIFS surface params")
-for mdl in ("ifs", "aifs"):
-    H = Herbie(dt.datetime(2026,12,15,0), model=mdl, product="oper", fxx=120, verbose=False, save_dir="/tmp/herbie")
-    inv = H.inventory(); print(mdl, H.grib); print(sorted(set(inv[inv.levtype=="sfc"].param)))
-    print(sorted(set(f"{p}{l}" for p, l in zip(inv[inv.levtype=="pl"].param, inv[inv.levtype=="pl"].levelist) if str(l) in ("500","850","250","1000"))))
-sec("IFS max hour / steps")
-for f in (240, 246, 360):
-    u = f"https://storage.googleapis.com/ecmwf-open-data/20261215/00z/ifs/0p25/oper/20261215000000-{f}h-oper-fc.grib2"; print("ifs", f, requests.head(u).status_code)
-for f in (240, 360, 372):
-    u = f"https://storage.googleapis.com/ecmwf-open-data/20261215/00z/aifs-single/0p25/oper/20261215000000-{f}h-oper-fc.grib2"; print("aifs", f, requests.head(u).status_code)
-sec("RRFS / HRRR / RAP via herbie")
-import herbie, pkgutil, herbie.models as hm
-for mdl, prods in (("rrfs", [None, "prs", "nat", "natlev", "prslev"]), ("hrrr", ["sfc"]), ("rap", ["awp130pgrb"])):
-    for prod in prods:
-        for back in range(0, 12, 3):
-            t = dt.datetime.utcnow().replace(minute=0, second=0, microsecond=0) - dt.timedelta(hours=back + 3)
-            try:
-                kw = dict(model=mdl, fxx=3, verbose=False, save_dir="/tmp/herbie")
-                if prod: kw["product"] = prod
-                H = Herbie(t, **kw); print(mdl, prod, t, H.grib); 
-                if H.grib: break
-            except Exception as e: print(mdl, prod, type(e).__name__, str(e)[:160]); break
-sec("RRFS NOMADS listing")
-ls("https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod/", 10)
-ls("https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/v1.0/", 10)
+sec("ICON files")
+b = "https://opendata.dwd.de/weather/nwp/v1/m/icon/p/"
+for v in ("T_2M", "CLCT", "PMSL", "TOT_PREC"):
+    ls(b + v + "/", 6)
+n = ls(b + "T_2M/", 6)
+sec("ICON var list")
+print([x for x in ls(b, 200) if re.match(r"(T_2M|TD_2M|U_10M|V_10M|VMAX_10M|PMSL|TOT_PREC|CLCT|CAPE_ML|HSURF|T|FI|U|V|RELHUM|QV|PS)/", x)])
+sec("AICON")
+ls("https://opendata.dwd.de/weather/nwp/v1/m/aicon/p/", 100)
+sec("GDPS files")
+names = ls("https://dd.weather.gc.ca/20261215/WXO-DD/model_gdps/15km/00/024/", 400)
+print(sorted({re.sub(r"^\d+T\d+Z_MSC_GDPS_|_LatLon.*$", "", x) for x in names}))
+sec("GDPS max hour")
+for f in (240, 243, 360):
+    r = requests.head(f"https://dd.weather.gc.ca/20261215/WXO-DD/model_gdps/15km/00/{f:03d}/20261215T00Z_MSC_GDPS_AirTemp_AGL-2m_LatLon0.15_PT{f:03d}H.grib2"); print(f, r.status_code)
+sec("IFS 0p25 index")
+r = requests.get("https://storage.googleapis.com/ecmwf-open-data/20261215/00z/ifs/0p25/oper/20261215000000-24h-oper-fc.index", timeout=40)
+rows = [json.loads(l) for l in r.text.splitlines()]
+print(len(rows), rows[0])
+print(sorted({(x["param"], x.get("levtype")) for x in rows if x.get("levtype") == "sfc"}))
+print(sorted({x["param"] + x.get("levelist", "") for x in rows if x.get("levtype") == "pl" and x.get("levelist") in ("500", "850", "250", "1000")}))
+sec("AIFS 0p25 index")
+r = requests.get("https://storage.googleapis.com/ecmwf-open-data/20261215/00z/aifs-single/0p25/oper/20261215000000-24h-oper-fc.index", timeout=40)
+rows = [json.loads(l) for l in r.text.splitlines()]; print(len(rows), sorted({(x["param"], x.get("levtype")) for x in rows if x.get("levtype") == "sfc"}))
+sec("RRFS NOMADS")
+d = ls("https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod/rrfs.20261215/", 30)
+for x in d[1:3]:
+    sub = ls("https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod/rrfs.20261215/" + x, 30)
+    for y in sub[1:2]:
+        ls("https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod/rrfs.20261215/" + x + y, 40)
+sec("HRRR hours")
+for f in (0, 18, 19, 48):
+    print(f, requests.head(f"https://noaa-hrrr-bdp-pds.s3.amazonaws.com/hrrr.20261215/conus/hrrr.t12z.wrfsfcf{f:02d}.grib2").status_code)
