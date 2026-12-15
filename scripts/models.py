@@ -59,7 +59,7 @@ def P(id, group, label, units, need, fill, levels, cmap, contour=None, cont_leve
     return dict(labels=labels, id=id, group=group, label=label, units=units, need=need, fill=fill, levels=levels, cmap=cmap, contour=contour,
                 cont_levels=cont_levels, wind=wind, anom=anom, extend=extend)
 
-T_LV = lv(-60, 120, 5); T850_LV = lv(-40, 40, 2); Z5_LV = lv(480, 600, 5)
+T_LV = lv(-60, 120, 2); T850_LV = lv(-40, 40, 2); Z5_LV = lv(480, 600, 5)
 a_t, a_t_cm = anom_cmap(30, 3); a_c, a_c_cm = anom_cmap(16, 2); a_z, a_z_cm = anom_cmap(20, 2); a_p, a_p_cm = anom_cmap(24, 3)
 PARAMS = [
     P("t2m", "Surface · Temperature", "2 m Temperature", "°F", ["t2m"], lambda f: K2F(f["t2m"]), T_LV, ramp(TEMP_F, T_LV), labels=True),
@@ -295,9 +295,9 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     res = "110m" if region == "nh" else "50m"
     big = R["group"] == "Global & Continental"
     ax.coastlines(resolution=res, linewidth=.7, color="#111")
-    ax.add_feature(cf.BORDERS.with_scale(res), linewidth=.6, edgecolor="#333")
+    ax.add_feature(cf.BORDERS.with_scale(res), linewidth=.9, edgecolor="#111")
     if region != "nh":
-        ax.add_feature(cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), facecolor="none", edgecolor="#555", linewidth=.35 if big else .7)
+        ax.add_feature(cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), facecolor="none", edgecolor="#555", linewidth=.6 if big else .9)
     if label_data is not None and R["ext"] is not None:
         import matplotlib.patheffects as pe
         v, vlon, vlat = label_data
@@ -315,15 +315,25 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
             if xl[0] < px < xl[1] and yl[0] < py < yl[1] and np.isfinite(val):
                 ax.text(px, py, f"{val:.0f}", fontsize=7.5 if ncol > 12 else 9, ha="center", va="center", color="#0b0b0b", fontweight="semibold", clip_on=True,
                         path_effects=[pe.withStroke(linewidth=1.8, foreground=(1, 1, 1, .55))], zorder=6)
-    ax.gridlines(draw_labels=False, linewidth=.3, color="#00000030", linestyle=":")
+    try:
+        gl = ax.gridlines(draw_labels=(region != "nh"), linewidth=.3, color="#00000030", linestyle=":", x_inline=False, y_inline=False)
+        if region != "nh":
+            gl.top_labels = False; gl.right_labels = False; gl.xlabel_style = gl.ylabel_style = {"size": 7.5, "color": "#111"}
+    except Exception:
+        ax.gridlines(draw_labels=False, linewidth=.3, color="#00000030", linestyle=":")
+    try:
+        vv = np.asarray(arr, dtype="float64"); vv = vv[np.isfinite(vv)]
+        if vv.size: fig.text(.985, .012, f"Max: {vv.max():.1f} \u2022 Min: {vv.min():.1f}", fontsize=8.5, fontweight="bold", ha="right", va="bottom", color="#111")
+    except Exception: pass
     # header strip + colour bar
     fig.patches.append(Rectangle((0, .935), 1, .065, transform=fig.transFigure, facecolor="#0a1b30", edgecolor="none", zorder=0))
     fig.text(.015, .967, title_l + (f"  ·  {region_label}" if R["group"] != "Global & Continental" else ""), color="#ffffff", fontsize=12.5, fontweight="bold", va="center")
     fig.text(.985, .967, title_r, color="#f2a900", fontsize=11, fontweight="bold", va="center", ha="right")
     cax = fig.add_axes([0.14, 0.032, 0.72, 0.02])
     cb = fig.colorbar(cs, cax=cax, orientation="horizontal"); cb.ax.tick_params(labelsize=8, length=2)
-    nl = len(P_["levels"]); 
-    if nl > 14: cb.set_ticks(P_["levels"][::2])
+    lv_ = P_["levels"]; nl = len(lv_)
+    if nl > 40: cb.set_ticks(lv_[::5])
+    elif nl > 14: cb.set_ticks(lv_[::2])
     cb.set_label(P_["units"], fontsize=8, labelpad=1)
     fig.text(.012, .012, "WyattsWeatherModels", fontsize=7.5, color="#888", va="bottom")
     to_webp(fig, path); plt.close(fig)
@@ -358,7 +368,8 @@ def work(args):
         except Exception as e: notes.append(f"f{f:03d} points: {type(e).__name__}: {str(e)[:100]}")
         valid = run + dt.timedelta(hours=f)
         tl = f"{S.name} {S.res}"
-        tr = f"Init: {run:%HZ %m/%d}   Valid: {valid:%a %HZ %m/%d}   Hour {f}"
+        tr = f"Hour: {f} \u2022 Valid: {valid:%HZ %a %d %b %Y}"
+        tl = f"{S.name} {S.res} Init {run:%HZ %d %b %Y}"
         import xarray as xr
         clims = {}
         for p in ps:
@@ -387,7 +398,7 @@ def work(args):
                         k = max(2, 200 // len(lon))
                         arr, plon, plat = smooth(arr, lon, lat, k)
                         if cont is not None: cont = smooth(cont, lon, lat, k)[0]
-                    draw_map(p, region, arr, cont, wind, plon, plat, f"{tl}  ·  {p['label']} ({p['units']})", tr, d / f"{f:03d}.webp", region_label=R["label"], wind_grid=(lon, lat), label_data=((arr0, lon, lat) if p["labels"] else None))
+                    draw_map(p, region, arr, cont, wind, plon, plat, f"{tl} \u2022 {p['label']} ({p['units']})", tr, d / f"{f:03d}.webp", region_label=R["label"], wind_grid=(lon, lat), label_data=((arr0, lon, lat) if p["labels"] else None))
                     done.append((p["id"], region))
                 except Exception as e:
                     notes.append(f"f{f:03d} {p['id']}/{region}: {type(e).__name__}: {str(e)[:100]}")
@@ -405,7 +416,7 @@ def warm_cartopy():
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces_lines")
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces")
 
-RENDER_VERSION = 1   # bump when map styling changes so cached frames are redrawn
+RENDER_VERSION = 2   # bump when map styling changes so cached frames are redrawn
 
 def render_model(mid, outroot, now, hours=None, only=None, procs=None, cache=None):
     """Incremental: hours already rendered for the current run (marked in `cache`) are skipped, so repeated builds only draw what NOAA has newly published."""
