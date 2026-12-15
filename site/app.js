@@ -1,6 +1,4 @@
 const NAV=[["home","index.html","Home"],["models","models.html","Models"],["mjo","mjo.html","MJO"],["enso","enso.html","ENSO"],["tele","teleconnections.html","Teleconnections"]];
-const MODELS=[["GFS",1],["GEFS",0],["ECMWF",0],["CMC",0],["NAM",0],["HRRR",0]];
-const SOON=["MSLP & precipitation","2 m temperature","250 mb jet","500 mb height anomaly","850 mb temp anomaly"];
 const h=(t,a={},k=[])=>{const e=document.createElement(t);for(const n in a){if(n==="class")e.className=a[n];else if(n==="text")e.textContent=a[n];else if(n.startsWith("on"))e[n]=a[n];else if(a[n]!==false)e.setAttribute(n,a[n]===true?"":a[n])}[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
 const D=document.body.dataset,app=document.getElementById("app");
 try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
@@ -32,24 +30,48 @@ function groupPage(){
   app.append(ps.length?h("div",{class:"grid"},ps.map(card)):h("p",{class:"note",text:"Nothing here yet. If this section should have maps, check the build log in the Actions tab."}));
 }
 function models(){
-  const ps=M.panels.filter(p=>["Models","Stratosphere"].includes(p.group));
-  const S={p:0,f:0,t:null};
-  const side=h("aside",{class:"side"}),tabs=h("div",{class:"tabs"}),hours=h("div",{class:"hours"}),stage=h("div",{class:"stage"});
-  const cap=h("div",{class:"cap"}),img=h("img",{alt:""}),info=h("div",{class:"meta"});stage.append(cap,img,info);
-  const stop=()=>{clearInterval(S.t);S.t=null},go=n=>{const F=ps[S.p].frames;S.f=(n+F.length)%F.length;draw()};
-  function draw(){
-    const p=ps[S.p],f=p.frames[S.f];img.src=src(f.img);img.alt=p.title;cap.textContent=p.title;
-    info.replaceChildren(h("span",{text:f.label}),h("span",{text:"Region: Northern Hemisphere"}),p.source?h("a",{href:p.source,target:"_blank",rel:"noopener",text:"Data source"}):null);
-    side.querySelectorAll("[data-p]").forEach(b=>b.toggleAttribute("aria-current",+b.dataset.p===S.p));
-    hours.replaceChildren(h("button",{text:"◀",onclick(){stop();go(S.f-1)},"aria-label":"Previous hour"}),h("button",{class:"go",text:S.t?"Pause":"Play",onclick(){if(S.t)stop();else S.t=setInterval(()=>go(S.f+1),800);draw()}}),h("button",{text:"▶",onclick(){stop();go(S.f+1)},"aria-label":"Next hour"}),...p.frames.map((fr,i)=>h("button",{text:fr.label.split("  ")[0],title:fr.label,"aria-current":i===S.f?"true":false,onclick(){stop();go(i)}})));
+  const MS=M.models||[];
+  const soon=["GEFS","ECMWF","AIFS","CMC","ICON","HRRR","NAM"];
+  if(!MS.length){app.append(h("h1",{text:"Models"}),h("p",{class:"note",text:"No model maps in the latest build. Check the Actions tab for the model maps step."}));return}
+  const hp=decodeURIComponent(location.hash.slice(1)).split("/");
+  const S={m:MS.find(x=>x.id===hp[0])||MS[0],r:hp[1],p:hp[2],f:0,pop:false,t:null,open:{}};
+  const cur=()=>S.m.params.find(p=>p.id===S.p);
+  if(!S.m.regions.some(r=>r.id===S.r))S.r=S.m.regions.find(r=>r.id==="conus")?"conus":S.m.regions[0].id;
+  if(!cur())S.p=(S.m.params.find(p=>p.id==="t2m")||S.m.params[0]).id;
+  const pad=n=>String(n).padStart(3,"0"),url=(f)=>`data/models/${S.m.id}/${S.r}/${S.p}/${pad(f)}.webp`;
+  const mtabs=h("div",{class:"tabs"}),left=h("aside",{class:"side prod"}),right=h("aside",{class:"side reg"}),bar=h("div",{class:"vbar"}),stage=h("div",{class:"stage vstage"}),img=h("img",{alt:""}),cap=h("div",{class:"meta"});
+  const slider=h("input",{type:"range",min:0,max:0,value:0,"aria-label":"Forecast hour",oninput(){stop();S.f=+slider.value;draw()}});
+  const lab=h("span",{class:"hr"}),play=h("button",{class:"go",text:"Play"});
+  const stop=()=>{clearInterval(S.t);S.t=null;play.textContent="Play"};
+  const hrs=()=>cur().hours;
+  const step=d=>{const H=hrs(),i=H.indexOf(S.f);S.f=H[(Math.max(i,0)+d+H.length)%H.length];draw()};
+  play.onclick=()=>{if(S.t){stop();return}H=hrs();H.forEach(f=>{new Image().src=url(f)});play.textContent="Pause";S.t=setInterval(()=>step(1),700)};
+  let H;
+  bar.append(h("button",{text:"⏮","aria-label":"First hour",onclick(){stop();S.f=hrs()[0];draw()}}),h("button",{text:"◀","aria-label":"Previous hour",onclick(){stop();step(-1)}}),play,h("button",{text:"▶","aria-label":"Next hour",onclick(){stop();step(1)}}),h("button",{text:"⏭","aria-label":"Last hour",onclick(){stop();const H=hrs();S.f=H[H.length-1];draw()}}),slider,lab);
+  stage.append(img,cap);
+  function side(){
+    const filt=h("div",{class:"seg"},[["All",false],["Popular",true]].map(([t,v])=>h("button",{text:t,"aria-current":S.pop===v?"true":false,onclick(){S.pop=v;side()}})));
+    const groups=[...new Set(S.m.params.map(p=>p.group))];
+    left.replaceChildren(h("h3",{text:"Product Selection"}),filt,...groups.map(g=>{
+      const ps=S.m.params.filter(p=>p.group===g&&(!S.pop||p.popular));if(!ps.length)return null;
+      const op=S.open[g]!==undefined?S.open[g]:ps.some(p=>p.id===S.p);
+      return h("div",{class:"grp"},[h("button",{class:"gh",text:(op?"▾ ":"▸ ")+g,onclick(){S.open[g]=!op;side()}}),...(op?ps.map(p=>h("button",{class:"pi",text:p.label+" ("+p.units+")","aria-current":p.id===S.p?"true":false,onclick(){stop();S.p=p.id;if(!p.hours.includes(S.f))S.f=p.hours.reduce((a,b)=>Math.abs(b-S.f)<Math.abs(a-S.f)?b:a);draw();side()}})):[])]);
+    }));
+    right.replaceChildren(h("h3",{text:"Region Selection"}),h("h4",{text:"Global & Continental"}),...S.m.regions.map(r=>h("button",{class:"pi",text:r.label,"aria-current":r.id===S.r?"true":false,onclick(){S.r=r.id;draw();side()}})));
   }
-  tabs.append(...MODELS.map(([n,on])=>h("button",{text:n,disabled:!on,title:on?"":"Coming soon","aria-current":on?"true":false})));
-  side.append(h("h3",{text:"Parameters"}),...ps.map((p,i)=>h("button",{text:p.title.replace(/ \(run.*\)/,""),"data-p":i,onclick(){stop();S.p=i;S.f=0;draw()}})),h("h3",{text:"Coming soon"}),...SOON.map(s=>h("button",{text:s,disabled:true})));
-  if(!ps.length){app.append(h("h1",{text:"Models"}),h("p",{class:"note",text:"No model maps in the latest build. Check the Actions tab for the GFS step."}));return}
-  const run=(ps[0].title.match(/run (.+)\)/)||[])[1];
-  app.append(h("h1",{text:"Models"}),h("p",{class:"lede",text:run?"GFS run "+run+". Use the arrow keys to step through forecast hours.":""}),tabs,h("div",{class:"view"},[side,h("div",{},[hours,stage])]));
-  document.onkeydown=e=>{if(e.key==="ArrowRight"){stop();go(S.f+1)}if(e.key==="ArrowLeft"){stop();go(S.f-1)}};
-  draw();
+  function draw(){
+    const p=cur(),H=hrs();if(!H.includes(S.f))S.f=H[0];
+    img.src=url(S.f);img.alt=`${S.m.name} ${p.label}`;
+    slider.max=H.length-1;slider.value=H.indexOf(S.f);
+    const vt=new Date(Date.parse(S.m.run+"Z")+S.f*3600e3);
+    lab.textContent=`Init: ${S.m.init}   Hour: ${S.f} / ${H[H.length-1]}`;
+    cap.replaceChildren(h("span",{text:`${S.m.name} ${S.m.res} · ${p.label}`}),h("span",{text:"Valid "+vt.toUTCString().slice(0,-7)+"Z"}),h("a",{href:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",target:"_blank",rel:"noopener",text:"Data source"}));
+    history.replaceState(null,"","#"+[S.m.id,S.r,S.p].join("/"));
+  }
+  mtabs.append(...MS.map(m=>h("button",{text:m.name,"aria-current":m.id===S.m.id?"true":false})),...soon.filter(n=>!MS.some(m=>m.name===n)).map(n=>h("button",{text:n,disabled:true,title:"Coming soon"})));
+  app.append(h("h1",{text:"Models"}),mtabs,h("div",{class:"vwrap"},[left,h("div",{class:"vmid"},[bar,stage]),right]));
+  document.onkeydown=e=>{if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}};
+  side();draw();
 }
 function tabbed(items,sel,pick,big){return h("div",{class:"tabs"+(big?" big":"")},items.map(n=>h("button",{text:n,"aria-current":n===sel?"true":false,onclick(){pick(n)}})))}
 function mjo(){

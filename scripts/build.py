@@ -1,3 +1,4 @@
+import sys
 """Builds the whole site: CPC images, index charts, GFS maps -> site/data/manifest.json.
 Every step is isolated: if one source fails, the rest still publish."""
 import json, datetime as dt, pathlib, traceback, io
@@ -89,30 +90,18 @@ def gfs_maps():
         except Exception: pass
     if run is None: raise RuntimeError("no recent GFS run found")
     tag = run.strftime("%Y-%m-%d %HZ")
-    z5, st = [], []
+    st = []
     for f in CFG["gfs_hours"]:
         H = Herbie(run.replace(tzinfo=None), model="gfs", product="pgrb2.1p00", fxx=f, verbose=False)
         valid = (run + dt.timedelta(hours=f)).strftime("%a %d %b %HZ")
-        def polar():
-            fig = plt.figure(figsize=(7, 7), dpi=110)
-            ax = fig.add_subplot(1, 1, 1, projection=ccrs.NorthPolarStereo()); ax.set_extent([-180, 180, 20, 90], ccrs.PlateCarree())
-            ax.add_feature(cf.COASTLINE, lw=.5); return fig, ax
-        # 500 mb height + 850 mb temp
-        g = H.xarray(":HGT:500 mb").gh / 10; tm = H.xarray(":TMP:850 mb").t - 273.15
-        fig, ax = polar()
-        c = ax.contourf(tm.longitude, tm.latitude, tm, levels=range(-40, 41, 4), cmap="RdYlBu_r", extend="both", transform=ccrs.PlateCarree())
-        ax.contour(g.longitude, g.latitude, g, levels=range(480, 600, 6), colors="k", linewidths=.7, transform=ccrs.PlateCarree())
-        fig.colorbar(c, shrink=.7, label="850 mb temp °C"); ax.set_title(f"GFS {tag} +{f}h  valid {valid}\n500 mb height (dam) / 850 mb T", fontsize=10)
-        fn = f"gfs_z500_{f:03d}.png"; fig.savefig(IMG / fn, bbox_inches="tight"); plt.close(fig)
-        z5.append({"label": f"+{f}h  {valid}", "img": f"data/img/{fn}"})
-        # 10 mb height
         s = H.xarray(":HGT:10 mb").gh / 10
-        fig, ax = polar()
+        fig = plt.figure(figsize=(7, 7), dpi=110)
+        ax = fig.add_subplot(1, 1, 1, projection=ccrs.NorthPolarStereo()); ax.set_extent([-180, 180, 20, 90], ccrs.PlateCarree())
+        ax.add_feature(cf.COASTLINE, lw=.5)
         c = ax.contourf(s.longitude, s.latitude, s, levels=range(2600, 3200, 20), cmap="viridis", extend="both", transform=ccrs.PlateCarree())
         fig.colorbar(c, shrink=.7, label="10 mb height (dam)"); ax.set_title(f"GFS {tag} +{f}h  valid {valid}\n10 mb height (dam)", fontsize=10)
         fn = f"gfs_z10_{f:03d}.png"; fig.savefig(IMG / fn, bbox_inches="tight"); plt.close(fig)
         st.append({"label": f"+{f}h  {valid}", "img": f"data/img/{fn}"})
-    add("Models", f"GFS 500 mb height & 850 mb temp (run {tag})", z5, "https://registry.opendata.aws/noaa-gfs-bdp-pds/")
     add("Stratosphere", f"GFS 10 mb height: polar vortex (run {tag})", st, "https://registry.opendata.aws/noaa-gfs-bdp-pds/")
 
 IDX = [("ao", "z1000"), ("nao", "z500"), ("pna", "z500"), ("aao", "z700")]
@@ -166,10 +155,17 @@ def tele_forecasts():
             add("Teleconnections", f"{N} GEFS ensemble forecast", [{"label": "", "img": f"data/img/{fb}"}], CSV.format(n=n, m="gefs", lv=lv))
         safe(f"{n} forecast charts", one)
 
-PROBE = (ROOT / "scripts" / "probe_mode").exists()
-for name, fn in [("cpc images", cpc_images), ("oni", oni_chart), ("tele forecasts", tele_forecasts)] + ([] if PROBE else [("gfs", gfs_maps)]):
+MODELS = []
+def models_step():
+    sys.path.insert(0, str(ROOT / "scripts")); import models
+    test = (ROOT / "scripts" / "model_test").exists()
+    kw = dict(hours=[0, 24, 48], only={"t2m", "t2m_anom", "mslp", "z500_anom", "precip6", "wind10"}) if test else {}
+    entry, notes = models.render_model("gfs", OUT / "models", now, **kw)
+    MODELS.append(entry)
+    for n in notes[:12]: errors.append("gfs map: " + n)
+    if len(notes) > 12: errors.append(f"gfs map: {len(notes) - 12} more notes")
+
+for name, fn in [("cpc images", cpc_images), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("gfs strat", gfs_maps), ("model maps", models_step)]:
     safe(name, fn)
-if PROBE:
-    import sys; sys.path.insert(0, str(ROOT / "scripts")); import probe; safe("probe", probe.run, OUT)
-(OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "links": CFG["links"], "latest": latest, "errors": errors}, indent=1))
+(OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "links": CFG["links"], "latest": latest, "errors": errors}, indent=1))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]

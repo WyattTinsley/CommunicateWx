@@ -1,0 +1,288 @@
+"""Model map renderer: registry of models -> parameters -> regions -> forecast hours.
+
+Each model is a Source (finds the latest run, loads named 2-D fields for one forecast hour).
+Parameters are defined once and shared by every model that supplies the fields they need.
+Output: site/data/models/{model}/{region}/{param}/{fhr:03d}.webp  +  a manifest entry.
+"""
+import datetime as dt, io, json, os, traceback
+import numpy as np
+from multiprocessing import Pool
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.colors import ListedColormap
+from matplotlib.patches import Rectangle
+
+# ----------------------------------------------------------------------------- colour ramps
+def ramp(anchors, levels):
+    """Colour for each interval between levels, interpolated along (value, hex) anchors."""
+    from matplotlib.colors import to_rgb
+    xs = [a[0] for a in anchors]; cs = np.array([to_rgb(a[1]) for a in anchors])
+    mids = [(levels[i] + levels[i + 1]) / 2 for i in range(len(levels) - 1)]
+    cols = [tuple(np.interp(m, xs, cs[:, k]) for k in range(3)) for m in mids]
+    return ListedColormap(cols)
+
+TEMP_F = [(-60, "#f0e8ff"), (-40, "#b9a2e8"), (-20, "#6c4bc4"), (-5, "#3a5fd0"), (10, "#2d8fe0"), (25, "#4fc3e8"),
+          (32, "#9be0d0"), (40, "#59b86a"), (50, "#b6d94a"), (60, "#f2e04a"), (70, "#f5a93a"), (80, "#ee6a2a"),
+          (90, "#d62a22"), (100, "#a0141c"), (110, "#6b0a38"), (125, "#c46bd0")]
+TEMP_C = [(-50, "#f0e8ff"), (-30, "#6c4bc4"), (-18, "#3a5fd0"), (-8, "#2d8fe0"), (0, "#9be0d0"), (6, "#59b86a"),
+          (12, "#b6d94a"), (18, "#f2e04a"), (24, "#f5a93a"), (30, "#ee6a2a"), (36, "#d62a22"), (44, "#6b0a38")]
+ANOM = [(-1, "#2b2f9e"), (-.66, "#3a7be0"), (-.33, "#9ad0f5"), (-.08, "#f2f6fa"), (.08, "#f2f6fa"), (.33, "#fbc78a"),
+        (.66, "#e5532a"), (1, "#8f0e1a")]          # anchored on fraction of the range; remapped below
+PRECIP = [(0, "#ffffff"), (.01, "#c6f0c0"), (.1, "#6fce6a"), (.25, "#2a9a3c"), (.5, "#1c6fc0"), (1, "#5a3fc4"),
+          (2, "#b03fc4"), (4, "#e0408a"), (8, "#f2d24a")]
+WIND = [(0, "#f5f7fa"), (10, "#b9e0f2"), (20, "#6fb8e8"), (30, "#4fc36a"), (40, "#f2e04a"), (55, "#f2a03a"),
+        (70, "#e0402a"), (90, "#a0141c"), (120, "#c46bd0")]
+JET = [(0, "#f5f7fa"), (40, "#b9e0f2"), (70, "#6fb8e8"), (100, "#4fc36a"), (130, "#f2e04a"), (160, "#f2a03a"),
+       (190, "#e0402a"), (230, "#a0141c"), (280, "#c46bd0")]
+HGT = [(480, "#6c4bc4"), (510, "#3a5fd0"), (535, "#2d8fe0"), (555, "#59b86a"), (570, "#f2e04a"), (585, "#f2a03a"),
+       (600, "#d62a22"), (615, "#6b0a38")]
+PRES = [(950, "#f0e8ff"), (980, "#6c4bc4"), (992, "#3a5fd0"), (1004, "#2d8fe0"), (1012, "#9be0d0"), (1020, "#f2e04a"),
+        (1030, "#f2a03a"), (1045, "#d62a22"), (1065, "#6b0a38")]
+CAPE = [(0, "#ffffff"), (100, "#c6f0c0"), (500, "#6fce6a"), (1000, "#f2e04a"), (2000, "#f2a03a"), (3000, "#e0402a"),
+        (4500, "#a0141c"), (6500, "#c46bd0")]
+CLOUD = [(0, "#2a6fd0"), (30, "#9ab8d8"), (60, "#c8d0d8"), (100, "#f4f6f8")]
+PWAT = [(0, "#f5e9c8"), (10, "#d8c890"), (20, "#8fd0a0"), (35, "#2aa89a"), (50, "#2d78d0"), (65, "#5a3fc4"), (80, "#c46bd0")]
+
+def lv(lo, hi, st): return list(np.arange(lo, hi + st / 2, st))
+
+def anom_cmap(lim, step):
+    levels = lv(-lim, lim, step)
+    anchors = [(a * lim, c) for a, c in ANOM]
+    return levels, ramp(anchors, levels)
+
+# ----------------------------------------------------------------------------- parameters
+# fields: what the Source must supply (keys in FIELDS below). fill(f)->array. contour(f)->array|None
+K2F = lambda k: (k - 273.15) * 1.8 + 32
+def P(id, group, label, units, need, fill, levels, cmap, contour=None, cont_levels=None, wind=None, anom=None, extend="both", cdesc=""):
+    return dict(id=id, group=group, label=label, units=units, need=need, fill=fill, levels=levels, cmap=cmap, contour=contour,
+                cont_levels=cont_levels, wind=wind, anom=anom, extend=extend)
+
+T_LV = lv(-60, 120, 5); T850_LV = lv(-40, 40, 2); Z5_LV = lv(480, 600, 5)
+a_t, a_t_cm = anom_cmap(30, 3); a_c, a_c_cm = anom_cmap(16, 2); a_z, a_z_cm = anom_cmap(20, 2); a_p, a_p_cm = anom_cmap(24, 3)
+PARAMS = [
+    P("t2m", "Surface · Temperature", "2 m Temperature", "°F", ["t2m"], lambda f: K2F(f["t2m"]), T_LV, ramp(TEMP_F, T_LV)),
+    P("t2m_anom", "Surface · Temperature", "2 m Anomaly", "°F", ["t2m"], None, a_t, a_t_cm, anom=("t2m", lambda f, c: (f["t2m"] - c) * 1.8)),
+    P("d2m", "Surface · Temperature", "2 m Dew Point", "°F", ["d2m"], lambda f: K2F(f["d2m"]), lv(-20, 80, 4), ramp([(-20, "#8a6a3a"), (10, "#c8b070"), (32, "#b0d890"), (50, "#4fc36a"), (60, "#1aa66a"), (70, "#2a8fd0"), (80, "#5a3fc4")], lv(-20, 80, 4))),
+    P("mslp", "Surface · Pressure & Wind", "Mean Sea Level Pressure", "hPa", ["msl"], lambda f: f["msl"] / 100, lv(950, 1070, 4), ramp(PRES, lv(950, 1070, 4)), contour=lambda f: f["msl"] / 100, cont_levels=lv(940, 1080, 4)),
+    P("wind10", "Surface · Pressure & Wind", "10 m Wind Speed", "mph", ["u10", "v10"], lambda f: np.hypot(f["u10"], f["v10"]) * 2.23694, lv(0, 80, 4), ramp(WIND, lv(0, 80, 4)), wind=("u10", "v10"), extend="max"),
+    P("gust", "Surface · Pressure & Wind", "Wind Gust", "mph", ["gust"], lambda f: f["gust"] * 2.23694, lv(0, 90, 5), ramp(WIND, lv(0, 90, 5)), extend="max"),
+    P("precip6", "Surface · Precipitation", "6 hr Precipitation", "in", ["apcp"], lambda f: f["apcp"] / 25.4, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2, 3], ramp(PRECIP, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2, 3]), extend="max"),
+    P("pwat", "Surface · Moisture", "Precipitable Water", "mm", ["pwat"], lambda f: f["pwat"], lv(0, 80, 4), ramp(PWAT, lv(0, 80, 4)), extend="max"),
+    P("cape", "Surface · Convection", "CAPE", "J/kg", ["cape"], lambda f: f["cape"], [50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500], ramp(CAPE, [50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500]), extend="max"),
+    P("cloud", "Surface · Clouds", "Total Cloud Cover", "%", ["tcc"], lambda f: f["tcc"], lv(0, 100, 10), ramp(CLOUD, lv(0, 100, 10)), extend="neither"),
+    P("t850", "Upper Air · 850 mb", "850 mb Temperature", "°C", ["t850"], lambda f: f["t850"] - 273.15, T850_LV, ramp(TEMP_C, T850_LV)),
+    P("t850_anom", "Upper Air · 850 mb", "850 mb Temperature Anomaly", "°C", ["t850"], None, a_c, a_c_cm, anom=("t850", lambda f, c: f["t850"] - c)),
+    P("z500", "Upper Air · 500 mb", "500 mb Height", "dam", ["z500"], lambda f: f["z500"] / 10, Z5_LV, ramp(HGT, Z5_LV), contour=lambda f: f["z500"] / 10, cont_levels=lv(480, 600, 6)),
+    P("z500_anom", "Upper Air · 500 mb", "500 mb Height Anomaly", "dam", ["z500"], None, a_z, a_z_cm, contour=lambda f: f["z500"] / 10, cont_levels=lv(480, 600, 6), anom=("z500", lambda f, c: (f["z500"] - c) / 10)),
+    P("jet250", "Upper Air · 250 mb", "250 mb Wind Speed", "kt", ["u250", "v250"], lambda f: np.hypot(f["u250"], f["v250"]) * 1.94384, lv(30, 230, 10), ramp(JET, lv(30, 230, 10)), wind=("u250", "v250"), extend="max"),
+    P("mslp_anom", "Surface · Pressure & Wind", "MSLP Anomaly", "hPa", ["msl"], None, a_p, a_p_cm, contour=lambda f: f["msl"] / 100, cont_levels=lv(940, 1080, 4), anom=("msl", lambda f, c: (f["msl"] - c) / 100)),
+]
+PBYID = {p["id"]: p for p in PARAMS}
+POPULAR = {"t2m", "t2m_anom", "mslp", "precip6", "z500", "z500_anom", "t850_anom", "jet250"}
+
+# ----------------------------------------------------------------------------- regions
+REGIONS = {
+    "na":    dict(label="North America", ext=[-165, -50, 10, 75], lat=(5, 80), lon=(190, 320), proj="lcc", size=(10.4, 7.6)),
+    "conus": dict(label="CONUS", ext=[-125.5, -66, 23, 50.5], lat=(15, 58), lon=(230, 305), proj="lcc", size=(10.4, 7.2)),
+    "nh":    dict(label="Northern Hemisphere", ext=None, lat=(15, 90), lon=(0, 360), proj="polar", size=(9.4, 9.6)),
+}
+
+# ----------------------------------------------------------------------------- climatology (WeatherBench2 ERA5 1990-2019, 6-hourly)
+CLIM_URL = "gs://weatherbench2/datasets/era5-hourly-climatology/1990-2019_6h_1440x721.zarr"
+CLIM_VARS = {"t2m": ("2m_temperature", None), "t850": ("temperature", 850), "z500": ("geopotential", 500), "msl": ("mean_sea_level_pressure", None)}
+_clim = None
+def clim_field(key, valid, like):
+    """Climatological value of field `key` for the valid time, on the grid of `like`."""
+    global _clim
+    import xarray as xr
+    if _clim is None:
+        _clim = xr.open_zarr(CLIM_URL, storage_options={"token": "anon"}, chunks=None)
+    name, level = CLIM_VARS[key]
+    da = _clim[name]
+    if level is not None: da = da.sel(level=level)
+    da = da.sel(dayofyear=min(valid.timetuple().tm_yday, 366), hour=valid.hour)
+    la = da.latitude.values
+    sub = da.sel(latitude=like.latitude.values, longitude=(like.longitude.values % 360), method="nearest").load()
+    v = np.asarray(sub.values, dtype="float32")
+    if key == "z500": v = v  # geopotential in m2/s2; the sources below supply geopotential height * g, see Source.fields
+    return v
+
+# ----------------------------------------------------------------------------- sources
+class GFS:
+    id, name, res = "gfs", "GFS", "0.25°"
+    hours = list(range(0, 241, 6))
+    fields = {"t2m": ":TMP:2 m above ground", "d2m": ":DPT:2 m above ground", "msl": ":PRMSL:mean sea level",
+              "u10": ":UGRD:10 m above ground", "v10": ":VGRD:10 m above ground", "gust": ":GUST:surface",
+              "apcp": ":APCP:surface", "pwat": ":PWAT:entire atmosphere", "cape": ":CAPE:surface",
+              "tcc": ":TCDC:entire atmosphere", "t850": ":TMP:850 mb", "z500": ":HGT:500 mb",
+              "u250": ":UGRD:250 mb", "v250": ":VGRD:250 mb"}
+    @staticmethod
+    def H(run, f):
+        from herbie import Herbie
+        return Herbie(run, model="gfs", product="pgrb2.0p25", fxx=f, verbose=False, save_dir=os.environ.get("HERBIE_DIR", "/tmp/herbie"))
+    @classmethod
+    def latest_run(cls, now):
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=3)
+        t = t.replace(hour=(t.hour // 6) * 6)
+        for k in range(8):
+            cand = t - dt.timedelta(hours=6 * k)
+            try:
+                if cls.H(cand, 0).grib: return cand
+            except Exception: pass
+        raise RuntimeError("no recent GFS run found")
+    @classmethod
+    def load(cls, run, f, need):
+        H = cls.H(run, f)
+        if not H.grib: return None
+        out = {}
+        for k in need:
+            try:
+                ds = H.xarray(cls.fields[k], remove_grib=False)
+                if isinstance(ds, list):
+                    ds = next((d for d in ds if len(d.data_vars)), ds[0])
+                da = ds[list(ds.data_vars)[0]].squeeze(drop=True)
+                out[k] = da
+            except Exception as e:
+                print(f"  [gfs f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+        return out
+
+SOURCES = {"gfs": GFS}
+
+# ----------------------------------------------------------------------------- rendering
+def to_webp(fig, path):
+    from PIL import Image
+    buf = io.BytesIO(); fig.savefig(buf, format="png", dpi=100); buf.seek(0)
+    Image.open(buf).convert("RGB").save(path, "WEBP", quality=82, method=4)
+
+_feat = {}
+def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fields_for_clim=None):
+    import cartopy.crs as ccrs, cartopy.feature as cf
+    R = REGIONS[region]
+    pc = ccrs.PlateCarree()
+    proj = ccrs.LambertConformal(central_longitude=-100, central_latitude=45, standard_parallels=(33, 60)) if R["proj"] == "lcc" else ccrs.NorthPolarStereo(central_longitude=-100)
+    fig = plt.figure(figsize=R["size"], dpi=100)
+    fig.patch.set_facecolor("#ffffff")
+    ax = fig.add_axes([0.012, 0.085, 0.976, 0.845], projection=proj)
+    if R["ext"]: ax.set_extent(R["ext"], pc)
+    else:
+        ax.set_extent([-180, 180, 18, 90], pc)
+        import matplotlib.path as mpath
+        th = np.linspace(0, 2 * np.pi, 100); circ = mpath.Path(np.vstack([np.sin(th), np.cos(th)]).T * 0.5 + 0.5)
+        ax.set_boundary(circ, transform=ax.transAxes)
+    cs = ax.contourf(lon, lat, arr, levels=P_["levels"], cmap=P_["cmap"], extend=P_["extend"], transform=pc, antialiased=True)
+    if cont is not None and P_["cont_levels"]:
+        c2 = ax.contour(lon, lat, cont, levels=P_["cont_levels"], colors="#1a1a1a", linewidths=.7, transform=pc)
+        try: ax.clabel(c2, fmt="%d", fontsize=7, inline=True)
+        except Exception: pass
+    if wind is not None:
+        u, v = wind; st = 14 if region != "conus" else 10
+        if region == "nh": st = 28
+        LO, LA = np.meshgrid(lon[::st], lat[::st])
+        ax.barbs(LO, LA, u[::st, ::st] * 1.94384, v[::st, ::st] * 1.94384, length=4.2, linewidth=.5, color="#222", transform=pc, regrid_shape=20 if region == "nh" else 28)
+    res = "110m" if region == "nh" else "50m"
+    ax.coastlines(resolution=res, linewidth=.7, color="#111")
+    ax.add_feature(cf.BORDERS.with_scale(res), linewidth=.6, edgecolor="#333")
+    if region != "nh":
+        ax.add_feature(cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), facecolor="none", edgecolor="#555", linewidth=.35)
+    ax.gridlines(draw_labels=False, linewidth=.3, color="#00000030", linestyle=":")
+    # header strip + colour bar
+    fig.patches.append(Rectangle((0, .935), 1, .065, transform=fig.transFigure, facecolor="#0a1b30", edgecolor="none", zorder=0))
+    fig.text(.015, .967, title_l, color="#ffffff", fontsize=12.5, fontweight="bold", va="center")
+    fig.text(.985, .967, title_r, color="#f2a900", fontsize=11, fontweight="bold", va="center", ha="right")
+    cax = fig.add_axes([0.14, 0.032, 0.72, 0.02])
+    cb = fig.colorbar(cs, cax=cax, orientation="horizontal"); cb.ax.tick_params(labelsize=8, length=2)
+    nl = len(P_["levels"]); 
+    if nl > 14: cb.set_ticks(P_["levels"][::2])
+    cb.set_label(P_["units"], fontsize=8, labelpad=1)
+    fig.text(.012, .012, "WyattsWeatherModels", fontsize=7.5, color="#888", va="bottom")
+    to_webp(fig, path); plt.close(fig)
+
+def window(da, region):
+    """Cut a DataArray to the region window, add a cyclic column, return (values, lon, lat) with lat ascending."""
+    R = REGIONS[region]
+    lat0, lat1 = R["lat"]
+    d = da.sortby("latitude").sel(latitude=slice(lat0, lat1))
+    if region == "nh":
+        d = d.isel(latitude=slice(None, None, 2), longitude=slice(None, None, 2))
+    lo0, lo1 = R["lon"]
+    if region != "nh":
+        d = d.sel(longitude=slice(lo0, lo1))
+        return d.values, d.longitude.values, d.latitude.values
+    v = d.values; lon = d.longitude.values
+    v = np.concatenate([v, v[:, :1]], axis=1); lon = np.concatenate([lon, [lon[0] + 360]])
+    return v, lon, d.latitude.values
+
+def work(args):
+    """One forecast hour: load the fields once, render every parameter for every region."""
+    mid, run_iso, f, outroot, want_ids = args
+    S = SOURCES[mid]; run = dt.datetime.fromisoformat(run_iso)
+    ps = [PBYID[i] for i in want_ids]
+    need = sorted({k for p in ps for k in p["need"]})
+    done, notes = [], []
+    try:
+        F = S.load(run, f, need)
+        if not F: return done, [f"f{f:03d}: not published yet"]
+        valid = run + dt.timedelta(hours=f)
+        tl = f"{S.name} {S.res}"
+        tr = f"Init: {run:%HZ %m/%d}   Valid: {valid:%a %HZ %m/%d}   Hour {f}"
+        import xarray as xr
+        for p in ps:
+            if any(k not in F for k in p["need"]): continue
+            for region in REGIONS:
+                try:
+                    d = outroot / mid / region / p["id"]; d.mkdir(parents=True, exist_ok=True)
+                    arrs = {k: window(F[k], region) for k in p["need"]}
+                    lon, lat = arrs[p["need"][0]][1], arrs[p["need"][0]][2]
+                    A = {k: v[0] for k, v in arrs.items()}
+                    if p["anom"]:
+                        key, fn = p["anom"]
+                        base = F[key]
+                        cl = clim_field(key, valid, base)
+                        if key == "z500": cl = cl / 9.80665
+                        climda = xr.DataArray(cl, coords={"latitude": base.latitude.values, "longitude": base.longitude.values}, dims=("latitude", "longitude"))
+                        cw = window(climda, region)[0]
+                        arr = fn(A, cw)
+                    else:
+                        arr = p["fill"](A)
+                    cont = p["contour"](A) if p["contour"] else None
+                    wind = (A[p["wind"][0]], A[p["wind"][1]]) if p["wind"] else None
+                    draw_map(p, region, arr, cont, wind, lon, lat, f"{tl}  ·  {p['label']} ({p['units']})", tr, d / f"{f:03d}.webp")
+                    done.append((p["id"], region))
+                except Exception as e:
+                    notes.append(f"f{f:03d} {p['id']}/{region}: {type(e).__name__}: {str(e)[:100]}")
+                    if os.environ.get("MODEL_TRACE"): traceback.print_exc()
+    except Exception as e:
+        notes.append(f"f{f:03d}: {type(e).__name__}: {str(e)[:120]}")
+    return done, notes
+
+def warm_cartopy():
+    """Download Natural Earth files once, before the workers fork."""
+    import cartopy.io.shapereader as shp
+    for res in ("50m", "110m"):
+        for cat, nm in (("physical", "coastline"), ("cultural", "admin_0_boundary_lines_land")):
+            shp.natural_earth(resolution=res, category=cat, name=nm)
+    shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces_lines")
+
+def render_model(mid, outroot, now, hours=None, only=None, procs=None):
+    from pathlib import Path
+    outroot = Path(outroot); S = SOURCES[mid]
+    run = S.latest_run(now)
+    hrs = hours or S.hours
+    ids = [p["id"] for p in PARAMS if (only is None or p["id"] in only)]
+    warm_cartopy()
+    jobs = [(mid, run.isoformat(), f, outroot, ids) for f in hrs]
+    got, notes = {}, []
+    with Pool(procs or os.cpu_count() or 2, maxtasksperchild=4) as pool:
+        for done, nt in pool.imap_unordered(work, jobs):
+            notes += nt
+            for pid, reg in done: got.setdefault(pid, {}).setdefault(reg, 0); got[pid][reg] += 1
+    params = []
+    for p in PARAMS:
+        if p["id"] not in got: continue
+        avail = sorted(int(x.stem) for x in (outroot / mid / "na" / p["id"]).glob("*.webp")) if (outroot / mid / "na" / p["id"]).exists() else []
+        params.append({"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "hours": avail})
+    entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), "init": f"{run:%HZ %m/%d}",
+             "regions": [{"id": k, "label": v["label"]} for k, v in REGIONS.items()], "params": params}
+    return entry, notes
