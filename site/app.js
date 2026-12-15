@@ -31,7 +31,7 @@ function groupPage(){
 }
 function models(){
   const MS=M.models||[];
-  const soon=["GEFS","ECMWF","AIFS","CMC","ICON","HRRR","RRFS"];
+  const soon=["GEFS","ECMWF","AIFS","CMC","HRRR","RRFS"];
   if(!MS.length){app.append(h("h1",{text:"Models"}),h("p",{class:"note",text:"No model maps in the latest build. Check the Actions tab for the model maps step."}));return}
   const hp=decodeURIComponent(location.hash.slice(1)).split("/");
   const S={m:MS.find(x=>x.id===hp[0])||MS[0],r:hp[1],p:hp[2],f:0,pop:false,speed:1,open:{},q:"",playing:false,gen:0};
@@ -152,14 +152,13 @@ const SCHED=[
   ["ECMWF IFS","Planned",[0,12],[8,0],"Out to day 15; 06z and 18z runs reach day 6"],
   ["ECMWF AIFS","Planned",[0,6,12,18],[7,0],"AI model, out to day 15"],
   ["CMC GDPS","Planned",[0,12],[4,30],"Out to day 10"],
-  ["ICON","Planned",[0,6,12,18],[4,30],"Out to day 7 (00z/12z reach day 7.5)"],
   ["HRRR","Planned",[...Array(24).keys()],[1,0],"Hourly; 00/06/12/18z reach 48 h, others 18 h"],
   ["RRFS","Planned",[0,6,12,18],[2,0],"Replaces NAM (retired Aug 31, 2026). 3 km, hourly cycles, 84 h at 00/06/12/18z"]];
 function schedule(){
   const z=document.getElementById("sched");if(!z)return;
   const base=new Date();base.setUTCHours(0,0,0,0);
   const loc=(hh,[dh,dm])=>{const d=new Date(base.getTime()+((hh+dh)*60+dm)*60000);return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})};
-  const IDS={"GFS":"gfs","GEFS":"gefs","ECMWF IFS":"ifs","ECMWF AIFS":"aifs","CMC GDPS":"gdps","ICON":"icon","HRRR":"hrrr","RRFS":"rrfs"},live=new Set((M.models||[]).map(m=>m.id));
+  const IDS={"GFS":"gfs","GEFS":"gefs","ECMWF IFS":"ifs","ECMWF AIFS":"aifs","CMC GDPS":"gdps","HRRR":"hrrr","RRFS":"rrfs"},live=new Set((M.models||[]).map(m=>m.id));
   const rows=SCHED.map(([n,st0,runs,dl,note])=>{const st=live.has(IDS[n])?"Live":st0;
     const many=runs.length>6,tz=Intl.DateTimeFormat([],{timeZoneName:"short"}).formatToParts(base).find(x=>x.type==="timeZoneName").value;
     return h("tr",{},[h("th",{text:n}),h("td",{},[h("span",{class:"chip "+(st==="Live"?"live":""),text:st})]),
