@@ -484,8 +484,10 @@ class ICON:
         raise RuntimeError("no recent ICON run found")
     @classmethod
     def values(cls, url):
-        import requests, tempfile, xarray as xr
-        r = requests.get(url, timeout=180)
+        import requests, tempfile, time, xarray as xr
+        t0 = time.time()
+        r = requests.get(url, timeout=(20, 60))
+        print(f"  [icon] GET {url[len(cls.B):][:70]} -> {r.status_code} {len(r.content)>>10} KB in {time.time()-t0:.1f}s", flush=True)
         if r.status_code != 200: return None
         with tempfile.NamedTemporaryFile(suffix=".grib2", delete=False) as fh: fh.write(r.content); fn = fh.name
         try:
@@ -508,7 +510,9 @@ class ICON:
         def xyz(la, lo):
             la, lo = np.radians(la), np.radians(lo); return np.stack([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)], -1)
         LO, LA = np.meshgrid(cls.LON, cls.LAT)
-        _, idx = cKDTree(xyz(la, lo)).query(xyz(LA.ravel(), LO.ravel()), workers=-1)
+        import time; t0 = time.time()
+        tree = cKDTree(xyz(la, lo)); print(f"  [icon] tree built in {time.time()-t0:.1f}s", flush=True)
+        _, idx = tree.query(xyz(LA.ravel(), LO.ravel()), workers=-1); print(f"  [icon] nearest-cell query done in {time.time()-t0:.1f}s", flush=True)
         idx = idx.reshape(LA.shape).astype("int32")
         os.makedirs(os.path.dirname(fn), exist_ok=True); np.save(fn, idx)
         cls._idx = idx; return idx
