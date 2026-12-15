@@ -1,77 +1,9 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Weather desk</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home | WyattsWeatherModels</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600&family=Newsreader:opsz,wght@6..72,600&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#e8edf1;--panel:#f7f9fa;--ink:#14232e;--mute:#566673;--line:#c5d0d8;--accent:#2b3a8c;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#10181e;--panel:#18232b;--ink:#e4ecf1;--mute:#8da0ad;--line:#2a3945;--accent:#8fa2ff;color-scheme:dark}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Public Sans",system-ui,sans-serif;display:grid;grid-template-columns:230px 1fr;min-height:100vh}
-nav{border-right:1px solid var(--line);padding:24px 16px;position:sticky;top:0;height:100vh;overflow:auto}
-h1{font:600 26px/1.1 Newsreader,Georgia,serif;margin:0 0 4px}
-.gen{color:var(--mute);font-size:13px;margin-bottom:20px}
-nav button{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;color:var(--ink);padding:8px 10px;font:inherit;cursor:pointer}
-nav button:hover{background:var(--panel)}
-nav button[aria-current=true]{border-left-color:var(--accent);background:var(--panel);font-weight:600}
-nav button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-main{padding:24px;min-width:0}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:16px}
-article{background:var(--panel);border:1px solid var(--line);padding:14px}
-article h2{font:600 16px/1.3 "Public Sans",sans-serif;margin:0 0 8px}
-article img{width:100%;height:auto;display:block;cursor:zoom-in;background:#fff}
-.meta{display:flex;justify-content:space-between;gap:8px;color:var(--mute);font-size:12.5px;margin-top:8px;flex-wrap:wrap}
-.meta a{color:var(--accent)}
-.ctl{display:flex;gap:10px;align-items:center;margin-top:8px;font-size:13px}
-.ctl input{flex:1;accent-color:var(--accent)}
-.links a{display:block;background:var(--panel);border:1px solid var(--line);padding:12px 14px;margin-bottom:8px;color:var(--ink);text-decoration:none}
-.links a:hover{border-color:var(--accent)}
-.err{color:var(--mute);font-size:13px;margin-top:24px}
-dialog{border:0;padding:0;max-width:96vw;background:transparent}dialog::backdrop{background:#000c}dialog img{max-width:96vw;max-height:94vh}
-@media(max-width:760px){body{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px}nav button{width:auto;border-left:0;border-bottom:3px solid transparent}nav button[aria-current=true]{border-bottom-color:var(--accent)}.gen,h1{width:100%}}
-</style>
-</head>
-<body>
-<nav id="nav"><h1>Weather desk</h1><div class="gen" id="gen">Loading…</div></nav>
-<main><div id="view" class="grid"></div><p class="err" id="err"></p></main>
-<dialog id="dlg"><img id="big" alt=""></dialog>
-<script>
-let data, current = "All";
-const $ = s => document.querySelector(s), el = (t, p = {}, k = []) => { const e = Object.assign(document.createElement(t), p); k.forEach(c => e.append(c)); return e; };
-async function load() {
-  try {
-    data = await (await fetch("data/manifest.json?t=" + Date.now())).json();
-  } catch (e) { $("#gen").textContent = "Could not load data/manifest.json. The first build may not have finished."; return; }
-  $("#gen").textContent = "Updated " + data.generated;
-  const groups = ["All", ...new Set(data.panels.map(p => p.group)), "Links"];
-  document.querySelectorAll("nav button").forEach(b => b.remove());
-  groups.forEach(g => { const b = el("button", { textContent: g }); b.onclick = () => { current = g; render(); }; b.dataset.g = g; $("#nav").append(b); });
-  $("#err").textContent = data.errors.length ? "Some sources failed in the last build: " + data.errors.join("; ") : "";
-  render();
-}
-function render() {
-  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-current", b.dataset.g === current));
-  const v = $("#view"); v.replaceChildren(); v.className = current === "Links" ? "links" : "grid";
-  if (current === "Links") { data.links.forEach(l => v.append(el("a", { href: l.url, target: "_blank", rel: "noopener", textContent: l.group + ": " + l.title }))); return; }
-  data.panels.filter(p => current === "All" || p.group === current).forEach(p => {
-    const img = el("img", { src: p.frames[0].img + "?t=" + encodeURIComponent(data.generated), alt: p.title, loading: "lazy" });
-    img.onclick = () => { $("#big").src = img.src; $("#dlg").showModal(); };
-    const a = el("article", {}, [el("h2", { textContent: p.title }), img]);
-    if (p.frames.length > 1) {
-      const lab = el("span", { textContent: p.frames[0].label }), r = el("input", { type: "range", min: 0, max: p.frames.length - 1, value: 0, ariaLabel: "Forecast hour" });
-      r.oninput = () => { const f = p.frames[r.value]; img.src = f.img + "?t=" + encodeURIComponent(data.generated); lab.textContent = f.label; };
-      a.append(el("div", { className: "ctl" }, [r, lab]));
-    }
-    const m = el("div", { className: "meta" }, [el("span", { textContent: "Updated " + p.updated })]);
-    if (p.source) m.append(el("a", { href: p.source, target: "_blank", rel: "noopener", textContent: "Source" }));
-    a.append(m); v.append(a);
-  });
-}
-$("#dlg").onclick = () => $("#dlg").close();
-load(); setInterval(load, 15 * 60 * 1000);
-</script>
-</body>
-</html>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head>
+<body data-page="index" data-group="" data-title="Home" data-blurb="">
+<main id="app"></main>
+<script src="app.js"></script></body></html>

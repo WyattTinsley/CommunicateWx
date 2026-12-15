@@ -11,7 +11,7 @@ CFG = json.loads((ROOT / "config.json").read_text())
 HDR = {"User-Agent": "personal-weather-dashboard (GitHub Actions)"}
 now = dt.datetime.now(dt.timezone.utc)
 stamp = now.strftime("%Y-%m-%d %H:%M UTC")
-panels, errors = [], []
+panels, errors, latest = [], [], {}
 
 def get(url):
     r = requests.get(url, headers=HDR, timeout=60); r.raise_for_status(); return r
@@ -40,6 +40,7 @@ def index_charts():
             df = pd.read_csv(io.StringIO(get(ix["url"]).text), sep=r"\s+", header=None,
                              names=["y","m","d","v"]).tail(180)
             df["t"] = pd.to_datetime(dict(year=df.y, month=df.m, day=df.d))
+            latest[ix["id"]] = {"v": round(float(df.v.iloc[-1]), 2), "d": str(df.t.iloc[-1].date())}
             fig, ax = plt.subplots(figsize=(8, 3.2), dpi=130)
             ax.bar(df.t, df.v, color=["#b5483a" if v > 0 else "#2f6c8f" for v in df.v], width=1)
             ax.axhline(0, color="#222", lw=.8); ax.set_title(f'{ix["title"]} (last 180 days)', loc="left")
@@ -51,6 +52,7 @@ def index_charts():
 def oni_chart():
     def one():
         df = pd.read_csv(io.StringIO(get(CFG["oni_url"]).text), sep=r"\s+").tail(60)
+        latest["oni"] = {"v": round(float(df.ANOM.iloc[-1]), 2), "s": f"{df.SEAS.iloc[-1]} {df.YR.iloc[-1]}"}
         fig, ax = plt.subplots(figsize=(8, 3.2), dpi=130)
         ax.bar(range(len(df)), df.ANOM, color=["#b5483a" if v >= .5 else "#2f6c8f" if v <= -.5 else "#999" for v in df.ANOM])
         ax.axhline(.5, ls="--", c="#b5483a", lw=.8); ax.axhline(-.5, ls="--", c="#2f6c8f", lw=.8)
@@ -106,5 +108,5 @@ def gfs_maps():
 
 for name, fn in [("cpc images", cpc_images), ("index charts", index_charts), ("oni", oni_chart), ("gfs", gfs_maps)]:
     safe(name, fn)
-(OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "links": CFG["links"], "errors": errors}, indent=1))
+(OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "links": CFG["links"], "latest": latest, "errors": errors}, indent=1))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
