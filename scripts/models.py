@@ -453,7 +453,116 @@ class GDPS:
             out["csnow"] = out["apcp"].copy(data=(wet & (t <= 273.65)).astype("float32")); out["crain"] = out["apcp"].copy(data=(wet & (t > 273.65)).astype("float32"))
             out["cicep"] = out["apcp"].copy(data=np.zeros_like(pr, dtype="float32")); out["cfrzr"] = out["cicep"]
 
-SOURCES = {"gfs": GFS, "gefs": GEFS, "ifs": IFS, "aifs": AIFS, "gdps": GDPS}
+class ICON:
+    """DWD ICON global (13 km icosahedral grid), nearest-point regridded onto a 0.2 degree latitude/longitude grid."""
+    id, name, res, meteo = "icon", "ICON", "0.2°", False
+    hours = list(range(0, 181, 6))
+    derived = ("crain", "csnow", "cicep", "cfrzr")
+    B = "https://opendata.dwd.de/weather/nwp/v1/m/icon/p/"
+    # standard key -> (DWD variable, pressure level in Pa or None)
+    fields = {"t2m": ("T_2M", None), "d2m": ("TD_2M", None), "msl": ("PMSL", None), "u10": ("U_10M", None), "v10": ("V_10M", None),
+              "gust": ("VMAX_10M", None), "tcc": ("CLCT", None), "cape": ("CAPE_ML", None), "apcp": ("TOT_PREC", None),
+              "t850": ("T", 85000), "z500": ("FI", 50000), "z1000": ("FI", 100000), "u250": ("U", 25000), "v250": ("V", 25000)}
+    LAT = np.arange(-90, 90.01, 0.2); LON = np.arange(0, 360, 0.2)
+    _idx = None
+    @classmethod
+    def url(cls, run, f, var, lev=None):
+        r = f"r/{run:%Y-%m-%dT%H}%3A00/s/PT{f:03d}H00M.grib2"
+        return cls.B + var + ("/lvt1/100/lv1/%d/" % lev if lev else "/") + r
+    @classmethod
+    def latest_run(cls, now):
+        import requests
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=3)
+        t = t.replace(hour=(t.hour // 6) * 6)
+        for k in range(8):
+            c = t - dt.timedelta(hours=6 * k)
+            if requests.head(cls.url(c, 0, "T_2M"), timeout=30).status_code == 200: return c
+        raise RuntimeError("no recent ICON run found")
+    @classmethod
+    def values(cls, url):
+        import requests, tempfile, xarray as xr
+        r = requests.get(url, timeout=180)
+        if r.status_code != 200: return None
+        with tempfile.NamedTemporaryFile(suffix=".grib2", delete=False) as fh: fh.write(r.content); fn = fh.name
+        try:
+            ds = xr.open_dataset(fn, engine="cfgrib", backend_kwargs={"indexpath": ""})
+            return np.asarray(ds[list(ds.data_vars)[0]].values, dtype="float32").ravel()
+        finally:
+            try: os.remove(fn)
+            except Exception: pass
+    @classmethod
+    def index(cls, run):
+        """For every target grid point, the index of the nearest ICON cell (cached on disk; the grid never changes)."""
+        if cls._idx is not None: return cls._idx
+        fn = os.path.join(os.environ.get("HERBIE_DIR", "/tmp/herbie"), "icon_idx_0p2.npy")
+        if os.path.exists(fn):
+            try: cls._idx = np.load(fn); return cls._idx
+            except Exception: pass
+        from scipy.spatial import cKDTree
+        clat = cls.values(cls.url(run, 0, "CLAT")); clon = cls.values(cls.url(run, 0, "CLON"))
+        la, lo = np.degrees(clat), np.degrees(clon)
+        def xyz(la, lo):
+            la, lo = np.radians(la), np.radians(lo); return np.stack([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)], -1)
+        LO, LA = np.meshgrid(cls.LON, cls.LAT)
+        _, idx = cKDTree(xyz(la, lo)).query(xyz(LA.ravel(), LO.ravel()), workers=-1)
+        idx = idx.reshape(LA.shape).astype("int32")
+        os.makedirs(os.path.dirname(fn), exist_ok=True); np.save(fn, idx)
+        cls._idx = idx; return idx
+    @classmethod
+    def grid(cls, run, vals):
+        import xarray as xr
+        return xr.DataArray(vals[cls.index(run)], coords={"latitude": cls.LAT, "longitude": cls.LON}, dims=("latitude", "longitude"))
+    @classmethod
+    def get(cls, run, f, var, lev=None):
+        v = cls.values(cls.url(run, f, var, lev))
+        return None if v is None else v
+    @classmethod
+    def load(cls, run, f, need):
+        probe = cls.values(cls.url(run, f, "T_2M"))
+        if probe is None: return None
+        raw = {"t2m": probe}
+        for k in sorted(set(need)):
+            if k in raw or k not in cls.fields or k == "apcp": continue
+            var, lev = cls.fields[k]
+            try:
+                v = cls.get(run, f, var, lev)
+                if v is not None: raw[k] = v
+            except Exception as e: print(f"  [icon f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+        for k in ("z500", "z1000"):
+            if k in raw: raw[k] = raw[k] / 9.80665                       # geopotential -> geopotential height
+        out = {k: cls.grid(run, v) for k, v in raw.items()}
+        if "apcp" in need and f >= 6:
+            try: cls.precip(run, f, out)
+            except Exception as e: print(f"  [icon f{f:03d}] precip: {type(e).__name__}: {str(e)[:90]}", flush=True)
+        return out
+    @classmethod
+    def precip(cls, run, f, out):
+        """6 hour precipitation from the running total; type from the snow share of the running rain and snow totals."""
+        tot = {}
+        for key, var in (("tp", "TOT_PREC"), ("sn", None), ("rn", None)):
+            pass
+        def cum(ff, vars_):
+            acc = None
+            for v in vars_:
+                x = cls.get(run, ff, v)
+                if x is None: return None
+                acc = x if acc is None else acc + x
+            return acc
+        t1, t0 = cum(f, ["TOT_PREC"]), (cum(f - 6, ["TOT_PREC"]) if f > 6 else 0)
+        if t1 is None or t0 is None: return
+        pr = np.clip(t1 - t0, 0, None); out["apcp"] = cls.grid(run, pr)
+        try:
+            s1, s0 = cum(f, ["SNOW_GSP", "SNOW_CON"]), (cum(f - 6, ["SNOW_GSP", "SNOW_CON"]) if f > 6 else 0)
+            snow = np.clip(s1 - s0, 0, None) if s1 is not None and s0 is not None else None
+        except Exception: snow = None
+        t = out["t2m"].values; wet = cls.grid(run, pr).values > 0.05
+        if snow is None: frac = (np.interp(t, [272.15, 275.15], [1, 0])); fr = np.where(wet, frac, 0)
+        else: fr = np.where(pr > 0.05, cls.grid(run, snow).values / np.maximum(cls.grid(run, pr).values, 1e-6), 0)
+        cf = {"csnow": wet & (fr >= .7), "cicep": wet & (fr >= .3) & (fr < .7), "cfrzr": wet & (fr < .3) & (t <= 273.15)}
+        cf["crain"] = wet & (fr < .3) & ~cf["cfrzr"]
+        for k, m in cf.items(): out[k] = out["t2m"].copy(data=m.astype("float32"))
+
+SOURCES = {"gfs": GFS, "gefs": GEFS, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON}
 
 # ----------------------------------------------------------------------------- airports / meteograms
 AIRPORTS = None            # list of dicts, filled by load_airports()
