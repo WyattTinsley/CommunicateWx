@@ -160,7 +160,7 @@ def models_step():
     sys.path.insert(0, str(ROOT / "scripts")); import models
     test = (ROOT / "scripts" / "model_test").exists()
     kw = dict(hours=[0, 24, 48], only={"t2m", "t2m_anom", "mslp", "z500_anom", "precip6", "wind10"}) if test else {}
-    entry, notes = models.render_model("gfs", OUT / "models", now, **kw)
+    entry, notes = models.render_model("gfs", OUT / "models", now, cache=ROOT / ".cache", **kw)
     MODELS.append(entry)
     for n in notes[:12]: errors.append("gfs map: " + n)
     if len(notes) > 12: errors.append(f"gfs map: {len(notes) - 12} more notes")

@@ -405,32 +405,57 @@ def warm_cartopy():
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces_lines")
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces")
 
-def render_model(mid, outroot, now, hours=None, only=None, procs=None):
+RENDER_VERSION = 1   # bump when map styling changes so cached frames are redrawn
+
+def render_model(mid, outroot, now, hours=None, only=None, procs=None, cache=None):
+    """Incremental: hours already rendered for the current run (marked in `cache`) are skipped, so repeated builds only draw what NOAA has newly published."""
     from pathlib import Path
+    import shutil
     outroot = Path(outroot); S = SOURCES[mid]
+    cache = Path(cache) if cache else None
     run = S.latest_run(now)
     hrs = hours or S.hours
     ids = [p["id"] for p in PARAMS if (only is None or p["id"] in only)]
+    pdir = None
+    if cache:
+        pdir = cache / mid / "pts"; rf = cache / mid / "run.txt"
+        sig = f"{run.isoformat()}|v{RENDER_VERSION}|{','.join(ids)}"
+        if not rf.exists() or rf.read_text().strip() != sig:      # new model run: start clean
+            shutil.rmtree(outroot / mid, ignore_errors=True); shutil.rmtree(cache / mid, ignore_errors=True)
+            pdir.mkdir(parents=True, exist_ok=True); rf.write_text(sig)
+        pdir.mkdir(parents=True, exist_ok=True)
+    have = {f for f in hrs if pdir and (pdir / f"{f:03d}.npz").exists()}
+    todo = [f for f in hrs if f not in have]
+    print(f"{mid} run {run:%Y-%m-%d %HZ}: {len(have)} hours cached, {len(todo)} to render", flush=True)
     warm_cartopy(); build_regions()
     try: load_airports()
     except Exception as e: notes0 = [f"airports: {type(e).__name__}: {str(e)[:100]}"]
     else: notes0 = []
-    jobs = [(mid, run.isoformat(), f, outroot, ids) for f in hrs]
-    got, notes, pbh = {}, list(notes0), {}
-    with Pool(procs or os.cpu_count() or 2, maxtasksperchild=4) as pool:
-        for (done, nt, pts), job in zip(pool.imap(work, jobs), jobs):
-            notes += nt
-            if pts is not None: pbh[job[2]] = pts
-            for pid, reg in done: got.setdefault(pid, {}).setdefault(reg, 0); got[pid][reg] += 1
+    jobs = [(mid, run.isoformat(), f, outroot, ids) for f in todo]
+    notes = list(notes0)
+    if jobs:
+        with Pool(procs or os.cpu_count() or 2, maxtasksperchild=4) as pool:
+            for (done, nt, pts), job in zip(pool.imap(work, jobs), jobs):
+                notes += [n for n in nt if "not published yet" not in n]
+                f = job[2]
+                if pts is not None and pdir is not None and not nt:            # only mark an hour finished if nothing went wrong
+                    np.savez(pdir / f"{f:03d}.npz", **pts)
+                elif pts is not None and pdir is None: pass
+    pbh = {}
+    if pdir:
+        for f in hrs:
+            fn = pdir / f"{f:03d}.npz"
+            if fn.exists():
+                z = np.load(fn); pbh[f] = {k: z[k] for k in z.files}
     params = []
     for p in PARAMS:
-        if p["id"] not in got: continue
         rr = {}
         for reg in REGIONS:
             dd = outroot / mid / reg / p["id"]
             if dd.exists():
                 h = sorted(int(x.stem) for x in dd.glob("*.webp"))
                 if h: rr[reg] = h
+        if not rr: continue
         params.append({"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "regions": rr})
     entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), "init": f"{run:%HZ %m/%d}",
              "regions": [{"id": k, "label": v["label"], "group": v["group"]} for k, v in REGIONS.items()], "params": params}

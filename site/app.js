@@ -39,7 +39,7 @@ function models(){
   const regOK=(r,p)=>!!p.regions[r];
   if(!S.m.regions.some(r=>r.id===S.r))S.r=S.m.regions.some(r=>r.id==="conus")?"conus":S.m.regions[0].id;
   if(!cur()||!regOK(S.r,cur()))S.p=(S.m.params.find(p=>p.id==="t2m"&&regOK(S.r,p))||S.m.params.find(p=>regOK(S.r,p))||S.m.params[0]).id;
-  const pad=n=>String(n).padStart(3,"0"),url=f=>src(`data/models/${S.m.id}/${S.r}/${S.p}/${pad(f)}.webp`);
+  const pad=n=>String(n).padStart(3,"0"),url=f=>`data/models/${S.m.id}/${S.r}/${S.p}/${pad(f)}.webp?r=${encodeURIComponent(S.m.run)}`;
   const hrs=()=>cur().regions[S.r]||[];
   // ---- frame cache + canvas: every frame is decoded before it is shown, so stepping and playing never flicker
   const cache=new Map(),cv=h("canvas",{class:"mapcv"}),ctx=cv.getContext("2d");
