@@ -86,4 +86,5 @@ function meteo(){
     setTimeout(()=>{const c=right.querySelector('[aria-current="true"]');c&&c.scrollIntoView({block:"nearest"})},0)}
   app.append(h("h1",{text:"Meteograms"}),h("div",{class:"tabs"},[h("button",{text:S.m.name,"aria-current":"true"}),...["GEFS","ECMWF","AIFS","CMC","ICON","HRRR","NAM"].map(n=>h("button",{text:n,disabled:true,title:"Coming soon"}))]),h("div",{class:"vwrap"},[left,stage,right]));
   go();
+  window.onhashchange=()=>{const q=decodeURIComponent(location.hash.slice(1)).split("/");const ap=find(q[1])?q[1]:S.ap,ch=CHARTS.some(c=>c[0]===q[2])?q[2]:S.ch;if(ap!==S.ap||ch!==S.ch){S.ap=ap;S.ch=ch;S.open[find(ap).st]=true;go()}};
 }
