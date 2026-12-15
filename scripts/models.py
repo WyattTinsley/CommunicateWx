@@ -821,6 +821,9 @@ def work(args):
                         k = max(2, 200 // len(lon))
                         arr, plon, plat = smooth(arr, lon, lat, k)
                         if cont is not None: cont = smooth(cont, lon, lat, k)[0]
+                    if os.environ.get("MODEL_TRACE"):
+                        a0 = arr[0] if isinstance(arr, tuple) else arr
+                        print(f"  [trace f{f:03d}] {p['id']}/{region} shape={np.shape(a0)} min={np.nanmin(a0):.3g} max={np.nanmax(a0):.3g} nan={int(np.isnan(a0).sum())}", flush=True)
                     draw_map(p, region, arr, cont, wind, plon, plat, f"{tl} \u2022 {p['label']} ({p['units']})", tr, d / f"{f:03d}.webp", region_label=R["label"], wind_grid=(lon, lat), label_data=((arr0, lon, lat) if p["labels"] else None))
                     done.append((p["id"], region))
                 except Exception as e:
