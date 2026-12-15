@@ -31,10 +31,11 @@ function groupPage(){
 }
 function models(){
   const MS=M.models||[];
-  const soon=["GEFS","ECMWF","AIFS","CMC","HRRR","RRFS"];
+  const soon=["HRRR","RRFS"].filter(n=>!MS.some(x=>x.name.includes(n)));
   if(!MS.length){app.append(h("h1",{text:"Models"}),h("p",{class:"note",text:"No model maps in the latest build. Check the Actions tab for the model maps step."}));return}
   const hp=decodeURIComponent(location.hash.slice(1)).split("/");
   const S={m:MS.find(x=>x.id===hp[0])||MS[0],r:hp[1],p:hp[2],f:0,pop:false,speed:1,open:{},q:"",playing:false,gen:0};
+  window.addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1)).split("/")[0];if(id&&id!==S.m.id&&MS.some(x=>x.id===id))location.reload()});
   const cur=()=>S.m.params.find(p=>p.id===S.p);
   const regOK=(r,p)=>!!p.regions[r];
   const fix=()=>{
