@@ -257,7 +257,119 @@ class GEFS:
                     except Exception as e: print(f"  [gefs spr f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
         return out
 
-SOURCES = {"gfs": GFS, "gefs": GEFS}
+class _ECMWFOpen:
+    """ECMWF open data on Google storage: read the .index, then pull only the messages we need with HTTP range requests."""
+    meteo = False
+    path = ""; res = "0.25°"; run_step = 12
+    fields = {}
+    hours = list(range(0, 241, 6)) + list(range(252, 361, 12))
+    @classmethod
+    def base(cls, run, f): return f"https://storage.googleapis.com/ecmwf-open-data/{run:%Y%m%d}/{run:%H}z/{cls.path}/0p25/oper/{run:%Y%m%d%H}0000-{f}h-oper-fc"
+    @classmethod
+    def latest_run(cls, now):
+        import requests
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=5)
+        t = t.replace(hour=(t.hour // cls.run_step) * cls.run_step)
+        for k in range(8):
+            c = t - dt.timedelta(hours=cls.run_step * k)
+            if requests.head(cls.base(c, 0) + ".index", timeout=30).status_code == 200: return c
+        raise RuntimeError(f"no recent {cls.path} run found")
+    @classmethod
+    def index(cls, run, f):
+        import requests
+        r = requests.get(cls.base(run, f) + ".index", timeout=60)
+        return [json.loads(x) for x in r.text.splitlines()] if r.status_code == 200 else None
+    @classmethod
+    def grab(cls, run, f, rows, param, levtype, level=None):
+        import requests, tempfile, xarray as xr
+        for r in rows:
+            if r["param"] == param and r.get("levtype") == levtype and (level is None or r.get("levelist") == str(level)):
+                a, b = r["_offset"], r["_offset"] + r["_length"] - 1
+                resp = requests.get(cls.base(run, f) + ".grib2", headers={"Range": f"bytes={a}-{b}"}, timeout=120)
+                resp.raise_for_status()
+                with tempfile.NamedTemporaryFile(suffix=".grib2", delete=False) as fh: fh.write(resp.content); fn = fh.name
+                try:
+                    ds = xr.open_dataset(fn, engine="cfgrib", backend_kwargs={"indexpath": ""})
+                    da = ds[list(ds.data_vars)[0]].load().squeeze(drop=True)
+                finally:
+                    try: os.remove(fn)
+                    except Exception: pass
+                return cls.norm(da)
+        return None
+    @staticmethod
+    def norm(da):
+        da = da.rename({k: v for k, v in (("lat", "latitude"), ("lon", "longitude")) if k in da.dims})
+        da = da.assign_coords(longitude=(da.longitude % 360)).sortby("longitude").sortby("latitude")
+        return da.reset_coords(drop=True)
+    @classmethod
+    def load(cls, run, f, need):
+        rows = cls.index(run, f)
+        if rows is None: return None
+        out = {}
+        for k in sorted(set(need)):
+            spec = cls.fields.get(k)
+            if not spec: continue
+            try:
+                da = cls.grab(run, f, rows, *spec)
+                if da is not None: out[k] = da
+            except Exception as e: print(f"  [{cls.path} f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+        if "tcc" in out: out["tcc"] = out["tcc"] * 100
+        if "apcp" in out: cls.precip(run, f, rows, out, need)
+        return out
+    @classmethod
+    def precip(cls, run, f, rows, out, need):
+        """6 hour precipitation = difference of the accumulated total (metres) between this hour and 6 h earlier."""
+        out.pop("apcp", None)
+        if f < 6: return
+        prev = cls.index(run, f - 6)
+        if prev is None: return
+        tp0 = cls.grab(run, f - 6, prev, "tp", "sfc"); tp1 = cls.grab(run, f, rows, "tp", "sfc")
+        if tp1 is None: return
+        if tp0 is None:
+            if f - 6 > 0: return
+            tp0 = tp1 * 0                                           # nothing has fallen at step 0
+        out["apcp"] = (tp1 - tp0).clip(min=0) * 1000.0
+        out["_tp6"] = out["apcp"]
+        cls.ptype(run, f, rows, prev, out)
+    @classmethod
+    def ptype(cls, run, f, rows, prev, out): pass
+
+class IFS(_ECMWFOpen):
+    id, name, run_step, path = "ifs", "ECMWF IFS", 12, "ifs"
+    derived = ("crain", "csnow", "cicep", "cfrzr")
+    fields = {"t2m": ("2t", "sfc"), "d2m": ("2d", "sfc"), "msl": ("msl", "sfc"), "u10": ("10u", "sfc"), "v10": ("10v", "sfc"),
+              "gust": ("10fg", "sfc"), "tcc": ("tcc", "sfc"), "pwat": ("tcwv", "sfc"), "cape": ("mucape", "sfc"),
+              "t850": ("t", "pl", 850), "z500": ("gh", "pl", 500), "z1000": ("gh", "pl", 1000), "u250": ("u", "pl", 250), "v250": ("v", "pl", 250),
+              "apcp": ("tp", "sfc")}
+    @classmethod
+    def ptype(cls, run, f, rows, prev, out):
+        pt = cls.grab(run, f, rows, "ptype", "sfc")
+        if pt is None: return
+        c = pt.values
+        for key, codes in (("crain", (1, 11)), ("csnow", (5, 6)), ("cicep", (7, 8, 9)), ("cfrzr", (3, 12))):
+            out[key] = pt.copy(data=np.isin(np.rint(c), codes).astype("float32"))
+
+class AIFS(_ECMWFOpen):
+    id, name, run_step, path = "aifs", "ECMWF AIFS", 6, "aifs-single"
+    derived = ("crain", "csnow", "cicep", "cfrzr")
+    hours = list(range(0, 241, 6)) + list(range(252, 361, 12))
+    fields = {"t2m": ("2t", "sfc"), "d2m": ("2d", "sfc"), "msl": ("msl", "sfc"), "u10": ("10u", "sfc"), "v10": ("10v", "sfc"),
+              "tcc": ("tcc", "sfc"), "pwat": ("tcw", "sfc"), "t850": ("t", "pl", 850), "z500": ("gh", "pl", 500), "z1000": ("gh", "pl", 1000),
+              "u250": ("u", "pl", 250), "v250": ("v", "pl", 250), "apcp": ("tp", "sfc")}
+    @classmethod
+    def ptype(cls, run, f, rows, prev, out):
+        """AIFS has no precipitation type, so derive it: snowfall share of the 6 h total, with freezing rain when it is rain below 0 C."""
+        sf1 = cls.grab(run, f, rows, "sf", "sfc"); sf0 = cls.grab(run, f - 6, prev, "sf", "sfc")
+        if sf0 is None and f - 6 == 0 and sf1 is not None: sf0 = sf1 * 0
+        if sf1 is None or sf0 is None or "t2m" not in out: return
+        tp = out["apcp"].values; snow = np.clip((sf1 - sf0).values * 1000.0, 0, None)
+        frac = np.where(tp > 0.05, snow / np.maximum(tp, 1e-6), 0.0); t = out["t2m"].values
+        wet = tp > 0.05
+        fl = {"csnow": wet & (frac >= .7), "cicep": wet & (frac >= .3) & (frac < .7), "cfrzr": wet & (frac < .3) & (t <= 273.15)}
+        fl["crain"] = wet & (frac < .3) & ~fl["cfrzr"]
+        for key, m in fl.items(): out[key] = out["apcp"].copy(data=m.astype("float32"))
+
+SOURCES = {"gfs": GFS, "gefs": GEFS, "ifs": IFS, "aifs": AIFS}
 
 # ----------------------------------------------------------------------------- airports / meteograms
 AIRPORTS = None            # list of dicts, filled by load_airports()
@@ -529,7 +641,7 @@ RENDER_VERSION = 5   # bump when map styling changes so cached frames are redraw
 
 def model_params(S):
     """Parameters whose input fields this source can supply."""
-    keys = set(S.fields) | {"d2m"} | ({k + "_s" for k in ("t2m", "msl", "z500", "t850")} if getattr(S, "spread", False) else set())
+    keys = set(S.fields) | set(getattr(S, "derived", ())) | {"d2m"} | ({k + "_s" for k in ("t2m", "msl", "z500", "t850")} if getattr(S, "spread", False) else set())
     return [p for p in PARAMS if all(k in keys for k in p["need"])]
 
 def _sig(run, ids): return f"{run.isoformat()}|v{RENDER_VERSION}|{','.join(ids)}"
