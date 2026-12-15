@@ -546,9 +546,6 @@ class ICON:
     @classmethod
     def precip(cls, run, f, out):
         """6 hour precipitation from the running total; type from the snow share of the running rain and snow totals."""
-        tot = {}
-        for key, var in (("tp", "TOT_PREC"), ("sn", None), ("rn", None)):
-            pass
         def cum(ff, vars_):
             acc = None
             for v in vars_:
@@ -558,14 +555,16 @@ class ICON:
             return acc
         t1, t0 = cum(f, ["TOT_PREC"]), (cum(f - 6, ["TOT_PREC"]) if f > 6 else 0)
         if t1 is None or t0 is None: return
-        pr = np.clip(t1 - t0, 0, None); out["apcp"] = cls.grid(run, pr)
+        G = cls.grid
+        pr_raw = np.clip(t1 - t0, 0, None); out["apcp"] = G(run, pr_raw); pr = out["apcp"].values
+        snow = None
         try:
             s1, s0 = cum(f, ["SNOW_GSP", "SNOW_CON"]), (cum(f - 6, ["SNOW_GSP", "SNOW_CON"]) if f > 6 else 0)
-            snow = np.clip(s1 - s0, 0, None) if s1 is not None and s0 is not None else None
+            if s1 is not None and s0 is not None: snow = G(run, np.clip(s1 - s0, 0, None)).values
         except Exception: snow = None
-        t = out["t2m"].values; wet = cls.grid(run, pr).values > 0.05
-        if snow is None: frac = (np.interp(t, [272.15, 275.15], [1, 0])); fr = np.where(wet, frac, 0)
-        else: fr = np.where(pr > 0.05, cls.grid(run, snow).values / np.maximum(cls.grid(run, pr).values, 1e-6), 0)
+        t = out["t2m"].values; wet = pr > 0.05
+        if snow is None: fr = np.where(wet, np.interp(t, [272.15, 275.15], [1, 0]), 0)
+        else: fr = np.where(wet, snow / np.maximum(pr, 1e-6), 0)
         cf = {"csnow": wet & (fr >= .7), "cicep": wet & (fr >= .3) & (fr < .7), "cfrzr": wet & (fr < .3) & (t <= 273.15)}
         cf["crain"] = wet & (fr < .3) & ~cf["cfrzr"]
         for k, m in cf.items(): out[k] = out["t2m"].copy(data=m.astype("float32"))
