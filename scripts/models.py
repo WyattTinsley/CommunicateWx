@@ -769,6 +769,7 @@ def work(args):
     ps = [PBYID[i] for i in want_ids]
     need = sorted({k for p in ps for k in p["need"]} | set(PT_NEEDS if (AIRPORTS and S.meteo) else []))
     done, notes, pts = [], [], None
+    import faulthandler; faulthandler.dump_traceback_later(int(os.environ.get("WATCHDOG", "900")), exit=False)
     try:
         F = S.load(run, f, need)
         if not F: return done, [f"f{f:03d}: not published yet"], None

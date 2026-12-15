@@ -1,7 +1,7 @@
 """Works out, for every model, the newest run whose first file is published, and the shard matrix for the workflow. Needs only `requests`."""
 import datetime as dt, json, os, requests
 
-MODELS = {"gfs": 8, "gefs": 4, "ifs": 4, "aifs": 4, "gdps": 3, "icon": 3}      # model id -> number of parallel shard jobs
+MODELS = {"gfs": 8, "gefs": 4, "ifs": 4, "aifs": 4, "gdps": 3}      # model id -> number of parallel shard jobs
 now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, minute=0, second=0, microsecond=0)
 
 def newest(step, lag, urls):
