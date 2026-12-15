@@ -156,7 +156,8 @@ class GFS:
               "u10": ":UGRD:10 m above ground", "v10": ":VGRD:10 m above ground", "gust": ":GUST:surface",
               "apcp": ":APCP:surface", "pwat": ":PWAT:entire atmosphere", "cape": ":CAPE:surface",
               "tcc": ":TCDC:entire atmosphere", "t850": ":TMP:850 mb", "z500": ":HGT:500 mb",
-              "u250": ":UGRD:250 mb", "v250": ":VGRD:250 mb"}
+              "u250": ":UGRD:250 mb", "v250": ":VGRD:250 mb",
+              "tmax": ":TMAX:2 m above ground", "tmin": ":TMIN:2 m above ground"}
     @staticmethod
     def H(run, f):
         from herbie import Herbie
@@ -188,6 +189,78 @@ class GFS:
         return out
 
 SOURCES = {"gfs": GFS}
+
+# ----------------------------------------------------------------------------- airports / meteograms
+AIRPORTS = None            # list of dicts, filled by load_airports()
+PT_NEEDS = ["t2m", "d2m", "u10", "v10", "gust", "apcp", "msl", "tcc", "pwat", "cape", "tmax", "tmin"]
+STATES = {"AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado", "CT": "Connecticut", "DE": "Delaware", "DC": "District of Columbia",
+          "FL": "Florida", "GA": "Georgia", "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois", "IN": "Indiana", "IA": "Iowa", "KS": "Kansas", "KY": "Kentucky", "LA": "Louisiana",
+          "ME": "Maine", "MD": "Maryland", "MA": "Massachusetts", "MI": "Michigan", "MN": "Minnesota", "MS": "Mississippi", "MO": "Missouri", "MT": "Montana", "NE": "Nebraska",
+          "NV": "Nevada", "NH": "New Hampshire", "NJ": "New Jersey", "NM": "New Mexico", "NY": "New York", "NC": "North Carolina", "ND": "North Dakota", "OH": "Ohio", "OK": "Oklahoma",
+          "OR": "Oregon", "PA": "Pennsylvania", "RI": "Rhode Island", "SC": "South Carolina", "SD": "South Dakota", "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont",
+          "VA": "Virginia", "WA": "Washington", "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming"}
+AIRPORT_CSV = "https://davidmegginson.github.io/ourairports-data/airports.csv"
+
+def load_airports():
+    """US airports with 4-letter ICAO idents (OurAirports, public domain), with local time zone."""
+    global AIRPORTS
+    import csv, re, requests
+    r = requests.get(AIRPORT_CSV, timeout=90); r.raise_for_status()
+    rows = list(csv.DictReader(io.StringIO(r.text)))
+    try:
+        from timezonefinder import TimezoneFinder; tf = TimezoneFinder()
+    except Exception as e:
+        print("timezonefinder unavailable:", e, flush=True); tf = None
+    out = []
+    for a in rows:
+        if a["iso_country"] != "US" or a["type"] not in ("large_airport", "medium_airport", "small_airport"): continue
+        st = a["iso_region"].split("-")[-1]
+        icao = a["ident"]
+        if st not in STATES or not re.fullmatch(r"(K|P[AHGJKFMW])[A-Z0-9]{3}", icao): continue
+        lat, lon = float(a["latitude_deg"]), float(a["longitude_deg"])
+        tz = (tf.timezone_at(lat=lat, lng=lon) if tf else None) or "America/New_York"
+        try: el = int(float(a["elevation_ft"]))
+        except Exception: el = None
+        out.append(dict(id=icao, name=a["name"], st=st, lat=lat, lon=lon, elev=el, tz=tz, big=a["type"] != "small_airport"))
+    AIRPORTS = sorted(out, key=lambda a: (a["st"], a["name"]))
+    print(f"{len(AIRPORTS)} airports", flush=True)
+
+def _grid_idx(da, lat, lon):
+    la = da.latitude.values; lo = da.longitude.values
+    iy = np.clip(np.rint((lat - la[0]) / (la[1] - la[0])).astype(int), 0, len(la) - 1)
+    ix = np.rint(((lon % 360) - lo[0]) / (lo[1] - lo[0])).astype(int) % len(lo)
+    return iy, ix, la[iy], lo[ix]
+
+def point_values(F):
+    """Nearest-grid-point values at every airport, in display units. Returns {var: array} (NaN where a field is missing)."""
+    if not AIRPORTS or "t2m" not in F: return None
+    lat = np.array([a["lat"] for a in AIRPORTS]); lon = np.array([a["lon"] for a in AIRPORTS])
+    iy, ix, glat, glon = _grid_idx(F["t2m"], lat, lon)
+    g = lambda k: F[k].values[iy, ix].astype("float64") if k in F else np.full(len(AIRPORTS), np.nan)
+    u, v = g("u10"), g("v10")
+    return {"t2m": K2F(g("t2m")), "d2m": K2F(g("d2m")), "tmax": K2F(g("tmax")), "tmin": K2F(g("tmin")),
+            "wind": np.hypot(u, v) * 2.23694, "wdir": (270 - np.degrees(np.arctan2(v, u))) % 360, "gust": g("gust") * 2.23694,
+            "apcp": g("apcp") / 25.4, "msl": g("msl") / 100, "tcc": g("tcc"), "pwat": g("pwat"), "cape": g("cape")}
+
+def write_meteo(mid, run, outroot, pts_by_hour):
+    """One JSON per state: {hours, airports:{ICAO:{...,v:{var:[...]}}}}. pts_by_hour: {fhr: {var: array}}."""
+    from pathlib import Path
+    import math
+    hrs = sorted(pts_by_hour)
+    if not hrs or not AIRPORTS: return None
+    d = Path(outroot) / "meteo" / mid; d.mkdir(parents=True, exist_ok=True)
+    lat = np.array([a["lat"] for a in AIRPORTS]); lon = np.array([a["lon"] for a in AIRPORTS])
+    S = SOURCES[mid]; got = {}
+    idx = {a["id"]: i for i, a in enumerate(AIRPORTS)}
+    vars_ = list(next(iter(pts_by_hour.values())).keys())
+    by_state = {}
+    for i, a in enumerate(AIRPORTS):
+        v = {k: [None if not np.isfinite(pts_by_hour[f][k][i]) else round(float(pts_by_hour[f][k][i]), 1) for f in hrs] for k in vars_}
+        by_state.setdefault(a["st"], {})[a["id"]] = {"n": a["name"], "lat": round(a["lat"], 4), "lon": round(a["lon"], 4), "el": a["elev"], "tz": a["tz"], "v": v}
+    for st, aps in by_state.items():
+        (d / f"{st}.json").write_text(json.dumps({"model": mid, "run": run.isoformat(), "hours": hrs, "airports": aps}, separators=(",", ":")))
+    index = [{"st": st, "name": STATES[st], "airports": [{"id": a["id"], "n": a["name"], "big": a["big"]} for a in AIRPORTS if a["st"] == st]} for st in sorted(STATES, key=lambda k: STATES[k]) if st in by_state]
+    return index
 
 # ----------------------------------------------------------------------------- rendering
 def to_webp(fig, path):
@@ -276,11 +349,13 @@ def work(args):
     mid, run_iso, f, outroot, want_ids = args
     S = SOURCES[mid]; run = dt.datetime.fromisoformat(run_iso)
     ps = [PBYID[i] for i in want_ids]
-    need = sorted({k for p in ps for k in p["need"]})
-    done, notes = [], []
+    need = sorted({k for p in ps for k in p["need"]} | set(PT_NEEDS if AIRPORTS else []))
+    done, notes, pts = [], [], None
     try:
         F = S.load(run, f, need)
-        if not F: return done, [f"f{f:03d}: not published yet"]
+        if not F: return done, [f"f{f:03d}: not published yet"], None
+        try: pts = point_values(F)
+        except Exception as e: notes.append(f"f{f:03d} points: {type(e).__name__}: {str(e)[:100]}")
         valid = run + dt.timedelta(hours=f)
         tl = f"{S.name} {S.res}"
         tr = f"Init: {run:%HZ %m/%d}   Valid: {valid:%a %HZ %m/%d}   Hour {f}"
@@ -319,7 +394,7 @@ def work(args):
                     if os.environ.get("MODEL_TRACE"): traceback.print_exc()
     except Exception as e:
         notes.append(f"f{f:03d}: {type(e).__name__}: {str(e)[:120]}")
-    return done, notes
+    return done, notes, pts
 
 def warm_cartopy():
     """Download Natural Earth files once, before the workers fork."""
@@ -337,11 +412,15 @@ def render_model(mid, outroot, now, hours=None, only=None, procs=None):
     hrs = hours or S.hours
     ids = [p["id"] for p in PARAMS if (only is None or p["id"] in only)]
     warm_cartopy(); build_regions()
+    try: load_airports()
+    except Exception as e: notes0 = [f"airports: {type(e).__name__}: {str(e)[:100]}"]
+    else: notes0 = []
     jobs = [(mid, run.isoformat(), f, outroot, ids) for f in hrs]
-    got, notes = {}, []
+    got, notes, pbh = {}, list(notes0), {}
     with Pool(procs or os.cpu_count() or 2, maxtasksperchild=4) as pool:
-        for done, nt in pool.imap_unordered(work, jobs):
+        for (done, nt, pts), job in zip(pool.imap(work, jobs), jobs):
             notes += nt
+            if pts is not None: pbh[job[2]] = pts
             for pid, reg in done: got.setdefault(pid, {}).setdefault(reg, 0); got[pid][reg] += 1
     params = []
     for p in PARAMS:
@@ -355,4 +434,6 @@ def render_model(mid, outroot, now, hours=None, only=None, procs=None):
         params.append({"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "regions": rr})
     entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), "init": f"{run:%HZ %m/%d}",
              "regions": [{"id": k, "label": v["label"], "group": v["group"]} for k, v in REGIONS.items()], "params": params}
+    try: entry["meteo"] = write_meteo(mid, run, outroot, pbh)
+    except Exception as e: notes.append(f"meteo json: {type(e).__name__}: {str(e)[:100]}")
     return entry, notes

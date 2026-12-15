@@ -11,3 +11,4 @@ gcsfs
 zarr
 fsspec
 scipy
+timezonefinder

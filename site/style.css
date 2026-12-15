@@ -95,3 +95,7 @@ body[data-page=home] main{max-width:none;padding:0}
 .sched th,.sched td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--ln);vertical-align:top}
 .sched thead th{font:600 13px "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .sched td.nt{color:var(--mute)}.chip{font-size:12px;padding:2px 8px;border:1px solid var(--ln);color:var(--mute)}.chip.live{background:var(--acc);border-color:var(--acc);color:#111;font-weight:600}
+
+.mstage{min-width:0}.mhead{background:#fff;color:#111;padding:8px 12px;font-size:14px;line-height:1.45;border:1px solid var(--ln);border-bottom:0}
+.mwrap{position:relative;background:#f6f6f4;color:#111;border:1px solid var(--ln)}.mchart{width:100%;height:auto;display:block;color:#111}
+.mtip{display:none;position:absolute;top:6px;right:8px;background:#111e;color:#fff;padding:5px 9px;font-size:13px;pointer-events:none;max-width:70%}
