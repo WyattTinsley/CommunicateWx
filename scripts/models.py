@@ -334,7 +334,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     cax = fig.add_axes([0.08, 0.05, 0.62, 0.02])
     cb = fig.colorbar(cs, cax=cax, orientation="horizontal"); cb.ax.tick_params(labelsize=8, length=2)
     lv_ = P_["levels"]; nl = len(lv_)
-    if nl > 40: cb.set_ticks(lv_[::5])
+    if nl > 40: cb.set_ticks(lv_[::10])
     elif nl > 14: cb.set_ticks(lv_[::2])
     cb.set_label(P_["units"], fontsize=8, labelpad=1)
     fig.text(.012, .012, "WyattsWeatherModels", fontsize=7.5, color="#888", va="bottom")
