@@ -151,7 +151,7 @@ def clim_field(key, valid, like):
 # ----------------------------------------------------------------------------- sources
 class GFS:
     id, name, res = "gfs", "GFS", "0.25°"
-    hours = list(range(0, 241, 6))
+    hours = list(range(0, 241, 6)) + list(range(252, 385, 12))   # 6-hourly to day 10, then 12-hourly to day 16
     fields = {"t2m": ":TMP:2 m above ground", "d2m": ":DPT:2 m above ground", "msl": ":PRMSL:mean sea level",
               "u10": ":UGRD:10 m above ground", "v10": ":VGRD:10 m above ground", "gust": ":GUST:surface",
               "apcp": ":APCP:surface", "pwat": ":PWAT:entire atmosphere", "cape": ":CAPE:surface",
