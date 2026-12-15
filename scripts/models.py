@@ -72,6 +72,10 @@ PARAMS = [
     P("gust", "Surface · Pressure & Wind", "Wind Gust", "mph", ["gust"], lambda f: f["gust"] * 2.23694, lv(0, 90, 5), ramp(WIND, lv(0, 90, 5)), extend="max"),
     P("precip6", "Surface · Precipitation", "6 hr Precipitation", "in", ["apcp"], lambda f: f["apcp"] / 25.4, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2, 3], ramp(PRECIP, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2, 3]), extend="max"),
     P("ptype", "Surface · Precipitation", "Precip Type 6 hr \u2022 MSLP \u2022 Thickness", "mm", ["apcp", "crain", "csnow", "cicep", "cfrzr", "msl", "z500", "z1000"], None, PT_LV, None, ptype=True, extend="max"),
+    P("t2m_spread", "Ensemble · Spread", "2 m Temperature Spread", "°F", ["t2m_s"], lambda f: f["t2m_s"] * 1.8, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
+    P("mslp_spread", "Ensemble · Spread", "MSLP Spread", "hPa", ["msl_s"], lambda f: f["msl_s"] / 100, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
+    P("z500_spread", "Ensemble · Spread", "500 mb Height Spread", "dam", ["z500_s"], lambda f: f["z500_s"] / 10, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
+    P("t850_spread", "Ensemble · Spread", "850 mb Temperature Spread", "°C", ["t850_s"], lambda f: f["t850_s"], lv(0, 12, 1), ramp([(0, "#ffffff"), (2, "#9ad0f0"), (5, "#f2e04a"), (8, "#e0402a"), (12, "#6b0a38")], lv(0, 12, 1)), extend="max"),
     P("pwat", "Surface · Moisture", "Precipitable Water", "mm", ["pwat"], lambda f: f["pwat"], lv(0, 80, 4), ramp(PWAT, lv(0, 80, 4)), extend="max"),
     P("cape", "Surface · Convection", "CAPE", "J/kg", ["cape"], lambda f: f["cape"], [50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500], ramp(CAPE, [50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500]), extend="max"),
     P("cloud", "Surface · Clouds", "Total Cloud Cover", "%", ["tcc"], lambda f: f["tcc"], lv(0, 100, 10), ramp(CLOUD, lv(0, 100, 10)), extend="neither"),
@@ -154,7 +158,7 @@ def clim_field(key, valid, like):
 
 # ----------------------------------------------------------------------------- sources
 class GFS:
-    id, name, res = "gfs", "GFS", "0.25°"
+    id, name, res, meteo = "gfs", "GFS", "0.25°", True
     hours = list(range(0, 241, 6)) + list(range(252, 385, 12))   # 6-hourly to day 10, then 12-hourly to day 16
     fields = {"t2m": ":TMP:2 m above ground", "d2m": ":DPT:2 m above ground", "msl": ":PRMSL:mean sea level",
               "u10": ":UGRD:10 m above ground", "v10": ":VGRD:10 m above ground", "gust": ":GUST:surface",
@@ -193,7 +197,67 @@ class GFS:
                 print(f"  [gfs f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
         return out
 
-SOURCES = {"gfs": GFS}
+def _dew_from_rh(t_k, rh):
+    """Dew point (K) from temperature (K) and relative humidity (%) with the Magnus formula."""
+    a, b = 17.625, 243.04
+    tc = t_k - 273.15; g = np.log(np.clip(rh, 1, 100) / 100.0) + a * tc / (b + tc)
+    return b * g / (a - g) + 273.15
+
+class GEFS:
+    """GEFS ensemble mean (and spread) from the 0.5 degree 'a' files, which reach day 16."""
+    id, name, res, meteo, spread = "gefs", "GEFS Mean", "0.5°", False, True
+    hours = list(range(0, 241, 6)) + list(range(252, 385, 12))
+    fields = {"t2m": ":TMP:2 m above ground", "rh2": ":RH:2 m above ground", "msl": ":PRMSL:mean sea level",
+              "u10": ":UGRD:10 m above ground", "v10": ":VGRD:10 m above ground", "apcp": ":APCP:surface",
+              "pwat": ":PWAT:entire atmosphere", "tcc": ":TCDC:entire atmosphere", "t850": ":TMP:850 mb", "z500": ":HGT:500 mb",
+              "z1000": ":HGT:1000 mb", "u250": ":UGRD:250 mb", "v250": ":VGRD:250 mb",
+              "crain": ":CRAIN:surface", "csnow": ":CSNOW:surface", "cicep": ":CICEP:surface", "cfrzr": ":CFRZR:surface"}
+    @staticmethod
+    def H(run, f, member="avg"):
+        from herbie import Herbie
+        return Herbie(run, model="gefs", product="atmos.5", member=member, fxx=f, verbose=False, save_dir=os.environ.get("HERBIE_DIR", "/tmp/herbie"))
+    @classmethod
+    def latest_run(cls, now):
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=4)
+        t = t.replace(hour=(t.hour // 6) * 6)
+        for k in range(8):
+            cand = t - dt.timedelta(hours=6 * k)
+            try:
+                if cls.H(cand, 0).grib: return cand
+            except Exception: pass
+        raise RuntimeError("no recent GEFS run found")
+    @staticmethod
+    def _get(H, key, search):
+        ds = H.xarray(search, remove_grib=False)
+        if isinstance(ds, list): ds = next((d for d in ds if len(d.data_vars)), ds[0])
+        return ds[list(ds.data_vars)[0]].squeeze(drop=True)
+    @classmethod
+    def load(cls, run, f, need):
+        base = {k[:-2] if k.endswith("_s") else k for k in need}
+        if "d2m" in base: base |= {"t2m", "rh2"}; base.discard("d2m")
+        H = cls.H(run, f)
+        if not H.grib: return None
+        out = {}
+        for k in sorted(base):
+            if k not in cls.fields: continue
+            try: out[k] = cls._get(H, k, cls.fields[k])
+            except Exception as e: print(f"  [gefs f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+        if "t2m" in out and "rh2" in out:
+            out["d2m"] = out["t2m"].copy(data=_dew_from_rh(out["t2m"].values, out["rh2"].values))
+        # ensemble-mean categorical fractions -> one dominant type per grid point (needs a fair share of members)
+        if all(k in out for k in ("crain", "csnow", "cicep", "cfrzr")):
+            st = np.stack([out[k].values for k in ("crain", "csnow", "cicep", "cfrzr")]); top = st.argmax(0); mx = st.max(0)
+            for i, k in enumerate(("crain", "csnow", "cicep", "cfrzr")): out[k] = out[k].copy(data=((top == i) & (mx >= 0.25)).astype("float32"))
+        sp = [k for k in need if k.endswith("_s")]
+        if sp:
+            Hs = cls.H(run, f, "spr")
+            if Hs.grib:
+                for k in sp:
+                    try: out[k] = cls._get(Hs, k, cls.fields[k[:-2]])
+                    except Exception as e: print(f"  [gefs spr f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+        return out
+
+SOURCES = {"gfs": GFS, "gefs": GEFS}
 
 # ----------------------------------------------------------------------------- airports / meteograms
 AIRPORTS = None            # list of dicts, filled by load_airports()
@@ -391,13 +455,15 @@ def work(args):
     mid, run_iso, f, outroot, want_ids = args
     S = SOURCES[mid]; run = dt.datetime.fromisoformat(run_iso)
     ps = [PBYID[i] for i in want_ids]
-    need = sorted({k for p in ps for k in p["need"]} | set(PT_NEEDS if AIRPORTS else []))
+    need = sorted({k for p in ps for k in p["need"]} | set(PT_NEEDS if (AIRPORTS and S.meteo) else []))
     done, notes, pts = [], [], None
     try:
         F = S.load(run, f, need)
         if not F: return done, [f"f{f:03d}: not published yet"], None
-        try: pts = point_values(F)
-        except Exception as e: notes.append(f"f{f:03d} points: {type(e).__name__}: {str(e)[:100]}")
+        if S.meteo:
+            try: pts = point_values(F)
+            except Exception as e: notes.append(f"f{f:03d} points: {type(e).__name__}: {str(e)[:100]}")
+        else: pts = {}
         valid = run + dt.timedelta(hours=f)
         tl = f"{S.name} {S.res}"
         tr = f"Hour: {f} \u2022 Valid: {valid:%HZ %a %d %b %Y}"
@@ -461,6 +527,11 @@ def warm_cartopy():
 
 RENDER_VERSION = 5   # bump when map styling changes so cached frames are redrawn
 
+def model_params(S):
+    """Parameters whose input fields this source can supply."""
+    keys = set(S.fields) | {"d2m"} | ({k + "_s" for k in ("t2m", "msl", "z500", "t850")} if getattr(S, "spread", False) else set())
+    return [p for p in PARAMS if all(k in keys for k in p["need"])]
+
 def _sig(run, ids): return f"{run.isoformat()}|v{RENDER_VERSION}|{','.join(ids)}"
 
 def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
@@ -468,7 +539,7 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
     from pathlib import Path
     import shutil
     outroot = Path(outroot); cache = Path(cache); S = SOURCES[mid]
-    ids = [p["id"] for p in PARAMS if (only is None or p["id"] in only)]
+    ids = [p["id"] for p in model_params(S) if (only is None or p["id"] in only)]
     pdir = cache / mid / "pts"; rf = cache / mid / "run.txt"; sig = _sig(run, ids)
     if not rf.exists() or rf.read_text().strip() != sig:          # new model run or new styling: start clean
         shutil.rmtree(outroot / mid, ignore_errors=True); shutil.rmtree(cache / mid, ignore_errors=True)
@@ -478,8 +549,9 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
     print(f"{mid} run {run:%Y-%m-%d %HZ}: {len(hrs) - len(todo)} hours cached, {len(todo)} to render: {todo}", flush=True)
     warm_cartopy(); build_regions()
     notes = []
-    try: load_airports()
-    except Exception as e: notes.append(f"airports: {type(e).__name__}: {str(e)[:100]}")
+    if S.meteo:
+        try: load_airports()
+        except Exception as e: notes.append(f"airports: {type(e).__name__}: {str(e)[:100]}")
     jobs = [(mid, run.isoformat(), f, outroot, ids) for f in todo]
     if jobs:
         with Pool(procs or os.cpu_count() or 2, maxtasksperchild=4) as pool:
@@ -497,8 +569,9 @@ def assemble(mid, outroot, run, cache, hrs):
     outroot = Path(outroot); cache = Path(cache); S = SOURCES[mid]
     notes = []
     build_regions()
-    try: load_airports()
-    except Exception as e: notes.append(f"airports: {type(e).__name__}: {str(e)[:100]}")
+    if S.meteo:
+        try: load_airports()
+        except Exception as e: notes.append(f"airports: {type(e).__name__}: {str(e)[:100]}")
     pbh, pdir = {}, cache / mid / "pts"
     for f in hrs:
         fn = pdir / f"{f:03d}.npz"
@@ -518,8 +591,9 @@ def assemble(mid, outroot, run, cache, hrs):
         params.append({"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "regions": rr})
     entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), "init": f"{run:%HZ %m/%d}",
              "regions": [{"id": k, "label": v["label"], "group": v["group"]} for k, v in REGIONS.items()], "params": params}
-    try: entry["meteo"] = write_meteo(mid, run, outroot, pbh)
-    except Exception as e: notes.append(f"meteo json: {type(e).__name__}: {str(e)[:100]}")
+    if S.meteo:
+        try: entry["meteo"] = write_meteo(mid, run, outroot, pbh)
+        except Exception as e: notes.append(f"meteo json: {type(e).__name__}: {str(e)[:100]}")
     return entry, notes
 
 def render_model(mid, outroot, now, hours=None, only=None, procs=None, cache=None, run=None):

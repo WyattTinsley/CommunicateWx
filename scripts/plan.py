@@ -1,7 +1,7 @@
 """Works out, for every model, the newest run whose first file is published, and the shard matrix for the workflow. Needs only `requests`."""
 import datetime as dt, json, os, requests
 
-MODELS = {"gfs": 8}      # model id -> number of parallel shard jobs
+MODELS = {"gfs": 8, "gefs": 4}      # model id -> number of parallel shard jobs
 now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, minute=0, second=0, microsecond=0)
 
 def newest(step, lag, urls):
@@ -15,6 +15,7 @@ def newest(step, lag, urls):
 
 FINDERS = {
     "gfs": lambda: newest(6, 3, lambda t: f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{t:%Y%m%d}/{t:%H}/atmos/gfs.t{t:%H}z.pgrb2.0p25.f000.idx"),
+    "gefs": lambda: newest(6, 4, lambda t: f"https://noaa-gefs-pds.s3.amazonaws.com/gefs.{t:%Y%m%d}/{t:%H}/atmos/pgrb2ap5/geavg.t{t:%H}z.pgrb2a.0p50.f000"),
 }
 
 runs = {}
