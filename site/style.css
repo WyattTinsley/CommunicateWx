@@ -58,3 +58,11 @@ body[data-page=home] main{max-width:none;padding:0}
 
 .tabs.big button{font-size:24px;padding:8px 22px}
 .grid.one{grid-template-columns:minmax(0,980px)}
+
+.tabs{overflow-y:hidden;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+@media(max-width:800px){
+.top{height:auto;flex-wrap:wrap;gap:0 10px;padding:6px 10px}
+.top nav{order:3;flex:1 0 100%;height:42px}
+.top button{margin-left:auto;padding:4px 8px;font-size:13px}
+.side h3:last-of-type,.side h3:last-of-type~button{display:none}
+}

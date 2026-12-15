@@ -134,6 +134,7 @@ def tele_forecasts():
             rd = lambda m: pd.read_csv(io.StringIO(get(CSV.format(n=n, m=m, lv=lv)).text), parse_dates=["time", "valid_time"])
             g, e = rd("gfs"), rd("gefs")
             an = g[g.lead == 0].sort_values("valid_time").tail(60)
+            latest[n] = {"v": round(float(an[col].iloc[-1]), 2), "d": str(an.valid_time.iloc[-1].date())}
             inits = sorted(g.time.unique())[-8:]; last = pd.Timestamp(inits[-1])
             end = last + pd.Timedelta(days=16); xlim = (an.valid_time.iloc[0], end)
             # GFS deterministic: analyzed + last 8 runs
@@ -165,7 +166,7 @@ def tele_forecasts():
             add("Teleconnections", f"{N} GEFS ensemble forecast", [{"label": "", "img": f"data/img/{fb}"}], CSV.format(n=n, m="gefs", lv=lv))
         safe(f"{n} forecast charts", one)
 
-for name, fn in [("cpc images", cpc_images), ("index charts", index_charts), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("gfs", gfs_maps)]:
+for name, fn in [("cpc images", cpc_images), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("gfs", gfs_maps)]:
     safe(name, fn)
 (OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "links": CFG["links"], "latest": latest, "errors": errors}, indent=1))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
