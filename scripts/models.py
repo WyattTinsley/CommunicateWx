@@ -369,7 +369,91 @@ class AIFS(_ECMWFOpen):
         fl["crain"] = wet & (frac < .3) & ~fl["cfrzr"]
         for key, m in fl.items(): out[key] = out["apcp"].copy(data=m.astype("float32"))
 
-SOURCES = {"gfs": GFS, "gefs": GEFS, "ifs": IFS, "aifs": AIFS}
+class GDPS:
+    """Canadian GDPS global model (15 km, 0.15 degree grid): one small GRIB file per variable and level, fetched through Herbie."""
+    id, name, res, meteo = "gdps", "CMC GDPS", "0.15°", False
+    hours = list(range(0, 241, 6))
+    derived = ("crain", "csnow", "cicep", "cfrzr")
+    # standard key -> candidate (variable, level) names in MSC's file naming
+    fields = {"t2m": [("AirTemp", "AGL-2m")], "d2m": [("DewPoint", "AGL-2m")], "msl": [("Pressure", "MSL")],
+              "u10": [("UWind", "AGL-10m"), ("WindU", "AGL-10m")], "v10": [("VWind", "AGL-10m"), ("WindV", "AGL-10m")],
+              "tcc": [("CloudCover", "Sfc"), ("CloudCover", "NTAtm"), ("TotalCloudCover", "Sfc")],
+              "t850": [("AirTemp", "IsbL-0850")], "z500": [("GeopotentialHeight", "IsbL-0500")], "z1000": [("GeopotentialHeight", "IsbL-1000")],
+              "u250": [("UWind", "IsbL-0250"), ("WindU", "IsbL-0250")], "v250": [("VWind", "IsbL-0250"), ("WindV", "IsbL-0250")],
+              "apcp": [("Precip-Accum6h", "Sfc")]}
+    @staticmethod
+    def H(run, f, var, lev):
+        from herbie import Herbie
+        return Herbie(run, model="gdps", variable=var, level=lev, fxx=f, verbose=False, save_dir=os.environ.get("HERBIE_DIR", "/tmp/herbie"))
+    @classmethod
+    def latest_run(cls, now):
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=4)
+        t = t.replace(hour=(t.hour // 12) * 12)
+        for k in range(6):
+            c = t - dt.timedelta(hours=12 * k)
+            try:
+                if cls.H(c, 0, "AirTemp", "AGL-2m").grib: return c
+            except Exception: pass
+        raise RuntimeError("no recent GDPS run found")
+    @classmethod
+    def one(cls, run, f, var, lev):
+        H = cls.H(run, f, var, lev)
+        if not H.grib: return None
+        ds = H.xarray(remove_grib=False)
+        if isinstance(ds, list): ds = ds[0]
+        da = ds[list(ds.data_vars)[0]].load().squeeze(drop=True)
+        return _ECMWFOpen.norm(da)
+    @classmethod
+    def load(cls, run, f, need):
+        out = {}
+        for k in sorted(set(need)):
+            if k not in cls.fields: continue
+            for var, lev in cls.fields[k]:
+                try:
+                    da = cls.one(run, f, var, lev)
+                    if da is not None: out[k] = da; break
+                except Exception as e: print(f"  [gdps f{f:03d}] {k} {var}/{lev}: {type(e).__name__}: {str(e)[:80]}", flush=True)
+            if k == "apcp" and k in out:
+                pass
+        if "t2m" not in out and f == 0: return None if not out else out
+        # units: MSC mixes K/C, Pa/hPa, dam/m, fraction/percent: normalise by magnitude
+        def fix(k, test, fn):
+            if k in out and test(float(np.nanmean(out[k].values))): out[k] = out[k].copy(data=fn(out[k].values))
+        for k in ("t2m", "d2m", "t850"): fix(k, lambda m: m < 100, lambda v: v + 273.15)
+        fix("msl", lambda m: m < 2000, lambda v: v * 100)
+        for k in ("z500", "z1000"): fix(k, lambda m: abs(m) < 700, lambda v: v * 10)
+        fix("tcc", lambda m: m <= 1.01, lambda v: v * 100)
+        if "d2m" not in out and "t2m" in out:
+            try:
+                dep = cls.one(run, f, "DewPointDepression", "AGL-2m")
+                if dep is not None: out["d2m"] = out["t2m"].copy(data=out["t2m"].values - dep.values)
+            except Exception as e: print(f"  [gdps f{f:03d}] d2m depression: {type(e).__name__}: {str(e)[:80]}", flush=True)
+        if "apcp" in out:
+            if float(np.nanmax(out["apcp"].values)) < 2.0: pass    # already small values: metres of water -> mm below
+            out["apcp"] = out["apcp"].copy(data=np.clip(out["apcp"].values, 0, None) * (1000.0 if float(np.nanmax(out["apcp"].values)) < 1.0 and float(np.nanmean(out["apcp"].values)) < 0.001 else 1.0))
+            cls.ptype(run, f, out)
+        return out
+    @classmethod
+    def ptype(cls, run, f, out):
+        """Type from MSC's rain/snow/ice-pellet/freezing-rain accumulations (largest wins); falls back to a 2 m temperature rule."""
+        pr = out["apcp"].values; got = {}
+        for key, var in (("csnow", "Snow-Accum6h"), ("cicep", "IcePellets-Accum6h"), ("cfrzr", "FreezingRain-Accum6h")):
+            try:
+                da = cls.one(run, f, var, "Sfc")
+                if da is not None: got[key] = np.clip(da.values, 0, None)
+            except Exception: pass
+        wet = pr > 0.05
+        if got:
+            sc = {k: np.where(wet, v, 0) for k, v in got.items()}
+            rain = np.clip(pr - sum(sc.values()), 0, None)
+            stack = np.stack([rain] + [sc.get(k, np.zeros_like(pr)) for k in ("csnow", "cicep", "cfrzr")]); top = stack.argmax(0)
+            for i, k in enumerate(("crain", "csnow", "cicep", "cfrzr")): out[k] = out["apcp"].copy(data=((top == i) & wet).astype("float32"))
+        elif "t2m" in out:
+            t = out["t2m"].values
+            out["csnow"] = out["apcp"].copy(data=(wet & (t <= 273.65)).astype("float32")); out["crain"] = out["apcp"].copy(data=(wet & (t > 273.65)).astype("float32"))
+            out["cicep"] = out["apcp"].copy(data=np.zeros_like(pr, dtype="float32")); out["cfrzr"] = out["cicep"]
+
+SOURCES = {"gfs": GFS, "gefs": GEFS, "ifs": IFS, "aifs": AIFS, "gdps": GDPS}
 
 # ----------------------------------------------------------------------------- airports / meteograms
 AIRPORTS = None            # list of dicts, filled by load_airports()
