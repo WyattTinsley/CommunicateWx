@@ -511,7 +511,9 @@ class ICON:
             except Exception: pass
         from scipy.spatial import cKDTree
         clat = cls.values(cls.url(run, 0, "CLAT")); clon = cls.values(cls.url(run, 0, "CLON"))
-        la, lo = np.degrees(clat), np.degrees(clon)
+        print(f"  [icon] CLAT range {np.nanmin(clat):.3f}..{np.nanmax(clat):.3f}  CLON range {np.nanmin(clon):.3f}..{np.nanmax(clon):.3f}  n={clat.size}", flush=True)
+        rad = np.nanmax(np.abs(clat)) <= 1.6                              # radians if |lat| never exceeds pi/2
+        la, lo = (np.degrees(clat), np.degrees(clon)) if rad else (clat, clon)
         def xyz(la, lo):
             la, lo = np.radians(la), np.radians(lo); return np.stack([np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)], -1)
         LO, LA = np.meshgrid(cls.LON, cls.LAT)
