@@ -99,3 +99,4 @@ body[data-page=home] main{max-width:none;padding:0}
 .mstage{min-width:0}.mhead{background:#fff;color:#111;padding:8px 12px;font-size:14px;line-height:1.45;border:1px solid var(--ln);border-bottom:0}
 .mwrap{position:relative;background:#f6f6f4;color:#111;border:1px solid var(--ln)}.mchart{width:100%;height:auto;display:block;color:#111}
 .mtip{display:none;position:absolute;top:6px;right:8px;background:#111e;color:#fff;padding:5px 9px;font-size:13px;pointer-events:none;max-width:70%}
+@media(max-width:900px){.mstage{order:-1}}

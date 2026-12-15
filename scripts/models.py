@@ -248,7 +248,7 @@ def write_meteo(mid, run, outroot, pts_by_hour):
     import math
     hrs = sorted(pts_by_hour)
     if not hrs or not AIRPORTS: return None
-    d = Path(outroot) / "meteo" / mid; d.mkdir(parents=True, exist_ok=True)
+    d = Path(outroot).parent / "meteo" / mid; d.mkdir(parents=True, exist_ok=True)
     lat = np.array([a["lat"] for a in AIRPORTS]); lon = np.array([a["lon"] for a in AIRPORTS])
     S = SOURCES[mid]; got = {}
     idx = {a["id"]: i for i, a in enumerate(AIRPORTS)}
