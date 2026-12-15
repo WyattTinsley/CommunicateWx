@@ -100,6 +100,7 @@ US_REGIONS = {  # id: (label, extent)
 }
 REGION_PARAMS = ["t2m", "t2m_anom", "mslp", "precip6", "ptype", "wind10", "z500_anom"]; REGION_MAXH = 999
 STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10"]; STATE_MAXH = 999
+STATE_SHORT = {"t2m_anom": 120, "wind10": 120}   # states only get these out to day 5 (keeps the site under the 1 GB Pages limit)
 STATE_OVERRIDE = {"ak": [-170, -130, 53, 72], "hi": [-161, -154, 18.5, 22.5]}
 REGIONS = dict(BASE_REGIONS)
 
@@ -407,6 +408,7 @@ def work(args):
             if any(k not in F for k in p["need"]): continue
             for region, R in REGIONS.items():
                 if f > R["maxh"] or (R["params"] is not None and p["id"] not in R["params"]): continue
+                if R["group"] == "States" and f > STATE_SHORT.get(p["id"], 999): continue
                 try:
                     d = outroot / mid / region / p["id"]; d.mkdir(parents=True, exist_ok=True)
                     arrs = {k: window(F[k], region) for k in p["need"]}

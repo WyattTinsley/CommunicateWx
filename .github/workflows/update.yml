@@ -77,4 +77,5 @@ jobs:
       - run: python scripts/build.py
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
+      - run: sleep 30   # let GitHub finish registering the uploaded site package
       - uses: actions/deploy-pages@v4
