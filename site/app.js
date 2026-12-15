@@ -26,14 +26,6 @@ function card(p){
   if(p.frames.length>1){const lab=h("span",{text:p.frames[0].label}),r=h("input",{type:"range",min:0,max:p.frames.length-1,value:0,"aria-label":"Forecast hour",oninput(){const f=p.frames[r.value];img.src=src(f.img);lab.textContent=f.label}});c.append(h("div",{class:"ctl"},[r,lab]))}
   c.append(h("div",{class:"meta"},[h("span",{text:"Updated "+p.updated}),p.source?h("a",{href:p.source,target:"_blank",rel:"noopener",text:"Source"}):null]));return c;
 }
-function home(){
-  const G=g=>M.panels.filter(p=>g.includes(p.group));
-  app.append(h("h1",{text:"Live model maps and climate drivers"}),h("p",{class:"lede",text:"Maps drawn from NOAA data and CPC products, rebuilt every six hours. Pick a section, or start with the model viewer."}));
-  app.append(h("div",{class:"tiles"},[["models.html","Models","GFS maps by forecast hour"],["tropics.html","Tropics","MJO phase and forecasts"],["enso.html","ENSO","El Niño / La Niña"],["teleconnections.html","Teleconnections","AO, NAO, PNA, AAO"],["stratosphere.html","Stratosphere","Polar vortex"],["links.html","Links","Tropical Tidbits, Polar WX"]].map(([u,t,s])=>h("a",{class:"tile",href:u},[h("b",{text:t}),h("span",{text:s})]))));
-  app.append(h("div",{class:"sec"},[h("h2",{text:"Latest"})]));
-  const pick=["Models","Stratosphere","Tropics","Teleconnections"].map(g=>M.panels.find(p=>p.group===g)).filter(Boolean);
-  app.append(h("div",{class:"grid"},pick.map(card)));
-}
 function groupPage(){
   const ps=M.panels.filter(p=>p.group===D.group);
   app.append(h("h1",{text:D.title}));app.append(h("p",{class:"lede",text:D.blurb||""}));
@@ -65,10 +57,11 @@ function links(){
 }
 async function init(){
   shell();
+  if(D.page==="home"){document.getElementById("tick").remove();return}
   try{M=await(await fetch("data/manifest.json?t="+Date.now())).json();T=M.generated}catch(e){}
   ticker();
   if(!M){app.append(h("h1",{text:"No data yet"}),h("p",{class:"note",text:"data/manifest.json is missing. Run the Update weather site workflow in the Actions tab."}));return}
-  ({home,models,links,tropics:groupPage,enso:groupPage,tele:groupPage,strat:groupPage})[D.page]();
+  ({models,links,tropics:groupPage,enso:groupPage,tele:groupPage,strat:groupPage})[D.page]();
   if(M.errors&&M.errors.length)app.append(h("p",{class:"note",text:"Some sources failed in the last build: "+M.errors.join("; ")}));
 }
-init();setInterval(()=>{if(!document.hidden&&D.page!=="models")location.reload()},30*60*1000);
+init();setInterval(()=>{if(!document.hidden&&D.page!=="models"&&D.page!=="home")location.reload()},30*60*1000);
