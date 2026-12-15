@@ -157,6 +157,8 @@ def clim_field(key, valid, like):
     return v
 
 # ----------------------------------------------------------------------------- sources
+_ONLY_REGIONS = set(filter(None, os.environ.get("MODEL_REGIONS", "").split(",")))   # test runs: limit regions
+
 class GFS:
     id, name, res, meteo = "gfs", "GFS", "0.25°", True
     hours = list(range(0, 241, 6)) + list(range(252, 385, 12))   # 6-hourly to day 10, then 12-hourly to day 16
@@ -779,6 +781,7 @@ def work(args):
             if any(k not in F for k in p["need"]): continue
             for region, R in REGIONS.items():
                 if f > R["maxh"] or (R["params"] is not None and p["id"] not in R["params"]): continue
+                if _ONLY_REGIONS and region not in _ONLY_REGIONS: continue
                 if R["group"] == "States" and f > STATE_SHORT.get(p["id"], 999): continue
                 try:
                     d = outroot / mid / region / p["id"]; d.mkdir(parents=True, exist_ok=True)

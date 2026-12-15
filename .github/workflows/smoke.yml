@@ -1,0 +1,30 @@
+name: Smoke test a model
+on:
+  workflow_dispatch:
+    inputs:
+      model: { description: "model id", required: true }
+      hour: { description: "forecast hour", default: "24" }
+env:
+  R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+  R2_BUCKET: wyattsweather
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: sudo apt-get update && sudo apt-get install -y libeccodes-dev libgeos-dev libproj-dev
+      - run: pip install -r requirements.txt
+      - run: python scripts/smoke.py ${{ inputs.model }} ${{ inputs.hour }} 2>&1 | tee smoke.txt
+      - name: Put samples on R2 (smoke/ folder only)
+        if: always()
+        run: |
+          rm -rf site/data/models/${{ inputs.model }}/s_va 2>/dev/null || true
+          aws s3 sync site/data/models/${{ inputs.model }} s3://$R2_BUCKET/smoke/${{ inputs.model }} --endpoint-url "$R2_ENDPOINT" --only-show-errors --content-type image/webp --cache-control "no-cache" || true
+          cd site/data/models/${{ inputs.model }} 2>/dev/null && find . -name "*.webp" | sort | head -60
