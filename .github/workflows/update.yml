@@ -1,7 +1,7 @@
 name: Update weather site
 on:
   schedule:
-    - cron: "*/30 * * * *"   # every 30 min: picks up newly published model hours
+    - cron: "11,41 * * * *"   # every 30 min, off the busy :00/:30 marks, so GitHub is less likely to skip it
   workflow_dispatch:
 permissions:
   contents: read
