@@ -1,0 +1,9 @@
+herbie-data
+xarray
+cfgrib
+eccodes
+cartopy
+matplotlib
+numpy
+pandas
+requests

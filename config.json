@@ -1,0 +1,24 @@
+{
+  "images": [
+    {"group":"Tropics","title":"MJO forecast (GEFS RMM phase diagram)","url":"https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/ensplume_full.gif","source":"https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/mjo.shtml"},
+    {"group":"ENSO","title":"CFSv2 Niño 3.4 forecast","url":"https://www.cpc.ncep.noaa.gov/products/CFSv2/imagesInd3/nino34Mon.gif","source":"https://www.cpc.ncep.noaa.gov/products/CFSv2/CFSv2seasonal.shtml"},
+    {"group":"Teleconnections","title":"AO forecast (GEFS spread)","url":"https://www.cpc.ncep.noaa.gov/products/precip/CWlink/daily_ao_index/ao.sprd2.gif","source":"https://www.cpc.ncep.noaa.gov/products/precip/CWlink/daily_ao_index/ao.shtml"},
+    {"group":"Teleconnections","title":"NAO forecast (GEFS spread)","url":"https://www.cpc.ncep.noaa.gov/products/precip/CWlink/pna/nao.sprd2.gif","source":"https://www.cpc.ncep.noaa.gov/products/precip/CWlink/pna/nao.shtml"},
+    {"group":"Teleconnections","title":"PNA forecast (GEFS spread)","url":"https://www.cpc.ncep.noaa.gov/products/precip/CWlink/pna/pna.sprd2.gif","source":"https://www.cpc.ncep.noaa.gov/products/precip/CWlink/pna/pna.shtml"},
+    {"group":"Teleconnections","title":"AAO forecast (GEFS spread)","url":"https://www.cpc.ncep.noaa.gov/products/precip/CWlink/daily_ao_index/aao/aao.sprd2.gif","source":"https://www.cpc.ncep.noaa.gov/products/precip/CWlink/daily_ao_index/aao/aao.shtml"}
+  ],
+  "indices": [
+    {"id":"ao","title":"AO index, daily","url":"https://ftp.cpc.ncep.noaa.gov/cwlinks/norm.daily.ao.index.b500101.current.ascii"},
+    {"id":"nao","title":"NAO index, daily","url":"https://ftp.cpc.ncep.noaa.gov/cwlinks/norm.daily.nao.index.b500101.current.ascii"},
+    {"id":"pna","title":"PNA index, daily","url":"https://ftp.cpc.ncep.noaa.gov/cwlinks/norm.daily.pna.index.b500101.current.ascii"},
+    {"id":"aao","title":"AAO index, daily","url":"https://ftp.cpc.ncep.noaa.gov/cwlinks/norm.daily.aao.index.b790101.current.ascii"}
+  ],
+  "oni_url": "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt",
+  "gfs_hours": [0,24,48,72,96,120,144,168,192,216,240],
+  "links": [
+    {"group":"Tropical Tidbits","title":"Model maps (GFS, ECMWF, CMC, ensembles)","url":"https://www.tropicaltidbits.com/analysis/models/"},
+    {"group":"Tropical Tidbits","title":"Tropical cyclone & invest tracker","url":"https://www.tropicaltidbits.com/storminfo/"},
+    {"group":"Polar WX","title":"Polar WX home","url":"https://www.polarwx.com/"},
+    {"group":"Polar WX","title":"Stratosphere & polar vortex","url":"https://www.polarwx.com/"}
+  ]
+}
