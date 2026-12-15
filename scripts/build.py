@@ -166,7 +166,10 @@ def tele_forecasts():
             add("Teleconnections", f"{N} GEFS ensemble forecast", [{"label": "", "img": f"data/img/{fb}"}], CSV.format(n=n, m="gefs", lv=lv))
         safe(f"{n} forecast charts", one)
 
-for name, fn in [("cpc images", cpc_images), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("gfs", gfs_maps)]:
+PROBE = (ROOT / "scripts" / "probe_mode").exists()
+for name, fn in [("cpc images", cpc_images), ("oni", oni_chart), ("tele forecasts", tele_forecasts)] + ([] if PROBE else [("gfs", gfs_maps)]):
     safe(name, fn)
+if PROBE:
+    import sys; sys.path.insert(0, str(ROOT / "scripts")); import probe; safe("probe", probe.run, OUT)
 (OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "links": CFG["links"], "latest": latest, "errors": errors}, indent=1))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
