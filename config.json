@@ -120,25 +120,25 @@
   },
   {
    "group": "Teleconnections",
-   "title": "AO forecast (GEFS ensemble)",
+   "title": "AO CPC multi-panel view (GEFS)",
    "url": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/daily_ao_index/ao.gefs.sprd2.png",
    "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/daily_ao_index/ao.shtml"
   },
   {
    "group": "Teleconnections",
-   "title": "NAO forecast (GEFS ensemble)",
+   "title": "NAO CPC multi-panel view (GEFS)",
    "url": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/pna/nao.gefs.sprd2.png",
    "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/pna/nao.shtml"
   },
   {
    "group": "Teleconnections",
-   "title": "PNA forecast (GEFS ensemble)",
+   "title": "PNA CPC multi-panel view (GEFS)",
    "url": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/pna/pna.gefs.sprd2.png",
    "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/pna/pna.shtml"
   },
   {
    "group": "Teleconnections",
-   "title": "AAO forecast (GEFS ensemble)",
+   "title": "AAO CPC multi-panel view (GEFS)",
    "url": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/daily_ao_index/aao/aao.gefs.sprd2.png",
    "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/daily_ao_index/aao/aao.shtml"
   }

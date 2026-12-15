@@ -65,12 +65,12 @@ function mjo(){
   draw();
 }
 function tele(){
-  const P=M.panels.filter(p=>p.group==="Teleconnections"),key=p=>p.title.split(" ")[0];
+  const P=M.panels.filter(p=>p.group==="Teleconnections"),key=p=>p.title.split(" ")[0],rk=p=>/deterministic/.test(p.title)?0:/ensemble forecast/.test(p.title)?1:/observed/.test(p.title)?2:3;
   const names=["AO","NAO","PNA","AAO"].filter(n=>P.some(p=>key(p)===n)),hash=location.hash.slice(1);
   let sel=names.includes(hash)?hash:names[0];const box=h("div");
   app.append(h("h1",{text:"Teleconnections"}),box);
   function draw(){
-    box.replaceChildren(tabbed(names,sel,n=>{sel=n;location.hash=n;draw()},true),h("div",{class:"grid one"},P.filter(p=>key(p)===sel).sort((a,b)=>/observed/.test(b.title)-/observed/.test(a.title)).map(card)));
+    box.replaceChildren(tabbed(names,sel,n=>{sel=n;location.hash=n;draw()},true),h("div",{class:"grid one"},P.filter(p=>key(p)===sel).sort((a,b)=>rk(a)-rk(b)).map(card)));
   }
   draw();
 }

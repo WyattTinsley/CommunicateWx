@@ -115,18 +115,57 @@ def gfs_maps():
     add("Models", f"GFS 500 mb height & 850 mb temp (run {tag})", z5, "https://registry.opendata.aws/noaa-gfs-bdp-pds/")
     add("Stratosphere", f"GFS 10 mb height: polar vortex (run {tag})", st, "https://registry.opendata.aws/noaa-gfs-bdp-pds/")
 
-def probe():
-    out = []
-    for n, lv in [("ao","z1000"),("nao","z500"),("pna","z500"),("aao","z700")]:
-        for m in ["gfs", "gefs"]:
-            u = f"https://ftp.cpc.ncep.noaa.gov/cwlinks/norm.daily.{n}.{m}.{lv}.120days.csv"
-            try:
-                t = get(u).text.splitlines(); out.append(f"## {u} ({len(t)} lines)")
-                out += [l[:300] for l in t[:4]] + [l[:300] for l in t[-2:]]
-            except Exception as e: out.append(f"## {u} FAILED {e}")
-    (OUT / "probe.txt").write_text("\n".join(out))
+IDX = [("ao", "z1000"), ("nao", "z500"), ("pna", "z500"), ("aao", "z700")]
+RUN_COLORS = ["#e8741a", "#b5121b", "#0a8a3a", "#7fd13b", "#1aa6a6", "#3b78e7", "#7b3fc4", "#6b6b6b"]
+CSV = "https://ftp.cpc.ncep.noaa.gov/cwlinks/norm.daily.{n}.{m}.{lv}.120days.csv"
+def tele_forecasts():
+    import matplotlib.dates as mdates
+    fm = matplotlib.ticker.FuncFormatter(lambda x, _: mdates.num2date(x).strftime("%d%b").upper())
+    def style(ax, title, lines, ylim, xlim):
+        ax.axhline(0, color="k", lw=2); ax.set_ylim(-ylim, ylim); ax.set_xlim(*xlim)
+        ax.xaxis.set_major_locator(mdates.DayLocator(interval=5)); ax.xaxis.set_major_formatter(fm)
+        ax.grid(True, color="#999", alpha=.5, lw=.6); ax.tick_params(labelsize=8)
+        ax.set_title(title, loc="left", fontsize=15, fontweight="bold")
+        ax.text(.01, .97, "\n".join(lines), transform=ax.transAxes, va="top", fontsize=9, color="#1f4fd8")
+        ax.text(1, 1.02, "WyattsWeatherModels", transform=ax.transAxes, ha="right", fontsize=8)
+    for n, lv in IDX:
+        def one(n=n, lv=lv):
+            N, col = n.upper(), f"{n}_index"
+            rd = lambda m: pd.read_csv(io.StringIO(get(CSV.format(n=n, m=m, lv=lv)).text), parse_dates=["time", "valid_time"])
+            g, e = rd("gfs"), rd("gefs")
+            an = g[g.lead == 0].sort_values("valid_time").tail(60)
+            inits = sorted(g.time.unique())[-8:]; last = pd.Timestamp(inits[-1])
+            end = last + pd.Timedelta(days=16); xlim = (an.valid_time.iloc[0], end)
+            # GFS deterministic: analyzed + last 8 runs
+            fig, ax = plt.subplots(figsize=(9, 4.6), dpi=130)
+            ax.plot(an.valid_time, an[col], color="#1f4fd8", lw=2.6)
+            for i, t in enumerate(inits):
+                r = g[g.time == t].sort_values("lead"); c = RUN_COLORS[i]
+                if i < len(inits) - 1:
+                    ax.plot(r.valid_time, r[col], color=c, lw=1, marker="o", ms=3.5, mfc="none", label=pd.Timestamp(t).strftime("%Y%m%d") + "00")
+                else:
+                    ax.plot(r.valid_time, r[col], color="k", lw=1.4, marker="o", ms=8, mfc="white", mec="k", label=pd.Timestamp(t).strftime("%Y%m%d") + "00 (latest)")
+            lim = max(3.0, float(g[col].abs().max()) + .5)
+            style(ax, f"GFS Deterministic {N} Forecast", [f"Analyzed {N}: blue line", "Last 8 GFS forecasts", f"Updated for {last:%Y%m%d}00Z"], lim, xlim)
+            ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=8, frameon=False); fig.tight_layout(rect=[0, 0, 1, 1])
+            fa = f"tele_{n}_gfs.png"; fig.savefig(IMG / fa); plt.close(fig)
+            add("Teleconnections", f"{N} GFS deterministic forecast: last 8 runs", [{"label": "", "img": f"data/img/{fa}"}], CSV.format(n=n, m="gfs", lv=lv))
+            # GEFS ensemble: members + mean + spread
+            sub = e[e.time == e.time.max()].sort_values(["member", "lead"]); t0 = pd.Timestamp(e.time.max())
+            fig, ax = plt.subplots(figsize=(9, 4.6), dpi=130)
+            ax.plot(an.valid_time, an[col], color="#1f4fd8", lw=2.6)
+            for m, r in sub.groupby("member"):
+                ax.plot(r.valid_time, r[col], color="#8a8a8a", lw=.8, marker="o", ms=2.5, mfc="none", alpha=.85)
+            st = sub.groupby("lead").agg(v=("valid_time", "first"), mu=(col, "mean"), sd=(col, "std")).reset_index()
+            ax.fill_between(st.v, st.mu - st.sd, st.mu + st.sd, color="#ffd400", alpha=.55, lw=0)
+            ax.plot(st.v, st.mu, color="k", lw=2, marker="o", ms=7, mfc="white", mec="k")
+            lim2 = max(3.0, float(max(an[col].abs().max(), sub[col].abs().max())) + .5)
+            style(ax, f"GEFS Ensemble {N} Forecast", [f"Analyzed {N}: blue line", f"{sub.member.nunique()} GEFS members (gray), mean (black), spread (yellow)", f"Updated for {t0:%Y%m%d}00Z"], lim2, (an.valid_time.iloc[0], t0 + pd.Timedelta(days=16)))
+            fig.tight_layout(); fb = f"tele_{n}_gefs.png"; fig.savefig(IMG / fb); plt.close(fig)
+            add("Teleconnections", f"{N} GEFS ensemble forecast", [{"label": "", "img": f"data/img/{fb}"}], CSV.format(n=n, m="gefs", lv=lv))
+        safe(f"{n} forecast charts", one)
 
-for name, fn in [("cpc images", cpc_images), ("index charts", index_charts), ("oni", oni_chart), ("probe", probe), ("gfs", gfs_maps)]:
+for name, fn in [("cpc images", cpc_images), ("index charts", index_charts), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("gfs", gfs_maps)]:
     safe(name, fn)
 (OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "links": CFG["links"], "latest": latest, "errors": errors}, indent=1))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
