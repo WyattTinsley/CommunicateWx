@@ -486,7 +486,12 @@ class ICON:
     def values(cls, url):
         import requests, tempfile, time, xarray as xr
         t0 = time.time()
-        r = requests.get(url, timeout=(20, 60))
+        for k in range(4):
+            try: r = requests.get(url, timeout=(30, 90)); break
+            except requests.RequestException as e:
+                print(f"  [icon] retry {k+1}: {type(e).__name__}", flush=True)
+                if k == 3: raise
+                time.sleep(3)
         print(f"  [icon] GET {url[len(cls.B):][:70]} -> {r.status_code} {len(r.content)>>10} KB in {time.time()-t0:.1f}s", flush=True)
         if r.status_code != 200: return None
         with tempfile.NamedTemporaryFile(suffix=".grib2", delete=False) as fh: fh.write(r.content); fn = fh.name
