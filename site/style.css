@@ -55,3 +55,6 @@ body[data-page=home] main{max-width:none;padding:0}
 .btn:hover{background:#ffc332}
 .photo{width:100%;max-width:400px;aspect-ratio:4/5;object-fit:cover;justify-self:center;box-shadow:14px 14px 0 var(--acc)}
 @media(max-width:800px){.land{grid-template-columns:1fr;gap:36px}.photo{max-width:280px;box-shadow:10px 10px 0 var(--acc)}}
+
+.tabs.big button{font-size:24px;padding:8px 22px}
+.grid.one{grid-template-columns:minmax(0,980px)}

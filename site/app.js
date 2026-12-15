@@ -1,4 +1,4 @@
-const NAV=[["home","index.html","Home"],["models","models.html","Models"],["tropics","tropics.html","Tropics"],["enso","enso.html","ENSO"],["tele","teleconnections.html","Teleconnections"],["strat","stratosphere.html","Stratosphere"],["links","links.html","Links"]];
+const NAV=[["home","index.html","Home"],["models","models.html","Models"],["mjo","mjo.html","MJO"],["enso","enso.html","ENSO"],["tele","teleconnections.html","Teleconnections"]];
 const MODELS=[["GFS",1],["GEFS",0],["ECMWF",0],["CMC",0],["NAM",0],["HRRR",0]];
 const SOON=["MSLP & precipitation","2 m temperature","250 mb jet","500 mb height anomaly","850 mb temp anomaly"];
 const h=(t,a={},k=[])=>{const e=document.createElement(t);for(const n in a){if(n==="class")e.className=a[n];else if(n==="text")e.textContent=a[n];else if(n.startsWith("on"))e[n]=a[n];else if(a[n]!==false)e.setAttribute(n,a[n]===true?"":a[n])}[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
@@ -51,9 +51,28 @@ function models(){
   document.onkeydown=e=>{if(e.key==="ArrowRight"){stop();go(S.f+1)}if(e.key==="ArrowLeft"){stop();go(S.f-1)}};
   draw();
 }
-function links(){
-  app.append(h("h1",{text:"Links"}),h("p",{class:"lede",text:"Other sites worth checking, opened in a new tab."}));
-  app.append(h("div",{class:"links"},M.links.map(l=>h("a",{href:l.url,target:"_blank",rel:"noopener",text:l.group+": "+l.title}))));
+function tabbed(items,sel,pick,big){return h("div",{class:"tabs"+(big?" big":"")},items.map(n=>h("button",{text:n,"aria-current":n===sel?"true":false,onclick(){pick(n)}})))}
+function mjo(){
+  const T=M.panels.filter(p=>p.group==="Tropics"),S=M.panels.filter(p=>p.group==="Stratosphere");
+  const subs=[...new Set(T.map(p=>p.tab||"Other"))],hash=decodeURIComponent(location.hash.slice(1));
+  let top=hash==="Stratosphere"?"Stratosphere":"MJO",sub=subs.includes(hash)?hash:subs[0];
+  const box=h("div");app.append(h("h1",{text:"MJO"}),box);
+  function draw(){
+    box.replaceChildren(tabbed(["MJO","Stratosphere"],top,n=>{top=n;location.hash=n==="MJO"?sub:n;draw()},true));
+    if(top==="MJO")box.append(tabbed(subs,sub,n=>{sub=n;location.hash=n;draw()}),h("div",{class:"grid"},T.filter(p=>(p.tab||"Other")===sub).map(card)));
+    else box.append(h("p",{class:"lede",text:"GFS 10 mb height for watching the polar vortex."}),h("div",{class:"grid"},S.map(card)));
+  }
+  draw();
+}
+function tele(){
+  const P=M.panels.filter(p=>p.group==="Teleconnections"),key=p=>p.title.split(" ")[0];
+  const names=["AO","NAO","PNA","AAO"].filter(n=>P.some(p=>key(p)===n)),hash=location.hash.slice(1);
+  let sel=names.includes(hash)?hash:names[0];const box=h("div");
+  app.append(h("h1",{text:"Teleconnections"}),box);
+  function draw(){
+    box.replaceChildren(tabbed(names,sel,n=>{sel=n;location.hash=n;draw()},true),h("div",{class:"grid one"},P.filter(p=>key(p)===sel).sort((a,b)=>/observed/.test(b.title)-/observed/.test(a.title)).map(card)));
+  }
+  draw();
 }
 async function init(){
   shell();
@@ -61,7 +80,7 @@ async function init(){
   try{M=await(await fetch("data/manifest.json?t="+Date.now())).json();T=M.generated}catch(e){}
   ticker();
   if(!M){app.append(h("h1",{text:"No data yet"}),h("p",{class:"note",text:"data/manifest.json is missing. Run the Update weather site workflow in the Actions tab."}));return}
-  ({models,links,tropics:groupPage,enso:groupPage,tele:groupPage,strat:groupPage})[D.page]();
+  ({models,mjo,enso:groupPage,tele})[D.page]();
   if(M.errors&&M.errors.length)app.append(h("p",{class:"note",text:"Some sources failed in the last build: "+M.errors.join("; ")}));
 }
 init();setInterval(()=>{if(!document.hidden&&D.page!=="models"&&D.page!=="home")location.reload()},30*60*1000);

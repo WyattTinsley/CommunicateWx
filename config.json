@@ -4,97 +4,113 @@
    "group": "Tropics",
    "title": "MJO RMM index, observed (last 40 days)",
    "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/rmm_obs40.png",
-   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/mjo.shtml"
-  },
-  {
-   "group": "Tropics",
-   "title": "MJO RMM forecast: ECMWF ensemble",
-   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/ECMF.png",
-   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml"
-  },
-  {
-   "group": "Tropics",
-   "title": "MJO RMM forecast: ECMWF ensemble, bias corrected",
-   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/ECMF_BC.png",
-   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml"
-  },
-  {
-   "group": "Tropics",
-   "title": "MJO RMM forecast: ECMWF extended range",
-   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/EMON.png",
-   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml"
-  },
-  {
-   "group": "Tropics",
-   "title": "MJO RMM forecast: ECMWF extended range, bias corrected",
-   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/EMON_BC.png",
-   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml"
-  },
-  {
-   "group": "Tropics",
-   "title": "MJO RMM forecast: Canadian (CMC) ensemble",
-   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/CANM.png",
-   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml"
-  },
-  {
-   "group": "Tropics",
-   "title": "MJO RMM forecast: JMA ensemble",
-   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/JMAN.png",
-   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml"
-  },
-  {
-   "group": "Tropics",
-   "title": "MJO RMM forecast: CFSv2, bias corrected",
-   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/NCFS.png",
-   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml"
-  },
-  {
-   "group": "Tropics",
-   "title": "MJO RMM forecast: GEFS",
-   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/GEFS.png",
-   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml"
-  },
-  {
-   "group": "Tropics",
-   "title": "MJO RMM forecast: GEFS, bias corrected",
-   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/GEFS_BC.png",
-   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml"
-  },
-  {
-   "group": "Tropics",
-   "title": "MJO RMM forecast: Australian BoM ACCESS-S1, bias corrected",
-   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/BOMM_BC.png",
-   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml"
-  },
-  {
-   "group": "Tropics",
-   "title": "MJO RMM forecast: GEFS & GFS operational",
-   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/NGFS.png",
-   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/mjo.shtml"
-  },
-  {
-   "group": "Tropics",
-   "title": "MJO RMM forecast: statistical model",
-   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/rmm_stat.png",
-   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/mjo.shtml"
-  },
-  {
-   "group": "Tropics",
-   "title": "MJO OLR anomalies, GFS forecast (time-longitude)",
-   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/recon_gfs_hov.png",
-   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/mjo.shtml"
+   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/mjo.shtml",
+   "tab": "Observed"
   },
   {
    "group": "Tropics",
    "title": "OLR anomalies, last 180 days (time-longitude)",
    "url": "https://www.cpc.ncep.noaa.gov/products/precip/intraseasonal/olr_hov_last180days_2.gif",
-   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/mjo.shtml"
+   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/mjo.shtml",
+   "tab": "Observed"
   },
   {
    "group": "Tropics",
    "title": "200 mb velocity potential, last 180 days",
    "url": "https://www.cpc.ncep.noaa.gov/products/precip/intraseasonal/tlon_vpot_web_2.gif",
-   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/mjo.shtml"
+   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/mjo.shtml",
+   "tab": "Observed"
+  },
+  {
+   "group": "Tropics",
+   "title": "MJO RMM forecast: GEFS",
+   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/GEFS.png",
+   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml",
+   "tab": "GFS / GEFS"
+  },
+  {
+   "group": "Tropics",
+   "title": "MJO RMM forecast: GEFS, bias corrected",
+   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/GEFS_BC.png",
+   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml",
+   "tab": "GFS / GEFS"
+  },
+  {
+   "group": "Tropics",
+   "title": "MJO RMM forecast: GEFS & GFS operational",
+   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/NGFS.png",
+   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/mjo.shtml",
+   "tab": "GFS / GEFS"
+  },
+  {
+   "group": "Tropics",
+   "title": "MJO OLR anomalies, GFS forecast (time-longitude)",
+   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/recon_gfs_hov.png",
+   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/mjo.shtml",
+   "tab": "GFS / GEFS"
+  },
+  {
+   "group": "Tropics",
+   "title": "MJO RMM forecast: ECMWF ensemble",
+   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/ECMF.png",
+   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml",
+   "tab": "ECMWF"
+  },
+  {
+   "group": "Tropics",
+   "title": "MJO RMM forecast: ECMWF ensemble, bias corrected",
+   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/ECMF_BC.png",
+   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml",
+   "tab": "ECMWF"
+  },
+  {
+   "group": "Tropics",
+   "title": "MJO RMM forecast: ECMWF extended range",
+   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/EMON.png",
+   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml",
+   "tab": "ECMWF"
+  },
+  {
+   "group": "Tropics",
+   "title": "MJO RMM forecast: ECMWF extended range, bias corrected",
+   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/EMON_BC.png",
+   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml",
+   "tab": "ECMWF"
+  },
+  {
+   "group": "Tropics",
+   "title": "MJO RMM forecast: Canadian (CMC) ensemble",
+   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/CANM.png",
+   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml",
+   "tab": "Canadian"
+  },
+  {
+   "group": "Tropics",
+   "title": "MJO RMM forecast: JMA ensemble",
+   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/JMAN.png",
+   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml",
+   "tab": "JMA"
+  },
+  {
+   "group": "Tropics",
+   "title": "MJO RMM forecast: CFSv2, bias corrected",
+   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/NCFS.png",
+   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml",
+   "tab": "CFSv2"
+  },
+  {
+   "group": "Tropics",
+   "title": "MJO RMM forecast: Australian BoM ACCESS-S1, bias corrected",
+   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/BOMM_BC.png",
+   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/CLIVAR/clivar_wh.shtml",
+   "tab": "Australia (BoM)"
+  },
+  {
+   "group": "Tropics",
+   "title": "MJO RMM forecast: statistical model",
+   "url": "https://www.cpc.ncep.noaa.gov/products/precip/mjo/img/rmm_stat.png",
+   "source": "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/mjo.shtml",
+   "tab": "Statistical"
   },
   {
    "group": "ENSO",
@@ -163,26 +179,5 @@
   216,
   240
  ],
- "links": [
-  {
-   "group": "Tropical Tidbits",
-   "title": "Model maps (GFS, ECMWF, CMC, ensembles)",
-   "url": "https://www.tropicaltidbits.com/analysis/models/"
-  },
-  {
-   "group": "Tropical Tidbits",
-   "title": "Tropical cyclone & invest tracker",
-   "url": "https://www.tropicaltidbits.com/storminfo/"
-  },
-  {
-   "group": "Polar WX",
-   "title": "Polar WX home",
-   "url": "https://www.polarwx.com/"
-  },
-  {
-   "group": "Polar WX",
-   "title": "Stratosphere & polar vortex",
-   "url": "https://www.polarwx.com/"
-  }
- ]
+ "links": []
 }

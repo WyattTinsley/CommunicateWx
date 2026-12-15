@@ -2,6 +2,7 @@
 Every step is isolated: if one source fails, the rest still publish."""
 import json, datetime as dt, pathlib, traceback, io
 import requests, pandas as pd
+import matplotlib.ticker
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
@@ -16,8 +17,8 @@ panels, errors, latest = [], [], {}
 def get(url):
     r = requests.get(url, headers=HDR, timeout=60); r.raise_for_status(); return r
 
-def add(group, title, frames, source=""):
-    panels.append({"group": group, "title": title, "frames": frames, "source": source, "updated": stamp})
+def add(group, title, frames, source="", tab=""):
+    panels.append({"group": group, "title": title, "frames": frames, "source": source, "updated": stamp, "tab": tab})
 
 def safe(name, fn, *a):
     try: fn(*a)
@@ -30,23 +31,31 @@ def cpc_images():
         def one(p=p, i=i):
             ext = p["url"].rsplit(".", 1)[-1]
             f = f"cpc_{i}.{ext}"; (IMG / f).write_bytes(get(p["url"]).content)
-            add(p["group"], p["title"], [{"label": "", "img": f"data/img/{f}"}], p["source"])
+            add(p["group"], p["title"], [{"label": "", "img": f"data/img/{f}"}], p["source"], p.get("tab", ""))
         safe(p["title"], one)
 
 # 2) Index time series drawn from raw CPC text files
 def index_charts():
+    import matplotlib.dates as mdates
     for ix in CFG["indices"]:
         def one(ix=ix):
             df = pd.read_csv(io.StringIO(get(ix["url"]).text), sep=r"\s+", header=None,
-                             names=["y","m","d","v"]).tail(180)
+                             names=["y","m","d","v"]).tail(120)
             df["t"] = pd.to_datetime(dict(year=df.y, month=df.m, day=df.d))
             latest[ix["id"]] = {"v": round(float(df.v.iloc[-1]), 2), "d": str(df.t.iloc[-1].date())}
-            fig, ax = plt.subplots(figsize=(8, 3.2), dpi=130)
-            ax.bar(df.t, df.v, color=["#b5483a" if v > 0 else "#2f6c8f" for v in df.v], width=1)
-            ax.axhline(0, color="#222", lw=.8); ax.set_title(f'{ix["title"]} (last 180 days)', loc="left")
-            ax.grid(alpha=.25); fig.tight_layout()
+            nm = ix["id"].upper()
+            fig, ax = plt.subplots(figsize=(9, 4.2), dpi=130)
+            ax.plot(df.t, df.v, color="#1f4fd8", lw=2.4, label="Analyzed")
+            ax.axhline(0, color="k", lw=2)
+            lim = max(3.0, float(df.v.abs().max()) + .5); ax.set_ylim(-lim, lim)
+            ax.xaxis.set_major_locator(mdates.DayLocator(interval=10))
+            ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda x, _: mdates.num2date(x).strftime("%d%b").upper()))
+            ax.grid(True, color="#999", alpha=.5, lw=.6)
+            ax.set_title(f"{nm} Index: Analyzed, last 120 days  (to {df.t.iloc[-1].strftime('%d %b %Y')})", loc="left", fontsize=14, fontweight="bold")
+            ax.text(1, 1.02, "WyattsWeatherModels", transform=ax.transAxes, ha="right", fontsize=8)
+            ax.legend(loc="upper left"); fig.tight_layout()
             f = f'idx_{ix["id"]}.png'; fig.savefig(IMG / f); plt.close(fig)
-            add("Teleconnections", ix["title"] + " (observed)", [{"label": "", "img": f"data/img/{f}"}], ix["url"])
+            add("Teleconnections", f"{nm} index: observed daily", [{"label": "", "img": f"data/img/{f}"}], ix["url"])
         safe(ix["id"], one)
 
 def oni_chart():
@@ -106,7 +115,18 @@ def gfs_maps():
     add("Models", f"GFS 500 mb height & 850 mb temp (run {tag})", z5, "https://registry.opendata.aws/noaa-gfs-bdp-pds/")
     add("Stratosphere", f"GFS 10 mb height: polar vortex (run {tag})", st, "https://registry.opendata.aws/noaa-gfs-bdp-pds/")
 
-for name, fn in [("cpc images", cpc_images), ("index charts", index_charts), ("oni", oni_chart), ("gfs", gfs_maps)]:
+def probe():
+    out = []
+    for n, lv in [("ao","z1000"),("nao","z500"),("pna","z500"),("aao","z700")]:
+        for m in ["gfs", "gefs"]:
+            u = f"https://ftp.cpc.ncep.noaa.gov/cwlinks/norm.daily.{n}.{m}.{lv}.120days.csv"
+            try:
+                t = get(u).text.splitlines(); out.append(f"## {u} ({len(t)} lines)")
+                out += [l[:300] for l in t[:4]] + [l[:300] for l in t[-2:]]
+            except Exception as e: out.append(f"## {u} FAILED {e}")
+    (OUT / "probe.txt").write_text("\n".join(out))
+
+for name, fn in [("cpc images", cpc_images), ("index charts", index_charts), ("oni", oni_chart), ("probe", probe), ("gfs", gfs_maps)]:
     safe(name, fn)
 (OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "links": CFG["links"], "latest": latest, "errors": errors}, indent=1))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
