@@ -10,12 +10,17 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: false
+env:
+  R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+  R2_BUCKET: wyattsweather
+  R2_PUBLIC_URL: https://pub-3b419871f6c443feb16f2a01b34459c9.r2.dev
 jobs:
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      run: ${{ steps.p.outputs.run }}
+      matrix: ${{ steps.p.outputs.matrix }}
+      runs: ${{ steps.p.outputs.runs }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,10 +34,12 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
-      RUN: ${{ needs.plan.outputs.run }}
+      RUN: ${{ matrix.run }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,19 +47,20 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libeccodes-dev libgeos-dev libproj-dev
       - uses: actions/cache@v4
         with:
-          path: |
-            mcache
-            site/data/models
-          key: models-s${{ matrix.shard }}-${{ github.run_id }}
-          restore-keys: models-s${{ matrix.shard }}-
+          path: mcache
+          key: mc-${{ matrix.model }}-s${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: mc-${{ matrix.model }}-s${{ matrix.shard }}-
       - run: pip install -r requirements.txt
-      - run: python scripts/shard.py ${{ matrix.shard }} 8
+      - run: python scripts/shard.py ${{ matrix.model }} ${{ matrix.shard }} ${{ matrix.n }}
+      - name: Upload new frames to R2
+        run: |
+          if [ -d site/data/models/${{ matrix.model }} ]; then
+            aws s3 sync site/data/models/${{ matrix.model }} s3://$R2_BUCKET/${{ matrix.model }} --endpoint-url "$R2_ENDPOINT" --size-only --only-show-errors --content-type image/webp --cache-control "public, max-age=600"
+          fi
       - uses: actions/upload-artifact@v4
         with:
-          name: shard-${{ matrix.shard }}
-          path: |
-            mcache
-            site/data/models
+          name: shard-${{ matrix.model }}-${{ matrix.shard }}
+          path: mcache
           retention-days: 1
   site:
     needs: [plan, shard]
@@ -62,7 +70,7 @@ jobs:
     environment:
       name: github-pages
     env:
-      RUN: ${{ needs.plan.outputs.run }}
+      RUNS: ${{ needs.plan.outputs.runs }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -73,7 +81,7 @@ jobs:
         with:
           pattern: shard-*
           merge-multiple: true
-          path: .
+          path: mcache
       - run: python scripts/build.py
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }

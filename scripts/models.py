@@ -350,7 +350,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     # header strip + colour bar
     fig.patches.append(Rectangle((0, .935), 1, .065, transform=fig.transFigure, facecolor="#0a1b30", edgecolor="none", zorder=0))
     tl_full = title_l + (f"  \u2022  {region_label}" if R["group"] != "Global & Continental" else "")
-    fs = min(12.5, R["size"][0] * 72 * .97 / (0.56 * (len(tl_full) + len(title_r) + 3)))        # shrink so left and right text never collide
+    fs = min(12.5, R["size"][0] * 72 * .97 / (0.64 * (len(tl_full) + len(title_r) + 3)))        # shrink so left and right text never collide
     fig.text(.012, .967, tl_full, color="#ffffff", fontsize=fs, fontweight="bold", va="center")
     fig.text(.988, .967, title_r, color="#f2a900", fontsize=fs, fontweight="bold", va="center", ha="right")
     if P_.get("ptype"):
@@ -459,7 +459,7 @@ def warm_cartopy():
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces_lines")
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces")
 
-RENDER_VERSION = 4   # bump when map styling changes so cached frames are redrawn
+RENDER_VERSION = 5   # bump when map styling changes so cached frames are redrawn
 
 def _sig(run, ids): return f"{run.isoformat()}|v{RENDER_VERSION}|{','.join(ids)}"
 
@@ -486,6 +486,8 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
             for (done, nt, pts), job in zip(pool.imap(work, jobs), jobs):
                 notes += [n for n in nt if "not published yet" not in n]
                 if pts is not None and not nt:                            # only mark an hour finished if nothing went wrong
+                    ddir = cache / mid / "done"; ddir.mkdir(parents=True, exist_ok=True)
+                    (ddir / f"{job[2]:03d}.json").write_text(json.dumps([list(x) for x in done]))
                     np.savez(pdir / f"{job[2]:03d}.npz", **pts)
     return notes
 
@@ -502,14 +504,16 @@ def assemble(mid, outroot, run, cache, hrs):
         fn = pdir / f"{f:03d}.npz"
         if fn.exists():
             z = np.load(fn); pbh[f] = {k: z[k] for k in z.files}
+    have = {}                                                       # {param: {region: [hours]}} from the per-hour "done" markers
+    ddir = cache / mid / "done"
+    if ddir.exists():
+        for fn in sorted(ddir.glob("*.json")):
+            f = int(fn.stem)
+            if f not in hrs: continue
+            for pid, reg in json.loads(fn.read_text()): have.setdefault(pid, {}).setdefault(reg, []).append(f)
     params = []
     for p in PARAMS:
-        rr = {}
-        for reg in REGIONS:
-            dd = outroot / mid / reg / p["id"]
-            if dd.exists():
-                h = sorted(int(x.stem) for x in dd.glob("*.webp"))
-                if h: rr[reg] = h
+        rr = {reg: sorted(h) for reg, h in have.get(p["id"], {}).items() if reg in REGIONS}
         if not rr: continue
         params.append({"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "regions": rr})
     entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), "init": f"{run:%HZ %m/%d}",

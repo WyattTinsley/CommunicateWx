@@ -158,12 +158,13 @@ def tele_forecasts():
 MODELS = []
 def models_step():
     sys.path.insert(0, str(ROOT / "scripts")); import models
-    run = dt.datetime.fromisoformat(os.environ["RUN"]) if os.environ.get("RUN") else models.SOURCES["gfs"].latest_run(now)
-    test = (ROOT / "scripts" / "model_test").exists()
-    hrs = [0, 24, 48] if test else models.SOURCES["gfs"].hours
-    entry, notes = models.assemble("gfs", OUT / "models", run, ROOT / "mcache", hrs)   # frames were rendered by the shard jobs
-    MODELS.append(entry)
-    for n in notes[:12]: errors.append("gfs map: " + n)
+    runs = json.loads(os.environ.get("RUNS") or "{}")
+    base = (os.environ.get("R2_PUBLIC_URL") or "").rstrip("/")
+    for mid, iso in runs.items():
+        entry, notes = models.assemble(mid, OUT / "models", dt.datetime.fromisoformat(iso), ROOT / "mcache", models.SOURCES[mid].hours)   # frames were rendered and uploaded by the shard jobs
+        if base: entry["base"] = base
+        MODELS.append(entry)
+        for n in notes[:12]: errors.append(f"{mid} map: " + n)
 
 for name, fn in [("cpc images", cpc_images), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("gfs strat", gfs_maps), ("model maps", models_step)]:
     safe(name, fn)

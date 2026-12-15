@@ -1,15 +1,30 @@
-"""Prints the newest complete-enough GFS run (f000 published) for the workflow to share with all shards. Needs only `requests`."""
-import datetime as dt, os, requests
-now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, minute=0, second=0, microsecond=0) - dt.timedelta(hours=3)
-now = now.replace(hour=(now.hour // 6) * 6)
-for k in range(8):
-    t = now - dt.timedelta(hours=6 * k)
-    url = f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{t:%Y%m%d}/{t:%H}/atmos/gfs.t{t:%H}z.pgrb2.0p25.f000.idx"
-    try:
-        if requests.head(url, timeout=30).status_code == 200:
-            break
-    except Exception: pass
-else:
-    raise SystemExit("no GFS run found")
-print("run", t.isoformat())
-with open(os.environ.get("GITHUB_OUTPUT", "/dev/stdout"), "a") as f: f.write(f"run={t.isoformat()}\n")
+"""Works out, for every model, the newest run whose first file is published, and the shard matrix for the workflow. Needs only `requests`."""
+import datetime as dt, json, os, requests
+
+MODELS = {"gfs": 8}      # model id -> number of parallel shard jobs
+now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, minute=0, second=0, microsecond=0)
+
+def newest(step, lag, urls):
+    t = (now - dt.timedelta(hours=lag)); t = t.replace(hour=(t.hour // step) * step)
+    for k in range(10):
+        c = t - dt.timedelta(hours=step * k)
+        try:
+            if requests.head(urls(c), timeout=30).status_code == 200: return c
+        except Exception: pass
+    return None
+
+FINDERS = {
+    "gfs": lambda: newest(6, 3, lambda t: f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{t:%Y%m%d}/{t:%H}/atmos/gfs.t{t:%H}z.pgrb2.0p25.f000.idx"),
+}
+
+runs = {}
+for m in MODELS:
+    t = FINDERS[m]()
+    if t: runs[m] = t.isoformat()
+    else: print("no run found for", m)
+if not runs: raise SystemExit("no model runs found")
+matrix = {"include": [{"model": m, "shard": i, "n": MODELS[m], "run": r} for m, r in runs.items() for i in range(MODELS[m])]}
+print("runs", runs)
+out = os.environ.get("GITHUB_OUTPUT")
+if out:
+    with open(out, "a") as f: f.write(f"matrix={json.dumps(matrix)}\nruns={json.dumps(runs)}\n")
