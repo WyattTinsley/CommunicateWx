@@ -55,10 +55,12 @@ def anom_cmap(lim, step):
 # ----------------------------------------------------------------------------- parameters
 # fields: what the Source must supply (keys in FIELDS below). fill(f)->array. contour(f)->array|None
 K2F = lambda k: (k - 273.15) * 1.8 + 32
-def P(id, group, label, units, need, fill, levels, cmap, contour=None, cont_levels=None, wind=None, anom=None, extend="both", labels=False):
-    return dict(labels=labels, id=id, group=group, label=label, units=units, need=need, fill=fill, levels=levels, cmap=cmap, contour=contour,
+def P(id, group, label, units, need, fill, levels, cmap, contour=None, cont_levels=None, wind=None, anom=None, extend="both", labels=False, ptype=False):
+    return dict(ptype=ptype, labels=labels, id=id, group=group, label=label, units=units, need=need, fill=fill, levels=levels, cmap=cmap, contour=contour,
                 cont_levels=cont_levels, wind=wind, anom=anom, extend=extend)
 
+PT_LV = [0.1, 0.5, 1, 2.5, 5, 7.5, 10, 15, 25, 40]
+PT_RAMPS = {"rain": [(0.1, "#c9f2c0"), (40, "#004d1f")], "snow": [(0.1, "#cfe0ff"), (40, "#5b1aa0")], "sleet": [(0.1, "#ffd0e8"), (40, "#8a0a5a")], "frzr": [(0.1, "#ffd9a6"), (40, "#b32200")]}
 T_LV = lv(-60, 120, 2); T850_LV = lv(-40, 40, 2); Z5_LV = lv(480, 600, 5)
 a_t, a_t_cm = anom_cmap(30, 3); a_c, a_c_cm = anom_cmap(16, 2); a_z, a_z_cm = anom_cmap(20, 2); a_p, a_p_cm = anom_cmap(24, 3)
 PARAMS = [
@@ -69,6 +71,7 @@ PARAMS = [
     P("wind10", "Surface · Pressure & Wind", "10 m Wind Speed", "mph", ["u10", "v10"], lambda f: np.hypot(f["u10"], f["v10"]) * 2.23694, lv(0, 80, 4), ramp(WIND, lv(0, 80, 4)), wind=("u10", "v10"), extend="max"),
     P("gust", "Surface · Pressure & Wind", "Wind Gust", "mph", ["gust"], lambda f: f["gust"] * 2.23694, lv(0, 90, 5), ramp(WIND, lv(0, 90, 5)), extend="max"),
     P("precip6", "Surface · Precipitation", "6 hr Precipitation", "in", ["apcp"], lambda f: f["apcp"] / 25.4, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2, 3], ramp(PRECIP, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2, 3]), extend="max"),
+    P("ptype", "Surface · Precipitation", "Precip Type 6 hr \u2022 MSLP \u2022 Thickness", "mm", ["apcp", "crain", "csnow", "cicep", "cfrzr", "msl", "z500", "z1000"], None, PT_LV, None, ptype=True, extend="max"),
     P("pwat", "Surface · Moisture", "Precipitable Water", "mm", ["pwat"], lambda f: f["pwat"], lv(0, 80, 4), ramp(PWAT, lv(0, 80, 4)), extend="max"),
     P("cape", "Surface · Convection", "CAPE", "J/kg", ["cape"], lambda f: f["cape"], [50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500], ramp(CAPE, [50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500]), extend="max"),
     P("cloud", "Surface · Clouds", "Total Cloud Cover", "%", ["tcc"], lambda f: f["tcc"], lv(0, 100, 10), ramp(CLOUD, lv(0, 100, 10)), extend="neither"),
@@ -80,7 +83,7 @@ PARAMS = [
     P("mslp_anom", "Surface · Pressure & Wind", "MSLP Anomaly", "hPa", ["msl"], None, a_p, a_p_cm, contour=lambda f: f["msl"] / 100, cont_levels=lv(940, 1080, 4), anom=("msl", lambda f, c: (f["msl"] - c) / 100)),
 ]
 PBYID = {p["id"]: p for p in PARAMS}
-POPULAR = {"t2m", "t2m_anom", "mslp", "precip6", "z500", "z500_anom", "t850_anom", "jet250"}
+POPULAR = {"t2m", "t2m_anom", "mslp", "precip6", "ptype", "z500", "z500_anom", "t850_anom", "jet250"}
 
 # ----------------------------------------------------------------------------- regions
 BASE_REGIONS = {
@@ -95,8 +98,8 @@ US_REGIONS = {  # id: (label, extent)
     "pnw": ("Pacific Northwest", [-126, -114, 41.5, 49.5]), "sw": ("California & Southwest", [-125, -108, 31, 42.5]),
     "ak": ("Alaska", [-170, -130, 53, 72]), "hi": ("Hawaii", [-161, -154, 18.5, 22.5]),
 }
-REGION_PARAMS = ["t2m", "t2m_anom", "mslp", "precip6", "wind10", "z500_anom"]; REGION_MAXH = 120
-STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "wind10"]; STATE_MAXH = 72
+REGION_PARAMS = ["t2m", "t2m_anom", "mslp", "precip6", "ptype", "wind10", "z500_anom"]; REGION_MAXH = 999
+STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10"]; STATE_MAXH = 999
 STATE_OVERRIDE = {"ak": [-170, -130, 53, 72], "hi": [-161, -154, 18.5, 22.5]}
 REGIONS = dict(BASE_REGIONS)
 
@@ -157,6 +160,7 @@ class GFS:
               "apcp": ":APCP:surface", "pwat": ":PWAT:entire atmosphere", "cape": ":CAPE:surface",
               "tcc": ":TCDC:entire atmosphere", "t850": ":TMP:850 mb", "z500": ":HGT:500 mb",
               "u250": ":UGRD:250 mb", "v250": ":VGRD:250 mb",
+              "crain": ":CRAIN:surface", "csnow": ":CSNOW:surface", "cicep": ":CICEP:surface", "cfrzr": ":CFRZR:surface", "z1000": ":HGT:1000 mb",
               "tmax": ":TMAX:2 m above ground", "tmin": ":TMIN:2 m above ground"}
     @staticmethod
     def H(run, f):
@@ -283,8 +287,24 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         import matplotlib.path as mpath
         th = np.linspace(0, 2 * np.pi, 100); circ = mpath.Path(np.vstack([np.sin(th), np.cos(th)]).T * 0.5 + 0.5)
         ax.set_boundary(circ, transform=ax.transAxes)
-    cs = ax.contourf(lon, lat, arr, levels=P_["levels"], cmap=P_["cmap"], extend=P_["extend"], transform=pc, antialiased=True)
-    if cont is not None and P_["cont_levels"]:
+    pcs = {}
+    if P_.get("ptype"):
+        pr, masks = arr; fz, ic, sn, rn = masks[3], masks[2], masks[1], masks[0]
+        sel = {"frzr": fz, "sleet": ic & ~fz, "snow": sn & ~fz & ~ic, "rain": rn & ~fz & ~ic & ~sn}
+        for nm in ("rain", "snow", "sleet", "frzr"):
+            z = np.where(sel[nm], pr, np.nan)
+            pcs[nm] = ax.contourf(lon, lat, np.ma.masked_invalid(z), levels=P_["levels"], cmap=ramp(PT_RAMPS[nm], P_["levels"]), extend="max", transform=pc, antialiased=True)
+        cs = pcs["rain"]
+        msl, thick = cont
+        c3 = ax.contour(lon, lat, msl, levels=lv(940, 1080, 4), colors="#1a1a1a", linewidths=.7, transform=pc)
+        try: ax.clabel(c3, fmt="%d", fontsize=7, inline=True)
+        except Exception: pass
+        for lo_, hi_, col in ((400, 540, "#2f6fe0"), (540.001, 700, "#e0402a")):
+            lvs = sorted({float(x) for x in lv(450, 640, 6) + [540] if lo_ <= x <= hi_})
+            if lvs: ax.contour(lon, lat, thick, levels=lvs, colors=col, linewidths=[1.6 if x == 540 else .8 for x in lvs], transform=pc)
+    else:
+        cs = ax.contourf(lon, lat, arr, levels=P_["levels"], cmap=P_["cmap"], extend=P_["extend"], transform=pc, antialiased=True)
+    if cont is not None and P_["cont_levels"] and not P_.get("ptype"):
         c2 = ax.contour(lon, lat, cont, levels=P_["cont_levels"], colors="#1a1a1a", linewidths=.7, transform=pc)
         try: ax.clabel(c2, fmt="%d", fontsize=7, inline=True)
         except Exception: pass
@@ -322,6 +342,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     except Exception:
         ax.gridlines(draw_labels=False, linewidth=.3, color="#00000030", linestyle=":")
     try:
+        if P_.get("ptype"): raise ValueError
         vv = np.asarray(arr, dtype="float64"); vv = vv[np.isfinite(vv)]
         if vv.size: fig.text(.988, .052, f"Max: {vv.max():.1f} \u2022 Min: {vv.min():.1f}", fontsize=8.5, fontweight="bold", ha="right", va="bottom", color="#111")
     except Exception: pass
@@ -331,6 +352,14 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     fs = min(12.5, R["size"][0] * 72 * .97 / (0.56 * (len(tl_full) + len(title_r) + 3)))        # shrink so left and right text never collide
     fig.text(.012, .967, tl_full, color="#ffffff", fontsize=fs, fontweight="bold", va="center")
     fig.text(.988, .967, title_r, color="#f2a900", fontsize=fs, fontweight="bold", va="center", ha="right")
+    if P_.get("ptype"):
+        for i, (nm, lab) in enumerate((("rain", "Rain"), ("snow", "Snow"), ("sleet", "Sleet"), ("frzr", "Freezing Rain"))):
+            cx = fig.add_axes([0.03 + i * .245, 0.05, 0.22, 0.016])
+            cbp = fig.colorbar(pcs[nm], cax=cx, orientation="horizontal"); cbp.set_ticks([0.5, 2.5, 7.5, 25]); cbp.ax.tick_params(labelsize=7, length=2)
+            cbp.ax.set_title(lab, fontsize=7.5, pad=2, loc="left")
+        fig.text(.988, .012, "6-h precip in liquid-equivalent mm", fontsize=7.5, color="#444", ha="right", va="bottom")
+        fig.text(.012, .012, "WyattsWeatherModels", fontsize=7.5, color="#888", va="bottom")
+        to_webp(fig, path); plt.close(fig); return
     cax = fig.add_axes([0.08, 0.05, 0.62, 0.02])
     cb = fig.colorbar(cs, cax=cax, orientation="horizontal"); cb.ax.tick_params(labelsize=8, length=2)
     lv_ = P_["levels"]; nl = len(lv_)
@@ -391,12 +420,22 @@ def work(args):
                             if key == "z500": cl = cl / 9.80665
                             clims[key] = xr.DataArray(cl, coords={"latitude": base.latitude.values, "longitude": base.longitude.values}, dims=("latitude", "longitude"))
                         arr = fn(A, window(clims[key], region)[0])
+                    elif p["ptype"]:
+                        arr = None
                     else:
                         arr = p["fill"](A)
                     cont = p["contour"](A) if p["contour"] else None
                     wind = (A[p["wind"][0]], A[p["wind"][1]]) if p["wind"] else None
                     plon, plat = lon, lat; arr0 = arr
-                    if R["ext"] is not None and len(lon) < 160:
+                    if p["ptype"]:
+                        pr = np.clip(np.nan_to_num(A["apcp"]), 0, None); mk = [np.nan_to_num(A[k]) > .5 for k in ("crain", "csnow", "cicep", "cfrzr")]
+                        cont = (A["msl"] / 100, (A["z500"] - A["z1000"]) / 10)
+                        if R["ext"] is not None and len(lon) < 160:
+                            k = max(2, 200 // len(lon))
+                            pr, plon, plat = smooth(pr, lon, lat, k); mk = [smooth(m.astype(float), lon, lat, k)[0] > .5 for m in mk]
+                            cont = (smooth(cont[0], lon, lat, k)[0], smooth(cont[1], lon, lat, k)[0])
+                        arr = (pr, mk)
+                    elif R["ext"] is not None and len(lon) < 160:
                         k = max(2, 200 // len(lon))
                         arr, plon, plat = smooth(arr, lon, lat, k)
                         if cont is not None: cont = smooth(cont, lon, lat, k)[0]
@@ -418,7 +457,7 @@ def warm_cartopy():
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces_lines")
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces")
 
-RENDER_VERSION = 3   # bump when map styling changes so cached frames are redrawn
+RENDER_VERSION = 4   # bump when map styling changes so cached frames are redrawn
 
 def _sig(run, ids): return f"{run.isoformat()}|v{RENDER_VERSION}|{','.join(ids)}"
 
