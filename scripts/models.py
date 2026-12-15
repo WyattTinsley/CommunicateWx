@@ -83,11 +83,50 @@ PBYID = {p["id"]: p for p in PARAMS}
 POPULAR = {"t2m", "t2m_anom", "mslp", "precip6", "z500", "z500_anom", "t850_anom", "jet250"}
 
 # ----------------------------------------------------------------------------- regions
-REGIONS = {
-    "na":    dict(label="North America", ext=[-165, -50, 10, 75], lat=(5, 80), lon=(190, 320), proj="lcc", size=(10.4, 7.6)),
-    "conus": dict(label="CONUS", ext=[-125.5, -66, 23, 50.5], lat=(15, 58), lon=(230, 305), proj="lcc", size=(10.4, 7.2)),
-    "nh":    dict(label="Northern Hemisphere", ext=None, lat=(15, 90), lon=(0, 360), proj="polar", size=(9.4, 9.6)),
+BASE_REGIONS = {
+    "na":    dict(label="North America", group="Global & Continental", ext=[-165, -50, 10, 75], proj="lcc", size=(10.4, 7.6)),
+    "conus": dict(label="CONUS", group="Global & Continental", ext=[-125.5, -66, 23, 50.5], proj="lcc", size=(10.4, 7.2)),
+    "nh":    dict(label="Northern Hemisphere", group="Global & Continental", ext=None, proj="polar", size=(9.4, 9.6)),
 }
+US_REGIONS = {  # id: (label, extent)
+    "ne": ("Northeast", [-82.5, -66.5, 38, 47.5]), "se": ("Southeast", [-92, -75, 24.5, 37.5]),
+    "mw": ("Midwest & Great Lakes", [-99, -80, 36, 49.5]), "sp": ("Southern Plains", [-106, -90, 25.5, 38]),
+    "np": ("Northern Plains", [-112, -93, 38, 50]), "rk": ("Rockies", [-117, -102, 31, 49]),
+    "pnw": ("Pacific Northwest", [-126, -114, 41.5, 49.5]), "sw": ("California & Southwest", [-125, -108, 31, 42.5]),
+    "ak": ("Alaska", [-170, -130, 53, 72]), "hi": ("Hawaii", [-161, -154, 18.5, 22.5]),
+}
+REGION_PARAMS = ["t2m", "t2m_anom", "mslp", "precip6", "wind10", "z500_anom"]; REGION_MAXH = 120
+STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "wind10"]; STATE_MAXH = 72
+STATE_OVERRIDE = {"ak": [-170, -130, 53, 72], "hi": [-161, -154, 18.5, 22.5]}
+REGIONS = dict(BASE_REGIONS)
+
+def build_regions():
+    """Fill REGIONS: base maps, US regions, and one zoom per US state (extents from Natural Earth)."""
+    import cartopy.io.shapereader as shp
+    R = {k: dict(v, params=None, maxh=999) for k, v in BASE_REGIONS.items()}
+    for k, (lab, ext) in US_REGIONS.items():
+        R[k] = dict(label=lab, group="US Regions", ext=ext, proj="lcc", size=(9, 6.9), params=REGION_PARAMS, maxh=REGION_MAXH)
+    try:
+        rd = shp.Reader(shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces"))
+        st = []
+        for rec in rd.records():
+            a = rec.attributes
+            if a.get("admin") != "United States of America": continue
+            pid = str(a.get("postal", "")).lower()
+            if len(pid) != 2 or pid == "dc": continue
+            g = rec.geometry; b = g.bounds
+            if pid in STATE_OVERRIDE: ext = STATE_OVERRIDE[pid]
+            else:
+                px, py = (b[2] - b[0]) * .1 + .3, (b[3] - b[1]) * .1 + .3
+                ext = [b[0] - px, b[2] + px, b[1] - py, b[3] + py]
+            st.append((a["name"], "s_" + pid, ext))
+        for name, pid, ext in sorted(st):
+            R[pid] = dict(label=name, group="States", ext=ext, proj="lcc", size=(8, 6.4), params=STATE_PARAMS, maxh=STATE_MAXH)
+    except Exception as e:
+        print("state regions failed:", e, flush=True)
+    for k in list(R):
+        if k in ("ak", "hi") and "s_" + k in R: del R[k]    # state version replaces the regional one
+    REGIONS.clear(); REGIONS.update(R)
 
 # ----------------------------------------------------------------------------- climatology (WeatherBench2 ERA5 1990-2019, 6-hourly)
 CLIM_URL = "gs://weatherbench2/datasets/era5-hourly-climatology/1990-2019_6h_1440x721.zarr"
@@ -157,7 +196,7 @@ def to_webp(fig, path):
     Image.open(buf).convert("RGB").save(path, "WEBP", quality=82, method=4)
 
 _feat = {}
-def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fields_for_clim=None):
+def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fields_for_clim=None, region_label="", wind_grid=None):
     import cartopy.crs as ccrs, cartopy.feature as cf
     R = REGIONS[region]
     pc = ccrs.PlateCarree()
@@ -177,19 +216,19 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         try: ax.clabel(c2, fmt="%d", fontsize=7, inline=True)
         except Exception: pass
     if wind is not None:
-        u, v = wind; st = 14 if region != "conus" else 10
-        if region == "nh": st = 28
-        LO, LA = np.meshgrid(lon[::st], lat[::st])
-        ax.barbs(LO, LA, u[::st, ::st] * 1.94384, v[::st, ::st] * 1.94384, length=4.2, linewidth=.5, color="#222", transform=pc, regrid_shape=20 if region == "nh" else 28)
+        u, v = wind; wlon, wlat = wind_grid if wind_grid else (lon, lat); st = 28 if region == "nh" else max(1, len(wlon) // 36)
+        LO, LA = np.meshgrid(wlon[::st], wlat[::st])
+        ax.barbs(LO, LA, u[::st, ::st] * 1.94384, v[::st, ::st] * 1.94384, length=4.2, linewidth=.5, color="#222", transform=pc, regrid_shape=20 if region == "nh" else 24)
     res = "110m" if region == "nh" else "50m"
+    big = R["group"] == "Global & Continental"
     ax.coastlines(resolution=res, linewidth=.7, color="#111")
     ax.add_feature(cf.BORDERS.with_scale(res), linewidth=.6, edgecolor="#333")
     if region != "nh":
-        ax.add_feature(cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), facecolor="none", edgecolor="#555", linewidth=.35)
+        ax.add_feature(cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), facecolor="none", edgecolor="#555", linewidth=.35 if big else .7)
     ax.gridlines(draw_labels=False, linewidth=.3, color="#00000030", linestyle=":")
     # header strip + colour bar
     fig.patches.append(Rectangle((0, .935), 1, .065, transform=fig.transFigure, facecolor="#0a1b30", edgecolor="none", zorder=0))
-    fig.text(.015, .967, title_l, color="#ffffff", fontsize=12.5, fontweight="bold", va="center")
+    fig.text(.015, .967, title_l + (f"  ·  {region_label}" if R["group"] != "Global & Continental" else ""), color="#ffffff", fontsize=12.5, fontweight="bold", va="center")
     fig.text(.985, .967, title_r, color="#f2a900", fontsize=11, fontweight="bold", va="center", ha="right")
     cax = fig.add_axes([0.14, 0.032, 0.72, 0.02])
     cb = fig.colorbar(cs, cax=cax, orientation="horizontal"); cb.ax.tick_params(labelsize=8, length=2)
@@ -200,22 +239,23 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     to_webp(fig, path); plt.close(fig)
 
 def window(da, region):
-    """Cut a DataArray to the region window, add a cyclic column, return (values, lon, lat) with lat ascending."""
+    """Cut a DataArray to the region window, add a cyclic column where needed; returns (values, lon, lat) with lat ascending."""
     R = REGIONS[region]
-    lat0, lat1 = R["lat"]
-    d = da.sortby("latitude").sel(latitude=slice(lat0, lat1))
-    if region == "nh":
-        d = d.isel(latitude=slice(None, None, 2), longitude=slice(None, None, 2))
-    lo0, lo1 = R["lon"]
-    if region != "nh":
-        d = d.sel(longitude=slice(lo0, lo1))
-        return d.values, d.longitude.values, d.latitude.values
-    v = d.values; lon = d.longitude.values
-    v = np.concatenate([v, v[:, :1]], axis=1); lon = np.concatenate([lon, [lon[0] + 360]])
-    return v, lon, d.latitude.values
+    if R["ext"] is None:
+        d = da.sortby("latitude").sel(latitude=slice(15, 90)).isel(latitude=slice(None, None, 2), longitude=slice(None, None, 2))
+        v = d.values; lon = d.longitude.values
+        v = np.concatenate([v, v[:, :1]], axis=1); lon = np.concatenate([lon, [lon[0] + 360]])
+        return v, lon, d.latitude.values
+    x0, x1, y0, y1 = R["ext"]
+    d = da.sortby("latitude").sel(latitude=slice(max(y0 - 5, -90), min(y1 + 5, 90)), longitude=slice((x0 - 8) % 360, (x1 + 8) % 360))
+    return d.values, d.longitude.values, d.latitude.values
+
+def smooth(arr, lon, lat, k):
+    from scipy.ndimage import zoom
+    return zoom(arr, k, order=3), np.linspace(lon[0], lon[-1], arr.shape[1] * k), np.linspace(lat[0], lat[-1], arr.shape[0] * k)
 
 def work(args):
-    """One forecast hour: load the fields once, render every parameter for every region."""
+    """One forecast hour: load the fields once, render every parameter for every region that wants this hour."""
     mid, run_iso, f, outroot, want_ids = args
     S = SOURCES[mid]; run = dt.datetime.fromisoformat(run_iso)
     ps = [PBYID[i] for i in want_ids]
@@ -228,9 +268,11 @@ def work(args):
         tl = f"{S.name} {S.res}"
         tr = f"Init: {run:%HZ %m/%d}   Valid: {valid:%a %HZ %m/%d}   Hour {f}"
         import xarray as xr
+        clims = {}
         for p in ps:
             if any(k not in F for k in p["need"]): continue
-            for region in REGIONS:
+            for region, R in REGIONS.items():
+                if f > R["maxh"] or (R["params"] is not None and p["id"] not in R["params"]): continue
                 try:
                     d = outroot / mid / region / p["id"]; d.mkdir(parents=True, exist_ok=True)
                     arrs = {k: window(F[k], region) for k in p["need"]}
@@ -239,16 +281,21 @@ def work(args):
                     if p["anom"]:
                         key, fn = p["anom"]
                         base = F[key]
-                        cl = clim_field(key, valid, base)
-                        if key == "z500": cl = cl / 9.80665
-                        climda = xr.DataArray(cl, coords={"latitude": base.latitude.values, "longitude": base.longitude.values}, dims=("latitude", "longitude"))
-                        cw = window(climda, region)[0]
-                        arr = fn(A, cw)
+                        if key not in clims:
+                            cl = clim_field(key, valid, base)
+                            if key == "z500": cl = cl / 9.80665
+                            clims[key] = xr.DataArray(cl, coords={"latitude": base.latitude.values, "longitude": base.longitude.values}, dims=("latitude", "longitude"))
+                        arr = fn(A, window(clims[key], region)[0])
                     else:
                         arr = p["fill"](A)
                     cont = p["contour"](A) if p["contour"] else None
                     wind = (A[p["wind"][0]], A[p["wind"][1]]) if p["wind"] else None
-                    draw_map(p, region, arr, cont, wind, lon, lat, f"{tl}  ·  {p['label']} ({p['units']})", tr, d / f"{f:03d}.webp")
+                    plon, plat = lon, lat
+                    if R["ext"] is not None and len(lon) < 160:
+                        k = max(2, 200 // len(lon))
+                        arr, plon, plat = smooth(arr, lon, lat, k)
+                        if cont is not None: cont = smooth(cont, lon, lat, k)[0]
+                    draw_map(p, region, arr, cont, wind, plon, plat, f"{tl}  ·  {p['label']} ({p['units']})", tr, d / f"{f:03d}.webp", region_label=R["label"], wind_grid=(lon, lat))
                     done.append((p["id"], region))
                 except Exception as e:
                     notes.append(f"f{f:03d} {p['id']}/{region}: {type(e).__name__}: {str(e)[:100]}")
@@ -264,6 +311,7 @@ def warm_cartopy():
         for cat, nm in (("physical", "coastline"), ("cultural", "admin_0_boundary_lines_land")):
             shp.natural_earth(resolution=res, category=cat, name=nm)
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces_lines")
+    shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces")
 
 def render_model(mid, outroot, now, hours=None, only=None, procs=None):
     from pathlib import Path
@@ -271,7 +319,7 @@ def render_model(mid, outroot, now, hours=None, only=None, procs=None):
     run = S.latest_run(now)
     hrs = hours or S.hours
     ids = [p["id"] for p in PARAMS if (only is None or p["id"] in only)]
-    warm_cartopy()
+    warm_cartopy(); build_regions()
     jobs = [(mid, run.isoformat(), f, outroot, ids) for f in hrs]
     got, notes = {}, []
     with Pool(procs or os.cpu_count() or 2, maxtasksperchild=4) as pool:
@@ -281,8 +329,13 @@ def render_model(mid, outroot, now, hours=None, only=None, procs=None):
     params = []
     for p in PARAMS:
         if p["id"] not in got: continue
-        avail = sorted(int(x.stem) for x in (outroot / mid / "na" / p["id"]).glob("*.webp")) if (outroot / mid / "na" / p["id"]).exists() else []
-        params.append({"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "hours": avail})
+        rr = {}
+        for reg in REGIONS:
+            dd = outroot / mid / reg / p["id"]
+            if dd.exists():
+                h = sorted(int(x.stem) for x in dd.glob("*.webp"))
+                if h: rr[reg] = h
+        params.append({"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "regions": rr})
     entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), "init": f"{run:%HZ %m/%d}",
-             "regions": [{"id": k, "label": v["label"]} for k, v in REGIONS.items()], "params": params}
+             "regions": [{"id": k, "label": v["label"], "group": v["group"]} for k, v in REGIONS.items()], "params": params}
     return entry, notes
