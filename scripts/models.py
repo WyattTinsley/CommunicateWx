@@ -55,16 +55,16 @@ def anom_cmap(lim, step):
 # ----------------------------------------------------------------------------- parameters
 # fields: what the Source must supply (keys in FIELDS below). fill(f)->array. contour(f)->array|None
 K2F = lambda k: (k - 273.15) * 1.8 + 32
-def P(id, group, label, units, need, fill, levels, cmap, contour=None, cont_levels=None, wind=None, anom=None, extend="both", cdesc=""):
-    return dict(id=id, group=group, label=label, units=units, need=need, fill=fill, levels=levels, cmap=cmap, contour=contour,
+def P(id, group, label, units, need, fill, levels, cmap, contour=None, cont_levels=None, wind=None, anom=None, extend="both", labels=False):
+    return dict(labels=labels, id=id, group=group, label=label, units=units, need=need, fill=fill, levels=levels, cmap=cmap, contour=contour,
                 cont_levels=cont_levels, wind=wind, anom=anom, extend=extend)
 
 T_LV = lv(-60, 120, 5); T850_LV = lv(-40, 40, 2); Z5_LV = lv(480, 600, 5)
 a_t, a_t_cm = anom_cmap(30, 3); a_c, a_c_cm = anom_cmap(16, 2); a_z, a_z_cm = anom_cmap(20, 2); a_p, a_p_cm = anom_cmap(24, 3)
 PARAMS = [
-    P("t2m", "Surface · Temperature", "2 m Temperature", "°F", ["t2m"], lambda f: K2F(f["t2m"]), T_LV, ramp(TEMP_F, T_LV)),
+    P("t2m", "Surface · Temperature", "2 m Temperature", "°F", ["t2m"], lambda f: K2F(f["t2m"]), T_LV, ramp(TEMP_F, T_LV), labels=True),
     P("t2m_anom", "Surface · Temperature", "2 m Anomaly", "°F", ["t2m"], None, a_t, a_t_cm, anom=("t2m", lambda f, c: (f["t2m"] - c) * 1.8)),
-    P("d2m", "Surface · Temperature", "2 m Dew Point", "°F", ["d2m"], lambda f: K2F(f["d2m"]), lv(-20, 80, 4), ramp([(-20, "#8a6a3a"), (10, "#c8b070"), (32, "#b0d890"), (50, "#4fc36a"), (60, "#1aa66a"), (70, "#2a8fd0"), (80, "#5a3fc4")], lv(-20, 80, 4))),
+    P("d2m", "Surface · Temperature", "2 m Dew Point", "°F", ["d2m"], lambda f: K2F(f["d2m"]), lv(-20, 80, 4), ramp([(-20, "#8a6a3a"), (10, "#c8b070"), (32, "#b0d890"), (50, "#4fc36a"), (60, "#1aa66a"), (70, "#2a8fd0"), (80, "#5a3fc4")], lv(-20, 80, 4)), labels=True),
     P("mslp", "Surface · Pressure & Wind", "Mean Sea Level Pressure", "hPa", ["msl"], lambda f: f["msl"] / 100, lv(950, 1070, 4), ramp(PRES, lv(950, 1070, 4)), contour=lambda f: f["msl"] / 100, cont_levels=lv(940, 1080, 4)),
     P("wind10", "Surface · Pressure & Wind", "10 m Wind Speed", "mph", ["u10", "v10"], lambda f: np.hypot(f["u10"], f["v10"]) * 2.23694, lv(0, 80, 4), ramp(WIND, lv(0, 80, 4)), wind=("u10", "v10"), extend="max"),
     P("gust", "Surface · Pressure & Wind", "Wind Gust", "mph", ["gust"], lambda f: f["gust"] * 2.23694, lv(0, 90, 5), ramp(WIND, lv(0, 90, 5)), extend="max"),
@@ -72,7 +72,7 @@ PARAMS = [
     P("pwat", "Surface · Moisture", "Precipitable Water", "mm", ["pwat"], lambda f: f["pwat"], lv(0, 80, 4), ramp(PWAT, lv(0, 80, 4)), extend="max"),
     P("cape", "Surface · Convection", "CAPE", "J/kg", ["cape"], lambda f: f["cape"], [50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500], ramp(CAPE, [50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500]), extend="max"),
     P("cloud", "Surface · Clouds", "Total Cloud Cover", "%", ["tcc"], lambda f: f["tcc"], lv(0, 100, 10), ramp(CLOUD, lv(0, 100, 10)), extend="neither"),
-    P("t850", "Upper Air · 850 mb", "850 mb Temperature", "°C", ["t850"], lambda f: f["t850"] - 273.15, T850_LV, ramp(TEMP_C, T850_LV)),
+    P("t850", "Upper Air · 850 mb", "850 mb Temperature", "°C", ["t850"], lambda f: f["t850"] - 273.15, T850_LV, ramp(TEMP_C, T850_LV), labels=True),
     P("t850_anom", "Upper Air · 850 mb", "850 mb Temperature Anomaly", "°C", ["t850"], None, a_c, a_c_cm, anom=("t850", lambda f, c: f["t850"] - c)),
     P("z500", "Upper Air · 500 mb", "500 mb Height", "dam", ["z500"], lambda f: f["z500"] / 10, Z5_LV, ramp(HGT, Z5_LV), contour=lambda f: f["z500"] / 10, cont_levels=lv(480, 600, 6)),
     P("z500_anom", "Upper Air · 500 mb", "500 mb Height Anomaly", "dam", ["z500"], None, a_z, a_z_cm, contour=lambda f: f["z500"] / 10, cont_levels=lv(480, 600, 6), anom=("z500", lambda f, c: (f["z500"] - c) / 10)),
@@ -196,7 +196,7 @@ def to_webp(fig, path):
     Image.open(buf).convert("RGB").save(path, "WEBP", quality=82, method=4)
 
 _feat = {}
-def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fields_for_clim=None, region_label="", wind_grid=None):
+def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fields_for_clim=None, region_label="", wind_grid=None, label_data=None):
     import cartopy.crs as ccrs, cartopy.feature as cf
     R = REGIONS[region]
     pc = ccrs.PlateCarree()
@@ -225,6 +225,23 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     ax.add_feature(cf.BORDERS.with_scale(res), linewidth=.6, edgecolor="#333")
     if region != "nh":
         ax.add_feature(cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), facecolor="none", edgecolor="#555", linewidth=.35 if big else .7)
+    if label_data is not None and R["ext"] is not None:
+        import matplotlib.patheffects as pe
+        v, vlon, vlat = label_data
+        x0, x1, y0, y1 = R["ext"]
+        ncol = 22 if R["group"] == "Global & Continental" else (16 if R["group"] == "US Regions" else 12)
+        st = max(1, int(round(((x1 - x0) / ncol) / 0.25)))
+        ii = np.arange(st // 2, v.shape[0], st); jj = np.arange(st // 2, v.shape[1], st)
+        LO, LA = np.meshgrid(vlon[jj], vlat[ii]); VV = v[np.ix_(ii, jj)]
+        LOs = np.where(LO > 180, LO - 360, LO)
+        shift = (np.arange(LO.shape[0]) % 2)[:, None] * (st * 0.125)          # stagger alternate rows so numbers don't stack
+        m = (LOs > x0 + .3) & (LOs < x1 - .3) & (LA > y0 + .2) & (LA < y1 - .2)
+        pts = proj.transform_points(pc, LOs[m] + shift[np.where(m)[0], 0] * 0, LA[m])
+        xl, yl = ax.get_xlim(), ax.get_ylim()
+        for (px, py, _), val in zip(pts, VV[m]):
+            if xl[0] < px < xl[1] and yl[0] < py < yl[1] and np.isfinite(val):
+                ax.text(px, py, f"{val:.0f}", fontsize=7.5 if ncol > 12 else 9, ha="center", va="center", color="#0b0b0b", fontweight="semibold", clip_on=True,
+                        path_effects=[pe.withStroke(linewidth=1.8, foreground=(1, 1, 1, .55))], zorder=6)
     ax.gridlines(draw_labels=False, linewidth=.3, color="#00000030", linestyle=":")
     # header strip + colour bar
     fig.patches.append(Rectangle((0, .935), 1, .065, transform=fig.transFigure, facecolor="#0a1b30", edgecolor="none", zorder=0))
@@ -290,12 +307,12 @@ def work(args):
                         arr = p["fill"](A)
                     cont = p["contour"](A) if p["contour"] else None
                     wind = (A[p["wind"][0]], A[p["wind"][1]]) if p["wind"] else None
-                    plon, plat = lon, lat
+                    plon, plat = lon, lat; arr0 = arr
                     if R["ext"] is not None and len(lon) < 160:
                         k = max(2, 200 // len(lon))
                         arr, plon, plat = smooth(arr, lon, lat, k)
                         if cont is not None: cont = smooth(cont, lon, lat, k)[0]
-                    draw_map(p, region, arr, cont, wind, plon, plat, f"{tl}  ·  {p['label']} ({p['units']})", tr, d / f"{f:03d}.webp", region_label=R["label"], wind_grid=(lon, lat))
+                    draw_map(p, region, arr, cont, wind, plon, plat, f"{tl}  ·  {p['label']} ({p['units']})", tr, d / f"{f:03d}.webp", region_label=R["label"], wind_grid=(lon, lat), label_data=((arr0, lon, lat) if p["labels"] else None))
                     done.append((p["id"], region))
                 except Exception as e:
                     notes.append(f"f{f:03d} {p['id']}/{region}: {type(e).__name__}: {str(e)[:100]}")

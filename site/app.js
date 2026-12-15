@@ -52,7 +52,15 @@ function models(){
     const q=order.slice();const worker=async()=>{while(q.length&&g===S.gen){const f=q.shift();await fetchFrame(f);n++;if(g===S.gen)status.textContent=n<order.length?`Loading ${n}/${order.length}`:""}};
     await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()])}
   const mtabs=h("div",{class:"tabs"}),left=h("aside",{class:"side prod"}),right=h("aside",{class:"side reg"}),bar=h("div",{class:"vbar"}),stage=h("div",{class:"stage vstage"}),cap=h("div",{class:"meta"});
-  const slider=h("input",{type:"range",min:0,max:0,value:0,"aria-label":"Forecast hour",oninput(){stop();S.f=hrs()[+slider.value];render()}});
+  // custom slider on pointer events: mouse, touch and pen all drag and click-to-seek the same way
+  const fill=h("div",{class:"sf"}),thumb=h("div",{class:"st"}),slider=h("div",{class:"slider",role:"slider",tabindex:"0","aria-label":"Forecast hour"},[h("div",{class:"sr"}),fill,thumb]);
+  slider.setIdx=i=>{const n=hrs().length-1,pc=n>0?i/n*100:0;fill.style.width=pc+"%";thumb.style.left=pc+"%"};
+  const seek=e=>{const r=slider.getBoundingClientRect(),H=hrs(),i=Math.round(Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*(H.length-1));if(H[i]!==S.f){S.f=H[i];render()}};
+  slider.addEventListener("pointerdown",e=>{stop();slider.setPointerCapture(e.pointerId);slider.dragging=true;seek(e);e.preventDefault()});
+  slider.addEventListener("pointermove",e=>{if(slider.dragging)seek(e)});
+  const end=e=>{slider.dragging=false;try{slider.releasePointerCapture(e.pointerId)}catch(_){}};
+  slider.addEventListener("pointerup",end);slider.addEventListener("pointercancel",end);
+  slider.addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();e.stopPropagation();stop();step(e.key==="ArrowRight"?1:-1)}});
   const lab=h("span",{class:"hr"}),play=h("button",{class:"go",text:"Play"});
   const spd=h("select",{"aria-label":"Playback speed",onchange(){S.speed=+spd.value}},[[.5,"0.5×"],[1,"1×"],[2,"2×"],[4,"4×"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===1})));
   let raf=0;
@@ -67,10 +75,10 @@ function models(){
   stage.append(cv,cap);
   function setView(){ // new product or region: restart the frame cache
     S.gen++;cache.clear();const H=hrs();if(!H.includes(S.f))S.f=H.reduce((a,b)=>Math.abs(b-S.f)<Math.abs(a-S.f)?b:a,H[0]);
-    slider.max=H.length-1;render();preload();history.replaceState(null,"","#"+[S.m.id,S.r,S.p].join("/"));
+    render();preload();history.replaceState(null,"","#"+[S.m.id,S.r,S.p].join("/"));
   }
   async function render(){
-    const p=cur(),H=hrs(),f=S.f;slider.max=H.length-1;slider.value=H.indexOf(f);
+    const p=cur(),H=hrs(),f=S.f;slider.setIdx(H.indexOf(f));slider.setAttribute("aria-valuetext","Hour "+f);
     lab.textContent=`Init: ${S.m.init}   Hour: ${f} / ${H[H.length-1]}`;
     const vt=new Date(Date.parse(S.m.run+"Z")+f*3600e3),rg=S.m.regions.find(r=>r.id===S.r);
     cap.replaceChildren(h("span",{text:`${S.m.name} ${S.m.res} · ${p.label} · ${rg.label}`}),h("span",{text:"Valid "+vt.toUTCString().slice(0,-7)+"Z"}),h("a",{href:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",target:"_blank",rel:"noopener",text:"Data source"}));
@@ -95,7 +103,7 @@ function models(){
   }
   mtabs.append(...MS.map(m=>h("button",{text:m.name,"aria-current":m.id===S.m.id?"true":false})),...soon.filter(n=>!MS.some(m=>m.name===n)).map(n=>h("button",{text:n,disabled:true,title:"Coming soon"})));
   app.append(h("h1",{text:"Models"}),mtabs,h("div",{class:"vwrap"},[left,h("div",{class:"vmid"},[bar,stage]),right]));
-  document.onkeydown=e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
+  document.onkeydown=e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
   side();setView();
 }
 function tabbed(items,sel,pick,big){return h("div",{class:"tabs"+(big?" big":"")},items.map(n=>h("button",{text:n,"aria-current":n===sel?"true":false,onclick(){pick(n)}})))}
@@ -121,9 +129,30 @@ function tele(){
   }
   draw();
 }
+const SCHED=[
+  ["GFS","Live",[0,6,12,18],[4,0],"Out to day 16 (384 h)"],
+  ["GEFS","Planned",[0,6,12,18],[5,0],"31 members, out to day 16"],
+  ["ECMWF IFS","Planned",[0,12],[8,0],"Out to day 15; 06z and 18z runs reach day 6"],
+  ["ECMWF AIFS","Planned",[0,6,12,18],[7,0],"AI model, out to day 15"],
+  ["CMC GDPS","Planned",[0,12],[4,30],"Out to day 10"],
+  ["ICON","Planned",[0,6,12,18],[4,30],"Out to day 7 (00z/12z reach day 7.5)"],
+  ["HRRR","Planned",[...Array(24).keys()],[1,0],"Hourly; 00/06/12/18z reach 48 h, others 18 h"],
+  ["NAM","Planned",[0,6,12,18],[2,0],"Out to 84 h"]];
+function schedule(){
+  const z=document.getElementById("sched");if(!z)return;
+  const base=new Date();base.setUTCHours(0,0,0,0);
+  const loc=(hh,[dh,dm])=>{const d=new Date(base.getTime()+((hh+dh)*60+dm)*60000);return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})};
+  const rows=SCHED.map(([n,st,runs,dl,note])=>{
+    const many=runs.length>6,tz=Intl.DateTimeFormat([],{timeZoneName:"short"}).formatToParts(base).find(x=>x.type==="timeZoneName").value;
+    return h("tr",{},[h("th",{text:n}),h("td",{},[h("span",{class:"chip "+(st==="Live"?"live":""),text:st})]),
+      h("td",{text:many?"Every hour":runs.map(r=>String(r).padStart(2,"0")+"Z").join("  ")}),
+      h("td",{text:many?"About "+dl[0]+" h after each run":runs.map(r=>loc(r,dl)).join("  ")+" "+tz}),h("td",{class:"nt",text:note})])});
+  z.append(h("h2",{text:"Model update schedule"}),h("p",{class:"lede",text:"When each model starts running and when its maps usually show up, in your local time. Times are approximate and depend on when NOAA and ECMWF publish."}),
+    h("div",{class:"tw"},[h("table",{},[h("thead",{},[h("tr",{},["Model","Status","Runs (UTC)","Maps usually ready","Range"].map(t=>h("th",{text:t})))]),h("tbody",{},rows)])]));
+}
 async function init(){
   shell();
-  if(D.page==="home"){document.getElementById("tick").remove();return}
+  if(D.page==="home"){document.getElementById("tick").remove();schedule();return}
   if(D.page!=="mjo")document.getElementById("tick").remove();
   try{M=await(await fetch("data/manifest.json?t="+Date.now())).json();T=M.generated}catch(e){}
   if(D.page==='mjo'&&document.getElementById('tick'))ticker();

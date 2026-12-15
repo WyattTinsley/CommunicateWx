@@ -85,3 +85,13 @@ body[data-page=home] main{max-width:none;padding:0}
 .vbar select{background:var(--bg);color:var(--ink);border:1px solid var(--ln);padding:5px;font:inherit}.vbar .ldg{font-size:12px;color:var(--mute);min-width:88px}
 .side.reg input{display:block;width:calc(100% - 24px);margin:2px 12px 6px;padding:6px 8px;background:var(--bg);color:var(--ink);border:1px solid var(--ln);font:inherit}
 .rlist{padding-bottom:6px}
+
+.slider{position:relative;flex:1;min-width:140px;height:28px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;outline-offset:2px}
+.slider .sr{position:absolute;left:0;right:0;top:12px;height:4px;background:var(--ln);border-radius:2px}
+.slider .sf{position:absolute;left:0;top:12px;height:4px;background:var(--acc);border-radius:2px}
+.slider .st{position:absolute;top:5px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--acc);border:2px solid #111;box-shadow:0 1px 4px #0006}
+.sched{max-width:1100px;margin:0 auto;padding:0 24px 56px}
+.sched .tw{overflow-x:auto}.sched table{width:100%;border-collapse:collapse;font-size:14px}
+.sched th,.sched td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--ln);vertical-align:top}
+.sched thead th{font:600 13px "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.sched td.nt{color:var(--mute)}.chip{font-size:12px;padding:2px 8px;border:1px solid var(--ln);color:var(--mute)}.chip.live{background:var(--acc);border-color:var(--acc);color:#111;font-weight:600}
