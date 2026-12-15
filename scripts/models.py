@@ -512,7 +512,7 @@ class ICON:
         LO, LA = np.meshgrid(cls.LON, cls.LAT)
         import time; t0 = time.time()
         tree = cKDTree(xyz(la, lo)); print(f"  [icon] tree built in {time.time()-t0:.1f}s", flush=True)
-        _, idx = tree.query(xyz(LA.ravel(), LO.ravel()), workers=-1); print(f"  [icon] nearest-cell query done in {time.time()-t0:.1f}s", flush=True)
+        _, idx = tree.query(xyz(LA.ravel(), LO.ravel()), workers=1); print(f"  [icon] nearest-cell query done in {time.time()-t0:.1f}s", flush=True)
         idx = idx.reshape(LA.shape).astype("int32")
         os.makedirs(os.path.dirname(fn), exist_ok=True); np.save(fn, idx)
         cls._idx = idx; return idx
