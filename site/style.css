@@ -261,3 +261,51 @@ body[data-page=home] main{max-width:none;padding:0}
 
 /* scrollable rows (nav, tabs, ticker) scroll without a visible bar */
 .top nav,.tick,.tabs{scrollbar-width:none}.top nav::-webkit-scrollbar,.tick::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
+
+/* ===================== Phone view (html.phone): on by default under 760px, or switched on with the header button */
+.ptabs,.psheet,.pbar,.pscrim,.pclose{display:none}
+.phone body{padding-bottom:72px;font-size:16px}
+.phone .top{height:auto;flex-wrap:nowrap;gap:8px;padding:8px 10px}
+.phone .top nav{display:none}
+.phone .brand{font-size:21px;margin-right:auto}.phone .brand svg{width:24px;height:24px}
+.phone .top button{padding:6px 8px;font-size:12px;min-height:36px;margin:0}
+.phone main{padding:10px 10px 16px}
+.phone h1{font-size:28px;margin:6px 0 8px}
+.phone .tick{display:none}
+/* bottom tab bar */
+.phone .ptabs{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--hd);border-top:1px solid #23446b;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+.phone .ptab{display:flex;flex-direction:column;align-items:center;gap:1px;color:#b9cde2;text-decoration:none;background:none;border:0;font:600 12px "Barlow Condensed",sans-serif;padding:6px 0;min-height:52px;cursor:pointer}
+.phone .ptab .pti{font-size:20px;line-height:1.1}
+.phone .ptab.on{color:#fff;box-shadow:inset 0 3px 0 var(--acc)}
+.phone .psheet{display:block;position:fixed;left:8px;right:8px;bottom:76px;z-index:31;background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:6px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.phone .psheet[hidden]{display:none}
+.phone .psheet a{display:flex;align-items:center;gap:12px;padding:14px 12px;color:var(--ink);text-decoration:none;font-weight:600;border-radius:10px}
+.phone .psheet a[aria-current]{background:var(--bg)}.phone .psheet .pti{width:24px;text-align:center;font-size:18px}
+/* side panels become pull-up sheets */
+.phone .vwrap{display:block}
+.phone .side.prod,.phone .side.reg{display:none}
+.phone .side.open{display:block;position:fixed;left:0;right:0;bottom:0;top:auto;max-height:78vh;overflow:auto;z-index:41;border-radius:16px 16px 0 0;padding:6px 10px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+.phone .pscrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40}.phone .pscrim[hidden]{display:none}
+.phone .pclose{display:block;position:sticky;top:0;margin:4px 0 8px auto;background:var(--acc);color:#111;border:0;border-radius:8px;padding:8px 16px;font-weight:700;z-index:1}
+.phone .pbar{display:flex;gap:8px;margin:0 0 10px;position:sticky;top:52px;z-index:4}
+.phone .pbar button{flex:1;min-height:44px;background:var(--pn);border:1px solid var(--ln);color:var(--ink);border-radius:10px;font:600 15px "Barlow Condensed",sans-serif}
+/* bigger tap targets */
+.phone .pi,.phone .side button,.phone .vbar button,.phone .vbar select,.phone .tabs button,.phone .tabs a,.phone select,.phone input[type=text],.phone input[type=search]{min-height:44px}
+.phone .side .pi{display:block;width:100%;text-align:left;font-size:16px}
+.phone .vbar{gap:6px;position:sticky;top:52px;z-index:3}
+.phone .vbar .hr{font-size:15px}
+.phone .tabs{gap:4px}
+/* charts: keep text readable, swipe sideways */
+.phone .mwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.phone .mwrap>svg.mchart,.phone .mwrap .edchart{min-width:720px}
+.phone .editorial{padding:14px 10px 6px}.phone .edhead h3{font-size:1.25rem}
+.phone .mhead{font-size:12px}
+/* day cards swipe */
+.phone .dgrid,.phone .gcards{display:flex!important;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+.phone .dgrid>*{flex:0 0 86%;scroll-snap-align:center}
+.phone .gcards>*{flex:0 0 31%;scroll-snap-align:start}
+.phone .mtbl{display:block;overflow-x:auto;white-space:nowrap}
+.phone .rmap{height:62vh!important}
+.phone .hero h1,.phone .hero .big{font-size:40px}
+.phone .top{gap:6px}.phone .brand{font-size:19px;gap:6px;min-width:0;overflow:hidden}
+.phone .top .modeb{font-size:12px;padding:6px 7px}.phone .top .themeb,.phone .top .phoneb{min-width:36px;font-size:15px}
