@@ -202,6 +202,13 @@ def main():
     try: publish_live(S_all)
     except Exception: log("live/heartbeat error"); traceback.print_exc()
     last_live = 0
+    import threading
+    def beat():                                                # heartbeat on its own timer: a long job (a run's airport data,
+        while True:                                            # big deletes) must never make GitHub think the server is down
+            time.sleep(60)
+            try: publish_live(S_all)
+            except Exception as e: log("heartbeat error", type(e).__name__)
+    threading.Thread(target=beat, daemon=True).start()
     while True:
         t0 = time.time(); changed = False
         for mid in MODELS:                                     # new hours, big maps only; models in priority order (GFS first):
