@@ -503,3 +503,6 @@ main>div>.rmode{display:inline-flex;background:var(--hd);margin:0 0 12px}
 .wn-new{background:#dff3e4;color:#17663a}.wn-improved{background:#e3edfb;color:#1d4f91}.wn-fixed{background:#fdecd2;color:#8a4b00}
 .wn-day ul{margin:2px 0 0;padding-left:20px;display:grid;gap:5px;font-size:15.5px;line-height:1.45}
 .psheet a.psu{text-decoration:none}
+.vbar .opb{font-size:17px;padding:4px 10px}
+.opmenu{padding:12px 14px;min-width:240px;gap:8px}.opmenu .op-h{font:600 14px inherit}.opmenu input{width:100%;accent-color:var(--acc)}
+.op-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}.opmenu .mi{align-self:flex-start;padding:4px 10px!important;border:1px solid var(--ln)!important}

@@ -8,6 +8,10 @@
    ],
    [
     "new",
+    "Map color strength (◐ on the Models page): make the colors lighter so borders, towns and isobars show through. Precipitation maps now start lighter (70%)."
+   ],
+   [
+    "new",
     "Radar now shows watches and advisories too: tornado and severe thunderstorm watches, winter storm and flood warnings, freeze and wind alerts. Tap any alert for the full National Weather Service statement."
    ],
    [

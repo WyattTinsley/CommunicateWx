@@ -204,7 +204,19 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     cache.set(key,pr);pr.then(v=>{if(v){cache.set(key+"#",v);if(m===S.m)markHour(f)}});return pr}
   const ready=f=>cache.get(url(f)+"#");
   let drawn="";
-  function show(f){const im=ready(f);if(!im)return false;if(cv.width!==im.naturalWidth||cv.height!==im.naturalHeight){cv.width=im.naturalWidth;cv.height=im.naturalHeight}else ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0);drawn=url(f);return true}
+  // Color strength: maps are drawn on white, so fading the colors toward white is the same as lowering their opacity.
+  // Dark lines and text (borders, coastlines, isobars, labels) are left alone so they stay crisp. Precipitation-type
+  // maps start at 70%, everything else at 100%; each visitor's choice is remembered on their device.
+  const PRECIP=/^(refc|precip\d|ptype|qpf|snow|frzr|sleet|pq|ps\d)/,opKey=()=>PRECIP.test(S.p)?"precip":"other";
+  const opGet=()=>{try{const v=localStorage.getItem("cwx.op."+opKey());if(v!=null)return +v}catch(e){}return opKey()==="precip"?.7:1};
+  function fade(c,cx){const a=opGet();if(a>=.995||!c.width)return;const W=c.width,H=c.height,y0=Math.round(H*.07),y1=H;
+    const d=cx.getImageData(0,y0,W,y1-y0),p=d.data,k=1-a;
+    for(let i=0;i<p.length;i+=4){const r=p[i],g=p[i+1],b=p[i+2],mx=r>g?(r>b?r:b):(g>b?g:b),mn=r<g?(r<b?r:b):(g<b?g:b);
+      if(mx-mn<30&&mx<200)continue;p[i]=r+(255-r)*k;p[i+1]=g+(255-g)*k;p[i+2]=b+(255-b)*k}
+    cx.putImageData(d,0,y0)}
+  const raw=document.createElement("canvas"),rctx=raw.getContext("2d",{willReadFrequently:true});
+  function show(f){const im=ready(f);if(!im)return false;if(cv.width!==im.naturalWidth||cv.height!==im.naturalHeight){cv.width=im.naturalWidth;cv.height=im.naturalHeight}else ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0);
+    if(raw.width!==cv.width||raw.height!==cv.height){raw.width=cv.width;raw.height=cv.height}rctx.drawImage(im,0,0);fade(cv,ctx);drawn=url(f);return true}
   // safety net: if the map on screen isn't the one selected (a refresh or a slow first load got in the way), draw it again
   setInterval(()=>{if(document.hidden||S.playing||!cv.isConnected||drawn===url(S.f))return;if(!show(S.f))fetchFrame(S.f).then(()=>show(S.f))},2000);
   async function preload(){const g=++S.gen,H=hrs(),i0=Math.max(H.indexOf(S.f),0),order=[...H.slice(i0),...H.slice(0,i0)];let n=0;
@@ -247,6 +259,14 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   document.addEventListener("click",e=>{if(!shareMenu.hidden&&!shareMenu.contains(e.target)&&e.target!==shareb)shareMenu.hidden=true});
   shareMenu.addEventListener("click",e=>{if(e.target.classList.contains("mi")&&e.target!==linkb)setTimeout(()=>shareMenu.hidden=true,50)});
   const shareWrap=h("span",{class:"swrap"},[shareb,shareMenu]);
+  const opLab=h("span",{class:"op-lab"}),opIn=h("input",{type:"range",min:30,max:100,step:5,"aria-label":"Map color strength",oninput(){
+      try{localStorage.setItem("cwx.op."+opKey(),String(opIn.value/100))}catch(e){}opSync();drawn="";show(S.f);if(S.cmp!=null)renderB(S.f)}});
+  const opReset=h("button",{class:"mi",text:"Reset",onclick(){try{localStorage.removeItem("cwx.op."+opKey())}catch(e){}opSync();drawn="";show(S.f);if(S.cmp!=null)renderB(S.f)}});
+  const opMenu=h("div",{class:"smenu opmenu",hidden:true},[h("div",{class:"op-h"},[opLab]),opIn,h("div",{class:"op-ends"},[h("span",{text:"Lighter"}),h("span",{text:"Stronger"})]),opReset]);
+  const opb=h("button",{class:"opb",text:"◐","aria-haspopup":"true",title:"Map color strength (lighter shows the borders and towns underneath better)","aria-label":"Map color strength",onclick(e){e.stopPropagation();opSync();opMenu.hidden=!opMenu.hidden;shareMenu.hidden=true}});
+  function opSync(){const v=Math.round(opGet()*100);opIn.value=v;opLab.textContent=(opKey()==="precip"?"Precipitation colors: ":"Map colors: ")+v+"%"}
+  document.addEventListener("click",e=>{if(!opMenu.hidden&&!opMenu.contains(e.target)&&e.target!==opb)opMenu.hidden=true});
+  const opWrap=h("span",{class:"swrap"},[opb,opMenu]);
   // Favorites: star a map to get a one-tap shortcut on the Home page
   const favb=h("button",{class:"favb","aria-pressed":"false",onclick(){const F=favs(),k=[S.m.id,S.r,S.p].join("/"),i=F.findIndex(x=>x.k===k);
     if(i>=0){F.splice(i,1);toast("Removed from your Home page")}else{F.unshift({k,m:S.m.id,r:S.r,p:S.p});toast("Added to Your maps on the Home page")}saveFavs(F.slice(0,12));favState()}});
@@ -269,7 +289,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       if(t-last>=(450/S.speed)+dwell){const im=await fetchFrame(nx);if(!S.playing)return;if(im){last=t;S.f=nx;render()}}
       raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}
   play.onclick=()=>{if(S.playing){stop();return}S.playing=true;play.textContent="Pause";loop()};
-  bar.append(h("button",{text:"⏮","aria-label":"First hour",onclick(){stop();S.f=hrs()[0];render()}}),h("button",{text:"◀","aria-label":"Previous hour",onclick(){stop();step(-1)}}),play,h("button",{text:"▶","aria-label":"Next hour",onclick(){stop();step(1)}}),h("button",{text:"⏭","aria-label":"Last hour",onclick(){stop();const H=hrs();S.f=H[H.length-1];render()}}),slider,hsel,spd,shareWrap,favb,lab,status);shareMenu.append(gifb);
+  bar.append(h("button",{text:"⏮","aria-label":"First hour",onclick(){stop();S.f=hrs()[0];render()}}),h("button",{text:"◀","aria-label":"Previous hour",onclick(){stop();step(-1)}}),play,h("button",{text:"▶","aria-label":"Next hour",onclick(){stop();step(1)}}),h("button",{text:"⏭","aria-label":"Last hour",onclick(){stop();const H=hrs();S.f=H[H.length-1];render()}}),slider,hsel,spd,shareWrap,opWrap,favb,lab,status);shareMenu.append(gifb);
   // ---- compare: the same product, region and valid time from a second model, side by side or with a swipe divider
   const cv2=h("canvas",{class:"mapcv"}),ctx2=cv2.getContext("2d"),labA=h("div",{class:"cmpl"}),labB=h("div",{class:"cmpl"}),
     paneA=h("div",{class:"cmpp"},[labA]),paneB=h("div",{class:"cmpp"},[labB,cv2]),cmpWrap=h("div",{class:"cmpw"}),msgB=h("div",{class:"cmpmsg"});
@@ -288,7 +308,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const vt=Date.parse(S.m.run+"Z")+f*3600e3,fB=Math.round((vt-Date.parse(B.run+"Z"))/3600e3),pB=B.params.find(p=>p.id===S.p),HB=pB&&pB.regions[S.r]||[];
     labB.textContent=`${B.name} · Init ${B.init} · F${pad(fB)}`;
     if(!HB.includes(fB)){ctx2.clearRect(0,0,cv2.width,cv2.height);msgB.textContent=`${B.name} has no map for this exact time (its run started at a different hour or hasn't reached it yet). Step to another hour.`;return}
-    msgB.textContent="";const im=await fetchFrame(fB,B);if(!im||S.f!==f)return;if(cv2.width!==im.naturalWidth||cv2.height!==im.naturalHeight){cv2.width=im.naturalWidth;cv2.height=im.naturalHeight}else ctx2.clearRect(0,0,cv2.width,cv2.height);ctx2.drawImage(im,0,0)}
+    msgB.textContent="";const im=await fetchFrame(fB,B);if(!im||S.f!==f)return;if(cv2.width!==im.naturalWidth||cv2.height!==im.naturalHeight){cv2.width=im.naturalWidth;cv2.height=im.naturalHeight}else ctx2.clearRect(0,0,cv2.width,cv2.height);ctx2.drawImage(im,0,0);fade(cv2,ctx2)}
   const opts0=()=>MS.some(cmpOK);
   const helpBox=h("div",{class:"helpbox"});
   bar.prepend(cmpb);stage.append(cv,cap,helpBox);
@@ -302,7 +322,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const TY={rain:"Rain",frzr:"Freezing rain",sleet:"Sleet",snow:"Snow"};
     function valAt(e){const K=M&&M.keys;if(!K)return null;const key=K[S.p==="t2m"&&S.r!=="nh"&&K["t2m@bc"]?"t2m@bc":S.p];if(!key||!cv.width)return null;
       const x=Math.round(e.offsetX*cv.width/cv.clientWidth),y=Math.round(e.offsetY*cv.height/cv.clientHeight);if(x<0||y<0||x>=cv.width||y>=cv.height)return null;
-      const d=ctx.getImageData(Math.max(0,x-1),Math.max(0,y-1),3,3).data;let r=0,g=0,b=0,n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>200){r+=d[i];g+=d[i+1];b+=d[i+2];n++}if(!n)return null;r/=n;g/=n;b/=n;
+      const d=rctx.getImageData(Math.max(0,x-1),Math.max(0,y-1),3,3).data;let r=0,g=0,b=0,n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>200){r+=d[i];g+=d[i+1];b+=d[i+2];n++}if(!n)return null;r/=n;g/=n;b/=n;
       let best=null,bd=1e9;for(const k of key){const c=parseInt(k[2].slice(1),16),dd=(r-(c>>16))**2+(g-((c>>8)&255))**2+(b-(c&255))**2;if(dd<bd){bd=dd;best=k}}
       if(!best||bd>26*26)return null;const u=(cur().units||"").replace(/^°/,"°");
       const rng=best[1]==null?`${fmt(best[0])}+ ${u}`:`${fmt(best[0])}–${fmt(best[1])} ${u}`;return(best[3]?TY[best[3]]+" · ":"")+rng.trim()}
