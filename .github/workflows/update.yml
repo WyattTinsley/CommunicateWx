@@ -27,7 +27,7 @@ jobs:
         with: { python-version: "3.11" }
       - run: pip install requests
       - id: p
-        run: python scripts/plan.py
+        run: python -u scripts/plan.py
   shard:
     needs: plan
     runs-on: ubuntu-latest

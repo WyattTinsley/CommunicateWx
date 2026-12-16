@@ -4,15 +4,13 @@ import datetime as dt, json, os, requests
 MODELS = {"gfs": 8, "ifs": 4, "gdps": 3, "aifs": 4, "aigfs": 5, "gefs": 4}      # model id -> number of parallel shard jobs
 now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, minute=0, second=0, microsecond=0)
 
-def newest(step, lag, urls):
+def newest(step, lag, urls, tries=6):
     t = (now - dt.timedelta(hours=lag)); t = t.replace(hour=(t.hour // step) * step)
-    for k in range(10):
+    for k in range(tries):
         c = t - dt.timedelta(hours=step * k)
-        for attempt in range(2):
-            try:
-                if requests.head(urls(c), timeout=45, allow_redirects=True).status_code == 200: return c
-                break
-            except Exception as e: print("  head failed:", urls(c)[:90], type(e).__name__)
+        try:
+            if requests.head(urls(c), timeout=(8, 15), allow_redirects=True).status_code == 200: return c
+        except Exception as e: print("  head failed:", urls(c)[:90], type(e).__name__, flush=True)
     return None
 
 FINDERS = {
@@ -27,13 +25,20 @@ FINDERS = {
 }
 
 runs = {}
-for m in MODELS:
-    t = FINDERS[m]()
+from concurrent.futures import ThreadPoolExecutor, wait
+pool = ThreadPoolExecutor(len(MODELS))
+futs = {m: pool.submit(FINDERS[m]) for m in MODELS}
+wait(futs.values(), timeout=240)                      # one slow server must not hold up the whole build
+for m, fu in futs.items():
+    t = fu.result() if fu.done() and not fu.exception() else None
     if t: runs[m] = t.isoformat()
-    else: print("no run found for", m)
+    else: print("no run found for", m, "(timed out)" if not fu.done() else "", flush=True)
+pool.shutdown(wait=False, cancel_futures=True)
 if not runs: raise SystemExit("no model runs found")
 matrix = {"include": [{"model": m, "shard": i, "n": MODELS[m], "run": r} for m, r in runs.items() for i in range(MODELS[m])]}
-print("runs", runs)
+print("runs", runs, flush=True)
 out = os.environ.get("GITHUB_OUTPUT")
 if out:
     with open(out, "a") as f: f.write(f"matrix={json.dumps(matrix)}\nruns={json.dumps(runs)}\n")
+
+os._exit(0)   # do not wait for any HEAD request still hanging
