@@ -270,8 +270,15 @@ function modeToggle(){return h("button",{class:"modeb",title:"Simple view shows 
   function show(el){const t=get();cur=el;t.textContent=el.dataset.tip;t.hidden=false;const r=el.getBoundingClientRect(),w=t.offsetWidth,hh=t.offsetHeight;
     t.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+"px";t.style.top=(r.bottom+6+hh<innerHeight-8?r.bottom+6:Math.max(8,r.top-6-hh))+"px"}
   function hide(){if(tip)tip.hidden=true;cur=null}
-  document.addEventListener("mouseover",e=>{const g=e.target.closest&&e.target.closest(".gl");if(g&&g!==cur)show(g);else if(!g&&cur&&matchMedia("(hover:hover)").matches)hide()});
-  document.addEventListener("focusin",e=>{if(e.target.classList&&e.target.classList.contains("gl"))show(e.target)});
-  document.addEventListener("focusout",e=>{if(e.target===cur)hide()});
-  document.addEventListener("click",e=>{const g=e.target.closest&&e.target.closest(".gl");if(g){if(g===cur&&!tip.hidden&&!matchMedia("(hover:hover)").matches){hide();g.blur()}else show(g)}else hide()});
-  addEventListener("scroll",hide,{passive:true});addEventListener("resize",hide)})();
+  // Mouse: hover shows it. Touch: only the tap counts (phones also fire a fake hover and focus first,
+  // which made the bubble open and close in the same tap). Tap the same word again, or anywhere else, to close.
+  let touch=false;
+  document.addEventListener("pointerdown",e=>{touch=e.pointerType!=="mouse"},true);
+  document.addEventListener("mouseover",e=>{if(touch)return;const g=e.target.closest&&e.target.closest(".gl");if(g&&g!==cur)show(g);else if(!g&&cur)hide()});
+  document.addEventListener("focusin",e=>{if(!touch&&e.target.classList&&e.target.classList.contains("gl"))show(e.target)});
+  document.addEventListener("focusout",e=>{if(!touch&&e.target===cur)hide()});
+  document.addEventListener("click",e=>{const g=e.target.closest&&e.target.closest(".gl");if(!g){if(touch)hide();return}
+    if(!touch){show(g);return}
+    if(g===cur&&tip&&!tip.hidden)hide();else show(g)});
+  let sy=0;addEventListener("touchstart",()=>{sy=scrollY},{passive:true});
+  addEventListener("scroll",()=>{if(!touch||Math.abs(scrollY-sy)>30)hide()},{passive:true});addEventListener("resize",hide)})();
