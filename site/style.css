@@ -437,3 +437,18 @@ main>div>.rmode{display:inline-flex;background:var(--hd);margin:0 0 12px}
 .hero-sub .beta{white-space:nowrap}
 .fc-nws{max-width:none;padding:0;margin:14px 0}
 .valtip{position:fixed;z-index:60;pointer-events:none;background:rgba(10,27,48,.92);color:#fff;padding:5px 9px;border-radius:6px;font:600 14px Barlow,sans-serif;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+/* Outlooks */
+.otabs{margin:10px 0 18px}
+.ol-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:16px}
+.ol-fig{margin:0;background:var(--pn);border:1px solid var(--ln);border-radius:12px;overflow:hidden}
+.ol-fig img{display:block;width:100%;height:auto;background:#f2f4f6}.ol-fig figcaption{padding:8px 12px;font:700 18px "Barlow Condensed",sans-serif}
+.ol-miss img{display:none}.ol-miss figcaption::after{content:" · not available right now";font-weight:400;color:var(--mute)}
+.ol-key{margin-top:20px;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:14px 18px}.ol-key h3{margin:0 0 8px}
+.ol-key ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}.ol-key li{display:flex;align-items:baseline;gap:8px;line-height:1.45}
+.ol-key i{flex:none;width:18px;height:14px;border-radius:3px;border:1px solid #0003;transform:translateY(2px)}.ol-key span{color:var(--mute)}
+.ol-tip{margin-top:16px;padding:12px 16px;border-left:4px solid var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent);line-height:1.55}
+.ol-storms{margin-bottom:16px}.ol-storm{display:flex;gap:16px;align-items:flex-start;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:12px;margin-bottom:10px}
+.ol-storm img{width:min(420px,50%);border-radius:8px}.ol-storm b{font:700 22px "Barlow Condensed",sans-serif;display:block}
+.ol-long{border-top:2px solid var(--ink)}.ol-long a{display:grid;grid-template-columns:minmax(200px,300px) 1fr;gap:8px 32px;padding:20px 4px;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--ln)}
+.ol-long b{font:700 27px/1.1 "Barlow Condensed",sans-serif}.ol-long span{color:var(--mute)}
+@media(max-width:700px){.ol-long a{grid-template-columns:1fr}.ol-storm{flex-direction:column}.ol-storm img{width:100%}}

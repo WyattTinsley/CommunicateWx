@@ -48,7 +48,7 @@ applyPhone();PHONE_MQ.addEventListener?.("change",()=>{applyPhone();phoneSides()
 function phoneToggle(){const b=h("button",{class:"phoneb",title:"Phone view: bigger buttons, a tab bar at the bottom and swipeable panels",onclick(){
     try{localStorage.setItem("cwxPhone",isPhone()?"off":"on")}catch(e){}applyPhone();phoneSides()}});
   b.textContent=isPhone()?"🖥":innerWidth<1500?"📱":"Phone view";b.title=isPhone()?"Switch to the full desktop layout":"Phone view: bigger buttons, a tab bar at the bottom and swipeable panels";return b}
-const NAV_ICON={home:"⌂",forecast:"☀",radar:"◉",models:"▦",meteo:"📈",learn:"?",mjo:"↻"};
+const NAV_ICON={home:"⌂",forecast:"☀",radar:"◉",models:"▦",meteo:"📈",learn:"?",mjo:"↻",outlooks:"⚠",about:"i"};
 function phoneTabs(){
   if(document.querySelector(".ptabs"))return;
   const main=["home","forecast","radar","models"],more=NAV.filter(([k])=>!main.includes(k));
@@ -71,7 +71,7 @@ function phoneSides(){
   const host=document.querySelector(".vwrap,.mwrap2,.mgrid")||sides[0].parentElement;host.parentElement.insertBefore(bar,host);document.body.append(scrim);
   sides.forEach(el=>{if(el._pc)return;el._pc=1;el.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&!b.matches(".gh,.pclose,.linkb,[aria-expanded]")&&el.classList.contains("open"))setTimeout(()=>{el.classList.remove("open");const sc=document.querySelector(".pscrim");if(sc)sc.hidden=true},150)})});
 }
-const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast"],["radar","radar.html","Radar"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["learn","learn.html","Learn"],["mjo","mjo.html","MJO"],["about","about.html","About"]];
+const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast"],["radar","radar.html","Radar"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["learn","learn.html","Learn"],["outlooks","outlooks.html","Outlooks"],["about","about.html","About"]];
 // (style goes through the CSS object model: the pages' security policy blocks style="..." attributes)
 const h=(t,a={},k=[])=>{const e=document.createElement(t);for(const n in a){if(n==="class")e.className=a[n];else if(n==="text")e.textContent=a[n];else if(n==="style")e.style.cssText=a[n];else if(n.startsWith("on"))e[n]=a[n];else if(a[n]!==false)e.setAttribute(n,a[n]===true?"":a[n])}[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
 const D=document.body.dataset,app=document.getElementById("app");
@@ -83,7 +83,7 @@ const fmt=v=>(v>0?"+":"")+v.toFixed(2);
 function shell(){
   const mark=h("span");mark.innerHTML='<svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="#f2a900" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 22c6-12 20-12 26 0"/><path d="M8 24c4-7 12-7 16 0"/><path d="M13 26c2-3 4-3 6 0"/></svg>';
   const tb=h("button",{class:"themeb",text:innerWidth<1500||isPhone()?"◐":"Light / dark","aria-label":"Switch light or dark theme",onclick(){const d=document.documentElement.dataset,dark=d.theme?d.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;d.theme=dark?"light":"dark";try{localStorage.setItem("theme",d.theme)}catch(e){}}});
-  document.body.prepend(h("header",{class:"top"},[h("a",{class:"brand",href:"index.html"},[mark,"CommunicateWx"]),h("nav",{},NAV.map(([k,u,t])=>h("a",{href:u,text:t,"aria-current":k===D.page?"page":false}))),typeof modeToggle==="function"?modeToggle():null,phoneToggle(),tb]),h("div",{class:"tick",id:"tick"}));
+  document.body.prepend(h("header",{class:"top"},[h("a",{class:"brand",href:"index.html"},[mark,"CommunicateWx"]),h("nav",{},NAV.map(([k,u,t])=>h("a",{href:u,text:t,"aria-current":k===D.page||(k==="outlooks"&&["mjo","enso","tele"].includes(D.page))?"page":false}))),typeof modeToggle==="function"?modeToggle():null,phoneToggle(),tb]),h("div",{class:"tick",id:"tick"}));
 }
 function ticker(){
   const t=document.getElementById("tick");if(!M){t.textContent="Waiting for first data build";return}
@@ -505,7 +505,7 @@ async function init(){
   try{M=await loadManifest();T=M.generated}catch(e){}
   if(D.page==='mjo'&&document.getElementById('tick'))ticker();
   if(!M){app.append(h("h1",{text:"No data yet"}),h("p",{class:"note",text:"data/manifest.json is missing. Run the Update weather site workflow in the Actions tab."}));return}
-  ({models,mjo,enso:groupPage,tele,meteo:window.meteo,radar:window.radar,forecast:window.forecastPage,learn:window.learnPage})[D.page]();
+  ({models,mjo,outlooks:window.outlooksPage,enso:groupPage,tele,meteo:window.meteo,radar:window.radar,forecast:window.forecastPage,learn:window.learnPage})[D.page]();
   setTimeout(phoneSides,600);
   if(M.errors&&M.errors.length)console.warn("Build notes:",M.errors);          // for the site owner, not visitors
   if(D.page==="models"){const z=h("section",{class:"sched",id:"sched"});app.append(h("details",{class:"schedwrap"},[h("summary",{text:"When each model updates"}),z]));schedule()}

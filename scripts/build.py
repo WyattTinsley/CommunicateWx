@@ -296,6 +296,11 @@ import shutil as _sh; _sh.rmtree(OUT / "ens", ignore_errors=True)   # ensemble J
 _shrink(MODELS)
 try: KEYS = models.color_keys()
 except Exception as e: KEYS = {}; print("colour keys failed:", e)
+try:                                                          # active hurricanes for the Outlooks page (NHC sends no CORS header)
+    r = requests.get("https://www.nhc.noaa.gov/CurrentStorms.json", timeout=20); r.raise_for_status(); (OUT / "tropics.json").write_text(r.text)
+except Exception as e:
+    print("tropics:", e)
+    if not (OUT / "tropics.json").exists(): (OUT / "tropics.json").write_text('{"activeStorms":[]}')
 (OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "ap": AP, "keys": KEYS, "links": CFG["links"], "latest": latest, "errors": errors}, separators=(",", ":")))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
 
