@@ -131,7 +131,7 @@ function scope(box,sw){
     const cnt={},col={},put=(e,c)=>{cnt[e]=(cnt[e]||0)+1;col[e]=c};
     const [sb,wz]=await Promise.all([
       fetch("https://api.weather.gov/alerts/active?status=actual&event="+encodeURIComponent(WARN.map(w=>w[0]).join(",")),{headers:{Accept:"application/geo+json"}}).then(r=>r.json()).catch(()=>null),
-      fetch("data/wawa.json?t="+Math.floor(Date.now()/120000)).then(r=>r.json()).catch(()=>null)]);
+      fetch("data/wawa.json?t="+Math.floor(Date.now()/600000)).then(r=>r.json()).catch(()=>null)]);
     if(wz){zoneLayer.clearLayers();
       (wz.features||[]).slice().sort((a,b)=>sigRank(b.properties.ps)-sigRank(a.properties.ps)).forEach(f=>{const p=f.properties,sig=(p.ps||"").split(".")[1],c=p.c||"#aaa";put(p.e,c);
         L.geoJSON(f,{pane:"zones",style:{color:c,weight:sig==="A"?2.4:1.4,dashArray:sig==="A"?"6 5":null,fillColor:c,fillOpacity:sig==="W"?.16:sig==="Y"?.08:0,opacity:.9}})

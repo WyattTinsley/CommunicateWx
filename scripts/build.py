@@ -316,12 +316,13 @@ try:
     import requests
     r = requests.get("https://mesonet.agron.iastate.edu/api/1/vtec/county_zone.geojson", timeout=60); r.raise_for_status()
     ev, raw = {}, []
-    def rnd(c, d):                                           # round a ring/polygon and drop repeated points
-        if isinstance(c[0][0], list): return [q for q in (rnd(x, d) for x in c) if q]
+    def rnd(c, d, tol=0.0):                                  # round a ring/polygon, drop repeated and too-close points
+        if isinstance(c[0][0], list): return [q for q in (rnd(x, d, tol) for x in c) if q]
         out = []
         for x, y in c:
             pt = [round(x, d), round(y, d)]
-            if not out or pt != out[-1]: out.append(pt)
+            if not out or (pt != out[-1] and (tol == 0 or abs(pt[0] - out[-1][0]) + abs(pt[1] - out[-1][1]) >= tol)): out.append(pt)
+        if len(out) >= 3 and out[-1] != out[0]: out.append(out[0])
         return out if len(out) >= 4 else []
     for f in r.json().get("features", []):
         p, g = f.get("properties") or {}, f.get("geometry")
@@ -334,11 +335,11 @@ try:
         e["properties"]["u"].append(ugc)
         polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
         raw.append((e, polys))
-    for d in (3, 2):
+    for d, tol in ((3, 0), (2, 0), (2, 0.03), (2, 0.06)):
         for e in ev.values(): e["geometry"]["coordinates"] = []
-        for e, polys in raw: e["geometry"]["coordinates"].extend(q for q in rnd(polys, d) if q)
+        for e, polys in raw: e["geometry"]["coordinates"].extend(q for q in rnd(polys, d, tol) if q)
         txt = json.dumps({"type": "FeatureCollection", "t": stamp, "features": list(ev.values())}, separators=(",", ":"))
-        if len(txt) < 1.2e6: break
+        if len(txt) < 6e5: break
     (OUT / "wawa.json").write_text(txt)
     print("alerts by county/zone:", len(ev), "events,", round((OUT / "wawa.json").stat().st_size / 1e6, 2), "MB")
 except Exception as e:
