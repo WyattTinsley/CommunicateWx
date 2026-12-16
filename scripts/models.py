@@ -60,7 +60,7 @@ def P(id, group, label, units, need, fill, levels, cmap, contour=None, cont_leve
                 cont_levels=cont_levels, wind=wind, anom=anom, extend=extend)
 
 # Precipitation type: rate in inches per hour (6 h average), one colour family per type, in the style of the usual model sites
-PT_LV = [0.003, 0.01, 0.02, 0.03, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5]
+PT_LV = [0.01, 0.02, 0.03, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5]   # starts at .01 in/hr: lighter drizzle smeared whole regions on smooth AI models
 PT_RAMPS = {"rain": [(0.003, "#a6eb9a"), (0.03, "#3cbf3c"), (0.075, "#0b7a1e"), (0.1, "#f5f03a"), (0.2, "#f59a1c"), (0.3, "#e8281a"), (0.5, "#8c0a0a")],
             "snow": [(0.003, "#c4e6ff"), (0.02, "#76b8f5"), (0.05, "#2d7be0"), (0.1, "#1a46b8"), (0.2, "#1a2280"), (0.5, "#7a2ab0")],
             "sleet": [(0.003, "#e6d0ff"), (0.03, "#b78af0"), (0.1, "#8a46d6"), (0.5, "#4a1090")],
@@ -761,7 +761,7 @@ def load_airports():
         tz = (tf.timezone_at(lat=lat, lng=lon) if tf else None) or "America/New_York"
         try: el = int(float(a["elevation_ft"]))
         except Exception: el = None
-        out.append(dict(id=icao, name=a["name"], st=st, lat=lat, lon=lon, elev=el, tz=tz, big=a["type"] != "small_airport"))
+        out.append(dict(id=icao, name=a["name"], city=a.get("municipality") or "", st=st, lat=lat, lon=lon, elev=el, tz=tz, big=a["type"] != "small_airport"))
     AIRPORTS = sorted(out, key=lambda a: (a["st"], a["name"]))
     print(f"{len(AIRPORTS)} airports", flush=True)
     if cf:
@@ -878,12 +878,20 @@ def _city_labels(ax, proj, pc, arr, lon, lat, R):
     keep = {"Seattle", "Los Angeles", "Denver", "Dallas", "Chicago", "Atlanta", "New York", "Miami", "Minneapolis", "Phoenix", "Boston", "Houston", "Salt Lake City",
             "Washington", "Kansas City", "Detroit", "Nashville", "Billings", "Boise", "Albuquerque", "Bismarck", "St. Louis", "Charlotte", "Buffalo", "San Francisco"}
     xl, yl = ax.get_xlim(), ax.get_ylim()
-    for name, la, lo in CITIES:
+    cand = list(CITIES)
+    if R["group"] in ("States", "US Regions") and AIRPORTS:              # zoomed maps: add the bigger airports' towns
+        cand += [(a.get("city") or a["id"], a["lat"], a["lon"]) for a in AIRPORTS if a.get("big") and a.get("city")]
+    toPix = ax.transData.transform; placed = []
+    gap = 46 if R["group"] == "Global & Continental" else 54              # pixels between labels, so they never pile up
+    for name, la, lo in cand:
         if not (x0 + .2 < lo < x1 - .2 and y0 + .2 < la < y1 - .2): continue
         i = int(np.abs(lat - la).argmin()); j = int(np.abs(LOs - lo).argmin()); v = arr[i, j]
         if not np.isfinite(v): continue
         px, py = proj.transform_point(lo, la, pc)
         if not (xl[0] < px < xl[1] and yl[0] < py < yl[1]): continue
+        qx, qy = toPix((px, py))
+        if any((qx - a) ** 2 + ((qy - b) * 1.6) ** 2 < gap ** 2 for a, b in placed): continue
+        placed.append((qx, qy))
         ax.plot(px, py, "o", ms=2.6, color="#111", zorder=8)
         ax.annotate(f"{v:.0f}\u00b0", (px, py), xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=10 if names else 9.5, fontweight="bold", color="#111", zorder=8,
                     path_effects=[pe.withStroke(linewidth=2.6, foreground=(1, 1, 1, .85))])
