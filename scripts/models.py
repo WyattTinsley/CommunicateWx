@@ -118,7 +118,7 @@ PARAMS = [
     P("mslp_anom", "Surface · Pressure & Wind", "MSLP Anomaly", "hPa", ["msl"], None, a_p, a_p_cm, contour=lambda f: f["msl"] / 100, cont_levels=lv(940, 1080, 4), anom=("msl", lambda f, c: (f["msl"] - c) / 100)),
 ]
 PBYID = {p["id"]: p for p in PARAMS}
-POPULAR = {"t2m", "t2m_anom", "mslp", "precip6", "ptype", "qpf_tot", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
+POPULAR = {"refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "qpf_tot", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
 
 # ----------------------------------------------------------------------------- regions
 BASE_REGIONS = {

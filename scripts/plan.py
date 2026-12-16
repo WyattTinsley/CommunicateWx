@@ -1,7 +1,7 @@
 """Works out, for every model, the newest run whose first file is published, and the shard matrix for the workflow. Needs only `requests`."""
 import datetime as dt, json, os, requests
 
-MODELS = {"gfs": 8, "ifs": 4, "gdps": 3, "aifs": 4, "aigfs": 5, "gefs": 4, "eps": 6, "aifsens": 6, "geps": 6, "aigefs": 8}      # model id -> number of parallel shard jobs
+MODELS = {"hrrr": 6, "gfs": 8, "ifs": 4, "gdps": 3, "aifs": 4, "aigfs": 5, "gefs": 4, "eps": 6, "aifsens": 6, "geps": 6, "aigefs": 8}      # model id -> number of parallel shard jobs
 now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, minute=0, second=0, microsecond=0)
 
 def newest(step, lag, urls, tries=6):
@@ -14,6 +14,7 @@ def newest(step, lag, urls, tries=6):
     return None
 
 FINDERS = {
+    "hrrr": lambda: newest(6, 2, lambda t: f"https://noaa-hrrr-bdp-pds.s3.amazonaws.com/hrrr.{t:%Y%m%d}/conus/hrrr.t{t:%H}z.wrfsfcf00.grib2.idx"),
     "gfs": lambda: newest(6, 3, lambda t: f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{t:%Y%m%d}/{t:%H}/atmos/gfs.t{t:%H}z.pgrb2.0p25.f000.idx"),
     "gefs": lambda: newest(6, 4, lambda t: f"https://noaa-gefs-pds.s3.amazonaws.com/gefs.{t:%Y%m%d}/{t:%H}/atmos/pgrb2ap5/geavg.t{t:%H}z.pgrb2a.0p50.f000"),
     "ifs": lambda: newest(12, 5, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/ifs/0p25/oper/{t:%Y%m%d%H}0000-0h-oper-fc.index"),

@@ -8,7 +8,7 @@ function setMode(m){try{localStorage.setItem("cwxMode",m)}catch(e){}location.rel
 document.documentElement.dataset.mode=CWX_MODE;
 
 // Maps shown in Simple view, in this order, with friendly names
-const SIMPLE_MAPS=[["ptype","Rain, snow or ice?"],["t2m","Temperature"],["t2m_anom","Warmer or colder than normal?"],["snow_kuch","Snow totals"],
+const SIMPLE_MAPS=[["refc","Simulated radar"],["ptype","Rain, snow or ice?"],["t2m","Temperature"],["t2m_anom","Warmer or colder than normal?"],["snow_kuch","Snow totals"],
   ["qpf_tot","Total rain & melted snow"],["qpf24","Rain & melted snow, last 24 hours"],["frzr_tot","Ice from freezing rain"],["wind10","Wind"],["gust","Wind gusts"],
   ["mslp","Highs, lows & storm systems"],["cloud","Clouds"],["z500","Jet stream pattern"]];
 const SIMPLE_CHARTS=["glance","hilo","mmq","winter","sfc","temp","precip","qplume","splume","mv_t2m","spread_qpf","spread_snow"];
@@ -61,6 +61,8 @@ function glossify(el){
 
 // ---------------------------------------------------------------- "How to read this" for every map
 const HELP={
+  refc:{what:"What a weather radar would show at that hour if the model is right: the short-range models (HRRR, RRFS) simulate storms and showers in fine detail.",read:"Blues and greens are light to moderate rain or snow, yellows and oranges heavy rain, reds and purples intense storms. Use it for timing, \"when does it start and stop here\", more than for exact spots; individual storms rarely land exactly where the model puts them."},
+  precip1:{what:"How much rain or melted snow falls in the one hour ending at the time shown.",read:"A tenth of an inch in an hour is a steady rain; half an inch in an hour is a downpour."},
   ptype:{what:"Where the model expects rain, freezing rain, sleet or snow, and how hard it is coming down (in inches per hour, averaged over 6 hours). Black lines are MSLP, with H and L marking the highs and lows. Dashed lines are thickness: blue is cold enough for snow, red is too warm, and the bold 540 line is the rough boundary.",
     read:"Greens are rain, pinks freezing rain, purples sleet or a mix, blues snow. Darker means heavier. Look where the colors change from green to pink to blue: that's the zone where small temperature changes decide what you get.",
     trap:"The boundary between rain and snow is the least certain part of any winter forecast. A shift of 30 miles is well within normal model error, so if you're near the line, check other models and the ensembles.",learn:"ptype"},
