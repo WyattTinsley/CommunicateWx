@@ -30,7 +30,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     if PART in ("all", "pages"):
         pages = ["index.html", "forecast.html#ap=KLFI", "forecast.html#ap=KORD", "forecast.html#ap=KDEN", "forecast.html#ap=PANC", "forecast.html#ap=PHNL",
-                 "radar.html", "radar.html#sat", "learn.html", "mjo.html", "mjo.html#Teleconnections", "about.html", "enso.html", "teleconnections.html", "models.html", "meteograms.html"]
+                 "radar.html", "radar.html#sat", "learn.html", "mjo.html", "mjo.html#Teleconnections", "about.html", "outlooks.html", "outlooks.html#rain", "outlooks.html#tropics", "enso.html", "teleconnections.html", "models.html", "meteograms.html"]
         for w, h, phone in ((1400, 900, "off"), (390, 844, "auto")):
             for theme in ("light", "dark"):
                 for mode in ("simple", "expert"):
