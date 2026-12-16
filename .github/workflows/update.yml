@@ -13,7 +13,7 @@ concurrency:
 env:
   R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
   R2_BUCKET: wyattsweather
-  R2_PUBLIC_URL: https://communicatewx.com
+  R2_PUBLIC_URL: https://maps.communicatewx.com
 jobs:
   plan:
     runs-on: ubuntu-latest
