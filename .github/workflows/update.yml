@@ -109,3 +109,29 @@ jobs:
           grep -E '^((h|acc|meteo)/[a-z0-9]+/[0-9]{10}/|[a-z0-9]+/)$' r2_delete.txt | while read -r p; do
             echo "removing $p"; aws s3 rm "s3://$R2_BUCKET/$p" --recursive --endpoint-url "$R2_ENDPOINT" --only-show-errors || true
           done
+  # GitHub's schedule is best-effort and often skips runs when it is busy. So every build ends by starting the
+  # next one, unless another build is already running or waiting. Builds stay at least 10 minutes apart.
+  next:
+    needs: [plan, site]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: write
+    steps:
+      - name: Queue the next build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          started=$(gh api "repos/$REPO/actions/runs/$RUN_ID" -q .run_started_at)
+          wait=$(( 600 - ( $(date -u +%s) - $(date -u -d "$started" +%s) ) ))
+          if [ "$wait" -gt 0 ]; then echo "waiting ${wait}s so builds stay 10 minutes apart"; sleep "$wait"; fi
+          others=0
+          for s in queued in_progress waiting pending requested; do
+            n=$(gh api "repos/$REPO/actions/workflows/update.yml/runs?status=$s&per_page=20" -q "[.workflow_runs[] | select(.id != $RUN_ID)] | length")
+            others=$((others + n))
+          done
+          if [ "$others" -gt 0 ]; then echo "another build is already running or waiting ($others); not starting one"; exit 0; fi
+          gh api -X POST "repos/$REPO/actions/workflows/update.yml/dispatches" -f ref=main && echo "next build started"
