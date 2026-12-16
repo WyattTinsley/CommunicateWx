@@ -74,7 +74,7 @@ def publish(mid, run, st):
     shutil.rmtree(OUT, ignore_errors=True)
     entry, notes = models.assemble(mid, OUT / "site" / "data" / "models", run, CACHE, S.hours)
     prev = st.get("index") if st.get("tag") == tag else None
-    index, written = pack.build_hour_packs(entry, CACHE / "frames", OUT / "packs", tag, prev)
+    index, written, _replaced = pack.build_hour_packs(entry, CACHE / "frames", OUT / "packs", tag, prev)
     if not index["h"]: return False
     pack.regions_from_index(entry, index)
     for h in written:

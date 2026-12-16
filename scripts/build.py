@@ -192,6 +192,8 @@ def publish_ens(mid, entry, old):
     shutil.rmtree(dst, ignore_errors=True); shutil.move(str(src), str(dst))
     prev = (old or {}).get("ensmeteo") or {}
     em["runs"] = [em["tag"]] + [t for t in prev.get("runs", [prev.get("tag")] if prev.get("tag") else []) if t and t != em["tag"]][:3]
+    for t in prev.get("runs", []):
+        if t not in em["runs"]: DELETE.append(f"ens/{mid}/{t}/")
 
 DELETE = []                                                  # R2 prefixes to remove once the new site is live
 
@@ -207,7 +209,7 @@ def publish_meteo_runs(mid, tag, entry, old):
     done_n = (old or {}).get("m_n", 0) if (old or {}).get("tag") == tag else 0
     entry["m_n"] = done_n
     if not entry.get("meteo") or not src.exists(): return
-    if entry["nh"] - done_n >= 12 or entry["nh"] >= entry["all_n"] and done_n < entry["nh"]:
+    if entry["nh"] >= entry["all_n"] and done_n < entry["nh"]:          # once per run, when it is complete (R2 writes cost money past the free tier)
         dst = ROOT / "packs" / "meteo" / mid / tag; shutil.rmtree(dst, ignore_errors=True); shutil.copytree(src, dst)
         entry["m_n"] = entry["nh"]
 
@@ -215,8 +217,9 @@ def ens_due(entry, old):
     """Ensemble airport JSON is ~300 files per model, so publish it only for a new run, every +24 hours, or at the end."""
     em, om = entry.get("ensmeteo"), (old or {}).get("ensmeteo")
     if not em: return False
-    if not om or om.get("tag") != em.get("tag"): return True
-    return em.get("hours", 0) > om.get("hours", 0) and (em["hours"] - om.get("hours", 0) >= 4 or em["hours"] >= entry.get("all_n", 10 ** 6))
+    full = entry.get("all_n", 10 ** 6)
+    if not om or om.get("tag") != em.get("tag"): return em.get("hours", 0) >= .4 * full or em.get("hours", 0) >= full
+    return em.get("hours", 0) >= full > om.get("hours", 0)
 
 def models_step():
     """Manifest entries for every model. Each forecast hour is published as soon as it is drawn (one file per hour on R2)."""
@@ -247,7 +250,8 @@ def models_step():
             except Exception as e: print(f"{mid}: live index: {e}")
         if old and old.get("hp") and old.get("tag") == tag and prev is None:
             print(f"{mid}: could not read the live index; keeping the live entry"); MODELS.append(old); continue
-        index, written = pack.build_hour_packs(entry, ROOT / "mcache" / "frames", ROOT / "packs", tag, prev)
+        index, written, replaced = pack.build_hour_packs(entry, ROOT / "mcache" / "frames", ROOT / "packs", tag, prev)
+        DELETE.extend(f"h/{mid}/{tag}/{n}.pk" for n in replaced)
         if not index["h"]:
             print(f"{mid}: nothing drawn yet for {tag}")
             if old and (old.get("hp") or old.get("pack")): MODELS.append(old)

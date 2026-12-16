@@ -106,9 +106,21 @@ jobs:
           AWS_DEFAULT_REGION: auto
         run: |
           [ -s r2_delete.txt ] || exit 0
-          grep -E '^((h|acc|meteo)/[a-z0-9]+/[0-9]{10}/|[a-z0-9]+/)$' r2_delete.txt | while read -r p; do
+          grep -E '^((h|acc|meteo|ens)/[a-z0-9]+/[0-9]{10}/|[a-z0-9]+/)$' r2_delete.txt | while read -r p; do
             echo "removing $p"; aws s3 rm "s3://$R2_BUCKET/$p" --recursive --endpoint-url "$R2_ENDPOINT" --only-show-errors || true
           done
+          # single replaced hour packs: plain deletes (free, no listing)
+          grep -E '^h/[a-z0-9]+/[0-9]{10}/[0-9a-f-]+\.pk$' r2_delete.txt | head -3000 > r2_objs.txt || true
+          if [ -s r2_objs.txt ]; then echo "removing $(wc -l < r2_objs.txt) replaced hour packs"
+            python3 - <<'PY'
+          import os, boto3
+          from botocore.config import Config
+          s3 = boto3.client("s3", config=Config(request_checksum_calculation="when_required", response_checksum_validation="when_required"), endpoint_url=os.environ["R2_ENDPOINT"], aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"], aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"], region_name="auto")
+          keys = [k.strip() for k in open("r2_objs.txt") if k.strip()]
+          for i in range(0, len(keys), 1000):
+              s3.delete_objects(Bucket=os.environ["R2_BUCKET"], Delete={"Objects": [{"Key": k} for k in keys[i:i + 1000]], "Quiet": True})
+          PY
+          fi
   # GitHub's schedule is best-effort and often skips runs when it is busy. So every build ends by starting the
   # next one, unless another build is already running or waiting. Builds stay at least 10 minutes apart.
   next:

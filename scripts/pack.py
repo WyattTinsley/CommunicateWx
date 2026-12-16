@@ -75,7 +75,9 @@ def frames_by_hour(entry, frames_root):
 
 def build_hour_packs(entry, frames_root, out_root, tag, prev=None):
     """Write the hours that are new (or gained frames) since `prev` (the live index, or None). Returns (index, written hours)."""
-    if prev and prev.get("sig") != entry.get("sig"): prev = None             # restyled: rebuild every hour
+    replaced = []                                                             # pack files no longer used: deleted from R2 later (deletes are free)
+    if prev and prev.get("sig") != entry.get("sig"):                         # restyled: rebuild every hour
+        replaced = [v[0] for v in prev.get("h", {}).values()]; prev = None
     keys = list(prev["keys"]) if prev else []; H = {k: v for k, v in (prev or {}).get("h", {}).items()}
     kpos = {k: i for i, k in enumerate(keys)}
     written = []
@@ -100,9 +102,11 @@ def build_hour_packs(entry, frames_root, out_root, tag, prev=None):
         dest = Path(out_root) / "h" / entry["id"] / tag / f"{name}.pk"; dest.parent.mkdir(parents=True, exist_ok=True)
         with open(dest, "wb") as fh:
             for b in blobs: fh.write(b)
+        if old and old[0] != name: replaced.append(old[0])
         H[str(h)] = [name, lens]; written.append(h)
     index = {"run": entry["run"], "tag": tag, "sig": entry.get("sig", ""), "keys": keys, "h": H}
-    return index, written
+    live = {v[0] for v in H.values()}
+    return index, written, [n for n in replaced if n not in live]
 
 def regions_from_index(entry, index):
     """Rebuild each product's {region: [hours]} from what is actually live in the index."""
