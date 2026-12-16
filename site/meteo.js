@@ -287,9 +287,11 @@ function meteo(){
     // what is falling in each step
     const fall=hrs.map((f,i)=>{const q=V.apcp&&V.apcp[i];if(!f||q==null||q<.01)return"";const zr=V.zr&&i>0&&V.zr[i]!=null&&V.zr[i-1]!=null?V.zr[i]-V.zr[i-1]:0;
       if(zr>=.01)return"ice";const sn=V.sn6&&V.sn6[i]!=null?V.sn6[i]/10:(V.t2m[i]<=32?q:0);return sn>=q*.6?"snow":sn>=q*.2?"mix":"rain"});
-    idx.forEach(i=>{const f=hrs[i],kt=dk(ms(f)),kp=dk(ms(f)-3*3600e3);if(kt<first)return;
+    const now=Date.now();
+    idx.forEach(i=>{const f=hrs[i],kt=dk(ms(f)),kp=dk(ms(f)-3*3600e3);if(kt<first||ms(f)<=now)return;   // today counts only the hours still ahead
       const o=by[kt]||(by[kt]={k:kt,ms:ms(f),hi:-999,lo:999,c:[],q:0,s:0,z:0,ty:{}});
-      const t=V.t2m[i];if(t!=null){o.hi=Math.max(o.hi,V.tmax&&V.tmax[i]!=null?Math.max(V.tmax[i],t):t);o.lo=Math.min(o.lo,V.tmin&&V.tmin[i]!=null?Math.min(V.tmin[i],t):t)}
+      const whole=dk(ms(f)-6*3600e3+1)===kt&&ms(f)-6*3600e3>=now;          // a 6 h max/min only counts when its whole window is in this day
+      const t=V.t2m[i];if(t!=null){o.hi=Math.max(o.hi,whole&&V.tmax&&V.tmax[i]!=null?Math.max(V.tmax[i],t):t);o.lo=Math.min(o.lo,whole&&V.tmin&&V.tmin[i]!=null?Math.min(V.tmin[i],t):t)}
       if(V.tcc&&V.tcc[i]!=null)o.c.push(V.tcc[i]);
       const p=by[kp];if(p&&f>0&&V.apcp&&V.apcp[i]!=null){const g=i>0?(f-hrs[i-1])/6:1;p.q+=V.apcp[i]*g;if(V.sn6&&V.sn6[i]!=null)p.s+=V.sn6[i]*g;if(fall[i])p.ty[fall[i]]=(p.ty[fall[i]]||0)+V.apcp[i]}});
     Object.values(by).sort((a,b)=>a.k.localeCompare(b.k)).slice(0,7).forEach(o=>{if(o.hi>-999)days.push(o)});
