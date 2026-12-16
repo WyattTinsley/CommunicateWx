@@ -91,13 +91,16 @@ const UN={F:"°C",in:"mm",sn:"cm",mph:"km/h",ft:"m"};
 function uFmt(k,v,src){const x=UC[k](v),dec=(String(src).split(".")[1]||"").length;
   const d=k==="F"||k==="mph"||k==="ft"?0:k==="in"?(Math.abs(x)<10&&dec>0?1:0):(Math.abs(x)<10?1:0);
   let t=(+x.toFixed(d)).toLocaleString("en-US",{maximumFractionDigits:d});return t==="-0"?"0":t}
-const NUM="(-?\\d[\\d,]*(?:\\.\\d+)?|-?\\.\\d+)",nv=x=>parseFloat(String(x).replace(/,/g,""));
+const NUM="([-−]?\\d[\\d,]*(?:\\.\\d+)?|[-−]?\\.\\d+)",nv=x=>parseFloat(String(x).replace(/,/g,"").replace("−","-"));
 const U_RULES=[
   [new RegExp(NUM+"(\\s?(?:to|–|-)\\s?)"+NUM+"\\s?(in\\b(?!\\s*\\d)(?![a-z])|″|°F\\b|°(?![CF\\d])|mph\\b)","g"),(m,a,sep,b,u)=>{const k=u==="″"?"sn":u.startsWith("in")?"in":u.startsWith("°")?"F":"mph";
     return uFmt(k,nv(a),a)+sep+uFmt(k,nv(b),b)+(k==="F"?(u==="°F"?"°C":"°\u200b"):" "+UN[k])}],
   [/(\d{1,3})°(?= ?(?:wind|from|dir))/g,m=>m+"\u200b"],
   [new RegExp(NUM+"\\s?°F\\b","g"),(m,a)=>uFmt("F",nv(a),a)+"°C"],
-  [new RegExp(NUM+"°(?![CF\\d\\u200b])","g"),(m,a)=>uFmt("F",nv(a),a)+"°"],
+  // a change in temperature ("2° warmer", "5° above normal") scales by 5/9 without the 32° offset
+  [new RegExp("([+-]?\\d+(?:\\.\\d+)?)°(?=\\s*(?:warmer|colder|cooler|higher|lower|above|below|swing|drop|rise))","g"),(m,a)=>{const v=nv(a)*5/9;return(a.startsWith("+")&&v>0?"+":"")+(+v.toFixed(Math.abs(v)<3?1:0))+"°\u200b"}],
+  // a temperature: whole degrees only (0.25° is a grid spacing), and never a compass bearing or latitude (37°N)
+  [new RegExp("([-−]?\\d[\\d,]*)°(?![CFNSEWnsew\\d\\u200b.])","g"),(m,a,off,str)=>str[off-1]==="."||/\d\.$/.test(str.slice(Math.max(0,off-3),off))?m:uFmt("F",nv(a),a)+"°"],
   [new RegExp(NUM+"\\s?mph\\b","gi"),(m,a)=>uFmt("mph",nv(a),a)+" km/h"],
   [new RegExp(NUM+"\\s?ft\\b","g"),(m,a)=>uFmt("ft",nv(a),a)+" m"],
   [new RegExp(NUM+"\\s?(?:″|\"|in\\.? (?:of )?snow)","g"),(m,a)=>uFmt("sn",nv(a),a)+" cm"+(/snow/.test(m)?" snow":"")],
