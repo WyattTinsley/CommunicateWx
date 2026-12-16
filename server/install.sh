@@ -63,18 +63,10 @@ Nice=5
 WantedBy=multi-user.target
 EOF
 
-# Pull code updates every 30 minutes; restart the watcher only when something changed.
+# Pull code updates every 30 minutes; the steps live in the repo (server/update.sh) so they can improve themselves.
 cat > /usr/local/bin/cwx-update <<EOF
 #!/usr/bin/env bash
-set -e
-cd $APP
-old=\$(git rev-parse HEAD)
-git pull -q || exit 0
-new=\$(git rev-parse HEAD)
-if [ "\$old" != "\$new" ]; then
-  $APP/.venv/bin/pip install -q -r requirements.txt boto3
-  systemctl restart cwx-watcher
-fi
+exec bash $APP/server/update.sh
 EOF
 chmod 755 /usr/local/bin/cwx-update
 cat > /etc/systemd/system/cwx-update.service <<EOF

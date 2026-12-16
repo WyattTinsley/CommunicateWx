@@ -22,13 +22,21 @@ BASE = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstrip(
 BUCKET = os.environ.get("R2_BUCKET", "wyattsweather")
 PROCS = int(os.environ.get("CWX_PROCS", "4"))
 PREFIX = os.environ.get("CWX_PREFIX", "")                # tests write under e.g. "wtest/" so the live site is untouched
+DP = "srv/"                                              # the server's maps live under srv/, apart from GitHub's, so the two never overwrite each other
 ONCE = os.environ.get("CWX_ONCE") == "1"
-AHEAD = int(os.environ.get("CWX_AHEAD", "3"))            # how many not-yet-drawn hours to try per model per pass
+AHEAD = int(os.environ.get("CWX_AHEAD", "0")) or PROCS   # not-yet-drawn hours to try per pass (one per CPU, so each is live minutes after it lands)
 RUN_CHECK = 300                                          # seconds between "is there a newer run?" checks
 os.environ.setdefault("AIRPORT_CACHE", str(STATE / "airports.json"))
 os.environ.setdefault("HERBIE_DIR", str(STATE / "herbie"))
 
-def log(*a): print(dt.datetime.utcnow().strftime("%H:%M:%S"), *a, flush=True)
+import collections
+LOG = collections.deque(maxlen=120)                     # recent lines, posted to live/status.json (no secrets are ever logged)
+def log(*a):
+    line = " ".join([dt.datetime.utcnow().strftime("%H:%M:%S")] + [str(x) for x in a]); LOG.append(line[:400]); print(line, flush=True)
+_tb = traceback.print_exc
+def _print_exc():                                       # errors go to the status log too
+    LOG.append(traceback.format_exc()[-1500:]); _tb()
+traceback.print_exc = _print_exc
 
 _s3 = None
 def s3():
@@ -79,25 +87,25 @@ def publish(mid, run, st):
     pack.regions_from_index(entry, index)
     for h in written:
         name = index["h"][str(h)][0]
-        put(f"h/{mid}/{tag}/{name}.pk", OUT / "packs" / "h" / mid / tag / f"{name}.pk", "application/octet-stream")
+        put(f"{DP}h/{mid}/{tag}/{name}.pk", OUT / "packs" / "h" / mid / tag / f"{name}.pk", "application/octet-stream")
     hrs = sorted(int(h) for h in index["h"])
     v = f"{tag}-{len(hrs)}-{hashlib.md5(json.dumps(index['h'], sort_keys=True).encode()).hexdigest()[:6]}"
-    put(f"h/{mid}/{tag}/index.json", json.dumps(index, separators=(",", ":")), "application/json")
-    entry.update(base=BASE + ("/" + PREFIX.rstrip("/") if PREFIX else ""), hp=True, tag=tag, nh=len(hrs), all=list(S.hours), all_n=len(S.hours), v=v, src="server")
+    put(f"{DP}h/{mid}/{tag}/index.json", json.dumps(index, separators=(",", ":")), "application/json")
+    entry.update(base=BASE + "/" + (PREFIX + DP).rstrip("/"), hp=True, tag=tag, nh=len(hrs), all=list(S.hours), all_n=len(S.hours), v=v, src="server")
     # airport meteogram data: ~50 files, so only for a new run, every 4th new hour, or the last hour
     md = OUT / "site" / "data" / "meteo" / mid
     if entry.get("meteo") and md.exists():
         last = st.get("meteo_n", 0) if st.get("tag") == tag else -99
         if len(hrs) - last >= 4 or len(hrs) >= len(S.hours) or last < 0:
-            for f in md.glob("*.json"): put(f"meteo/{mid}/{tag}/{f.name}", f, "application/json", "public, max-age=60")
+            for f in md.glob("*.json"): put(f"{DP}meteo/{mid}/{tag}/{f.name}", f, "application/json", "public, max-age=60")
             st["meteo_n"] = len(hrs)
-        entry["mbase"] = f"{BASE}/{PREFIX}meteo/{mid}/{tag}"
+        entry["mbase"] = f"{BASE}/{PREFIX}{DP}meteo/{mid}/{tag}"
     elif st.get("entry", {}).get("mbase") and st.get("tag") == tag:
         entry["mbase"] = st["entry"]["mbase"]
     if st.get("tag") and st["tag"] != tag:                # new run is live: the previous one goes (airport data of the last 4 runs stays for multi-run charts)
-        st.setdefault("drop", []).extend([f"h/{mid}/{st['tag']}/", f"acc/{mid}/{st['tag']}/"])
+        st.setdefault("drop", []).extend([f"{DP}h/{mid}/{st['tag']}/", f"{DP}acc/{mid}/{st['tag']}/"])
     mr = [tag] + [t for t in st.get("mruns", [st["tag"]] if st.get("tag") else []) if t != tag]
-    st.setdefault("drop", []).extend(f"meteo/{mid}/{t}/" for t in mr[4:]); st["mruns"] = mr[:4]
+    st.setdefault("drop", []).extend(f"{DP}meteo/{mid}/{t}/" for t in mr[4:]); st["mruns"] = mr[:4]
     entry["mruns"] = st["mruns"]
     st.update(tag=tag, index=index, entry=entry)
     # frames that are live are never needed again
@@ -111,10 +119,17 @@ def publish(mid, run, st):
 
 def publish_live(S_all):
     ents = [S_all[m]["entry"] for m in MODELS if S_all.get(m, {}).get("entry")]
+    # GitHub leaves a model alone only once this server has the newest run of it on R2 (runs), so a restart or a
+    # slow start never leaves the site with fewer hours than GitHub would have drawn.
+    runs = {m: [S_all[m]["tag"], S_all[m]["entry"].get("nh", 0)] for m in MODELS if S_all.get(m, {}).get("tag") and S_all[m].get("run") and
+            S_all[m]["tag"] == f"{dt.datetime.fromisoformat(S_all[m]['run']):%Y%m%d%H}"}
     now = dt.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
     put("live/models.json", json.dumps({"generated": now, "models": ents}, separators=(",", ":")), "application/json", "public, max-age=30")
-    put("live/live.json", json.dumps({"heartbeat": now, "models": MODELS, "v": {e["id"]: e["v"] for e in ents}}, separators=(",", ":")),
+    put("live/live.json", json.dumps({"heartbeat": now, "models": sorted(runs), "runs": runs, "v": {e["id"]: e["v"] for e in ents}}, separators=(",", ":")),
         "application/json", "public, max-age=30")
+    put("live/status.json", json.dumps({"at": now, "started": STARTED, "procs": PROCS, "ahead": AHEAD,
+        "state": {m: {k: S_all.get(m, {}).get(k) for k in ("run", "tag", "full")} for m in MODELS}, "log": list(LOG)}),
+        "application/json", "no-store")
 
 # ----------------------------------------------------------------------------- main loop
 # Important maps first: every new hour is drawn for the big maps (North America, CONUS, hemisphere) and published
@@ -168,17 +183,21 @@ def step(mid, S_all, phase="fast"):
     log(f"{mid}: big maps for hours {sorted(new)} in {time.time() - t0:.0f} s")
     return publish(mid, run, st)
 
+STARTED = dt.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
 def main():
     STATE.mkdir(parents=True, exist_ok=True)
     S_all = load_state()
-    log("watching", MODELS)
+    log("watching", MODELS, "with", PROCS, "processes")
+    try: publish_live(S_all)
+    except Exception: log("live/heartbeat error"); traceback.print_exc()
     last_live = 0
     while True:
         t0 = time.time(); changed = False
-        for mid in MODELS:                                     # new hours, big maps only, for every model first
-            try: changed |= step(mid, S_all, "fast")
-            except Exception: log(f"{mid}: error"); traceback.print_exc()
+        for mid in MODELS:                                     # new hours, big maps only; models in priority order (GFS first):
+            try: changed = step(mid, S_all, "fast")            # after any new hours go live, start over from the top, so the
+            except Exception: log(f"{mid}: error"); traceback.print_exc()   # model people watch most never waits behind the rest
             save_state(S_all)
+            if changed: break
         if not changed:                                        # nothing new waiting: fill in regions and states
             for mid in MODELS:
                 try:
@@ -186,7 +205,7 @@ def main():
                 except Exception: log(f"{mid}: error (regions)"); traceback.print_exc()
             save_state(S_all)
         try:
-            if changed or time.time() - last_live > 240:              # heartbeat at least every 4 minutes
+            if changed or time.time() - last_live > 120:              # heartbeat at least every 4 minutes
                 publish_live(S_all); last_live = time.time()
             for mid in MODELS:
                 st = S_all.get(mid, {})

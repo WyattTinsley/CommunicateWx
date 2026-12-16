@@ -16,7 +16,7 @@ const HAS_SERVER=true;
 async function loadManifest(){
   const [P,R]=await Promise.all([fetch("data/manifest.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()),
     HAS_SERVER?fetch(LIVE+"/models.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null]);
-  if(R&&R.models)R.models.forEach(e=>{const ms=P.models||(P.models=[]),i=ms.findIndex(x=>x.id===e.id);if(i<0)ms.push(e);else if(!ms[i].tag||(e.tag||"")>=ms[i].tag)ms[i]=e});
+  if(R&&R.models)R.models.forEach(e=>{const ms=P.models||(P.models=[]),i=ms.findIndex(x=>x.id===e.id);if(i<0)ms.push(e);else if(!ms[i].tag||(e.tag||"")>ms[i].tag||(e.tag===ms[i].tag&&(e.nh||0)>=(ms[i].nh||0)))ms[i]=e});
   return P}
 async function liveStamp(){const [a,b]=await Promise.all([fetch("data/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).catch(()=>null),
   HAS_SERVER?fetch(LIVE+"/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null]);return JSON.stringify([a&&a.v,b&&b.v])}
@@ -409,6 +409,10 @@ async function init(){
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
       cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}next18();whatChanged();schedule();return}
+  if(D.page==="about"){document.getElementById("tick").remove();document.querySelectorAll(".ab-hero .photo").forEach(i=>{const gone=()=>i.remove();i.addEventListener("error",gone);if(i.complete&&!i.naturalWidth)gone()});
+    if(/[?&]preview/.test(location.search)){document.body.classList.add("abprev");return}
+    document.querySelectorAll("[data-todo]").forEach(a=>{if(a.getAttribute("href")==="#")a.closest("li")?a.closest("li").remove():a.remove()});   // links not filled in yet stay hidden
+    document.querySelectorAll(".ab-social,.ab-btns").forEach(x=>{if(!x.children.length)x.closest("section").hidden=true});return}
   if(D.page!=="mjo")document.getElementById("tick").remove();
   if(D.page==="models"&&typeof loadNotes==="function")loadNotes().then(N=>{if(!N.length)return;const n=N[0],tb=document.querySelector(".vwrap");if(!tb)return;
     tb.before(h("details",{class:"fnbar"},[h("summary",{},[h("b",{text:"Forecaster's note"}),` · ${n.date?n.date+" · ":""}${n.head}`]),noteEl(n)]))});

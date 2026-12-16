@@ -36,13 +36,14 @@ ENS = {"eps", "aifsens", "geps", "aigefs"}
 if (dt.datetime.now(dt.timezone.utc).minute // 15) % 2 and os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
     for m in ENS: MODELS.pop(m, None)
     print("ensembles skipped this build")
-# Models the always-on server is watching (fresh heartbeat on R2) are left to it; if it stops, GitHub takes them back.
+# Models the always-on server already has on R2 at their newest run are left to it (checked below, once the newest runs
+# are known); if it stops or falls behind, GitHub draws them as before.
+srv = {}
 try:
     hb = requests.get("https://maps.communicatewx.com/live/live.json", params={"t": now.isoformat()}, timeout=15).json()
     age = (dt.datetime.utcnow() - dt.datetime.fromisoformat(hb["heartbeat"].rstrip("Z"))).total_seconds()
-    if age < 900:
-        for m in hb.get("models", []): MODELS.pop(m, None)
-        print("server is watching", hb.get("models"), f"(heartbeat {int(age)} s ago)")
+    if age < 900: srv = {m: v for m, v in (hb.get("runs") or {}).items() if isinstance(v, list)}
+    print("server heartbeat", int(age), "s ago, has", srv)
 except Exception as e: print("no server heartbeat:", type(e).__name__)
 runs = {}
 from concurrent.futures import ThreadPoolExecutor, wait
@@ -54,6 +55,13 @@ for m, fu in futs.items():
     if t: runs[m] = t.isoformat()
     else: print("no run found for", m, "(timed out)" if not fu.done() else "", flush=True)
 pool.shutdown(wait=False, cancel_futures=True)
+gh = {}                                               # how far GitHub's own copy of each run got
+try: gh = {e["id"]: (e.get("tag"), e.get("nh", 0)) for e in requests.get("https://communicatewx.com/data/manifest.json", params={"t": now.isoformat()}, timeout=15).json().get("models", [])}
+except Exception: pass
+for m in list(runs):
+    t = dt.datetime.fromisoformat(runs[m]).strftime("%Y%m%d%H")
+    if m in srv and srv[m][0] >= t and (gh.get(m, (None,))[0] != srv[m][0] or srv[m][1] >= gh[m][1]):
+        print("server has", m, srv[m], "- left to it"); runs.pop(m)
 if not runs: raise SystemExit("no model runs found")
 matrix = {"include": [{"model": m, "shard": i, "n": MODELS[m], "run": r} for m, r in runs.items() for i in range(MODELS[m])]}
 print("runs", runs, flush=True)
