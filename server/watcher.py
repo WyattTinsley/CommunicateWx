@@ -94,8 +94,11 @@ def publish(mid, run, st):
         entry["mbase"] = f"{BASE}/{PREFIX}meteo/{mid}/{tag}"
     elif st.get("entry", {}).get("mbase") and st.get("tag") == tag:
         entry["mbase"] = st["entry"]["mbase"]
-    if st.get("tag") and st["tag"] != tag:                # new run is live: the previous one goes
-        st.setdefault("drop", []).extend([f"h/{mid}/{st['tag']}/", f"meteo/{mid}/{st['tag']}/", f"acc/{mid}/{st['tag']}/"])
+    if st.get("tag") and st["tag"] != tag:                # new run is live: the previous one goes (airport data of the last 4 runs stays for multi-run charts)
+        st.setdefault("drop", []).extend([f"h/{mid}/{st['tag']}/", f"acc/{mid}/{st['tag']}/"])
+    mr = [tag] + [t for t in st.get("mruns", [st["tag"]] if st.get("tag") else []) if t != tag]
+    st.setdefault("drop", []).extend(f"meteo/{mid}/{t}/" for t in mr[4:]); st["mruns"] = mr[:4]
+    entry["mruns"] = st["mruns"]
     st.update(tag=tag, index=index, entry=entry)
     # frames that are live are never needed again
     for h in written:

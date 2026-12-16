@@ -1,9 +1,18 @@
 /* Meteograms: point forecasts for US airports, drawn in the browser from per-state JSON. */
 const NS="http://www.w3.org/2000/svg";
 const sv=(t,a={},k=[])=>{const e=document.createElementNS(NS,t);for(const n in a)e.setAttribute(n,a[n]);[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
-const CHARTS=[
-  ["hilo","Daily High/Low Temp.","°F"],["temp","2 m Temperature & Dew Point","°F"],["precip","6 hr Precipitation (QPF)","in"],
-  ["wind","10 m Wind & Gusts","mph"],["pres","Mean Sea Level Pressure","hPa"],["cloud","Total Cloud Cover","%"],["cape","CAPE & Precipitable Water","J/kg · mm"]];
+const CGROUPS=[["Summaries",[["hilo","Daily High/Low Temp.","°F"],["mmq","Max/Min 6Hr 2M Temp. + QPF + Snow","°F · in"],["sfc","Surface Summary","°F · mph · % · in"],["winter","Winter Weather Summary","in"]]],
+  ["Single Parameter",[["temp","2 m Temperature & Dew Point","°F"],["precip","6 hr Precipitation (QPF)","in"],["wind","10 m Wind & Gusts","mph"],["pres","Mean Sea Level Pressure","hPa"],["cloud","Total Cloud Cover","%"],["cape","CAPE & Precipitable Water","J/kg · mm"]]],
+  ["Multi-run",[["dmr_t2m","2m Temperature","°F"],["dmr_qpf6","6-Hour QPF","in"],["dmr_qpf24","24-Hour QPF","in"],["dmr_qpft","Total QPF","in"],["dmr_snow24","24-Hour Snow (10:1)","in"],["dmr_snowt","Total Snow (10:1)","in"]]]];
+const CHARTS=CGROUPS.flatMap(([g,cs])=>cs.map(c=>[...c,g]));
+// Cell colours (same scales as the total maps) and a temperature ramp for the table rows
+const CQ_LV=[.01,.05,.1,.2,.3,.4,.5,.6,.7,.8,.9,1,1.25,1.5,1.75,2,2.5,3,4,5,6,8,10,12,15],CQ_C=["#e6e6e6","#bdbdbd","#b6eea4","#7ed67a","#4ec24e","#2a9e3a","#11802c","#86d6f2","#5aaee8","#3a86e0","#2a5ec8","#1c3c9e","#f7f06a","#f7d040","#f7b230","#f07a20","#e3321e","#c0141c","#8f0818","#e07ad6","#c44ac8","#a822b4","#cbb0f2","#e0d0fa","#f2e8ff"];
+const CS_LV=[.1,1,2,3,4,5,6,8,10,12,14,16,18,20,24,28,32,36,40,48],CS_C=["#e8e8e8","#c6c6c6","#a8a8a8","#909090","#6e6e6e","#b8dcfa","#7fb6f2","#5da2ee","#2462d6","#1b309e","#5c2bab","#8a2cb4","#a42cba","#e244b8","#f06cc0","#f894c8","#f8cae0","#dccbf8","#bca6ee","#9c82e2"];
+const TANCH=[[-30,"#f0e8ff"],[-10,"#b9a2e8"],[0,"#6c4bc4"],[10,"#3a5fd0"],[20,"#2d8fe0"],[28,"#4fc3e8"],[32,"#9be0d0"],[40,"#59b86a"],[50,"#b6d94a"],[60,"#f2e04a"],[70,"#f5a93a"],[80,"#ee6a2a"],[90,"#d62a22"],[100,"#a0141c"],[115,"#6b0a38"]];
+const hex2=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+function tcol(v){if(v==null)return null;const a=TANCH;if(v<=a[0][0])return a[0][1];for(let i=1;i<a.length;i++)if(v<=a[i][0]){const t=(v-a[i-1][0])/(a[i][0]-a[i-1][0]),c0=hex2(a[i-1][1]),c1=hex2(a[i][1]);return"rgb("+c0.map((x,k)=>Math.round(x+(c1[k]-x)*t)).join(",")+")"}return a[a.length-1][1]}
+const bandCol=(v,lv,cs)=>{if(v==null||v<lv[0])return null;let c=cs[0];lv.forEach((t,i)=>{if(v>=t)c=cs[i]});return c};
+const darkCell=c=>{if(!c)return false;const m=c.startsWith("#")?hex2(c):c.match(/\d+/g).map(Number);return(m[0]*.299+m[1]*.587+m[2]*.114)<120};
 const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const ECH=[["Plumes",[["qplume","Total QPF Plume","in"],["splume","Total Snow Plume (10:1)","in"]]],
   ["Member View & Mean",[["mv_t2m","2 m Temperature","°F"],["mv_qpf24","24-Hour QPF","in"],["mv_qpft","Total QPF","in"],["mv_snow24","24-Hour Snow (10:1)","in"],["mv_snowt","Total Snow (10:1)","in"],["mv_tcc","Cloud Cover","%"],["mv_pwat","Precipitable Water","in"]]],
@@ -33,6 +42,8 @@ function meteo(){
   async function draw(){
     if(isEns(S.m))return drawEns();
     const a=find(S.ap),D=await load(a.st),ap=D.airports[S.ap],hrs=D.hours,run=Date.parse(D.run+"Z"),tz=ap.tz,V=ap.v,ch=CHARTS.find(c=>c[0]===S.ch);
+    if(["mmq","sfc","winter"].includes(S.ch))return show(D,ap,ch,summary(S.ch,D,ap),S.ch==="winter"?"Snow uses a 10:1 snow-to-liquid ratio, and Kuchera adjusts the ratio for how cold the air above the ground is. Freezing rain and sleet are liquid-equivalent totals. Nearest model grid point, not a station observation.":"Values are the nearest model grid point, not a station observation. Totals count from the start of this run.");
+    if(S.ch.startsWith("dmr_"))return show(D,ap,ch,...await detMulti(S.ch,a,D,ap));
     const t0=run,ms=f=>run+f*3600e3,W=1000,Ht=520,L=62,R=20,Tp=14,B=54,pw=W-L-R,ph=Ht-Tp-B,fmax=Math.max(...hrs);
     const lim=S.ch==="hilo"||S.ch==="precip"?240:fmax;
     const X=f=>L+f/lim*pw;
@@ -79,6 +90,95 @@ function meteo(){
     const g=gridPt(ap,.25);S.pos={lat:ap.lat,lon:ap.lon};
     stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${S.m.name} ${S.m.res}`})," Init "+ut+" • ",h("b",{text:`${ch[1]} (${ch[2]})`})]),h("div",{},[h("b",{text:ap.n})," • "+S.ap+` [${Math.abs(ap.lat).toFixed(4)}°${ap.lat>=0?"N":"S"}, ${Math.abs(ap.lon).toFixed(4)}°${ap.lon>=0?"E":"W"}${ap.el!=null?", "+ap.el+"ft elev":""}]`]),h("div",{text:`Grid: [${g.la.toFixed(1)}°N, ${Math.abs(g.lo).toFixed(1)}°${g.lo>=0?"E":"W"}], ${g.d.toFixed(2)}mi to the ${compass(g.b)} (${g.b.toFixed(1)}°) · times shown in ${tz.replace("_"," ")}`})]),h("div",{class:"mwrap"},[svg,tip]),h("p",{class:"note",text:S.ch==="hilo"||S.ch==="precip"?"Daily highs/lows and precipitation use the 6-hour model windows through day 10. Values are the nearest model grid point, not a station observation.":"Values are the nearest model grid point, not a station observation."}));
   }
+
+  // ---------------------------------------------------------------- deterministic summaries and multi-run grids (WeatherBell style)
+  function show(D,ap,ch,svg,note){
+    const r=new Date(Date.parse(D.run+"Z")),ut=`${String(r.getUTCHours()).padStart(2,"0")}z ${r.getUTCDate()} ${r.toLocaleString("en-US",{month:"short",timeZone:"UTC"})} ${r.getUTCFullYear()}`,g=gridPt(ap,.25);S.pos={lat:ap.lat,lon:ap.lon};
+    stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${S.m.name} ${S.m.res}`})," Init "+ut+" • ",h("b",{text:`${ch[3]==="Multi-run"?"Multi-run ":""}${ch[1]}${ch[2]?" ("+ch[2]+")":""}`})]),h("div",{},[h("b",{text:ap.n})," • "+S.ap+` [${Math.abs(ap.lat).toFixed(4)}°${ap.lat>=0?"N":"S"}, ${Math.abs(ap.lon).toFixed(4)}°${ap.lon>=0?"E":"W"}${ap.el!=null?", "+ap.el+"ft elev":""}]`]),h("div",{text:`Grid: [${g.la.toFixed(1)}°N, ${Math.abs(g.lo).toFixed(1)}°${g.lo>=0?"E":"W"}], ${g.d.toFixed(2)}mi to the ${compass(g.b)} (${g.b.toFixed(1)}°) · times shown in ${ap.tz.replace("_"," ")}`})]),svg?h("div",{class:"mwrap"},[svg,tip]):null,h("p",{class:"note",text:note}));
+  }
+  // running totals from the airport JSON (hour 0 counts as zero); falls back to adding up the 6 h amounts
+  function totalsOf(V,hrs){
+    const z=k=>V[k]&&V[k].some(x=>x!=null)?hrs.map((f,i)=>V[k][i]!=null?V[k][i]:(f===0?0:null)):null;
+    let q=z("qpft");if(!q){let c=0;q=hrs.map((f,i)=>{if(f>0&&V.apcp&&V.apcp[i]!=null)c+=V.apcp[i]*(i>0?(f-hrs[i-1])/6:1);return c})}
+    const sn=z("snow");
+    const t24=a=>a&&hrs.map((f,i)=>{const k=hrs.indexOf(f-24);return k<0||a[i]==null||a[k]==null?null:Math.max(0,a[i]-a[k])});
+    return{q,sn,snk:z("snowk"),zr:z("zr"),ip:z("ip"),sn6:z("sn6"),q24:t24(q),sn24:t24(sn)}}
+  function summary(kind,D,ap){
+    const hrs=D.hours,V=ap.v,run=Date.parse(D.run+"Z"),tz=ap.tz,ms=f=>run+f*3600e3,T=totalsOf(V,hrs),W=1000,L=70,R=56,pw=W-L-R;
+    if(kind==="mmq"){
+      const cols=hrs.map((f,i)=>i).filter(i=>hrs[i]>0&&hrs[i]<=240),n=cols.length,cw=pw/n,rh=24,Tp=14,hasMx=V.tmax&&V.tmax.some(x=>x!=null);
+      const rowsTop=hasMx?[["TMAX",V.tmax],["TMIN",V.tmin]]:[["TEMP",V.t2m]],bp=250,y1=Tp+rowsTop.length*rh+16,y2=y1+bp+16,Ht=y2+2*rh+58,svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart",role:"img"});
+      const X=k=>L+k*cw,fnt=Math.min(10,cw*.55);
+      const cellRow=(y,label,vals,col,dec)=>{svg.append(txt(L-8,y+rh/2+4,label,"end",11));cols.forEach((i,k)=>{const v=vals?vals[i]:null,c=v==null?null:col(v);svg.append(sv("rect",{x:X(k)+.4,y,width:cw-.8,height:rh,fill:c||"#f4f4f4",stroke:"#fff","stroke-width":.6}));if(v!=null&&cw>=13)svg.append(txt(X(k)+cw/2,y+rh/2+3.5,dec?(v<.005?"0":v.toFixed(v>=10?0:dec)).replace(/^0\./,"."):Math.round(v),"mid",fnt,darkCell(c)?"#fff":"#111"))})};
+      rowsTop.forEach(([lb,vals],r)=>cellRow(Tp+r*rh,lb,vals,tcol,0));
+      // 6-hour QPF bars, split into the snow part (blue) and the rest (green)
+      const q6=cols.map(i=>V.apcp?V.apcp[i]:null),s6=cols.map(i=>T.sn6&&T.sn6[i]!=null?T.sn6[i]/10:0),mx=Math.max(.1,...q6.filter(x=>x!=null)),sc=niceS(0,mx*1.1,5),Y=v=>y1+bp-(v-sc.lo)/(sc.hi-sc.lo)*bp;
+      grid(svg,sc,Y,L,W-R);const yl=txt(16,y1+bp/2,"6-Hour QPF (in)","mid",11);yl.setAttribute("transform",`rotate(-90 16 ${y1+bp/2})`);svg.append(yl,sv("rect",{x:L,y:y1,width:pw,height:bp,fill:"none",stroke:"#111"}));
+      cols.forEach((i,k)=>{const q=q6[k];if(q==null||q<=0)return;const sn=Math.min(q,s6[k]||0),w=Math.max(2,cw*.7),x=X(k)+(cw-w)/2;
+        svg.append(sv("rect",{x,y:Y(q),width:w,height:Y(q-sn)-Y(q),fill:"#3fae49"}),sv("rect",{x,y:Y(sn),width:w,height:Y(0)-Y(sn),fill:"#3f7fd6"}));if(q>=.01&&cw>=13)svg.append(txt(x+w/2,Y(q)-3,q.toFixed(2).replace(/^0\./,"."),"mid",Math.min(9,cw*.5),"#111"))});
+      [["#3fae49","Rain / mix"],["#3f7fd6","Snow (liquid)"]].forEach(([c,nm],j)=>svg.append(sv("rect",{x:L+10+j*130,y:y1+8,width:14,height:8,fill:c}),txt(L+28+j*130,y1+16,nm,"start",12)));
+      cellRow(y2,"Total QPF",T.q,v=>bandCol(v,CQ_LV,CQ_C),2);cellRow(y2+rh,"Total Snow",T.sn,v=>bandCol(v,CS_LV,CS_C),1);
+      let lastD="";cols.forEach((i,k)=>{const p=loc(ms(hrs[i]),tz,{weekday:"short",day:"numeric",month:"numeric",hour:"numeric",hour12:false});const dk=p.month+"/"+p.day;
+        if(k%Math.max(1,Math.round(18/cw))===0)svg.append(txt(X(k)+cw/2,Ht-38,(p.hour==="24"?"00":p.hour)+"","mid",9,"#555"));
+        if(dk!==lastD){svg.append(sv("line",{x1:X(k),x2:X(k),y1:Tp,y2:Ht-30,stroke:"#8a94a0","stroke-opacity":.5}),txt(X(k)+2,Ht-22,dk,"start",11),txt(X(k)+2,Ht-8,p.weekday,"start",11));lastD=dk}});
+      hover(svg,cols.map((i,k)=>({x:X(k)+cw/2,t:`${when(ms(hrs[i]),tz)} (F${hrs[i]}): `+[hasMx?`max ${fmt(V.tmax[i],0)}°F, min ${fmt(V.tmin[i],0)}°F`:`temp ${fmt(V.t2m[i],0)}°F`,`6-h QPF ${fmt(V.apcp&&V.apcp[i],2)} in`,`total QPF ${fmt(T.q[i],2)} in`,T.sn?`total snow ${fmt(T.sn[i],1)} in`:""].filter(Boolean).join(", ")})),L,W-R,Tp,y2+2*rh);
+      return svg}
+    // stacked panels on one time axis
+    const fmax=Math.max(...hrs),X=f=>L+f/fmax*pw,Tp=14,gap=22;
+    const P=kind==="sfc"?[
+      {t:"Temp / Dew Pt (°F)",s:[["t2m","#d9382b","Temperature"],["d2m","#1a9a55","Dew point"]],f32:true,h:150},
+      {t:"Wind / Gust (mph)",s:[["wind","#1f4fd8","Wind"],["gust","#e0402a","Gust",1]],zero:true,h:120,barbs:true},
+      {t:"Cloud Cover (%)",s:[["tcc","#6b7b8c","Cloud cover"]],lo:0,hi:100,area:true,h:100},
+      {t:"Total QPF (in)",s:[["_q","#1a9a55","Total QPF"],["_sn","#2a78d6","Total snow 10:1 (right)",0,1]],zero:true,h:130},
+      {t:"MSLP (hPa)",s:[["msl","#6a3fc4","MSLP"]],h:100}]:[
+      {t:"Temperature (°F)",s:[["t2m","#d9382b","Temperature"],["d2m","#1a9a55","Dew point"]],f32:true,h:140},
+      {t:"6-Hour Snow (in)",s:[["_sn6","#3f7fd6","6-h snowfall (10:1)"]],zero:true,bars:true,h:130},
+      {t:"Total Snow (in)",s:[["_sn","#2a78d6","10:1 ratio"],["_snk","#8a3fc4","Kuchera ratio"]],zero:true,h:150},
+      {t:"Ice Totals (in)",s:[["_zr","#e0206e","Freezing rain"],["_ip","#8646d6","Sleet"]],zero:true,h:120}];
+    const series={_q:T.q,_sn:T.sn,_snk:T.snk,_sn6:T.sn6,_zr:T.zr,_ip:T.ip};
+    const val=k=>series[k]!==undefined?series[k]:V[k];
+    const Ht=Tp+P.reduce((a,p)=>a+p.h+gap,0)+40,svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart",role:"img"});
+    let y=Tp;const Ys=[];
+    P.forEach(p=>{const ph=p.h,y0=y;const main=p.s.filter(s=>!s[4]),alt=p.s.filter(s=>s[4]);
+      const vv=main.flatMap(([k])=>(val(k)||[]).filter(x=>x!=null));if(!vv.length){svg.append(txt(L+pw/2,y0+ph/2,`${p.t}: not available for this model`,"mid",12,"#777"),sv("rect",{x:L,y:y0,width:pw,height:ph,fill:"none",stroke:"#111"}));y+=ph+gap;return}
+      let lo=p.lo!=null?p.lo:p.zero?0:Math.min(...vv),hi=p.hi!=null?p.hi:Math.max(...vv,p.zero?(/QPF|Ice/.test(p.t)?.1:1):-1e9);const sc=p.hi!=null?{lo,hi,st:(hi-lo)/4}:niceS(lo,hi+(hi-lo)*.06||1,4),Yf=v=>y0+ph-(v-sc.lo)/(sc.hi-sc.lo)*ph;
+      grid(svg,sc,Yf,L,W-R);svg.append(txt(14,y0+ph/2,p.t,"mid",11,"currentColor"));svg.lastChild.setAttribute("transform",`rotate(-90 14 ${y0+ph/2})`);
+      if(p.f32&&sc.lo<32&&sc.hi>32)svg.append(sv("line",{x1:L,x2:W-R,y1:Yf(32),y2:Yf(32),stroke:"#2a78d6","stroke-dasharray":"5 4"}));
+      const line=(arr,c,Y,dots)=>{let d="",pen=false;hrs.forEach((f,i)=>{const v=arr[i];if(v==null){pen=false;return}d+=(pen?"L":"M")+X(f).toFixed(1)+","+Y(v).toFixed(1)+" ";pen=true});svg.append(sv("path",{d,fill:"none",stroke:c,"stroke-width":2.2,"stroke-dasharray":dots?"2 3":null}))};
+      main.forEach(([k,c,nm,dots])=>{const a=val(k);if(!a)return;
+        if(p.area){let d="M"+X(hrs[0])+","+Yf(0);hrs.forEach((f,i)=>{if(a[i]!=null)d+=" L"+X(f)+","+Yf(a[i])});d+=" L"+X(hrs[hrs.length-1])+","+Yf(0)+"Z";svg.append(sv("path",{d,fill:c,opacity:.45}))}
+        else if(p.bars){const bw=Math.max(2,pw/fmax*6*.75);hrs.forEach((f,i)=>{if(f>0&&a[i]!=null&&a[i]>0)svg.append(sv("rect",{x:X(f)-bw,y:Yf(a[i]),width:bw,height:Yf(0)-Yf(a[i]),fill:c}))})}
+        else line(a,c,Yf,dots)});
+      if(alt.length){const av=alt.flatMap(([k])=>(val(k)||[]).filter(x=>x!=null));if(av.length){const s2=niceS(0,Math.max(...av,1)*1.06,4),Y2=v=>y0+ph-(v-s2.lo)/(s2.hi-s2.lo)*ph;
+        for(let v=s2.lo;v<=s2.hi+1e-9;v+=s2.st)svg.append(txt(W-R+6,Y2(v)+4,+v.toFixed(1),"start",11,alt[0][1]));alt.forEach(([k,c])=>line(val(k),c,Y2))}}
+      if(p.barbs&&V.wdir){const step=Math.max(1,Math.round(hrs.length/40));hrs.forEach((f,i)=>{if(i%step||V.wdir[i]==null||V.wind[i]==null)return;const a=(V.wdir[i]+180)*Math.PI/180,x0=X(f),yy=y0+ph-10,l=9;svg.append(sv("line",{x1:x0-Math.sin(a)*l/2,y1:yy+Math.cos(a)*l/2,x2:x0+Math.sin(a)*l/2,y2:yy-Math.cos(a)*l/2,stroke:"#111","stroke-width":1.2,"marker-end":"url(#arr)"}))})}
+      p.s.forEach(([k,c,nm],j)=>svg.append(sv("rect",{x:L+8+j*190,y:y0+6,width:14,height:4,fill:c}),txt(L+26+j*190,y0+12,nm,"start",11)));
+      svg.append(sv("rect",{x:L,y:y0,width:pw,height:ph,fill:"none",stroke:"#111"}));Ys.push([y0,ph]);y+=ph+gap});
+    svg.prepend(sv("defs",{},[sv("marker",{id:"arr",viewBox:"0 0 6 6",refX:3,refY:3,markerWidth:4,markerHeight:4,orient:"auto"},[sv("path",{d:"M0,0 L6,3 L0,6 Z",fill:"#111"})])]));
+    days(svg,hrs,ms,tz,fmax,X,Tp,y-gap,Ht,fmtDay,loc);
+    hover(svg,hrs.map((f,i)=>({x:X(f),t:`${when(ms(f),tz)} (F${f}): `+P.flatMap(p=>p.s.map(([k,,nm])=>{const a=val(k);return a&&a[i]!=null?`${nm} ${(+a[i]).toFixed(/QPF|Ice|Snow/.test(p.t)?2:0)}`:""})).filter(Boolean).join(", ")})),L,W-R,Tp,y-gap);
+    return svg}
+  const fmt=(v,d)=>v==null?"–":(+v).toFixed(d);
+  async function detMulti(kind,a,D,ap){
+    const tags=(S.m.mruns||[]).slice(0,4),cur=D.run.replace(/[-:T]/g,"").slice(0,10),runs=[{t:cur,D,ap}];
+    for(const t of tags){if(t===cur||!S.m.base)continue;try{const R2=await fetch(`${S.m.base}/meteo/${S.m.id}/${t}/${a.st}.json`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});if(R2.airports[S.ap])runs.push({t,D:R2,ap:R2.airports[S.ap]})}catch(e){}}
+    runs.sort((x,y)=>y.t.localeCompare(x.t));const tz=ap.tz;
+    const pick=r=>{const T=totalsOf(r.ap.v,r.D.hours),V=r.ap.v;return{t2m:V.t2m,qpf6:V.apcp,qpf24:T.q24,qpft:T.q,snow24:T.sn24,snowt:T.sn}[kind.slice(4)]};
+    const isT=kind==="dmr_t2m",isS=/snow/.test(kind),dec=isT?0:isS?1:2,col=v=>isT?tcol(v):bandCol(v,isS?CS_LV:CQ_LV,isS?CS_C:CQ_C);
+    runs.forEach(r=>{r.ms0=Date.parse(r.D.run+"Z");r.vals=pick(r)});
+    const tLast=runs[0].ms0+240*3600e3,tFirst=Math.min(...runs.map(r=>r.ms0))+6*3600e3,times=[];for(let t=tFirst;t<=tLast;t+=6*3600e3)times.push(t);
+    const W=1000,L=96,R=14,Tp=14,pw=W-L-R,cw=pw/times.length,rh=34,Ht=Tp+runs.length*rh+60,svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart",role:"img"});
+    runs.forEach((r,ri)=>{const y=Tp+ri*rh,d=new Date(r.ms0);svg.append(txt(L-8,y+rh/2+4,`${String(d.getUTCHours()).padStart(2,"0")}z ${d.getUTCMonth()+1}/${d.getUTCDate()}`,"end",12));
+      times.forEach((t,k)=>{const i=r.D.hours.indexOf((t-r.ms0)/3600e3),v=i<0||!r.vals?null:r.vals[i],c=v==null?null:col(v);
+        svg.append(sv("rect",{x:L+k*cw+.4,y:y+.4,width:cw-.8,height:rh-.8,fill:i<0?"#fafafa":c||"#f1f1f1",stroke:"#e0e0e0","stroke-width":.5}));
+        if(v!=null&&(isT||v>=(isS?.1:.01))&&cw>=14)svg.append(txt(L+k*cw+cw/2,y+rh/2+3.5,isT?Math.round(v):v.toFixed(dec).replace(/^0\./,"."),"mid",Math.min(10,cw*.5),darkCell(c)?"#fff":"#111"))})});
+    let lastD="";times.forEach((t,k)=>{const p=loc(t,tz,{weekday:"short",day:"numeric",month:"numeric",hour:"numeric",hour12:false}),dk=p.month+"/"+p.day;
+      if(dk!==lastD){svg.append(sv("line",{x1:L+k*cw,x2:L+k*cw,y1:Tp,y2:Ht-30,stroke:"#555","stroke-opacity":.6}),txt(L+k*cw+2,Ht-36,dk,"start",11),txt(L+k*cw+2,Ht-22,p.weekday,"start",11));lastD=dk}
+      if(k%2===0)svg.append(txt(L+k*cw+cw/2,Ht-6,(p.hour==="24"?"00":p.hour),"mid",9,"#666"))});
+    svg.append(sv("rect",{x:L,y:Tp,width:pw,height:runs.length*rh,fill:"none",stroke:"#111"}));
+    hover(svg,times.map((t,k)=>({x:L+k*cw+cw/2,t:`${when(t,tz)}: `+runs.map(r=>{const i=r.D.hours.indexOf((t-r.ms0)/3600e3),v=i<0||!r.vals?null:r.vals[i],d=new Date(r.ms0);return`${String(d.getUTCHours()).padStart(2,"0")}z ${d.getUTCMonth()+1}/${d.getUTCDate()} ${fmt(v,dec)}`}).join(" · ")})),L,W-R,Tp,Tp+runs.length*rh);
+    const note=runs.length<2?"Only the current run is saved so far. Earlier runs appear here as they are kept (up to the last four), so you can see how the forecast trends.":`Each row is one model run (newest on top), each column a valid time, so you can see how the forecast has trended over the last ${runs.length} runs. Totals count from each run's own start.`;
+    return[svg,note]}
 
   // ---------------------------------------------------------------- ensembles
   const eData={};
@@ -212,7 +312,7 @@ function meteo(){
     ov.addEventListener("pointerleave",()=>{ln.setAttribute("visibility","hidden");tip.style.display="none"})}
   function sides(){
     if(isEns(S.m))left.replaceChildren(h("h3",{text:"Parameter Selection"}),h("h4",{text:S.m.name+" · "+(S.m.ensmeteo.n||"")+" members"}),...ECH.flatMap(([g,cs])=>[h("div",{class:"pgh",text:g}),...cs.map(c=>h("button",{class:"pi",text:c[1],"aria-current":c[0]===S.ch?"true":false,onclick(){S.ch=c[0];go()}}))]));
-    else left.replaceChildren(h("h3",{text:"Parameter Selection"}),h("h4",{text:S.m.name+" · Global"}),...CHARTS.map(c=>h("button",{class:"pi",text:c[1],"aria-current":c[0]===S.ch?"true":false,onclick(){S.ch=c[0];go()}})));
+    else left.replaceChildren(h("h3",{text:"Parameter Selection"}),h("h4",{text:S.m.name+" · Global"}),...CGROUPS.flatMap(([g,cs])=>[h("div",{class:"pgh",text:g}),...cs.map(c=>h("button",{class:"pi",text:c[1],"aria-current":c[0]===S.ch?"true":false,onclick(){S.ch=c[0];go()}}))]));
     const q=h("input",{type:"search",placeholder:"Find an airport or state",value:S.q,"aria-label":"Find an airport",oninput(){S.q=q.value;list()}}),box=h("div",{class:"rlist"});
     function list(){const qq=S.q.trim().toLowerCase();box.replaceChildren(...idx.map(s=>{
         const aps=s.airports.filter(a=>!qq||s.name.toLowerCase().includes(qq)||a.n.toLowerCase().includes(qq)||a.id.toLowerCase().includes(qq));if(!aps.length)return null;const op=qq?true:!!S.open[s.st];

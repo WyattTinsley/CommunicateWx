@@ -236,14 +236,15 @@ class GFS:
             if k == "tpacc":
                 if f < 1: continue
                 q = f":APCP:surface:0-{f} hour acc"
-            try:
-                ds = H.xarray(q, remove_grib=False)
-                if isinstance(ds, list):
-                    ds = next((d for d in ds if len(d.data_vars)), ds[0])
-                da = ds[list(ds.data_vars)[0]].squeeze(drop=True)
-                out[k] = da
-            except Exception as e:
-                print(f"  [gfs f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+            for attempt in (1, 2):                                        # Herbie now and then loses a fresh subset file: try once more
+                try:
+                    ds = H.xarray(q, remove_grib=False)
+                    if isinstance(ds, list):
+                        ds = next((d for d in ds if len(d.data_vars)), ds[0])
+                    out[k] = ds[list(ds.data_vars)[0]].squeeze(drop=True)
+                    break
+                except Exception as e:
+                    if attempt == 2: print(f"  [gfs f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
         return out
 
 def _dew_from_rh(t_k, rh):
@@ -523,7 +524,7 @@ class GDPS:
               "apcp": [("Precip-Accum6h", "Sfc")], "tpacc": [("Precip-Accum", "Sfc")], "sfacc": [("Snow-Accum", "Sfc")],
               "ipacc": [("IcePellets-Accum", "Sfc")], "zracc": [("FreezingRain-Accum", "Sfc")],
               "t925": [("AirTemp", "IsbL-0925")], "t700": [("AirTemp", "IsbL-0700")]}
-    acc = True
+    acc = False      # totals work, but MSC's one-file-per-field layout makes the records slow to build; on once that is faster
     @staticmethod
     def H(run, f, var, lev):
         from herbie import Herbie
@@ -782,7 +783,15 @@ def point_values(F):
     u, v = g("u10"), g("v10")
     return {"t2m": K2F(g("t2m")), "d2m": K2F(g("d2m")), "tmax": K2F(g("tmax")), "tmin": K2F(g("tmin")),
             "wind": np.hypot(u, v) * 2.23694, "wdir": (270 - np.degrees(np.arctan2(v, u))) % 360, "gust": g("gust") * 2.23694,
-            "apcp": g("apcp") / 25.4, "msl": g("msl") / 100, "tcc": g("tcc"), "pwat": g("pwat"), "cape": g("cape")}
+            "apcp": g("apcp") / 25.4, "msl": g("msl") / 100, "tcc": g("tcc"), "pwat": g("pwat"), "cape": g("cape"), **_point_totals(F, lat, lon)}
+
+def _point_totals(F, lat, lon):
+    """Running totals at the airports (inches; snow as 10:1 and Kuchera depth). Empty when the model has no totals."""
+    if "qpf_tot" not in F: return {}
+    iy, ix, _, _ = _grid_idx(F["qpf_tot"], lat, lon)
+    g = lambda k: F[k].values[iy, ix].astype("float64") / 25.4 if k in F else np.full(len(lat), np.nan)
+    return {"qpft": g("qpf_tot"), "sn6": g("snow6") * 10, "snow": g("snow_tot") * 10, "snowk": g("snow_kuch") * 10,
+            "zr": g("frzr_tot"), "ip": g("sleet_tot")}
 
 def write_meteo(mid, run, outroot, pts_by_hour):
     """One JSON per state: {hours, airports:{ICAO:{...,v:{var:[...]}}}}. pts_by_hour: {fhr: {var: array}}."""
@@ -794,10 +803,12 @@ def write_meteo(mid, run, outroot, pts_by_hour):
     lat = np.array([a["lat"] for a in AIRPORTS]); lon = np.array([a["lon"] for a in AIRPORTS])
     S = SOURCES[mid]; got = {}
     idx = {a["id"]: i for i, a in enumerate(AIRPORTS)}
-    vars_ = list(next(iter(pts_by_hour.values())).keys())
+    vars_ = sorted({k for p in pts_by_hour.values() for k in p})               # hour 0 has no running totals, later hours do
+    na = np.full(len(AIRPORTS), np.nan)
+    val = lambda f, k, i: (lambda x: None if not np.isfinite(x) else round(float(x), 2 if k in ("qpft", "zr", "ip", "apcp") else 1))(pts_by_hour[f].get(k, na)[i])
     by_state = {}
     for i, a in enumerate(AIRPORTS):
-        v = {k: [None if not np.isfinite(pts_by_hour[f][k][i]) else round(float(pts_by_hour[f][k][i]), 1) for f in hrs] for k in vars_}
+        v = {k: [val(f, k, i) for f in hrs] for k in vars_}
         by_state.setdefault(a["st"], {})[a["id"]] = {"n": a["name"], "lat": round(a["lat"], 4), "lon": round(a["lon"], 4), "el": a["elev"], "tz": a["tz"], "v": v}
     for st, aps in by_state.items():
         (d / f"{st}.json").write_text(json.dumps({"model": mid, "run": run.isoformat(), "hours": hrs, "airports": aps}, separators=(",", ":")))
@@ -995,10 +1006,6 @@ def work(args):
     try:
         F = S.load(run, f, need)
         if not F: return done, [f"f{f:03d}: not published yet"], None
-        if S.meteo:
-            try: pts = point_values(F)
-            except Exception as e: notes.append(f"f{f:03d} points: {type(e).__name__}: {str(e)[:100]}")
-        else: pts = F.pop("_ens", {}) if getattr(S, "ensmeteo", False) else {}
         if getattr(S, "acc", False) and any(k in _acc.KEYS for p in ps for k in p["need"]) and f > 0:
             try:
                 import xarray as xr
@@ -1006,6 +1013,10 @@ def work(args):
                 for k, v in tot.items(): F[k] = xr.DataArray(v, coords={"latitude": alat, "longitude": alon}, dims=("latitude", "longitude"))
             except Exception as e:
                 notes.append(f"f{f:03d} totals: {type(e).__name__}: {str(e)[:120]}")
+        if S.meteo:
+            try: pts = point_values(F)
+            except Exception as e: notes.append(f"f{f:03d} points: {type(e).__name__}: {str(e)[:100]}")
+        else: pts = F.pop("_ens", {}) if getattr(S, "ensmeteo", False) else {}
         valid = run + dt.timedelta(hours=f)
         tl = f"{S.name} {S.res}"
         tr = f"Hour: {f} \u2022 Valid: {valid:%HZ %a %d %b %Y}"

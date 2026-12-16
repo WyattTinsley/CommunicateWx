@@ -172,6 +172,22 @@ def publish_ens(mid, entry, old):
 
 DELETE = []                                                  # R2 prefixes to remove once the new site is live
 
+def publish_meteo_runs(mid, tag, entry, old):
+    """Airport meteogram JSON also goes to R2 per run (meteo/{model}/{run}/), and the last four runs are kept so the
+    site can draw multi-run trends. Uploaded only every 12 new hours or when the run is complete, to save R2 writes."""
+    import shutil
+    prev = list((old or {}).get("mruns") or [])
+    entry["mruns"] = [tag] + [t for t in prev if t != tag][:3]
+    for t in prev:
+        if t not in entry["mruns"]: DELETE.append(f"meteo/{mid}/{t}/")
+    src = OUT / "meteo" / mid
+    done_n = (old or {}).get("m_n", 0) if (old or {}).get("tag") == tag else 0
+    entry["m_n"] = done_n
+    if not entry.get("meteo") or not src.exists(): return
+    if entry["nh"] - done_n >= 12 or entry["nh"] >= entry["all_n"] and done_n < entry["nh"]:
+        dst = ROOT / "packs" / "meteo" / mid / tag; shutil.rmtree(dst, ignore_errors=True); shutil.copytree(src, dst)
+        entry["m_n"] = entry["nh"]
+
 def ens_due(entry, old):
     """Ensemble airport JSON is ~300 files per model, so publish it only for a new run, every +24 hours, or at the end."""
     em, om = entry.get("ensmeteo"), (old or {}).get("ensmeteo")
@@ -217,6 +233,7 @@ def models_step():
         entry.update(base=base, hp=True, tag=tag, nh=len(hrs), all=list(S.hours), all_n=len(S.hours),
                      v=f"{tag}-{len(hrs)}-{hashlib.md5(json.dumps(index['h'], sort_keys=True).encode()).hexdigest()[:6]}")
         print(f"{mid} {tag}: {len(written)} new hours published, {len(hrs)}/{len(S.hours)} live")
+        publish_meteo_runs(mid, tag, entry, old)
         if entry.get("ensmeteo") and ens_due(entry, old): publish_ens(mid, entry, old)
         elif old and old.get("ensmeteo"): entry["ensmeteo"] = old["ensmeteo"]
         else: entry.pop("ensmeteo", None)
