@@ -260,5 +260,5 @@ import re as _re
 _v = now.strftime("%Y%m%d%H%M")
 for _f in (ROOT / "site").glob("*.html"):
     _t = _f.read_text()
-    _t2 = _re.sub(r'(src="(?:app|meteo|radar)\.js|href="style\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
+    _t2 = _re.sub(r'(src="(?:app|meteo|radar|learn|forecast)\.js|href="style\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
     if _t2 != _t: _f.write_text(_t2)

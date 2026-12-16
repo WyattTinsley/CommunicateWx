@@ -1,0 +1,200 @@
+/* The teaching layer: plain-English help for every map and chart, a hover glossary, Simple/Expert mode,
+   forecaster's notes, and the Learn page (guides plus the "rain, snow or ice?" explainers). */
+
+// ---------------------------------------------------------------- Simple / Expert mode
+const CWX_MODE=(()=>{try{return localStorage.getItem("cwxMode")||"simple"}catch(e){return"simple"}})();
+const isSimple=()=>CWX_MODE==="simple";
+function setMode(m){try{localStorage.setItem("cwxMode",m)}catch(e){}location.reload()}
+document.documentElement.dataset.mode=CWX_MODE;
+
+// Maps shown in Simple view, in this order, with friendly names
+const SIMPLE_MAPS=[["ptype","Rain, snow or ice?"],["t2m","Temperature"],["t2m_anom","Warmer or colder than normal?"],["snow_kuch","Snow totals"],
+  ["qpf_tot","Total rain & melted snow"],["qpf24","Rain & melted snow, last 24 hours"],["frzr_tot","Ice from freezing rain"],["wind10","Wind"],["gust","Wind gusts"],
+  ["mslp","Highs, lows & storm systems"],["cloud","Clouds"],["z500","Jet stream pattern"]];
+const SIMPLE_CHARTS=["hilo","mmq","winter","sfc","temp","precip","qplume","splume","mv_t2m","spread_qpf","spread_snow"];
+
+// ---------------------------------------------------------------- glossary (hover or tap a dotted word)
+const GLOSS={
+  "QPF":"Quantitative Precipitation Forecast: how much rain, or snow melted down to water, the model expects, in inches.",
+  "Kuchera":"A way to turn melted snow into snow depth that adjusts for temperature: colder air makes fluffier snow, so more inches from the same water.",
+  "10:1":"Ten inches of snow for every inch of melted water. A rough rule of thumb; real ratios range from about 5:1 (wet) to 20:1 (powder).",
+  "ensemble":"The same model run many times from slightly different starting points. Where the runs agree, confidence is high; where they spread out, it's low.",
+  "ensemble mean":"The average of all the ensemble runs. Smoother and usually more reliable than any one run, but it can wash out extremes.",
+  "members":"The individual runs that make up an ensemble.",
+  "thickness":"How deep the layer of air is between the ground and about 18,000 ft. Cold air is dense, so lower thickness means colder air.",
+  "540 line":"The 1000-500 mb thickness of 540 decameters, an old rule-of-thumb boundary between rain (south of it) and snow (north of it).",
+  "MSLP":"Mean sea-level pressure. Lows (L) usually bring clouds and storms; highs (H) usually bring calmer, drier weather.",
+  "anomaly":"How far a value is from normal for that place and time of year. Red is warmer (or higher) than normal, blue colder.",
+  "dew point":"The temperature the air would have to cool to for dew or fog to form. Above 65°F feels muggy; below 40°F feels dry.",
+  "CAPE":"Convective Available Potential Energy: fuel for thunderstorms. Over about 1,000 J/kg storms can get strong if something sets them off.",
+  "precipitable water":"All the water vapor in the air above a spot, if it rained out at once. High values mean heavy rain is possible.",
+  "jet stream":"The river of fast wind about 6 miles up that steers storms. Dips (troughs) bring cold and storms; bulges (ridges) bring warmth.",
+  "500 mb":"A level about 18,000 ft up, halfway through the atmosphere's weight. Its pattern shows the big troughs and ridges that steer weather.",
+  "850 mb":"A level about 5,000 ft up. Its temperature is a good guide to whether snow can reach the ground.",
+  "freezing rain":"Rain that falls as liquid and freezes on contact with cold ground, trees and power lines, coating them in ice.",
+  "sleet":"Raindrops that refreeze into ice pellets before reaching the ground. They bounce and pile up like sand.",
+  "trough":"A dip in the jet stream. Air rises ahead of it, so troughs often bring clouds, storms and colder air behind them.",
+  "ridge":"A northward bulge in the jet stream. It usually brings warm, dry, settled weather.",
+  "init":"The time a model run started from fresh observations, in UTC (Z). 00Z is 7 PM Eastern Standard Time the evening before.",
+  "forecast hour":"How many hours after the run started the map is for. F048 means two days after the init time.",
+  "liquid-equivalent":"Measured as if everything were melted into water, so rain, snow and ice can be compared fairly.",
+  "spread":"How far apart the ensemble members are. Small spread means the forecast is more certain.",
+  "AI model":"A forecast model trained on decades of past weather instead of solving the physics directly. Very fast and often competitive with traditional models."};
+const GLOSS_RX=new RegExp("\\b("+Object.keys(GLOSS).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")\\b","i");
+// Wrap the first mention of each glossary word inside el with a hover/tap definition
+function glossify(el){
+  const seen=new Set(),walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest(".gl,button,a,select,option,svg,input,h1")?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  const nodes=[];while(walk.nextNode())nodes.push(walk.currentNode);
+  nodes.forEach(n=>{let t=n.nodeValue,m;const out=[];
+    while((m=t.match(GLOSS_RX))){const key=Object.keys(GLOSS).find(k=>k.toLowerCase()===m[1].toLowerCase());if(seen.has(key)){out.push(t.slice(0,m.index+m[1].length));t=t.slice(m.index+m[1].length);continue}
+      seen.add(key);out.push(t.slice(0,m.index));const s=document.createElement("span");s.className="gl";s.tabIndex=0;s.textContent=m[1];s.dataset.tip=GLOSS[key];out.push(s);t=t.slice(m.index+m[1].length)}
+    if(out.length){out.push(t);n.replaceWith(...out)}});
+  return el}
+
+// ---------------------------------------------------------------- "How to read this" for every map
+const HELP={
+  ptype:{what:"Where the model expects rain, freezing rain, sleet or snow, and how hard it is coming down (in inches per hour, averaged over 6 hours). Black lines are MSLP, with H and L marking the highs and lows. Dashed lines are thickness: blue is cold enough for snow, red is too warm, and the bold 540 line is the rough boundary.",
+    read:"Greens are rain, pinks freezing rain, purples sleet or a mix, blues snow. Darker means heavier. Look where the colors change from green to pink to blue: that's the zone where small temperature changes decide what you get.",
+    trap:"The boundary between rain and snow is the least certain part of any winter forecast. A shift of 30 miles is well within normal model error, so if you're near the line, check other models and the ensembles.",learn:"ptype"},
+  t2m:{what:"Air temperature about 6 feet above the ground at the valid time shown.",read:"Each color band is 2°F. The numbers over land are the temperature at that spot.",trap:"Models smooth out valleys, cities and coastlines, so your backyard can be a few degrees off, especially on clear, calm nights.",learn:"maps"},
+  t2m_anom:{what:"How much warmer or colder than normal it will be for that date and time.",read:"Reds are warmer than normal, blues colder. White is about normal. This is the quickest way to see a pattern change.",trap:"Normal is a 30-year average, so a 'cold' anomaly in spring can still be mild.",learn:"maps"},
+  d2m:{what:"The dew point: a measure of how much moisture is in the air.",read:"Greens and blues (60°F+) feel muggy and can fuel storms. Browns are dry air.",trap:"Dew point is not humidity percent; it tells you how the air actually feels.",learn:"maps"},
+  mslp:{what:"Mean sea-level pressure with its lines (isobars).",read:"L marks storm centers, H calm high pressure. Lines packed close together mean strong wind.",trap:"The exact track of a low days out is uncertain; watch how it shifts run to run.",learn:"maps"},
+  mslp_anom:{what:"How much higher or lower the pressure is than normal.",read:"Blue areas are stormier than normal, red calmer.",trap:"Useful for patterns more than day-to-day details.",learn:"maps"},
+  wind10:{what:"Sustained wind about 30 feet above the ground, with barbs showing direction.",read:"The barb points into the wind's direction of travel; each full feather is 10 knots.",trap:"Gusts can be much stronger than the sustained wind.",learn:"maps"},
+  gust:{what:"The strongest gusts the model expects.",read:"Over 45 mph can bring down limbs and cause power outages.",trap:"Models often underdo gusts in thunderstorms and over-do them in mountains.",learn:"maps"},
+  precip6:{what:"Rain, or snow melted down to water, that falls in the 6 hours ending at the valid time.",read:"Greens are light, yellows and reds heavy.",trap:"This is liquid. For snow, see the snow totals; 0.1 inch of water is roughly an inch of snow.",learn:"maps"},
+  qpf24:{what:"Rain and melted snow in the 24 hours ending at the valid time (QPF).",read:"Greys are traces, greens light, blues moderate, yellows and reds heavy, purples extreme.",trap:"Totals in summer thunderstorms are hit or miss: the model knows storms are likely, not exactly where.",learn:"maps"},
+  qpf_tot:{what:"All the rain and melted snow from the start of the run to the valid time (QPF).",read:"Step through the hours to watch the totals build. Greys are traces; past 1 inch the colors go yellow, then red, then purple.",trap:"One model run's total is one possible outcome. Compare with other models or the ensemble to see the range.",learn:"ensembles"},
+  snow_tot:{what:"Total snowfall from the start of the run, assuming 10:1 (ten inches of snow for each inch of water).",read:"Greys are under 5 inches, blues 5-12, purples and pinks more.",trap:"10:1 overdoes snow when it's near freezing (wet snow, melting on warm ground) and underdoes it in very cold air. Kuchera adjusts for that.",learn:"snow"},
+  snow_kuch:{what:"Total snowfall using the Kuchera ratio, which gives more snow when the air above the ground is cold and less when it's marginal.",read:"Greys are under 5 inches, blues 5-12, purples and pinks more.",trap:"Snow totals assume everything that falls sticks. Warm ground, daytime sun or sleet mixing in usually means less on the ground.",learn:"snow"},
+  snow24:{what:"Snow in the 24 hours ending at the valid time (10:1).",read:"Same colors as the total snow maps.",trap:"See the totals for the full storm.",learn:"snow"},
+  snow6:{what:"Snow in the 6 hours ending at the valid time (10:1).",read:"An inch an hour or more (6+ inches in 6 hours) makes roads very hard to keep clear.",trap:"Short windows are the hardest part to time exactly.",learn:"snow"},
+  frzr_tot:{what:"Total freezing rain: liquid that freezes on contact (liquid-equivalent).",read:"A quarter inch of ice can bring down trees and power lines; half an inch is crippling.",trap:"Not all of it accrues: heavy rates and temperatures near 32°F mean some runs off.",learn:"ptype"},
+  sleet_tot:{what:"Total sleet (ice pellets), liquid-equivalent.",read:"Sleet piles up about 2-3 times deeper than its liquid amount and packs like sand.",trap:"Models often confuse sleet and freezing rain.",learn:"ptype"},
+  pwat:{what:"Precipitable water: all the moisture in the air above a spot.",read:"Over 40-50 mm, storms can drop heavy rain quickly.",trap:"Moisture alone doesn't make rain; something has to lift the air.",learn:"maps"},
+  cape:{what:"CAPE: fuel for thunderstorms.",read:"Over 1,000 J/kg is enough for strong storms if they form; over 2,500 for severe.",trap:"High CAPE with nothing to trigger storms can mean a quiet, muggy day.",learn:"maps"},
+  cloud:{what:"Total cloud cover.",read:"Dark blue is clear, white overcast.",trap:"Cloud forecasts are among the least reliable model fields.",learn:"maps"},
+  t850:{what:"Temperature at 850 mb, about 5,000 ft up.",read:"Below 0°C at this level is one of the classic signs that snow can reach the ground.",trap:"A warm layer at a different height can still cause sleet or freezing rain.",learn:"ptype"},
+  t850_anom:{what:"How far the 850 mb temperature is from normal.",read:"Great for spotting cold outbreaks and heat waves days ahead.",trap:"It's the air above the ground, not the surface temperature.",learn:"maps"},
+  z500:{what:"The 500 mb height: the jet stream pattern about 18,000 ft up.",read:"Lines dipping south are troughs (cooler, stormy); lines bulging north are ridges (warm, quiet).",trap:"This is the big picture that steers storms, not the weather at your house.",learn:"maps"},
+  z500_anom:{what:"How far the 500 mb heights are from normal.",read:"Blue is a trough (cooler, more active), red a ridge (warmer, quieter).",trap:"Best for the 1-2 week pattern, not daily details.",learn:"maps"},
+  jet250:{what:"Wind speed near the top of the jet stream, about 34,000 ft up.",read:"Storms tend to strengthen under the left front and right rear of a jet streak.",trap:"For forecasting storms, not for the wind you'll feel.",learn:"maps"}};
+const HELP_DEFAULT={what:"How spread out the ensemble members are for this field.",read:"Low values mean the members agree; high values mean the forecast is uncertain there.",trap:"Spread grows with time, so compare against other days too.",learn:"ensembles"};
+// Meteogram charts
+const MHELP={hilo:"Daily high and low at the nearest model grid point. Tall yellow bars are the high, blue the low.",
+  mmq:"Top rows: high and low for each 6-hour window, colored by temperature. Bars: 6-hour precipitation (green rain or mix, blue snow as melted water). Bottom rows: running totals of precipitation (inches of water) and snow (inches at 10:1).",
+  sfc:"Everything at a glance: temperature and dew point, wind and gusts with arrows showing where the wind blows toward, clouds, running precipitation and snow totals, and pressure. Falling pressure usually means a storm is approaching.",
+  winter:"Snow and ice at this spot: temperature (dashed line is 32°F), snow each 6 hours, total snow by the 10:1 rule and by Kuchera (which adds snow in colder air), and freezing rain and sleet totals.",
+  temp:"Temperature (red) and dew point (green). When they come together, fog or precipitation is likely.",precip:"Rain and melted snow every 6 hours (bars) and the running total (dashed).",
+  wind:"Sustained wind (line) and gusts (dots).",pres:"Pressure: a sharp drop usually means a storm passing.",cloud:"Cloud cover from 0% (clear) to 100% (overcast).",cape:"CAPE (storm fuel) and precipitable water (moisture).",
+  dmr:"Each row is one model run, newest on top. If the colors change a lot from row to row, the forecast is still jumping around; if they stay similar, it's settling in.",
+  qplume:"Each line is one ensemble member's running precipitation total. A tight bundle means confidence; a wide fan means uncertainty.",splume:"Each line is one member's running snow total. Look at how many members show meaningful snow, not just the highest one.",
+  mv:"Gray lines are the individual members, black is the ensemble mean.",spread:"Box plots of the members' totals: the box holds the middle half, whiskers the extremes.",mr:"The ensemble mean from the last few runs. Steady lines mean a settled forecast; jumps mean it is still changing."};
+const LEARN_URL=a=>`learn.html#${a}`;
+function helpCard(pid,simpleName){
+  const H=HELP[pid]||HELP_DEFAULT;
+  const c=h("details",{class:"help",open:isSimple()},[h("summary",{text:simpleName?`How to read “${simpleName}”`:"How to read this map"}),
+    h("p",{},[h("b",{text:"What it shows: "}),H.what]),h("p",{},[h("b",{text:"How to read it: "}),H.read]),h("p",{class:"trap"},[h("b",{text:"Watch out: "}),H.trap]),
+    h("a",{href:LEARN_URL(H.learn),text:"Learn more →"})]);
+  return glossify(c)}
+function chartHelp(ch){const k=/^dmr_/.test(ch)?"dmr":/^mv_/.test(ch)?"mv":/^spread/.test(ch)?"spread":/^mr_/.test(ch)?"mr":ch;const t=MHELP[k];if(!t)return null;
+  return glossify(h("details",{class:"help",open:isSimple()},[h("summary",{text:"How to read this chart"}),h("p",{text:t}),h("a",{href:LEARN_URL(/plume|mv|spread|mr/.test(k)?"ensembles":"meteograms"),text:"Learn more →"})]))}
+
+// ---------------------------------------------------------------- forecaster's notes (site/notes.md)
+async function loadNotes(){try{const r=await fetch("notes.md?t="+Date.now(),{cache:"no-store"});if(!r.ok)return[];return parseNotes(await r.text())}catch(e){return[]}}
+function parseNotes(md){const out=[];let cur=null;
+  md.split(/\r?\n/).forEach(l=>{const m=l.match(/^##\s+(.*)$/);if(m){cur={title:m[1].trim(),body:[]};out.push(cur)}else if(cur)cur.body.push(l)});
+  out.forEach(n=>{const [date,...rest]=n.title.split(/\s+[—-]\s+/);n.date=rest.length?date:"";n.head=rest.length?rest.join(" — "):n.title;n.paras=n.body.join("\n").trim().split(/\n\s*\n/).filter(Boolean)});return out}
+function inlineMd(s){const frag=document.createDocumentFragment();const rx=/\*\*(.+?)\*\*|\[(.+?)\]\((https?:\/\/[^\s)]+|[\w./#-]+)\)/g;let i=0,m;
+  while((m=rx.exec(s))){frag.append(s.slice(i,m.index));frag.append(m[1]?h("b",{text:m[1]}):h("a",{href:m[3],text:m[2]}));i=m.index+m[0].length}frag.append(s.slice(i));return frag}
+function noteEl(n,full=true){const ps=full?n.paras:n.paras.slice(0,1);
+  return h("article",{class:"fnote"},[h("div",{class:"fdate",text:n.date}),h("h3",{text:n.head}),...ps.map(p=>h("p",{},[inlineMd(p.replace(/\n/g," "))]))])}
+
+// ---------------------------------------------------------------- precipitation type rules (shared by the simulator and real profiles)
+// warm: warmest temperature aloft (°F); sfc: temperature at the ground (°F); deep: is the cold layer near the ground deep (thousands of feet)?
+function ptypeFrom(warm,sfc,deep){
+  if(warm<=32&&sfc<=34)return{t:"snow",why:"The whole column is at or below freezing, so snowflakes never melt on the way down."};
+  if(warm<=32&&sfc>34)return{t:sfc>=38?"rain":"snow",why:sfc>=38?"It's below freezing aloft, but the air near the ground is warm enough to melt the flakes into raindrops before they land.":"Below freezing aloft and only a little above freezing at the ground: wet snow that may struggle to stick to pavement."};
+  if(warm<=35&&sfc<=32)return{t:"sleet",why:"A shallow warm layer partly melts the snowflakes; they refreeze into ice pellets in the cold air below. Partly melted flakes refreeze easily, so this is sleet or a snow/sleet mix."};
+  if(sfc<=32)return deep?{t:"sleet",why:"The warm layer aloft melts the snow completely, but a deep layer of cold air near the ground gives the drops time to refreeze into ice pellets before they land."}:
+    {t:"frzr",why:"The warm layer aloft melts the snow into rain, and the cold layer near the ground is too shallow to refreeze it. The drops land as liquid and freeze on contact: freezing rain."};
+  return{t:"rain",why:"Above freezing aloft and at the ground, so it's plain rain."}}
+const PTN={snow:"Snow",sleet:"Sleet",frzr:"Freezing rain",rain:"Rain"},PTC={snow:"#2d7be0",sleet:"#8a46d6",frzr:"#e0206e",rain:"#2a9e3a"};
+
+// Draw a temperature-with-height column: pts=[[heightFt,tempF]], returns an SVG
+function profileSvg(pts,res){const NS="http://www.w3.org/2000/svg",S=(t,a={},k=[])=>{const e=document.createElementNS(NS,t);for(const n in a)e.setAttribute(n,a[n]);[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
+  const W=520,H=360,L=60,R=150,T=16,B=40,x0=10,x1=60,y1=12000,X=t=>L+(t-x0)/(x1-x0)*(W-L-R),Y=z=>T+(H-T-B)*(1-z/y1),tx=(x,y,s,a="start",sz=12,f="currentColor")=>{const e=S("text",{x,y,"text-anchor":a,"font-size":sz,fill:f});e.textContent=s;return e};
+  const svg=S("svg",{viewBox:`0 0 ${W} ${H}`,class:"prof",role:"img","aria-label":"Temperature by height"});
+  svg.append(S("rect",{x:X(32),y:T,width:X(x1)-X(32),height:H-T-B,fill:"#e8402a",opacity:.07}),S("rect",{x:L,y:T,width:X(32)-L,height:H-T-B,fill:"#2d7be0",opacity:.07}));
+  for(let z=0;z<=y1;z+=3000){svg.append(S("line",{x1:L,x2:W-R,y1:Y(z),y2:Y(z),stroke:"#8a94a0","stroke-opacity":.35}),tx(L-6,Y(z)+4,z?(z/1000)+"k ft":"Ground","end",11))}
+  for(let t=x0;t<=x1;t+=10)svg.append(tx(X(t),H-B+16,t+"°","middle",11));
+  svg.append(S("line",{x1:X(32),x2:X(32),y1:T,y2:H-B,stroke:"#2d7be0","stroke-width":2,"stroke-dasharray":"6 4"}),tx(X(32)+4,T+12,"32°F (freezing)","start",11,"#2d7be0"));
+  const P=pts.filter(p=>p[1]!=null).sort((a,b)=>a[0]-b[0]);
+  if(P.length){svg.append(S("path",{d:P.map((p,i)=>(i?"L":"M")+X(Math.max(x0,Math.min(x1,p[1])))+","+Y(p[0])).join(" "),fill:"none",stroke:"#d9382b","stroke-width":3}));
+    P.forEach(p=>svg.append(S("circle",{cx:X(Math.max(x0,Math.min(x1,p[1]))),cy:Y(p[0]),r:4,fill:"#d9382b"}),tx(X(Math.max(x0,Math.min(x1,p[1])))+8,Y(p[0])-6,Math.round(p[1])+"°","start",11)))}
+  if(res){const c=PTC[res.t];svg.append(S("rect",{x:W-R+18,y:T+20,width:R-26,height:66,rx:8,fill:c,opacity:.14,stroke:c}),tx(W-R+28,T+44,"At the ground:","start",11),tx(W-R+28,T+70,PTN[res.t],"start",18,c));
+    // falling particles: flakes up top, turning into the result
+    const icon=(y,k)=>k==="snow"?tx(W-R+60,y,"✻","middle",16,"#2d7be0"):k==="rain"?S("ellipse",{cx:W-R+60,cy:y,rx:3,ry:5,fill:"#2a9e3a"}):k==="frzr"?S("ellipse",{cx:W-R+60,cy:y,rx:3,ry:5,fill:"#e0206e"}):S("circle",{cx:W-R+60,cy:y,r:4,fill:"#8a46d6"});
+    svg.append(icon(T+130,"snow"),icon(T+180,res.t==="snow"?"snow":"rain"),icon(T+230,res.t==="sleet"?"sleet":res.t==="snow"?"snow":res.t),icon(H-B-14,res.t))}
+  svg.append(tx((L+W-R)/2,H-6,"Temperature (°F)","middle",12));return svg}
+
+// ---------------------------------------------------------------- Learn page
+const GUIDES=[
+  ["maps","How to read a model map",["A model map is a snapshot of what one computer model expects at one moment, the valid time. The top of every map tells you three things: which model, when it started (the init time), and the forecast hour.","Colors are the field itself, temperature or rain for example, and the color bar at the bottom is your key. Lines usually add a second field: black lines are pressure, dashed lines are thickness.","Step through the hours with the slider to watch weather systems move. Then switch models to see whether they agree. One map from one model is one possible future, not a promise."]],
+  ["ensembles","Ensembles: why one run isn't enough",["Tiny errors in today's observations grow as a model steps forward in time. To measure that, forecast centers run the same model dozens of times, each starting from slightly different conditions. That set of runs is an ensemble, and each run is a member.","If 45 of 50 members show more than an inch of rain, you can be confident. If they split 25-25 between rain and nothing, the honest forecast is 'maybe'.","On CommunicateWx, the Ensembles menu on the Models and Meteograms pages shows the ECMWF, GEFS, Canadian and AI ensembles. Plumes show every member's running total, and the spread charts show the range. My Forecast turns all of that into a confidence label for each day."]],
+  ["snow","Snow ratios: 10:1 vs Kuchera",["Models forecast snow as melted water. To get inches of snow you need a snow-to-liquid ratio. The classic rule is 10:1, ten inches of snow from one inch of water.","Real ratios vary a lot. Near 32°F the flakes are wet and heavy, maybe 6:1 to 8:1. In very cold air they're light and fluffy, 15:1 or even 20:1. The Kuchera method estimates the ratio from the warmest temperature in the lower atmosphere, so it gives more snow in cold storms and less in marginal ones.","Either way, totals assume every flake sticks. Warm ground, daytime sun, sleet mixing in and wind can all cut what you measure."]],
+  ["ptype","Rain, snow, sleet or freezing rain?",["What reaches the ground depends on the temperatures all the way down from the cloud, not just at the surface. Snow forms high up. If it falls through air that stays below freezing, you get snow.","If it falls through a warm layer, it melts. What happens next depends on the cold air near the ground: a deep cold layer refreezes the drops into ice pellets (sleet); a shallow one leaves them liquid until they hit frozen surfaces (freezing rain).","Try it yourself with the simulator above, then look at a real forecast profile for your town."]],
+  ["540","The 540 line",["The dashed lines on the precipitation-type map are 1000-500 mb thickness: how deep the lower half of the atmosphere is. Cold air is denser, so a smaller thickness means colder air.","540 decameters is a long-used rule of thumb for the rain/snow line. North of it, snow is more likely; south of it, rain.","It's only a rule of thumb. A warm layer can sneak in aloft even with thicknesses under 540, which is how you get sleet and freezing rain on the 'snow' side of the line."]],
+  ["trust","How far out can you trust a forecast?",["Days 1-3: details like timing and amounts are usually solid. Days 4-7: the pattern and the general idea, a storm or a cold snap, are useful; exact amounts and tracks still shift. Days 8-16: think trends and patterns only, warmer or colder than normal, wetter or drier.","A big swing in one run is less important than a trend over several runs. That's why the Multi-run meteograms and the trend arrows on My Forecast compare the latest runs.","When the ensembles are tightly grouped, you can trust a forecast further out than usual. When they're spread wide, even day 3 can be uncertain."]],
+  ["models","Meet the models",["GFS (USA): updated four times a day out to 16 days. Free and fast, sometimes too quick to bring in cold air in the long range.","ECMWF / Euro (Europe): widely considered the most accurate global model on average, especially days 4-10.","CMC GDPS (Canada): a solid third opinion, sometimes too strong with storms.","AI models (ECMWF AIFS, NOAA AIGFS): trained on decades of past weather. They're very good at the big pattern and can be smoother with details like extreme rain or snow. Compare them with the traditional models rather than relying on them alone."]],
+  ["meteograms","Meteograms: one place, hour by hour",["A meteogram is a forecast for one point, drawn as charts over time. It's the quickest way to answer 'when will the rain start' or 'how cold will it get Thursday night'.","Values come from the nearest model grid point, so mountains, coasts and cities can make your spot differ a bit."]]];
+function learnPage(){
+  app.append(h("h1",{text:"Learn"}),glossify(h("p",{class:"lede",text:"Short, plain-English guides to reading weather maps and models, plus hands-on tools. The dotted words anywhere on the site have quick definitions: hover or tap them."})));
+  const toc=h("nav",{class:"ltoc","aria-label":"Guides"},[["sim","Rain, snow or ice? simulator"],["real","Why your town gets what it gets"],...GUIDES.map(g=>[g[0],g[1]])].map(([id,t])=>h("a",{href:"#"+id,text:t})));
+  app.append(toc);
+  // simulator
+  const out=h("div",{class:"simout"}),fig=h("div",{class:"simfig"});
+  const mk=(lab,min,max,val,unit)=>{const v=h("b",{text:val+unit}),r=h("input",{type:"range",min,max,value:val,"aria-label":lab,oninput(){v.textContent=r.value+unit;upd()}});return[h("label",{class:"simrow"},[h("span",{text:lab}),r,v]),r]};
+  const [rw,wr]=mk("Warmest air aloft (around 5,000 ft)",20,48,36,"°F"),[rs,sr]=mk("Temperature at the ground",15,45,29,"°F");
+  const deep=h("input",{type:"checkbox",onchange:()=>upd()}),rd=h("label",{class:"simrow"},[h("span",{text:"Deep layer of cold air near the ground (over 3,000 ft)"}),deep]);
+  function upd(){const w=+wr.value,s=+sr.value,r=ptypeFrom(w,s,deep.checked),cold=deep.checked?3500:1500;
+    const prof=[[0,s],[cold,Math.min(s,32)-(deep.checked?2:0)],[5000,w],[8000,Math.min(w,30)-2],[11500,Math.min(w,24)-8]];
+    fig.replaceChildren(profileSvg(prof,r));out.replaceChildren(h("h3",{text:PTN[r.t],style:`color:${PTC[r.t]}`}),glossify(h("p",{text:r.why})))}
+  app.append(h("section",{class:"lsec",id:"sim"},[h("h2",{text:"Rain, snow or ice? Try it"}),glossify(h("p",{text:"Move the sliders to change the temperature high above the ground and at the ground, and see what falls. This is the same reasoning forecasters use on the precipitation-type map."})),
+    h("div",{class:"sim"},[h("div",{},[rw,rs,rd,out]),fig])]));upd();
+  // real profiles from the model airport data
+  const real=h("section",{class:"lsec",id:"real"},[h("h2",{text:"Why your town gets what it gets"}),glossify(h("p",{text:"Pick a town and a time to see the model's temperatures from the ground up to about 10,000 ft, and what that means for rain, snow or ice."}))]);
+  app.append(real);realProfile(real);
+  GUIDES.forEach(([id,t,ps])=>app.append(glossify(h("section",{class:"lsec",id},[h("h2",{text:t}),...ps.map(p=>h("p",{text:p}))]))));
+  if(location.hash)setTimeout(()=>{const e=document.getElementById(location.hash.slice(1));e&&e.scrollIntoView()},50);
+}
+async function realProfile(box){
+  const MS=(M.models||[]).filter(m=>m.meteo&&m.meteo.length);if(!MS.length){box.append(h("p",{class:"note",text:"No model point data in this build yet."}));return}
+  let m=MS.find(x=>x.id==="gfs")||MS[0];const all=m.meteo.flatMap(s=>s.airports.map(a=>({...a,st:s.st,sn:s.name})));
+  let ap=(()=>{try{return localStorage.getItem("meteoAirport")}catch(e){return null}})()||"KLFI";if(!all.some(a=>a.id===ap))ap=all[0].id;
+  const dl=h("datalist",{id:"aplist"},all.map(a=>h("option",{value:`${a.n} (${a.id}), ${a.sn}`})));
+  const inp=h("input",{type:"search",list:"aplist",placeholder:"Type a town or airport",value:"",class:"apin","aria-label":"Town or airport"});
+  const msel=h("select",{"aria-label":"Model"},MS.map(x=>h("option",{value:x.id,text:x.name,selected:x===m})));
+  const hr=h("input",{type:"range",min:0,max:0,value:0,"aria-label":"Forecast time"}),hl=h("b"),fig=h("div",{class:"simfig"}),out=h("div",{class:"simout"});
+  box.append(h("div",{class:"realctl"},[inp,dl,msel]),h("label",{class:"simrow"},[h("span",{text:"Time"}),hr,hl]),h("div",{class:"sim"},[out,fig]));
+  let D=null;
+  async function load(){const a=all.find(x=>x.id===ap);inp.placeholder=`${a.n} (${a.id})`;
+    try{D=await fetch(`${m.mbase||"data/meteo/"+m.id}/${a.st}.json?t=${encodeURIComponent(m.v||"")}`).then(r=>r.json())}catch(e){D=null}
+    const A=D&&D.airports[ap];if(!A){out.replaceChildren(h("p",{class:"note",text:"No data for this town yet."}));return}
+    hr.max=D.hours.length-1;let best=0;const V=A.v;D.hours.forEach((f,i)=>{if(best===0&&f>0&&V.apcp&&V.apcp[i]>.01)best=i});hr.value=best;draw()}
+  function draw(){const A=D.airports[ap],V=A.v,i=+hr.value,f=D.hours[i],t=new Date(Date.parse(D.run+"Z")+f*3600e3);
+    hl.textContent=t.toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",timeZone:A.tz})+` (F${f})`;
+    if(!V.t850){out.replaceChildren(h("p",{class:"note",text:"This model run doesn't include the temperatures above the ground yet. They're being added to the data, so check back after the next run."}));fig.replaceChildren(profileSvg([[0,V.t2m[i]]],null));return}
+    const elev=+A.el||0,lv=[[0,V.t2m[i]],[Math.max(100,2500-elev),V.t925&&V.t925[i]],[Math.max(200,5000-elev),V.t850[i]],[Math.max(300,10000-elev),V.t700&&V.t700[i]]];
+    const aloft=lv.slice(1).map(p=>p[1]).filter(x=>x!=null),warm=Math.max(...aloft),cold=lv[1][1]!=null&&lv[1][1]<=32&&lv[0][1]<=32;
+    const r=ptypeFrom(warm,V.t2m[i],cold),wet=V.apcp&&V.apcp[i]>=.01;
+    fig.replaceChildren(profileSvg(lv,r));
+    out.replaceChildren(h("h3",{text:wet?`${PTN[r.t]} likely`:`If it precipitates: ${PTN[r.t].toLowerCase()}`,style:`color:${PTC[r.t]}`}),glossify(h("p",{text:r.why})),
+      h("p",{class:"note",text:wet?`The ${m.name} has ${V.apcp[i].toFixed(2)} in of precipitation in the 6 hours ending then.`:`The ${m.name} has no precipitation here at this time; the profile shows what would happen if it did.`}),
+      h("p",{class:"note",text:"Simplified: uses the 2 m, 925 mb (~2,500 ft), 850 mb (~5,000 ft) and 700 mb (~10,000 ft) temperatures at the nearest grid point."}))}
+  inp.onchange=()=>{const v=inp.value.toLowerCase(),a=all.find(x=>v.includes("("+x.id.toLowerCase()+")"))||all.find(x=>x.n.toLowerCase().includes(v)||x.id.toLowerCase()===v);if(a){ap=a.id;inp.value="";load()}};
+  msel.onchange=()=>{m=MS.find(x=>x.id===msel.value);load()};hr.oninput=()=>D&&draw();load()}
+
+// ---------------------------------------------------------------- shared header pieces (called from app.js shell())
+function modeToggle(){return h("button",{class:"modeb",title:"Simple view shows the everyday maps with plain names; Expert view shows every product",text:isSimple()?"Simple view":"Expert view","aria-label":"Switch between simple and expert view",onclick(){setMode(isSimple()?"expert":"simple")}})}

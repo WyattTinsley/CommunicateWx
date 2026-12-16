@@ -311,8 +311,11 @@ function meteo(){
     ov.addEventListener("pointermove",e=>{const r=svg.getBoundingClientRect(),sx=(e.clientX-r.left)/r.width*1000;let b=pts[0];pts.forEach(p=>{if(Math.abs(p.x-sx)<Math.abs(b.x-sx))b=p});ln.setAttribute("x1",b.x);ln.setAttribute("x2",b.x);ln.setAttribute("visibility","visible");tip.textContent=b.t;tip.style.display="block"});
     ov.addEventListener("pointerleave",()=>{ln.setAttribute("visibility","hidden");tip.style.display="none"})}
   function sides(){
-    if(isEns(S.m))left.replaceChildren(h("h3",{text:"Parameter Selection"}),h("h4",{text:S.m.name+" · "+(S.m.ensmeteo.n||"")+" members"}),...ECH.flatMap(([g,cs])=>[h("div",{class:"pgh",text:g}),...cs.map(c=>h("button",{class:"pi",text:c[1],"aria-current":c[0]===S.ch?"true":false,onclick(){S.ch=c[0];go()}}))]));
-    else left.replaceChildren(h("h3",{text:"Parameter Selection"}),h("h4",{text:S.m.name+" · Global"}),...CGROUPS.flatMap(([g,cs])=>[h("div",{class:"pgh",text:g}),...cs.map(c=>h("button",{class:"pi",text:c[1],"aria-current":c[0]===S.ch?"true":false,onclick(){S.ch=c[0];go()}}))]));
+    const easy=typeof isSimple==="function"&&isSimple(),keep=c=>!easy||SIMPLE_CHARTS.includes(c[0])||c[0]===S.ch;
+    const plist=G=>G.flatMap(([g,cs])=>{const k=cs.filter(keep);return k.length?[h("div",{class:"pgh",text:g}),...k.map(c=>h("button",{class:"pi",text:c[1],"aria-current":c[0]===S.ch?"true":false,onclick(){S.ch=c[0];go()}}))]:[]});
+    const more=easy?h("p",{class:"simple-more"},["Showing the everyday charts. ",h("button",{class:"linkb",text:"See every chart (Expert view)",onclick(){setMode("expert")}})]):null;
+    if(isEns(S.m))left.replaceChildren(h("h3",{text:"Parameter Selection"}),h("h4",{text:S.m.name+" · "+(S.m.ensmeteo.n||"")+" members"}),...plist(ECH),more);
+    else left.replaceChildren(h("h3",{text:"Parameter Selection"}),h("h4",{text:S.m.name+" · Global"}),...plist(CGROUPS),more);
     const q=h("input",{type:"search",placeholder:"Find an airport or state",value:S.q,"aria-label":"Find an airport",oninput(){S.q=q.value;list()}}),box=h("div",{class:"rlist"});
     function list(){const qq=S.q.trim().toLowerCase();box.replaceChildren(...idx.map(s=>{
         const aps=s.airports.filter(a=>!qq||s.name.toLowerCase().includes(qq)||a.n.toLowerCase().includes(qq)||a.id.toLowerCase().includes(qq));if(!aps.length)return null;const op=qq?true:!!S.open[s.st];
@@ -327,7 +330,8 @@ function meteo(){
       if(!EFLAT.some(c=>c[0]===S.ch))S.ch="qplume"}
     else{idx=detIdx;all=detAll;if(!all.some(a=>a.id===S.ap))S.ap=(all.find(a=>a.id==="KLFI")||all[0]).id;if(!CHARTS.some(c=>c[0]===S.ch))S.ch="hilo"}
     const a=find(S.ap);if(a)S.open[a.st]=true}
-  async function go(){await prep();history.replaceState(null,"","#"+[S.m.id,S.ap,S.ch].join("/"));sides();draw();
+  async function go(){await prep();history.replaceState(null,"","#"+[S.m.id,S.ap,S.ch].join("/"));sides();
+    Promise.resolve(draw()).then(()=>{if(typeof chartHelp!=="function")return;const c=chartHelp(S.ch);if(c)stage.append(c);stage.querySelectorAll(".note").forEach(n=>glossify(n))});
     setTimeout(()=>{const c=right.querySelector('[aria-current="true"]');c&&c.scrollIntoView({block:"nearest"})},0)}
   const MT=modelTabs(MM,()=>S.m,m=>{if(m===S.m)return;S.m=m;MT.render();go()},["HRRR","RRFS"].filter(n=>!MM.some(x=>x.name.includes(n))));
   app.append(h("h1",{text:"Meteograms"}),MT.el,h("div",{class:"vwrap"},[left,stage,right]));

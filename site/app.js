@@ -15,7 +15,7 @@ async function loadManifest(){
   return P}
 async function liveStamp(){const [a,b]=await Promise.all([fetch("data/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).catch(()=>null),
   fetch(LIVE+"/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]);return JSON.stringify([a&&a.v,b&&b.v])}
-const NAV=[["home","index.html","Home"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["mjo","mjo.html","MJO"],["tele","teleconnections.html","Teleconnections"],["radar","radar.html","Radar & Satellite"]];
+const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast"],["radar","radar.html","Radar"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["learn","learn.html","Learn"],["mjo","mjo.html","MJO"],["tele","teleconnections.html","Patterns"]];
 const h=(t,a={},k=[])=>{const e=document.createElement(t);for(const n in a){if(n==="class")e.className=a[n];else if(n==="text")e.textContent=a[n];else if(n.startsWith("on"))e[n]=a[n];else if(a[n]!==false)e.setAttribute(n,a[n]===true?"":a[n])}[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
 const D=document.body.dataset,app=document.getElementById("app");
 try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
@@ -26,7 +26,7 @@ const fmt=v=>(v>0?"+":"")+v.toFixed(2);
 function shell(){
   const mark=h("span");mark.innerHTML='<svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="#f2a900" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 22c6-12 20-12 26 0"/><path d="M8 24c4-7 12-7 16 0"/><path d="M13 26c2-3 4-3 6 0"/></svg>';
   const tb=h("button",{text:"Light / dark","aria-label":"Switch light or dark theme",onclick(){const d=document.documentElement.dataset,dark=d.theme?d.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;d.theme=dark?"light":"dark";try{localStorage.setItem("theme",d.theme)}catch(e){}}});
-  document.body.prepend(h("header",{class:"top"},[h("a",{class:"brand",href:"index.html"},[mark,"CommunicateWx"]),h("nav",{},NAV.map(([k,u,t])=>h("a",{href:u,text:t,"aria-current":k===D.page?"page":false}))),tb]),h("div",{class:"tick",id:"tick"}));
+  document.body.prepend(h("header",{class:"top"},[h("a",{class:"brand",href:"index.html"},[mark,"CommunicateWx"]),h("nav",{},NAV.map(([k,u,t])=>h("a",{href:u,text:t,"aria-current":k===D.page?"page":false}))),typeof modeToggle==="function"?modeToggle():null,tb]),h("div",{class:"tick",id:"tick"}));
 }
 function ticker(){
   const t=document.getElementById("tick");if(!M){t.textContent="Waiting for first data build";return}
@@ -57,9 +57,10 @@ function models(){
   const regOK=(r,p)=>!!p.regions[r];
   const fix=()=>{
     if(!S.m.regions.some(r=>r.id===S.r))S.r=S.m.regions.some(r=>r.id==="conus")?"conus":S.m.regions[0].id;
-    if(!cur()||!regOK(S.r,cur()))S.p=(S.m.params.find(p=>p.id==="t2m"&&regOK(S.r,p))||S.m.params.find(p=>regOK(S.r,p))||S.m.params[0]).id};
+    if(!cur()||!regOK(S.r,cur()))S.p=(S.m.params.find(p=>p.id==="t2m"&&regOK(S.r,p))||S.m.params.find(p=>regOK(S.r,p))||S.m.params[0]).id;
+    if(typeof isSimple==="function"&&isSimple()&&!SIMPLE_MAPS.some(x=>x[0]===S.p)){const e=SIMPLE_MAPS.map(x=>S.m.params.find(p=>p.id===x[0]&&regOK(S.r,p))).find(Boolean);if(e)S.p=e.id}};
   fix();
-  const pad=n=>String(n).padStart(3,"0"),url=f=>S.m.hp?`hp:${S.m.id}/${S.m.tag}/${S.m.sig||""}/${S.r}/${S.p}/${pad(f)}`:`${S.m.base?S.m.base+"/":"data/models/"}${S.m.id}/${S.r}/${S.p}/${pad(f)}.webp?r=${encodeURIComponent(S.m.v||S.m.run)}`;
+  const pad=n=>String(n).padStart(3,"0"),url=(f,m=S.m)=>m.hp?`hp:${m.id}/${m.tag}/${m.sig||""}/${S.r}/${S.p}/${pad(f)}`:`${m.base?m.base+"/":"data/models/"}${m.id}/${S.r}/${S.p}/${pad(f)}.webp?r=${encodeURIComponent(m.v||m.run)}`;
   const tagOf=m=>m.tag||(m.run||"").replace(/[-:T]/g,"").slice(0,10);
   const hrs=()=>cur().regions[S.r]||[];
   // ---- frame cache + canvas: every frame is decoded before it is shown, so stepping and playing never flicker
@@ -68,30 +69,30 @@ function models(){
   // Bundled maps: one .pk file per model/region/product holds every hour. Read its index once (small Range
   // request), then each hour's bytes with another Range request. If Range is refused, fetch the file once.
   const packs=new Map();
-  function packIdx(){const pu=`${S.m.base}/${S.m.id}/${S.r}/${S.p}.pk?v=${encodeURIComponent(S.m.v||S.m.run)}`;if(packs.has(pu))return packs.get(pu);
+  function packIdx(m=S.m){const pu=`${m.base}/${m.id}/${S.r}/${S.p}.pk?v=${encodeURIComponent(m.v||m.run)}`;if(packs.has(pu))return packs.get(pu);
     const pr=(async()=>{const r=await fetch(pu);if(!r.ok)throw new Error(r.status);const b=new Uint8Array(await r.arrayBuffer()),dv=new DataView(b.buffer);
       if(String.fromCharCode(...b.slice(0,4))!=="WWP1")throw new Error("bad bundle");const n=dv.getUint16(4,true),idx=new Map();
       for(let i=0;i<n;i++){const o=6+10*i;idx.set(dv.getUint16(o,true),[dv.getUint32(o+2,true),dv.getUint32(o+6,true)])}
       return {pu,idx,whole:r.status===200?b:null}})();
     packs.set(pu,pr);pr.catch(()=>packs.delete(pu));return pr}
-  async function packBlob(f){const P=await packIdx(),e=P.idx.get(f);if(!e)return null;const [o,l]=e;
+  async function packBlob(f,m=S.m){const P=await packIdx(m),e=P.idx.get(f);if(!e)return null;const [o,l]=e;
     if(!P.whole){try{const r=await fetch(P.pu,{headers:{Range:`bytes=${o}-${o+l-1}`}});if(r.status===206)return new Blob([await r.arrayBuffer()],{type:"image/webp"});
         if(r.ok)P.whole=new Uint8Array(await r.arrayBuffer())}catch(err){P.whole=P.whole||new Uint8Array(await (await fetch(P.pu)).arrayBuffer())}}
     return new Blob([P.whole.subarray(o,o+l)],{type:"image/webp"})}
   // Live runs: one file per forecast hour with every region/product frame, plus one index per run (see scripts/pack.py)
   const hidx=new Map();
-  function hpIndex(){const m=S.m,k=m.id+"|"+m.v;if(!hidx.has(k)){const pr=fetch(`${m.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(m.v)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(X=>{X.ki=new Map(X.keys.map((k,i)=>[k,i]));X.cum={};return X});hidx.set(k,pr);pr.catch(()=>hidx.delete(k))}return hidx.get(k)}
-  async function hpBlob(f){const m=S.m,X=await hpIndex(),e=X.h[String(f)];if(!e)return null;const i=X.ki.get(S.r+"/"+S.p),L=e[1];if(i==null||i>=L.length||!L[i])return null;
+  function hpIndex(m=S.m){const k=m.id+"|"+m.v;if(!hidx.has(k)){const pr=fetch(`${m.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(m.v)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(X=>{X.ki=new Map(X.keys.map((k,i)=>[k,i]));X.cum={};return X});hidx.set(k,pr);pr.catch(()=>hidx.delete(k))}return hidx.get(k)}
+  async function hpBlob(f,m=S.m){const X=await hpIndex(m),e=X.h[String(f)];if(!e)return null;const i=X.ki.get(S.r+"/"+S.p),L=e[1];if(i==null||i>=L.length||!L[i])return null;
     let c=X.cum[f];if(!c){c=[0];for(const n of L)c.push(c[c.length-1]+n);X.cum[f]=c}
     const o=c[i],l=L[i],u=`${m.base}/h/${m.id}/${m.tag}/${e[0]}.pk`,r=await fetch(u,{headers:{Range:`bytes=${o}-${o+l-1}`}});
     if(r.status===206)return new Blob([await r.arrayBuffer()],{type:"image/webp"});
     if(r.ok){const b=new Uint8Array(await r.arrayBuffer());return new Blob([b.subarray(o,o+l)],{type:"image/webp"})}return null}
-  function fetchFrame(f){const key=url(f);if(cache.has(key))return cache.get(key);
+  function fetchFrame(f,m=S.m){const key=url(f,m);if(cache.has(key))return cache.get(key);
     const im=new Image();im.decoding="async";const pr=new Promise(res=>{im.onload=()=>{(im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>res(im))};im.onerror=()=>res(null)});
-    if(S.m.hp)hpBlob(f).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());
-    else if(S.m.pack)packBlob(f).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());else im.src=key;
+    if(m.hp)hpBlob(f,m).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());
+    else if(m.pack)packBlob(f,m).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());else im.src=key;
     function res0(){im.onerror()}
-    cache.set(key,pr);pr.then(v=>{if(v){cache.set(key+"#",v);markHour(f)}});return pr}
+    cache.set(key,pr);pr.then(v=>{if(v){cache.set(key+"#",v);if(m===S.m)markHour(f)}});return pr}
   const ready=f=>cache.get(url(f)+"#");
   function show(f){const im=ready(f);if(!im)return false;if(cv.width!==im.naturalWidth){cv.width=im.naturalWidth;cv.height=im.naturalHeight}ctx.drawImage(im,0,0);return true}
   async function preload(){const g=++S.gen,H=hrs(),i0=Math.max(H.indexOf(S.f),0),order=[...H.slice(i0),...H.slice(0,i0)];let n=0;
@@ -128,7 +129,28 @@ function models(){
       raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}
   play.onclick=()=>{if(S.playing){stop();return}S.playing=true;play.textContent="Pause";loop()};
   bar.append(h("button",{text:"⏮","aria-label":"First hour",onclick(){stop();S.f=hrs()[0];render()}}),h("button",{text:"◀","aria-label":"Previous hour",onclick(){stop();step(-1)}}),play,h("button",{text:"▶","aria-label":"Next hour",onclick(){stop();step(1)}}),h("button",{text:"⏭","aria-label":"Last hour",onclick(){stop();const H=hrs();S.f=H[H.length-1];render()}}),slider,hsel,spd,gifb,lab,status);
-  stage.append(cv,cap);
+  // ---- compare: the same product, region and valid time from a second model, side by side or with a swipe divider
+  const cv2=h("canvas",{class:"mapcv"}),ctx2=cv2.getContext("2d"),labA=h("div",{class:"cmpl"}),labB=h("div",{class:"cmpl"}),
+    paneA=h("div",{class:"cmpp"},[labA]),paneB=h("div",{class:"cmpp"},[labB,cv2]),cmpWrap=h("div",{class:"cmpw"}),msgB=h("div",{class:"cmpmsg"});
+  const cmpSel=h("select",{"aria-label":"Model to compare with",onchange(){S.cmp=cmpSel.value;render()}}),cmpMode=h("select",{"aria-label":"Compare layout",onchange(){S.cmode=cmpMode.value;layout();render()}},[["side","Side by side"],["swipe","Swipe"]].map(([v,t])=>h("option",{value:v,text:t})));
+  const swipe=h("input",{type:"range",min:0,max:100,value:50,class:"swipe","aria-label":"Swipe position",oninput(){paneB.style.clipPath=`inset(0 0 0 ${swipe.value}%)`}});
+  const cmpBar=h("div",{class:"cmpbar"},[h("span",{text:"Compare with"}),cmpSel,cmpMode,h("a",{href:"learn.html#models",text:"Why models disagree →"})]);
+  const cmpb=h("button",{class:"cmpb",text:"Compare",title:"Show a second model next to this one",onclick(){S.cmp=S.cmp?null:"";layout();render()}});
+  const cmpOK=m=>m!==S.m&&m.params.some(p=>p.id===S.p&&p.regions[S.r]);
+  function layout(){cmpb.setAttribute("aria-pressed",S.cmp!=null?"true":"false");
+    if(S.cmp==null){stage.replaceChildren(cv,cap,helpBox);return}
+    const opts=MS.filter(cmpOK);if(!opts.some(m=>m.id===S.cmp))S.cmp=(opts.find(m=>m.id===(S.m.id==="ifs"?"gfs":"ifs"))||opts[0]||{}).id||"";
+    cmpSel.replaceChildren(...opts.map(m=>h("option",{value:m.id,text:m.name,selected:m.id===S.cmp})));
+    cmpWrap.className="cmpw "+(S.cmode==="swipe"?"swp":"side");paneA.replaceChildren(labA,cv);paneB.style.clipPath=S.cmode==="swipe"?`inset(0 0 0 ${swipe.value}%)`:"";
+    cmpWrap.replaceChildren(paneA,paneB,...(S.cmode==="swipe"?[swipe]:[]));stage.replaceChildren(cmpBar,cmpWrap,msgB,cap,helpBox)}
+  async function renderB(f){const B=MS.find(m=>m.id===S.cmp);labA.textContent=`${S.m.name} · Init ${S.m.init}`;if(!B){msgB.textContent=opts0()?"":"No other model has this map for this region.";return}
+    const vt=Date.parse(S.m.run+"Z")+f*3600e3,fB=Math.round((vt-Date.parse(B.run+"Z"))/3600e3),pB=B.params.find(p=>p.id===S.p),HB=pB&&pB.regions[S.r]||[];
+    labB.textContent=`${B.name} · Init ${B.init} · F${pad(fB)}`;
+    if(!HB.includes(fB)){ctx2.clearRect(0,0,cv2.width,cv2.height);msgB.textContent=`${B.name} has no map for this exact time (its run started at a different hour or hasn't reached it yet). Step to another hour.`;return}
+    msgB.textContent="";const im=await fetchFrame(fB,B);if(!im||S.f!==f)return;if(cv2.width!==im.naturalWidth){cv2.width=im.naturalWidth;cv2.height=im.naturalHeight}ctx2.drawImage(im,0,0)}
+  const opts0=()=>MS.some(cmpOK);
+  const helpBox=h("div",{class:"helpbox"});
+  bar.prepend(cmpb);stage.append(cv,cap,helpBox);
   // swipe left/right on the map to step through hours
   {let x0=null,acc=0;cv.style.touchAction="pan-y";cv.addEventListener("pointerdown",e=>{x0=e.clientX;acc=0;cv.setPointerCapture(e.pointerId);stop()});
   cv.addEventListener("pointermove",e=>{if(x0===null)return;const n=Math.trunc((e.clientX-x0)/28);if(n!==acc){step(n-acc);acc=n}});
@@ -149,19 +171,25 @@ function models(){
   function markHour(f){const b=runp.querySelector(`[data-f="${f}"]`);if(b&&b.className==="nl")b.className="ld"}
   function setView(){ // new product or region: restart the frame cache
     S.gen++;cache.clear();const H=hrs();if(!H.includes(S.f))S.f=H.reduce((a,b)=>Math.abs(b-S.f)<Math.abs(a-S.f)?b:a,H[0]);
-    hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hrLabel(f)})));render();preload();history.replaceState(null,"","#"+[S.m.id,S.r,S.p].join("/"));
+    hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hrLabel(f)})));
+    if(typeof helpCard==="function"){const sn=(typeof SIMPLE_MAPS!=="undefined"&&isSimple())?(SIMPLE_MAPS.find(x=>x[0]===S.p)||[])[1]:null;helpBox.replaceChildren(helpCard(S.p,sn))}
+    if(S.cmp!=null)layout();render();preload();history.replaceState(null,"","#"+[S.m.id,S.r,S.p].join("/"));
   }
   async function render(){
     const p=cur(),H=hrs(),f=S.f;slider.setIdx(H.indexOf(f));hsel.value=f;slider.setAttribute("aria-valuetext","Hour "+f);runPanel();
     lab.textContent=`Init: ${S.m.init}   Hour: ${f} / ${H[H.length-1]}`;
     const vt=new Date(Date.parse(S.m.run+"Z")+f*3600e3),rg=S.m.regions.find(r=>r.id===S.r);
     cap.replaceChildren(h("span",{text:`${S.m.name} ${S.m.res} · ${p.label} · ${rg.label}`}),h("span",{text:"Valid "+vt.toUTCString().slice(0,-7)+"Z"}),h("a",{href:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",target:"_blank",rel:"noopener",text:"Data source"}));
+    if(S.cmp!=null)renderB(f);
     if(!show(f)){await fetchFrame(f);if(S.f===f)show(f)}
   }
   function side(){
     const filt=h("div",{class:"seg"},[["All",false],["Popular",true]].map(([t,v])=>h("button",{text:t,"aria-current":S.pop===v?"true":false,onclick(){S.pop=v;side()}})));
     const avail=S.m.params.filter(p=>regOK(S.r,p)),groups=[...new Set(avail.map(p=>p.group))];
-    left.replaceChildren(h("h3",{text:"Product Selection"}),filt,...groups.map(g=>{
+    const easy=typeof isSimple==="function"&&isSimple()?SIMPLE_MAPS.map(([id,nm])=>[avail.find(p=>p.id===id),nm]).filter(x=>x[0]):[];
+    if(easy.length)left.replaceChildren(h("h3",{text:"Everyday maps"}),...easy.map(([p,nm])=>h("button",{class:"pi",text:nm,"aria-current":p.id===S.p?"true":false,onclick(){stop();S.p=p.id;setView();side()}})),
+        h("p",{class:"simple-more"},["Showing the everyday maps. ",h("button",{class:"linkb",text:`See all ${avail.length} maps (Expert view)`,onclick(){setMode("expert")}})]));
+    else left.replaceChildren(h("h3",{text:"Product Selection"}),filt,...groups.map(g=>{
       const ps=avail.filter(p=>p.group===g&&(!S.pop||p.popular));if(!ps.length)return null;
       const op=S.open[g]!==undefined?S.open[g]:ps.some(p=>p.id===S.p);
       return h("div",{class:"grp"},[h("button",{class:"gh",text:(op?"▾ ":"▸ ")+g,onclick(){S.open[g]=!op;side()}}),...(op?ps.map(p=>h("button",{class:"pi",text:p.label+" ("+p.units+")","aria-current":p.id===S.p?"true":false,onclick(){stop();S.p=p.id;setView();side()}})):[])]);
@@ -283,15 +311,18 @@ function schedule(){
 async function init(){
   shell();
   if(D.page==="home"){document.getElementById("tick").remove();
+    const ns=document.getElementById("notes");if(ns&&typeof loadNotes==="function")loadNotes().then(N=>{if(!N.length){ns.remove();return}ns.append(...N.slice(0,3).map(n=>glossify(noteEl(n))))});
     document.querySelectorAll(".about .photo").forEach(i=>{const gone=()=>i.remove();i.addEventListener("error",gone);if(i.complete&&!i.naturalWidth)gone()});
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
       cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}schedule();return}
   if(D.page!=="mjo")document.getElementById("tick").remove();
+  if(D.page==="models"&&typeof loadNotes==="function")loadNotes().then(N=>{if(!N.length)return;const n=N[0],tb=document.querySelector(".vwrap");if(!tb)return;
+    tb.before(h("details",{class:"fnbar"},[h("summary",{},[h("b",{text:"Forecaster's note"}),` · ${n.date?n.date+" · ":""}${n.head}`]),noteEl(n)]))});
   try{M=await loadManifest();T=M.generated}catch(e){}
   if(D.page==='mjo'&&document.getElementById('tick'))ticker();
   if(!M){app.append(h("h1",{text:"No data yet"}),h("p",{class:"note",text:"data/manifest.json is missing. Run the Update weather site workflow in the Actions tab."}));return}
-  ({models,mjo,enso:groupPage,tele,meteo:window.meteo,radar:window.radar})[D.page]();
+  ({models,mjo,enso:groupPage,tele,meteo:window.meteo,radar:window.radar,forecast:window.forecastPage,learn:window.learnPage})[D.page]();
   if(M.errors&&M.errors.length)app.append(h("p",{class:"note",text:"Some sources failed in the last build: "+M.errors.join("; ")}));
 }
 init();setInterval(()=>{if(!document.hidden&&D.page!=="models"&&D.page!=="meteo"&&D.page!=="home"&&D.page!=="radar")location.reload()},30*60*1000);

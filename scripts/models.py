@@ -727,7 +727,7 @@ SOURCES.update(_ens.SOURCES)
 
 # ----------------------------------------------------------------------------- airports / meteograms
 AIRPORTS = None            # list of dicts, filled by load_airports()
-PT_NEEDS = ["t2m", "d2m", "u10", "v10", "gust", "apcp", "msl", "tcc", "pwat", "cape", "tmax", "tmin"]
+PT_NEEDS = ["t2m", "d2m", "u10", "v10", "gust", "apcp", "msl", "tcc", "pwat", "cape", "tmax", "tmin", "t925", "t850", "t700"]
 STATES = {"AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado", "CT": "Connecticut", "DE": "Delaware", "DC": "District of Columbia",
           "FL": "Florida", "GA": "Georgia", "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois", "IN": "Indiana", "IA": "Iowa", "KS": "Kansas", "KY": "Kentucky", "LA": "Louisiana",
           "ME": "Maine", "MD": "Maryland", "MA": "Massachusetts", "MI": "Michigan", "MN": "Minnesota", "MS": "Mississippi", "MO": "Missouri", "MT": "Montana", "NE": "Nebraska",
@@ -783,6 +783,7 @@ def point_values(F):
     u, v = g("u10"), g("v10")
     return {"t2m": K2F(g("t2m")), "d2m": K2F(g("d2m")), "tmax": K2F(g("tmax")), "tmin": K2F(g("tmin")),
             "wind": np.hypot(u, v) * 2.23694, "wdir": (270 - np.degrees(np.arctan2(v, u))) % 360, "gust": g("gust") * 2.23694,
+            "t925": K2F(g("t925")), "t850": K2F(g("t850")), "t700": K2F(g("t700")),
             "apcp": g("apcp") / 25.4, "msl": g("msl") / 100, "tcc": g("tcc"), "pwat": g("pwat"), "cape": g("cape"), **_point_totals(F, lat, lon)}
 
 def _point_totals(F, lat, lon):
