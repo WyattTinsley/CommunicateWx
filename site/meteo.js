@@ -44,6 +44,7 @@ function meteo(){
     const a=find(S.ap),D=await load(a.st),ap=D.airports[S.ap],hrs=D.hours,run=Date.parse(D.run+"Z"),tz=ap.tz,V=ap.v,ch=CHARTS.find(c=>c[0]===S.ch);
     if(S.ch==="hilo")return show(D,ap,ch,editorial(D,ap),"Highs and lows use the 6-hour model windows through day 10, from the nearest model grid point (not a station observation). Snow uses a 10:1 ratio.");
     if(S.ch==="glance")return show(D,ap,ch,glance(D,ap),"Cards show each day's high and low and how much rain or snow this model expects. The strips run left to right through the week: temperature (purple cold → green mild → yellow warm), what's falling, and the running total. Nearest model grid point, not a station observation.");
+    if(["temp","precip","wind","pres","cloud","cape"].includes(S.ch))return show(D,ap,ch,edSummary(S.ch,D,ap),"Values are the nearest model grid point on land, not a station observation."+(S.ch==="precip"?" Totals count from the start of this run; snow is shown as melted water.":""));
     if(["mmq","sfc","winter"].includes(S.ch))return show(D,ap,ch,edSummary(S.ch,D,ap),S.ch==="winter"?"Snow uses a 10:1 snow-to-liquid ratio, and Kuchera adjusts the ratio for how cold the air above the ground is. Freezing rain and sleet are liquid-equivalent totals. Nearest model grid point, not a station observation.":"Values are the nearest model grid point, not a station observation. Totals count from the start of this run.");
     if(S.ch.startsWith("dmr_"))return show(D,ap,ch,...await detMulti(S.ch,a,D,ap));
     const t0=run,ms=f=>run+f*3600e3,W=1000,Ht=520,L=62,R=20,Tp=14,B=54,pw=W-L-R,ph=Ht-Tp-B,fmax=Math.max(...hrs);
@@ -128,8 +129,8 @@ function meteo(){
     return h("div",{class:"editorial"+(dark?" dark":"")},[h("div",{class:"edhead"},[h("div",{},[h("h3",{text:head}),h("p",{text:`${ap.n} · next ${n} days`})]),key]),svg])}
   // ---- Summaries in the editorial style (same family as Daily High/Low): headline from the numbers, titled panels on one time axis.
   const isDark=()=>document.documentElement.dataset.theme==="dark"||(!document.documentElement.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);
-  const edPal=d=>d?{bg:"#151b23",ink:"#eee6da",mute:"#a39889",grid:"#2a323d",hi:"#ff8a6b",lo:"#6cb4de",dew:"#6fd0a0",rain:"#57c08a",snow:"#b9a8f0",snowk:"#e7a6ff",zr:"#ff7fb0",ip:"#c9a0ff",wind:"#6cb4de",gust:"#ff8a6b",cloud:"#8d8476",msl:"#c4a8e8",frz:"rgba(108,180,222,.10)",dot:"#151b23"}
-    :{bg:"#fbf6ee",ink:"#2b2620",mute:"#8c8273",grid:"#e7e1d6",hi:"#c8553d",lo:"#2c6e8f",dew:"#3d8f6a",rain:"#2f8f5b",snow:"#6c5bd4",snowk:"#a046b8",zr:"#c2417a",ip:"#8e5bb5",wind:"#2c6e8f",gust:"#c8553d",cloud:"#b3a898",msl:"#7a5c99",frz:"rgba(44,110,143,.07)",dot:"#fffaf2"};
+  const edPal=d=>d?{bg:"#151b23",ink:"#eee6da",mute:"#a39889",grid:"#2a323d",hi:"#ff8a6b",lo:"#6cb4de",dew:"#6fd0a0",rain:"#57c08a",snow:"#b9a8f0",snowk:"#e7a6ff",zr:"#ff7fb0",ip:"#c9a0ff",wind:"#6cb4de",gust:"#ff8a6b",cloud:"#8d8476",msl:"#c4a8e8",cape:"#f0b060",frz:"rgba(108,180,222,.10)",dot:"#151b23"}
+    :{bg:"#fbf6ee",ink:"#2b2620",mute:"#8c8273",grid:"#e7e1d6",hi:"#c8553d",lo:"#2c6e8f",dew:"#3d8f6a",rain:"#2f8f5b",snow:"#6c5bd4",snowk:"#a046b8",zr:"#c2417a",ip:"#8e5bb5",wind:"#2c6e8f",gust:"#c8553d",cloud:"#b3a898",msl:"#7a5c99",cape:"#c27a1e",frz:"rgba(44,110,143,.07)",dot:"#fffaf2"};
   function edShell(head,sub,keys,svg,dark){const k=h("div",{class:"edkey"},keys.map(([c,t])=>h("span",{text:"━ "+t,style:"color:"+c})));
     return h("div",{class:"editorial"+(dark?" dark":"")},[h("div",{class:"edhead"},[h("div",{},[h("h3",{text:head}),h("p",{text:sub})]),k]),svg])}
   function edSummary(kind,D,ap){
@@ -138,8 +139,37 @@ function meteo(){
     const W=1000,L=58,R=92,pw=W-L-R,X=f=>L+f/lim*pw,dn=f=>fmtDay(ms(f),tz)[1],at=(a,fn)=>{let b=-1;(a||[]).forEach((v,i)=>{if(v!=null&&(b<0||fn(v,a[b])))b=i});return b};
     const last=a=>a?[...a].reverse().find(v=>v!=null)||0:0,whenS=f=>{const p=loc(ms(f),tz,{weekday:"short",hour:"numeric",hour12:true});return`${p.weekday} ${p.hour}${(p.dayPeriod||"").toLowerCase()}`};
     const t2m=pick(V.t2m),d2m=pick(V.d2m),hasMx=V.tmax&&V.tmax.some(x=>x!=null),tx=hasMx?pick(V.tmax):t2m,tn=hasMx?pick(V.tmin):t2m;
-    const q=pick(T.q),sn=pick(T.sn),snk=pick(T.snk),zr=pick(T.zr),ip=pick(T.ip),q6=pick(V.apcp),s6=pick(V.sn6),wind=pick(V.wind),gust=pick(V.gust),tcc=pick(V.tcc),msl=pick(V.msl);
-    let head,keys,P;
+    const q=pick(T.q),sn=pick(T.sn),snk=pick(T.snk),zr=pick(T.zr),ip=pick(T.ip),q6=pick(V.apcp),s6=pick(V.sn6),wind=pick(V.wind),gust=pick(V.gust),tcc=pick(V.tcc),msl=pick(V.msl),cape=pick(V.cape),pwat=pick(V.pwat);
+    let head,keys,P,hv=null;const fin=a=>(a||[]).filter(v=>v!=null),R0=v=>Math.round(v);
+    // single charts: one big panel (or two), a headline written from the numbers, the same paper look as the summaries
+    if(kind==="temp"){const tI=at(t2m,(a,b)=>a>b),nI=at(t2m,(a,b)=>a<b),fz=fin(t2m).filter(v=>v<32).length;
+      head=tI<0?"Temperature isn't available for this model":`${R0(t2m[nI])}° to ${R0(t2m[tI])}°: coldest ${whenS(hrs[nI])}, warmest ${whenS(hrs[tI])}`+(fz&&fz<fin(t2m).length?"; some time below freezing":fz?"; below freezing throughout":"");
+      keys=[[C.hi,"Temperature"],[C.dew,"Dew point"]];hv=[[t2m,"",v=>R0(v)+"°F"],[d2m,"dew ",v=>R0(v)+"°"]];
+      P=[{t:"TEMPERATURE AND DEW POINT (°F) · BLUE SHADING IS BELOW FREEZING",h:330,f32:1,frz:1,s:[{type:"fillbetween",a:t2m,b:d2m,c:C.hi},{type:"line",a:d2m,c:C.dew,w:2},{type:"line",a:t2m,c:C.hi,w:2.8,lohi:1}]}]}
+    else if(kind==="precip"){const Q=last(q),S=last(sn),fw=at(q6,(a,b)=>a>b);
+      head=Q<.01?"Dry through this run":`${Q.toFixed(2)} in of rain and melted snow`+(S>=.1?`, ${S.toFixed(1)}″ of it as snow`:"")+(fw>=0&&q6[fw]>=.05?`; heaviest ${whenS(hrs[fw]-3)}`:"");
+      keys=[[C.rain,"Rain"],[C.snow,"Snow (melted)"]];hv=[[q6,"6-h ",v=>v.toFixed(2)+" in"],[q,"total ",v=>v.toFixed(2)+" in"]];
+      P=[{t:"PRECIPITATION EVERY 6 HOURS (IN) · PURPLE PART FELL AS SNOW",h:230,zero:1,min:.1,s:[{type:"bars",a:q6,b:s6?s6.map(v=>v==null?0:v/10):null,c:C.rain,c2:C.snow}]},
+         {t:"RUNNING TOTAL (IN)",h:150,zero:1,min:.1,s:[{type:"line",a:q,c:C.rain,w:2.8,end:"″ total"}]}]}
+    else if(kind==="wind"){const g=at(gust&&gust.some(v=>v!=null)?gust:wind,(a,b)=>a>b),gv=g<0?null:(gust&&gust[g]!=null?gust[g]:wind[g]),calm=fin(wind).filter(v=>v<10).length;
+      head=g<0?"Wind isn't available for this model":`${gust&&gust[g]!=null?"Gusts":"Winds"} peak at ${R0(gv)} mph ${whenS(hrs[g])}`+(calm>fin(wind).length*.6?"; light winds most of the time":"");
+      keys=[[C.wind,"Wind"],[C.gust,"Gust"]];hv=[[wind,"wind ",v=>R0(v)+" mph"],[gust,"gust ",v=>R0(v)+" mph"]];
+      P=[{t:"SUSTAINED WIND AND GUSTS (MPH) · ARROWS POINT WHERE THE WIND BLOWS",h:330,zero:1,min:15,s:[{type:"area",a:wind,c:C.wind},{type:"line",a:wind,c:C.wind,w:2.4},{type:"dots",a:gust,c:C.gust},{type:"arrows"}]}]}
+    else if(kind==="pres"){const lI=at(msl,(a,b)=>a<b),hI=at(msl,(a,b)=>a>b);
+      head=lI<0?"Pressure isn't available for this model":`Pressure bottoms out at ${R0(msl[lI])} hPa ${whenS(hrs[lI])}`+(msl[lI]<1000?": a strong storm passing nearby":msl[lI]<1008?": a storm system passing":"")+`, highest ${R0(msl[hI])} hPa ${whenS(hrs[hI])}`;
+      keys=[[C.msl,"Sea-level pressure"]];hv=[[msl,"",v=>R0(v)+" hPa"]];
+      P=[{t:"SEA-LEVEL PRESSURE (HPA) · FALLING PRESSURE USUALLY MEANS A STORM IS COMING",h:330,s:[{type:"line",a:msl,c:C.msl,w:2.8,lohi:1}]}]}
+    else if(kind==="cloud"){const v=fin(tcc),avg=v.length?v.reduce((a,b)=>a+b,0)/v.length:null,cl=at(tcc,(a,b)=>a<b);
+      head=avg==null?"Cloud cover isn't available for this model":(avg>75?"Mostly cloudy":avg>45?"A mix of sun and clouds":"Mostly sunny or clear")+` over the next ${Math.round(lim/24)} days`+(cl>=0&&tcc[cl]<25?`; clearest ${whenS(hrs[cl])}`:"");
+      keys=[[C.cloud,"Cloud cover"]];hv=[[tcc,"cloud ",v=>R0(v)+"%"]];
+      P=[{t:"CLOUD COVER (%)",h:300,lo:0,hi:100,s:[{type:"area",a:tcc,c:C.cloud},{type:"line",a:tcc,c:C.cloud,w:1.6}]}]}
+    else if(kind==="cape"){const cI=at(cape,(a,b)=>a>b),pI=at(pwat,(a,b)=>a>b),cv=cI<0?0:cape[cI];
+      head=cI<0?"Instability isn't available for this model":cv<100?"Stable air: thunderstorms unlikely":`Instability peaks at ${R0(cv)} J/kg ${whenS(hrs[cI])}`+(cv>=2500?": strong storms possible":cv>=1000?": thunderstorms possible":": a few storms possible");
+      if(pI>=0)head+=`; moisture (PWAT) up to ${pwat[pI].toFixed(2)} in`;
+      keys=[[C.cape,"CAPE"],[C.rain,"PWAT"]];hv=[[cape,"CAPE ",v=>R0(v)+" J/kg"],[pwat,"PWAT ",v=>v.toFixed(2)+" in"]];
+      P=[{t:"CAPE (J/KG) · FUEL FOR THUNDERSTORMS",h:210,zero:1,min:250,s:[{type:"area",a:cape,c:C.cape},{type:"line",a:cape,c:C.cape,w:2.2}]},
+         {t:"PRECIPITABLE WATER (IN) · HOW MUCH MOISTURE IS IN THE AIR",h:150,zero:1,min:.5,s:[{type:"line",a:pwat,c:C.rain,w:2.6}]}]}
+    else
     if(kind==="mmq"){
       const Q=last(q),S=last(sn),fw=at(q6,(a,b)=>a>b);
       head=Q<.01?"Dry for the next 10 days":`${Q.toFixed(2)} in of rain and melted snow over 10 days`+(S>=.1?`, ${S.toFixed(1)}″ of it as snow`:"")+(fw>=0&&q6[fw]>=.1?`; wettest ${dn(hrs[fw]-3)}`:"");
@@ -201,6 +231,7 @@ function meteo(){
           if(s.end){const v=last(a);let ey=Yf(v)+4;endY.forEach(o=>{if(Math.abs(o-ey)<14)ey=o+(ey>=o?14:-14)});endY.push(ey);svg.append(txt(W-R+8,ey,v.toFixed(/snow|Kuchera|10:1/.test(s.end)?1:2)+s.end,"start",12,s.c));svg.lastChild.setAttribute("font-weight","700")}}});
     });
     svg.prepend(sv("defs",{},[sv("marker",{id:"edarr",viewBox:"0 0 6 6",refX:3,refY:3,markerWidth:4,markerHeight:4,orient:"auto"},[sv("path",{d:"M0,0 L6,3 L0,6 Z",fill:C.mute})])]));
+    if(hv)hover(svg,hrs.map((f,i)=>({x:X(f),t:`${when(ms(f),tz)} (F${f}): `+hv.filter(([a])=>a&&a[i]!=null&&!(f===0&&a===q6)).map(([a,p,fm])=>p+fm(a[i])).join(", ")})),L,W-R,top,Ht-14);else
     hover(svg,hrs.map((f,i)=>({x:X(f),t:`${when(ms(f),tz)} (F${f}): `+[t2m&&t2m[i]!=null?`${Math.round(t2m[i])}°F`:"",d2m&&d2m[i]!=null&&kind!=="mmq"?`dew ${Math.round(d2m[i])}°`:"",kind==="sfc"&&wind&&wind[i]!=null?`wind ${Math.round(wind[i])}${gust&&gust[i]!=null?" g"+Math.round(gust[i]):""} mph`:"",kind==="sfc"&&tcc&&tcc[i]!=null?`cloud ${Math.round(tcc[i])}%`:"",kind!=="winter"&&q6&&q6[i]!=null&&f>0?`6-h ${q6[i].toFixed(2)} in`:"",kind!=="winter"&&q&&q[i]!=null?`total ${q[i].toFixed(2)} in`:"",sn&&sn[i]!=null?`snow ${sn[i].toFixed(1)} in`:"",kind==="winter"&&snk&&snk[i]!=null?`Kuchera ${snk[i].toFixed(1)}`:"",kind==="winter"&&zr&&zr[i]!=null&&zr[i]>0?`ZR ${zr[i].toFixed(2)}`:"",kind==="sfc"&&msl&&msl[i]!=null?`${Math.round(msl[i])} hPa`:""].filter(Boolean).join(", ")})),L,W-R,top,Ht-6);
     svg.querySelectorAll("line").forEach(l=>{if(l.getAttribute("stroke")==="#111")l.setAttribute("stroke",C.mute)});
     const sub=`${ap.n} · ${kind==="mmq"?"next 10 days":"next "+Math.round(lim/24)+" days"} · ${S.m.name} run ${fmtDay(run,tz)[0]}`;
