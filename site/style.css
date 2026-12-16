@@ -95,7 +95,6 @@ body[data-page=home] main{max-width:none;padding:0}
 .mtip{display:none;position:absolute;top:6px;right:8px;background:#111e;color:#fff;padding:5px 9px;font-size:13px;pointer-events:none;max-width:70%}
 @media(max-width:900px){.mstage{order:-1}}
 .vbar .slider{flex:1 1 100%;order:9;min-width:0}.vbar .hsel{min-width:128px}
-.tabs.etabs{margin-top:-8px;border-bottom-width:1px}.tabs.etabs button{font-size:15px;padding:5px 12px}
 .tabs .ensb[aria-current]{color:var(--acc)}
 /* radar & satellite */
 .rbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--pn);border:1px solid var(--ln);border-bottom:0;padding:8px 10px}
@@ -147,3 +146,10 @@ body[data-page=home] main{max-width:none;padding:0}
 .home .sched{padding-bottom:80px}
 @media(max-width:800px){.mission{grid-template-columns:1fr}.tool-list a{grid-template-columns:1fr}.about{flex-direction:column;align-items:flex-start}.hero::before{background:linear-gradient(0deg,rgba(10,27,48,.96) 0%,rgba(10,27,48,.8) 55%,rgba(10,27,48,.35) 100%)}.hero-cap{left:16px;right:auto}}
 @media(prefers-reduced-motion:reduce){.learn summary::after{transition:none}}
+.mtabwrap{position:relative}
+.tabs .ensb .car{display:inline-block;margin-left:6px;font-size:.8em;transition:transform .15s}.tabs .ensb[aria-expanded=true] .car{transform:rotate(180deg)}
+.mmenu{position:absolute;z-index:40;min-width:200px;background:var(--pn);border:1px solid var(--ln);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.28);padding:4px 0}
+.mmenu .mmh{padding:6px 14px 4px;font:600 12px Barlow,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.mmenu button{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;padding:8px 14px;font:600 16px "Barlow Condensed",sans-serif;color:var(--ink);cursor:pointer}
+.mmenu button:hover:not(:disabled),.mmenu button:focus-visible{background:color-mix(in srgb,var(--acc) 14%,transparent);outline:none}
+.mmenu button[aria-checked=true]{border-left-color:var(--acc);color:var(--acc)}.mmenu button:disabled{color:var(--mute);opacity:.6;cursor:default}

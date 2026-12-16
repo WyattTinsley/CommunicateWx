@@ -146,14 +146,32 @@ function models(){
 const MGROUPS=[{k:"ai",label:"AI Single",soon:[]},{k:"ens",label:"Ensembles",soon:["ECMWF EPS","CMC GEPS","AIGEFS"]}];
 const mgroup=m=>m.ens?"ens":(m.ai?"ai":"");
 function modelTabs(MS,cur,pick,soon=[]){
-  const top=h("div",{class:"tabs"}),sub=h("div",{class:"tabs sub etabs"}),el=h("div",{class:"mtabwrap"},[top,sub]);
+  // Regular models are tabs; each group (AI Single, Ensembles) is a tab that opens a dropdown menu of its models.
+  const top=h("div",{class:"tabs"}),menu=h("div",{class:"mmenu",role:"menu",hidden:true}),el=h("div",{class:"mtabwrap"},[top,menu]);
+  let openK=null;
+  const close=()=>{if(!openK)return;const k=openK;openK=null;menu.hidden=true;render();top.querySelector(`[data-k="${k}"]`)?.focus()};
+  document.addEventListener("pointerdown",e=>{if(openK&&!el.contains(e.target))close()});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&openK){e.preventDefault();close()}});
+  window.addEventListener("resize",()=>{if(openK)close()});top.addEventListener("scroll",()=>{if(openK)close()});
   const btn=(m,c)=>h("button",{text:m.name,"aria-current":c&&m.id===c.id?"true":false,onclick(){pick(m)}});
+  function open(G){
+    const c=cur();openK=G.k;
+    menu.replaceChildren(h("div",{class:"mmh",text:G.label}),...MS.filter(m=>mgroup(m)===G.k).map(m=>h("button",{role:"menuitemradio","aria-checked":m.id===c.id?"true":"false",text:m.name,onclick(){openK=null;menu.hidden=true;if(m!==cur())pick(m);render()}})),
+      ...G.soon.filter(n=>!MS.some(m=>m.name===n)).map(n=>h("button",{role:"menuitem",disabled:true,text:n+" · coming soon"})));
+    menu.hidden=false;render();
+    const b=top.querySelector(`[data-k="${G.k}"]`),wr=el.getBoundingClientRect(),br=b.getBoundingClientRect();
+    menu.style.left=Math.max(0,Math.min(br.left-wr.left,wr.width-menu.offsetWidth))+"px";menu.style.top=(br.bottom-wr.top+2)+"px";
+    (menu.querySelector('[aria-checked="true"]')||menu.querySelector("button:not(:disabled)"))?.focus();
+  }
+  menu.addEventListener("keydown",e=>{const bs=[...menu.querySelectorAll("button:not(:disabled)")],i=bs.indexOf(document.activeElement);
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();bs[(i+(e.key==="ArrowDown"?1:-1)+bs.length)%bs.length]?.focus()}
+    else if(e.key==="Tab")close()});
   function render(){const c=cur(),g=mgroup(c);
     top.replaceChildren(...MS.filter(m=>!mgroup(m)).map(m=>btn(m,c)),
-      ...MGROUPS.filter(G=>MS.some(m=>mgroup(m)===G.k)).map(G=>h("button",{class:"ensb",text:G.label+" ▾","aria-current":g===G.k?"true":false,onclick(){if(g!==G.k)pick(MS.find(m=>mgroup(m)===G.k))}})),
+      ...MGROUPS.filter(G=>MS.some(m=>mgroup(m)===G.k)).map(G=>h("button",{class:"ensb","data-k":G.k,"aria-haspopup":"menu","aria-expanded":openK===G.k?"true":"false","aria-current":g===G.k?"true":false,
+        title:g===G.k?G.label+": "+c.name:"Choose a model",onclick(){openK===G.k?close():open(G)}},[g===G.k?G.label+" · "+c.name:G.label,h("span",{class:"car",text:"▾","aria-hidden":"true"})])),
       ...soon.map(n=>h("button",{text:n,disabled:true,title:"Coming soon"})));
-    const G=MGROUPS.find(x=>x.k===g);sub.hidden=!G;
-    if(G)sub.replaceChildren(...MS.filter(m=>mgroup(m)===g).map(m=>btn(m,c)),...G.soon.filter(n=>!MS.some(m=>m.name===n)).map(n=>h("button",{text:n,disabled:true,title:"Coming soon"})))}
+    if(!openK)menu.hidden=true}
   render();return {el,render}}
 function tabbed(items,sel,pick,big){return h("div",{class:"tabs"+(big?" big":"")},items.map(n=>h("button",{text:n,"aria-current":n===sel?"true":false,onclick(){pick(n)}})))}
 function mjo(){
