@@ -56,7 +56,7 @@ jobs:
         if: always()
         with:
           name: shard-${{ matrix.model }}-${{ matrix.shard }}
-          path: mcache
+          path: mnew
           retention-days: 1
           compression-level: 0
   site:

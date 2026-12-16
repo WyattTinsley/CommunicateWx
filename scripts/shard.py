@@ -1,12 +1,43 @@
-"""Render one shard of forecast hours: python scripts/shard.py MODEL INDEX COUNT  (RUN env var = ISO run time)."""
-import datetime as dt, os, sys, pathlib
+"""Render one shard of forecast hours: python scripts/shard.py MODEL INDEX COUNT  (RUN env var = ISO run time).
+
+Afterwards mnew/ gets what the site job needs: the run marker, per-hour done markers and airport samples for every
+hour, but map frames only for hours that are not live yet. Hours already on R2 do not need their frames shipped
+again, and leaving them out keeps the artifact hand-off to the site job small and fast."""
+import datetime as dt, json, os, sys, pathlib, shutil
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import models
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 mid, i, n = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-run = dt.datetime.fromisoformat(os.environ["RUN"])
+run = dt.datetime.fromisoformat(os.environ["RUN"]); tag = f"{run:%Y%m%d%H}"
 S = models.SOURCES[mid]
 mine = [f for k, f in enumerate(S.hours) if k % n == i]
 notes = models.render_hours(mid, ROOT / "mcache" / "frames", run, mine, ROOT / "mcache")
 print(f"shard {mid} {i}/{n}: {len(mine)} hours, {len(notes)} notes")
 for x in notes[:20]: print(" -", x)
+
+def live_hours():
+    """Hours of this run that are already published (None if that cannot be told)."""
+    import requests
+    try:
+        man = requests.get("https://communicatewx.com/data/manifest.json", params={"t": dt.datetime.utcnow().isoformat()}, timeout=20).json()
+        m = next((x for x in man.get("models", []) if x["id"] == mid), None)
+        if not m or not m.get("hp") or m.get("tag") != tag: return set()
+        idx = requests.get(f"{m['base']}/h/{mid}/{tag}/index.json", params={"v": m.get("v", "")}, timeout=30).json()
+        return {int(h) for h in idx.get("h", {})}
+    except Exception as e:
+        print("live hours unknown:", type(e).__name__, e); return None
+
+src, dst = ROOT / "mcache", ROOT / "mnew"
+shutil.rmtree(dst, ignore_errors=True)
+def put(p):
+    q = dst / p.relative_to(src); q.parent.mkdir(parents=True, exist_ok=True)
+    try: os.link(p, q)
+    except OSError: shutil.copy2(p, q)
+for p in [src / mid / "run.txt", *(src / mid / "done").glob("*.json"), *(src / mid / "pts").glob("*.npz")]:
+    if p.exists(): put(p)
+done = {int(p.stem) for p in (src / mid / "done").glob("*.json")}
+live = live_hours()
+ship = sorted(done - live) if live is not None else sorted(done)
+for f in ship:
+    for p in (src / "frames" / mid).glob(f"*/*/{f:03d}.webp"): put(p)
+print(f"hand-off: {len(done)} hours done, {len(ship)} with frames {ship}")

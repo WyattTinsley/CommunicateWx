@@ -28,6 +28,12 @@ FINDERS = {
     "icon": lambda: newest(6, 3, lambda t: f"https://opendata.dwd.de/weather/nwp/v1/m/icon/p/T_2M/r/{t:%Y-%m-%dT%H}%3A00/s/PT000H00M.grib2"),
 }
 
+# Ensembles are heavy (dozens of members per hour) and fill GitHub's 20 job slots; run them every other build
+# (the :11 and :41 ones) so the single models, which people check as each hour lands, never wait behind them.
+ENS = {"eps", "aifsens", "geps", "aigefs"}
+if (dt.datetime.now(dt.timezone.utc).minute // 15) % 2 and os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
+    for m in ENS: MODELS.pop(m, None)
+    print("ensembles skipped this build")
 runs = {}
 from concurrent.futures import ThreadPoolExecutor, wait
 pool = ThreadPoolExecutor(len(MODELS))
