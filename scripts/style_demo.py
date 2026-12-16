@@ -213,7 +213,7 @@ def ptype_maps():
     wet = gaussian_filter((pr >= .005).astype(float), 3)
     rs = np.where(wet > .3, sfrac, np.nan)
     ax.contour(X, Y, gaussian_filter(np.nan_to_num(rs, nan=0.0), 2), levels=[.5], colors="#5a2a9e", linewidths=2.4, zorder=5)
-    ax.contour(X, Y, t2, levels=[32], colors="#1d5fd1", linewidths=1.1, linestyles=(0, (5, 3)), zorder=5)
+    ax.contour(X, Y, t2, levels=[32], colors="#1d5fd1", linewidths=1.1, linestyles="--", zorder=5)
     borders(ax, "#6a6a6a", (.55, .5, .35)); hl_labels(ax, msl, slon, slat, size=15)
     header(fig, "Rain or snow?", sub + "  •  purple line: rain/snow line  •  dashed blue: 32°F at the ground"); pt_legend(fig, pcs)
     fig.savefig(f"{OUT}/P3-rainsnow.png", dpi=100); plt.close(fig)
