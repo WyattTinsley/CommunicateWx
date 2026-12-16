@@ -734,6 +734,10 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         LOs = np.where(LO > 180, LO - 360, LO)
         shift = (np.arange(LO.shape[0]) % 2)[:, None] * (st * 0.125)          # stagger alternate rows so numbers don't stack
         m = (LOs > x0 + .3) & (LOs < x1 - .3) & (LA > y0 + .2) & (LA < y1 - .2)
+        land = _land()
+        if land is not None:                                                   # numbers over land only
+            import shapely
+            m &= shapely.contains_xy(land, LOs, LA)
         pts = proj.transform_points(pc, LOs[m] + shift[np.where(m)[0], 0] * 0, LA[m])
         xl, yl = ax.get_xlim(), ax.get_ylim()
         for (px, py, _), val in zip(pts, VV[m]):
@@ -763,7 +767,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
             cbp = fig.colorbar(pcs[nm], cax=cx, orientation="horizontal"); cbp.set_ticks([0.5, 2.5, 7.5, 25]); cbp.ax.tick_params(labelsize=7, length=2)
             cbp.ax.set_title(lab, fontsize=7.5, pad=2, loc="left")
         fig.text(.988, .012, "6-h precip in liquid-equivalent mm", fontsize=7.5, color="#444", ha="right", va="bottom")
-        fig.text(.012, .012, "WyattsWeatherModels", fontsize=7.5, color="#888", va="bottom")
+        fig.text(.012, .012, "CommunicateWx", fontsize=7.5, color="#888", va="bottom")
         to_webp(fig, path); plt.close(fig); return
     cax = fig.add_axes([0.08, 0.05, 0.62, 0.02])
     cb = fig.colorbar(cs, cax=cax, orientation="horizontal"); cb.ax.tick_params(labelsize=8, length=2)
@@ -771,7 +775,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     if nl > 40: cb.set_ticks(lv_[::10])
     elif nl > 14: cb.set_ticks(lv_[::2])
     cb.set_label(P_["units"], fontsize=8, labelpad=1)
-    fig.text(.012, .012, "WyattsWeatherModels", fontsize=7.5, color="#888", va="bottom")
+    fig.text(.012, .012, "CommunicateWx", fontsize=7.5, color="#888", va="bottom")
     to_webp(fig, path); plt.close(fig)
 
 def window(da, region):
@@ -786,9 +790,29 @@ def window(da, region):
     d = da.sortby("latitude").sel(latitude=slice(max(y0 - 5, -90), min(y1 + 5, 90)), longitude=slice((x0 - 8) % 360, (x1 + 8) % 360))
     return d.values, d.longitude.values, d.latitude.values
 
+def ptype_fields(A, lon, lat, R):
+    """Smooth precipitation-type map: blur each type's share and the amount a little, upsample so edges are
+    smooth curves, then give every point its dominant type. Returns ((amount, [rain, snow, sleet, frzr]), lon, lat, (mslp, thickness))."""
+    from scipy.ndimage import gaussian_filter, zoom
+    pr = gaussian_filter(np.clip(np.nan_to_num(A["apcp"]), 0, None), .7)
+    fr = np.stack([gaussian_filter(np.nan_to_num(A[k]).astype("float32"), 1.0) for k in ("crain", "csnow", "cicep", "cfrzr")])
+    msl = gaussian_filter(np.nan_to_num(A["msl"] / 100, nan=1013.0), .8); th = gaussian_filter(np.nan_to_num((A["z500"] - A["z1000"]) / 10, nan=540.0), .8)
+    res = abs(float(lon[1] - lon[0])) if len(lon) > 1 else .25
+    want = .05 if R["group"] == "States" else (.08 if R["group"] == "US Regions" else .12)
+    k = int(max(1, min(6, round(res / want), 1400 // max(len(lon), 1), 1400 // max(len(lat), 1))))
+    if R["ext"] is None: k = 1                                     # hemisphere map: already plenty of points
+    if k > 1:
+        pr = np.clip(zoom(pr, k, order=1, mode="nearest"), 0, None); fr = np.stack([zoom(x, k, order=1, mode="nearest") for x in fr])
+        msl = zoom(msl, k, order=3, mode="nearest"); th = zoom(th, k, order=3, mode="nearest")
+        lon = np.linspace(lon[0], lon[-1], pr.shape[1]); lat = np.linspace(lat[0], lat[-1], pr.shape[0])
+    dom = np.argmax(fr * np.array([1.0, 1.02, 1.04, 1.06])[:, None, None], axis=0)   # ties go to the wintry type
+    dom = np.where(fr.max(axis=0) < .05, 0, dom)                                    # no type given: call it rain
+    mk = [dom == i for i in range(4)]
+    return (pr, mk), lon, lat, (msl, th)
+
 def smooth(arr, lon, lat, k):
     from scipy.ndimage import zoom
-    return zoom(arr, k, order=3), np.linspace(lon[0], lon[-1], arr.shape[1] * k), np.linspace(lat[0], lat[-1], arr.shape[0] * k)
+    return zoom(arr, k, order=3, mode="nearest"), np.linspace(lon[0], lon[-1], arr.shape[1] * k), np.linspace(lat[0], lat[-1], arr.shape[0] * k)
 
 def work(args):
     """One forecast hour: load the fields once, render every parameter for every region that wants this hour."""
@@ -838,13 +862,7 @@ def work(args):
                     wind = (A[p["wind"][0]], A[p["wind"][1]]) if p["wind"] else None
                     plon, plat = lon, lat; arr0 = arr
                     if p["ptype"]:
-                        pr = np.clip(np.nan_to_num(A["apcp"]), 0, None); mk = [np.nan_to_num(A[k]) > .5 for k in ("crain", "csnow", "cicep", "cfrzr")]
-                        cont = (A["msl"] / 100, (A["z500"] - A["z1000"]) / 10)
-                        if R["ext"] is not None and len(lon) < 160:
-                            k = max(2, 200 // len(lon))
-                            pr, plon, plat = smooth(pr, lon, lat, k); mk = [smooth(m.astype(float), lon, lat, k)[0] > .5 for m in mk]
-                            cont = (smooth(cont[0], lon, lat, k)[0], smooth(cont[1], lon, lat, k)[0])
-                        arr = (pr, mk)
+                        arr, plon, plat, cont = ptype_fields(A, lon, lat, R)
                     elif R["ext"] is not None and len(lon) < 160:
                         k = max(2, 200 // len(lon))
                         arr, plon, plat = smooth(arr, lon, lat, k)
@@ -863,6 +881,21 @@ def work(args):
 
 def _work_tagged(args): return args[2], work(args)
 
+_LAND = None
+def _land():
+    """Land polygons (Natural Earth 50m) minus the large lakes, for keeping map numbers off the water."""
+    global _LAND
+    if _LAND is None:
+        try:
+            import cartopy.io.shapereader as shp, shapely
+            from shapely.ops import unary_union
+            land = unary_union(list(shp.Reader(shp.natural_earth(resolution="50m", category="physical", name="land")).geometries()))
+            lakes = unary_union(list(shp.Reader(shp.natural_earth(resolution="50m", category="physical", name="lakes")).geometries()))
+            _LAND = land.difference(lakes); shapely.prepare(_LAND)
+        except Exception as e:
+            print("land mask unavailable:", e, flush=True); _LAND = False
+    return _LAND or None
+
 def warm_cartopy():
     """Download Natural Earth files once, before the workers fork."""
     import cartopy.io.shapereader as shp
@@ -871,8 +904,10 @@ def warm_cartopy():
             shp.natural_earth(resolution=res, category=cat, name=nm)
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces_lines")
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces")
+    for nm in ("land", "lakes"): shp.natural_earth(resolution="50m", category="physical", name=nm)
+    _land()                                                    # build once before the workers fork
 
-RENDER_VERSION = 6   # bump when map styling changes so cached frames are redrawn
+RENDER_VERSION = 7   # bump when map styling changes so cached frames are redrawn
 
 def model_params(S):
     """Parameters whose input fields this source can supply."""

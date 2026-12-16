@@ -53,7 +53,7 @@ def index_charts():
             ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda x, _: mdates.num2date(x).strftime("%d%b").upper()))
             ax.grid(True, color="#999", alpha=.5, lw=.6)
             ax.set_title(f"{nm} Index: Analyzed, last 120 days  (to {df.t.iloc[-1].strftime('%d %b %Y')})", loc="left", fontsize=14, fontweight="bold")
-            ax.text(1, 1.02, "WyattsWeatherModels", transform=ax.transAxes, ha="right", fontsize=8)
+            ax.text(1, 1.02, "CommunicateWx", transform=ax.transAxes, ha="right", fontsize=8)
             ax.legend(loc="upper left"); fig.tight_layout()
             f = f'idx_{ix["id"]}.png'; fig.savefig(IMG / f); plt.close(fig)
             add("Teleconnections", f"{nm} index: observed daily", [{"label": "", "img": f"data/img/{f}"}], ix["url"])
@@ -116,7 +116,7 @@ def tele_forecasts():
         ax.grid(True, color="#999", alpha=.5, lw=.6); ax.tick_params(labelsize=8)
         ax.set_title(title, loc="left", fontsize=15, fontweight="bold")
         ax.text(.01, .97, "\n".join(lines), transform=ax.transAxes, va="top", fontsize=9, color="#1f4fd8")
-        ax.text(1, 1.02, "WyattsWeatherModels", transform=ax.transAxes, ha="right", fontsize=8)
+        ax.text(1, 1.02, "CommunicateWx", transform=ax.transAxes, ha="right", fontsize=8)
     for n, lv in IDX:
         def one(n=n, lv=lv):
             N, col = n.upper(), f"{n}_index"
