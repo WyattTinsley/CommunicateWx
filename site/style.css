@@ -348,3 +348,47 @@ body[data-page=home] main{max-width:none;padding:0}
 .ab-social a.soon,.ab-btns a.soon{opacity:.55;cursor:default;pointer-events:none}
 .ab-sec p.soon{color:var(--mute);font-style:italic}
 @media(max-width:1250px){html:not(.phone) nav a{padding:0 7px;font-size:16px}}
+/* ---------- Radar (RadarScope-style): full-screen dark map with floating controls */
+.radarpg main{max-width:none;padding:0}
+.radarpg footer,.radarpg .foot{display:none}
+.rscope{position:relative;height:calc(100vh - 56px);height:calc(100dvh - 56px);background:#0b0f14;color:#e8eef5;font-family:Barlow,sans-serif;overflow:hidden}
+.phone .rscope{height:calc(100dvh - 56px - 64px)}
+.rsmap{position:absolute;inset:0;background:#0b0f14}
+.rsmap .leaflet-control-attribution{background:rgba(11,15,20,.7);color:#8a97a6;font-size:10px}.rsmap .leaflet-control-attribution a{color:#a9b6c5}
+.rs-radar{image-rendering:auto}
+.rs-top{position:absolute;top:12px;left:12px;right:12px;z-index:800;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;pointer-events:none}
+.rs-top>*{pointer-events:auto}
+.rs-id,.rs-prods,.rmode,.rs-bottom,.rs-tools button,.rs-info,.rs-wlist{background:rgba(14,20,28,.88);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.08);border-radius:10px}
+.rs-id{padding:8px 14px;min-width:200px}
+.rs-site{font:600 20px/1.1 "Barlow Condensed",sans-serif}.rs-site b{color:#f2b230;font-weight:700}
+.rs-when{font-size:13px;color:#a9b6c5;margin-top:2px}
+.rs-prods,.rmode{display:flex;padding:4px;gap:2px;flex-wrap:wrap}
+.rs-prods button,.rmode button{background:none;border:0;color:#c8d3df;font:600 15px "Barlow Condensed",sans-serif;padding:8px 12px;border-radius:7px;cursor:pointer;min-height:38px}
+.rs-prods button[aria-pressed=true],.rmode button[aria-pressed=true]{background:#f2b230;color:#111}
+.rs-prods button:hover:not([aria-pressed=true]),.rmode button:hover:not([aria-pressed=true]){background:rgba(255,255,255,.08)}
+.rscope .rmode{margin-left:auto}
+main>div>.rmode{display:inline-flex;background:var(--hd);margin:0 0 12px}
+.rs-tools{position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:800;display:flex;flex-direction:column;gap:8px}
+.rs-tools button{width:44px;height:44px;color:#e8eef5;font-size:20px;cursor:pointer}
+.rs-tools button[aria-pressed=false]{opacity:.5}.rs-tools button.busy{animation:rsp 1s infinite}@keyframes rsp{50%{opacity:.4}}
+.rs-info{position:absolute;left:12px;bottom:96px;z-index:800;padding:8px 12px;font-size:14px}
+.rs-wlist{position:absolute;left:12px;top:84px;z-index:790;padding:6px 10px;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.rs-wlist span{display:flex;align-items:center;gap:6px}.rs-wlist i{width:12px;height:12px;border-radius:2px;display:inline-block}
+.rs-bottom{position:absolute;left:12px;right:68px;bottom:12px;z-index:800;display:flex;align-items:center;gap:12px;padding:8px 12px;flex-wrap:wrap}
+.rs-play{width:44px;height:44px;border-radius:50%;border:0;background:#f2b230;color:#111;font-size:16px;font-weight:700;cursor:pointer;flex:none}
+.rs-tl{flex:1 1 260px;min-width:180px;position:relative}
+.rs-scrub{width:100%;accent-color:#f2b230;margin:0}
+.rs-ticks{display:flex;justify-content:space-between;padding:0 7px;height:6px;margin-bottom:2px}.rs-ticks i{width:2px;height:6px;background:#56636f}.rs-ticks i.on{background:#f2b230;height:8px}
+.rs-opts{display:flex;gap:8px;align-items:center;font-size:13px;color:#a9b6c5}
+.rs-opts select{background:#1b2633;color:#e8eef5;border:1px solid #2c3a49;border-radius:6px;padding:6px;font:inherit}
+.rs-opl{display:flex;align-items:center;gap:6px}.rs-op{width:90px;accent-color:#f2b230}
+.rs-key{display:flex;align-items:center;gap:1px;font-size:11px;color:#a9b6c5;flex-wrap:wrap}
+.rs-key span{margin-right:5px}.rs-key i{display:inline-block;width:18px;height:12px;font-style:normal;font-size:9px;line-height:12px;text-align:center;color:#000}
+.rs-key em{margin-left:6px;font-style:normal}
+.rs-pop{font-family:Barlow,sans-serif;font-size:13px;display:flex;flex-direction:column;gap:3px;max-width:260px}.rs-pop b{font-size:15px}
+.rscope .leaflet-bar a{background:rgba(14,20,28,.9);color:#e8eef5;border-color:#2c3a49}
+@media(max-width:760px){.rs-top{top:8px;left:8px;right:8px;gap:6px}.rs-id{min-width:0;flex:1}.rscope .rmode{margin-left:0}
+  .rs-prods{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap}.rs-prods button{white-space:nowrap;padding:6px 10px}
+  .rs-bottom{left:8px;right:8px;bottom:8px;gap:8px}.rs-opts{width:100%;justify-content:space-between}.rs-key{width:100%}
+  .rs-tools{top:auto;bottom:170px;transform:none;right:8px}.rs-wlist{top:auto;bottom:170px;left:8px}.rs-info{bottom:170px;right:60px}
+  .rscope .leaflet-control-zoom{display:none}}
