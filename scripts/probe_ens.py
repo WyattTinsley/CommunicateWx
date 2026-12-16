@@ -22,7 +22,7 @@ for back in range(0, 3):
                 base = "https://storage.googleapis.com/ecmwf-open-data/" + idxs[0].rsplit("-", 2)[0]
                 print("  base", base, "first", idxs[0])
                 for step in ("24h", "360h"):
-                    cand = [k for k in re.findall(r"<Key>([^<]+)</Key>", get(f"https://storage.googleapis.com/ecmwf-open-data?prefix={idxs[0].rsplit('-',2)[0]}-{step}")).text)]
+                    pre = idxs[0].rsplit('-', 2)[0]; cand = re.findall(r"<Key>([^<]+)</Key>", get(f"https://storage.googleapis.com/ecmwf-open-data?prefix={pre}-{step}").text)
                     print("  step", step, cand)
                     for c in cand:
                         if c.endswith(".index"):

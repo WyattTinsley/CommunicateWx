@@ -1,5 +1,8 @@
 name: Probe model sources
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      script: { description: 'probe script in scripts/', default: probe2.py }
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -10,4 +13,4 @@ jobs:
         with: { python-version: "3.11", cache: pip }
       - run: sudo apt-get update && sudo apt-get install -y libeccodes-dev
       - run: pip install -r requirements.txt
-      - run: python scripts/probe2.py 2>&1 | tee probe.txt
+      - run: python scripts/${{ inputs.script || 'probe2.py' }} 2>&1 | tee probe.txt
