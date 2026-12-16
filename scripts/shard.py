@@ -23,6 +23,7 @@ def live_hours():
         m = next((x for x in man.get("models", []) if x["id"] == mid), None)
         if not m or not m.get("hp") or m.get("tag") != tag: return set()
         idx = requests.get(f"{m['base']}/h/{mid}/{tag}/index.json", params={"v": m.get("v", "")}, timeout=30).json()
+        if not str(idx.get("sig", "")).startswith(f"v{models.RENDER_VERSION}-"): return set()   # restyled: everything goes again
         return {int(h) for h in idx.get("h", {})}
     except Exception as e:
         print("live hours unknown:", type(e).__name__, e); return None
