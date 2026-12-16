@@ -156,6 +156,20 @@ def tele_forecasts():
         safe(f"{n} forecast charts", one)
 
 MODELS = []
+def publish_ens(mid, entry, old):
+    """Ensemble meteogram JSON goes to R2 with the map bundles (packs/ens/...), never into the Pages site.
+    Keep the tags of the last few runs so the site can draw multi-run trends."""
+    import shutil
+    src = OUT / "ens" / mid
+    em = entry.get("ensmeteo")
+    if not em or not src.exists():
+        if old and old.get("ensmeteo"): entry["ensmeteo"] = old["ensmeteo"]
+        return
+    dst = ROOT / "packs" / "ens" / mid; dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(dst, ignore_errors=True); shutil.move(str(src), str(dst))
+    prev = (old or {}).get("ensmeteo") or {}
+    em["runs"] = [em["tag"]] + [t for t in prev.get("runs", [prev.get("tag")] if prev.get("tag") else []) if t and t != em["tag"]][:3]
+
 def models_step():
     """Manifest entries for every model; bundle the frames into packs (one per map) for the ones worth re-publishing."""
     sys.path.insert(0, str(ROOT / "scripts")); import models, pack, requests
@@ -176,6 +190,7 @@ def models_step():
             print(f"{mid}: {k} packs, {nh} hours")
             if k:
                 entry.update(base=base, pack=True, nh=nh, v=f"{dt.datetime.fromisoformat(iso):%Y%m%d%H}-{nh}")
+                publish_ens(mid, entry, old)
                 MODELS.append(entry)
             else:
                 errors.append(f"{mid}: no frames to bundle")
@@ -196,6 +211,7 @@ def models_step():
 
 for name, fn in [("cpc images", cpc_images), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("gfs strat", gfs_maps), ("model maps", models_step)]:
     safe(name, fn)
+import shutil as _sh; _sh.rmtree(OUT / "ens", ignore_errors=True)   # ensemble JSON lives on R2 only
 (OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "links": CFG["links"], "latest": latest, "errors": errors}, indent=1))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
 

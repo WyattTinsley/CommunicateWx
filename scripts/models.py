@@ -72,6 +72,7 @@ PARAMS = [
     P("gust", "Surface · Pressure & Wind", "Wind Gust", "mph", ["gust"], lambda f: f["gust"] * 2.23694, lv(0, 90, 5), ramp(WIND, lv(0, 90, 5)), extend="max"),
     P("precip6", "Surface · Precipitation", "6 hr Precipitation", "in", ["apcp"], lambda f: f["apcp"] / 25.4, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2, 3], ramp(PRECIP, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2, 3]), extend="max"),
     P("ptype", "Surface · Precipitation", "Precip Type 6 hr \u2022 MSLP \u2022 Thickness", "mm", ["apcp", "crain", "csnow", "cicep", "cfrzr", "msl", "z500", "z1000"], None, PT_LV, None, ptype=True, extend="max"),
+    P("snow6", "Surface · Precipitation", "6 hr Snowfall (10:1)", "in", ["snow"], lambda f: f["snow"] / 25.4 * 10, [0.1, .25, .5, 1, 2, 3, 4, 6, 8, 10, 12, 15, 18, 24], ramp([(0.1, "#dbe9ff"), (1, "#7fb2f0"), (3, "#2d6fd0"), (6, "#5a3fc4"), (10, "#b04fc4"), (15, "#e0609a"), (24, "#f2c0d8")], [0.1, .25, .5, 1, 2, 3, 4, 6, 8, 10, 12, 15, 18, 24]), extend="max"),
     P("t2m_spread", "Ensemble · Spread", "2 m Temperature Spread", "°F", ["t2m_s"], lambda f: f["t2m_s"] * 1.8, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
     P("mslp_spread", "Ensemble · Spread", "MSLP Spread", "hPa", ["msl_s"], lambda f: f["msl_s"] / 100, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
     P("z500_spread", "Ensemble · Spread", "500 mb Height Spread", "dam", ["z500_s"], lambda f: f["z500_s"] / 10, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
@@ -676,6 +677,8 @@ for _S in (GEFS, IFS, AIFS, GDPS): _S.meteo = True        # every model gets air
 AIFS.ai = True
 
 SOURCES = {"aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON}
+import ens as _ens
+SOURCES.update(_ens.SOURCES)
 
 # ----------------------------------------------------------------------------- airports / meteograms
 AIRPORTS = None            # list of dicts, filled by load_airports()
@@ -912,7 +915,7 @@ def work(args):
         if S.meteo:
             try: pts = point_values(F)
             except Exception as e: notes.append(f"f{f:03d} points: {type(e).__name__}: {str(e)[:100]}")
-        else: pts = {}
+        else: pts = F.pop("_ens", {}) if getattr(S, "ensmeteo", False) else {}
         valid = run + dt.timedelta(hours=f)
         tl = f"{S.name} {S.res}"
         tr = f"Hour: {f} \u2022 Valid: {valid:%HZ %a %d %b %Y}"
@@ -925,6 +928,7 @@ def work(args):
                 if f > R["maxh"] or (R["params"] is not None and p["id"] not in R["params"]): continue
                 if _ONLY_REGIONS and region not in _ONLY_REGIONS: continue
                 if R["group"] == "States" and f > STATE_SHORT.get(p["id"], 999): continue
+                if R["group"] in getattr(S, "skip_groups", ()): continue
                 try:
                     d = outroot / mid / region / p["id"]; d.mkdir(parents=True, exist_ok=True)
                     arrs = {k: window(F[k], region) for k in p["need"]}
@@ -1015,8 +1019,8 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
     print(f"{mid} run {run:%Y-%m-%d %HZ}: {len(hrs) - len(todo)} hours cached, {len(todo)} to render: {todo}", flush=True)
     warm_cartopy(); build_regions()
     notes = []
-    if S.meteo:
-        try: load_airports()
+    if S.meteo or getattr(S, "ensmeteo", False):
+        try: load_airports(); _ens.AIRPORTS = [a for a in AIRPORTS if a["big"]]
         except Exception as e: notes.append(f"airports: {type(e).__name__}: {str(e)[:100]}")
     jobs = [(mid, run.isoformat(), f, outroot, ids) for f in todo]
     if jobs:
@@ -1044,8 +1048,8 @@ def assemble(mid, outroot, run, cache, hrs):
     outroot = Path(outroot); cache = Path(cache); S = SOURCES[mid]
     notes = []
     build_regions()
-    if S.meteo:
-        try: load_airports()
+    if S.meteo or getattr(S, "ensmeteo", False):
+        try: load_airports(); _ens.AIRPORTS = [a for a in AIRPORTS if a["big"]]
         except Exception as e: notes.append(f"airports: {type(e).__name__}: {str(e)[:100]}")
     pbh, pdir = {}, cache / mid / "pts"
     for f in hrs:
@@ -1069,6 +1073,9 @@ def assemble(mid, outroot, run, cache, hrs):
     if S.meteo:
         try: entry["meteo"] = write_meteo(mid, run, outroot, pbh)
         except Exception as e: notes.append(f"meteo json: {type(e).__name__}: {str(e)[:100]}")
+    if getattr(S, "ensmeteo", False) and _ens.AIRPORTS:
+        try: entry["ensmeteo"] = _ens.write_points(mid, run, outroot.parent / "ens", pbh, _ens.AIRPORTS)
+        except Exception as e: notes.append(f"ensemble points: {type(e).__name__}: {str(e)[:100]}"); traceback.print_exc()
     return entry, notes
 
 def render_model(mid, outroot, now, hours=None, only=None, procs=None, cache=None, run=None):

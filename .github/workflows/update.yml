@@ -90,7 +90,8 @@ jobs:
         run: |
           if [ -d packs ]; then
             echo "$(find packs -name '*.pk' | wc -l) bundles, $(du -sh packs | cut -f1)"
-            aws s3 cp packs s3://$R2_BUCKET --recursive --endpoint-url "$R2_ENDPOINT" --only-show-errors --content-type application/octet-stream --cache-control "public, max-age=86400"
+            aws s3 cp packs s3://$R2_BUCKET --recursive --exclude "*.json" --endpoint-url "$R2_ENDPOINT" --only-show-errors --content-type application/octet-stream --cache-control "public, max-age=86400"
+            aws s3 cp packs s3://$R2_BUCKET --recursive --exclude "*" --include "*.json" --endpoint-url "$R2_ENDPOINT" --only-show-errors --content-type application/json --cache-control "public, max-age=86400"
           fi
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }

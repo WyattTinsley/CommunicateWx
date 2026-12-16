@@ -1,0 +1,390 @@
+"""Ensembles: ECMWF EPS, ECMWF AIFS ensemble, CMC GEPS (NAEFS copy on NOMADS) and NOAA AIGEFS.
+
+For each forecast hour every member's fields are fetched with HTTP range requests (only the GRIB messages we need),
+decoded with eccodes, folded into running sums for the ensemble mean / spread maps, and sampled at the airports for
+the meteogram plumes. Memory stays small: no member field is kept once it has been added in.
+
+Standard keys every source produces per member (any it cannot supply are left out):
+  t2m K, msl Pa, z500 gpm, t850 K, apcp mm in the 6 h ending at the hour, snow mm water equivalent in that 6 h,
+  tcc %, pwat mm.
+"""
+import datetime as dt, json, os, re, threading, time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import numpy as np
+
+LAT_MIN = 0.0                       # every map region and airport is in the northern hemisphere
+PT_VARS = ("t2m", "apcp", "snow", "tcc", "pwat")
+_tls = threading.local()
+
+def _session():
+    s = getattr(_tls, "s", None)
+    if s is None:
+        import requests
+        from requests.adapters import HTTPAdapter
+        s = requests.Session(); s.mount("https://", HTTPAdapter(pool_connections=4, pool_maxsize=16)); _tls.s = s
+    return s
+
+class _Throttle:
+    """At most `per_min` requests a minute from this process (NOMADS blocks addresses that go much faster)."""
+    def __init__(self, per_min):
+        procs = int(os.environ.get("ENS_PROCS") or os.cpu_count() or 1)       # the hour workers run side by side
+        self.gap = 60.0 * procs / per_min if per_min else 0; self.lock = threading.Lock(); self.t = 0.0
+    def wait(self):
+        if not self.gap: return
+        with self.lock:
+            now = time.monotonic(); t = max(now, self.t); self.t = t + self.gap
+        if t > now: time.sleep(t - now)
+
+def http(url, rng=None, throttle=None, tries=4, timeout=90):
+    for k in range(tries):
+        if throttle: throttle.wait()
+        try:
+            r = _session().get(url, headers={"Range": f"bytes={rng[0]}-{rng[1]}" if rng[1] is not None else f"bytes={rng[0]}-"} if rng else None, timeout=timeout)
+            if r.status_code in (200, 206): return r.content
+            if r.status_code in (403, 404): return None
+        except Exception: pass
+        time.sleep(2 + 3 * k)
+    return None
+
+# ----------------------------------------------------------------------------- GRIB decoding
+class Grid:
+    """Maps a decoded message onto a common grid: latitude ascending from LAT_MIN, longitude 0..360 ascending."""
+    def __init__(self, h):
+        import eccodes as ec
+        ni, nj = ec.codes_get(h, "Ni"), ec.codes_get(h, "Nj")
+        la0, la1 = ec.codes_get(h, "latitudeOfFirstGridPointInDegrees"), ec.codes_get(h, "latitudeOfLastGridPointInDegrees")
+        lo0, dlo = ec.codes_get(h, "longitudeOfFirstGridPointInDegrees"), ec.codes_get(h, "iDirectionIncrementInDegrees")
+        self.shape = (nj, ni)
+        lat = np.linspace(la0, la1, nj); lon = (lo0 + dlo * np.arange(ni)) % 360
+        self.flip = lat[0] > lat[-1]
+        if self.flip: lat = lat[::-1]
+        self.roll = int(np.argmin(lon)); lon = np.roll(lon, -self.roll)
+        self.j0 = int(np.searchsorted(lat, LAT_MIN - 1e-6))
+        self.lat = lat[self.j0:]; self.lon = lon
+    def put(self, v):
+        v = v.reshape(self.shape)
+        if self.flip: v = v[::-1]
+        return np.roll(v, -self.roll, axis=1)[self.j0:]
+
+def decode(buf, grids):
+    """GRIB2 message bytes -> (values on the common grid, units). Grids are cached per shape."""
+    import eccodes as ec
+    h = ec.codes_new_from_message(buf)
+    try:
+        key = (ec.codes_get(h, "Ni"), ec.codes_get(h, "Nj"), ec.codes_get(h, "latitudeOfFirstGridPointInDegrees"), ec.codes_get(h, "longitudeOfFirstGridPointInDegrees"))
+        g = grids.get(key) or grids.setdefault(key, Grid(h))
+        v = ec.codes_get_values(h).astype("float32")
+        if ec.codes_get(h, "bitmapPresent"):
+            v[v == ec.codes_get(h, "missingValue")] = np.nan
+        try: units = ec.codes_get(h, "units")
+        except Exception: units = ""
+        return g.put(v), units, g
+    finally:
+        ec.codes_release(h)
+
+# ----------------------------------------------------------------------------- sources
+class _Ens:
+    ens = True; spread = True; meteo = False; ensmeteo = True; ai = False
+    skip_groups = ("States",)        # mean maps for the continent, CONUS and US regions; no per-state zooms
+    res = "0.5°"; run_step = 12; throttle = None; threads = 12
+    hours = list(range(0, 361, 6))
+    fields = {}                      # standard keys this source can supply (drives which map products exist)
+
+    @classmethod
+    def members(cls, run): return []
+    @classmethod
+    def tasks(cls, run, f):
+        """{member: {raw key: (url, (a, b))}} for this hour, or None when the hour is not published yet."""
+        raise NotImplementedError
+    @classmethod
+    def derive(cls, raw, units, f):
+        """Raw decoded arrays for one member -> standard keys."""
+        raise NotImplementedError
+    # load(run, f, need) is _load below
+
+def _fetch_member(spec, throttle):
+    out = {}
+    for k, (url, rng) in spec.items():
+        b = http(url, rng, throttle)
+        if b: out[k] = b
+    return out
+
+AIRPORTS = None                 # set by models.py (the big airports only)
+_AIX = {}
+
+def _airport_ix(G):
+    key = (len(G.lat), len(G.lon), float(G.lat[0]), float(G.lon[1] - G.lon[0]))
+    if key not in _AIX:
+        lat = np.array([a["lat"] for a in AIRPORTS]); lon = np.array([a["lon"] for a in AIRPORTS]) % 360
+        dla, dlo = G.lat[1] - G.lat[0], G.lon[1] - G.lon[0]
+        iy = np.clip(np.rint((lat - G.lat[0]) / dla).astype(int), 0, len(G.lat) - 1)
+        ix = np.rint((lon - G.lon[0]) / dlo).astype(int) % len(G.lon)
+        _AIX[key] = (iy, ix)
+    return _AIX[key]
+
+def _load(cls, run, f, need):
+    import xarray as xr
+    T = cls.tasks(run, f)
+    if not T: return None
+    grids, acc, sq, n, G = {}, {}, {}, {}, None
+    pts = {k: {} for k in PT_VARS}
+    throttle = cls.throttle and _Throttle(cls.throttle)
+    with ThreadPoolExecutor(cls.threads) as pool:
+        futs = {pool.submit(_fetch_member, spec, throttle): m for m, spec in T.items()}
+        for fu in as_completed(futs):
+            m = futs[fu]; got = fu.result()
+            if not got: continue
+            raw, units = {}, {}
+            for k, b in got.items():
+                try: raw[k], units[k], G = decode(b, grids)
+                except Exception as e: print(f"  [{cls.id} f{f:03d} {m}] decode {k}: {type(e).__name__}: {str(e)[:80]}", flush=True)
+            std = cls.derive(raw, units, f)
+            for k, v in std.items():
+                if v is None: continue
+                v = v.astype("float64")
+                if k not in acc: acc[k] = np.zeros_like(v); sq[k] = np.zeros_like(v); n[k] = 0
+                acc[k] += v; sq[k] += v * v; n[k] += 1
+            if AIRPORTS and G is not None:
+                iy, ix = _airport_ix(G)
+                for k in PT_VARS:
+                    if std.get(k) is not None: pts[k][m] = std[k][iy, ix].astype("float32")
+    if not acc or G is None: return None
+    coords = {"latitude": G.lat, "longitude": G.lon}
+    out = {}
+    for k in acc:
+        mean = acc[k] / n[k]; var = np.maximum(sq[k] / n[k] - mean * mean, 0)
+        out[k] = xr.DataArray(mean.astype("float32"), coords=coords, dims=("latitude", "longitude"))
+        out[k + "_s"] = xr.DataArray(np.sqrt(var).astype("float32"), coords=coords, dims=("latitude", "longitude"))
+    mem = sorted({m for k in pts for m in pts[k]}, key=cls.order)
+    if AIRPORTS and mem:
+        e = {"_members": np.array([str(m) for m in mem])}
+        for k in PT_VARS:
+            if pts[k]: e[k] = np.stack([pts[k].get(m, np.full(len(AIRPORTS), np.nan, "float32")) for m in mem])
+        out["_ens"] = e
+    print(f"  [{cls.id} f{f:03d}] {len(mem)} members, fields {sorted(acc)} n={min(n.values())}-{max(n.values())}", flush=True)
+    return out
+
+_Ens.load = classmethod(_load)
+_Ens.order = staticmethod(lambda m: (0 if str(m) in ("0", "c00", "000") else 1, str(m).zfill(3)))
+
+# ---- ECMWF open data (index files in JSON lines, one index per step)
+G_ECMWF = "https://storage.googleapis.com/ecmwf-open-data"
+
+def _ecmwf_index(url):
+    b = http(url + ".index")
+    if not b: return None
+    return [json.loads(x) for x in b.decode().splitlines() if x.strip()]
+
+class _ECMWFEns(_Ens):
+    res = "0.25°"; path = ""; kinds = ("ef",)
+    want = {}                                   # raw key -> (param, levtype, levelist)
+    @classmethod
+    def base(cls, run, f, kind): return f"{G_ECMWF}/{run:%Y%m%d}/{run:%H}z/{cls.path}/0p25/enfo/{run:%Y%m%d%H}0000-{f}h-enfo-{kind}"
+    @classmethod
+    def latest_run(cls, now):
+        import requests
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=7)
+        t = t.replace(hour=(t.hour // cls.run_step) * cls.run_step)
+        for k in range(6):
+            c = t - dt.timedelta(hours=cls.run_step * k)
+            if requests.head(cls.base(c, 0, cls.kinds[-1]) + ".index", timeout=30).status_code == 200: return c
+        raise RuntimeError(f"no recent {cls.path} run found")
+    @classmethod
+    def tasks(cls, run, f):
+        T = {}
+        for step, keys in ((f, cls.want), (f - 6, {k: v for k, v in cls.want.items() if k in ("tp", "sf")})):
+            if step < 0 or not keys: continue
+            for kind in cls.kinds:
+                url = cls.base(run, step, kind); rows = _ecmwf_index(url)
+                if rows is None:
+                    if step == f: return None
+                    continue
+                for r in rows:
+                    for k, (p, lt, lev) in keys.items():
+                        if r["param"] == p and r.get("levtype") == lt and (lev is None or r.get("levelist") == lev):
+                            m = int(r.get("number") or 0)
+                            T.setdefault(m, {})[k if step == f else k + "_prev"] = (url + ".grib2", (r["_offset"], r["_offset"] + r["_length"] - 1))
+        return T
+    @classmethod
+    def derive(cls, raw, units, f):
+        def mm(k):
+            v = raw.get(k)
+            if v is None: return None
+            return v * 1000.0 if units.get(k) == "m" or np.nanmax(v) < 2.0 and cls.tp_in_m else v
+        out = {"t2m": raw.get("t2m"), "msl": raw.get("msl"), "z500": raw.get("z500"), "t850": raw.get("t850"), "pwat": raw.get("pwat")}
+        if raw.get("tcc") is not None: out["tcc"] = raw["tcc"] * (100.0 if np.nanmax(raw["tcc"]) <= 1.01 else 1.0)
+        if f == 0:
+            if raw.get("tp") is not None: out["apcp"] = np.zeros_like(raw["tp"])
+            if raw.get("sf") is not None: out["snow"] = np.zeros_like(raw["sf"])
+        else:
+            tp, tp0, sf, sf0 = mm("tp"), mm("tp_prev"), mm("sf"), mm("sf_prev")
+            if tp is not None:
+                if tp0 is None and f == 6: tp0 = tp * 0
+                if tp0 is not None: out["apcp"] = np.clip(tp - tp0, 0, None)
+            if sf is not None:
+                if sf0 is None and f == 6: sf0 = sf * 0
+                if sf0 is not None: out["snow"] = np.clip(sf - sf0, 0, None)
+        return out
+
+class EPS(_ECMWFEns):
+    """ECMWF IFS ensemble: 50 perturbed members, 0.25 degree, to day 15 (00 and 12 UTC)."""
+    id, name, path, kinds = "eps", "ECMWF EPS", "ifs", ("ef",)
+    tp_in_m = True
+    want = {"t2m": ("2t", "sfc", None), "msl": ("msl", "sfc", None), "tcc": ("tcc", "sfc", None), "pwat": ("tcwv", "sfc", None),
+            "z500": ("gh", "pl", "500"), "t850": ("t", "pl", "850"), "tp": ("tp", "sfc", None), "sf": ("sf", "sfc", None)}
+    fields = {k: 1 for k in ("t2m", "msl", "tcc", "pwat", "z500", "t850", "apcp", "snow")}
+
+class AIFSEns(_ECMWFEns):
+    """ECMWF AIFS ensemble (AI): control + 50 members, 0.25 degree, to day 15."""
+    id, name, path, kinds, ai_ens = "aifsens", "ECMWF AIFS Ens", "aifs-ens", ("cf", "pf"), True
+    tp_in_m = False
+    want = {"t2m": ("2t", "sfc", None), "msl": ("msl", "sfc", None), "tcc": ("tcc", "sfc", None), "pwat": ("tcw", "sfc", None),
+            "t850": ("t", "pl", "850"), "tp": ("tp", "sfc", None), "sf": ("sf", "sfc", None)}
+    fields = {k: 1 for k in ("t2m", "msl", "tcc", "pwat", "t850", "apcp", "snow")}
+
+# ---- NCEP-style files with wgrib2 .idx (one file per member per hour)
+N_COM = "https://nomads.ncep.noaa.gov/pub/data/nccf/com"
+
+def _idx(url, throttle):
+    b = http(url + ".idx", throttle=throttle)
+    if not b: return None
+    rows = [x.split(":") for x in b.decode(errors="replace").strip().splitlines()]
+    return [(int(a[1]), (int(b[1]) - 1) if b else None, ":" + ":".join(a[3:])) for a, b in zip(rows, rows[1:] + [None])]
+
+def _match(rows, pats):
+    for a, b, txt in rows or []:
+        if any(p in txt for p in pats): return (a, b)
+    return None
+
+class _NcepEns(_Ens):
+    throttle = 90; threads = 6
+    want = {}                       # raw key -> (file kind, [patterns]); "{f0}" / "{f}" are filled in
+    @classmethod
+    def url(cls, run, f, m, kind): raise NotImplementedError
+    @classmethod
+    def latest_run(cls, now):
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=6)
+        t = t.replace(hour=(t.hour // cls.run_step) * cls.run_step)
+        for k in range(6):
+            c = t - dt.timedelta(hours=cls.run_step * k)
+            if http(cls.url(c, 0, cls.members(c)[0], cls.kinds[0]) + ".idx"): return c
+        raise RuntimeError(f"no recent {cls.id} run found")
+    @classmethod
+    def tasks(cls, run, f):
+        th = _Throttle(cls.throttle); T = {}
+        first = cls.members(run)[0]
+        if _idx(cls.url(run, f, first, cls.kinds[0]), th) is None: return None
+        for m in cls.members(run):
+            spec = {}
+            for kind in cls.kinds:
+                u = cls.url(run, f, m, kind); rows = _idx(u, th)
+                if rows is None: continue
+                for k, (kk, pats) in cls.want.items():
+                    if kk != kind: continue
+                    if k == "apcp" and f == 0: continue
+                    r = _match(rows, [p.format(f0=f - 6, f=f) for p in pats])
+                    if r: spec[k] = (u, r)
+            if spec: T[m] = spec
+        return T
+
+class GEPS(_NcepEns):
+    """Canadian GEPS: control + 20 members, 0.5 degree, to day 16 (00 and 12 UTC), from the NAEFS copy on NOMADS."""
+    id, name, res = "geps", "CMC GEPS", "0.5°"
+    hours = list(range(0, 385, 6)); kinds = ("a",)
+    want = {"t2m": ("a", [":TMP:2 m above ground:"]), "msl": ("a", [":PRMSL:mean sea level:"]), "tcc": ("a", [":TCDC:entire atmosphere"]),
+            "pwat": ("a", [":PWAT:entire atmosphere"]), "z500": ("a", [":HGT:500 mb:"]), "t850": ("a", [":TMP:850 mb:"]),
+            "apcp": ("a", [":APCP:surface:{f0}-{f} hour acc"]), "csnow": ("a", [":CSNOW:surface:{f0}-{f} hour", "parmcat=1 parm=195:surface:{f0}-{f} hour"])}
+    fields = {k: 1 for k in ("t2m", "msl", "tcc", "pwat", "z500", "t850", "apcp", "snow")}
+    @classmethod
+    def members(cls, run): return ["c00"] + [f"p{i:02d}" for i in range(1, 21)]
+    @classmethod
+    def url(cls, run, f, m, kind): return f"{N_COM}/naefs/prod/cmce.{run:%Y%m%d}/{run:%H}/pgrb2ap5/cmc_ge{m}.t{run:%H}z.pgrb2a.0p50.f{f:03d}"
+    @classmethod
+    def derive(cls, raw, units, f):
+        out = {k: raw.get(k) for k in ("t2m", "msl", "z500", "t850", "pwat", "tcc")}
+        ap = raw.get("apcp")
+        if f == 0 and raw.get("t2m") is not None: ap = np.zeros_like(raw["t2m"])
+        out["apcp"] = ap
+        if ap is not None:
+            cs = raw.get("csnow")
+            if cs is not None: out["snow"] = ap * np.clip(cs, 0, 1)
+            elif raw.get("t850") is not None and raw.get("t2m") is not None: out["snow"] = _snow_from_temps(ap, raw["t2m"], raw["t850"])
+        return out
+
+class AIGEFS(_NcepEns):
+    """NOAA AIGEFS (AI GEFS): 31 members, 0.25 degree, to day 16, from NOMADS."""
+    id, name, res, ai_ens = "aigefs", "NOAA AIGEFS", "0.25°", True
+    hours = list(range(0, 385, 6)); kinds = ("sfc", "pres"); run_step = 6
+    want = {"t2m": ("sfc", [":TMP:2 m above ground:"]), "msl": ("sfc", [":PRMSL:mean sea level:", ":MSLET:mean sea level:"]),
+            "apcp": ("sfc", [":APCP:surface:{f0}-{f} hour acc"]), "pwat": ("sfc", [":PWAT:entire atmosphere"]), "tcc": ("sfc", [":TCDC:entire atmosphere"]),
+            "z500": ("pres", [":HGT:500 mb:"]), "t850": ("pres", [":TMP:850 mb:"])}
+    fields = {k: 1 for k in ("t2m", "msl", "z500", "t850", "apcp", "snow")}
+    @classmethod
+    def members(cls, run): return [f"{i:03d}" for i in range(0, 31)]
+    @classmethod
+    def url(cls, run, f, m, kind): return f"{N_COM}/aigefs/prod/aigefs.{run:%Y%m%d}/{run:%H}/mem{m}/model/atmos/grib2/aigefs.t{run:%H}z.{kind}.f{f:03d}.grib2"
+    @classmethod
+    def derive(cls, raw, units, f):
+        out = {k: raw.get(k) for k in ("t2m", "msl", "z500", "t850", "pwat", "tcc")}
+        ap = raw.get("apcp")
+        if f == 0 and raw.get("t2m") is not None: ap = np.zeros_like(raw["t2m"])
+        out["apcp"] = ap
+        if ap is not None and raw.get("t850") is not None and raw.get("t2m") is not None:
+            out["snow"] = _snow_from_temps(ap, raw["t2m"], raw["t850"])
+        return out
+
+def _snow_from_temps(apcp, t2m, t850):
+    """No precipitation type in the file: call it snow when 850 mb is at or below 0 C and the surface at or below
+    1.5 C, with a half share in a narrow band just above that (a simple, common rule of thumb)."""
+    t2 = t2m - 273.15; t8 = t850 - 273.15
+    frac = np.where((t8 <= 0) & (t2 <= 1.5), 1.0, np.where((t8 <= 1) & (t2 <= 3), 0.5, 0.0))
+    return apcp * frac
+
+SOURCES = {"eps": EPS, "aifsens": AIFSEns, "geps": GEPS, "aigefs": AIGEFS}
+
+# ----------------------------------------------------------------------------- meteogram output (per state, per variable)
+def write_points(mid, run, outdir, pbh, airports):
+    """pbh: {hour: {"_members": [...], var: array[n_members, n_airports]}} -> JSON per state and variable.
+    Returns the manifest piece: {"tag", "hours", "n", "vars"}."""
+    from pathlib import Path
+    hrs = sorted(h for h in pbh if "t2m" in pbh[h])
+    if not hrs: return None
+    mem = None
+    for h in hrs:
+        ms = list(pbh[h]["_members"])
+        if mem is None or len(ms) > len(mem): mem = ms
+    nm, na = len(mem), len(airports)
+    def series(k):
+        a = np.full((nm, len(hrs), na), np.nan, "float32")
+        for j, h in enumerate(hrs):
+            d = pbh[h]
+            if k not in d: continue
+            pos = {m: i for i, m in enumerate(d["_members"])}
+            for i, m in enumerate(mem):
+                if m in pos: a[i, j] = d[k][pos[m]]
+        return a
+    S = {k: series(k) for k in PT_VARS}
+    conv = {"t2m": (lambda v: (v - 273.15) * 9 / 5 + 32, 1, "°F"), "apcp": (lambda v: v / 25.4, 100, "in"), "snow": (lambda v: v / 25.4 * 10, 10, "in"),
+            "tcc": (lambda v: v, 1, "%"), "pwat": (lambda v: v / 25.4, 100, "in")}
+    vars_ = [k for k in PT_VARS if np.isfinite(S[k]).any()]
+    tag = f"{run:%Y%m%d%H}"; root = Path(outdir) / mid / tag
+    by_state = {}
+    for i, a in enumerate(airports): by_state.setdefault(a["st"], []).append(i)
+    for st, ix in by_state.items():
+        d = root / st; d.mkdir(parents=True, exist_ok=True)
+        mean = {}
+        for k in vars_:
+            fn, sc, unit = conv[k]
+            v = fn(S[k][:, :, ix])                                     # member x hour x airport
+            q = np.where(np.isfinite(v), np.rint(v * sc), np.nan)
+            aps = {airports[j]["id"]: [[None if not np.isfinite(x) else int(x) for x in q[i, :, n]] for i in range(nm)] for n, j in enumerate(ix)}
+            (d / f"{k}.json").write_text(json.dumps({"var": k, "unit": unit, "scale": sc, "hours": hrs, "members": mem, "ap": aps}, separators=(",", ":")))
+            mv = np.nanmean(v, axis=0) if np.isfinite(v).any() else v[0]
+            for n, j in enumerate(ix):
+                mean.setdefault(airports[j]["id"], {})[k] = [None if not np.isfinite(x) else round(float(x), 2) for x in mv[:, n]]
+        (d / "mean.json").write_text(json.dumps({"hours": hrs, "ap": mean}, separators=(",", ":")))
+    from models import STATES
+    index = [{"st": st, "name": STATES[st], "airports": [{"id": airports[j]["id"], "n": airports[j]["name"], "lat": round(airports[j]["lat"], 4), "lon": round(airports[j]["lon"], 4), "el": airports[j]["elev"], "tz": airports[j]["tz"]} for j in by_state[st]]}
+             for st in sorted(by_state, key=lambda s: STATES[s])]
+    (root / "index.json").write_text(json.dumps({"run": run.isoformat(), "hours": hrs, "members": mem, "vars": vars_, "states": index}, separators=(",", ":")))
+    return {"tag": tag, "hours": len(hrs), "n": nm, "vars": vars_}
