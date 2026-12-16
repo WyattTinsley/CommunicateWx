@@ -460,9 +460,17 @@ function alertList(list,town){if(!list.length)return h("p",{class:"al-none",text
   return h("div",{class:"al-list"},list.map(a=>h("details",{class:"al al"+ALERT_RANK(a.event)},[h("summary",{},[h("b",{text:a.event}),h("span",{text:(a.ends||a.expires)?" until "+fmt(a.ends||a.expires):""})]),
     h("p",{class:"al-head",text:a.headline||""}),h("p",{class:"al-body",text:(a.description||"").replace(/\n(?!\n)/g," ")}),...(a.instruction?[h("p",{class:"al-do"},[h("b",{text:"What to do: "}),a.instruction.replace(/\n(?!\n)/g," ")])]:[]),
     h("p",{class:"note",text:"From the National Weather Service "+(a.senderName||"")})])))}
-async function nwsObs(a){const one=async id=>{const j=await nwsJ(`/stations/${id}/observations/latest`);const p=j.properties;if(!p||p.temperature.value==null)throw 0;return{...p,station:id}};
-  try{return await one(a.id)}catch(e){}
-  const st=await nwsJ(`/points/${a.lat.toFixed(4)},${a.lon.toFixed(4)}/stations`);for(const f of (st.features||[]).slice(0,3)){try{return await one(f.properties.stationIdentifier)}catch(e){}}return null}
+async function nwsObs(a){
+  // newest reading without waiting for NWS quality control (that can lag an hour+); if the airport's own station is
+  // still over an hour old, use the nearest station with a current reading
+  const age=o=>(Date.now()-Date.parse(o.timestamp))/6e4;
+  const one=async id=>{const j=await nwsJ(`/stations/${id}/observations/latest?require_qc=false`);const p=j.properties;if(!p||p.temperature.value==null)throw 0;return{...p,station:id}};
+  let best=null;try{best=await one(a.id)}catch(e){}
+  if(best&&age(best)<=70)return best;
+  try{const st=await nwsJ(`/points/${a.lat.toFixed(4)},${a.lon.toFixed(4)}/stations`);
+    for(const f of (st.features||[]).slice(0,4)){const id=f.properties.stationIdentifier;if(id===a.id)continue;
+      try{const o=await one(id);if(!best||age(o)<age(best))best=o;if(age(o)<=70)break}catch(e){}}}catch(e){}
+  return best}
 function obsCard(o,town){if(!o)return h("p",{class:"al-none",text:"Current conditions aren't available right now."});
   const F=c=>c==null?null:Math.round(c*9/5+32),mph=k=>k==null?null:Math.round(k/1.609),dir=d=>d==null?"":["N","NE","E","SE","S","SW","W","NW"][Math.round(d/45)%8]+" ";
   const t=F(o.temperature.value),fl=F((o.windChill&&o.windChill.value)??(o.heatIndex&&o.heatIndex.value)),w=mph(o.windSpeed.value),g=mph(o.windGust&&o.windGust.value),mins=Math.round((Date.now()-Date.parse(o.timestamp))/6e4);
