@@ -56,7 +56,10 @@ jobs:
       - run: python scripts/shard.py ${{ matrix.model }} ${{ matrix.shard }} ${{ matrix.n }}
         timeout-minutes: 80
         env:
-          SHARD_BUDGET: "210"   # stop after 3.5 min so new hours go live about every 5 min; finished hours are cached and the next build carries on
+          # Single models stop after 3.5 min so new hours go live about every 5 min (finished hours are cached and the next
+          # build carries on). An ensemble hour is 20-50 members from rate-limited servers and can't finish in 3.5 min,
+          # so ensembles (every other build, and only until their run is complete) get 7 min.
+          SHARD_BUDGET: ${{ contains(fromJSON('["eps","aifsens","geps","aigefs"]'), matrix.model) && '420' || '210' }}
         continue-on-error: true
       - uses: actions/upload-artifact@v4
         if: always()

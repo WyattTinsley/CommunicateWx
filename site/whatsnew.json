@@ -71,6 +71,10 @@
     "Canadian model rain and snow totals."
    ],
    [
+    "improved",
+    "New model runs are picked up as soon as their first hour is out, instead of waiting a fixed few hours."
+   ],
+   [
     "fixed",
     "On phones, tapping underlined words made the definition flicker open and closed. One tap now opens it, tapping another word switches, and tapping again closes it."
    ],
@@ -89,6 +93,10 @@
    [
     "fixed",
     "Picking a state a model doesn't cover showed an empty page."
+   ],
+   [
+    "fixed",
+    "The AI GEFS ensemble stopped filling in after day 12. Its last few days now finish loading."
    ]
   ]
  }

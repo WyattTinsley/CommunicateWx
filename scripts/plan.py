@@ -5,6 +5,7 @@ MODELS = {"hrrr": 6, "rrfs": 5, "gfs": 8, "ifs": 6, "gdps": 5, "aifs": 4, "aigfs
 now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, minute=0, second=0, microsecond=0)
 
 def newest(step, lag, urls, tries=6):
+    """Newest run whose first file is out: start at the cycle `lag` hours ago and step back until one exists."""
     t = (now - dt.timedelta(hours=lag)); t = t.replace(hour=(t.hour // step) * step)
     for k in range(tries):
         c = t - dt.timedelta(hours=step * k)
@@ -14,20 +15,20 @@ def newest(step, lag, urls, tries=6):
     return None
 
 FINDERS = {
-    "hrrr": lambda: newest(6, 2, lambda t: f"https://noaa-hrrr-bdp-pds.s3.amazonaws.com/hrrr.{t:%Y%m%d}/conus/hrrr.t{t:%H}z.wrfsfcf00.grib2.idx"),
-    "rrfs": lambda: newest(6, 2, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod/rrfs.{t:%Y%m%d}/{t:%H}/rrfs.t{t:%H}z.2dfld.3km.f000.conus.grib2.idx"),
-    "gfs": lambda: newest(6, 3, lambda t: f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{t:%Y%m%d}/{t:%H}/atmos/gfs.t{t:%H}z.pgrb2.0p25.f000.idx"),
-    "gefs": lambda: newest(6, 4, lambda t: f"https://noaa-gefs-pds.s3.amazonaws.com/gefs.{t:%Y%m%d}/{t:%H}/atmos/pgrb2ap5/geavg.t{t:%H}z.pgrb2a.0p50.f000"),
-    "ifs": lambda: newest(6, 5, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/ifs/0p25/oper/{t:%Y%m%d%H}0000-0h-oper-fc.index"),
-    "aifs": lambda: newest(6, 5, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/aifs-single/0p25/oper/{t:%Y%m%d%H}0000-0h-oper-fc.index"),
-    "gdps": lambda: newest(12, 4, lambda t: f"https://dd.weather.gc.ca/{t:%Y%m%d}/WXO-DD/model_gdps/15km/{t:%H}/000/{t:%Y%m%d}T{t:%H}Z_MSC_GDPS_AirTemp_AGL-2m_LatLon0.15_PT000H.grib2")
-                    or newest(12, 4, lambda t: f"https://dd.weather.gc.ca/today/model_gdps/15km/{t:%H}/000/{t:%Y%m%d}T{t:%H}Z_MSC_GDPS_AirTemp_AGL-2m_LatLon0.15_PT000H.grib2"),
-    "aigfs": lambda: newest(6, 4, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.{t:%Y%m%d}/{t:%H}/model/atmos/grib2/aigfs.t{t:%H}z.sfc.f000.grib2.idx"),
-    "eps": lambda: newest(6, 7, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/ifs/0p25/enfo/{t:%Y%m%d%H}0000-0h-enfo-ef.index"),
-    "aifsens": lambda: newest(6, 7, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/aifs-ens/0p25/enfo/{t:%Y%m%d%H}0000-0h-enfo-pf.index"),
-    "geps": lambda: newest(12, 6, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/naefs/prod/cmce.{t:%Y%m%d}/{t:%H}/pgrb2ap5/cmc_gec00.t{t:%H}z.pgrb2a.0p50.f000.idx"),
-    "aigefs": lambda: newest(6, 6, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigefs/prod/aigefs.{t:%Y%m%d}/{t:%H}/mem000/model/atmos/grib2/aigefs.t{t:%H}z.pres.f000.grib2.idx"),
-    "icon": lambda: newest(6, 3, lambda t: f"https://opendata.dwd.de/weather/nwp/v1/m/icon/p/T_2M/r/{t:%Y-%m-%dT%H}%3A00/s/PT000H00M.grib2"),
+    "hrrr": lambda: newest(6, 1, lambda t: f"https://noaa-hrrr-bdp-pds.s3.amazonaws.com/hrrr.{t:%Y%m%d}/conus/hrrr.t{t:%H}z.wrfsfcf00.grib2.idx"),
+    "rrfs": lambda: newest(6, 1, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod/rrfs.{t:%Y%m%d}/{t:%H}/rrfs.t{t:%H}z.2dfld.3km.f000.conus.grib2.idx"),
+    "gfs": lambda: newest(6, 1, lambda t: f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{t:%Y%m%d}/{t:%H}/atmos/gfs.t{t:%H}z.pgrb2.0p25.f000.idx"),
+    "gefs": lambda: newest(6, 1, lambda t: f"https://noaa-gefs-pds.s3.amazonaws.com/gefs.{t:%Y%m%d}/{t:%H}/atmos/pgrb2ap5/geavg.t{t:%H}z.pgrb2a.0p50.f000"),
+    "ifs": lambda: newest(6, 1, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/ifs/0p25/oper/{t:%Y%m%d%H}0000-0h-oper-fc.index"),
+    "aifs": lambda: newest(6, 1, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/aifs-single/0p25/oper/{t:%Y%m%d%H}0000-0h-oper-fc.index"),
+    "gdps": lambda: newest(12, 1, lambda t: f"https://dd.weather.gc.ca/{t:%Y%m%d}/WXO-DD/model_gdps/15km/{t:%H}/000/{t:%Y%m%d}T{t:%H}Z_MSC_GDPS_AirTemp_AGL-2m_LatLon0.15_PT000H.grib2")
+                    or newest(12, 1, lambda t: f"https://dd.weather.gc.ca/today/model_gdps/15km/{t:%H}/000/{t:%Y%m%d}T{t:%H}Z_MSC_GDPS_AirTemp_AGL-2m_LatLon0.15_PT000H.grib2"),
+    "aigfs": lambda: newest(6, 1, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.{t:%Y%m%d}/{t:%H}/model/atmos/grib2/aigfs.t{t:%H}z.sfc.f000.grib2.idx"),
+    "eps": lambda: newest(6, 1, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/ifs/0p25/enfo/{t:%Y%m%d%H}0000-0h-enfo-ef.index"),
+    "aifsens": lambda: newest(6, 1, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/aifs-ens/0p25/enfo/{t:%Y%m%d%H}0000-0h-enfo-pf.index"),
+    "geps": lambda: newest(12, 1, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/naefs/prod/cmce.{t:%Y%m%d}/{t:%H}/pgrb2ap5/cmc_gec00.t{t:%H}z.pgrb2a.0p50.f000.idx"),
+    "aigefs": lambda: newest(6, 1, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigefs/prod/aigefs.{t:%Y%m%d}/{t:%H}/mem000/model/atmos/grib2/aigefs.t{t:%H}z.pres.f000.grib2.idx"),
+    "icon": lambda: newest(6, 1, lambda t: f"https://opendata.dwd.de/weather/nwp/v1/m/icon/p/T_2M/r/{t:%Y-%m-%dT%H}%3A00/s/PT000H00M.grib2"),
 }
 
 # Ensembles are heavy (dozens of members per hour) and fill GitHub's 20 job slots; run them every other build
