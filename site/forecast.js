@@ -41,18 +41,20 @@ async function forecastPage(){
     const D=Object.fromEntries(days.map(d=>[d.key,{...d,det:[],eq:[],es:[],et:[]}]));
     // deterministic: highs/lows, precipitation, snow, cloud for each local day
     dets.forEach(({m,D:X,A})=>{const V=A.v,r0=Date.parse(X.run+"Z"),per={};
-      X.hours.forEach((f,i)=>{const ms=r0+f*3600e3,kt=dayKey(ms,tz),kp=dayKey(ms-3*3600e3,tz),o=per[kt]||(per[kt]={hi:[],lo:[],q:0,s:0,z:0,c:[],n:0}),p=per[kp]||(per[kp]={hi:[],lo:[],q:0,s:0,z:0,c:[],n:0});
-        if(V.t2m&&V.t2m[i]!=null){o.hi.push(V.tmax&&V.tmax[i]!=null?Math.max(V.tmax[i],V.t2m[i]):V.t2m[i]);o.lo.push(V.tmin&&V.tmin[i]!=null?Math.min(V.tmin[i],V.t2m[i]):V.t2m[i])}
+      X.hours.forEach((f,i)=>{const ms=r0+f*3600e3;if(ms<=now)return;                 // only what is still ahead: today's card starts now, not at the model run
+        const kt=dayKey(ms,tz),kp=dayKey(ms-3*3600e3,tz),o=per[kt]||(per[kt]={hi:[],lo:[],q:0,s:0,z:0,c:[],n:0}),p=per[kp]||(per[kp]={hi:[],lo:[],q:0,s:0,z:0,c:[],n:0});
+        const whole=dayKey(ms-6*3600e3+1,tz)===kt&&ms-6*3600e3>=now;                    // 6 h max/min only when the whole window is in this day and still ahead
+        if(V.t2m&&V.t2m[i]!=null){o.hi.push(whole&&V.tmax&&V.tmax[i]!=null?Math.max(V.tmax[i],V.t2m[i]):V.t2m[i]);o.lo.push(whole&&V.tmin&&V.tmin[i]!=null?Math.min(V.tmin[i],V.t2m[i]):V.t2m[i])}
         if(V.tcc&&V.tcc[i]!=null)o.c.push(V.tcc[i]);
         if(f>0&&V.apcp&&V.apcp[i]!=null){const g=i>0?(f-X.hours[i-1])/6:1;p.q+=V.apcp[i]*g;p.n++;if(V.sn6&&V.sn6[i]!=null)p.s+=V.sn6[i]*g}
         if(f>0&&V.zr&&V.zr[i]!=null&&i>0&&V.zr[i-1]!=null)p.z+=Math.max(0,V.zr[i]-V.zr[i-1])});
       Object.entries(per).forEach(([k,o])=>{if(D[k]&&o.hi.length>=2)D[k].det.push({m:m.name,hi:Math.max(...o.hi),lo:Math.min(...o.lo),q:o.q,s:V.sn6?o.s:null,z:o.z,c:o.c.length?o.c.reduce((x,y)=>x+y,0)/o.c.length:null,full:o.n>=3})})});
     // ensembles: per member daily totals and highs
     ens.forEach(e=>{const run0=(()=>{const t=e.m.ensmeteo.tag;return Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10))})();
-      const acc=(X,mul)=>{if(!X||!X.ap[e.id])return null;const out={};X.ap[e.id].forEach((row,mi)=>{row.forEach((v,i)=>{const f=X.hours[i];if(!f||v==null)return;const k=dayKey(run0+(f-3)*3600e3,tz);if(!D[k])return;((out[k]=out[k]||{})[mi]=((out[k]||{})[mi]||0)+v/X.scale)})});return out};
+      const acc=(X,mul)=>{if(!X||!X.ap[e.id])return null;const out={};X.ap[e.id].forEach((row,mi)=>{row.forEach((v,i)=>{const f=X.hours[i];if(!f||v==null||run0+f*3600e3<=now)return;const k=dayKey(run0+(f-3)*3600e3,tz);if(!D[k])return;((out[k]=out[k]||{})[mi]=((out[k]||{})[mi]||0)+v/X.scale)})});return out};
       const q=acc(e.q),s=acc(e.s);
       if(q)Object.entries(q).forEach(([k,o])=>D[k].eq.push(...Object.values(o)));if(s)Object.entries(s).forEach(([k,o])=>D[k].es.push(...Object.values(o)));
-      if(e.t&&e.t.ap[e.id]){const per={};e.t.ap[e.id].forEach((row,mi)=>row.forEach((v,i)=>{if(v==null)return;const k=dayKey(run0+e.t.hours[i]*3600e3,tz);if(!D[k])return;const o=per[k]||(per[k]={});o[mi]=Math.max(o[mi]??-999,v/e.t.scale)}));
+      if(e.t&&e.t.ap[e.id]){const per={};e.t.ap[e.id].forEach((row,mi)=>row.forEach((v,i)=>{if(v==null||run0+e.t.hours[i]*3600e3<=now)return;const k=dayKey(run0+e.t.hours[i]*3600e3,tz);if(!D[k])return;const o=per[k]||(per[k]={});o[mi]=Math.max(o[mi]??-999,v/e.t.scale)}));
         Object.entries(per).forEach(([k,o])=>D[k].et.push(...Object.values(o)))}});
     // turn each day into words
     const cards=days.map((d,di)=>{const x=D[d.key],dd=x.det.filter(z=>z.full||di===0);if(!dd.length)return null;
