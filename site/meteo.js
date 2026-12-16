@@ -6,7 +6,8 @@ const CHARTS=[
   ["wind","10 m Wind & Gusts","mph"],["pres","Mean Sea Level Pressure","hPa"],["cloud","Total Cloud Cover","%"],["cape","CAPE & Precipitable Water","J/kg · mm"]];
 const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 function meteo(){
-  const MD=(M.models||[]).find(m=>m.meteo&&m.meteo.length);
+  const MM=(M.models||[]).filter(m=>m.meteo&&m.meteo.length),hp0=decodeURIComponent(location.hash.slice(1)).split("/");
+  const MD=MM.find(m=>m.id===hp0[0])||MM[0];
   if(!MD){app.append(h("h1",{text:"Meteograms"}),h("p",{class:"note",text:"No airport data in the latest build yet."}));return}
   const idx=MD.meteo,all=idx.flatMap(s=>s.airports.map(a=>({...a,st:s.st})));
   const hp=decodeURIComponent(location.hash.slice(1)).split("/");
@@ -31,7 +32,8 @@ function meteo(){
     const pts=(k,f=true)=>hrs.map((hh,i)=>({f:hh,v:V[k][i]})).filter(p=>p.v!=null&&p.f<=lim);
     if(S.ch==="hilo"){
       const days={};
-      hrs.forEach((f,i)=>{if(f===0||f>240||V.tmax[i]==null||V.tmin[i]==null)return;const key=new Intl.DateTimeFormat("en-CA",{timeZone:tz}).format(new Date(ms(f)-3*3600e3));(days[key]=days[key]||[]).push({f,hi:V.tmax[i],lo:V.tmin[i]})});
+      const hasMx=V.tmax&&V.tmax.some(x=>x!=null),TX=hasMx?V.tmax:V.t2m,TN=hasMx?V.tmin:V.t2m;
+      hrs.forEach((f,i)=>{if((hasMx&&f===0)||f>240||TX[i]==null||TN[i]==null)return;const key=new Intl.DateTimeFormat("en-CA",{timeZone:tz}).format(new Date(ms(f)-3*3600e3));(days[key]=days[key]||[]).push({f,hi:TX[i],lo:TN[i]})});
       const rows=Object.entries(days).filter(([k,w])=>w.length>=3).map(([k,w])=>({k,w,hi:Math.max(...w.map(x=>x.hi)),lo:Math.min(...w.map(x=>x.lo)),ms:ms(w[0].f)-3*3600e3}));
       const all2=rows.flatMap(r=>[r.hi,r.lo]);sc=nice(Math.min(0,...all2),Math.max(...all2)+4,7);
       const Y=v=>Tp+ph-(v-sc.lo)/(sc.hi-sc.lo)*ph,bw=pw/Math.max(rows.length,1);
@@ -84,7 +86,8 @@ function meteo(){
   }
   function go(){history.replaceState(null,"","#"+[S.m.id,S.ap,S.ch].join("/"));sides();draw();
     setTimeout(()=>{const c=right.querySelector('[aria-current="true"]');c&&c.scrollIntoView({block:"nearest"})},0)}
-  app.append(h("h1",{text:"Meteograms"}),h("div",{class:"tabs"},[h("button",{text:S.m.name,"aria-current":"true"}),...["GEFS","ECMWF","AIFS","CMC","ICON","HRRR","NAM"].map(n=>h("button",{text:n,disabled:true,title:"Coming soon"}))]),h("div",{class:"vwrap"},[left,stage,right]));
+  const MT=modelTabs(MM,()=>S.m,m=>{if(m===S.m)return;S.m=m;MT.render();go()},["HRRR","RRFS"].filter(n=>!MM.some(x=>x.name.includes(n))));
+  app.append(h("h1",{text:"Meteograms"}),MT.el,h("div",{class:"vwrap"},[left,stage,right]));
   go();
-  window.onhashchange=()=>{const q=decodeURIComponent(location.hash.slice(1)).split("/");const ap=find(q[1])?q[1]:S.ap,ch=CHARTS.some(c=>c[0]===q[2])?q[2]:S.ch;if(ap!==S.ap||ch!==S.ch){S.ap=ap;S.ch=ch;S.open[find(ap).st]=true;go()}};
+  window.onhashchange=()=>{const q=decodeURIComponent(location.hash.slice(1)).split("/");const m=MM.find(x=>x.id===q[0])||S.m,ap=find(q[1])?q[1]:S.ap,ch=CHARTS.some(c=>c[0]===q[2])?q[2]:S.ch;if(m!==S.m||ap!==S.ap||ch!==S.ch){S.m=m;S.ap=ap;S.ch=ch;S.open[find(ap).st]=true;MT.render();go()}};
 }

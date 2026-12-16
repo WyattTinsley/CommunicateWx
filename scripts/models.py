@@ -591,6 +591,9 @@ class ICON:
         cf["crain"] = wet & (fr < .3) & ~cf["cfrzr"]
         for k, m in cf.items(): out[k] = out["t2m"].copy(data=m.astype("float32"))
 
+for _S in (GEFS, IFS, AIFS, GDPS): _S.meteo = True        # every model gets airport meteograms
+AIFS.ai = True
+
 SOURCES = {"gfs": GFS, "gefs": GEFS, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON}
 
 # ----------------------------------------------------------------------------- airports / meteograms
@@ -980,7 +983,7 @@ def assemble(mid, outroot, run, cache, hrs):
         rr = {reg: sorted(h) for reg, h in have.get(p["id"], {}).items() if reg in REGIONS}
         if not rr: continue
         params.append({"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "regions": rr})
-    entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), "init": f"{run:%HZ %m/%d}", "ens": bool(getattr(S, "ens", False)), "sig": f"v{RENDER_VERSION}-" + "-".join(sorted(REGIONS))[:0] + str(len(REGIONS)),
+    entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), "init": f"{run:%HZ %m/%d}", "ens": bool(getattr(S, "ens", False)), "ai": bool(getattr(S, "ai", False)), "sig": f"v{RENDER_VERSION}-" + "-".join(sorted(REGIONS))[:0] + str(len(REGIONS)),
              "regions": [{"id": k, "label": v["label"], "group": v["group"]} for k, v in REGIONS.items()], "params": params}
     if S.meteo:
         try: entry["meteo"] = write_meteo(mid, run, outroot, pbh)

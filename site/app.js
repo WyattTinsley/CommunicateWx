@@ -134,19 +134,27 @@ function models(){
     }
     right.replaceChildren(h("h3",{text:"Region Selection"}),q);regList();right.append(box);
   }
-  const ENS=MS.filter(m=>m.ens),DET=MS.filter(m=>!m.ens),etabs=h("div",{class:"tabs sub etabs"});
   const pick=m=>{if(m===S.m)return;stop();S.m=m;S.f=0;S.open={};fix();tabs();side();setView()};
-  function tabs(){const inEns=!!S.m.ens;
-    mtabs.replaceChildren(...DET.map(m=>h("button",{text:m.name,"aria-current":m.id===S.m.id?"true":false,onclick(){pick(m)}})),
-      ...(ENS.length?[h("button",{class:"ensb",text:"Ensembles ▾","aria-current":inEns?"true":false,onclick(){pick(inEns?S.m:ENS[0])}})]:[]),
-      ...soon.map(n=>h("button",{text:n,disabled:true,title:"Coming soon"})));
-    etabs.hidden=!inEns;etabs.replaceChildren(...ENS.map(m=>h("button",{text:m.name,"aria-current":m.id===S.m.id?"true":false,onclick(){pick(m)}})),
-      ...["ECMWF EPS","CMC GEPS"].filter(n=>!ENS.some(m=>m.name===n)).map(n=>h("button",{text:n,disabled:true,title:"Coming soon"})))}
+  const MT=modelTabs(MS,()=>S.m,pick,soon),mtabs2=MT.el;const tabs=MT.render;
   tabs();
-  app.append(h("h1",{text:"Models"}),mtabs,etabs,h("div",{class:"vwrap"},[left,h("div",{class:"vmid"},[bar,stage]),right]));
+  app.append(h("h1",{text:"Models"}),mtabs2,h("div",{class:"vwrap"},[left,h("div",{class:"vmid"},[bar,stage]),right]));
   document.onkeydown=e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
   side();setView();
 }
+// Model tabs shared by the Models and Meteograms pages: regular models, then one button per group
+// (AI Single, Ensembles) that opens a second row with that group's models.
+const MGROUPS=[{k:"ai",label:"AI Single",soon:[]},{k:"ens",label:"Ensembles",soon:["ECMWF EPS","CMC GEPS","AIGEFS"]}];
+const mgroup=m=>m.ens?"ens":(m.ai?"ai":"");
+function modelTabs(MS,cur,pick,soon=[]){
+  const top=h("div",{class:"tabs"}),sub=h("div",{class:"tabs sub etabs"}),el=h("div",{class:"mtabwrap"},[top,sub]);
+  const btn=(m,c)=>h("button",{text:m.name,"aria-current":c&&m.id===c.id?"true":false,onclick(){pick(m)}});
+  function render(){const c=cur(),g=mgroup(c);
+    top.replaceChildren(...MS.filter(m=>!mgroup(m)).map(m=>btn(m,c)),
+      ...MGROUPS.filter(G=>MS.some(m=>mgroup(m)===G.k)).map(G=>h("button",{class:"ensb",text:G.label+" ▾","aria-current":g===G.k?"true":false,onclick(){if(g!==G.k)pick(MS.find(m=>mgroup(m)===G.k))}})),
+      ...soon.map(n=>h("button",{text:n,disabled:true,title:"Coming soon"})));
+    const G=MGROUPS.find(x=>x.k===g);sub.hidden=!G;
+    if(G)sub.replaceChildren(...MS.filter(m=>mgroup(m)===g).map(m=>btn(m,c)),...G.soon.filter(n=>!MS.some(m=>m.name===n)).map(n=>h("button",{text:n,disabled:true,title:"Coming soon"})))}
+  render();return {el,render}}
 function tabbed(items,sel,pick,big){return h("div",{class:"tabs"+(big?" big":"")},items.map(n=>h("button",{text:n,"aria-current":n===sel?"true":false,onclick(){pick(n)}})))}
 function mjo(){
   const T=M.panels.filter(p=>p.group==="Tropics"),S=M.panels.filter(p=>p.group==="Stratosphere");
