@@ -112,7 +112,8 @@ function models(){
   const cur=()=>S.m.params.find(p=>p.id===S.p);
   const regOK=(r,p)=>!!p.regions[r];
   const fix=()=>{
-    if(!S.m.regions.some(r=>r.id===S.r))S.r=S.m.regions.some(r=>r.id==="conus")?"conus":S.m.regions[0].id;
+    const has=r=>S.m.regions.some(x=>x.id===r)&&S.m.params.some(p=>regOK(r,p)&&(p.regions[r]||[]).length);   // region with at least one map hour
+    if(!has(S.r))S.r=has("conus")?"conus":(S.m.regions.find(x=>has(x.id))||S.m.regions[0]).id;
     if(!cur()||!regOK(S.r,cur()))S.p=(S.m.params.find(p=>p.id==="t2m"&&regOK(S.r,p))||S.m.params.find(p=>regOK(S.r,p))||S.m.params[0]).id;
     if(typeof isSimple==="function"&&isSimple()&&!SIMPLE_MAPS.some(x=>x[0]===S.p)){const e=SIMPLE_MAPS.map(x=>S.m.params.find(p=>p.id===x[0]&&regOK(S.r,p))).find(Boolean);if(e)S.p=e.id}};
   fix();
