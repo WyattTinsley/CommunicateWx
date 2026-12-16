@@ -35,6 +35,29 @@ def cpc_images():
             add(p["group"], p["title"], [{"label": "", "img": f"data/img/{f}"}], p["source"], p.get("tab", ""))
         safe(p["title"], one)
 
+# 1b) CPC MJO composites: what each of the 8 MJO phases usually does to US temperature and precipitation,
+#     one image per 3-month season. One card per variable; its slider steps through the seasons, starting at the current one.
+MJO_SEASONS = ["JFM", "FMA", "MAM", "AMJ", "MJJ", "JJA", "JAS", "ASO", "SON", "OND", "NDJ", "DJF"]
+_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+def mjo_composites():
+    base = "https://www.cpc.ncep.noaa.gov/products/precip/CWlink/MJO/Composites"
+    now_i = (now.month - 2) % 12                                   # the season centred on this month (December -> NDJ)
+    order = MJO_SEASONS[now_i:] + MJO_SEASONS[:now_i]
+    for var, title in (("Temperature", "Temperature by MJO phase"), ("Precipitation", "Precipitation by MJO phase")):
+        def one(var=var, title=title):
+            frames = []
+            for ssn in order:
+                i = MJO_SEASONS.index(ssn)
+                try:
+                    r = get(f"{base}/{var}/{ssn}/combined_image.png")
+                    f = f"mjoc_{var[0].lower()}_{ssn}.png"; (IMG / f).write_bytes(r.content)
+                    lab = f"{ssn}: {_MON[i]}–{_MON[(i + 2) % 12]}" + ("  (this season)" if ssn == order[0] else "")
+                    frames.append({"label": lab, "img": f"data/img/{f}"})
+                except Exception as e:
+                    print(f"MJO composite {var} {ssn}: {e}")
+            if frames: add("Tropics", title, frames, f"{base}/{var}/", "Phase Composites")
+        safe(f"MJO {var.lower()} composites", one)
+
 # 2) Index time series drawn from raw CPC text files
 def index_charts():
     import matplotlib.dates as mdates
@@ -251,7 +274,7 @@ def models_step():
             if m.get("pack") or m.get("hp"): m["base"] = base
     (ROOT / "r2_delete.txt").write_text("".join(p + "\n" for p in DELETE))
 
-for name, fn in [("cpc images", cpc_images), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("gfs strat", gfs_maps), ("model maps", models_step)]:
+for name, fn in [("cpc images", cpc_images), ("mjo composites", mjo_composites), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("gfs strat", gfs_maps), ("model maps", models_step)]:
     safe(name, fn)
 import shutil as _sh; _sh.rmtree(OUT / "ens", ignore_errors=True)   # ensemble JSON lives on R2 only
 (OUT / "live.json").write_text(json.dumps({"generated": stamp, "app": now.strftime("%Y%m%d%H%M"), "v": {m["id"]: m.get("v", "") for m in MODELS}}, separators=(",", ":")))

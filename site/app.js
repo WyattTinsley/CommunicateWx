@@ -281,7 +281,12 @@ function mjo(){
   const tops=["MJO","Stratosphere"].concat(names.length?["Teleconnections"]:[]);
   function draw(){
     box.replaceChildren(tabbed(tops,top,n=>{top=n;location.hash=n==="MJO"?sub:n==="Teleconnections"?tsel:n;draw()},true));
-    if(top==="MJO")box.append(tabbed(subs,sub,n=>{sub=n;location.hash=n;draw()}),h("div",{class:"grid"},T.filter(p=>(p.tab||"Other")===sub).map(card)));
+    if(top==="MJO")box.append(tabbed(subs,sub,n=>{sub=n;location.hash=n;draw()}),sub==="Phase Composites"?glossify(h("div",{class:"lede mjoc"},[
+        h("p",{text:"What the MJO usually does to US weather. Each map set averages 30 years (1979-2008) of days when the MJO was in each of its 8 phases, for one 3-month season. Use the slider to change the season; it opens on this one."}),
+        h("p",{},[h("b",{text:"Left side, composites: "}),"the typical anomaly in each phase. Orange and red are warmer (or wetter) than normal, blue colder (or drier)."]),
+        h("p",{},[h("b",{text:"Right side, significance: "}),"how likely that pattern is just chance. Purple and blue (low %) mean the signal is real and reliable; red and orange (high %) mean don't lean on it."]),
+        h("p",{},[h("b",{text:"How to use it: "}),"check which phase the MJO forecasts show it heading into (the Observed and model tabs), then look at that phase here for the current season."])])):null,
+      h("div",{class:"grid"+(sub==="Phase Composites"?" one":"")},T.filter(p=>(p.tab||"Other")===sub).map(card)));
     else if(top==="Stratosphere")box.append(h("p",{class:"lede",text:"GFS 10 mb height for watching the polar vortex."}),h("div",{class:"grid"},S.map(card)));
     else{const I=TELE_INFO[tsel]||[tsel,""];
       box.append(tabbed(names,tsel,n=>{tsel=n;location.hash=n;draw()}),h("section",{class:"tsec"},[h("h2",{text:`${tsel} · ${I[0]}`}),glossify(h("p",{class:"lede",text:I[1]})),
