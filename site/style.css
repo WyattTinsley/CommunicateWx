@@ -168,3 +168,4 @@ body[data-page=home] main{max-width:none;padding:0}
 .runp .hgrid button[aria-current=true]{background:var(--acc)!important;color:#111!important;border-color:var(--acc)!important;opacity:1}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,40px);opacity:0;background:#0a1b30;color:#fff;padding:9px 16px;border-radius:6px;font:600 14px Barlow,sans-serif;transition:.25s;pointer-events:none;z-index:60;border:1px solid #f2a900}
 .toast.on{transform:translate(-50%,0);opacity:1}
+.beta{display:inline-block;margin:6px 0 12px;padding:7px 12px;border-radius:6px;background:rgba(242,169,0,.16);border:1px solid #f2a900;color:#fff;font-size:15px;line-height:1.4}.beta strong{color:#f2a900}

@@ -234,7 +234,7 @@ def models_step():
 for name, fn in [("cpc images", cpc_images), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("gfs strat", gfs_maps), ("model maps", models_step)]:
     safe(name, fn)
 import shutil as _sh; _sh.rmtree(OUT / "ens", ignore_errors=True)   # ensemble JSON lives on R2 only
-(OUT / "live.json").write_text(json.dumps({"generated": stamp, "v": {m["id"]: m.get("v", "") for m in MODELS}}, separators=(",", ":")))
+(OUT / "live.json").write_text(json.dumps({"generated": stamp, "app": now.strftime("%Y%m%d%H%M"), "v": {m["id"]: m.get("v", "") for m in MODELS}}, separators=(",", ":")))
 (OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "links": CFG["links"], "latest": latest, "errors": errors}, indent=1))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
 

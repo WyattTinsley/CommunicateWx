@@ -1,3 +1,10 @@
+// Version stamp of this script (the build adds ?v=). If a newer site has gone live since this page was opened,
+// refresh once so an old page never runs against new data.
+const APPV=(()=>{try{return new URL(document.currentScript.src).searchParams.get("v")||""}catch(e){return""}})();
+async function verCheck(){try{const L=await(await fetch("data/live.json?t="+Date.now(),{cache:"no-store"})).json();
+  if(L&&L.app&&APPV&&L.app>APPV){const k="cwxReload"+L.app;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
+    await fetch(location.pathname,{cache:"reload"}).catch(()=>{});location.reload()}}catch(e){}}
+verCheck();setInterval(verCheck,5*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)verCheck()});
 const NAV=[["home","index.html","Home"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["mjo","mjo.html","MJO"],["tele","teleconnections.html","Teleconnections"],["radar","radar.html","Radar & Satellite"]];
 const h=(t,a={},k=[])=>{const e=document.createElement(t);for(const n in a){if(n==="class")e.className=a[n];else if(n==="text")e.textContent=a[n];else if(n.startsWith("on"))e[n]=a[n];else if(a[n]!==false)e.setAttribute(n,a[n]===true?"":a[n])}[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
 const D=document.body.dataset,app=document.getElementById("app");
