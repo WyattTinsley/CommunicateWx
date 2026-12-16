@@ -55,6 +55,13 @@ def anom_cmap(lim, step):
 # ----------------------------------------------------------------------------- parameters
 # fields: what the Source must supply (keys in FIELDS below). fill(f)->array. contour(f)->array|None
 K2F = lambda k: (k - 273.15) * 1.8 + 32
+# Simulated radar: the familiar NWS reflectivity colours, 5 dBZ steps
+REFC_LV = list(range(5, 80, 5))
+def _refc_cmap():
+    from matplotlib.colors import ListedColormap
+    c = ListedColormap(["#04e9e7", "#019ff4", "#0300f4", "#02fd02", "#01c501", "#008e00", "#fdf802", "#e5bc00", "#fd9500", "#fd0000", "#d40000", "#bc0000", "#f800fd", "#9854c6"])
+    c.set_over("#fdfdfd"); return c
+REFC_CMAP = _refc_cmap()
 def P(id, group, label, units, need, fill, levels, cmap, contour=None, cont_levels=None, wind=None, anom=None, extend="both", labels=False, ptype=False, na=False):
     return dict(na=na, ptype=ptype, labels=labels, id=id, group=group, label=label, units=units, need=need, fill=fill, levels=levels, cmap=cmap, contour=contour,
                 cont_levels=cont_levels, wind=wind, anom=anom, extend=extend)
@@ -84,6 +91,8 @@ PARAMS = [
     P("mslp", "Surface · Pressure & Wind", "Mean Sea Level Pressure", "hPa", ["msl"], lambda f: f["msl"] / 100, lv(950, 1070, 4), ramp(PRES, lv(950, 1070, 4)), contour=lambda f: f["msl"] / 100, cont_levels=lv(940, 1080, 4)),
     P("wind10", "Surface · Pressure & Wind", "10 m Wind Speed", "mph", ["u10", "v10"], lambda f: np.hypot(f["u10"], f["v10"]) * 2.23694, lv(0, 80, 4), ramp(WIND, lv(0, 80, 4)), wind=("u10", "v10"), extend="max"),
     P("gust", "Surface · Pressure & Wind", "Wind Gust", "mph", ["gust"], lambda f: f["gust"] * 2.23694, lv(0, 90, 5), ramp(WIND, lv(0, 90, 5)), extend="max"),
+    P("refc", "Surface · Precipitation", "Simulated Radar (Composite Reflectivity)", "dBZ", ["refc"], lambda f: np.where(f["refc"] >= 5, f["refc"], np.nan), REFC_LV, REFC_CMAP, extend="max"),
+    P("precip1", "Surface · Precipitation", "1 hr Precipitation", "in", ["apcp1"], lambda f: f["apcp1"] / 25.4, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2], ramp(PRECIP, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2]), extend="max"),
     P("precip6", "Surface · Precipitation", "6 hr Precipitation", "in", ["apcp"], lambda f: f["apcp"] / 25.4, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2, 3], ramp(PRECIP, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2, 3]), extend="max"),
     P("ptype", "Surface · Precipitation", "Precip Type, Rate \u2022 MSLP \u2022 1000-500 mb Thickness", "in/hr", ["apcp", "crain", "csnow", "cicep", "cfrzr", "msl", "z500", "z1000"], None, PT_LV, None, ptype=True, extend="max"),
     P("qpf24", "Surface · Precipitation", "24 hr Precipitation", "in", ["qpf24"], lambda f: f["qpf24"] / 25.4, QPF_LV, ListedColormap(QPF_C), extend="max", na=True),
@@ -139,7 +148,7 @@ US_REGIONS = {  # id: (label, [west, east, south, north]) -- East Coast and cent
     "umidwest": ("Upper Midwest", [-98, -84, 41.5, 49.5]),
     "ak": ("Alaska", [-170, -130, 53, 72]), "hi": ("Hawaii", [-161, -154, 18.5, 22.5]),
 }
-REGION_PARAMS = ["t2m", "t2m_anom", "mslp", "precip6", "ptype", "wind10", "z500_anom", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot"]; REGION_MAXH = 999
+REGION_PARAMS = ["refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "wind10", "z500_anom", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot"]; REGION_MAXH = 999
 STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10", "qpf_tot", "snow_tot"]; STATE_MAXH = 999
 STATE_SHORT = {}   # (frames now live on R2 in bundles, so states get every product to the end of the run)
 STATE_OVERRIDE = {"ak": [-170, -130, 53, 72], "hi": [-161, -154, 18.5, 22.5]}
@@ -598,6 +607,74 @@ class GDPS:
             out["csnow"] = out["apcp"].copy(data=(wet & (t <= 273.65)).astype("float32")); out["crain"] = out["apcp"].copy(data=(wet & (t > 273.65)).astype("float32"))
             out["cicep"] = out["apcp"].copy(data=np.zeros_like(pr, dtype="float32")); out["cfrzr"] = out["cicep"]
 
+class _Regridded:
+    """Short-range models on a Lambert grid (2-D lat/lon): put every field on a regular 0.04 degree lat/lon grid
+    (nearest neighbour, points outside the model domain left empty) so the rest of the pipeline works unchanged."""
+    GRID = (21.0, 53.0, 226.0, 299.0, .04)
+    _ix = None
+    @classmethod
+    def regrid(cls, da):
+        import xarray as xr
+        la0, la1, lo0, lo1, d = cls.GRID
+        lat = np.arange(la0, la1 + d / 2, d); lon = np.arange(lo0, lo1 + d / 2, d)
+        if cls._ix is None or cls._ix[0] != da.shape:
+            from scipy.spatial import cKDTree
+            sl = np.asarray(da.latitude.values, "float64").ravel(); so = np.asarray(da.longitude.values, "float64").ravel() % 360
+            tree = cKDTree(np.c_[sl, so * np.cos(np.deg2rad(37))])
+            LA, LO = np.meshgrid(lat, lon, indexing="ij")
+            dist, idx = tree.query(np.c_[LA.ravel(), LO.ravel() * np.cos(np.deg2rad(37))], k=1, workers=-1)
+            cls._ix = (da.shape, idx.reshape(LA.shape), (dist > .08).reshape(LA.shape))
+        _, idx, out = cls._ix
+        v = np.asarray(da.values, "float32").ravel()[idx]; v[out] = np.nan
+        return xr.DataArray(v, coords={"latitude": lat, "longitude": lon}, dims=("latitude", "longitude"))
+
+class HRRR(_Regridded):
+    id, name, res, meteo = "hrrr", "HRRR", "3 km", False
+    hours = list(range(0, 19)) + list(range(21, 49, 3))      # hourly to 18 h, then every 3 h to 48 h (00/06/12/18z runs)
+    run_step = 6; short = True
+    params_only = ["refc", "t2m", "ptype", "precip1", "wind10", "mslp", "cape", "d2m"]
+    regions_only = ["conus"] + [k for k in US_REGIONS if k not in ("ak", "hi")]
+    fields = {"t2m": ":TMP:2 m above ground", "d2m": ":DPT:2 m above ground", "msl": ":MSLMA:mean sea level",
+              "u10": ":UGRD:10 m above ground", "v10": ":VGRD:10 m above ground", "gust": ":GUST:surface", "cape": ":CAPE:surface",
+              "pwat": ":PWAT:entire atmosphere", "tcc": ":TCDC:entire atmosphere", "z500": ":HGT:500 mb", "z1000": ":HGT:1000 mb",
+              "t850": ":TMP:850 mb", "refc": ":REFC:entire atmosphere", "apcp": "APCP", "apcp1": "APCP",
+              "crain": ":CRAIN:surface", "csnow": ":CSNOW:surface", "cicep": ":CICEP:surface", "cfrzr": ":CFRZR:surface"}
+    @staticmethod
+    def H(run, f):
+        from herbie import Herbie
+        return Herbie(run, model="hrrr", product="sfc", fxx=f, verbose=False, save_dir=os.environ.get("HERBIE_DIR", "/tmp/herbie"))
+    @classmethod
+    def latest_run(cls, now):
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=2); t = t.replace(hour=(t.hour // 6) * 6)
+        for k in range(4):
+            c = t - dt.timedelta(hours=6 * k)
+            try:
+                if cls.H(c, 0).grib: return c
+            except Exception: pass
+        raise RuntimeError("no recent HRRR run found")
+    @classmethod
+    def load(cls, run, f, need):
+        H = cls.H(run, f)
+        if not H.grib: return None
+        out = {}
+        for k in need:
+            if k not in cls.fields: continue
+            q = cls.fields[k]
+            if k in ("apcp", "apcp1"):
+                if f < 1: continue
+                q = f":APCP:surface:{f - 1}-{f} hour acc"                    # the 1 h bucket
+            for attempt in (1, 2):
+                try:
+                    ds = H.xarray(q, remove_grib=False)
+                    if isinstance(ds, list): ds = next((d for d in ds if len(d.data_vars)), ds[0])
+                    da = ds[list(ds.data_vars)[0]].squeeze(drop=True)
+                    out[k] = cls.regrid(da)
+                    break
+                except Exception as e:
+                    if attempt == 2: print(f"  [hrrr f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+        if "apcp" in out: out["apcp"] = out["apcp"] * 6.0      # the type-and-rate map reads apcp as a 6 h total; this keeps its in/hr scale right
+        return out
+
 class ICON:
     """DWD ICON global (13 km icosahedral grid), nearest-point regridded onto a 0.2 degree latitude/longitude grid."""
     id, name, res, meteo = "icon", "ICON", "0.2°", False
@@ -720,7 +797,7 @@ class ICON:
 for _S in (GEFS, IFS, AIFS, GDPS): _S.meteo = True        # every model gets airport meteograms
 AIFS.ai = True
 
-SOURCES = {"aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON}
+SOURCES = {"hrrr": HRRR, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON}
 import ens as _ens
 import accum as _acc
 SOURCES.update(_ens.SOURCES)
@@ -1114,12 +1191,15 @@ def work(args):
                 if _ONLY_REGIONS and region not in _ONLY_REGIONS: continue
                 if R["group"] == "States" and f > STATE_SHORT.get(p["id"], 999): continue
                 if R["group"] in getattr(S, "skip_groups", ()): continue
+                if getattr(S, "regions_only", None) and region not in S.regions_only: continue
                 if p.get("na") and R["ext"] is None: continue          # totals only cover North America
                 try:
                     d = outroot / mid / region / p["id"]; d.mkdir(parents=True, exist_ok=True)
                     arrs = {k: window(F[k], region) for k in p["need"]}
                     lon, lat = arrs[p["need"][0]][1], arrs[p["need"][0]][2]
                     A = {k: v[0] for k, v in arrs.items()}
+                    if len(lon) > 1100:                                   # very fine grids (HRRR) on wide maps: every 2nd point is plenty
+                        st = int(np.ceil(len(lon) / 1100)); A = {k: v[::st, ::st] for k, v in A.items()}; lon, lat = lon[::st], lat[::st]
                     if p["anom"]:
                         key, fn = p["anom"]
                         base = F[key]
@@ -1186,7 +1266,8 @@ RENDER_VERSION = 9   # bump when map styling changes so cached frames are redraw
 def model_params(S):
     """Parameters whose input fields this source can supply."""
     keys = set(S.fields) | set(getattr(S, "derived", ())) | {"d2m"} | (set(_acc.KEYS) if getattr(S, "acc", False) else set()) | ({k + "_s" for k in ("t2m", "msl", "z500", "t850")} if getattr(S, "spread", False) else set())
-    return [p for p in PARAMS if all(k in keys for k in p["need"])]
+    only = getattr(S, "params_only", None)
+    return [p for p in PARAMS if all(k in keys for k in p["need"]) and (only is None or p["id"] in only)]
 
 def _sig(run, ids): return f"{run.isoformat()}|v{RENDER_VERSION}|{','.join(ids)}"
 

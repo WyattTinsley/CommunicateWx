@@ -4,6 +4,9 @@ on:
     inputs:
       run: { description: 'model run (ISO)', default: '2026-12-16T00:00' }
       script: { description: 'script', default: 'style_demo.py' }
+      jobs: { description: 'model:hour list', default: '' }
+      params: { description: 'params', default: '' }
+      regions: { description: 'regions', default: '' }
 permissions:
   contents: write
 jobs:
@@ -17,7 +20,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libeccodes-dev
       - run: pip install -r requirements.txt
       - run: python scripts/${{ inputs.script || 'style_demo.py' }}
-        env: { DEMO_RUN: "${{ inputs.run }}" }
+        env: { DEMO_RUN: "${{ inputs.run }}", DEMO_JOBS: "${{ inputs.jobs }}", DEMO_PARAMS: "${{ inputs.params }}", DEMO_REGIONS: "${{ inputs.regions }}" }
       - name: Publish images to the style-demos branch
         run: |
           cd demo && git init -q && git checkout -q -b style-demos && git add . \
