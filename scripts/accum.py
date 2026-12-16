@@ -112,7 +112,7 @@ def _compute(args):
     S = models.SOURCES[mid]; run = dt.datetime.fromisoformat(run_iso); tag = f"{run:%Y%m%d%H}"
     keys = set(S.fields) | set(getattr(S, "derived", ()))
     try:
-        F = S.load(run, f, [k for k in NEED if k in keys])
+        F = S.load(run, f, [k for k in (getattr(S, "acc_need", None) or NEED) if k in keys])
         if not F: return f, "not published"
         rec = build(S, F, f)
         if rec is None: return f, "no fields"

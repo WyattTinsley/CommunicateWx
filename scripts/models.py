@@ -546,7 +546,9 @@ class GDPS:
               "apcp": [("Precip-Accum6h", "Sfc")], "tpacc": [("Precip-Accum", "Sfc")], "sfacc": [("Snow-Accum", "Sfc")],
               "ipacc": [("IcePellets-Accum", "Sfc")], "zracc": [("FreezingRain-Accum", "Sfc")],
               "t925": [("AirTemp", "IsbL-0925")], "t700": [("AirTemp", "IsbL-0700")]}
-    acc = False      # totals work, but MSC's one-file-per-field layout makes the records slow to build; on once that is faster
+    acc = True
+    # totals records need only MSC's running totals (rain, snow, sleet, freezing rain) and the temperatures for Kuchera snow
+    acc_need = ["tpacc", "sfacc", "ipacc", "zracc", "t925", "t850", "t700"]
     @staticmethod
     def H(run, f, var, lev):
         from herbie import Herbie
@@ -572,16 +574,18 @@ class GDPS:
     @classmethod
     def load(cls, run, f, need):
         out = {}
-        for k in sorted(set(need)):
-            if k not in cls.fields: continue
+        def get1(k):                                           # one small file per field: fetch them side by side
             for var, lev in cls.fields[k]:
                 try:
                     da = cls.one(run, f, var, lev)
-                    if da is not None: out[k] = da; break
+                    if da is not None: return k, da
                 except Exception as e: print(f"  [gdps f{f:03d}] {k} {var}/{lev}: {type(e).__name__}: {str(e)[:80]}", flush=True)
-            if k == "apcp" and k in out:
-                pass
-        if "t2m" not in out and f == 0: return None if not out else out
+            return k, None
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(6) as pool:
+            for k, da in pool.map(get1, [k for k in sorted(set(need)) if k in cls.fields]):
+                if da is not None: out[k] = da
+        if "t2m" not in out and f == 0 and "t2m" in need: return None if not out else out
         # units: MSC mixes K/C, Pa/hPa, dam/m, fraction/percent: normalise by magnitude
         def fix(k, test, fn):
             if k in out and test(float(np.nanmean(out[k].values))): out[k] = out[k].copy(data=fn(out[k].values))
