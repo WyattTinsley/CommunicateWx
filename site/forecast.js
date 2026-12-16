@@ -94,11 +94,11 @@ async function forecastPage(){
       const tot=(X,tag,v)=>{const r0=Date.UTC(+tag.slice(0,4),+tag.slice(4,6)-1,+tag.slice(6,8),+tag.slice(8,10));const a=X.ap[id][v];if(!a)return null;let s=0;X.hours.forEach((f,i)=>{const ms=r0+f*3600e3;if(ms>t0&&ms<=t1&&a[i]!=null)s+=a[i]});return s};
       const avgT=(X,tag)=>{const r0=Date.UTC(+tag.slice(0,4),+tag.slice(4,6)-1,+tag.slice(6,8),+tag.slice(8,10)),a=X.ap[id].t2m;let s=0,n=0;X.hours.forEach((f,i)=>{const ms=r0+f*3600e3;if(ms>t0&&ms<=t1&&a&&a[i]!=null){s+=a[i];n++}});return n?s/n:null};
       const q1=tot(cur,e.prev.tag,"apcp"),q0=tot(old,e.prev.pt,"apcp"),s1=tot(cur,e.prev.tag,"snow"),s0=tot(old,e.prev.pt,"snow"),t1v=avgT(cur,e.prev.tag),t0v=avgT(old,e.prev.pt);
-      const arrow=(a,b,thr)=>a==null||b==null?null:a-b>thr?"↑":b-a>thr?"↓":"→";
-      trend.push(h("li",{},[h("b",{text:e.m.name+": "}),`week rain ${arrow(q1,q0,.1)||""} ${r2(q0)} → ${r2(q1)} in`,s1!=null&&(s1>.2||s0>.2)?`, snow ${arrow(s1,s0,.5)} ${r1(s0)} → ${r1(s1)} in`:"",t1v!=null?`, temperatures ${arrow(t1v,t0v,1.5)} ${t1v>t0v?"+":""}${(t1v-t0v).toFixed(1)}°F on average`:""]))});
+      const arrow=(a,b,thr,up,dn)=>a==null||b==null?"":a-b>thr?` (↑ ${up})`:b-a>thr?` (↓ ${dn})`:" (about the same)";
+      trend.push(h("li",{},[h("b",{text:e.m.name+": "}),`week rain ${r2(q0)} to ${r2(q1)} in${arrow(q1,q0,.1,"wetter","drier")}`,s1!=null&&(s1>.2||s0>.2)?`; snow ${r1(s0)} to ${r1(s1)} in${arrow(s1,s0,.5,"snowier","less snow")}`:"",t1v!=null?`; temperatures ${t1v>t0v?"+":""}${(t1v-t0v).toFixed(1)}°F on average${arrow(t1v,t0v,1.5,"warmer","colder")}`:""]))});
     const head=h("section",{class:"wk"},[h("h2",{text:`${a.n} · next 7 days`}),
       h("p",{class:"wkline",text:`About ${r2(wq)} in of rain and melted snow is the middle of the model range for the week${ws>=.5?`, with around ${r1(ws)} in of snow`:""}.`}),
-      trend.length?h("div",{},[h("h4",{text:"Trend since the previous ensemble run"}),h("ul",{class:"trend"},trend),h("p",{class:"note",text:"↑ means the newer run is wetter, snowier or warmer than the one before. A steady trend over several runs matters more than one jump."})]):null]);
+      trend.length?h("div",{},[h("h4",{text:"Trend since the previous ensemble run"}),h("ul",{class:"trend"},trend),h("p",{class:"note",text:"Each line compares the older run with the newest one. A steady trend over several runs matters more than one jump."})]):null]);
     // model agreement table
     const tbl=h("table",{class:"mtbl"},[h("thead",{},h("tr",{},["Model","Week precip (in)","Week snow (in, 10:1)","Warmest high","Coldest low"].map(t=>h("th",{text:t})))),
       h("tbody",{},dets.map(({m},j)=>{const r=wk.map(x=>x.det.find(z=>z.m===m.name)).filter(Boolean);if(!r.length)return null;
