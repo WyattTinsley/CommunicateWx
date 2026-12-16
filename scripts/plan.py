@@ -8,9 +8,11 @@ def newest(step, lag, urls):
     t = (now - dt.timedelta(hours=lag)); t = t.replace(hour=(t.hour // step) * step)
     for k in range(10):
         c = t - dt.timedelta(hours=step * k)
-        try:
-            if requests.head(urls(c), timeout=30).status_code == 200: return c
-        except Exception: pass
+        for attempt in range(2):
+            try:
+                if requests.head(urls(c), timeout=45, allow_redirects=True).status_code == 200: return c
+                break
+            except Exception as e: print("  head failed:", urls(c)[:90], type(e).__name__)
     return None
 
 FINDERS = {
@@ -18,7 +20,8 @@ FINDERS = {
     "gefs": lambda: newest(6, 4, lambda t: f"https://noaa-gefs-pds.s3.amazonaws.com/gefs.{t:%Y%m%d}/{t:%H}/atmos/pgrb2ap5/geavg.t{t:%H}z.pgrb2a.0p50.f000"),
     "ifs": lambda: newest(12, 5, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/ifs/0p25/oper/{t:%Y%m%d%H}0000-0h-oper-fc.index"),
     "aifs": lambda: newest(6, 5, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/aifs-single/0p25/oper/{t:%Y%m%d%H}0000-0h-oper-fc.index"),
-    "gdps": lambda: newest(12, 4, lambda t: f"https://dd.weather.gc.ca/{t:%Y%m%d}/WXO-DD/model_gdps/15km/{t:%H}/000/{t:%Y%m%d}T{t:%H}Z_MSC_GDPS_AirTemp_AGL-2m_LatLon0.15_PT000H.grib2"),
+    "gdps": lambda: newest(12, 4, lambda t: f"https://dd.weather.gc.ca/{t:%Y%m%d}/WXO-DD/model_gdps/15km/{t:%H}/000/{t:%Y%m%d}T{t:%H}Z_MSC_GDPS_AirTemp_AGL-2m_LatLon0.15_PT000H.grib2")
+                    or newest(12, 4, lambda t: f"https://dd.weather.gc.ca/today/model_gdps/15km/{t:%H}/000/{t:%Y%m%d}T{t:%H}Z_MSC_GDPS_AirTemp_AGL-2m_LatLon0.15_PT000H.grib2"),
     "icon": lambda: newest(6, 3, lambda t: f"https://opendata.dwd.de/weather/nwp/v1/m/icon/p/T_2M/r/{t:%Y-%m-%dT%H}%3A00/s/PT000H00M.grib2"),
 }
 

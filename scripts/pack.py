@@ -40,6 +40,7 @@ def decide(entry, old, all_hours):
     n, total = len(hours_in(entry)), len(all_hours)
     if not n: return False
     if not old or not old.get("pack"): return True                       # nothing bundled live yet
+    if old.get("sig") != entry.get("sig"): return True                   # redrawn in a new style or with new regions
     complete = n >= total
     if old.get("run") != entry["run"]:
         return complete or n >= 0.4 * total                              # a new run goes live once 40% of it is drawn
