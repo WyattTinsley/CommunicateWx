@@ -4,7 +4,7 @@
 2. Upload everything in this folder (keep the `.github` folder and `site`, `scripts`).
 3. Repo **Settings → Pages → Source: GitHub Actions**.
 4. **Actions tab → "Update weather site" → Run workflow.** First run takes ~15–25 min.
-5. Your site is at `https://YOURNAME.github.io/weather/`. It rebuilds itself every ~6 hours.
+5. Your site is at `https://communicatewx.com/`. It rebuilds itself every ~6 hours.
 
 Custom domain: Settings → Pages → Custom domain.
 
