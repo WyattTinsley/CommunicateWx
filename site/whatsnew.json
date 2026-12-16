@@ -4,6 +4,10 @@
   "items": [
    [
     "new",
+    "HRRR now updates every hour. The newest run goes out 18 hours; the 00z, 06z, 12z and 18z runs go out 48 hours (marked \"48 h\" in the Run menu). The last 12 hours of HRRR runs are kept so you can look back."
+   ],
+   [
+    "new",
     "Radar now shows watches and advisories too: tornado and severe thunderstorm watches, winter storm and flood warnings, freeze and wind alerts. Tap any alert for the full National Weather Service statement."
    ],
    [

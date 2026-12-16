@@ -15,7 +15,7 @@ def newest(step, lag, urls, tries=6):
     return None
 
 FINDERS = {
-    "hrrr": lambda: newest(6, 1, lambda t: f"https://noaa-hrrr-bdp-pds.s3.amazonaws.com/hrrr.{t:%Y%m%d}/conus/hrrr.t{t:%H}z.wrfsfcf00.grib2.idx"),
+    "hrrr": lambda: newest(1, 1, lambda t: f"https://noaa-hrrr-bdp-pds.s3.amazonaws.com/hrrr.{t:%Y%m%d}/conus/hrrr.t{t:%H}z.wrfsfcf00.grib2.idx"),
     "rrfs": lambda: newest(6, 1, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod/rrfs.{t:%Y%m%d}/{t:%H}/rrfs.t{t:%H}z.2dfld.3km.f000.conus.grib2.idx"),
     "gfs": lambda: newest(6, 1, lambda t: f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{t:%Y%m%d}/{t:%H}/atmos/gfs.t{t:%H}z.pgrb2.0p25.f000.idx"),
     "gefs": lambda: newest(6, 1, lambda t: f"https://noaa-gefs-pds.s3.amazonaws.com/gefs.{t:%Y%m%d}/{t:%H}/atmos/pgrb2ap5/geavg.t{t:%H}z.pgrb2a.0p50.f000"),

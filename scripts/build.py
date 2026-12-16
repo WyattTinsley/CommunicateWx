@@ -284,8 +284,12 @@ def models_step():
         if old and old.get("hp") and old.get("tag") and old["tag"] != tag:
             prev = [{k: old.get(k) for k in ("tag", "run", "init", "v", "nh", "base")}] + prev
             DELETE.append(f"acc/{mid}/{old['tag']}/")                  # running-total records only matter for the newest run
-        for p in prev[KEEP_RUNS:]: DELETE.append(f"h/{mid}/{p['tag']}/")
-        entry["prev"] = prev[:KEEP_RUNS]
+        kh = getattr(S, "keep_hours", None)                   # HRRR runs every hour: keep the last 12 hours of runs instead of 4
+        age = lambda t: (run - dt.datetime.strptime(t, "%Y%m%d%H")).total_seconds() / 3600
+        keep = [p for p in prev if age(p["tag"]) <= kh] if kh else prev[:KEEP_RUNS]
+        for p in prev:
+            if p not in keep: DELETE.append(f"h/{mid}/{p['tag']}/")
+        entry["prev"] = keep
         if old and old.get("pack") and not old.get("hp"): DELETE.append(f"{mid}/")                                    # old one-file-per-map layout
         MODELS.append(entry)
     for mid, old in live.items():                            # a model this build could not find a run for stays as it was

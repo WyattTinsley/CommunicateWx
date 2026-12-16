@@ -648,7 +648,10 @@ class _Regridded:
 class HRRR(_Regridded):
     id, name, res, meteo = "hrrr", "HRRR", "3 km", False
     hours = list(range(0, 19)) + list(range(21, 49, 3))      # hourly to 18 h, then every 3 h to 48 h (00/06/12/18z runs)
-    run_step = 6; short = True; hourly_points = True
+    run_step = 1; short = True; hourly_points = True             # every hourly run; the in-between runs only go to 18 h
+    keep_hours = 12                                              # older runs kept on R2: the last 12 hours of runs, not a count
+    @classmethod
+    def hours_for(cls, run): return list(HRRR.hours) if run.hour % 6 == 0 else list(range(0, 19))
     params_only = ["refc", "t2m", "ptype", "precip1", "wind10", "mslp", "cape", "d2m"]
     regions_only = ["conus"] + [k for k in US_REGIONS if k not in ("ak", "hi")]
     fields = {"t2m": ":TMP:2 m above ground", "d2m": ":DPT:2 m above ground", "msl": ":MSLMA:mean sea level",
@@ -662,9 +665,9 @@ class HRRR(_Regridded):
         return Herbie(run, model="hrrr", product="sfc", fxx=f, verbose=False, save_dir=os.environ.get("HERBIE_DIR", "/tmp/herbie"))
     @classmethod
     def latest_run(cls, now):
-        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=2); t = t.replace(hour=(t.hour // 6) * 6)
-        for k in range(4):
-            c = t - dt.timedelta(hours=6 * k)
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=1)
+        for k in range(6):
+            c = t - dt.timedelta(hours=k)
             try:
                 if cls.H(c, 0).grib: return c
             except Exception: pass
