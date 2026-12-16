@@ -370,7 +370,7 @@ function meteo(){
       return hrs.map((f,j)=>{const k=hrs.indexOf(f-24);return k<0||cum[j]==null||cum[k]==null?null:Math.max(0,cum[j]-cum[k])})})}
   async function drawEns(){
     const m=S.m,E=m.ensmeteo,a=find(S.ap);if(!a)return;
-    const ch=EFLAT.find(c=>c[0]===S.ch)||EFLAT[0],tz=a.tz,v=EVAR(ch[0]);
+    const okv=c=>!E.vars||E.vars.includes(EVAR(c[0])),ch=EFLAT.find(c=>c[0]===S.ch&&okv(c))||EFLAT.find(okv)||EFLAT[0],tz=a.tz,v=EVAR(ch[0]);
     const W=1000,L=62,R=20,Tp=14,pw=W-L-R;
     let svg,note="Each line or row is one ensemble member at the nearest model grid point (not a station observation). Snow uses a 10:1 snow-to-liquid ratio.";
     const fmtRun=ms=>{const r=new Date(ms);return`${String(r.getUTCHours()).padStart(2,"0")}z ${r.getUTCMonth()+1}/${r.getUTCDate()}`};
@@ -483,7 +483,7 @@ function meteo(){
     ov.addEventListener("pointermove",e=>{const r=svg.getBoundingClientRect(),sx=(e.clientX-r.left)/r.width*1000;let b=pts[0];pts.forEach(p=>{if(Math.abs(p.x-sx)<Math.abs(b.x-sx))b=p});ln.setAttribute("x1",b.x);ln.setAttribute("x2",b.x);ln.setAttribute("visibility","visible");tip.textContent=b.t;tip.style.display="block"});
     ov.addEventListener("pointerleave",()=>{ln.setAttribute("visibility","hidden");tip.style.display="none"})}
   function sides(){
-    const easy=typeof isSimple==="function"&&isSimple(),keep=c=>!easy||SIMPLE_CHARTS.includes(c[0])||c[0]===S.ch;
+    const easy=typeof isSimple==="function"&&isSimple(),ev=isEns(S.m)&&S.m.ensmeteo.vars,keep=c=>(!ev||!EFLAT.some(x=>x[0]===c[0])||ev.includes(EVAR(c[0])))&&(!easy||SIMPLE_CHARTS.includes(c[0])||c[0]===S.ch);
     const plist=G=>G.flatMap(([g,cs])=>{const k=cs.filter(keep);return k.length?[h("div",{class:"pgh",text:g}),...k.map(c=>h("button",{class:"pi",text:c[1],"aria-current":c[0]===S.ch?"true":false,onclick(){S.ch=c[0];go()}}))]:[]});
     const more=easy?h("p",{class:"simple-more"},["Showing the everyday charts. ",h("button",{class:"linkb",text:"See every chart (Expert view)",onclick(){setMode("expert")}})]):null;
     if(isEns(S.m))left.replaceChildren(h("h3",{text:"Parameter Selection"}),h("h4",{text:S.m.name+" · "+(S.m.ensmeteo.n||"")+" members"}),...plist(ECH),...(more?[more]:[]));
