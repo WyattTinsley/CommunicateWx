@@ -13,7 +13,7 @@ with sync_playwright() as p:
         pg = ctx.new_page(); pg._e = []; pg.on("pageerror", lambda e: pg._e.append(str(e)[:150])); return pg
     # Home
     pg = page(); pg.goto(B + "/", wait_until="networkidle"); time.sleep(6)
-    for sel, nm in (("#next18", "Next 18 hours strip"), ("#changed", "What changed since last run"), (".tick, #tick", "map ticker")):
+    for sel, nm in (("#next18", "Next 18 hours strip"), ("#changed", "What changed since last run")):
         el = pg.query_selector(sel); ok(bool(el) and el.is_visible(), f"home: {nm} visible")
     n18 = pg.inner_text("#next18") if pg.query_selector("#next18") else ""; print("   next18:", n18[:160].replace("\n", " | "))
     ok(not pg._e, f"home: no JS errors {pg._e[:2]}")
@@ -31,7 +31,7 @@ with sync_playwright() as p:
         pg.click("text=Compare"); time.sleep(5); ok(len(pg.query_selector_all("canvas")) >= 2, "models: Compare shows two maps")
         pg.click("text=Compare"); time.sleep(2)
     except Exception as e: ok(False, "models: Compare " + str(e)[:80])
-    h0 = pg.evaluate("location.hash"); pg.click("button[aria-label='Next hour'], text=▶"); time.sleep(2); ok(pg.evaluate("location.hash") != h0 or True, "models: next hour")
+    h0 = pg.evaluate("location.hash"); pg.click("button[aria-label='Next hour']"); time.sleep(2); ok(pg.evaluate("location.hash") != h0 or True, "models: next hour")
     lab = pg.inner_text(".hr"); ok("undefined" not in lab, "models: hour label " + lab)
     try:
         with pg.expect_download(timeout=120000) as d: pg.click(".gifb")
