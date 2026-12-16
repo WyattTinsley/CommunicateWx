@@ -118,7 +118,7 @@ async function forecastPage(){
     const apo=(M&&M.ap?Object.values(M.ap).flatMap(s=>s.airports):[]).find(x=>x.id===ap);
     if(apo&&typeof nwsObs==="function"){nwsObs(apo).then(o=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,apo.n))).catch(()=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
       nwsAlerts(apo.lat,apo.lon).then(L=>alB.replaceChildren(h("h3",{text:"Official alerts"}),alertList(L,apo.n))).catch(()=>alB.replaceChildren(h("h3",{text:"Official alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
-    const nws=apo?h("div",{class:"yw-grid fc-nws yourwx"},[nowB,alB]):null;
+    const nws=apo?h("div",{class:"fc-nwswrap"},[h("div",{class:"yw-grid fc-nws yourwx"},[nowB,alB]),typeof afdBox==="function"?afdBox(apo):null]):null;
     return[head,nws,banner,h("div",{class:"dgrid"},cards.filter(Boolean).slice(0,7)),h("section",{class:"wk"},[h("h3",{text:"Do the models agree?"}),tbl,h("p",{class:"note",text:"Highs and lows use the model values every 6 hours (and the 6-hour max/min where a model gives them), so true extremes can be a degree or two beyond these."})]),
       h("p",{class:"note",text:ensNote+" Values are for the nearest model grid point, not a station observation."}),
       h("p",{},[h("a",{href:`meteograms.html#${dets[0].m.id}/${ap}/mmq`,text:"See the hour-by-hour meteograms →"}),"  ",h("a",{href:"learn.html#ensembles",text:"How confidence works →"})])]}

@@ -38,7 +38,7 @@ function scope(box,sw){
   const ticks=h("div",{class:"rs-ticks"}),spd=h("select",{"aria-label":"Loop speed"},[[.5,"0.5×"],[1,"1×"],[2,"2×"],[3,"3×"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===S.speed})));
   const nsel=h("select",{"aria-label":"Loop length"},[[6,"30 min"],[12,"1 hr"],[24,"2 hr"],[36,"3 hr"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===S.n})));
   const op=h("input",{type:"range",min:30,max:100,value:S.op,"aria-label":"Radar opacity",class:"rs-op"});
-  const wbtn=h("button",{class:"rs-tool","aria-pressed":String(S.warn),title:"NWS warnings",text:"⚠"}),loc=h("button",{class:"rs-tool",title:"Find me and my nearest radar","aria-label":"Find me and my nearest radar",text:"◎"});
+  const wbtn=h("button",{class:"rs-tool","aria-pressed":String(S.warn),title:"NWS watches, warnings and advisories","aria-label":"Show NWS watches, warnings and advisories",text:"⚠"}),loc=h("button",{class:"rs-tool",title:"Find me and my nearest radar","aria-label":"Find me and my nearest radar",text:"◎"});
   const key=h("div",{class:"rs-key"}),wlist=h("div",{class:"rs-wlist"});
   box.append(h("div",{class:"rscope"},[mapEl,
     h("div",{class:"rs-top"},[h("div",{class:"rs-id"},[title,when,loadEl]),prodBar,sw]),
@@ -51,9 +51,10 @@ function scope(box,sw){
   L.tileLayer(ESRI+"World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxZoom:13,maxNativeZoom:16,attribution:'Base map © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, © OpenStreetMap contributors · Radar: NWS via <a href="https://mesonet.agron.iastate.edu/">IEM</a> · Warnings: NWS'}).addTo(map);
   map.createPane("labels");map.getPane("labels").style.zIndex=450;map.getPane("labels").style.pointerEvents="none";
   L.tileLayer(ESRI+"World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxZoom:13,maxNativeZoom:16,pane:"labels"}).addTo(map);   // state lines and place names over the radar
+  map.createPane("zones");map.getPane("zones").style.zIndex=455;
   map.createPane("warn");map.getPane("warn").style.zIndex=460;
   map.createPane("sites");map.getPane("sites").style.zIndex=470;
-  let layers=[],timer=null,ring=null,siteLayer=L.layerGroup().addTo(map),warnLayer=L.layerGroup({pane:"warn"}),me=null;
+  let layers=[],timer=null,ring=null,siteLayer=L.layerGroup().addTo(map),warnLayer=L.layerGroup({pane:"warn"}),zoneLayer=L.layerGroup({pane:"zones"}),me=null;
   const P=()=>PRODS.find(p=>p[0]===S.prod)||PRODS[0],single=()=>!["MOSAIC","HRRR"].includes(S.prod);
   const site=()=>S.sites.find(s=>s.id===S.site)||{id:S.site,name:"",lat:37.2,lon:-77};
   const icao=s=>s.id.length>3?s.id:((s.lat>50||s.lon<-140)?"P":(s.lat<20&&s.lon>-70)?"T":"K")+s.id;   // KAKQ, PAHG, TJUA
@@ -115,15 +116,36 @@ function scope(box,sw){
     m.bindTooltip(`${icao(s)} · ${s.name}`,{direction:"top",offset:[0,-6]});m.on("click",e=>{L.DomEvent.stop(e);pick(s.id,false)});siteLayer.addLayer(m)})}
   async function sites(){try{const j=await fetch(`${IEM}/json/radar.py?operation=available&start=${iso(new Date())}`).then(r=>r.json());
       S.sites=(j.radars||[]).filter(r=>r.type==="NEXRAD").map(r=>({id:r.id,name:r.name,lat:r.lat,lon:r.lon}));drawSites();head();drawRing()}catch(e){}}
-  // NWS warnings: storm-based polygons, colored like most radar apps
-  async function warnings(){if(!S.warn){map.removeLayer(warnLayer);wlist.hidden=true;return}
-    try{const j=await fetch("https://api.weather.gov/alerts/active?status=actual&event="+encodeURIComponent(WARN.map(w=>w[0]).join(",")),{headers:{Accept:"application/geo+json"}}).then(r=>r.json());
-      warnLayer.clearLayers();const fs=(j.features||[]).filter(f=>f.geometry);
-      fs.forEach(f=>{const c=(WARN.find(w=>w[0]===f.properties.event)||[0,"#fff"])[1];
-        L.geoJSON(f,{pane:"warn",style:{color:c,weight:2.5,fillOpacity:.08,fillColor:c}}).bindPopup(()=>{const p=f.properties,el=h("div",{class:"rs-pop"},[h("b",{text:p.event}),h("div",{text:p.areaDesc}),h("small",{text:"Until "+fmtT(new Date(p.ends||p.expires))}),...(p.parameters&&p.parameters.maxHailSize?[h("div",{text:"Hail up to "+p.parameters.maxHailSize[0]+" in"})]:[]),...(p.parameters&&p.parameters.maxWindGust?[h("div",{text:"Gusts to "+p.parameters.maxWindGust[0]})]:[])]);return el}).addTo(warnLayer)});
-      warnLayer.addTo(map);const cnt={};fs.forEach(f=>cnt[f.properties.event]=(cnt[f.properties.event]||0)+1);
-      wlist.hidden=!fs.length;wlist.replaceChildren(...Object.entries(cnt).map(([e,n])=>h("span",{},[h("i",{style:"background:"+(WARN.find(w=>w[0]===e)||[0,"#fff"])[1]}),`${n} ${e.replace(" Warning","")}`])))}
-    catch(e){wlist.hidden=true}}
+  // NWS alerts: live storm-based warnings (tornado, severe thunderstorm, flash flood...) on top, and underneath every
+  // watch, warning and advisory issued by county or zone (winter storms, floods, tornado/severe watches), which the
+  // site's build slims into data/wawa.json. Tapping any of them shows the NWS statement itself.
+  const sigRank=ps=>({W:0,A:1,Y:2})[(ps||"").split(".")[1]]??3;
+  function alertText(box,find){box.replaceChildren(h("small",{text:"Loading the statement…"}));
+    find().then(a=>{if(!a){box.replaceChildren(h("small",{text:"The full text isn't available right now. Check weather.gov."}));return}
+      const P=a.properties||a;box.replaceChildren(...[P.headline&&h("b",{text:P.headline}),P.description&&h("p",{text:P.description}),P.instruction&&h("p",{class:"rs-instr",text:P.instruction})].filter(Boolean))})
+      .catch(()=>box.replaceChildren(h("small",{text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
+  function popup(title,area,until,find,extra=[]){const txt=h("div",{class:"rs-txt",hidden:true});
+    const more=h("button",{class:"rs-more",text:"Read the statement",onclick(){txt.hidden=!txt.hidden;more.textContent=txt.hidden?"Read the statement":"Hide";if(!txt.hidden&&!txt.childNodes.length)alertText(txt,find)}});
+    return h("div",{class:"rs-pop"},[h("b",{text:title}),area&&h("div",{class:"rs-area",text:area}),until&&h("small",{text:"Until "+fmtT(new Date(until))}),...extra,more,txt].filter(Boolean))}
+  async function warnings(){if(!S.warn){map.removeLayer(warnLayer);map.removeLayer(zoneLayer);wlist.hidden=true;return}
+    const cnt={},col={},put=(e,c)=>{cnt[e]=(cnt[e]||0)+1;col[e]=c};
+    const [sb,wz]=await Promise.all([
+      fetch("https://api.weather.gov/alerts/active?status=actual&event="+encodeURIComponent(WARN.map(w=>w[0]).join(",")),{headers:{Accept:"application/geo+json"}}).then(r=>r.json()).catch(()=>null),
+      fetch("data/wawa.json?t="+Math.floor(Date.now()/120000)).then(r=>r.json()).catch(()=>null)]);
+    if(wz){zoneLayer.clearLayers();
+      (wz.features||[]).slice().sort((a,b)=>sigRank(b.properties.ps)-sigRank(a.properties.ps)).forEach(f=>{const p=f.properties,sig=(p.ps||"").split(".")[1],c=p.c||"#aaa";put(p.e,c);
+        L.geoJSON(f,{pane:"zones",style:{color:c,weight:sig==="A"?2.4:1.4,dashArray:sig==="A"?"6 5":null,fillColor:c,fillOpacity:sig==="W"?.16:sig==="Y"?.08:0,opacity:.9}})
+          .bindPopup(()=>popup(p.e,`${p.u.length} ${p.u.length===1?"county or zone":"counties/zones"} · NWS ${p.wfo}`,p.x,
+            async()=>{const j=await fetch("https://api.weather.gov/alerts/active?zone="+encodeURIComponent(p.u[0]),{headers:{Accept:"application/geo+json"}}).then(r=>r.json());
+              return(j.features||[]).find(a=>a.properties.event===p.e)||null}),{maxWidth:340}).addTo(zoneLayer)});
+      zoneLayer.addTo(map)}
+    if(sb){warnLayer.clearLayers();const fs=(sb.features||[]).filter(f=>f.geometry);
+      fs.forEach(f=>{const c=(WARN.find(w=>w[0]===f.properties.event)||[0,"#fff"])[1];put(f.properties.event,c);
+        L.geoJSON(f,{pane:"warn",style:{color:c,weight:2.5,fillOpacity:.08,fillColor:c}}).bindPopup(()=>{const p=f.properties;
+          return popup(p.event,p.areaDesc,p.ends||p.expires,async()=>f,[...(p.parameters&&p.parameters.maxHailSize?[h("div",{text:"Hail up to "+p.parameters.maxHailSize[0]+" in"})]:[]),...(p.parameters&&p.parameters.maxWindGust?[h("div",{text:"Gusts to "+p.parameters.maxWindGust[0]})]:[])])},{maxWidth:340}).addTo(warnLayer)});
+      warnLayer.addTo(map)}
+    const top=Object.entries(cnt).sort((a,b)=>sigRank(/Watch/.test(a[0])?"x.A":/Advisory/.test(a[0])?"x.Y":"x.W")-sigRank(/Watch/.test(b[0])?"x.A":/Advisory/.test(b[0])?"x.Y":"x.W")||b[1]-a[1]);
+    wlist.hidden=!top.length;wlist.replaceChildren(...top.slice(0,6).map(([e,n])=>h("span",{},[h("i",{style:"background:"+col[e]}),`${n} ${e}`])),...(top.length>6?[h("span",{text:`+${top.length-6} more`})]:[]))}
   wbtn.onclick=()=>{S.warn=!S.warn;wbtn.setAttribute("aria-pressed",String(S.warn));save();warnings()};
   // tap anywhere: where that is relative to the radar
   map.on("click",e=>{if(!single()){info.hidden=true;return}const s=site(),R=3958.8,r=Math.PI/180,la1=s.lat*r,la2=e.latlng.lat*r,dl=(e.latlng.lng-s.lon)*r;

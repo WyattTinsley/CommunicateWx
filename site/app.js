@@ -93,14 +93,14 @@ function uFmt(k,v,src){const x=UC[k](v),dec=(String(src).split(".")[1]||"").leng
   let t=(+x.toFixed(d)).toLocaleString("en-US",{maximumFractionDigits:d});return t==="-0"?"0":t}
 const NUM="([-−]?\\d[\\d,]*(?:\\.\\d+)?|[-−]?\\.\\d+)",nv=x=>parseFloat(String(x).replace(/,/g,"").replace("−","-"));
 const U_RULES=[
+  // a change in temperature ("2° warmer", "5° above normal") scales by 5/9 without the 32° offset
+  [new RegExp("([+-]?\\d+(?:\\.\\d+)?)°F?(?=\\s*(?:warmer|colder|cooler|higher|lower|above|below|swing|drop|rise|on average|change))","g"),(m,a)=>{const v=nv(a)*5/9;return(a.startsWith("+")&&v>0?"+":"")+(+v.toFixed(Math.abs(v)<3?1:0))+(m.includes("°F")?"°\u200bC":"°\u200b")}],
   // a size or spread in degrees ("each color band is 2°F", "off by 3°") is a difference too
   [new RegExp("((?:bands? (?:is|are|of)|every|off by|by|spread of|within|±)\\s*)(\\d+(?:\\.\\d+)?)\\s?°F?(?![\\dCNSEW])","g"),(m,pre,a)=>{const v=nv(a)*5/9;return pre+(+v.toFixed(v<3?1:0))+"°\u200bC"}],
   [new RegExp(NUM+"(\\s?(?:to|–|-)\\s?)"+NUM+"\\s?(in\\b(?!\\s*\\d)(?![a-z])|″|°F\\b|°(?![CF\\d])|mph\\b)","g"),(m,a,sep,b,u)=>{const k=u==="″"?"sn":u.startsWith("in")?"in":u.startsWith("°")?"F":"mph";
     return uFmt(k,nv(a),a)+sep+uFmt(k,nv(b),b)+(k==="F"?(u==="°F"?"°C":"°\u200b"):" "+UN[k])}],
   [/(\d{1,3})°(?= ?(?:wind|from|dir))/g,m=>m+"\u200b"],
   [new RegExp(NUM+"\\s?°F\\b","g"),(m,a)=>uFmt("F",nv(a),a)+"°C"],
-  // a change in temperature ("2° warmer", "5° above normal") scales by 5/9 without the 32° offset
-  [new RegExp("([+-]?\\d+(?:\\.\\d+)?)°(?=\\s*(?:warmer|colder|cooler|higher|lower|above|below|swing|drop|rise))","g"),(m,a)=>{const v=nv(a)*5/9;return(a.startsWith("+")&&v>0?"+":"")+(+v.toFixed(Math.abs(v)<3?1:0))+"°\u200b"}],
   // a temperature: whole degrees only (0.25° is a grid spacing), and never a compass bearing or latitude (37°N)
   [new RegExp("([-−]?\\d[\\d,]*)°(?![CFNSEWnsew\\d\\u200b.])","g"),(m,a,off,str)=>str[off-1]==="."||/\d\.$/.test(str.slice(Math.max(0,off-3),off))?m:uFmt("F",nv(a),a)+"°"],
   [new RegExp(NUM+"\\s?mph\\b","gi"),(m,a)=>uFmt("mph",nv(a),a)+" km/h"],
@@ -554,6 +554,20 @@ function myTown(){let id="";try{id=localStorage.getItem("meteoAirport")||""}catc
 // ---- National Weather Service: active alerts for a point, and the latest observation at (or near) an airport
 const NWS="https://api.weather.gov",nwsJ=u=>fetch(NWS+u,{headers:{Accept:"application/geo+json"}}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
 const ALERT_RANK=e=>/Warning/.test(e)?3:/Watch/.test(e)?2:/Advisory/.test(e)?1:0;
+// The local NWS office's Area Forecast Discussion: the forecasters' own reasoning behind the forecast
+async function nwsAFD(lat,lon){const pt=await nwsJ(`/points/${lat.toFixed(4)},${lon.toFixed(4)}`),cwa=pt.properties.cwa;
+  const L=await nwsJ(`/products/types/AFD/locations/${cwa}`),id=((L["@graph"]||[])[0]||{}).id;if(!id)throw 0;const P=await nwsJ(`/products/${id}`);
+  return{cwa,office:(pt.properties.relativeLocation&&pt.properties.relativeLocation.properties)||{},time:P.issuanceTime,text:P.productText||""}}
+function afdBox(apo){const body=h("div",{class:"afd-body"},[h("p",{class:"al-none",text:"Loading…"})]),sum=h("summary",{},[h("b",{text:"Forecaster discussion"}),h("span",{class:"afd-from",text:" from your local National Weather Service office"})]);
+  const box=h("details",{class:"afd"},[sum,body]);let done=false;
+  box.addEventListener("toggle",()=>{if(!box.open||done)return;done=true;nwsAFD(apo.lat,apo.lon).then(d=>{
+    // drop the header lines and the $$ / && separators; keep the sections (KEY MESSAGES, SHORT TERM, ...) as paragraphs
+    const t=d.text.replace(/\r/g,"").split("\n").slice(0).join("\n"),start=t.search(/^\.[A-Z]/m),secs=(start>=0?t.slice(start):t).replace(/\$\$[\s\S]*$/,"").split(/\n&&\n/);
+    body.replaceChildren(h("p",{class:"afd-meta",text:`NWS ${d.cwa} · issued ${new Date(d.time).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}`}),
+      ...secs.map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^\.([^.]+?)\.{2,}\s*([\s\S]*)$/);return h("section",{},[m?h("h4",{text:m[1].trim().replace(/\/.*$/,"")}):null,h("p",{text:(m?m[2]:x).replace(/\n(?![\n\-*•])/g," ").replace(/\n\n+/g,"\n\n")})])}),
+      h("a",{href:`https://forecast.weather.gov/product.php?site=${d.cwa}&issuedby=${d.cwa}&product=AFD`,target:"_blank",rel:"noopener",text:"Read it on weather.gov →"}))})
+    .catch(()=>{done=false;body.replaceChildren(h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Close and open this again in a minute."}))})});
+  return box}
 async function nwsAlerts(lat,lon){const j=await nwsJ(`/alerts/active?status=actual&point=${lat.toFixed(4)},${lon.toFixed(4)}`);
   return (j.features||[]).map(f=>f.properties).sort((a,b)=>ALERT_RANK(b.event)-ALERT_RANK(a.event))}
 function alertList(list,town){if(!list.length)return h("p",{class:"al-none",text:`No active alerts for ${town}.`});

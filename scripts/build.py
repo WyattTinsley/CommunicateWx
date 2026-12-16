@@ -308,6 +308,42 @@ try:                                                          # active hurricane
 except Exception as e:
     print("tropics:", e)
     if not (OUT / "tropics.json").exists(): (OUT / "tropics.json").write_text('{"activeStorms":[]}')
+# Watches, warnings and advisories issued by county or zone (winter storms, floods, tornado/severe watches...).
+# IEM's feed has the shapes but is ~4 MB, so it is slimmed here once per build for the radar's alert layer:
+# marine zones dropped, each event's counties merged into one feature, coordinates rounded.
+MARINE = {"SC", "GL", "SE", "SR", "HF", "MH", "UP", "BW", "SI", "LO", "MF", "MS", "RB", "SW"}
+try:
+    import requests
+    r = requests.get("https://mesonet.agron.iastate.edu/api/1/vtec/county_zone.geojson", timeout=60); r.raise_for_status()
+    ev, raw = {}, []
+    def rnd(c, d):                                           # round a ring/polygon and drop repeated points
+        if isinstance(c[0][0], list): return [q for q in (rnd(x, d) for x in c) if q]
+        out = []
+        for x, y in c:
+            pt = [round(x, d), round(y, d)]
+            if not out or pt != out[-1]: out.append(pt)
+        return out if len(out) >= 4 else []
+    for f in r.json().get("features", []):
+        p, g = f.get("properties") or {}, f.get("geometry")
+        if not g or p.get("phenomena") in MARINE or p.get("significance") not in ("W", "A", "Y"): continue
+        ugc = p.get("ugc") or ""
+        if not ugc[:2].isalpha() or ugc[:2] in ("AM", "AN", "GM", "PZ", "PK", "PH", "PM", "PS", "LM", "LS", "LH", "LE", "LO", "LC", "SL"): continue
+        k = (p.get("wfo"), p.get("ph_sig"), p.get("eventid"))
+        e = ev.setdefault(k, {"type": "Feature", "properties": {"e": p.get("event_label"), "c": p.get("nws_color"), "ps": p.get("ph_sig"),
+                                                                "wfo": p.get("wfo"), "x": p.get("utc_expire"), "u": []}, "geometry": {"type": "MultiPolygon", "coordinates": []}})
+        e["properties"]["u"].append(ugc)
+        polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
+        raw.append((e, polys))
+    for d in (3, 2):
+        for e in ev.values(): e["geometry"]["coordinates"] = []
+        for e, polys in raw: e["geometry"]["coordinates"].extend(q for q in rnd(polys, d) if q)
+        txt = json.dumps({"type": "FeatureCollection", "t": stamp, "features": list(ev.values())}, separators=(",", ":"))
+        if len(txt) < 1.2e6: break
+    (OUT / "wawa.json").write_text(txt)
+    print("alerts by county/zone:", len(ev), "events,", round((OUT / "wawa.json").stat().st_size / 1e6, 2), "MB")
+except Exception as e:
+    print("county/zone alerts:", e)
+    if not (OUT / "wawa.json").exists(): (OUT / "wawa.json").write_text('{"type":"FeatureCollection","features":[]}')
 (OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "ap": AP, "keys": KEYS, "links": CFG["links"], "latest": latest, "errors": errors}, separators=(",", ":")))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
 

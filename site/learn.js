@@ -262,3 +262,16 @@ function townPicker(all,cur,onPick,loadState,withGeo){
 
 // ---------------------------------------------------------------- shared header pieces (called from app.js shell())
 function modeToggle(){return h("button",{class:"modeb",title:"Simple view shows the everyday maps with plain names; Expert view shows every product",text:isSimple()?"Simple view":"Expert view","aria-label":"Switch between simple and expert view",onclick(){setMode(isSimple()?"expert":"simple")}})}
+
+// Glossary bubble: one floating box, placed under (or above) the word and always kept inside the screen,
+// so on a phone a definition near the right edge never runs off the side.
+(()=>{let tip=null,cur=null;
+  const get=()=>{if(!tip){tip=document.createElement("div");tip.className="gltip";tip.setAttribute("role","tooltip");tip.hidden=true;document.body.append(tip)}return tip};
+  function show(el){const t=get();cur=el;t.textContent=el.dataset.tip;t.hidden=false;const r=el.getBoundingClientRect(),w=t.offsetWidth,hh=t.offsetHeight;
+    t.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+"px";t.style.top=(r.bottom+6+hh<innerHeight-8?r.bottom+6:Math.max(8,r.top-6-hh))+"px"}
+  function hide(){if(tip)tip.hidden=true;cur=null}
+  document.addEventListener("mouseover",e=>{const g=e.target.closest&&e.target.closest(".gl");if(g&&g!==cur)show(g);else if(!g&&cur&&matchMedia("(hover:hover)").matches)hide()});
+  document.addEventListener("focusin",e=>{if(e.target.classList&&e.target.classList.contains("gl"))show(e.target)});
+  document.addEventListener("focusout",e=>{if(e.target===cur)hide()});
+  document.addEventListener("click",e=>{const g=e.target.closest&&e.target.closest(".gl");if(g){if(g===cur&&!tip.hidden&&!matchMedia("(hover:hover)").matches){hide();g.blur()}else show(g)}else hide()});
+  addEventListener("scroll",hide,{passive:true});addEventListener("resize",hide)})();
