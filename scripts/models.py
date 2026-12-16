@@ -1264,7 +1264,7 @@ def work(args):
                     d = outroot / mid / region / p["id"]; d.mkdir(parents=True, exist_ok=True)
                     arrs = {k: window(F[k], region) for k in p["need"]}
                     lon, lat = arrs[p["need"][0]][1], arrs[p["need"][0]][2]
-                    A = {k: v[0] for k, v in arrs.items()}
+                    A = {k: v[0] for k, v in arrs.items()}; st = 1
                     if len(lon) > 1100:                                   # very fine grids (HRRR) on wide maps: every 2nd point is plenty
                         st = int(np.ceil(len(lon) / 1100)); A = {k: v[::st, ::st] for k, v in A.items()}; lon, lat = lon[::st], lat[::st]
                     if p["anom"]:
@@ -1274,7 +1274,7 @@ def work(args):
                             cl = clim_field(key, valid, base)
                             if key == "z500": cl = cl / 9.80665
                             clims[key] = xr.DataArray(cl, coords={"latitude": base.latitude.values, "longitude": base.longitude.values}, dims=("latitude", "longitude"))
-                        arr = fn(A, window(clims[key], region)[0])
+                        arr = fn(A, window(clims[key], region)[0][::st, ::st])   # thinned the same way as the model grid
                     elif p["ptype"]:
                         arr = None
                     else:
