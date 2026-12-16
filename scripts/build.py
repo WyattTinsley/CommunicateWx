@@ -237,7 +237,7 @@ def models_step():
         if entry.get("ensmeteo") and ens_due(entry, old): publish_ens(mid, entry, old)
         elif old and old.get("ensmeteo"): entry["ensmeteo"] = old["ensmeteo"]
         else: entry.pop("ensmeteo", None)
-        if old and old.get("hp") and old.get("tag") and old["tag"] != tag: DELETE += [f"h/{mid}/{old['tag']}/", f"acc/{mid}/{old['tag']}/"]    # previous run
+        if old and old.get("hp") and old.get("tag") and old["tag"] != tag: DELETE.extend([f"h/{mid}/{old['tag']}/", f"acc/{mid}/{old['tag']}/"])    # previous run
         if old and old.get("pack") and not old.get("hp"): DELETE.append(f"{mid}/")                                    # old one-file-per-map layout
         MODELS.append(entry)
     for mid, old in live.items():                            # a model this build could not find a run for stays as it was
