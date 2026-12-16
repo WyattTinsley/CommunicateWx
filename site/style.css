@@ -392,3 +392,4 @@ main>div>.rmode{display:inline-flex;background:var(--hd);margin:0 0 12px}
   .rs-bottom{left:8px;right:8px;bottom:8px;gap:8px}.rs-opts{width:100%;justify-content:space-between}.rs-key{width:100%}
   .rs-tools{top:auto;bottom:170px;transform:none;right:8px}.rs-wlist{top:auto;bottom:170px;left:8px}.rs-info{bottom:170px;right:60px}
   .rscope .leaflet-control-zoom{display:none}}
+.rscope [hidden]{display:none!important}
