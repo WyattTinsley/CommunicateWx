@@ -20,6 +20,9 @@ function mergeSrc(e,g){const m={...e,alt:g,src:{}},pr=new Map(e.params.map(p=>[p
   m.params.forEach(p=>{const gp=g.params.find(x=>x.id===p.id);if(!gp)return;for(const[r,h]of Object.entries(gp.regions||{}))if(h.length>(p.regions[r]||[]).length){p.regions[r]=h;m.src[r+"/"+p.id]=1}});
   const ids=new Set(e.regions.map(r=>r.id));m.regions=[...e.regions,...g.regions.filter(r=>!ids.has(r.id))];
   m.nh=Math.max(e.nh||0,g.nh||0);return m}
+// Until a real photo.jpg is added, show initials in the photo's frame instead of an empty box
+function photoFallback(sel){document.querySelectorAll(sel).forEach(i=>{i.loading="eager";const sw=()=>{if(!i.isConnected)return;const d=h("div",{class:i.className+" photofb","aria-label":i.alt,role:"img",text:(i.alt||"").split(/\s+/).map(w=>w[0]||"").join("").slice(0,2)});i.replaceWith(d)};
+  i.addEventListener("error",sw);if(i.complete&&!i.naturalWidth)sw()})}
 async function loadManifest(){
   const [P,R]=await Promise.all([fetch("data/manifest.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()),
     HAS_SERVER?fetch(LIVE+"/models.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null]);
@@ -432,11 +435,11 @@ async function init(){
   shell();phoneTabs();applyPhone();
   if(D.page==="home"){document.getElementById("tick").remove();
     const ns=document.getElementById("notes");if(ns&&typeof loadNotes==="function")loadNotes().then(N=>{if(!N.length){ns.remove();return}ns.append(...N.slice(0,3).map(n=>glossify(noteEl(n))))});
-    document.querySelectorAll(".about .photo").forEach(i=>{const gone=()=>i.remove();i.addEventListener("error",gone);if(i.complete&&!i.naturalWidth)gone()});
+    photoFallback(".about .photo");
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
       cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}next18();whatChanged();schedule();return}
-  if(D.page==="about"){document.getElementById("tick").remove();document.querySelectorAll(".ab-hero .photo").forEach(i=>{const gone=()=>i.remove();i.addEventListener("error",gone);if(i.complete&&!i.naturalWidth)gone()});
+  if(D.page==="about"){document.getElementById("tick").remove();photoFallback(".ab-hero .photo");
     document.querySelectorAll("a[data-todo]").forEach(a=>{if(a.getAttribute("href")!=="#")return;a.removeAttribute("href");a.classList.add("soon");a.setAttribute("aria-disabled","true");
       const sp=a.querySelector("span");if(sp)sp.textContent="Coming soon";else a.append(h("span",{text:"Coming soon"}))});return}
   if(D.page!=="mjo")document.getElementById("tick").remove();
