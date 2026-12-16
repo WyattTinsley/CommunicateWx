@@ -37,7 +37,7 @@ async function forecastPage(){
   const med=a=>pct(a,.5);
   const r2=v=>v==null?"–":v<.005?"0":v.toFixed(2).replace(/^0\./,"."),r1=v=>v==null?"–":v<.05?"0":v<10?v.toFixed(1):Math.round(v)+"";
   function build(a,dets,ens,tz){
-    const now=Date.now(),days=[];for(let k=0;k<7;k++){const ms=now+k*864e5;days.push({key:dayKey(ms,tz),ms,label:k===0?"Today":k===1?"Tomorrow":dayLab(ms,tz).split(",")[0],full:dayLab(ms,tz)})}
+    const now=Date.now(),days=[];for(let k=0;k<8;k++){const ms=now+k*864e5;days.push({key:dayKey(ms,tz),ms,label:k===0?"Today":k===1?"Tomorrow":dayLab(ms,tz).split(",")[0],full:dayLab(ms,tz)})}
     const D=Object.fromEntries(days.map(d=>[d.key,{...d,det:[],eq:[],es:[],et:[]}]));
     // deterministic: highs/lows, precipitation, snow, cloud for each local day
     dets.forEach(({m,D:X,A})=>{const V=A.v,r0=Date.parse(X.run+"Z"),per={};
@@ -119,7 +119,7 @@ async function forecastPage(){
     if(apo&&typeof nwsObs==="function"){nwsObs(apo).then(o=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,apo.n))).catch(()=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
       nwsAlerts(apo.lat,apo.lon).then(L=>alB.replaceChildren(h("h3",{text:"Official alerts"}),alertList(L,apo.n))).catch(()=>alB.replaceChildren(h("h3",{text:"Official alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
     const nws=apo?h("div",{class:"yw-grid fc-nws yourwx"},[nowB,alB]):null;
-    return[head,nws,banner,h("div",{class:"dgrid"},cards),h("section",{class:"wk"},[h("h3",{text:"Do the models agree?"}),tbl,h("p",{class:"note",text:"Highs and lows use the model values every 6 hours (and the 6-hour max/min where a model gives them), so true extremes can be a degree or two beyond these."})]),
+    return[head,nws,banner,h("div",{class:"dgrid"},cards.filter(Boolean).slice(0,7)),h("section",{class:"wk"},[h("h3",{text:"Do the models agree?"}),tbl,h("p",{class:"note",text:"Highs and lows use the model values every 6 hours (and the 6-hour max/min where a model gives them), so true extremes can be a degree or two beyond these."})]),
       h("p",{class:"note",text:ensNote+" Values are for the nearest model grid point, not a station observation."}),
       h("p",{},[h("a",{href:`meteograms.html#${dets[0].m.id}/${ap}/mmq`,text:"See the hour-by-hour meteograms →"}),"  ",h("a",{href:"learn.html#ensembles",text:"How confidence works →"})])]}
   run();

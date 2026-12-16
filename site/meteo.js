@@ -157,10 +157,14 @@ function meteo(){
     hrs.forEach((f,i)=>{if((hasMx&&f===0)||f>240||TX[i]==null||TN[i]==null)return;const key=new Intl.DateTimeFormat("en-CA",{timeZone:tz}).format(new Date(ms(f)-3*3600e3));(days[key]=days[key]||[]).push(i)});
     const rows=Object.values(days).filter(w=>w.length>=3).map(w=>({hi:Math.max(...w.map(i=>TX[i])),lo:Math.min(...w.map(i=>TN[i])),ms:ms(hrs[w[0]])-3*3600e3,q:w.reduce((a,i)=>a+(V.apcp&&V.apcp[i]||0),0),sn:w.reduce((a,i)=>a+(V.sn6&&V.sn6[i]||0),0)}));
     if(!rows.length)return null;
-    const avg=a=>a.reduce((x,y)=>x+y,0)/Math.max(a.length,1),A=avg(rows.slice(0,3).map(r=>r.hi)),B=avg(rows.slice(3,7).map(r=>r.hi));
-    const start=A<32?"A frigid start":A<42?"A chilly start":A<60?"A mild start":A<80?"A warm start":"A hot start",trend=B-A>=4?"then milder later in the week":B-A<=-4?"then colder later in the week":"with little change through the week";
-    const sday=rows.find(r=>r.sn>=1),wday=rows.find(r=>r.q>=.25&&r.sn<1),dn=r=>fmtDay(r.ms,tz)[1];
-    const head=`${start}, ${trend}`+(sday?`; snow on ${dn(sday)}`:wday?`; rain on ${dn(wday)}`:"");
+    // Headline over the whole period: the start, the middle (days 4-7) and, when the run goes that far, the end (days 8-10)
+    const avg=a=>a.reduce((x,y)=>x+y,0)/Math.max(a.length,1),A=avg(rows.slice(0,3).map(r=>r.hi)),B=rows.length>3?avg(rows.slice(3,7).map(r=>r.hi)):A,Cc=rows.length>7?avg(rows.slice(7).map(r=>r.hi)):B;
+    const dn=(r,i=rows.indexOf(r))=>i===0?"today":i===1?"tomorrow":(i>=7?"next ":"")+fmtDay(r.ms,tz)[1];
+    const start=A<32?"A frigid start":A<42?"A chilly start":A<60?"A mild start":A<80?"A warm start":"A hot start";
+    const mid=B-A>=4?`milder by ${dn(rows[3])}`:B-A<=-4?`colder by ${dn(rows[3])}`:"";
+    const late=rows.length>7&&Cc-B>=6?`warming up by ${dn(rows[7])}`:rows.length>7&&Cc-B<=-6?`turning much colder by ${dn(rows[7])}`:"";
+    const sday=rows.find(r=>r.sn>=1),wday=rows.find(r=>r.q>=.25&&r.sn<1);
+    const head=start+(mid?`, ${mid}`:"")+(late?`, then ${late}`:"")+(!mid&&!late?", with little change":"")+(sday?`; snow ${dn(sday).startsWith("to")?"":"on "}${dn(sday)}`:wday?`; rain ${dn(wday).startsWith("to")?"":"on "}${dn(wday)}`:"");
     const W=1000,L=52,R=110,T=30,ph=270,pw=W-L-R,n=rows.length,X=i=>L+pw*(i+.5)/n;
     const all=rows.flatMap(r=>[r.hi,r.lo]),lo=Math.floor((Math.min(...all)-4)/10)*10,hi=Math.ceil((Math.max(...all)+4)/10)*10,Y=v=>T+(hi-v)/(hi-lo)*ph;
     const qmax=Math.max(.25,...rows.map(r=>r.q)),PB=T+ph+150,PH=60,Ht=PB+34,svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart edchart",role:"img","aria-label":"Daily highs and lows"});
