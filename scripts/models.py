@@ -204,6 +204,7 @@ def clim_field(key, valid, like):
 
 # ----------------------------------------------------------------------------- sources
 _ONLY_REGIONS = set(filter(None, os.environ.get("MODEL_REGIONS", "").split(",")))   # test runs: limit regions
+_SKIP_REGIONS = set(filter(None, os.environ.get("MODEL_SKIP_REGIONS", "").split(",")))   # big maps the server already draws
 
 class GFS:
     id, name, res, meteo = "gfs", "GFS", "0.25°", True
@@ -1256,6 +1257,7 @@ def work(args):
             for region, R in REGIONS.items():
                 if f > R["maxh"] or (R["params"] is not None and p["id"] not in R["params"]): continue
                 if _ONLY_REGIONS and region not in _ONLY_REGIONS: continue
+                if region in _SKIP_REGIONS: continue
                 if R["group"] == "States" and f > STATE_SHORT.get(p["id"], 999): continue
                 if R["group"] in getattr(S, "skip_groups", ()): continue
                 if getattr(S, "regions_only", None) and region not in S.regions_only: continue

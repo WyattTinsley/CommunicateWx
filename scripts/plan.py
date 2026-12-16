@@ -58,12 +58,16 @@ pool.shutdown(wait=False, cancel_futures=True)
 gh = {}                                               # how far GitHub's own copy of each run got
 try: gh = {e["id"]: (e.get("tag"), e.get("nh", 0)) for e in requests.get("https://communicatewx.com/data/manifest.json", params={"t": now.isoformat()}, timeout=15).json().get("models", [])}
 except Exception: pass
+# Models the server is keeping up with: it draws their big maps (North America, CONUS, hemisphere) within minutes,
+# and GitHub's parallel machines draw only the state and regional close-ups, which take the server's 2 CPUs hours.
+FAST = "na,conus,nh"
+skip = {}
 for m in list(runs):
     t = dt.datetime.fromisoformat(runs[m]).strftime("%Y%m%d%H")
-    if m in srv and srv[m][0] >= t and (gh.get(m, (None,))[0] != srv[m][0] or srv[m][1] >= gh[m][1]):
-        print("server has", m, srv[m], "- left to it"); runs.pop(m)
+    if m in srv and srv[m][0] >= t:
+        print("server has", m, srv[m], "- GitHub draws only states and regions"); skip[m] = FAST
 if not runs: raise SystemExit("no model runs found")
-matrix = {"include": [{"model": m, "shard": i, "n": MODELS[m], "run": r} for m, r in runs.items() for i in range(MODELS[m])]}
+matrix = {"include": [{"model": m, "shard": i, "n": MODELS[m], "run": r, "skip": skip.get(m, "")} for m, r in runs.items() for i in range(MODELS[m])]}
 print("runs", runs, flush=True)
 out = os.environ.get("GITHUB_OUTPUT")
 if out:

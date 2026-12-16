@@ -22,6 +22,7 @@ BASE = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstrip(
 BUCKET = os.environ.get("R2_BUCKET", "wyattsweather")
 PROCS = int(os.environ.get("CWX_PROCS", "4"))
 PREFIX = os.environ.get("CWX_PREFIX", "")                # tests write under e.g. "wtest/" so the live site is untouched
+FULL = os.environ.get("CWX_FULL", "0") == "1"              # draw states and regions here too (only if GitHub can't)
 DP = "srv/"                                              # the server's maps live under srv/, apart from GitHub's, so the two never overwrite each other
 ONCE = os.environ.get("CWX_ONCE") == "1"
 AHEAD = int(os.environ.get("CWX_AHEAD", "0")) or PROCS   # not-yet-drawn hours to try per pass (one per CPU, so each is live minutes after it lands)
@@ -207,7 +208,8 @@ def main():
             except Exception: log(f"{mid}: error"); traceback.print_exc()   # model people watch most never waits behind the rest
             save_state(S_all)
             if changed: break
-        if not changed:                                        # nothing new waiting: fill in regions and states
+        if not changed and FULL:                               # nothing new waiting: fill in regions and states (off by default:
+                                                               # GitHub's parallel machines draw those much faster)
             for mid in MODELS:
                 try:
                     if step(mid, S_all, "full"): changed = True; save_state(S_all); break

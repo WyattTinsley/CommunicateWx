@@ -13,10 +13,19 @@ for(const fn of ["append","prepend","replaceChildren"]){const o=Element.prototyp
 // Turn this on once the always-on server is running (it publishes maps.communicatewx.com/live/...).
 // While it is off the site doesn't ask for those files, so visitors see no 404s and R2 gets no extra reads.
 const HAS_SERVER=true;
+// One model run drawn in two places: the always-on server draws the big maps the minute data lands, GitHub's parallel
+// machines draw the state and regional close-ups. Each map/region takes whichever copy has more hours; .alt holds the other.
+function mergeSrc(e,g){const m={...e,alt:g,src:{}},pr=new Map(e.params.map(p=>[p.id,p]));
+  m.params=[...e.params.map(p=>({...p,regions:{...p.regions}})),...g.params.filter(p=>!pr.has(p.id)).map(p=>({...p,regions:{}}))];
+  m.params.forEach(p=>{const gp=g.params.find(x=>x.id===p.id);if(!gp)return;for(const[r,h]of Object.entries(gp.regions||{}))if(h.length>(p.regions[r]||[]).length){p.regions[r]=h;m.src[r+"/"+p.id]=1}});
+  const ids=new Set(e.regions.map(r=>r.id));m.regions=[...e.regions,...g.regions.filter(r=>!ids.has(r.id))];
+  m.nh=Math.max(e.nh||0,g.nh||0);return m}
 async function loadManifest(){
   const [P,R]=await Promise.all([fetch("data/manifest.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()),
     HAS_SERVER?fetch(LIVE+"/models.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null]);
-  if(R&&R.models)R.models.forEach(e=>{const ms=P.models||(P.models=[]),i=ms.findIndex(x=>x.id===e.id);if(i<0)ms.push(e);else if(!ms[i].tag||(e.tag||"")>ms[i].tag||(e.tag===ms[i].tag&&(e.nh||0)>=(ms[i].nh||0)))ms[i]=e});
+  if(R&&R.models)R.models.forEach(e=>{const ms=P.models||(P.models=[]),i=ms.findIndex(x=>x.id===e.id);if(i<0){ms.push(e);return}const g=ms[i];
+    if(e.hp&&g.hp&&e.tag===g.tag&&e.base!==g.base)ms[i]=mergeSrc(e,g);              // same run: server's big maps + GitHub's close-ups
+    else if(!g.tag||(e.tag||"")>g.tag||(e.tag===g.tag&&(e.nh||0)>=(g.nh||0)))ms[i]=e});
   const AP=P.ap||{};(P.models||[]).forEach(m=>["meteo","hourly"].forEach(k=>{const v=m[k];        // airports are stored once per state; models list state codes
     if(Array.isArray(v)&&typeof v[0]==="string")m[k]=v.filter(st=>AP[st]).map(st=>({st,name:AP[st].name,airports:AP[st].airports}))}));
   return P}
@@ -107,7 +116,7 @@ function models(){
     if(!cur()||!regOK(S.r,cur()))S.p=(S.m.params.find(p=>p.id==="t2m"&&regOK(S.r,p))||S.m.params.find(p=>regOK(S.r,p))||S.m.params[0]).id;
     if(typeof isSimple==="function"&&isSimple()&&!SIMPLE_MAPS.some(x=>x[0]===S.p)){const e=SIMPLE_MAPS.map(x=>S.m.params.find(p=>p.id===x[0]&&regOK(S.r,p))).find(Boolean);if(e)S.p=e.id}};
   fix();
-  const pad=n=>String(n).padStart(3,"0"),url=(f,m=S.m)=>m.hp?`hp:${m.id}/${m.tag}/${m.sig||""}/${S.r}/${S.p}/${pad(f)}`:`${m.base?m.base+"/":"data/models/"}${m.id}/${S.r}/${S.p}/${pad(f)}.webp?r=${encodeURIComponent(m.v||m.run)}`;
+  const pad=n=>String(n).padStart(3,"0"),srcFor=m=>m.alt&&m.src&&m.src[S.r+"/"+S.p]?m.alt:m,url=(f,m=S.m)=>m.hp?`hp:${srcFor(m).base}/${m.id}/${m.tag}/${m.sig||""}/${S.r}/${S.p}/${pad(f)}`:`${m.base?m.base+"/":"data/models/"}${m.id}/${S.r}/${S.p}/${pad(f)}.webp?r=${encodeURIComponent(m.v||m.run)}`;
   const tagOf=m=>m.tag||(m.run||"").replace(/[-:T]/g,"").slice(0,10);
   const hrs=()=>cur().regions[S.r]||[];
   // ---- frame cache + canvas: every frame is decoded before it is shown, so stepping and playing never flicker
@@ -133,7 +142,7 @@ function models(){
   eps:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifsens:"https://www.ecmwf.int/en/forecasts/datasets/open-data",gdps:"https://eccc-msc.github.io/open-data/msc-data/nwp_gdps/readme_gdps_en/",
   geps:"https://eccc-msc.github.io/open-data/msc-data/nwp_geps/readme_geps_en/"};
 const srcUrl=id=>SRC_URL[id]||"https://registry.opendata.aws/noaa-gfs-bdp-pds/";
-function hpIndex(m=S.m){const k=m.id+"|"+m.v;if(!hidx.has(k)){const pr=fetch(`${m.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(m.v)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(X=>{X.ki=new Map(X.keys.map((k,i)=>[k,i]));X.cum={};return X});hidx.set(k,pr);pr.catch(()=>hidx.delete(k))}return hidx.get(k)}
+function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const pr=fetch(`${m.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(m.v)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(X=>{X.ki=new Map(X.keys.map((k,i)=>[k,i]));X.cum={};return X});hidx.set(k,pr);pr.catch(()=>hidx.delete(k))}return hidx.get(k)}
   async function hpBlob(f,m=S.m){const X=await hpIndex(m),e=X.h[String(f)];if(!e)return null;const i=X.ki.get(S.r+"/"+S.p),L=e[1];if(i==null||i>=L.length||!L[i])return null;
     let c=X.cum[f];if(!c){c=[0];for(const n of L)c.push(c[c.length-1]+n);X.cum[f]=c}
     const o=c[i],l=L[i],u=`${m.base}/h/${m.id}/${m.tag}/${e[0]}.pk`,r=await fetch(u,{headers:{Range:`bytes=${o}-${o+l-1}`}});
@@ -141,7 +150,7 @@ function hpIndex(m=S.m){const k=m.id+"|"+m.v;if(!hidx.has(k)){const pr=fetch(`${
     if(r.ok){const b=new Uint8Array(await r.arrayBuffer());return new Blob([b.subarray(o,o+l)],{type:"image/webp"})}return null}
   function fetchFrame(f,m=S.m){const key=url(f,m);if(cache.has(key))return cache.get(key);
     const im=new Image();im.decoding="async";const pr=new Promise(res=>{im.onload=()=>{(im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>res(im))};im.onerror=()=>res(null)});
-    if(m.hp)hpBlob(f,m).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());
+    if(m.hp)hpBlob(f,srcFor(m)).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());
     else if(m.pack)packBlob(f,m).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());else im.src=key;
     function res0(){im.onerror()}
     cache.set(key,pr);pr.then(v=>{if(v){cache.set(key+"#",v);if(m===S.m)markHour(f)}});return pr}
