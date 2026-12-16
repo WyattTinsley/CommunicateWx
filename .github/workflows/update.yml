@@ -51,7 +51,7 @@ jobs:
       - run: python scripts/shard.py ${{ matrix.model }} ${{ matrix.shard }} ${{ matrix.n }}
         timeout-minutes: 80
         env:
-          SHARD_BUDGET: "540"   # stop after 9 min; finished hours are cached and the next build carries on
+          SHARD_BUDGET: "210"   # stop after 3.5 min so new hours go live about every 5 min; finished hours are cached and the next build carries on
         continue-on-error: true
       - uses: actions/upload-artifact@v4
         if: always()
@@ -123,7 +123,7 @@ jobs:
           PY
           fi
   # GitHub's schedule is best-effort and often skips runs when it is busy. So every build ends by starting the
-  # next one, unless another build is already running or waiting. Builds stay at least 10 minutes apart.
+  # next one, unless another build is already running or waiting. Builds start about every 5 minutes.
   next:
     needs: [plan, site]
     if: ${{ always() }}
@@ -139,8 +139,8 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           started=$(gh api "repos/$REPO/actions/runs/$RUN_ID" -q .run_started_at)
-          wait=$(( 600 - ( $(date -u +%s) - $(date -u -d "$started" +%s) ) ))
-          if [ "$wait" -gt 0 ]; then echo "waiting ${wait}s so builds stay 10 minutes apart"; sleep "$wait"; fi
+          wait=$(( 300 - ( $(date -u +%s) - $(date -u -d "$started" +%s) ) ))
+          if [ "$wait" -gt 0 ]; then echo "waiting ${wait}s so builds stay 5 minutes apart"; sleep "$wait"; fi
           others=0
           for s in queued in_progress waiting pending requested; do
             n=$(gh api "repos/$REPO/actions/workflows/update.yml/runs?status=$s&per_page=20" -q "[.workflow_runs[] | select(.id != $RUN_ID)] | length")
