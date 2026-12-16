@@ -192,3 +192,11 @@ for name, fn in [("cpc images", cpc_images), ("oni", oni_chart), ("tele forecast
     safe(name, fn)
 (OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "links": CFG["links"], "latest": latest, "errors": errors}, indent=1))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
+
+# Cache-bust the page code so visitors get the new app.js/style.css right after each deploy
+import re as _re
+_v = now.strftime("%Y%m%d%H%M")
+for _f in (ROOT / "site").glob("*.html"):
+    _t = _f.read_text()
+    _t2 = _re.sub(r'(src="(?:app|meteo)\.js|href="style\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
+    if _t2 != _t: _f.write_text(_t2)
