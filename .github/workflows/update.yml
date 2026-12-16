@@ -53,6 +53,8 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python scripts/shard.py ${{ matrix.model }} ${{ matrix.shard }} ${{ matrix.n }}
         timeout-minutes: 80
+        env:
+          SHARD_BUDGET: "540"   # stop after 9 min; finished hours are cached and the next build carries on
         continue-on-error: true
       - uses: actions/upload-artifact@v4
         if: always()

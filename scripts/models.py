@@ -1029,9 +1029,16 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
         pool = Pool(procs or os.cpu_count() or 2, maxtasksperchild=4)
         try:
             it = pool.imap_unordered(_work_tagged, jobs)
-            for _ in jobs:
-                try: fh, (done, nt, pts) = it.next(timeout=limit)
+            budget = float(os.environ.get("SHARD_BUDGET", "0") or 0)       # seconds; the rest is picked up by the next build
+            stop = time.time() + budget if budget else None
+            for k_, _ in enumerate(jobs):
+                wait = limit if stop is None else min(limit, stop - time.time())
+                if wait <= 0:
+                    print(f"time budget used: {k_}/{len(jobs)} hours finished this build, the rest wait for the next one", flush=True); break
+                try: fh, (done, nt, pts) = it.next(timeout=wait)
                 except mp.TimeoutError:
+                    if stop is not None and time.time() >= stop - 1:
+                        print(f"time budget used: {k_}/{len(jobs)} hours finished this build, the rest wait for the next one", flush=True); break
                     notes.append(f"gave up: no forecast hour finished within {limit // 60} min"); print(notes[-1], flush=True); break
                 notes += [n for n in nt if "not published yet" not in n]
                 if pts is not None and not nt:                            # only mark an hour finished if nothing went wrong
