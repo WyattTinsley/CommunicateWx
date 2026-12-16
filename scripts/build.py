@@ -210,6 +210,9 @@ def models_step():
         entry, notes = models.assemble(mid, OUT / "models", run, ROOT / "mcache", S.hours)
         old = live.get(mid)
         for n in notes[:12]: errors.append(f"{mid} map: " + n)
+        _ver = lambda e: int(str((e or {}).get("sig", "v0")).split("-")[0].lstrip("v") or 0)
+        if old and _ver(old) > _ver(entry):                    # a newer build already published newer styling: never go back
+            print(f"{mid}: live entry is from newer code (v{_ver(old)} > v{_ver(entry)}); keeping it"); MODELS.append(old); continue
         if not base:
             if entry["params"]: MODELS.append(entry)
             continue

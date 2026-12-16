@@ -13,6 +13,14 @@ const SIMPLE_MAPS=[["ptype","Rain, snow or ice?"],["t2m","Temperature"],["t2m_an
   ["mslp","Highs, lows & storm systems"],["cloud","Clouds"],["z500","Jet stream pattern"]];
 const SIMPLE_CHARTS=["hilo","mmq","winter","sfc","temp","precip","qplume","splume","mv_t2m","spread_qpf","spread_snow"];
 
+// Expert product list: the model groups folded into six sections, each with short sub-headers
+const SECTIONS=[["Temperature","🌡️",["Surface · Temperature"]],["Rain, Snow & Ice","🌨️",["Surface · Precipitation","Surface · Winter"]],
+  ["Wind & Storm Systems","🌀",["Surface · Pressure & Wind"]],["Clouds, Moisture & Thunderstorms","⛈️",["Surface · Clouds","Surface · Moisture","Surface · Convection"]],
+  ["Upper Air (Jet Stream)","✈️",["Upper Air · 850 mb","Upper Air · 500 mb","Upper Air · 250 mb"]],["Ensemble Spread","📊",["Ensemble · Spread"]]];
+const SUBHEAD={"Surface · Precipitation":"Rain & totals","Surface · Winter":"Snow & ice","Surface · Clouds":"Clouds","Surface · Moisture":"Moisture","Surface · Convection":"Thunderstorm fuel",
+  "Upper Air · 850 mb":"850 mb · about 5,000 ft","Upper Air · 500 mb":"500 mb · about 18,000 ft","Upper Air · 250 mb":"250 mb · jet stream level"};
+const sectionOf=g=>(SECTIONS.find(x=>x[2].includes(g))||[g,"•",[g]]);
+
 // ---------------------------------------------------------------- glossary (hover or tap a dotted word)
 const GLOSS={
   "QPF":"Quantitative Precipitation Forecast: how much rain, or snow melted down to water, the model expects, in inches.",
@@ -151,9 +159,12 @@ const GUIDES=[
   ["meteograms","Meteograms: one place, hour by hour",["A meteogram is a forecast for one point, drawn as charts over time. It's the quickest way to answer 'when will the rain start' or 'how cold will it get Thursday night'.","Values come from the nearest model grid point, so mountains, coasts and cities can make your spot differ a bit."]]];
 function learnPage(){
   app.append(h("h1",{text:"Learn"}),glossify(h("p",{class:"lede",text:"Short, plain-English guides to reading weather maps and models, plus hands-on tools. The dotted words anywhere on the site have quick definitions: hover or tap them."})));
-  const toc=h("nav",{class:"ltoc","aria-label":"Guides"},[["sim","Rain, snow or ice? simulator"],["real","Why your town gets what it gets"],...GUIDES.map(g=>[g[0],g[1]])].map(([id,t])=>h("a",{href:"#"+id,text:t})));
-  app.append(toc);
-  // simulator
+  const TABS=[["sim","Rain, snow or ice? Try it","Move two sliders and watch what falls"],["real","Why your town gets what it gets","Real model temperatures for your town"],["guides","Guides","How to read maps, ensembles, snow ratios and more"]];
+  const bar=h("div",{class:"ltabs",role:"tablist"}),panes={};
+  const show=k=>{Object.entries(panes).forEach(([id,el])=>el.hidden=id!==k);bar.querySelectorAll("button").forEach(b=>b.setAttribute("aria-selected",b.dataset.k===k?"true":"false"));history.replaceState(null,"","#"+k)};
+  TABS.forEach(([k,t,sub])=>bar.append(h("button",{role:"tab","data-k":k,onclick(){show(k)}},[h("b",{text:t}),h("span",{text:sub})])));
+  app.append(bar);
+  // ---- simulator
   const out=h("div",{class:"simout"}),fig=h("div",{class:"simfig"});
   const mk=(lab,min,max,val,unit)=>{const v=h("b",{text:val+unit}),r=h("input",{type:"range",min,max,value:val,"aria-label":lab,oninput(){v.textContent=r.value+unit;upd()}});return[h("label",{class:"simrow"},[h("span",{text:lab}),r,v]),r]};
   const [rw,wr]=mk("Warmest air aloft (around 5,000 ft)",20,48,36,"°F"),[rs,sr]=mk("Temperature at the ground",15,45,29,"°F");
@@ -161,25 +172,39 @@ function learnPage(){
   function upd(){const w=+wr.value,s=+sr.value,r=ptypeFrom(w,s,deep.checked),cold=deep.checked?3500:1500;
     const prof=[[0,s],[cold,Math.min(s,32)-(deep.checked?2:0)],[5000,w],[8000,Math.min(w,30)-2],[11500,Math.min(w,24)-8]];
     fig.replaceChildren(profileSvg(prof,r));out.replaceChildren(h("h3",{text:PTN[r.t],style:`color:${PTC[r.t]}`}),glossify(h("p",{text:r.why})))}
-  app.append(h("section",{class:"lsec",id:"sim"},[h("h2",{text:"Rain, snow or ice? Try it"}),glossify(h("p",{text:"Move the sliders to change the temperature high above the ground and at the ground, and see what falls. This is the same reasoning forecasters use on the precipitation-type map."})),
-    h("div",{class:"sim"},[h("div",{},[rw,rs,rd,out]),fig])]));upd();
-  // real profiles from the model airport data
-  const real=h("section",{class:"lsec",id:"real"},[h("h2",{text:"Why your town gets what it gets"}),glossify(h("p",{text:"Pick a town and a time to see the model's temperatures from the ground up to about 10,000 ft, and what that means for rain, snow or ice."}))]);
-  app.append(real);realProfile(real);
-  GUIDES.forEach(([id,t,ps])=>app.append(glossify(h("section",{class:"lsec",id},[h("h2",{text:t}),...ps.map(p=>h("p",{text:p}))]))));
-  if(location.hash)setTimeout(()=>{const e=document.getElementById(location.hash.slice(1));e&&e.scrollIntoView()},50);
+  const presets=[["Classic snow",28,26,false],["Sleet storm",37,27,true],["Ice storm",42,29,false],["Cold rain",44,38,false]].map(([t,w,g,d])=>h("button",{class:"chip",text:t,onclick(){wr.value=w;sr.value=g;deep.checked=d;wr.dispatchEvent(new Event("input"));sr.dispatchEvent(new Event("input"));upd()}}));
+  panes.sim=h("section",{class:"lsec",id:"sim"},[h("h2",{text:"Rain, snow or ice? Try it"}),glossify(h("p",{text:"Move the sliders to change the temperature high above the ground and at the ground, and see what falls. This is the same reasoning forecasters use on the precipitation-type map."})),
+    h("div",{class:"chips"},[h("span",{text:"Try a classic setup: "}),...presets]),h("div",{class:"sim"},[h("div",{},[rw,rs,rd,out]),fig])]);upd();
+  // ---- real profiles, with a walkthrough
+  const steps=[["1","Pick your town","Type your ZIP code or choose your state and nearest airport. Then pick a model."],
+    ["2","Pick a time","Drag the time slider. It starts at the first time the model has rain or snow falling near you."],
+    ["3","Read the red line","It's the temperature as you go up from the ground (bottom) to about 10,000 ft (top). Left is colder, right is warmer."],
+    ["4","Compare it with the dashed blue line","That's 32°F. Wherever the red line is to the right of it, the air is warm enough to melt snow."],
+    ["5","Read the answer","The box says what reaches the ground and why."]];
+  const keys=[["snow","Snow","The red line stays left of 32°F all the way down."],["sleet","Sleet","The red line pokes right of 32°F up high, then a thick cold layer near the ground refreezes the drops."],
+    ["frzr","Freezing rain","Right of 32°F up high and left only in a thin layer at the ground, so drops land as liquid and freeze on contact."],["rain","Rain","The red line is right of 32°F at the ground."]];
+  panes.real=h("section",{class:"lsec",id:"real"},[h("h2",{text:"Why your town gets what it gets"}),
+    glossify(h("p",{text:"The rain, snow or ice map shows what falls, but not why. This tool shows the reason: the model's temperatures stacked up from the ground to about 10,000 ft over your town. Whether snow survives the trip down decides everything."})),
+    h("details",{class:"howto",open:true},[h("summary",{text:"How to use this (1 minute)"}),h("ol",{class:"steps"},steps.map(([n,t,d])=>h("li",{},[h("b",{text:t}),h("span",{text:" "+d})]))),
+      h("div",{class:"keys"},keys.map(([k,t,d])=>h("div",{class:"key"},[h("b",{text:t,style:`color:${PTC[k]}`}),h("span",{text:d})])))])]);
+  realProfile(panes.real);
+  // ---- guides
+  panes.guides=h("div",{id:"guides"},[h("nav",{class:"ltoc","aria-label":"Guides"},GUIDES.map(([id,t])=>h("a",{href:"#"+id,text:t,onclick(e){e.preventDefault();document.getElementById(id).scrollIntoView({behavior:"smooth"})}}))),
+    ...GUIDES.map(([id,t,ps])=>glossify(h("section",{class:"lsec",id},[h("h2",{text:t}),...ps.map(p=>h("p",{text:p}))])))]);
+  Object.values(panes).forEach(p=>app.append(p));
+  const want=location.hash.slice(1);
+  if(GUIDES.some(g=>g[0]===want)){show("guides");setTimeout(()=>document.getElementById(want).scrollIntoView(),60)}else show(panes[want]?want:"sim");
 }
 async function realProfile(box){
   const MS=(M.models||[]).filter(m=>m.meteo&&m.meteo.length);if(!MS.length){box.append(h("p",{class:"note",text:"No model point data in this build yet."}));return}
   let m=MS.find(x=>x.id==="gfs")||MS[0];const all=m.meteo.flatMap(s=>s.airports.map(a=>({...a,st:s.st,sn:s.name})));
   let ap=(()=>{try{return localStorage.getItem("meteoAirport")}catch(e){return null}})()||"KLFI";if(!all.some(a=>a.id===ap))ap=all[0].id;
-  const dl=h("datalist",{id:"aplist"},all.map(a=>h("option",{value:`${a.n} (${a.id}), ${a.sn}`})));
-  const inp=h("input",{type:"search",list:"aplist",placeholder:"Type a town or airport",value:"",class:"apin","aria-label":"Town or airport"});
   const msel=h("select",{"aria-label":"Model"},MS.map(x=>h("option",{value:x.id,text:x.name,selected:x===m})));
+  const TP=townPicker(all,ap,id=>{ap=id;try{localStorage.setItem("meteoAirport",id)}catch(e){}load()},st=>fetch(`${m.mbase||"data/meteo/"+m.id}/${st}.json?t=${encodeURIComponent(m.v||"")}`).then(r=>r.json()).then(X=>X.airports),false);
   const hr=h("input",{type:"range",min:0,max:0,value:0,"aria-label":"Forecast time"}),hl=h("b"),fig=h("div",{class:"simfig"}),out=h("div",{class:"simout"});
-  box.append(h("div",{class:"realctl"},[inp,dl,msel]),h("label",{class:"simrow"},[h("span",{text:"Time"}),hr,hl]),h("div",{class:"sim"},[out,fig]));
+  box.append(TP.el,h("div",{class:"tprow"},[h("label",{class:"tplab",text:"Model"}),msel]),h("label",{class:"simrow"},[h("span",{text:"Time (drag to step through the forecast)"}),hr,hl]),h("div",{class:"sim"},[out,fig]));
   let D=null;
-  async function load(){const a=all.find(x=>x.id===ap);inp.placeholder=`${a.n} (${a.id})`;
+  async function load(){const a=all.find(x=>x.id===ap);
     try{D=await fetch(`${m.mbase||"data/meteo/"+m.id}/${a.st}.json?t=${encodeURIComponent(m.v||"")}`).then(r=>r.json())}catch(e){D=null}
     const A=D&&D.airports[ap];if(!A){out.replaceChildren(h("p",{class:"note",text:"No data for this town yet."}));return}
     hr.max=D.hours.length-1;let best=0;const V=A.v;D.hours.forEach((f,i)=>{if(best===0&&f>0&&V.apcp&&V.apcp[i]>.01)best=i});hr.value=best;draw()}
@@ -193,8 +218,40 @@ async function realProfile(box){
     out.replaceChildren(h("h3",{text:wet?`${PTN[r.t]} likely`:`If it precipitates: ${PTN[r.t].toLowerCase()}`,style:`color:${PTC[r.t]}`}),glossify(h("p",{text:r.why})),
       h("p",{class:"note",text:wet?`The ${m.name} has ${V.apcp[i].toFixed(2)} in of precipitation in the 6 hours ending then.`:`The ${m.name} has no precipitation here at this time; the profile shows what would happen if it did.`}),
       h("p",{class:"note",text:"Simplified: uses the 2 m, 925 mb (~2,500 ft), 850 mb (~5,000 ft) and 700 mb (~10,000 ft) temperatures at the nearest grid point."}))}
-  inp.onchange=()=>{const v=inp.value.toLowerCase(),a=all.find(x=>v.includes("("+x.id.toLowerCase()+")"))||all.find(x=>x.n.toLowerCase().includes(v)||x.id.toLowerCase()===v);if(a){ap=a.id;inp.value="";load()}};
   msel.onchange=()=>{m=MS.find(x=>x.id===msel.value);load()};hr.oninput=()=>D&&draw();load()}
+
+// ---------------------------------------------------------------- town picker: ZIP code, or state then airport
+// all: [{id,n,st,sn,lat?,lon?}]; loadState(st) -> {ID:{lat,lon}} for finding the nearest airport when the index has no coordinates
+let ZIPS=null;
+function townPicker(all,cur,onPick,loadState,withGeo){
+  const byState=[...new Map(all.map(a=>[a.st,a.sn])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
+  const zin=h("input",{type:"text",inputmode:"numeric",maxlength:5,pattern:"[0-9]{5}",placeholder:"ZIP code",class:"zipin","aria-label":"ZIP code"});
+  const zmsg=h("div",{class:"zmsg"});
+  const go=h("button",{class:"btn2",text:"Go",onclick:zip});zin.onkeydown=e=>{if(e.key==="Enter")zip()};
+  const ss=h("select",{"aria-label":"State"},byState.map(([st,nm])=>h("option",{value:st,text:nm})));
+  const as=h("select",{"aria-label":"Airport","class":"apsel"});
+  const fill=st=>{as.replaceChildren(...all.filter(a=>a.st===st).sort((a,b)=>(b.big?1:0)-(a.big?1:0)||a.n.localeCompare(b.n)).map(a=>h("option",{value:a.id,text:`${a.n} (${a.id})`})))};
+  const sync=id=>{const a=all.find(x=>x.id===id);if(!a)return;ss.value=a.st;fill(a.st);as.value=id};
+  ss.onchange=()=>{fill(ss.value);onPick(as.value)};as.onchange=()=>onPick(as.value);
+  async function zip(){const z=zin.value.trim();if(!/^\d{5}$/.test(z)){zmsg.textContent="Enter a 5-digit ZIP code.";return}
+    zmsg.textContent="Looking it up on your device…";
+    try{ZIPS=ZIPS||await fetch("zips.json").then(r=>r.json())}catch(e){zmsg.textContent="Couldn't load the ZIP list. Pick your state and airport below instead.";return}
+    const Z=ZIPS[z];if(!Z){zmsg.textContent="That ZIP code isn't in our list. Pick your state and airport below instead.";return}
+    const la=Z[0]/100,lo=Z[1]/100;let best=null,bd=1e9;
+    const cand=all.filter(a=>a.lat!=null);
+    const consider=(id,a)=>{const d=(a.lat-la)**2+((a.lon-lo)*Math.cos(la*Math.PI/180))**2;if(d<bd){bd=d;best=id}};
+    if(cand.length)cand.forEach(a=>consider(a.id,a));
+    else if(loadState){try{const A=await loadState(Z[3]);Object.entries(A||{}).forEach(([id,a])=>consider(id,a))}catch(e){}}
+    if(!best){zmsg.textContent="Couldn't find a nearby airport. Pick from the list below.";return}
+    const a=all.find(x=>x.id===best),mi=Math.sqrt(bd)*69;
+    zmsg.textContent=`${Z[2]}, ${Z[3]} → nearest forecast point: ${a?a.n:best} (${Math.round(mi)} mi away).`;zin.value="";sync(best);onPick(best)}
+  const geo=withGeo?h("button",{class:"btn2",text:"Use my location",onclick(){if(!navigator.geolocation)return;geo.textContent="Finding you…";
+    navigator.geolocation.getCurrentPosition(p=>{geo.textContent="Use my location";const la=p.coords.latitude,lo=p.coords.longitude;let best=null,bd=1e9;all.filter(a=>a.lat!=null).forEach(a=>{const d=(a.lat-la)**2+((a.lon-lo)*Math.cos(la*Math.PI/180))**2;if(d<bd){bd=d;best=a.id}});
+      if(best){sync(best);onPick(best)}else zmsg.textContent="Location lookup needs the next data update; type your ZIP code instead."},()=>{geo.textContent="Location blocked"},{timeout:10000})}}):null;
+  sync(cur);
+  return{el:h("div",{class:"tpick"},[h("div",{class:"tprow"},[h("label",{class:"tplab",text:"Your ZIP code"}),zin,go,geo]),zmsg,
+    h("p",{class:"privacy",text:"🔒 Your ZIP code never leaves your device. The site downloads the full ZIP list once and finds your nearest forecast point right in your browser. We don't store, send or track it. Only the airport you pick is remembered, on this device, so the page opens there next time."}),
+    h("div",{class:"tprow"},[h("label",{class:"tplab",text:"Or choose"}),ss,as])]),sync}}
 
 // ---------------------------------------------------------------- shared header pieces (called from app.js shell())
 function modeToggle(){return h("button",{class:"modeb",title:"Simple view shows the everyday maps with plain names; Expert view shows every product",text:isSimple()?"Simple view":"Expert view","aria-label":"Switch between simple and expert view",onclick(){setMode(isSimple()?"expert":"simple")}})}

@@ -7,22 +7,16 @@ async function forecastPage(){
   if(!DET.length){app.append(h("p",{class:"note",text:"No model point data in this build yet."}));return}
   const all=DET[0].meteo.flatMap(s=>s.airports.map(a=>({...a,st:s.st,sn:s.name})));
   let ap=(()=>{try{return new URLSearchParams(location.hash.slice(1)).get("ap")||localStorage.getItem("meteoAirport")}catch(e){return null}})()||"KLFI";if(!all.some(a=>a.id===ap))ap=all[0].id;
-  const dl=h("datalist",{id:"fclist"},all.map(a=>h("option",{value:`${a.n} (${a.id}), ${a.sn}`})));
-  const inp=h("input",{type:"search",list:"fclist",class:"apin",placeholder:"Type your town or nearest airport","aria-label":"Town or airport"});
-  const geo=h("button",{class:"btn2",text:"Use my location",onclick:locate});
   const box=h("div",{class:"fcast"});
-  app.append(h("div",{class:"realctl"},[inp,dl,geo]),box);
-  inp.onchange=()=>{const v=inp.value.toLowerCase(),a=all.find(x=>v.includes("("+x.id.toLowerCase()+")"))||all.find(x=>x.n.toLowerCase().includes(v)||x.id.toLowerCase()===v);if(a){ap=a.id;inp.value="";run()}};
+  const loadState=st=>fetch(`${DET[0].mbase||"data/meteo/"+DET[0].id}/${st}.json?t=${encodeURIComponent(DET[0].v||"")}`).then(r=>r.json()).then(X=>X.airports);
+  const TP=townPicker(all,ap,id=>{ap=id;run()},loadState,true);
+  app.append(TP.el,box);
   const eurl=(m,tag,p)=>`${m.base}/ens/${m.id}/${tag}/${p}?v=${encodeURIComponent(tag===m.ensmeteo.tag?(m.v||tag):tag)}`;
   const J=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
   const eidx={};const ensIndex=m=>eidx[m.id]||(eidx[m.id]=J(eurl(m,m.ensmeteo.tag,"index.json")).catch(()=>null));
-  async function locate(){if(!navigator.geolocation)return;geo.textContent="Finding you…";
-    navigator.geolocation.getCurrentPosition(async p=>{const {latitude:la,longitude:lo}=p.coords;let best=null,bd=1e9;
-      for(const m of ENS){const X=await ensIndex(m);if(!X)continue;X.states.forEach(s=>s.airports.forEach(a=>{const d=(a.lat-la)**2+((a.lon-lo)*Math.cos(la*Math.PI/180))**2;if(d<bd&&all.some(x=>x.id===a.id)){bd=d;best=a.id}}));if(best)break}
-      geo.textContent="Use my location";if(best){ap=best;run()}},()=>{geo.textContent="Location blocked"},{timeout:10000})}
   async function run(){
     try{localStorage.setItem("meteoAirport",ap)}catch(e){}history.replaceState(null,"","#ap="+ap);
-    const a=all.find(x=>x.id===ap);inp.placeholder=`${a.n} (${a.id}), ${a.sn}`;box.replaceChildren(h("p",{class:"note",text:"Gathering every model for "+a.n+"…"}));
+    const a=all.find(x=>x.id===ap);box.replaceChildren(h("p",{class:"note",text:"Gathering every model for "+a.n+"…"}));
     // deterministic models
     const dets=(await Promise.all(DET.map(m=>J(`${m.mbase||"data/meteo/"+m.id}/${a.st}.json?t=${encodeURIComponent(m.v||"")}`).then(D=>({m,D,A:D.airports[ap]})).catch(()=>null)))).filter(x=>x&&x.A);
     if(!dets.length){box.replaceChildren(h("p",{class:"note",text:"No model data for this town yet."}));return}

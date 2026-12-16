@@ -15,7 +15,7 @@ async function loadManifest(){
   return P}
 async function liveStamp(){const [a,b]=await Promise.all([fetch("data/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).catch(()=>null),
   fetch(LIVE+"/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]);return JSON.stringify([a&&a.v,b&&b.v])}
-const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast"],["radar","radar.html","Radar"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["learn","learn.html","Learn"],["mjo","mjo.html","MJO"],["tele","teleconnections.html","Patterns"]];
+const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast"],["radar","radar.html","Radar"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["learn","learn.html","Learn"],["mjo","mjo.html","MJO & Teleconnections"]];
 const h=(t,a={},k=[])=>{const e=document.createElement(t);for(const n in a){if(n==="class")e.className=a[n];else if(n==="text")e.textContent=a[n];else if(n.startsWith("on"))e[n]=a[n];else if(a[n]!==false)e.setAttribute(n,a[n]===true?"":a[n])}[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
 const D=document.body.dataset,app=document.getElementById("app");
 try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
@@ -189,11 +189,14 @@ function models(){
     const easy=typeof isSimple==="function"&&isSimple()?SIMPLE_MAPS.map(([id,nm])=>[avail.find(p=>p.id===id),nm]).filter(x=>x[0]):[];
     if(easy.length)left.replaceChildren(h("h3",{text:"Everyday maps"}),...easy.map(([p,nm])=>h("button",{class:"pi",text:nm,"aria-current":p.id===S.p?"true":false,onclick(){stop();S.p=p.id;setView();side()}})),
         h("p",{class:"simple-more"},["Showing the everyday maps. ",h("button",{class:"linkb",text:`See all ${avail.length} maps (Expert view)`,onclick(){setMode("expert")}})]));
-    else left.replaceChildren(h("h3",{text:"Product Selection"}),filt,...groups.map(g=>{
-      const ps=avail.filter(p=>p.group===g&&(!S.pop||p.popular));if(!ps.length)return null;
-      const op=S.open[g]!==undefined?S.open[g]:ps.some(p=>p.id===S.p);
-      return h("div",{class:"grp"},[h("button",{class:"gh",text:(op?"▾ ":"▸ ")+g,onclick(){S.open[g]=!op;side()}}),...(op?ps.map(p=>h("button",{class:"pi",text:p.label+" ("+p.units+")","aria-current":p.id===S.p?"true":false,onclick(){stop();S.p=p.id;setView();side()}})):[])]);
-    }));
+    else{const secs=typeof sectionOf==="function"?[...new Map(groups.map(g=>{const x=sectionOf(g);return[x[0],x]})).values()].sort((a,b)=>{const i=x=>{const k=SECTIONS.findIndex(y=>y[0]===x[0]);return k<0?99:k};return i(a)-i(b)}):groups.map(g=>[g,"",[g]]);
+      left.replaceChildren(h("h3",{text:"Product Selection"}),filt,...secs.map(([name,ico,gs])=>{
+        const inside=gs.filter(g=>groups.includes(g)),ps=avail.filter(p=>inside.includes(p.group)&&(!S.pop||p.popular));if(!ps.length)return null;
+        const op=S.open[name]!==undefined?S.open[name]:ps.some(p=>p.id===S.p);
+        const items=inside.flatMap(g=>{const q=ps.filter(p=>p.group===g);if(!q.length)return[];const sh=inside.length>1&&typeof SUBHEAD!=="undefined"?SUBHEAD[g]:null;
+          return[sh?h("div",{class:"psub",text:sh}):null,...q.map(p=>h("button",{class:"pi",text:p.label+" ("+p.units+")","aria-current":p.id===S.p?"true":false,onclick(){stop();S.p=p.id;setView();side()}}))]});
+        return h("div",{class:"grp"},[h("button",{class:"gh sec","aria-expanded":op?"true":"false",onclick(){S.open[name]=!op;side()}},[h("span",{class:"sico","aria-hidden":"true",text:ico}),h("span",{text:name}),h("span",{class:"scount",text:String(ps.length)}),h("span",{class:"chev",text:op?"▾":"▸"})]),...(op?items:[])]);
+      }))}
     const q=h("input",{type:"search",placeholder:"Find a state or region",value:S.q,"aria-label":"Find a region",oninput(){S.q=q.value;regList()}});
     const box=h("div",{class:"rlist"});
     function regList(){
@@ -261,31 +264,31 @@ function modelTabs(MS,cur,pick,soon=[]){
     if(!openK)menu.hidden=true}
   render();return {el,render}}
 function tabbed(items,sel,pick,big){return h("div",{class:"tabs"+(big?" big":"")},items.map(n=>h("button",{text:n,"aria-current":n===sel?"true":false,onclick(){pick(n)}})))}
+// MJO, the stratosphere and the teleconnection indices (AO, NAO, PNA, AAO, ENSO) all live on one page
+const TELE_INFO={AO:["Arctic Oscillation","Pressure over the Arctic. Negative lets cold air spill south into the US and Europe; positive keeps it locked up near the pole."],
+  NAO:["North Atlantic Oscillation","The pressure seesaw between Iceland and the Azores. Negative often means a colder, stormier East Coast in winter; positive, milder."],
+  PNA:["Pacific-North American pattern","The jet stream shape over North America. Positive builds a ridge in the West and a trough in the East (cold East); negative flips it."],
+  AAO:["Antarctic Oscillation","The Southern Hemisphere's version of the AO, around Antarctica."],
+  ENSO:["El Niño & La Niña","Water temperatures in the tropical Pacific that tilt whole seasons. El Niño often means a stormier southern US in winter; La Niña, a drier South and colder North."]};
 function mjo(){
   const T=M.panels.filter(p=>p.group==="Tropics"),S=M.panels.filter(p=>p.group==="Stratosphere");
-  const subs=[...new Set(T.map(p=>p.tab||"Other"))],hash=decodeURIComponent(location.hash.slice(1));
-  let top=hash==="Stratosphere"?"Stratosphere":"MJO",sub=subs.includes(hash)?hash:subs[0];
-  const box=h("div");app.append(h("h1",{text:"MJO"}),box);
-  function draw(){
-    box.replaceChildren(tabbed(["MJO","Stratosphere"],top,n=>{top=n;location.hash=n==="MJO"?sub:n;draw()},true));
-    if(top==="MJO")box.append(tabbed(subs,sub,n=>{sub=n;location.hash=n;draw()}),h("div",{class:"grid"},T.filter(p=>(p.tab||"Other")===sub).map(card)));
-    else box.append(h("p",{class:"lede",text:"GFS 10 mb height for watching the polar vortex."}),h("div",{class:"grid"},S.map(card)));
-  }
-  draw();
-}
-function tele(){
   const P=M.panels.filter(p=>p.group==="Teleconnections"),key=p=>p.title.split(" ")[0],rk=p=>/deterministic/.test(p.title)?0:/ensemble forecast/.test(p.title)?1:/observed/.test(p.title)?2:3;
-  const EN=M.panels.filter(p=>p.group==="ENSO");
-  const names=["AO","NAO","PNA","AAO"].filter(n=>P.some(p=>key(p)===n)).concat(EN.length?["ENSO"]:[]),hash=decodeURIComponent(location.hash.slice(1));
-  let sel=names.includes(hash)?hash:names[0];const box=h("div");
-  app.append(h("h1",{text:"Teleconnections"}),box);
+  const EN=M.panels.filter(p=>p.group==="ENSO"),names=["AO","NAO","PNA","AAO"].filter(n=>P.some(p=>key(p)===n)).concat(EN.length?["ENSO"]:[]);
+  const subs=[...new Set(T.map(p=>p.tab||"Other"))],hash=decodeURIComponent(location.hash.slice(1));
+  let top=hash==="Stratosphere"?"Stratosphere":(hash==="Teleconnections"||names.includes(hash))?"Teleconnections":"MJO",sub=subs.includes(hash)?hash:subs[0],tsel=names.includes(hash)?hash:names[0];
+  const box=h("div");app.append(h("h1",{text:"MJO & Teleconnections"}),glossify(h("p",{class:"lede",text:"The slow patterns that steer the weather weeks ahead: the MJO in the tropics, the stratosphere over the pole, and the big pressure patterns (AO, NAO, PNA) and ENSO."})),box);
+  const tops=["MJO","Stratosphere"].concat(names.length?["Teleconnections"]:[]);
   function draw(){
-    box.replaceChildren(tabbed(names,sel,n=>{sel=n;location.hash=n;draw()},true),
-      sel==="ENSO"?h("div",{},[h("p",{class:"lede",text:"El Niño and La Niña: observed ONI and CFSv2 Niño 3.4 forecasts."}),h("div",{class:"grid"},EN.map(card))])
-        :h("div",{class:"grid one"},P.filter(p=>key(p)===sel).sort((a,b)=>rk(a)-rk(b)).map(card)));
+    box.replaceChildren(tabbed(tops,top,n=>{top=n;location.hash=n==="MJO"?sub:n==="Teleconnections"?tsel:n;draw()},true));
+    if(top==="MJO")box.append(tabbed(subs,sub,n=>{sub=n;location.hash=n;draw()}),h("div",{class:"grid"},T.filter(p=>(p.tab||"Other")===sub).map(card)));
+    else if(top==="Stratosphere")box.append(h("p",{class:"lede",text:"GFS 10 mb height for watching the polar vortex."}),h("div",{class:"grid"},S.map(card)));
+    else{const I=TELE_INFO[tsel]||[tsel,""];
+      box.append(tabbed(names,tsel,n=>{tsel=n;location.hash=n;draw()}),h("section",{class:"tsec"},[h("h2",{text:`${tsel} · ${I[0]}`}),glossify(h("p",{class:"lede",text:I[1]})),
+        tsel==="ENSO"?h("div",{class:"grid"},EN.map(card)):h("div",{class:"grid one"},P.filter(p=>key(p)===tsel).sort((a,b)=>rk(a)-rk(b)).map(card))]))}
   }
   draw();
 }
+function tele(){const hh=decodeURIComponent(location.hash.slice(1));location.replace("mjo.html#"+(hh||"Teleconnections"))}
 const SCHED=[
   ["GFS","Live",[0,6,12,18],[4,0],"Out to day 16 (384 h)"],
   ["GEFS","Planned",[0,6,12,18],[5,0],"31 members, out to day 16"],

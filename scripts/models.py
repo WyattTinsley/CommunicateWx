@@ -813,7 +813,7 @@ def write_meteo(mid, run, outroot, pts_by_hour):
         by_state.setdefault(a["st"], {})[a["id"]] = {"n": a["name"], "lat": round(a["lat"], 4), "lon": round(a["lon"], 4), "el": a["elev"], "tz": a["tz"], "v": v}
     for st, aps in by_state.items():
         (d / f"{st}.json").write_text(json.dumps({"model": mid, "run": run.isoformat(), "hours": hrs, "airports": aps}, separators=(",", ":")))
-    index = [{"st": st, "name": STATES[st], "airports": [{"id": a["id"], "n": a["name"], "big": a["big"]} for a in AIRPORTS if a["st"] == st]} for st in sorted(STATES, key=lambda k: STATES[k]) if st in by_state]
+    index = [{"st": st, "name": STATES[st], "airports": [{"id": a["id"], "n": a["name"], "big": a["big"], "lat": round(a["lat"], 3), "lon": round(a["lon"], 3)} for a in AIRPORTS if a["st"] == st]} for st in sorted(STATES, key=lambda k: STATES[k]) if st in by_state]
     return index
 
 # ----------------------------------------------------------------------------- rendering
@@ -956,7 +956,10 @@ def window(da, region):
         v = np.concatenate([v, v[:, :1]], axis=1); lon = np.concatenate([lon, [lon[0] + 360]])
         return v, lon, d.latitude.values
     x0, x1, y0, y1 = R["ext"]
-    d = da.sortby("latitude").sel(latitude=slice(max(y0 - 5, -90), min(y1 + 5, 90)), longitude=slice((x0 - 8) % 360, (x1 + 8) % 360))
+    # The Lambert map's corners bulge past the lat/lon box (most at the top corners), so pad generously:
+    # too little padding leaves white wedges in the corners of wide maps such as CONUS.
+    px = max(8, 0.35 * (x1 - x0)); py = max(5, 0.3 * (y1 - y0))
+    d = da.sortby("latitude").sel(latitude=slice(max(y0 - py, -90), min(y1 + py, 90)), longitude=slice((x0 - px) % 360, (x1 + px) % 360))
     return d.values, d.longitude.values, d.latitude.values
 
 def ptype_fields(A, lon, lat, R):
