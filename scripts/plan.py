@@ -1,7 +1,7 @@
 """Works out, for every model, the newest run whose first file is published, and the shard matrix for the workflow. Needs only `requests`."""
 import datetime as dt, json, os, requests
 
-MODELS = {"gfs": 8, "gefs": 4, "ifs": 4, "aifs": 4, "gdps": 3}      # model id -> number of parallel shard jobs
+MODELS = {"gfs": 8, "ifs": 4, "gdps": 3, "aifs": 4, "aigfs": 5, "gefs": 4}      # model id -> number of parallel shard jobs
 now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, minute=0, second=0, microsecond=0)
 
 def newest(step, lag, urls):
@@ -22,6 +22,7 @@ FINDERS = {
     "aifs": lambda: newest(6, 5, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/aifs-single/0p25/oper/{t:%Y%m%d%H}0000-0h-oper-fc.index"),
     "gdps": lambda: newest(12, 4, lambda t: f"https://dd.weather.gc.ca/{t:%Y%m%d}/WXO-DD/model_gdps/15km/{t:%H}/000/{t:%Y%m%d}T{t:%H}Z_MSC_GDPS_AirTemp_AGL-2m_LatLon0.15_PT000H.grib2")
                     or newest(12, 4, lambda t: f"https://dd.weather.gc.ca/today/model_gdps/15km/{t:%H}/000/{t:%Y%m%d}T{t:%H}Z_MSC_GDPS_AirTemp_AGL-2m_LatLon0.15_PT000H.grib2"),
+    "aigfs": lambda: newest(6, 4, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.{t:%Y%m%d}/{t:%H}/model/atmos/grib2/aigfs.t{t:%H}z.sfc.f000.grib2.idx"),
     "icon": lambda: newest(6, 3, lambda t: f"https://opendata.dwd.de/weather/nwp/v1/m/icon/p/T_2M/r/{t:%Y-%m-%dT%H}%3A00/s/PT000H00M.grib2"),
 }
 

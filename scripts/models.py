@@ -4,7 +4,7 @@ Each model is a Source (finds the latest run, loads named 2-D fields for one for
 Parameters are defined once and shared by every model that supplies the fields they need.
 Output: site/data/models/{model}/{region}/{param}/{fhr:03d}.webp  +  a manifest entry.
 """
-import datetime as dt, io, json, os, traceback
+import datetime as dt, time, io, json, os, traceback
 import numpy as np
 from multiprocessing import Pool
 
@@ -387,6 +387,87 @@ class AIFS(_ECMWFOpen):
         fl["crain"] = wet & (frac < .3) & ~fl["cfrzr"]
         for key, m in fl.items(): out[key] = out["apcp"].copy(data=m.astype("float32"))
 
+class AIGFS:
+    """NOAA AIGFS (GraphCast-based AI GFS) from NOMADS: read the .idx, fetch only the needed messages by HTTP Range."""
+    id, name, res, meteo, ai = "aigfs", "NOAA AIGFS", "0.25°", True, True
+    hours = list(range(0, 241, 6)) + list(range(252, 385, 12))
+    derived = ("crain", "csnow", "cicep", "cfrzr")
+    B = "https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod"
+    # key -> (file kind, idx match text)
+    fields = {"t2m": ("sfc", ":TMP:2 m above ground:"), "msl": ("sfc", ":PRMSL:mean sea level:"), "u10": ("sfc", ":UGRD:10 m above ground:"),
+              "v10": ("sfc", ":VGRD:10 m above ground:"), "apcp": ("sfc", None), "t850": ("pres", ":TMP:850 mb:"), "t925": ("pres", ":TMP:925 mb:"),
+              "z500": ("pres", ":HGT:500 mb:"), "z1000": ("pres", ":HGT:1000 mb:"), "u250": ("pres", ":UGRD:250 mb:"), "v250": ("pres", ":VGRD:250 mb:")}
+    @classmethod
+    def url(cls, run, f, kind): return f"{cls.B}/aigfs.{run:%Y%m%d}/{run:%H}/model/atmos/grib2/aigfs.t{run:%H}z.{kind}.f{f:03d}.grib2"
+    @classmethod
+    def latest_run(cls, now):
+        import requests
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=4)
+        t = t.replace(hour=(t.hour // 6) * 6)
+        for k in range(8):
+            c = t - dt.timedelta(hours=6 * k)
+            if requests.head(cls.url(c, 0, "sfc") + ".idx", timeout=30).status_code == 200: return c
+        raise RuntimeError("no recent AIGFS run found")
+    @classmethod
+    def idx(cls, run, f, kind):
+        import requests
+        for k in range(3):
+            try:
+                r = requests.get(cls.url(run, f, kind) + ".idx", timeout=60)
+                if r.status_code != 200: return None
+                rows = [x.split(":") for x in r.text.strip().splitlines()]
+                return [(int(a[1]), int(b[1]) - 1 if b else None, ":" + ":".join(a[3:])) for a, b in zip(rows, rows[1:] + [None])]
+            except Exception: time.sleep(3)
+        return None
+    @classmethod
+    def grab(cls, run, f, kind, rows, match):
+        import requests, tempfile, xarray as xr
+        for a, b, txt in rows:
+            if match in txt:
+                rng = f"bytes={a}-{b}" if b is not None else f"bytes={a}-"
+                resp = requests.get(cls.url(run, f, kind), headers={"Range": rng}, timeout=120); resp.raise_for_status()
+                with tempfile.NamedTemporaryFile(suffix=".grib2", delete=False) as fh: fh.write(resp.content); fn = fh.name
+                try:
+                    ds = xr.open_dataset(fn, engine="cfgrib", backend_kwargs={"indexpath": ""})
+                    return _ECMWFOpen.norm(ds[list(ds.data_vars)[0]].load().squeeze(drop=True))
+                finally:
+                    try: os.remove(fn)
+                    except Exception: pass
+        return None
+    @classmethod
+    def load(cls, run, f, need):
+        rows = {k: cls.idx(run, f, k) for k in ("sfc", "pres")}
+        if not rows["sfc"]: return None
+        out = {}
+        want = set(need) | ({"t925", "t850", "z500", "z1000", "t2m"} if any(k in need for k in cls.derived) else set())
+        for k in sorted(want):
+            spec = cls.fields.get(k)
+            if not spec or not rows.get(spec[0]): continue
+            kind, m = spec
+            if k == "apcp":
+                if f < 6: continue
+                m = f":APCP:surface:{f - 6}-{f} hour acc"
+            try:
+                da = cls.grab(run, f, kind, rows[kind], m)
+                if da is not None: out[k] = da
+            except Exception as e: print(f"  [aigfs f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+        if "apcp" in out and all(k in out for k in ("t2m", "t850", "t925", "z500", "z1000")):
+            cls.ptype(out)
+        out.pop("t925", None)
+        return out
+    @staticmethod
+    def ptype(out):
+        """No precipitation type in AIGFS: derive it from the temperature profile. Snow when the column is below freezing;
+        with a warm layer aloft (max of 925/850 hPa) above freezing and a cold surface: sleet if the warm layer is
+        marginal, freezing rain if it is strong; otherwise rain."""
+        t2 = out["t2m"].values - 273.15; warm = np.maximum(out["t850"].values, out["t925"].values) - 273.15
+        th = (out["z500"].values - out["z1000"].values) / 10; wet = out["apcp"].values > 0.05
+        snow = wet & (warm <= 0) & (t2 <= 1.5) & (th <= 546)
+        sleet = wet & ~snow & (t2 <= 0) & (warm > 0) & (warm <= 2.5)
+        frzr = wet & ~snow & (t2 <= 0) & (warm > 2.5)
+        rain = wet & ~snow & ~sleet & ~frzr
+        for k, m in (("crain", rain), ("csnow", snow), ("cicep", sleet), ("cfrzr", frzr)): out[k] = out["apcp"].copy(data=m.astype("float32"))
+
 class GDPS:
     """Canadian GDPS global model (15 km, 0.15 degree grid): one small GRIB file per variable and level, fetched through Herbie."""
     id, name, res, meteo = "gdps", "CMC GDPS", "0.15°", False
@@ -594,7 +675,7 @@ class ICON:
 for _S in (GEFS, IFS, AIFS, GDPS): _S.meteo = True        # every model gets airport meteograms
 AIFS.ai = True
 
-SOURCES = {"gfs": GFS, "gefs": GEFS, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON}
+SOURCES = {"aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON}
 
 # ----------------------------------------------------------------------------- airports / meteograms
 AIRPORTS = None            # list of dicts, filled by load_airports()
