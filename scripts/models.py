@@ -1381,7 +1381,11 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
                 notes += [n for n in nt if "not published yet" not in n]
                 if pts is not None and not nt:                            # only mark an hour finished if nothing went wrong
                     ddir = cache / mid / "done"; ddir.mkdir(parents=True, exist_ok=True)
-                    (ddir / f"{fh:03d}.json").write_text(json.dumps([list(x) for x in done]))
+                    dfn = ddir / f"{fh:03d}.json"; prior = []
+                    try: prior = json.loads(dfn.read_text()) if dfn.exists() else []
+                    except Exception: prior = []
+                    merged = sorted({tuple(x) for x in prior} | {tuple(x) for x in done})       # a later pass for more regions adds to the hour
+                    dfn.write_text(json.dumps([list(x) for x in merged]))
                     np.savez(pdir / f"{fh:03d}.npz", **pts)
         finally:
             pool.terminate(); pool.join()

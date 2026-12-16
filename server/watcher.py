@@ -101,8 +101,10 @@ def publish(mid, run, st):
     entry["mruns"] = st["mruns"]
     st.update(tag=tag, index=index, entry=entry)
     # frames that are live are never needed again
+    full = set(st.get("full", []))
     for h in written:
-        for p in (CACHE / "frames" / mid).glob(f"*/*/{h:03d}.webp"): p.unlink(missing_ok=True)
+        if h in full:                                      # kept until regions and states are drawn too (the pack is rebuilt with them)
+            for p in (CACHE / "frames" / mid).glob(f"*/*/{h:03d}.webp"): p.unlink(missing_ok=True)
     log(f"{mid} {tag}: published {written} ({len(hrs)}/{len(S.hours)} live)")
     for n in notes[:5]: log("  note:", n)
     return bool(written)
@@ -115,26 +117,55 @@ def publish_live(S_all):
         "application/json", "public, max-age=30")
 
 # ----------------------------------------------------------------------------- main loop
-def step(mid, S_all):
-    S = models.SOURCES[mid]; st = S_all.setdefault(mid, {})
-    now = dt.datetime.utcnow()
+# Important maps first: every new hour is drawn for the big maps (North America, CONUS, hemisphere) and published
+# right away; the regions and states for that hour are drawn afterwards, when no model has a new hour waiting.
+FAST_REGIONS = set(os.environ.get("CWX_FAST_REGIONS", "na,conus,nh").split(","))
+def _regions(which):
+    models.build_regions()
+    models._ONLY_REGIONS.clear()
+    models._ONLY_REGIONS.update(FAST_REGIONS if which == "fast" else set(models.REGIONS) - FAST_REGIONS)
+
+def _current_run(mid, st):
+    S = models.SOURCES[mid]; now = dt.datetime.utcnow()
     if time.time() - st.get("checked", 0) > RUN_CHECK or not st.get("run"):
         try:
             run = S.latest_run(now); st["checked"] = time.time()
             if run.isoformat() != st.get("run"):
                 log(f"{mid}: run {run:%Y-%m-%d %HZ}" + (f" (was {st.get('run')})" if st.get("run") else ""))
-                st["run"] = run.isoformat()
+                st["run"] = run.isoformat(); st["full"] = []
         except Exception as e:
             log(f"{mid}: run check failed: {type(e).__name__}: {str(e)[:120]}"); st["checked"] = time.time() - RUN_CHECK + 60
-            if not st.get("run"): return False
-    run = dt.datetime.fromisoformat(st["run"])
-    have = done_hours(mid) if (CACHE / mid / "run.txt").exists() and (CACHE / mid / "run.txt").read_text().startswith(run.isoformat()) else set()
-    todo = [f for f in S.hours if f not in have][:AHEAD]
-    if not todo: return False
+            if not st.get("run"): return None
+    return dt.datetime.fromisoformat(st["run"])
+
+def step(mid, S_all, phase="fast"):
+    S = models.SOURCES[mid]; st = S_all.setdefault(mid, {})
+    run = _current_run(mid, st)
+    if run is None: return False
+    same = (CACHE / mid / "run.txt").exists() and (CACHE / mid / "run.txt").read_text().startswith(run.isoformat())
+    have = done_hours(mid) if same else set()
+    if not same: st["full"] = []
+    if phase == "fast":
+        todo = [f for f in S.hours if f not in have][:AHEAD]
+        if not todo: return False
+        _regions("fast")
+    else:
+        full = set(st.get("full", []))
+        todo = [f for f in S.hours if f in have and f not in full][:max(1, AHEAD - 1)]
+        if not todo: return False
+        for f in todo: (CACHE / mid / "pts" / f"{f:03d}.npz").unlink(missing_ok=True)       # draw this hour again, for the remaining regions
+        _regions("full")
+    t0 = time.time()
     notes = models.render_hours(mid, CACHE / "frames", run, todo, CACHE, procs=PROCS)
     for n in notes[:3]: log(f"  {mid}: {n}")
+    if phase == "full":
+        got = [f for f in todo if (CACHE / mid / "pts" / f"{f:03d}.npz").exists()]
+        st["full"] = sorted(set(st.get("full", [])) | set(got))
+        log(f"{mid}: regions and states for hours {got} in {time.time() - t0:.0f} s")
+        return publish(mid, run, st) if got else False
     new = done_hours(mid) - have
     if not new: return False
+    log(f"{mid}: big maps for hours {sorted(new)} in {time.time() - t0:.0f} s")
     return publish(mid, run, st)
 
 def main():
@@ -144,9 +175,15 @@ def main():
     last_live = 0
     while True:
         t0 = time.time(); changed = False
-        for mid in MODELS:
-            try: changed |= step(mid, S_all)
+        for mid in MODELS:                                     # new hours, big maps only, for every model first
+            try: changed |= step(mid, S_all, "fast")
             except Exception: log(f"{mid}: error"); traceback.print_exc()
+            save_state(S_all)
+        if not changed:                                        # nothing new waiting: fill in regions and states
+            for mid in MODELS:
+                try:
+                    if step(mid, S_all, "full"): changed = True; save_state(S_all); break
+                except Exception: log(f"{mid}: error (regions)"); traceback.print_exc()
             save_state(S_all)
         try:
             if changed or time.time() - last_live > 240:              # heartbeat at least every 4 minutes
