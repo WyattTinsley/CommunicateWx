@@ -1,7 +1,7 @@
 name: Update weather site
 on:
   schedule:
-    - cron: "11,41 * * * *"   # every 30 min; maps are re-uploaded only about twice per model run (see scripts/pack.py)   # every 30 min, off the busy :00/:30 marks, so GitHub is less likely to skip it
+    - cron: "11,26,41,56 * * * *"   # every 15 min, off the busy :00/:30 marks; shards stop after 9 min and finished hours carry over
   workflow_dispatch:
 permissions:
   contents: read
