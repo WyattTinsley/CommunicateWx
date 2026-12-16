@@ -62,6 +62,8 @@ def _refc_cmap():
     c = ListedColormap(["#04e9e7", "#019ff4", "#0300f4", "#02fd02", "#01c501", "#008e00", "#fdf802", "#e5bc00", "#fd9500", "#fd0000", "#d40000", "#bc0000", "#f800fd", "#9854c6"])
     c.set_over("#fdfdfd"); return c
 REFC_CMAP = _refc_cmap()
+CH_SNOW = [(10, "#dbe9fb"), (30, "#8fbaf0"), (50, "#3f7fe0"), (70, "#2a3fb8"), (90, "#6a1fa8"), (100, "#a040c8")]
+CH_RAIN = [(10, "#dff3d6"), (30, "#9ad88a"), (50, "#3fae4a"), (70, "#1f7a3a"), (90, "#f2c230"), (100, "#e07a20")]
 def P(id, group, label, units, need, fill, levels, cmap, contour=None, cont_levels=None, wind=None, anom=None, extend="both", labels=False, ptype=False, na=False):
     return dict(na=na, ptype=ptype, labels=labels, id=id, group=group, label=label, units=units, need=need, fill=fill, levels=levels, cmap=cmap, contour=contour,
                 cont_levels=cont_levels, wind=wind, anom=anom, extend=extend)
@@ -103,6 +105,9 @@ PARAMS = [
     P("snow6", "Surface · Winter", "6 hr Snowfall (10:1)", "in", ["snow6"], lambda f: f["snow6"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True),
     P("frzr_tot", "Surface · Winter", "Total Freezing Rain", "in", ["frzr_tot"], lambda f: f["frzr_tot"] / 25.4, ICE_LV, ramp(ICE_C, ICE_LV), extend="max", na=True),
     P("sleet_tot", "Surface · Winter", "Total Sleet (liquid)", "in", ["sleet_tot"], lambda f: f["sleet_tot"] / 25.4, ICE_LV, ramp(SLEET_C, ICE_LV), extend="max", na=True),
+    *[P(pid, "Ensemble · Chances", lab, "%", [pid], (lambda k: lambda f: f[k] * 100)(pid), lv(10, 100, 10), ramp(rp, lv(10, 100, 10)), extend="max")
+      for pid, lab, rp in (("ps1", 'Chance of 1"+ of snow (total, 10:1)', CH_SNOW), ("ps3", 'Chance of 3"+ of snow (total, 10:1)', CH_SNOW), ("ps6", 'Chance of 6"+ of snow (total, 10:1)', CH_SNOW),
+                           ("pq05", 'Chance of 0.5"+ of rain/melted snow (total)', CH_RAIN), ("pq1", 'Chance of 1"+ of rain/melted snow (total)', CH_RAIN))],
     P("t2m_spread", "Ensemble · Spread", "2 m Temperature Spread", "°F", ["t2m_s"], lambda f: f["t2m_s"] * 1.8, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
     P("mslp_spread", "Ensemble · Spread", "MSLP Spread", "hPa", ["msl_s"], lambda f: f["msl_s"] / 100, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
     P("z500_spread", "Ensemble · Spread", "500 mb Height Spread", "dam", ["z500_s"], lambda f: f["z500_s"] / 10, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
@@ -118,7 +123,7 @@ PARAMS = [
     P("mslp_anom", "Surface · Pressure & Wind", "MSLP Anomaly", "hPa", ["msl"], None, a_p, a_p_cm, contour=lambda f: f["msl"] / 100, cont_levels=lv(940, 1080, 4), anom=("msl", lambda f, c: (f["msl"] - c) / 100)),
 ]
 PBYID = {p["id"]: p for p in PARAMS}
-POPULAR = {"refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "qpf_tot", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
+POPULAR = {"ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "qpf_tot", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
 
 # ----------------------------------------------------------------------------- regions
 BASE_REGIONS = {
@@ -148,7 +153,7 @@ US_REGIONS = {  # id: (label, [west, east, south, north]) -- East Coast and cent
     "umidwest": ("Upper Midwest", [-98, -84, 41.5, 49.5]),
     "ak": ("Alaska", [-170, -130, 53, 72]), "hi": ("Hawaii", [-161, -154, 18.5, 22.5]),
 }
-REGION_PARAMS = ["refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "wind10", "z500_anom", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot"]; REGION_MAXH = 999
+REGION_PARAMS = ["ps1", "ps3", "ps6", "pq05", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "wind10", "z500_anom", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot"]; REGION_MAXH = 999
 STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10", "qpf_tot", "snow_tot"]; STATE_MAXH = 999
 STATE_SHORT = {}   # (frames now live on R2 in bundles, so states get every product to the end of the run)
 STATE_OVERRIDE = {"ak": [-170, -130, 53, 72], "hi": [-161, -154, 18.5, 22.5]}

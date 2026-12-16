@@ -140,11 +140,15 @@ def _airport_ix(G):
         _AIX[key] = land_ix(float(G.lat[0]), float(G.lat[1] - G.lat[0]), len(G.lat), float(G.lon[0]), float(G.lon[1] - G.lon[0]), len(G.lon), lat, lon)
     return _AIX[key]
 
+# Chance maps: (field, member running total in mm of water, threshold in mm). Snow at 10:1, so 1 inch of snow = 2.54 mm of water.
+PROB = [("ps1", "sft", 2.54), ("ps3", "sft", 7.62), ("ps6", "sft", 15.24), ("pq05", "tpt", 12.7), ("pq1", "tpt", 25.4)]
+
 def _load(cls, run, f, need):
     import xarray as xr
     T = cls.tasks(run, f)
     if not T: return None
     grids, acc, sq, n, G = {}, {}, {}, {}, None
+    cnt, ncnt = {}, {}
     pts = {k: {} for k in PT_VARS}
     throttle = cls.throttle and _Throttle(cls.throttle, getattr(cls, "procs", None))
     with ThreadPoolExecutor(cls.threads) as pool:
@@ -157,8 +161,13 @@ def _load(cls, run, f, need):
                 try: raw[k], units[k], G = decode(b, grids)
                 except Exception as e: print(f"  [{cls.id} f{f:03d} {m}] decode {k}: {type(e).__name__}: {str(e)[:80]}", flush=True)
             std = cls.derive(raw, units, f)
-            for k, v in std.items():
+            for pk, k, thr in PROB:                                    # chance maps: count members at or above each threshold
+                v = std.get(k)
                 if v is None: continue
+                if pk not in cnt: cnt[pk] = np.zeros(v.shape, "float32"); ncnt[pk] = 0
+                cnt[pk] += (v >= thr); ncnt[pk] += 1
+            for k, v in std.items():
+                if v is None or k in ("tpt", "sft"): continue
                 v = v.astype("float64")
                 if k not in acc: acc[k] = np.zeros_like(v); sq[k] = np.zeros_like(v); n[k] = 0
                 acc[k] += v; sq[k] += v * v; n[k] += 1
@@ -173,6 +182,8 @@ def _load(cls, run, f, need):
         mean = acc[k] / n[k]; var = np.maximum(sq[k] / n[k] - mean * mean, 0)
         out[k] = xr.DataArray(mean.astype("float32"), coords=coords, dims=("latitude", "longitude"))
         out[k + "_s"] = xr.DataArray(np.sqrt(var).astype("float32"), coords=coords, dims=("latitude", "longitude"))
+    for pk in cnt:
+        if ncnt[pk] >= 10: out[pk] = xr.DataArray(cnt[pk] / ncnt[pk], coords=coords, dims=("latitude", "longitude"))
     mem = sorted({m for k in pts for m in pts[k]}, key=cls.order)
     if AIRPORTS and mem:
         e = {"_members": np.array([str(m) for m in mem])}
@@ -231,6 +242,9 @@ class _ECMWFEns(_Ens):
             return v * 1000.0 if units.get(k) == "m" or np.nanmax(v) < 2.0 and cls.tp_in_m else v
         out = {"t2m": raw.get("t2m"), "msl": raw.get("msl"), "z500": raw.get("z500"), "t850": raw.get("t850"), "pwat": raw.get("pwat")}
         if raw.get("tcc") is not None: out["tcc"] = raw["tcc"] * (100.0 if np.nanmax(raw["tcc"]) <= 1.01 else 1.0)
+        tpt, sft = mm("tp"), mm("sf")                               # ECMWF accumulates from the start: each member's running total
+        if tpt is not None: out["tpt"] = tpt if f else np.zeros_like(tpt)
+        if sft is not None: out["sft"] = sft if f else np.zeros_like(sft)
         if f == 0:
             if raw.get("tp") is not None: out["apcp"] = np.zeros_like(raw["tp"])
             if raw.get("sf") is not None: out["snow"] = np.zeros_like(raw["sf"])
@@ -252,7 +266,7 @@ class EPS(_ECMWFEns):
     def hours_for(cls, run): return list(range(0, 145, 6)) if run.hour in (6, 18) else list(range(0, 361, 6))
     want = {"t2m": ("2t", "sfc", None), "msl": ("msl", "sfc", None), "tcc": ("tcc", "sfc", None), "pwat": ("tcwv", "sfc", None),
             "z500": ("gh", "pl", "500"), "t850": ("t", "pl", "850"), "tp": ("tp", "sfc", None), "sf": ("sf", "sfc", None)}
-    fields = {k: 1 for k in ("t2m", "msl", "tcc", "pwat", "z500", "t850", "apcp", "snow")}
+    fields = {k: 1 for k in ("t2m", "msl", "tcc", "pwat", "z500", "t850", "apcp", "snow", "ps1", "ps3", "ps6", "pq05", "pq1")}
 
 class AIFSEns(_ECMWFEns):
     """ECMWF AIFS ensemble (AI): control + 50 members, 0.25 degree, to day 15."""
@@ -260,7 +274,7 @@ class AIFSEns(_ECMWFEns):
     tp_in_m = False; run_step = 6                              # all four runs a day go out 15 days
     want = {"t2m": ("2t", "sfc", None), "msl": ("msl", "sfc", None), "tcc": ("tcc", "sfc", None), "pwat": ("tcw", "sfc", None),
             "t850": ("t", "pl", "850"), "tp": ("tp", "sfc", None), "sf": ("sf", "sfc", None)}
-    fields = {k: 1 for k in ("t2m", "msl", "tcc", "pwat", "t850", "apcp", "snow")}
+    fields = {k: 1 for k in ("t2m", "msl", "tcc", "pwat", "t850", "apcp", "snow", "ps1", "ps3", "ps6", "pq05", "pq1")}
 
 # ---- NCEP-style files with wgrib2 .idx (one file per member per hour)
 N_COM = "https://nomads.ncep.noaa.gov/pub/data/nccf/com"
