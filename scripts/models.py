@@ -675,6 +675,61 @@ class HRRR(_Regridded):
         if "apcp" in out: out["apcp"] = out["apcp"] * 6.0      # the type-and-rate map reads apcp as a 6 h total; this keeps its in/hr scale right
         return out
 
+class RRFS(_Regridded):
+    """NOAA RRFS (replaced the NAM in late 2026), 3 km CONUS from NOMADS: surface fields from the 2dfld file and
+    upper levels from prslev, fetched by HTTP Range from the .idx, then regridded like the HRRR."""
+    id, name, res, meteo = "rrfs", "RRFS", "3 km", False
+    hours = list(range(0, 19)) + list(range(21, 61, 3))       # hourly to 18 h, then every 3 h to 60 h
+    run_step = 6; short = True
+    params_only = HRRR.params_only; regions_only = HRRR.regions_only
+    B = "https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod"
+    fields = {"t2m": ("2dfld", ":TMP:2 m above ground:"), "d2m": ("2dfld", ":DPT:2 m above ground:"), "msl": ("2dfld", ":MSLET:mean sea level:"),
+              "u10": ("2dfld", ":UGRD:10 m above ground:"), "v10": ("2dfld", ":VGRD:10 m above ground:"), "gust": ("2dfld", ":GUST:surface:"),
+              "cape": ("2dfld", ":CAPE:surface:"), "pwat": ("2dfld", ":PWAT:entire atmosphere"), "tcc": ("2dfld", ":TCDC:entire atmosphere (considered as a single layer):"),
+              "refc": ("2dfld", ":REFC:entire atmosphere"), "crain": ("2dfld", ":CRAIN:surface:"), "csnow": ("2dfld", ":CSNOW:surface:"),
+              "cicep": ("2dfld", ":CICEP:surface:"), "cfrzr": ("2dfld", ":CFRZR:surface:"), "apcp": ("2dfld", None), "apcp1": ("2dfld", None),
+              "z500": ("prslev", ":HGT:500 mb:"), "z1000": ("prslev", ":HGT:1000 mb:"), "t850": ("prslev", ":TMP:850 mb:")}
+    @classmethod
+    def url(cls, run, f, kind): return f"{cls.B}/rrfs.{run:%Y%m%d}/{run:%H}/rrfs.t{run:%H}z.{kind}.3km.f{f:03d}.conus.grib2"
+    @classmethod
+    def latest_run(cls, now):
+        import requests
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=2); t = t.replace(hour=(t.hour // 6) * 6)
+        for k in range(4):
+            c = t - dt.timedelta(hours=6 * k)
+            if requests.head(cls.url(c, 0, "2dfld") + ".idx", timeout=30).status_code == 200: return c
+        raise RuntimeError("no recent RRFS run found")
+    idx = AIGFS.__dict__["idx"]                                # the same .idx reader, bound to this class so it uses our url()
+    @classmethod
+    def load(cls, run, f, need):
+        import requests, tempfile, xarray as xr
+        rows = {k: cls.idx(run, f, k) for k in ("2dfld", "prslev")}
+        if not rows["2dfld"]: return None
+        out = {}
+        for k in need:
+            spec = cls.fields.get(k)
+            if not spec or not rows.get(spec[0]): continue
+            kind, m = spec
+            if k in ("apcp", "apcp1"):
+                if f < 1: continue
+                m = f":APCP:surface:{f - 1}-{f} hour acc"
+            for a, b, txt in rows[kind]:
+                if m in txt:
+                    try:
+                        rng = f"bytes={a}-{b}" if b is not None else f"bytes={a}-"
+                        resp = requests.get(cls.url(run, f, kind), headers={"Range": rng}, timeout=120); resp.raise_for_status()
+                        with tempfile.NamedTemporaryFile(suffix=".grib2", delete=False) as fh: fh.write(resp.content); fn = fh.name
+                        try:
+                            ds = xr.open_dataset(fn, engine="cfgrib", backend_kwargs={"indexpath": ""})
+                            out[k] = cls.regrid(ds[list(ds.data_vars)[0]].load().squeeze(drop=True))
+                        finally:
+                            try: os.remove(fn)
+                            except Exception: pass
+                    except Exception as e: print(f"  [rrfs f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+                    break
+        if "apcp" in out: out["apcp"] = out["apcp"] * 6.0
+        return out
+
 class ICON:
     """DWD ICON global (13 km icosahedral grid), nearest-point regridded onto a 0.2 degree latitude/longitude grid."""
     id, name, res, meteo = "icon", "ICON", "0.2°", False
@@ -797,7 +852,7 @@ class ICON:
 for _S in (GEFS, IFS, AIFS, GDPS): _S.meteo = True        # every model gets airport meteograms
 AIFS.ai = True
 
-SOURCES = {"hrrr": HRRR, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON}
+SOURCES = {"hrrr": HRRR, "rrfs": RRFS, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON}
 import ens as _ens
 import accum as _acc
 SOURCES.update(_ens.SOURCES)
