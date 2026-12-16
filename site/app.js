@@ -56,6 +56,7 @@ function phoneTabs(){
   if(document.querySelector(".ptabs"))return;
   const main=["home","forecast","radar","models"],more=NAV.filter(([k])=>!main.includes(k));
   const sheet=h("div",{class:"psheet",hidden:true},[...more.map(([k,u,t])=>h("a",{href:u,"aria-current":k===D.page?"page":false},[h("span",{class:"pti",text:NAV_ICON[k]||"•"}),t])),
+    h("a",{href:"whatsnew.html",class:"psu","aria-current":D.page==="whatsnew"?"page":false},[h("span",{class:"pti",text:"★"}),"What's new"]),
     h("button",{class:"psu",onclick(){try{localStorage.setItem("cwx.units",UNITS()==="metric"?"us":"metric")}catch(e){}location.reload()}},[h("span",{class:"pti",text:"°"}),UNITS()==="metric"?"Units: metric (tap for °F)":"Units: °F, inches (tap for metric)"])]);
   const moreB=h("button",{class:"ptab"+(more.some(([k])=>k===D.page)?" on":""),"aria-expanded":"false",onclick(){sheet.hidden=!sheet.hidden;moreB.setAttribute("aria-expanded",String(!sheet.hidden))}},[h("span",{class:"pti",text:"☰"}),h("span",{text:"More"})]);
   document.body.append(sheet,h("nav",{class:"ptabs","aria-label":"Main"},[...NAV.filter(([k])=>main.includes(k)).map(([k,u,t])=>h("a",{class:"ptab"+(k===D.page?" on":""),href:u,"aria-current":k===D.page?"page":false},[h("span",{class:"pti",text:NAV_ICON[k]}),h("span",{text:t.replace("My ","")})])),moreB]));
@@ -629,6 +630,12 @@ function homeTour(){const ph=isPhone();tour([
   {sel:ph?".ptabs":"header nav",t:"Getting around",d:ph?"These tabs take you anywhere. Under More you'll find Meteograms, Learn, Outlooks and the °F/°C switch.":"Learn explains how to read every map. The °F button in the corner switches to metric."}])}
 function favs(){try{return JSON.parse(localStorage.getItem("cwx.favs")||"[]")}catch(e){return[]}}
 function saveFavs(F){try{localStorage.setItem("cwx.favs",JSON.stringify(F))}catch(e){}}
+// "What's new": a plain changelog kept in whatsnew.json (newest first)
+async function whatsNew(){const box=document.getElementById("wnList");if(!box)return;
+  try{const L=await fetch("whatsnew.json?t="+Math.floor(Date.now()/600000)).then(r=>r.json()),TAG={new:"New",improved:"Improved",fixed:"Fixed"};
+    box.replaceChildren(...L.map(d=>h("article",{class:"wn-day"},[h("h2",{text:new Date(d.date+"T12:00:00").toLocaleDateString([],{weekday:"long",month:"long",day:"numeric",year:"numeric"})}),
+      ...["new","improved","fixed"].filter(k=>d.items.some(x=>x[0]===k)).map(k=>h("div",{class:"wn-grp"},[h("h3",{class:"wn-tag wn-"+k,text:TAG[k]}),h("ul",{},d.items.filter(x=>x[0]===k).map(x=>h("li",{text:x[1]})))]))])))}
+  catch(e){box.replaceChildren(h("p",{class:"note",text:"Couldn't load the list. Try again in a minute."}))}}
 async function hpThumb(m,r,p,f){const src=m.alt&&m.src&&m.src[r+"/"+p]?m.alt:m;
   const X=await fetch(`${src.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(src.v||"")}`).then(x=>x.json());const e=X.h[String(f)];if(!e)return null;
   const i=X.keys.indexOf(r+"/"+p),L=e[1];if(i<0||!L[i])return null;let o=0;for(let k=0;k<i;k++)o+=L[k];
@@ -660,6 +667,7 @@ async function init(){
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
       cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}yourWeather();next18();whatChanged();yourMaps();latestMaps();if(firstOnce("cwx.tourHome"))setTimeout(homeTour,1500);return}
+  if(D.page==="whatsnew"){document.getElementById("tick").remove();whatsNew();return}
   if(D.page==="about"){document.getElementById("tick").remove();photoFallback(".ab-hero .photo");
     document.querySelectorAll("a[data-todo]").forEach(a=>{if(a.getAttribute("href")!=="#")return;a.removeAttribute("href");a.classList.add("soon");a.setAttribute("aria-disabled","true");
       const sp=a.querySelector("span");if(sp)sp.textContent="Coming soon";else a.append(h("span",{text:"Coming soon"}))});return}

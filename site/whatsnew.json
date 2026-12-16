@@ -1,0 +1,25 @@
+[
+  {"date":"2026-12-16","items":[
+    ["new","Radar now shows watches and advisories too: tornado and severe thunderstorm watches, winter storm and flood warnings, freeze and wind alerts. Tap any alert for the full National Weather Service statement."],
+    ["new","My Forecast has a Forecaster discussion: the reasoning behind the forecast from your local National Weather Service office."],
+    ["new","Share any map: copy the image or a link that opens the exact same map, hour and run."],
+    ["new","Star (☆) a map on the Models page to pin it to Your maps on the Home page."],
+    ["new","Look back at older runs: the Run menu on the Models page keeps the last 4 runs of every model."],
+    ["new","°F/°C switch: metric units for temperatures, rain, snow and wind (in the header, or under More on phones)."],
+    ["new","A quick tour for first-time visitors."],
+    ["new","Point at or tap any model map to read its value."],
+    ["new","Skew-T soundings for every airport (GFS, out to 5 days) on the Meteograms page."],
+    ["new","Outlooks page: severe storms, heavy rain, winter, the tropics and the long range, all explained."],
+    ["new","Ensemble chance maps: the odds of 1, 3 or 6 inches of snow, or half an inch or an inch of rain."],
+    ["new","Free 06z and 18z runs of the Euro and its ensembles."],
+    ["improved","Model maps fill in faster: finished models no longer hold up the rest, and the Euro and Canadian get more help."],
+    ["improved","The radar was rebuilt: a full-screen dark map, every radar site, smoother and faster loops."],
+    ["improved","My Forecast always shows 7 days, and current conditions use the newest reading."],
+    ["improved","The Daily High/Low headline now describes all 10 days."],
+    ["improved","Canadian model rain and snow totals."],
+    ["fixed","Word definitions no longer run off the edge of the screen on phones."],
+    ["fixed","Metric mode showed some temperature changes wrong (\"+-18°C on average\")."],
+    ["fixed","A map could stay blank after a slow first load."],
+    ["fixed","Picking a state a model doesn't cover showed an empty page."]
+  ]}
+]
