@@ -92,10 +92,20 @@ jobs:
         run: |
           if [ -d packs ]; then
             echo "$(find packs -name '*.pk' | wc -l) bundles, $(du -sh packs | cut -f1)"
-            aws s3 cp packs s3://$R2_BUCKET --recursive --exclude "*.json" --endpoint-url "$R2_ENDPOINT" --only-show-errors --content-type application/octet-stream --cache-control "public, max-age=86400"
+            aws s3 cp packs s3://$R2_BUCKET --recursive --exclude "*.json" --endpoint-url "$R2_ENDPOINT" --only-show-errors --content-type application/octet-stream --cache-control "public, max-age=31536000, immutable"
             aws s3 cp packs s3://$R2_BUCKET --recursive --exclude "*" --include "*.json" --endpoint-url "$R2_ENDPOINT" --only-show-errors --content-type application/json --cache-control "public, max-age=86400"
           fi
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
       - run: sleep 30   # let GitHub finish registering the uploaded site package
       - uses: actions/deploy-pages@v4
+      - name: Remove replaced runs from R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          [ -s r2_delete.txt ] || exit 0
+          grep -E '^(h/[a-z0-9]+/[0-9]{10}/|[a-z0-9]+/)$' r2_delete.txt | while read -r p; do
+            echo "removing $p"; aws s3 rm "s3://$R2_BUCKET/$p" --recursive --endpoint-url "$R2_ENDPOINT" --only-show-errors || true
+          done

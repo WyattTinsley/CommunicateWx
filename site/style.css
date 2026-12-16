@@ -154,3 +154,17 @@ body[data-page=home] main{max-width:none;padding:0}
 .mmenu button:hover:not(:disabled),.mmenu button:focus-visible{background:color-mix(in srgb,var(--acc) 14%,transparent);outline:none}
 .mmenu button[aria-checked=true]{border-left-color:var(--acc);color:var(--acc)}.mmenu button:disabled{color:var(--mute);opacity:.6;cursor:default}
 .side .pgh{padding:10px 14px 4px;font:600 12px Barlow,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.runp{padding:10px 12px 12px;border-bottom:1px solid var(--ln);margin-bottom:6px}
+.runp .runsel{width:100%;font:600 15px Barlow,sans-serif;padding:6px 8px;margin-bottom:8px;background:var(--pn);color:var(--ink);border:1px solid var(--ln)}
+.runp .ftl{font:600 12px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);text-align:center}
+.runp .ftv{font:600 16px "Barlow Condensed",sans-serif;text-align:center;margin:2px 0 6px}.runp .ftv b{color:var(--blue)}
+.runp .prog{font:600 13px Barlow,sans-serif;text-align:center;padding:3px 6px;border-radius:4px;background:color-mix(in srgb,var(--blue) 18%,transparent);margin-bottom:8px}
+.runp .prog.done{background:color-mix(in srgb,#2aa86a 18%,transparent)}
+.runp .hleg{display:flex;gap:4px;justify-content:center;margin-bottom:8px}.runp .hleg span{font:600 10.5px Barlow,sans-serif;padding:2px 4px;border-radius:4px;white-space:nowrap}
+.runp .hgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.runp .hgrid button{font:700 13.5px "Barlow Condensed",sans-serif;min-width:0;padding:6px 0;border-radius:5px;cursor:pointer;border:1px solid transparent}
+.runp .ld{background:#4f4a8c;color:#fff;border-color:#6e68b5}.runp .nl{background:#1f3550;color:#dfe7f0;border-color:#355577}
+.runp .un{background:transparent;color:var(--mute);border:1px solid var(--ln)!important;opacity:.7}.runp .hgrid button.un{cursor:default}
+.runp .hgrid button[aria-current=true]{background:var(--acc)!important;color:#111!important;border-color:var(--acc)!important;opacity:1}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,40px);opacity:0;background:#0a1b30;color:#fff;padding:9px 16px;border-radius:6px;font:600 14px Barlow,sans-serif;transition:.25s;pointer-events:none;z-index:60;border:1px solid #f2a900}
+.toast.on{transform:translate(-50%,0);opacity:1}

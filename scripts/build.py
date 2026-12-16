@@ -1,4 +1,4 @@
-import sys, os
+import hashlib, sys, os
 """Builds the whole site: CPC images, index charts, GFS maps -> site/data/manifest.json.
 Every step is isolated: if one source fails, the rest still publish."""
 import json, datetime as dt, pathlib, traceback, io
@@ -170,48 +170,71 @@ def publish_ens(mid, entry, old):
     prev = (old or {}).get("ensmeteo") or {}
     em["runs"] = [em["tag"]] + [t for t in prev.get("runs", [prev.get("tag")] if prev.get("tag") else []) if t and t != em["tag"]][:3]
 
+DELETE = []                                                  # R2 prefixes to remove once the new site is live
+
+def ens_due(entry, old):
+    """Ensemble airport JSON is ~300 files per model, so publish it only for a new run, every +24 hours, or at the end."""
+    em, om = entry.get("ensmeteo"), (old or {}).get("ensmeteo")
+    if not em: return False
+    if not om or om.get("tag") != em.get("tag"): return True
+    return em.get("hours", 0) > om.get("hours", 0) and (em["hours"] - om.get("hours", 0) >= 4 or em["hours"] >= entry.get("all_n", 10 ** 6))
+
 def models_step():
-    """Manifest entries for every model; bundle the frames into packs (one per map) for the ones worth re-publishing."""
+    """Manifest entries for every model. Each forecast hour is published as soon as it is drawn (one file per hour on R2)."""
     sys.path.insert(0, str(ROOT / "scripts")); import models, pack, requests
     runs = json.loads(os.environ.get("RUNS") or "{}")
     base = (os.environ.get("R2_PUBLIC_URL") or "").rstrip("/")
     live = {}
     try:                                                     # what the site is showing right now
-        r = requests.get(os.environ.get("LIVE_MANIFEST", "https://communicatewx.com/data/manifest.json"), timeout=30)
+        r = requests.get(os.environ.get("LIVE_MANIFEST", "https://communicatewx.com/data/manifest.json"), params={"t": stamp}, timeout=30)
         if r.ok: live = {m["id"]: m for m in r.json().get("models", [])}
     except Exception as e: print("live manifest:", e)
     for mid, iso in runs.items():
-        S = models.SOURCES[mid]
-        entry, notes = models.assemble(mid, OUT / "models", dt.datetime.fromisoformat(iso), ROOT / "mcache", S.hours)
+        S = models.SOURCES[mid]; run = dt.datetime.fromisoformat(iso); tag = f"{run:%Y%m%d%H}"
+        entry, notes = models.assemble(mid, OUT / "models", run, ROOT / "mcache", S.hours)
         old = live.get(mid)
-        if base and pack.decide(entry, old, S.hours):
-            k = pack.build(entry, ROOT / "mcache" / "frames", ROOT / "packs")
-            nh = len(pack.hours_in(entry))
-            print(f"{mid}: {k} packs, {nh} hours")
-            if k:
-                entry.update(base=base, pack=True, nh=nh, v=f"{dt.datetime.fromisoformat(iso):%Y%m%d%H}-{nh}")
-                publish_ens(mid, entry, old)
-                MODELS.append(entry)
-            else:
-                errors.append(f"{mid}: no frames to bundle")
-                if old and old.get("pack"): MODELS.append(old)
-        elif old and old.get("pack"):
-            print(f"{mid}: keeping live entry ({old.get('init')}, {old.get('nh')} hours); this build has {len(pack.hours_in(entry))}")
-            MODELS.append(old)
-        else:
-            if base: entry["base"] = base
-            if entry["params"]: MODELS.append(entry)
         for n in notes[:12]: errors.append(f"{mid} map: " + n)
+        if not base:
+            if entry["params"]: MODELS.append(entry)
+            continue
+        prev = None
+        if old and old.get("hp") and old.get("tag") == tag:
+            try:
+                r = requests.get(f"{old['base']}/h/{mid}/{tag}/index.json", params={"v": old.get("v", "")}, timeout=60)
+                if r.ok: prev = r.json()
+            except Exception as e: print(f"{mid}: live index: {e}")
+        if old and old.get("hp") and old.get("tag") == tag and prev is None:
+            print(f"{mid}: could not read the live index; keeping the live entry"); MODELS.append(old); continue
+        index, written = pack.build_hour_packs(entry, ROOT / "mcache" / "frames", ROOT / "packs", tag, prev)
+        if not index["h"]:
+            print(f"{mid}: nothing drawn yet for {tag}")
+            if old and (old.get("hp") or old.get("pack")): MODELS.append(old)
+            continue
+        pack.regions_from_index(entry, index)
+        d = ROOT / "packs" / "h" / mid / tag; d.mkdir(parents=True, exist_ok=True)
+        if written or prev is None: (d / "index.json").write_text(json.dumps(index, separators=(",", ":")))
+        hrs = sorted(int(h) for h in index["h"])
+        entry.update(base=base, hp=True, tag=tag, nh=len(hrs), all=list(S.hours), all_n=len(S.hours),
+                     v=f"{tag}-{len(hrs)}-{hashlib.md5(json.dumps(index['h'], sort_keys=True).encode()).hexdigest()[:6]}")
+        print(f"{mid} {tag}: {len(written)} new hours published, {len(hrs)}/{len(S.hours)} live")
+        if entry.get("ensmeteo") and ens_due(entry, old): publish_ens(mid, entry, old)
+        elif old and old.get("ensmeteo"): entry["ensmeteo"] = old["ensmeteo"]
+        else: entry.pop("ensmeteo", None)
+        if old and old.get("hp") and old.get("tag") and old["tag"] != tag: DELETE.append(f"h/{mid}/{old['tag']}/")    # previous run
+        if old and old.get("pack") and not old.get("hp"): DELETE.append(f"{mid}/")                                    # old one-file-per-map layout
+        MODELS.append(entry)
     for mid, old in live.items():                            # a model this build could not find a run for stays as it was
-        if mid not in runs and old.get("pack") and mid in models.SOURCES:
+        if mid not in runs and (old.get("pack") or old.get("hp")) and mid in models.SOURCES:
             print(f"{mid}: no run found this time; keeping live entry"); MODELS.append(old)
-    if base:                                                 # kept entries point at the current map host too (same bucket)
+    if base:
         for m in MODELS:
-            if m.get("pack"): m["base"] = base
+            if m.get("pack") or m.get("hp"): m["base"] = base
+    (ROOT / "r2_delete.txt").write_text("".join(p + "\n" for p in DELETE))
 
 for name, fn in [("cpc images", cpc_images), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("gfs strat", gfs_maps), ("model maps", models_step)]:
     safe(name, fn)
 import shutil as _sh; _sh.rmtree(OUT / "ens", ignore_errors=True)   # ensemble JSON lives on R2 only
+(OUT / "live.json").write_text(json.dumps({"generated": stamp, "v": {m["id"]: m.get("v", "") for m in MODELS}}, separators=(",", ":")))
 (OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "links": CFG["links"], "latest": latest, "errors": errors}, indent=1))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
 

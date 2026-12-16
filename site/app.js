@@ -42,7 +42,8 @@ function models(){
     if(!S.m.regions.some(r=>r.id===S.r))S.r=S.m.regions.some(r=>r.id==="conus")?"conus":S.m.regions[0].id;
     if(!cur()||!regOK(S.r,cur()))S.p=(S.m.params.find(p=>p.id==="t2m"&&regOK(S.r,p))||S.m.params.find(p=>regOK(S.r,p))||S.m.params[0]).id};
   fix();
-  const pad=n=>String(n).padStart(3,"0"),url=f=>`${S.m.base?S.m.base+"/":"data/models/"}${S.m.id}/${S.r}/${S.p}/${pad(f)}.webp?r=${encodeURIComponent(S.m.v||S.m.run)}`;
+  const pad=n=>String(n).padStart(3,"0"),url=f=>S.m.hp?`hp:${S.m.id}/${S.m.tag}/${S.m.sig||""}/${S.r}/${S.p}/${pad(f)}`:`${S.m.base?S.m.base+"/":"data/models/"}${S.m.id}/${S.r}/${S.p}/${pad(f)}.webp?r=${encodeURIComponent(S.m.v||S.m.run)}`;
+  const tagOf=m=>m.tag||(m.run||"").replace(/[-:T]/g,"").slice(0,10);
   const hrs=()=>cur().regions[S.r]||[];
   // ---- frame cache + canvas: every frame is decoded before it is shown, so stepping and playing never flicker
   const cache=new Map(),cv=h("canvas",{class:"mapcv"}),ctx=cv.getContext("2d");
@@ -60,11 +61,20 @@ function models(){
     if(!P.whole){try{const r=await fetch(P.pu,{headers:{Range:`bytes=${o}-${o+l-1}`}});if(r.status===206)return new Blob([await r.arrayBuffer()],{type:"image/webp"});
         if(r.ok)P.whole=new Uint8Array(await r.arrayBuffer())}catch(err){P.whole=P.whole||new Uint8Array(await (await fetch(P.pu)).arrayBuffer())}}
     return new Blob([P.whole.subarray(o,o+l)],{type:"image/webp"})}
+  // Live runs: one file per forecast hour with every region/product frame, plus one index per run (see scripts/pack.py)
+  const hidx=new Map();
+  function hpIndex(){const m=S.m,k=m.id+"|"+m.v;if(!hidx.has(k)){const pr=fetch(`${m.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(m.v)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(X=>{X.ki=new Map(X.keys.map((k,i)=>[k,i]));X.cum={};return X});hidx.set(k,pr);pr.catch(()=>hidx.delete(k))}return hidx.get(k)}
+  async function hpBlob(f){const m=S.m,X=await hpIndex(),e=X.h[String(f)];if(!e)return null;const i=X.ki.get(S.r+"/"+S.p),L=e[1];if(i==null||i>=L.length||!L[i])return null;
+    let c=X.cum[f];if(!c){c=[0];for(const n of L)c.push(c[c.length-1]+n);X.cum[f]=c}
+    const o=c[i],l=L[i],u=`${m.base}/h/${m.id}/${m.tag}/${e[0]}.pk`,r=await fetch(u,{headers:{Range:`bytes=${o}-${o+l-1}`}});
+    if(r.status===206)return new Blob([await r.arrayBuffer()],{type:"image/webp"});
+    if(r.ok){const b=new Uint8Array(await r.arrayBuffer());return new Blob([b.subarray(o,o+l)],{type:"image/webp"})}return null}
   function fetchFrame(f){const key=url(f);if(cache.has(key))return cache.get(key);
     const im=new Image();im.decoding="async";const pr=new Promise(res=>{im.onload=()=>{(im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>res(im))};im.onerror=()=>res(null)});
-    if(S.m.pack)packBlob(f).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());else im.src=key;
+    if(S.m.hp)hpBlob(f).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());
+    else if(S.m.pack)packBlob(f).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());else im.src=key;
     function res0(){im.onerror()}
-    cache.set(key,pr);pr.then(v=>{if(v)cache.set(key+"#",v)});return pr}
+    cache.set(key,pr);pr.then(v=>{if(v){cache.set(key+"#",v);markHour(f)}});return pr}
   const ready=f=>cache.get(url(f)+"#");
   function show(f){const im=ready(f);if(!im)return false;if(cv.width!==im.naturalWidth){cv.width=im.naturalWidth;cv.height=im.naturalHeight}ctx.drawImage(im,0,0);return true}
   async function preload(){const g=++S.gen,H=hrs(),i0=Math.max(H.indexOf(S.f),0),order=[...H.slice(i0),...H.slice(0,i0)];let n=0;
@@ -106,12 +116,26 @@ function models(){
   {let x0=null,acc=0;cv.style.touchAction="pan-y";cv.addEventListener("pointerdown",e=>{x0=e.clientX;acc=0;cv.setPointerCapture(e.pointerId);stop()});
   cv.addEventListener("pointermove",e=>{if(x0===null)return;const n=Math.trunc((e.clientX-x0)/28);if(n!==acc){step(n-acc);acc=n}});
   const up=()=>{x0=null};cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up)}
+  const runp=h("div",{class:"runp"});
+  const fmtLocal=ms=>{const d=new Date(ms);return d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}).replace(" ","")+" "+d.toLocaleDateString([],{month:"short",day:"numeric"})};
+  function runPanel(){
+    const m=S.m,all=(m.all&&m.all.length?m.all:hrs()).slice().sort((a,b)=>a-b),have=new Set(hrs()),r0=Date.parse(m.run+"Z");
+    const lastAll=all[all.length-1],lastHave=Math.max(0,...have),done=have.size>=all.length||lastHave>=lastAll;
+    const rd=new Date(r0),runLab=`${String(rd.getUTCHours()).padStart(2,"0")}Z ${rd.toLocaleString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}`;
+    const sel=h("select",{class:"runsel","aria-label":"Run time",title:"Run time"},[h("option",{text:"Run: "+runLab})]);
+    const grid=h("div",{class:"hgrid",role:"group","aria-label":"Forecast hours"},all.map(f=>{const ok=have.has(f),ld=!!ready(f);
+      return h("button",{"data-f":f,class:ok?(ld?"ld":"nl"):"un",disabled:!ok,"aria-current":f===S.f?"true":false,title:ok?fmtLocal(r0+f*3600e3):"Not out yet",text:pad(f),onclick(){stop();S.f=f;render()}})}));
+    runp.replaceChildren(sel,h("div",{class:"ftl",text:"Forecast time (local):"}),h("div",{class:"ftv"},[h("b",{text:`(+${S.f} hr) `}),fmtLocal(r0+S.f*3600e3)]),
+      h("div",{class:"prog"+(done?" done":""),text:done?`Model run complete: ${lastHave}/${lastAll}`:`Model run in progress: ${lastHave}/${lastAll}`}),
+      h("div",{class:"hleg"},[h("span",{class:"ld",text:"Loaded"}),h("span",{class:"nl",text:"Not Loaded"}),h("span",{class:"un",text:"Unavailable"})]),grid);
+  }
+  function markHour(f){const b=runp.querySelector(`[data-f="${f}"]`);if(b&&b.className==="nl")b.className="ld"}
   function setView(){ // new product or region: restart the frame cache
     S.gen++;cache.clear();const H=hrs();if(!H.includes(S.f))S.f=H.reduce((a,b)=>Math.abs(b-S.f)<Math.abs(a-S.f)?b:a,H[0]);
     hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hrLabel(f)})));render();preload();history.replaceState(null,"","#"+[S.m.id,S.r,S.p].join("/"));
   }
   async function render(){
-    const p=cur(),H=hrs(),f=S.f;slider.setIdx(H.indexOf(f));hsel.value=f;slider.setAttribute("aria-valuetext","Hour "+f);
+    const p=cur(),H=hrs(),f=S.f;slider.setIdx(H.indexOf(f));hsel.value=f;slider.setAttribute("aria-valuetext","Hour "+f);runPanel();
     lab.textContent=`Init: ${S.m.init}   Hour: ${f} / ${H[H.length-1]}`;
     const vt=new Date(Date.parse(S.m.run+"Z")+f*3600e3),rg=S.m.regions.find(r=>r.id===S.r);
     cap.replaceChildren(h("span",{text:`${S.m.name} ${S.m.res} · ${p.label} · ${rg.label}`}),h("span",{text:"Valid "+vt.toUTCString().slice(0,-7)+"Z"}),h("a",{href:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",target:"_blank",rel:"noopener",text:"Data source"}));
@@ -132,7 +156,7 @@ function models(){
       box.replaceChildren(...gs.map(g=>{const rs=S.m.regions.filter(r=>r.group===g&&(!qq||r.label.toLowerCase().includes(qq)));if(!rs.length)return null;
         return h("div",{},[h("h4",{text:g}),...rs.map(r=>h("button",{class:"pi",text:r.label,"aria-current":r.id===S.r?"true":false,onclick(){stop();S.r=r.id;if(!regOK(r.id,cur())){const a=S.m.params.find(p=>regOK(r.id,p)&&p.id==="t2m")||S.m.params.find(p=>regOK(r.id,p));S.p=a.id}setView();side()}}))])}));
     }
-    right.replaceChildren(h("h3",{text:"Region Selection"}),q);regList();right.append(box);
+    right.replaceChildren(runp,h("h3",{text:"Region Selection"}),q);regList();right.append(box);
   }
   const pick=m=>{if(m===S.m)return;stop();S.m=m;S.f=0;S.open={};fix();tabs();side();setView()};
   const MT=modelTabs(MS,()=>S.m,pick,soon),mtabs2=MT.el;const tabs=MT.render;
@@ -140,6 +164,24 @@ function models(){
   app.append(h("h1",{text:"Models"}),mtabs2,h("div",{class:"vwrap"},[left,h("div",{class:"vmid"},[bar,stage]),right]));
   document.onkeydown=e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
   side();setView();
+  let lastV=Object.fromEntries(MS.map(m=>[m.id,m.v]));
+  async function poll(){
+    if(document.hidden)return;
+    let L;try{L=await(await fetch("data/live.json?t="+Date.now(),{cache:"no-store"})).json()}catch(e){return}
+    if(!L||!L.v||!Object.entries(L.v).some(([id,v])=>lastV[id]!==undefined&&lastV[id]!==v))return;
+    let N;try{N=await(await fetch("data/manifest.json?t="+Date.now(),{cache:"no-store"})).json()}catch(e){return}
+    const before=hrs().slice(),oldTag=tagOf(S.m);
+    (N.models||[]).forEach(n=>{const m=MS.find(x=>x.id===n.id);if(m&&m.v!==n.v){for(const k in m)delete m[k];Object.assign(m,n)}});
+    lastV=Object.fromEntries(MS.map(m=>[m.id,m.v]));T=N.generated||T;
+    fix();tabs();
+    if(tagOf(S.m)!==oldTag){S.f=0;side();setView();toast(`${S.m.name} ${S.m.init} run is coming in`);return}
+    const H=hrs(),add=H.filter(f=>!before.includes(f));
+    hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hrLabel(f)})));render();
+    if(add.length){add.forEach(f=>fetchFrame(f));toast(`New ${S.m.name} hours: F${pad(add[0])}${add.length>1?"–F"+pad(add[add.length-1]):""}`)}
+  }
+  const tst=h("div",{class:"toast",role:"status"});document.body.append(tst);
+  function toast(t){tst.textContent=t;tst.classList.add("on");clearTimeout(tst._t);tst._t=setTimeout(()=>tst.classList.remove("on"),6000)}
+  setInterval(poll,60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
 }
 // Model tabs shared by the Models and Meteograms pages: regular models, then one button per group
 // (AI Single, Ensembles) that opens a second row with that group's models.
