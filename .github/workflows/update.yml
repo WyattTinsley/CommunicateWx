@@ -1,7 +1,7 @@
 name: Update weather site
 on:
-  # schedule:   # paused while frame bundling is built (R2 upload volume)
-  #   - cron: "11,41 * * * *"   # every 30 min, off the busy :00/:30 marks, so GitHub is less likely to skip it
+  schedule:
+    - cron: "11,41 * * * *"   # every 30 min; maps are re-uploaded only about twice per model run (see scripts/pack.py)   # every 30 min, off the busy :00/:30 marks, so GitHub is less likely to skip it
   workflow_dispatch:
 permissions:
   contents: read
