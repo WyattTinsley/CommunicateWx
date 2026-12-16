@@ -381,7 +381,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const MT=modelTabs(MS,()=>S.m,pick,soon),mtabs2=MT.el;const tabs=MT.render;
   tabs();
   // One-time tips for first visitors (dismissed for good on this device)
-  let tipEl=null;try{if(!localStorage.getItem("cwx.tips1")){const ph=isPhone();
+  let tipEl=null;try{if(!localStorage.getItem("cwx.tips1")&&(FIRST||!localStorage.getItem("cwx.tipsSeen"))){localStorage.setItem("cwx.tipsSeen","1");const ph=isPhone();
     const li=(b,t)=>h("li",{},[h("b",{text:b}),t]);
     tipEl=h("div",{class:"tips",role:"note"},[h("div",{class:"tips-h",text:"New here? A quick tour"}),h("ul",{},[
       li(ph?"Maps ▴ ":"Left column: ","pick what to show, such as temperature, snow or radar."),
@@ -582,6 +582,35 @@ async function yourWeather(){const a=myTown(),now=document.getElementById("ywNow
   nwsObs(a).then(o=>now.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,a.n))).catch(()=>now.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
   if(a.lat!=null)nwsAlerts(a.lat,a.lon).then(L=>al.replaceChildren(h("h3",{text:"Alerts"}),alertList(L,a.n))).catch(()=>al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
 // ---- Home: a strip of the newest model maps, each opening on the Models page
+// ---- First visit: tours show only during a visitor's first visit; when they come back another day, they are gone
+const FIRST=(()=>{try{if(!localStorage.getItem("cwx.v1")){localStorage.setItem("cwx.v1",String(Date.now()));sessionStorage.setItem("cwx.first","1")}return sessionStorage.getItem("cwx.first")==="1"}catch(e){return false}})();
+function firstOnce(k){if(!FIRST)return false;try{if(sessionStorage.getItem(k))return false;sessionStorage.setItem(k,"1");return true}catch(e){return false}}
+// Step-by-step tour: dims the page, lights up one part at a time and explains it
+function tour(steps){
+  steps=steps.filter(st=>!st.sel||(()=>{const e=document.querySelector(st.sel);return e&&!e.hidden&&e.getClientRects().length>0})());if(!steps.length)return;
+  let i=0;const hole=h("div",{class:"tour-hole"}),card=h("div",{class:"tour-card",role:"dialog","aria-modal":"true","aria-labelledby":"tour-t"}),wrap=h("div",{class:"tour"},[hole,card]);
+  const end=()=>{wrap.remove();removeEventListener("resize",place);removeEventListener("keydown",key)};
+  const key=e=>{if(e.key==="Escape")end();if(e.key==="ArrowRight")go(1);if(e.key==="ArrowLeft")go(-1)};
+  function place(){const st=steps[i],el=st.sel&&document.querySelector(st.sel);
+    if(!el){hole.hidden=true;card.classList.add("mid");card.style.left=card.style.top="";return}
+    hole.hidden=false;card.classList.remove("mid");const r=el.getBoundingClientRect(),pd=8;
+    Object.assign(hole.style,{left:r.left-pd+"px",top:r.top-pd+"px",width:r.width+pd*2+"px",height:r.height+pd*2+"px"});
+    const cw=Math.min(360,innerWidth-24),ch=card.offsetHeight,below=r.bottom+pd+14+ch<innerHeight;
+    card.style.left=Math.max(12,Math.min(innerWidth-cw-12,r.left+r.width/2-cw/2))+"px";
+    card.style.top=(below?r.bottom+pd+14:Math.max(12,r.top-pd-14-ch))+"px"}
+  function go(d){const n=i+d;if(n<0)return;if(n>=steps.length){end();return}i=n;const st=steps[i],el=st.sel&&document.querySelector(st.sel);
+    card.replaceChildren(h("div",{class:"tour-n",text:steps.length>1?`${i+1} of ${steps.length}`:""}),h("h3",{id:"tour-t",text:st.t}),h("p",{text:st.d}),
+      h("div",{class:"tour-b"},[h("button",{class:"tour-skip",text:i===0?"Skip tour":"Close",onclick:end}),i>0?h("button",{class:"tour-back",text:"Back",onclick(){go(-1)}}):null,
+        h("button",{class:"tour-next",text:i===steps.length-1?"Done":i===0?"Show me around":"Next",onclick(){go(1)}})]));
+    if(el){el.scrollIntoView({block:"center",behavior:"smooth"});setTimeout(place,420)}place();card.querySelector(".tour-next").focus()}
+  document.body.append(wrap);addEventListener("resize",place);addEventListener("keydown",key);addEventListener("scroll",()=>{if(wrap.isConnected)place()},{passive:true});go(0)}
+function homeTour(){const ph=isPhone();tour([
+  {t:"Welcome to CommunicateWx",d:"The maps the pros use, explained for everyone. Want a 30-second look around?"},
+  {sel:".hero-big",t:"Start here",d:"My Forecast gives your town's week from every model. Radar is live. Models has the same maps forecasters use."},
+  {sel:"#yourwx",t:"Your weather",d:"Conditions right now, any alerts, and what changed since the last model run. Tap \"change town\" to pick yours."},
+  {sel:"#latest",t:"Latest model maps",d:"Tap any map to open it. On the Models page, ☆ pins a map to this page and Share copies the image or a link."},
+  {sel:".modeb",t:"Simple or Expert",d:"Simple view shows the everyday maps with plain names. Switch to Expert for every product."},
+  {sel:ph?".ptabs":"header nav",t:"Getting around",d:ph?"These tabs take you anywhere. Under More you'll find Meteograms, Learn, Outlooks and the °F/°C switch.":"Learn explains how to read every map. The °F button in the corner switches to metric."}])}
 function favs(){try{return JSON.parse(localStorage.getItem("cwx.favs")||"[]")}catch(e){return[]}}
 function saveFavs(F){try{localStorage.setItem("cwx.favs",JSON.stringify(F))}catch(e){}}
 async function hpThumb(m,r,p,f){const src=m.alt&&m.src&&m.src[r+"/"+p]?m.alt:m;
@@ -614,7 +643,7 @@ async function init(){
     photoFallback(".homefoot .photo");
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
-      cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}yourWeather();next18();whatChanged();yourMaps();latestMaps();return}
+      cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}yourWeather();next18();whatChanged();yourMaps();latestMaps();if(firstOnce("cwx.tourHome"))setTimeout(homeTour,1500);return}
   if(D.page==="about"){document.getElementById("tick").remove();photoFallback(".ab-hero .photo");
     document.querySelectorAll("a[data-todo]").forEach(a=>{if(a.getAttribute("href")!=="#")return;a.removeAttribute("href");a.classList.add("soon");a.setAttribute("aria-disabled","true");
       const sp=a.querySelector("span");if(sp)sp.textContent="Coming soon";else a.append(h("span",{text:"Coming soon"}))});return}
