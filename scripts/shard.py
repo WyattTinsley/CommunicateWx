@@ -41,3 +41,9 @@ ship = sorted(done - live) if live is not None else sorted(done)
 for f in ship:
     for p in (src / "frames" / mid).glob(f"*/*/{f:03d}.webp"): put(p)
 print(f"hand-off: {len(done)} hours done, {len(ship)} with frames {ship}")
+# Frames of hours that are already live are never needed again: drop them so the job cache stays small and quick.
+if live:
+    gone = 0
+    for f in sorted(live & done):
+        for p in (src / "frames" / mid).glob(f"*/*/{f:03d}.webp"): p.unlink(missing_ok=True); gone += 1
+    print(f"pruned {gone} published frames from the job cache")
