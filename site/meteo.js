@@ -3,6 +3,7 @@ const NS="http://www.w3.org/2000/svg";
 const sv=(t,a={},k=[])=>{const e=document.createElementNS(NS,t);for(const n in a)e.setAttribute(n,a[n]);[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
 const CGROUPS=[["Summaries",[["glance","Week at a Glance",""],["hilo","Daily High/Low Temp.","°F"],["mmq","Max/Min 6Hr 2M Temp. + QPF + Snow","°F · in"],["sfc","Surface Summary","°F · mph · % · in"],["winter","Winter Weather Summary","in"]]],
   ["Single Parameter",[["temp","2 m Temperature & Dew Point","°F"],["precip","6 hr Precipitation (QPF)","in"],["wind","10 m Wind & Gusts","mph"],["pres","Mean Sea Level Pressure","hPa"],["cloud","Total Cloud Cover","%"],["cape","CAPE & Precipitable Water","J/kg · mm"]]],
+  ["Sounding",[["snd","Sounding (Skew-T)","°C · kt"]]],
   ["Multi-run",[["dmr_t2m","2m Temperature","°F"],["dmr_qpf6","6-Hour QPF","in"],["dmr_qpf24","24-Hour QPF","in"],["dmr_qpft","Total QPF","in"],["dmr_snow24","24-Hour Snow (10:1)","in"],["dmr_snowt","Total Snow (10:1)","in"]]]];
 const CHARTS=CGROUPS.flatMap(([g,cs])=>cs.map(c=>[...c,g]));
 // Cell colours (same scales as the total maps) and a temperature ramp for the table rows
@@ -47,6 +48,7 @@ function meteo(){
     if(["temp","precip","wind","pres","cloud","cape"].includes(S.ch))return show(D,ap,ch,edSummary(S.ch,D,ap),"Values are the nearest model grid point on land, not a station observation."+(S.ch==="precip"?" Totals count from the start of this run; snow is shown as melted water.":""));
     if(["mmq","sfc","winter"].includes(S.ch))return show(D,ap,ch,edSummary(S.ch,D,ap),S.ch==="winter"?"Snow uses a 10:1 snow-to-liquid ratio, and Kuchera adjusts the ratio for how cold the air above the ground is. Freezing rain and sleet are liquid-equivalent totals. Nearest model grid point, not a station observation.":"Values are the nearest model grid point, not a station observation. Totals count from the start of this run.");
     if(S.ch.startsWith("dmr_"))return show(D,ap,ch,...await detMulti(S.ch,a,D,ap));
+    if(S.ch==="snd")return show(D,ap,ch,await sounding(a,ap),"GFS model sounding at the nearest grid point on land: temperature (red), dew point (green) and wind (barbs, knots) from the ground up. Where the two lines touch, the air is saturated (cloud). Lines slant right with height; that's normal for this kind of chart.");
     const t0=run,ms=f=>run+f*3600e3,W=1000,Ht=520,L=62,R=20,Tp=14,B=54,pw=W-L-R,ph=Ht-Tp-B,fmax=Math.max(...hrs);
     const lim=S.ch==="hilo"||S.ch==="precip"?240:fmax;
     const X=f=>L+f/lim*pw;
@@ -93,6 +95,58 @@ function meteo(){
     const g=gridPt(ap,.25);S.pos={lat:ap.lat,lon:ap.lon};
     stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${S.m.name} ${S.m.res}`})," Init "+ut+" • ",h("b",{text:`${ch[1]} (${ch[2]})`})]),h("div",{},[h("b",{text:ap.n})," • "+S.ap+` [${Math.abs(ap.lat).toFixed(4)}°${ap.lat>=0?"N":"S"}, ${Math.abs(ap.lon).toFixed(4)}°${ap.lon>=0?"E":"W"}${ap.el!=null?", "+ap.el+"ft elev":""}]`]),h("div",{text:`Values from the nearest model grid point on land · times shown in ${tz.replace("_"," ")}`})]),h("div",{class:"mwrap"},[svg,tip]),h("p",{class:"note",text:S.ch==="hilo"||S.ch==="precip"?"Daily highs/lows and precipitation use the 6-hour model windows through day 10. Values are the nearest model grid point, not a station observation.":"Values are the nearest model grid point, not a station observation."}));
   }
+
+  // ---------------------------------------------------------------- Skew-T sounding (GFS, every 6 h to 5 days)
+  const SND={};
+  async function sounding(a,ap){
+    const box=h("div",{class:"snd"});
+    try{const L=SND.latest||(SND.latest=await fetch("https://maps.communicatewx.com/snd/gfs/latest.json?t="+Math.floor(Date.now()/3e5)).then(r=>r.json()));
+      const J=SND[L.tag+a.st]||(SND[L.tag+a.st]=await fetch(`${L.base}/${a.st}.json`).then(r=>r.json()));
+      const X=J.ap[S.ap];if(!X)throw new Error("no sounding for this airport");
+      const run=Date.parse(J.run+"Z"),now=Date.now();let k=Math.max(0,J.hours.findIndex(f=>run+f*36e5>=now-3*36e5));
+      const lab=h("b"),sl=h("input",{type:"range",min:0,max:J.hours.length-1,value:k,"aria-label":"Forecast hour"}),pic=h("div"),said=h("ul",{class:"snd-say"});
+      const step=d=>{k=Math.max(0,Math.min(J.hours.length-1,k+d));sl.value=k;draw()};
+      const draw=()=>{const f=J.hours[k];lab.textContent=`${new Date(run+f*36e5).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",timeZone:ap.tz})} (hour ${f})`;
+        const[svg,notes]=skewT(J.levels,X,k,ap);pic.replaceChildren(svg);said.replaceChildren(...notes.map(t=>h("li",{text:t})))};
+      sl.oninput=()=>{k=+sl.value;draw()};
+      box.append(h("div",{class:"snd-bar"},[h("button",{class:"btn2",text:"◀","aria-label":"Earlier",onclick:()=>step(-1)}),sl,h("button",{class:"btn2",text:"▶","aria-label":"Later",onclick:()=>step(1)}),lab]),
+        h("div",{class:"snd-wrap"},[pic,h("div",{class:"snd-side"},[h("h3",{text:"What it shows"}),said,h("p",{class:"note",text:`GFS ${new Date(run).toISOString().slice(11,13)}z run.`})])]));
+      draw()}
+    catch(e){box.append(h("p",{class:"note",text:"Soundings aren't available yet ("+e.message+"). They're made after each GFS run, about 4 hours after it starts."}))}
+    return box}
+  function skewT(levels,X,k,ap){
+    const W=760,Ht=640,L=48,Rt=W-70,T0=34,B0=Ht-34,P0=1050,P1=100,y=p=>T0+(Math.log(p)-Math.log(P1))/(Math.log(P0)-Math.log(P1))*(B0-T0);
+    const kx=7.2,x=(t,p)=>L+(t+40)*kx+(B0-y(p))*.9,svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart sndsvg",role:"img","aria-label":"Skew-T sounding"});
+    const dk=isDark(),ink=dk?"#dde3ea":"#1b2430",gr=dk?"#3a4654":"#d5dbe2",clip="snd-clip";
+    svg.append(sv("defs",{},[sv("clipPath",{id:clip},[sv("rect",{x:L,y:T0,width:Rt-L,height:B0-T0})])]));
+    const g=sv("g",{"clip-path":`url(#${clip})`});svg.append(g);
+    for(let t=-100;t<=50;t+=10)g.append(sv("line",{x1:x(t,P0),y1:y(P0),x2:x(t,P1),y2:y(P1),stroke:t===0?"#3b82f6":gr,"stroke-width":t===0?1.6:1}));
+    for(let th=-30;th<=170;th+=10){let d="";for(let p=P0;p>=P1;p-=25){const t=(th+273.15)*Math.pow(p/1000,.286)-273.15;d+=(d?"L":"M")+x(t,p).toFixed(1)+","+y(p).toFixed(1)}g.append(sv("path",{d,fill:"none",stroke:dk?"#5a4a3a":"#ecd9c4","stroke-width":1}))}
+    [1000,850,700,500,400,300,250,200,150,100].forEach(p=>{svg.append(sv("line",{x1:L,x2:Rt,y1:y(p),y2:y(p),stroke:gr}),txt(L-6,y(p)+4,p,"end",11,ink))});
+    for(let t=-40;t<=40;t+=10)svg.append(txt(x(t,P0),B0+16,t+"°","mid",11,t===0?"#3b82f6":ink));
+    const sp=X.s[k][0],lv=levels.map((p,i)=>({p,t:X.t[k][i],d:X.d[k][i],u:X.u[k][i],v:X.v[k][i],z:X.z[k][i]})).filter(o=>o.p<sp-5);
+    const prof=[{p:sp,t:X.s[k][1],d:X.s[k][2],u:X.s[k][3],v:X.s[k][4],z:null},...lv];
+    const line=(key,c)=>g.append(sv("path",{d:prof.map((o,i)=>(i?"L":"M")+x(o[key],o.p).toFixed(1)+","+y(o.p).toFixed(1)).join(""),fill:"none",stroke:c,"stroke-width":2.6,"stroke-linejoin":"round"}));
+    line("d","#1f9d55");line("t","#d62a22");
+    svg.append(sv("rect",{x:L,y:T0,width:Rt-L,height:B0-T0,fill:"none",stroke:ink}));
+    // wind barbs (knots) down the right edge
+    prof.filter((o,i)=>i===0||o.p%100===0||o.p===925||o.p===250).forEach(o=>{const yy=y(o.p),cx=Rt+36,sp_=Math.hypot(o.u,o.v);const gb=sv("g",{transform:`translate(${cx},${yy})`});
+      if(sp_<2.5){gb.append(sv("circle",{r:4,fill:"none",stroke:ink}));svg.append(gb);return}
+      const dir=Math.atan2(-o.u,-o.v),len=30,ux=Math.sin(dir),uy=-Math.cos(dir);gb.append(sv("line",{x1:0,y1:0,x2:ux*len,y2:uy*len,stroke:ink,"stroke-width":1.5}));
+      let s=Math.round(sp_/5)*5,pos=len;const px=-uy,py=ux;
+      while(s>=50){gb.append(sv("path",{d:`M${ux*pos},${uy*pos} L${ux*pos+px*12},${uy*pos+py*12} L${ux*(pos-7)},${uy*(pos-7)} Z`,fill:ink}));pos-=9;s-=50}
+      while(s>=10){gb.append(sv("line",{x1:ux*pos,y1:uy*pos,x2:ux*pos+px*12+ux*4,y2:uy*pos+py*12+uy*4,stroke:ink,"stroke-width":1.5}));pos-=5;s-=10}
+      if(s>=5)gb.append(sv("line",{x1:ux*pos,y1:uy*pos,x2:ux*pos+px*6+ux*2,y2:uy*pos+py*6+uy*2,stroke:ink,"stroke-width":1.5}));svg.append(gb)});
+    // plain-English readout
+    const notes=[],elev=(ap.el||0)*.3048,ft=z=>Math.round((z-elev)*3.281/100)*100,tF=c=>Math.round(c*9/5+32);
+    notes.push(`At the ground: ${tF(prof[0].t)}°F, dew point ${tF(prof[0].d)}°F.`);
+    const fz=lv.find((o,i)=>o.t<=0&&(i===0?prof[0].t>0:lv[i-1].t>0));
+    if(prof[0].t<=0)notes.push("It's below freezing right at the ground.");else if(fz)notes.push(`Freezing level: about ${ft(fz.z).toLocaleString()} ft above the ground (${fz.p} mb).`);
+    const warm=lv.filter(o=>o.p>=500&&o.t>0);if(warm.length&&(prof[0].t<=1||lv.some(o=>o.p>warm[0].p&&o.t<0))&&lv.some(o=>o.p<warm[warm.length-1].p&&o.t<0)){
+      const mx=warm.reduce((a,o)=>o.t>a.t?o:a);notes.push(`Warm layer aloft: up to ${tF(mx.t)}°F near ${ft(mx.z).toLocaleString()} ft. Snow falling through it melts: sleet if it refreezes on the way down, freezing rain if it hits a frozen surface.`)}
+    const wet=lv.filter(o=>o.t-o.d<=2&&o.p>=300);notes.push(wet.length?`Clouds (saturated air) around ${[...new Set(wet.map(o=>ft(o.z)))].slice(0,1)[0].toLocaleString()} ft${wet.length>2?` up to ${ft(wet[wet.length-1].z).toLocaleString()} ft`:""}.`:"The air is mostly dry: no thick cloud layers.");
+    const jet=lv.reduce((a,o)=>Math.hypot(o.u,o.v)>Math.hypot(a.u,a.v)?o:a,lv[0]);if(jet)notes.push(`Strongest wind: ${Math.round(Math.hypot(jet.u,jet.v))} kt at ${jet.p} mb.`);
+    return[svg,notes]}
 
   // ---------------------------------------------------------------- deterministic summaries and multi-run grids (WeatherBell style)
   // Daily High/Low, editorial style: a headline written from the numbers, high and low lines with the range shaded, rain and snow per day underneath.

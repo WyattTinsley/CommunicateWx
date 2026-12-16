@@ -452,3 +452,7 @@ main>div>.rmode{display:inline-flex;background:var(--hd);margin:0 0 12px}
 .ol-long{border-top:2px solid var(--ink)}.ol-long a{display:grid;grid-template-columns:minmax(200px,300px) 1fr;gap:8px 32px;padding:20px 4px;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--ln)}
 .ol-long b{font:700 27px/1.1 "Barlow Condensed",sans-serif}.ol-long span{color:var(--mute)}
 @media(max-width:700px){.ol-long a{grid-template-columns:1fr}.ol-storm{flex-direction:column}.ol-storm img{width:100%}}
+.snd-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 10px}.snd-bar input{flex:1;min-width:160px}
+.snd-wrap{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}.sndsvg{width:100%;height:auto}
+.snd-side h3{margin:0 0 6px}.snd-say{margin:0;padding-left:18px;line-height:1.5}.snd-say li{margin-bottom:6px}
+@media(max-width:900px){.snd-wrap{grid-template-columns:1fr}}
