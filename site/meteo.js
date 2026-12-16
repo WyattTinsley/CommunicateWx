@@ -218,18 +218,26 @@ function meteo(){
     const pick=r=>{const T=totalsOf(r.ap.v,r.D.hours),V=r.ap.v;return{t2m:V.t2m,qpf6:V.apcp,qpf24:T.q24,qpft:T.q,snow24:T.sn24,snowt:T.sn}[kind.slice(4)]};
     const isT=kind==="dmr_t2m",isS=/snow/.test(kind),dec=isT?0:isS?1:2,col=v=>isT?tcol(v):bandCol(v,isS?CS_LV:CQ_LV,isS?CS_C:CQ_C);
     runs.forEach(r=>{r.ms0=Date.parse(r.D.run+"Z");r.vals=pick(r)});
-    const tLast=runs[0].ms0+240*3600e3,tFirst=Math.min(...runs.map(r=>r.ms0))+6*3600e3,times=[];for(let t=tFirst;t<=tLast;t+=6*3600e3)times.push(t);
+    const real=runs.slice(),step=(["ifs","gdps"].includes(S.m.id)?12:6)*3600e3;
+    for(let k=1;k<4;k++){const ms0=real[0].ms0-k*step;if(!real.some(r=>r.ms0===ms0))runs.push({ghost:true,ms0})}   // runs not saved yet: shown as empty rows, not left out
+    runs.sort((x,y)=>y.ms0-x.ms0);
+    const tLast=real[0].ms0+240*3600e3,tFirst=Math.min(...real.map(r=>r.ms0))+6*3600e3,times=[];for(let t=tFirst;t<=tLast;t+=6*3600e3)times.push(t);
     const W=1000,L=96,R=14,Tp=14,pw=W-L-R,cw=pw/times.length,rh=34,Ht=Tp+runs.length*rh+60,svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart",role:"img"});
-    runs.forEach((r,ri)=>{const y=Tp+ri*rh,d=new Date(r.ms0);svg.append(txt(L-8,y+rh/2+4,`${String(d.getUTCHours()).padStart(2,"0")}z ${d.getUTCMonth()+1}/${d.getUTCDate()}`,"end",12));
+    const gl=[];
+    runs.forEach((r,ri)=>{const y=Tp+ri*rh,d=new Date(r.ms0);svg.append(txt(L-8,y+rh/2+4,`${String(d.getUTCHours()).padStart(2,"0")}z ${d.getUTCMonth()+1}/${d.getUTCDate()}`,"end",12,r.ghost?"#999":undefined));
+      if(r.ghost){svg.append(sv("rect",{x:L+.4,y:y+.4,width:pw-.8,height:rh-.8,fill:"#f6f6f6",stroke:"#e0e0e0","stroke-width":.5,"stroke-dasharray":"4 3"}));gl.push(y);return}
       times.forEach((t,k)=>{const i=r.D.hours.indexOf((t-r.ms0)/3600e3),v=i<0||!r.vals?null:r.vals[i],c=v==null?null:col(v);
         svg.append(sv("rect",{x:L+k*cw+.4,y:y+.4,width:cw-.8,height:rh-.8,fill:i<0?"#fafafa":c||"#f1f1f1",stroke:"#e0e0e0","stroke-width":.5}));
         if(v!=null&&(isT||v>=(isS?.1:.01))&&cw>=14)svg.append(txt(L+k*cw+cw/2,y+rh/2+3.5,isT?Math.round(v):v.toFixed(dec).replace(/^0\./,"."),"mid",Math.min(10,cw*.5),darkCell(c)?"#fff":"#111"))})});
     let lastD="";times.forEach((t,k)=>{const p=loc(t,tz,{weekday:"short",day:"numeric",month:"numeric",hour:"numeric",hour12:false}),dk=p.month+"/"+p.day;
       if(dk!==lastD){svg.append(sv("line",{x1:L+k*cw,x2:L+k*cw,y1:Tp,y2:Ht-30,stroke:"#555","stroke-opacity":.6}),txt(L+k*cw+2,Ht-36,dk,"start",11),txt(L+k*cw+2,Ht-22,p.weekday,"start",11));lastD=dk}
       if(k%2===0)svg.append(txt(L+k*cw+cw/2,Ht-6,(p.hour==="24"?"00":p.hour),"mid",9,"#666"))});
+    gl.forEach(y=>svg.append(sv("rect",{x:L+pw/2-250,y:y+8,width:500,height:rh-16,rx:4,fill:"#f6f6f6"}),txt(L+pw/2,y+rh/2+4,"Not saved. New runs are kept as they finish, up to the last four.","mid",12,"#777")));
     svg.append(sv("rect",{x:L,y:Tp,width:pw,height:runs.length*rh,fill:"none",stroke:"#111"}));
-    hover(svg,times.map((t,k)=>({x:L+k*cw+cw/2,t:`${when(t,tz)}: `+runs.map(r=>{const i=r.D.hours.indexOf((t-r.ms0)/3600e3),v=i<0||!r.vals?null:r.vals[i],d=new Date(r.ms0);return`${String(d.getUTCHours()).padStart(2,"0")}z ${d.getUTCMonth()+1}/${d.getUTCDate()} ${fmt(v,dec)}`}).join(" · ")})),L,W-R,Tp,Tp+runs.length*rh);
-    const note=runs.length<2?"Only the current run is saved so far. Earlier runs appear here as they are kept (up to the last four), so you can see how the forecast trends.":`Each row is one model run (newest on top), each column a valid time, so you can see how the forecast has trended over the last ${runs.length} runs. Totals count from each run's own start.`;
+    hover(svg,times.map((t,k)=>({x:L+k*cw+cw/2,t:`${when(t,tz)}: `+real.map(r=>{const i=r.D.hours.indexOf((t-r.ms0)/3600e3),v=i<0||!r.vals?null:r.vals[i],d=new Date(r.ms0);return`${String(d.getUTCHours()).padStart(2,"0")}z ${d.getUTCMonth()+1}/${d.getUTCDate()} ${fmt(v,dec)}`}).join(" · ")})),L,W-R,Tp,Tp+runs.length*rh);
+    const vals=real.flatMap(r=>(r.vals||[]).filter(v=>v!=null)),none=!isT&&vals.length&&vals.every(v=>v<(isS?.1:.01)),nodata=!vals.length;
+    if(none||nodata){const yy=Tp+real.length*rh/2;svg.append(sv("rect",{x:L+pw/2-230,y:yy-15,width:460,height:30,rx:6,fill:"#fff",stroke:"#ccc"}),txt(L+pw/2,yy+5,nodata?`${S.m.name} doesn't give this total yet.`:`No ${isS?"snow":"precipitation"} at ${S.ap} in ${real.length>1?"any of these runs":"this run"}.`,"mid",13,"#333"))}
+    const note=real.length<2?"Only the current run is saved so far. Earlier runs appear here as they are kept (up to the last four), so you can see how the forecast trends.":`Each row is one model run (newest on top), each column a valid time, so you can see how the forecast has trended over the last ${real.length} runs. Totals count from each run's own start.`;
     return[svg,note]}
 
   // ---------------------------------------------------------------- ensembles
