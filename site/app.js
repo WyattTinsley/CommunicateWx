@@ -206,6 +206,7 @@ function schedule(){
 async function init(){
   shell();
   if(D.page==="home"){document.getElementById("tick").remove();
+    document.querySelectorAll(".about .photo").forEach(i=>{const gone=()=>i.remove();i.addEventListener("error",gone);if(i.complete&&!i.naturalWidth)gone()});
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
       cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await(await fetch("data/manifest.json?t="+Date.now())).json()}catch(e){}schedule();return}
