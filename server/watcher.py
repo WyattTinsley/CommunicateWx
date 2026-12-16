@@ -187,6 +187,12 @@ STARTED = dt.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
 def main():
     STATE.mkdir(parents=True, exist_ok=True)
     S_all = load_state()
+    for mid, st in S_all.items():                              # state from before the srv/ folder: draw that run again there
+        if isinstance(st, dict) and st.get("dp") != DP:
+            if st.get("index"):
+                shutil.rmtree(CACHE / mid, ignore_errors=True); shutil.rmtree(CACHE / "frames" / mid, ignore_errors=True)
+            for k in ("tag", "index", "entry", "meteo_n", "mruns", "full", "drop"): st.pop(k, None)
+            st["dp"] = DP
     log("watching", MODELS, "with", PROCS, "processes")
     try: publish_live(S_all)
     except Exception: log("live/heartbeat error"); traceback.print_exc()
