@@ -6,6 +6,8 @@ async function verCheck(){try{const L=await(await fetch("data/live.json?t="+Date
     await fetch(location.pathname,{cache:"reload"}).catch(()=>{});location.reload()}}catch(e){}}
 verCheck();setInterval(verCheck,5*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)verCheck()});
 const LIVE="https://maps.communicatewx.com/live";
+// Optional pieces are often null/false; never let the DOM print them as the words "null" or "false".
+for(const fn of ["append","prepend","replaceChildren"]){const o=Element.prototype[fn];Element.prototype[fn]=function(...a){return o.apply(this,a.filter(x=>x!=null&&x!==false))}}
 // The Pages manifest has everything; the always-on server publishes fresher entries for the models it watches.
 // Use the server's entry when it is for the same or a newer run.
 // Turn this on once the always-on server is running (it publishes maps.communicatewx.com/live/...).
