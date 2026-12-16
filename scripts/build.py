@@ -163,7 +163,7 @@ def models_step():
     base = (os.environ.get("R2_PUBLIC_URL") or "").rstrip("/")
     live = {}
     try:                                                     # what the site is showing right now
-        r = requests.get(os.environ.get("LIVE_MANIFEST", "https://wyatttinsley.github.io/WyattsWeatherModel/data/manifest.json"), timeout=30)
+        r = requests.get(os.environ.get("LIVE_MANIFEST", "https://wyatttinsley.github.io/CommunicateWx/data/manifest.json"), timeout=30)
         if r.ok: live = {m["id"]: m for m in r.json().get("models", [])}
     except Exception as e: print("live manifest:", e)
     for mid, iso in runs.items():
