@@ -830,6 +830,67 @@ def _bands(cmap, levels):
     cm = cmap.copy(); cm.set_over(cmap(cmap.N - 1)); cm.set_under(cmap(0))
     return {"cmap": cm, "norm": BoundaryNorm(levels, cm.N)}
 
+# Broadcast-style 2 m temperature: one continuous ramp in 1 degree steps, land only, city temperatures.
+BC_STOPS = [(-40, "#f2e6ff"), (-30, "#e3ccff"), (-20, "#c9a6ef"), (-10, "#9b6fd9"), (0, "#6f4fc4"), (10, "#4064d0"), (20, "#3f9ae0"), (28, "#7ad0f0"),
+            (32, "#d8f2fb"), (33, "#cfeec4"), (40, "#8fd27d"), (50, "#3fae4f"), (55, "#9fd14a"), (60, "#f2e14a"), (70, "#f6b23a"), (80, "#ee7a2c"),
+            (90, "#d8392b"), (100, "#a8102e"), (110, "#6c0a3a"), (120, "#3d0626")]
+BC_LV = list(range(-40, 121))
+def _bc_cmap():
+    from matplotlib.colors import LinearSegmentedColormap
+    lo, hi = BC_STOPS[0][0], BC_STOPS[-1][0]
+    cm = LinearSegmentedColormap.from_list("bcast", [((v - lo) / (hi - lo), c) for v, c in BC_STOPS], N=len(BC_LV) - 1)
+    cm.set_under(BC_STOPS[0][1]); cm.set_over(BC_STOPS[-1][1]); return cm
+BC_CMAP = _bc_cmap()
+CITIES = [("Seattle", 47.61, -122.33), ("Portland", 45.52, -122.68), ("San Francisco", 37.77, -122.42), ("Los Angeles", 34.05, -118.24), ("San Diego", 32.72, -117.16),
+          ("Sacramento", 38.58, -121.49), ("Las Vegas", 36.17, -115.14), ("Phoenix", 33.45, -112.07), ("Tucson", 32.22, -110.97), ("Salt Lake City", 40.76, -111.89),
+          ("Boise", 43.62, -116.2), ("Spokane", 47.66, -117.43), ("Reno", 39.53, -119.81), ("Denver", 39.74, -104.99), ("Albuquerque", 35.08, -106.65), ("El Paso", 31.76, -106.49),
+          ("Billings", 45.78, -108.5), ("Great Falls", 47.5, -111.3), ("Cheyenne", 41.14, -104.82), ("Bismarck", 46.81, -100.78), ("Fargo", 46.88, -96.79), ("Rapid City", 44.08, -103.23),
+          ("Sioux Falls", 43.55, -96.73), ("Omaha", 41.26, -95.93), ("Wichita", 37.69, -97.34), ("Kansas City", 39.1, -94.58), ("Oklahoma City", 35.47, -97.52), ("Amarillo", 35.22, -101.83),
+          ("Dallas", 32.78, -96.8), ("Austin", 30.27, -97.74), ("Houston", 29.76, -95.37), ("San Antonio", 29.42, -98.49), ("Midland", 31.99, -102.08), ("Minneapolis", 44.98, -93.27),
+          ("Duluth", 46.79, -92.1), ("Des Moines", 41.59, -93.62), ("Milwaukee", 43.04, -87.91), ("Green Bay", 44.51, -88.01), ("Chicago", 41.88, -87.63), ("St. Louis", 38.63, -90.2),
+          ("Little Rock", 34.75, -92.29), ("Memphis", 35.15, -90.05), ("Jackson", 32.3, -90.18), ("New Orleans", 29.95, -90.07), ("Detroit", 42.33, -83.05), ("Grand Rapids", 42.96, -85.67),
+          ("Marquette", 46.54, -87.4), ("Indianapolis", 39.77, -86.16), ("Louisville", 38.25, -85.76), ("Cincinnati", 39.1, -84.51), ("Columbus", 39.96, -83.0), ("Cleveland", 41.5, -81.69),
+          ("Nashville", 36.16, -86.78), ("Knoxville", 35.96, -83.92), ("Atlanta", 33.75, -84.39), ("Birmingham", 33.52, -86.8), ("Mobile", 30.69, -88.04), ("Tallahassee", 30.44, -84.28),
+          ("Jacksonville", 30.33, -81.66), ("Orlando", 28.54, -81.38), ("Tampa", 27.95, -82.46), ("Miami", 25.76, -80.19), ("Savannah", 32.08, -81.09), ("Charleston", 32.78, -79.93),
+          ("Columbia", 34.0, -81.03), ("Charlotte", 35.23, -80.84), ("Raleigh", 35.78, -78.64), ("Wilmington", 34.23, -77.94), ("Norfolk", 36.85, -76.29), ("Richmond", 37.54, -77.44),
+          ("Roanoke", 37.27, -79.94), ("Washington", 38.9, -77.04), ("Baltimore", 39.29, -76.61), ("Philadelphia", 39.95, -75.17), ("Pittsburgh", 40.44, -80.0), ("Harrisburg", 40.27, -76.88),
+          ("Charleston WV", 38.35, -81.63), ("New York", 40.71, -74.01), ("Albany", 42.65, -73.75), ("Syracuse", 43.05, -76.15), ("Buffalo", 42.89, -78.88), ("Hartford", 41.76, -72.69),
+          ("Boston", 42.36, -71.06), ("Providence", 41.82, -71.41), ("Burlington", 44.48, -73.21), ("Concord", 43.21, -71.54), ("Portland ME", 43.66, -70.26), ("Caribou", 46.86, -68.01),
+          ("Anchorage", 61.22, -149.9), ("Fairbanks", 64.84, -147.72), ("Juneau", 58.3, -134.42), ("Honolulu", 21.31, -157.86), ("Hilo", 19.72, -155.08),
+          ("Toronto", 43.65, -79.38), ("Montreal", 45.5, -73.57), ("Winnipeg", 49.9, -97.14), ("Calgary", 51.05, -114.07), ("Vancouver", 49.28, -123.12), ("Monterrey", 25.69, -100.32)]
+_LMASK = {}
+def _land_mask(lon, lat):
+    """True over land (Natural Earth, big lakes removed) for a lon/lat grid; cached per grid."""
+    key = (len(lon), len(lat), round(float(lon[0]), 3), round(float(lat[0]), 3), round(float(lon[-1]), 3), round(float(lat[-1]), 3))
+    if key not in _LMASK:
+        land = _land()
+        if land is None: _LMASK[key] = np.ones((len(lat), len(lon)), bool)
+        else:
+            import shapely
+            LO, LA = np.meshgrid(np.where(np.asarray(lon) > 180, np.asarray(lon) - 360, lon), lat)
+            _LMASK[key] = shapely.contains_xy(land, LO, LA)
+    return _LMASK[key]
+def _city_labels(ax, proj, pc, arr, lon, lat, R):
+    """Temperature at each city in view, with the city name under it on zoomed maps (broadcast style)."""
+    import matplotlib.patheffects as pe
+    x0, x1, y0, y1 = R["ext"]; lon = np.asarray(lon); lat = np.asarray(lat); LOs = np.where(lon > 180, lon - 360, lon)
+    names = R["group"] != "Global & Continental"
+    keep = {"Seattle", "Los Angeles", "Denver", "Dallas", "Chicago", "Atlanta", "New York", "Miami", "Minneapolis", "Phoenix", "Boston", "Houston", "Salt Lake City",
+            "Washington", "Kansas City", "Detroit", "Nashville", "Billings", "Boise", "Albuquerque", "Bismarck", "St. Louis", "Charlotte", "Buffalo", "San Francisco"}
+    xl, yl = ax.get_xlim(), ax.get_ylim()
+    for name, la, lo in CITIES:
+        if not (x0 + .2 < lo < x1 - .2 and y0 + .2 < la < y1 - .2): continue
+        i = int(np.abs(lat - la).argmin()); j = int(np.abs(LOs - lo).argmin()); v = arr[i, j]
+        if not np.isfinite(v): continue
+        px, py = proj.transform_point(lo, la, pc)
+        if not (xl[0] < px < xl[1] and yl[0] < py < yl[1]): continue
+        ax.plot(px, py, "o", ms=2.6, color="#111", zorder=8)
+        ax.annotate(f"{v:.0f}\u00b0", (px, py), xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=10 if names else 9.5, fontweight="bold", color="#111", zorder=8,
+                    path_effects=[pe.withStroke(linewidth=2.6, foreground=(1, 1, 1, .85))])
+        if names or name in keep:
+            ax.annotate(name, (px, py), xytext=(0, -3), textcoords="offset points", ha="center", va="top", fontsize=7, color="#333", zorder=8,
+                        path_effects=[pe.withStroke(linewidth=2, foreground=(1, 1, 1, .8))])
+
 def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fields_for_clim=None, region_label="", wind_grid=None, label_data=None):
     import cartopy.crs as ccrs, cartopy.feature as cf
     R = REGIONS[region]
@@ -851,6 +912,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     _ok = np.isfinite(X) & np.isfinite(Y)
     if not _ok.all(): X = np.where(_ok, X, np.nan); Y = np.where(_ok, Y, np.nan)
     pcs = {}
+    bcast = P_["id"] == "t2m" and R["ext"] is not None                # broadcast-style temperature map
     if P_.get("ptype"):
         pr, masks, hl = arr; fz, ic, sn, rn = masks[3], masks[2], masks[1], masks[0]
         sel = {"rain": rn, "frzr": fz, "sleet": ic, "snow": sn}
@@ -859,7 +921,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
             pcs[nm] = ax.contourf(X, Y, np.ma.masked_invalid(z), levels=P_["levels"], extend="max", antialiased=True, zorder=2, **_bands(ramp(PT_RAMPS[nm], P_["levels"]), P_["levels"]))
         cs = pcs["rain"]
         msl, thick = cont
-        c3 = ax.contour(X, Y, msl, levels=lv(940, 1080, 4), colors="#202020", linewidths=.75, zorder=4)
+        c3 = ax.contour(X, Y, msl, levels=lv(940, 1080, 2), colors="#202020", linewidths=.6, zorder=4)
         try: ax.clabel(c3, fmt="%d", fontsize=7, inline=True)
         except Exception: pass
         for lo_, hi_, col in ((400, 540, "#1f4fd8"), (540.001, 700, "#e0282a")):
@@ -876,6 +938,10 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
                     path_effects=[pe.withStroke(linewidth=2.2, foreground="white")])
             ax.text(pxy[0], pxy[1], f"\n\n{val:.0f}", color=col, fontsize=7.5, fontweight="bold", ha="center", va="center", zorder=7, clip_on=True,
                     path_effects=[pe.withStroke(linewidth=1.8, foreground="white")])
+    elif bcast:
+        land = _land_mask(lon, lat)
+        ax.set_facecolor("#dfe6ec")                                   # sea: soft gray; temperatures are shown on land only
+        cs = ax.contourf(X, Y, np.where(land, arr, np.nan), levels=BC_LV, cmap=BC_CMAP, extend="both", antialiased=True, zorder=1)
     else:
         cs = ax.contourf(X, Y, arr, levels=P_["levels"], extend=P_["extend"], antialiased=True, **_bands(P_["cmap"], P_["levels"]))
     if cont is not None and P_["cont_levels"] and not P_.get("ptype"):
@@ -888,11 +954,17 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         ax.barbs(LO, LA, u[::st, ::st] * 1.94384, v[::st, ::st] * 1.94384, length=4.2, linewidth=.5, color="#222", transform=pc, regrid_shape=20 if region == "nh" else 24)
     res = "110m" if region == "nh" else "50m"
     big = R["group"] == "Global & Continental"
-    ax.coastlines(resolution=res, linewidth=.7, color="#111")
-    ax.add_feature(cf.BORDERS.with_scale(res), linewidth=.9, edgecolor="#111")
-    if region != "nh":
+    if bcast:
+        ax.add_feature(cf.BORDERS.with_scale(res), linewidth=1.1, edgecolor="#ffffff", zorder=5)
+        ax.add_feature(cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), facecolor="none", edgecolor="#ffffff", linewidth=.8 if big else 1.1, zorder=5)
+        ax.coastlines(resolution=res, linewidth=.6, color="#7d8b97", zorder=6)
+        _city_labels(ax, proj, pc, arr, lon, lat, R)
+    else:
+        ax.coastlines(resolution=res, linewidth=.7, color="#111")
+        ax.add_feature(cf.BORDERS.with_scale(res), linewidth=.9, edgecolor="#111")
+    if region != "nh" and not bcast:
         ax.add_feature(cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), facecolor="none", edgecolor="#555", linewidth=.6 if big else .9)
-    if label_data is not None and R["ext"] is not None:
+    if label_data is not None and R["ext"] is not None and not bcast:
         import matplotlib.patheffects as pe
         v, vlon, vlat = label_data
         x0, x1, y0, y1 = R["ext"]
@@ -941,7 +1013,8 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     cax = fig.add_axes([0.08, 0.05, 0.62, 0.02])
     cb = fig.colorbar(cs, cax=cax, orientation="horizontal"); cb.ax.tick_params(labelsize=8, length=2)
     lv_ = P_["levels"]; nl = len(lv_)
-    if nl > 40: cb.set_ticks(lv_[::10])
+    if bcast: cb.set_ticks(list(range(-40, 121, 10))); cb.outline.set_visible(False)
+    elif nl > 40: cb.set_ticks(lv_[::10])
     elif nl > 14: cb.set_ticks(lv_[::2])
     cb.set_label(P_["units"], fontsize=8, labelpad=1)
     fig.text(.012, .012, "CommunicateWx", fontsize=7.5, color="#888", va="bottom")
@@ -966,8 +1039,8 @@ def ptype_fields(A, lon, lat, R):
     """Smooth precipitation-type map: blur each type's share and the rate, upsample so edges are smooth curves,
     give every point its dominant type, and find the pressure centres. Returns ((rate, masks, highs_lows), lon, lat, (mslp, thickness))."""
     from scipy.ndimage import gaussian_filter, zoom, maximum_filter, minimum_filter
-    pr = gaussian_filter(np.clip(np.nan_to_num(A["apcp"]), 0, None), 1.0) / 6.0 / 25.4          # mm per 6 h -> in/hr
-    fr = np.stack([gaussian_filter(np.nan_to_num(A[k]).astype("float32"), 1.4) for k in ("crain", "csnow", "cicep", "cfrzr")])
+    pr = np.clip(np.nan_to_num(A["apcp"]), 0, None) / 6.0 / 25.4                                  # mm per 6 h -> in/hr
+    fr = np.stack([np.nan_to_num(A[k]).astype("float32") for k in ("crain", "csnow", "cicep", "cfrzr")])
     msl = gaussian_filter(np.nan_to_num(A["msl"] / 100, nan=1013.0), 1.0); th = gaussian_filter(np.nan_to_num((A["z500"] - A["z1000"]) / 10, nan=540.0), 1.0)
     # pressure centres on the model grid: local extremes over roughly 7 degrees, at least 2 hPa from the surroundings
     res = abs(float(lon[1] - lon[0])) if len(lon) > 1 else .25
@@ -982,12 +1055,11 @@ def ptype_fields(A, lon, lat, R):
             for i, j in zip(ii, jj):
                 if x0 + .5 < LOs[j] < x1 - .5 and y0 + .5 < lat[i] < y1 - .5: hl.append((kind, float(LOs[j]), float(lat[i]), float(msl[i, j])))
         hl = hl[:30]
-    want = .04 if R["group"] == "States" else (.06 if R["group"] == "US Regions" else .09)
-    k = int(max(1, min(8, round(res / want), 1800 // max(len(lon), 1), 1800 // max(len(lat), 1))))
-    if R["ext"] is None: k = 1                                     # hemisphere map: already plenty of points
+    # Crisp, model-native look (like the usual composite maps): no blurring of the rate or the type; only a light
+    # linear upsample on zoomed maps so cell edges don't look like stair steps.
+    k = 1 if R["ext"] is None or R["group"] == "Global & Continental" else int(max(1, min(3, round(res / (.06 if R["group"] == "States" else .1)))))
     if k > 1:
-        pr = np.clip(zoom(pr, k, order=3, mode="nearest"), 0, None); fr = np.stack([zoom(x, k, order=1, mode="nearest") for x in fr])
-        pr = gaussian_filter(pr, k / 3.0)                                                         # round off the upsampled edges
+        pr = np.clip(zoom(pr, k, order=1, mode="nearest"), 0, None); fr = np.stack([zoom(x, k, order=0, mode="nearest") for x in fr])
         msl = zoom(msl, k, order=3, mode="nearest"); th = zoom(th, k, order=3, mode="nearest")
         lon = np.linspace(lon[0], lon[-1], pr.shape[1]); lat = np.linspace(lat[0], lat[-1], pr.shape[0])
     dom = np.argmax(fr * np.array([1.0, 1.02, 1.04, 1.06])[:, None, None], axis=0)   # ties go to the wintry type
@@ -1101,7 +1173,7 @@ def warm_cartopy():
     for nm in ("land", "lakes"): shp.natural_earth(resolution="50m", category="physical", name=nm)
     _land()                                                    # build once before the workers fork
 
-RENDER_VERSION = 8   # bump when map styling changes so cached frames are redrawn
+RENDER_VERSION = 9   # bump when map styling changes so cached frames are redrawn
 
 def model_params(S):
     """Parameters whose input fields this source can supply."""

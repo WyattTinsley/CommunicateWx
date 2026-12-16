@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       run: { description: 'model run (ISO)', default: '2026-12-16T00:00' }
+      script: { description: 'script', default: 'style_demo.py' }
 permissions:
   contents: write
 jobs:
@@ -15,7 +16,7 @@ jobs:
         with: { python-version: "3.11", cache: pip }
       - run: sudo apt-get update && sudo apt-get install -y libeccodes-dev
       - run: pip install -r requirements.txt
-      - run: python scripts/style_demo.py
+      - run: python scripts/${{ inputs.script || 'style_demo.py' }}
         env: { DEMO_RUN: "${{ inputs.run }}" }
       - name: Publish images to the style-demos branch
         run: |
