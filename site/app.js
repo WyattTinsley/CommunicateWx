@@ -27,11 +27,15 @@ const PHONE_MQ=matchMedia("(max-width: 760px)");
 const phoneSetting=()=>{try{return localStorage.getItem("cwxPhone")||"auto"}catch(e){return"auto"}};
 const isPhone=()=>{const v=phoneSetting();return v==="on"||(v==="auto"&&PHONE_MQ.matches)};
 function applyPhone(){const on=isPhone();document.documentElement.classList.toggle("phone",on);
-  const t=document.querySelector(".themeb");if(t)t.textContent=on?"◐":"Light / dark";const pb=document.querySelector(".phoneb");if(pb)pb.textContent=on?"🖥":"Phone view"}
+  shortLabels()}
+// header buttons: full words on wide screens, icons when space is tight, so every menu tab (About included) stays visible
+function shortLabels(){const on=isPhone(),tight=on||innerWidth<1500,t=document.querySelector(".themeb"),pb=document.querySelector(".phoneb");
+  if(t)t.textContent=tight?"◐":"Light / dark";if(pb)pb.textContent=on?"🖥":tight?"📱":"Phone view"}
+addEventListener("resize",()=>shortLabels());
 applyPhone();PHONE_MQ.addEventListener?.("change",()=>{applyPhone();phoneSides()});
 function phoneToggle(){const b=h("button",{class:"phoneb",title:"Phone view: bigger buttons, a tab bar at the bottom and swipeable panels",onclick(){
     try{localStorage.setItem("cwxPhone",isPhone()?"off":"on")}catch(e){}applyPhone();phoneSides()}});
-  b.textContent=isPhone()?"🖥":"Phone view";b.title=isPhone()?"Switch to the full desktop layout":"Phone view: bigger buttons, a tab bar at the bottom and swipeable panels";return b}
+  b.textContent=isPhone()?"🖥":innerWidth<1500?"📱":"Phone view";b.title=isPhone()?"Switch to the full desktop layout":"Phone view: bigger buttons, a tab bar at the bottom and swipeable panels";return b}
 const NAV_ICON={home:"⌂",forecast:"☀",radar:"◉",models:"▦",meteo:"📈",learn:"?",mjo:"↻"};
 function phoneTabs(){
   if(document.querySelector(".ptabs"))return;
@@ -55,7 +59,7 @@ function phoneSides(){
   const host=document.querySelector(".vwrap,.mwrap2,.mgrid")||sides[0].parentElement;host.parentElement.insertBefore(bar,host);document.body.append(scrim);
   sides.forEach(el=>{if(el._pc)return;el._pc=1;el.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&!b.matches(".gh,.pclose,.linkb,[aria-expanded]")&&el.classList.contains("open"))setTimeout(()=>{el.classList.remove("open");const sc=document.querySelector(".pscrim");if(sc)sc.hidden=true},150)})});
 }
-const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast"],["radar","radar.html","Radar"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["learn","learn.html","Learn"],["mjo","mjo.html","MJO & Teleconnections"]];
+const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast"],["radar","radar.html","Radar"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["learn","learn.html","Learn"],["mjo","mjo.html","MJO"],["about","about.html","About"]];
 // (style goes through the CSS object model: the pages' security policy blocks style="..." attributes)
 const h=(t,a={},k=[])=>{const e=document.createElement(t);for(const n in a){if(n==="class")e.className=a[n];else if(n==="text")e.textContent=a[n];else if(n==="style")e.style.cssText=a[n];else if(n.startsWith("on"))e[n]=a[n];else if(a[n]!==false)e.setAttribute(n,a[n]===true?"":a[n])}[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
 const D=document.body.dataset,app=document.getElementById("app");
@@ -66,7 +70,7 @@ const fmt=v=>(v>0?"+":"")+v.toFixed(2);
 
 function shell(){
   const mark=h("span");mark.innerHTML='<svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="#f2a900" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 22c6-12 20-12 26 0"/><path d="M8 24c4-7 12-7 16 0"/><path d="M13 26c2-3 4-3 6 0"/></svg>';
-  const tb=h("button",{class:"themeb",text:"Light / dark","aria-label":"Switch light or dark theme",onclick(){const d=document.documentElement.dataset,dark=d.theme?d.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;d.theme=dark?"light":"dark";try{localStorage.setItem("theme",d.theme)}catch(e){}}});
+  const tb=h("button",{class:"themeb",text:innerWidth<1500||isPhone()?"◐":"Light / dark","aria-label":"Switch light or dark theme",onclick(){const d=document.documentElement.dataset,dark=d.theme?d.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;d.theme=dark?"light":"dark";try{localStorage.setItem("theme",d.theme)}catch(e){}}});
   document.body.prepend(h("header",{class:"top"},[h("a",{class:"brand",href:"index.html"},[mark,"CommunicateWx"]),h("nav",{},NAV.map(([k,u,t])=>h("a",{href:u,text:t,"aria-current":k===D.page?"page":false}))),typeof modeToggle==="function"?modeToggle():null,phoneToggle(),tb]),h("div",{class:"tick",id:"tick"}));
 }
 function ticker(){
@@ -420,9 +424,8 @@ async function init(){
     if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
       cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}next18();whatChanged();schedule();return}
   if(D.page==="about"){document.getElementById("tick").remove();document.querySelectorAll(".ab-hero .photo").forEach(i=>{const gone=()=>i.remove();i.addEventListener("error",gone);if(i.complete&&!i.naturalWidth)gone()});
-    if(/[?&]preview/.test(location.search)){document.body.classList.add("abprev");return}
-    document.querySelectorAll("[data-todo]").forEach(a=>{if(a.getAttribute("href")==="#")a.closest("li")?a.closest("li").remove():a.remove()});   // links not filled in yet stay hidden
-    document.querySelectorAll(".ab-social,.ab-btns").forEach(x=>{if(!x.children.length)x.closest("section").hidden=true});return}
+    document.querySelectorAll("a[data-todo]").forEach(a=>{if(a.getAttribute("href")!=="#")return;a.removeAttribute("href");a.classList.add("soon");a.setAttribute("aria-disabled","true");
+      const sp=a.querySelector("span");if(sp)sp.textContent="Coming soon";else a.append(h("span",{text:"Coming soon"}))});return}
   if(D.page!=="mjo")document.getElementById("tick").remove();
   if(D.page==="models"&&typeof loadNotes==="function")loadNotes().then(N=>{if(!N.length)return;const n=N[0],tb=document.querySelector(".vwrap");if(!tb)return;
     tb.before(h("details",{class:"fnbar"},[h("summary",{},[h("b",{text:"Forecaster's note"}),` · ${n.date?n.date+" · ":""}${n.head}`]),noteEl(n)]))});
