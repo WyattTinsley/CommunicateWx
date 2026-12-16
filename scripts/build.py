@@ -190,6 +190,9 @@ def models_step():
     for mid, old in live.items():                            # a model this build could not find a run for stays as it was
         if mid not in runs and old.get("pack") and mid in models.SOURCES:
             print(f"{mid}: no run found this time; keeping live entry"); MODELS.append(old)
+    if base:                                                 # kept entries point at the current map host too (same bucket)
+        for m in MODELS:
+            if m.get("pack"): m["base"] = base
 
 for name, fn in [("cpc images", cpc_images), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("gfs strat", gfs_maps), ("model maps", models_step)]:
     safe(name, fn)
