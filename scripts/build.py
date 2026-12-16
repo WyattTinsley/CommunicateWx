@@ -221,6 +221,17 @@ def ens_due(entry, old):
     if not om or om.get("tag") != em.get("tag"): return em.get("hours", 0) >= .4 * full or em.get("hours", 0) >= full
     return em.get("hours", 0) >= full > om.get("hours", 0)
 
+AP = {}                                                       # airport list per state, stored once (models list only state codes)
+def _shrink(models_):
+    """Each model's meteo/hourly index used to repeat all ~3,600 airports (the manifest grew to 4 MB); keep one copy."""
+    for m in models_:
+        for k in ("meteo", "hourly"):
+            v = m.get(k)
+            if isinstance(v, list) and v and isinstance(v[0], dict):
+                for x in v: AP[x["st"]] = {"name": x["name"], "airports": x["airports"]}
+                m[k] = [x["st"] for x in v]
+    return models_
+
 def models_step():
     """Manifest entries for every model. Each forecast hour is published as soon as it is drawn (one file per hour on R2)."""
     sys.path.insert(0, str(ROOT / "scripts")); import models, pack, requests
@@ -229,7 +240,7 @@ def models_step():
     live = {}
     try:                                                     # what the site is showing right now
         r = requests.get(os.environ.get("LIVE_MANIFEST", "https://communicatewx.com/data/manifest.json"), params={"t": stamp}, timeout=30)
-        if r.ok: live = {m["id"]: m for m in r.json().get("models", [])}
+        if r.ok: LM = r.json(); live = {m["id"]: m for m in LM.get("models", [])}; AP.update(LM.get("ap") or {})
     except Exception as e: print("live manifest:", e)
     for mid, iso in runs.items():
         S = models.SOURCES[mid]; run = dt.datetime.fromisoformat(iso); tag = f"{run:%Y%m%d%H}"
@@ -282,7 +293,8 @@ for name, fn in [("cpc images", cpc_images), ("mjo composites", mjo_composites),
     safe(name, fn)
 import shutil as _sh; _sh.rmtree(OUT / "ens", ignore_errors=True)   # ensemble JSON lives on R2 only
 (OUT / "live.json").write_text(json.dumps({"generated": stamp, "app": now.strftime("%Y%m%d%H%M"), "v": {m["id"]: m.get("v", "") for m in MODELS}}, separators=(",", ":")))
-(OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "links": CFG["links"], "latest": latest, "errors": errors}, indent=1))
+_shrink(MODELS)
+(OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "ap": AP, "links": CFG["links"], "latest": latest, "errors": errors}, separators=(",", ":")))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
 
 # Cache-bust the page code so visitors get the new app.js/style.css right after each deploy

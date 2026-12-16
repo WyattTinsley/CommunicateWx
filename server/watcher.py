@@ -118,7 +118,10 @@ def publish(mid, run, st):
     return bool(written)
 
 def publish_live(S_all):
-    ents = [S_all[m]["entry"] for m in MODELS if S_all.get(m, {}).get("entry")]
+    ents = [dict(S_all[m]["entry"]) for m in MODELS if S_all.get(m, {}).get("entry")]
+    for e in ents:                                         # airport lists live once in the site manifest; send state codes only
+        for k in ("meteo", "hourly"):
+            if isinstance(e.get(k), list) and e[k] and isinstance(e[k][0], dict): e[k] = [x["st"] for x in e[k]]
     # GitHub leaves a model alone only once this server has the newest run of it on R2 (runs), so a restart or a
     # slow start never leaves the site with fewer hours than GitHub would have drawn.
     runs = {m: [S_all[m]["tag"], S_all[m]["entry"].get("nh", 0)] for m in MODELS if S_all.get(m, {}).get("tag") and S_all[m].get("run") and
