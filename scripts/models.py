@@ -1135,7 +1135,8 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     try:
         gl = ax.gridlines(draw_labels=(region != "nh"), linewidth=.3, color="#00000030", linestyle=":", x_inline=False, y_inline=False)
         if region != "nh":
-            gl.top_labels = False; gl.right_labels = False; gl.rotate_labels = False; gl.xlabel_style = gl.ylabel_style = {"size": 7.5, "color": "#111"}
+            gl.top_labels = False; gl.right_labels = False; gl.left_labels = False; gl.rotate_labels = False;   # left labels were clipped to a bare "N"
+            gl.xlabel_style = gl.ylabel_style = {"size": 7.5, "color": "#111"}
     except Exception:
         ax.gridlines(draw_labels=False, linewidth=.3, color="#00000030", linestyle=":")
     try:

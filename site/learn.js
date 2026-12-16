@@ -61,8 +61,8 @@ function glossify(el){
 
 // ---------------------------------------------------------------- "How to read this" for every map
 const HELP={
-  refc:{what:"What a weather radar would show at that hour if the model is right: the short-range models (HRRR, RRFS) simulate storms and showers in fine detail.",read:"Blues and greens are light to moderate rain or snow, yellows and oranges heavy rain, reds and purples intense storms. Use it for timing, \"when does it start and stop here\", more than for exact spots; individual storms rarely land exactly where the model puts them."},
-  precip1:{what:"How much rain or melted snow falls in the one hour ending at the time shown.",read:"A tenth of an inch in an hour is a steady rain; half an inch in an hour is a downpour."},
+  refc:{what:"What a weather radar would show at that hour if the model is right: the short-range models (HRRR, RRFS) simulate storms and showers in fine detail.",read:"Blues and greens are light to moderate rain or snow, yellows and oranges heavy rain, reds and purples intense storms. Use it for timing, \"when does it start and stop here\", more than for exact spots; individual storms rarely land exactly where the model puts them.",trap:"Simulated radar can't tell rain from snow by color here; check the \"Rain, snow or ice?\" map for that.",learn:"maps"},
+  precip1:{what:"How much rain or melted snow falls in the one hour ending at the time shown.",read:"A tenth of an inch in an hour is a steady rain; half an inch in an hour is a downpour.",trap:"Short-range models place individual heavy cells only roughly; treat a bright spot as \"downpours possible around here\", not an exact spot.",learn:"maps"},
   ptype:{what:"Where the model expects rain, freezing rain, sleet or snow, and how hard it is coming down (in inches per hour, averaged over 6 hours). Black lines are MSLP, with H and L marking the highs and lows. Dashed lines are thickness: blue is cold enough for snow, red is too warm, and the bold 540 line is the rough boundary.",
     read:"Greens are rain, pinks freezing rain, purples sleet or a mix, blues snow. Darker means heavier. Look where the colors change from green to pink to blue: that's the zone where small temperature changes decide what you get.",
     trap:"The boundary between rain and snow is the least certain part of any winter forecast. A shift of 30 miles is well within normal model error, so if you're near the line, check other models and the ensembles.",learn:"ptype"},
@@ -105,8 +105,8 @@ const LEARN_URL=a=>`learn.html#${a}`;
 function helpCard(pid,simpleName){
   const H=HELP[pid]||HELP_DEFAULT;
   const c=h("details",{class:"help",open:isSimple()},[h("summary",{text:simpleName?`How to read “${simpleName}”`:"How to read this map"}),
-    h("p",{},[h("b",{text:"What it shows: "}),H.what]),h("p",{},[h("b",{text:"How to read it: "}),H.read]),h("p",{class:"trap"},[h("b",{text:"Watch out: "}),H.trap]),
-    h("a",{href:LEARN_URL(H.learn),text:"Learn more →"})]);
+    h("p",{},[h("b",{text:"What it shows: "}),H.what]),h("p",{},[h("b",{text:"How to read it: "}),H.read]),H.trap?h("p",{class:"trap"},[h("b",{text:"Watch out: "}),H.trap]):null,
+    h("a",{href:LEARN_URL(H.learn||"maps"),text:"Learn more →"})]);
   return glossify(c)}
 function chartHelp(ch){const k=/^dmr_/.test(ch)?"dmr":/^mv_(qpf|snow)/.test(ch)?"mvdots":/^mv_/.test(ch)?"mv":/^spread/.test(ch)?"spread":/^mr_/.test(ch)?"mr":ch;const t=MHELP[k];if(!t)return null;
   return glossify(h("details",{class:"help",open:isSimple()},[h("summary",{text:"How to read this chart"}),h("p",{text:t}),h("a",{href:LEARN_URL(/plume|mv|spread|mr/.test(k)?"ensembles":"meteograms"),text:"Learn more →"})]))}

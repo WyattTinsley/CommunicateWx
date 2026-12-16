@@ -124,7 +124,12 @@ function models(){
     return new Blob([P.whole.subarray(o,o+l)],{type:"image/webp"})}
   // Live runs: one file per forecast hour with every region/product frame, plus one index per run (see scripts/pack.py)
   const hidx=new Map();
-  function hpIndex(m=S.m){const k=m.id+"|"+m.v;if(!hidx.has(k)){const pr=fetch(`${m.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(m.v)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(X=>{X.ki=new Map(X.keys.map((k,i)=>[k,i]));X.cum={};return X});hidx.set(k,pr);pr.catch(()=>hidx.delete(k))}return hidx.get(k)}
+  const SRC_URL={gfs:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gefs:"https://registry.opendata.aws/noaa-gefs/",hrrr:"https://registry.opendata.aws/noaa-hrrr-pds/",rrfs:"https://nomads.ncep.noaa.gov/",
+  aigfs:"https://nomads.ncep.noaa.gov/",aigefs:"https://nomads.ncep.noaa.gov/",ifs:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifs:"https://www.ecmwf.int/en/forecasts/datasets/open-data",
+  eps:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifsens:"https://www.ecmwf.int/en/forecasts/datasets/open-data",gdps:"https://eccc-msc.github.io/open-data/msc-data/nwp_gdps/readme_gdps_en/",
+  geps:"https://eccc-msc.github.io/open-data/msc-data/nwp_geps/readme_geps_en/"};
+const srcUrl=id=>SRC_URL[id]||"https://registry.opendata.aws/noaa-gfs-bdp-pds/";
+function hpIndex(m=S.m){const k=m.id+"|"+m.v;if(!hidx.has(k)){const pr=fetch(`${m.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(m.v)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(X=>{X.ki=new Map(X.keys.map((k,i)=>[k,i]));X.cum={};return X});hidx.set(k,pr);pr.catch(()=>hidx.delete(k))}return hidx.get(k)}
   async function hpBlob(f,m=S.m){const X=await hpIndex(m),e=X.h[String(f)];if(!e)return null;const i=X.ki.get(S.r+"/"+S.p),L=e[1];if(i==null||i>=L.length||!L[i])return null;
     let c=X.cum[f];if(!c){c=[0];for(const n of L)c.push(c[c.length-1]+n);X.cum[f]=c}
     const o=c[i],l=L[i],u=`${m.base}/h/${m.id}/${m.tag}/${e[0]}.pk`,r=await fetch(u,{headers:{Range:`bytes=${o}-${o+l-1}`}});
@@ -222,7 +227,7 @@ function models(){
     const p=cur(),H=hrs(),f=S.f;slider.setIdx(H.indexOf(f));hsel.value=f;slider.setAttribute("aria-valuetext","Hour "+f);runPanel();
     lab.textContent=`Init: ${S.m.init}   Hour: ${f} / ${H[H.length-1]}`;
     const vt=new Date(Date.parse(S.m.run+"Z")+f*3600e3),rg=S.m.regions.find(r=>r.id===S.r);
-    cap.replaceChildren(h("span",{text:`${S.m.name} ${S.m.res} · ${p.label} · ${rg.label}`}),h("span",{text:"Valid "+vt.toUTCString().slice(0,-7)+"Z"}),h("a",{href:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",target:"_blank",rel:"noopener",text:"Data source"}));
+    cap.replaceChildren(h("span",{text:`${S.m.name} ${S.m.res} · ${p.label} · ${rg.label}`}),h("span",{text:"Valid "+vt.toUTCString().slice(0,-7)+"Z"}),h("a",{href:srcUrl(S.m.id),target:"_blank",rel:"noopener",text:"Data source"}));
     if(S.cmp!=null)renderB(f);
     if(!show(f)){await fetchFrame(f);if(S.f===f)show(f)}
   }
@@ -244,7 +249,7 @@ function models(){
     const box=h("div",{class:"rlist"});
     function regList(){
       const qq=S.q.trim().toLowerCase(),gs=[...new Set(S.m.regions.map(r=>r.group))];
-      box.replaceChildren(...gs.map(g=>{const rs=S.m.regions.filter(r=>r.group===g&&(!qq||r.label.toLowerCase().includes(qq)));if(!rs.length)return null;
+      box.replaceChildren(...gs.map(g=>{const rs=S.m.regions.filter(r=>r.group===g&&(!qq||r.label.toLowerCase().includes(qq))&&(r.id===S.r||S.m.params.some(p=>regOK(r.id,p))));if(!rs.length)return null;
         return h("div",{},[h("h4",{text:g}),...rs.map(r=>h("button",{class:"pi",text:r.label,"aria-current":r.id===S.r?"true":false,onclick(){stop();S.r=r.id;if(!regOK(r.id,cur())){const a=S.m.params.find(p=>regOK(r.id,p)&&p.id==="t2m")||S.m.params.find(p=>regOK(r.id,p));S.p=a.id}setView();side()}}))])}));
     }
     right.replaceChildren(runp,h("h3",{text:"Region Selection"}),q);regList();right.append(box);
