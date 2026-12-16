@@ -42,8 +42,10 @@ with sync_playwright() as p:
                     ctx.close()
         # radar products
         ctx, pg = mk(b); pg.goto(f"{B}/radar.html", wait_until="domcontentloaded"); time.sleep(6)
-        for btn in pg.query_selector_all(".rs-prods button"):
-            name = btn.inner_text(); btn.click(); time.sleep(6); check(pg, f"radar product {name}")
+        for i in range(len(pg.query_selector_all(".rs-prods button"))):
+            bs = pg.query_selector_all(".rs-prods button")
+            if i >= len(bs): break
+            name = bs[i].inner_text(); bs[i].click(); time.sleep(6); check(pg, f"radar product {name}")
             if not pg.query_selector_all(".rs-radar img"): note(f"radar {name}", "no radar tiles on the map")
         ctx.close()
     if PART in ("all", "models"):
