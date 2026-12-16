@@ -42,6 +42,7 @@ function meteo(){
   async function draw(){
     if(isEns(S.m))return drawEns();
     const a=find(S.ap),D=await load(a.st),ap=D.airports[S.ap],hrs=D.hours,run=Date.parse(D.run+"Z"),tz=ap.tz,V=ap.v,ch=CHARTS.find(c=>c[0]===S.ch);
+    if(S.ch==="hilo")return show(D,ap,ch,editorial(D,ap),"Highs and lows use the 6-hour model windows through day 10, from the nearest model grid point (not a station observation). Snow uses a 10:1 ratio.");
     if(S.ch==="glance")return show(D,ap,ch,glance(D,ap),"Cards show each day's high and low and how much rain or snow this model expects. The strips run left to right through the week: temperature (purple cold → green mild → yellow warm), what's falling, and the running total. Nearest model grid point, not a station observation.");
     if(["mmq","sfc","winter"].includes(S.ch))return show(D,ap,ch,summary(S.ch,D,ap),S.ch==="winter"?"Snow uses a 10:1 snow-to-liquid ratio, and Kuchera adjusts the ratio for how cold the air above the ground is. Freezing rain and sleet are liquid-equivalent totals. Nearest model grid point, not a station observation.":"Values are the nearest model grid point, not a station observation. Totals count from the start of this run.");
     if(S.ch.startsWith("dmr_"))return show(D,ap,ch,...await detMulti(S.ch,a,D,ap));
@@ -93,6 +94,38 @@ function meteo(){
   }
 
   // ---------------------------------------------------------------- deterministic summaries and multi-run grids (WeatherBell style)
+  // Daily High/Low, editorial style: a headline written from the numbers, high and low lines with the range shaded, rain and snow per day underneath.
+  function editorial(D,ap){
+    const hrs=D.hours,V=ap.v,run=Date.parse(D.run+"Z"),tz=ap.tz,ms=f=>run+f*3600e3,dark=document.documentElement.dataset.theme==="dark"||(!document.documentElement.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);
+    const C=dark?{bg:"#151b23",ink:"#eee6da",mute:"#a39889",hi:"#ff8a6b",lo:"#6cb4de",band:"rgba(255,138,107,.16)",grid:"#2a323d",dot:"#151b23",rain:"#4f9fd6",snow:"#b9a8f0"}:{bg:"#fbf6ee",ink:"#2b2620",mute:"#8c8273",hi:"#c8553d",lo:"#2c6e8f",band:"#f4d9c6",grid:"#e7e1d6",dot:"#fffaf2",rain:"#2c6e8f",snow:"#8b6fd6"};
+    const hasMx=V.tmax&&V.tmax.some(x=>x!=null),TX=hasMx?V.tmax:V.t2m,TN=hasMx?V.tmin:V.t2m,days={};
+    hrs.forEach((f,i)=>{if((hasMx&&f===0)||f>240||TX[i]==null||TN[i]==null)return;const key=new Intl.DateTimeFormat("en-CA",{timeZone:tz}).format(new Date(ms(f)-3*3600e3));(days[key]=days[key]||[]).push(i)});
+    const rows=Object.values(days).filter(w=>w.length>=3).map(w=>({hi:Math.max(...w.map(i=>TX[i])),lo:Math.min(...w.map(i=>TN[i])),ms:ms(hrs[w[0]])-3*3600e3,q:w.reduce((a,i)=>a+(V.apcp&&V.apcp[i]||0),0),sn:w.reduce((a,i)=>a+(V.sn6&&V.sn6[i]||0),0)}));
+    if(!rows.length)return null;
+    const avg=a=>a.reduce((x,y)=>x+y,0)/Math.max(a.length,1),A=avg(rows.slice(0,3).map(r=>r.hi)),B=avg(rows.slice(3,7).map(r=>r.hi));
+    const start=A<32?"A frigid start":A<42?"A chilly start":A<60?"A mild start":A<80?"A warm start":"A hot start",trend=B-A>=4?"then milder later in the week":B-A<=-4?"then colder later in the week":"with little change through the week";
+    const sday=rows.find(r=>r.sn>=1),wday=rows.find(r=>r.q>=.25&&r.sn<1),dn=r=>fmtDay(r.ms,tz)[1];
+    const head=`${start}, ${trend}`+(sday?`; snow on ${dn(sday)}`:wday?`; rain on ${dn(wday)}`:"");
+    const W=1000,L=52,R=110,T=30,ph=270,pw=W-L-R,n=rows.length,X=i=>L+pw*(i+.5)/n;
+    const all=rows.flatMap(r=>[r.hi,r.lo]),lo=Math.floor((Math.min(...all)-4)/10)*10,hi=Math.ceil((Math.max(...all)+4)/10)*10,Y=v=>T+(hi-v)/(hi-lo)*ph;
+    const qmax=Math.max(.25,...rows.map(r=>r.q)),PB=T+ph+150,PH=60,Ht=PB+34,svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart edchart",role:"img","aria-label":"Daily highs and lows"});
+    svg.append(sv("rect",{x:0,y:0,width:W,height:Ht,fill:C.bg}));
+    for(let v=lo;v<=hi;v+=10)svg.append(sv("line",{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:C.grid}),txt(L-10,Y(v)+4,v+"°","end",12,C.mute));
+    if(lo<32&&hi>32)svg.append(sv("line",{x1:L,x2:W-R,y1:Y(32),y2:Y(32),stroke:C.lo,"stroke-dasharray":"2 4"}),txt(W-R+8,Y(32)+4,"32° freezing","start",12,C.lo));
+    const line=k=>rows.map((r,i)=>(i?"L":"M")+X(i).toFixed(1)+","+Y(r[k]).toFixed(1)).join(" ");
+    svg.append(sv("path",{d:line("hi")+" "+rows.map((r,i)=>"L"+X(n-1-i).toFixed(1)+","+Y(rows[n-1-i].lo).toFixed(1)).join(" ")+" Z",fill:C.band}),sv("path",{d:line("hi"),fill:"none",stroke:C.hi,"stroke-width":3}),sv("path",{d:line("lo"),fill:"none",stroke:C.lo,"stroke-width":3}));
+    rows.forEach((r,i)=>{const [d,wd]=fmtDay(r.ms,tz);
+      svg.append(sv("circle",{cx:X(i),cy:Y(r.hi),r:5,fill:C.dot,stroke:C.hi,"stroke-width":2.5}),txt(X(i),Y(r.hi)-12,Math.round(r.hi),"mid",16,C.hi),
+        sv("circle",{cx:X(i),cy:Y(r.lo),r:5,fill:C.dot,stroke:C.lo,"stroke-width":2.5}),txt(X(i),Y(r.lo)+24,Math.round(r.lo),"mid",16,C.lo),
+        txt(X(i),T+ph+34,wd.toUpperCase(),"mid",13,C.ink),txt(X(i),T+ph+50,d,"mid",11,C.mute));
+      const sn=r.sn>=.1,bh=r.q<.005?0:Math.max(3,r.q/qmax*PH);
+      if(bh)svg.append(sv("rect",{x:X(i)-14,y:PB-bh,width:28,height:bh,fill:sn?C.snow:C.rain,opacity:.9}));
+      svg.append(txt(X(i),PB-bh-6,r.q<.005?"dry":sn?r.sn.toFixed(1)+"″ snow":r.q.toFixed(2)+"″","mid",11,r.q<.005?C.mute:sn?C.snow:C.rain))});
+    svg.append(sv("line",{x1:L,x2:W-R,y1:PB,y2:PB,stroke:C.ink}),txt(W-R+8,PB-PH+10,"Rain or snow","start",12,C.mute),txt(W-R+8,PB-PH+26,"each day","start",12,C.mute));
+    svg.querySelectorAll("text").forEach(t=>{if(/^\d+$/.test(t.textContent))t.setAttribute("font-weight","700")});
+    hover(svg,rows.map((r,i)=>({x:X(i),t:`${fmtDay(r.ms,tz).reverse().join(" ")}: high ${Math.round(r.hi)}°F, low ${Math.round(r.lo)}°F, ${r.q<.005?"dry":r.q.toFixed(2)+" in"+(r.sn>=.1?` (${r.sn.toFixed(1)} in snow)`:"")}`})),L,W-R,T,PB);
+    const key=h("div",{class:"edkey"},[h("span",{class:"edhi",text:"━ High"}),h("span",{class:"edlo",text:"━ Low"})]);
+    return h("div",{class:"editorial"+(dark?" dark":"")},[h("div",{class:"edhead"},[h("div",{},[h("h3",{text:head}),h("p",{text:`${ap.n} · next ${n} days`})]),key]),svg])}
   function show(D,ap,ch,svg,note){
     const r=new Date(Date.parse(D.run+"Z")),ut=`${String(r.getUTCHours()).padStart(2,"0")}z ${r.getUTCDate()} ${r.toLocaleString("en-US",{month:"short",timeZone:"UTC"})} ${r.getUTCFullYear()}`,g=gridPt(ap,.25);S.pos={lat:ap.lat,lon:ap.lon};
     stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${S.m.name} ${S.m.res}`})," Init "+ut+" • ",h("b",{text:`${ch[3]==="Multi-run"?"Multi-run ":""}${ch[1]}${ch[2]?" ("+ch[2]+")":""}`})]),h("div",{},[h("b",{text:ap.n})," • "+S.ap+` [${Math.abs(ap.lat).toFixed(4)}°${ap.lat>=0?"N":"S"}, ${Math.abs(ap.lon).toFixed(4)}°${ap.lon>=0?"E":"W"}${ap.el!=null?", "+ap.el+"ft elev":""}]`]),h("div",{text:`Grid: [${g.la.toFixed(1)}°N, ${Math.abs(g.lo).toFixed(1)}°${g.lo>=0?"E":"W"}], ${g.d.toFixed(2)}mi to the ${compass(g.b)} (${g.b.toFixed(1)}°) · times shown in ${ap.tz.replace("_"," ")}`})]),svg?h("div",{class:"mwrap"},[svg,tip]):null,h("p",{class:"note",text:note}));
