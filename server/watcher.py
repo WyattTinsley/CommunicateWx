@@ -40,8 +40,7 @@ def s3():
     return _s3
 
 def put(key, body, ctype, cache="public, max-age=31536000, immutable"):
-    if isinstance(body, (str, pathlib.Path)) and not isinstance(body, bytes) and pathlib.Path(body).exists():
-        body = pathlib.Path(body).read_bytes()
+    if isinstance(body, pathlib.Path): body = body.read_bytes()
     elif isinstance(body, str): body = body.encode()
     for k in range(4):
         try: s3().put_object(Bucket=BUCKET, Key=PREFIX + key, Body=body, ContentType=ctype, CacheControl=cache); return
