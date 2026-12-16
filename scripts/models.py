@@ -1182,16 +1182,20 @@ def ptype_fields(A, lon, lat, R):
     pr = np.clip(np.nan_to_num(A["apcp"]), 0, None) / 6.0 / 25.4                                  # mm per 6 h -> in/hr
     fr = np.stack([np.nan_to_num(A[k]).astype("float32") for k in ("crain", "csnow", "cicep", "cfrzr")])
     msl = gaussian_filter(np.nan_to_num(A["msl"] / 100, nan=1013.0), 1.0); th = gaussian_filter(np.nan_to_num((A["z500"] - A["z1000"]) / 10, nan=540.0), 1.0)
+    from scipy.ndimage import binary_dilation
+    gone = binary_dilation(~np.isfinite(A["msl"]) | ~np.isfinite(A["z500"]) | ~np.isfinite(A["z1000"]), iterations=3)   # outside a regional model's domain
+    if gone.any(): msl = np.where(gone, np.nan, msl); th = np.where(gone, np.nan, th)
     # pressure centres on the model grid: local extremes over roughly 7 degrees, at least 2 hPa from the surroundings
     res = abs(float(lon[1] - lon[0])) if len(lon) > 1 else .25
     hl = []
     if R["ext"] is not None:
         n = max(5, int(round(7.0 / res)) | 1)
         x0, x1, y0, y1 = R["ext"]; LOs = np.where(lon > 180, lon - 360, lon)
+        mf = np.where(np.isfinite(msl), msl, np.nanmean(msl) if np.isfinite(msl).any() else 1013.0)
         for kind, fn, cmp in (("H", maximum_filter, 1), ("L", minimum_filter, -1)):
-            ext_ = fn(msl, size=n, mode="nearest")
-            mean_ = gaussian_filter(msl, n / 2.0)
-            ii, jj = np.where((msl == ext_) & (cmp * (msl - mean_) > 2.0))
+            ext_ = fn(mf, size=n, mode="nearest")
+            mean_ = gaussian_filter(mf, n / 2.0)
+            ii, jj = np.where(np.isfinite(msl) & (mf == ext_) & (cmp * (mf - mean_) > 2.0))
             for i, j in zip(ii, jj):
                 if x0 + .5 < LOs[j] < x1 - .5 and y0 + .5 < lat[i] < y1 - .5: hl.append((kind, float(LOs[j]), float(lat[i]), float(msl[i, j])))
         hl = hl[:30]
