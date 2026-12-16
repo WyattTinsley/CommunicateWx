@@ -65,7 +65,7 @@ function meteo(){
       const rows=Object.entries(days).filter(([k,w])=>w.length>=3).map(([k,w])=>({k,w,hi:Math.max(...w.map(x=>x.hi)),lo:Math.min(...w.map(x=>x.lo)),ms:ms(w[0].f)-3*3600e3}));
       const all2=rows.flatMap(r=>[r.hi,r.lo]);sc=nice(Math.min(0,...all2),Math.max(...all2)+4,7);
       const Y=v=>Tp+ph-(v-sc.lo)/(sc.hi-sc.lo)*ph,bw=pw/Math.max(rows.length,1);
-      grid(svg,sc,Y,L,W-R);
+      grid(svg,sc,Y,L,W-R,"F");
       rows.forEach((r,i)=>{const x=L+i*bw+bw*.12,w=bw*.76,[d,wd]=fmtDay(r.ms,tz);
         svg.append(sv("rect",{x,y:Y(r.hi),width:w,height:Y(sc.lo)-Y(r.hi),fill:"#ffe27a",stroke:"#111"}),sv("rect",{x,y:Y(r.lo),width:w,height:Y(sc.lo)-Y(r.lo),fill:"#5f90ea",stroke:"#111"}),
           txt(x+w/2,Y(r.hi)-6,Math.round(r.hi),"mid",15),txt(x+w/2,Y(r.lo)+19,Math.round(r.lo),"mid",15,"#111"),txt(x+w/2,Ht-30,d,"mid",12),txt(x+w/2,Ht-14,wd,"mid",12));
@@ -76,7 +76,7 @@ function meteo(){
       let cum=null;if(S.ch==="precip"){cum=[];let c=0;hrs.forEach((f,i)=>{if(f>0&&f<=240&&V.apcp[i]!=null)c+=V.apcp[i];cum.push(f<=240?c:null)})}
       const allv=defs.flatMap(([k])=>pts(k).map(p=>p.v)),lo=S.ch==="cloud"?0:S.ch==="precip"||S.ch==="cape"||S.ch==="wind"?0:Math.min(...allv),hi=S.ch==="cloud"?100:Math.max(...allv,S.ch==="precip"?.1:0);
       sc=nice(lo,hi+(hi-lo)*.05,7);if(S.ch==="cape")sc=nice(0,Math.max(...allv,100),7);
-      const Y=v=>Tp+ph-(v-sc.lo)/(sc.hi-sc.lo)*ph;grid(svg,sc,Y,L,W-R);
+      const Y=v=>Tp+ph-(v-sc.lo)/(sc.hi-sc.lo)*ph;grid(svg,sc,Y,L,W-R,{temp:"F",precip:"in",wind:"mph"}[S.ch]);
       if(S.ch==="temp"&&sc.lo<32&&sc.hi>32)svg.append(sv("line",{x1:L,x2:W-R,y1:Y(32),y2:Y(32),stroke:"#2a78d6","stroke-dasharray":"5 4"}),txt(L+4,Y(32)-4,"32°F","start",11,"#2a78d6"));
       days(svg,hrs,ms,tz,lim,X,Tp,Tp+ph,Ht,fmtDay,loc);
       defs.forEach(([k,c,nm])=>{const P=pts(k);
@@ -262,7 +262,7 @@ function meteo(){
       if(!vv.length&&!p.s.some(s=>s.right&&s.a)){svg.append(txt(L+pw/2,y0+ph/2,"Not available for this model","mid",13,C.mute));return}
       let lo=p.lo!=null?p.lo:p.zero?0:Math.min(...vv),hi=p.hi!=null?p.hi:Math.max(...vv,p.min||0);if(hi-lo<1e-6){lo-=1;hi+=1}const sc=p.hi!=null?{lo,hi,st:50}:niceS(lo,hi+(hi-lo)*.12||1,3),Y=v=>y0+ph-(v-sc.lo)/(sc.hi-sc.lo)*ph;
       if(p.frz&&sc.lo<32)svg.append(sv("rect",{x:L,y:Y(Math.min(32,sc.hi)),width:pw,height:y0+ph-Y(Math.min(32,sc.hi)),fill:C.frz}));
-      for(let v=sc.lo;v<=sc.hi+1e-9;v+=sc.st)svg.append(sv("line",{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:C.grid}),txt(L-8,Y(v)+4,+v.toFixed(2),"end",11,C.mute));
+      for(let v=sc.lo;v<=sc.hi+1e-9;v+=sc.st)svg.append(sv("line",{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:C.grid}),tk(txt(L-8,Y(v)+4,+v.toFixed(2),"end",11,C.mute),unitOf(p.t)));
       if(p.f32&&sc.lo<32&&sc.hi>32)svg.append(sv("line",{x1:L,x2:W-R,y1:Y(32),y2:Y(32),stroke:C.lo,"stroke-dasharray":"2 4"}),txt(W-R+8,Y(32)+4,"32°","start",11,C.lo));
       const path=(a,Yf)=>{let d="",pen=false;a.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?"L":"M")+X(hrs[i]).toFixed(1)+","+Yf(v).toFixed(1)+" ";pen=true});return d};
       let endY=[];
@@ -311,7 +311,7 @@ function meteo(){
       rowsTop.forEach(([lb,vals],r)=>cellRow(Tp+r*rh,lb,vals,tcol,0));
       // 6-hour QPF bars, split into the snow part (blue) and the rest (green)
       const q6=cols.map(i=>V.apcp?V.apcp[i]:null),s6=cols.map(i=>T.sn6&&T.sn6[i]!=null?T.sn6[i]/10:0),mx=Math.max(.1,...q6.filter(x=>x!=null)),sc=niceS(0,mx*1.1,5),Y=v=>y1+bp-(v-sc.lo)/(sc.hi-sc.lo)*bp;
-      grid(svg,sc,Y,L,W-R);const yl=txt(16,y1+bp/2,"6-Hour QPF (in)","mid",11);yl.setAttribute("transform",`rotate(-90 16 ${y1+bp/2})`);svg.append(yl,sv("rect",{x:L,y:y1,width:pw,height:bp,fill:"none",stroke:"#111"}));
+      grid(svg,sc,Y,L,W-R,"in");const yl=txt(16,y1+bp/2,"6-Hour QPF (in)","mid",11);yl.setAttribute("transform",`rotate(-90 16 ${y1+bp/2})`);svg.append(yl,sv("rect",{x:L,y:y1,width:pw,height:bp,fill:"none",stroke:"#111"}));
       cols.forEach((i,k)=>{const q=q6[k];if(q==null||q<=0)return;const sn=Math.min(q,s6[k]||0),w=Math.max(2,cw*.7),x=X(k)+(cw-w)/2;
         svg.append(sv("rect",{x,y:Y(q),width:w,height:Y(q-sn)-Y(q),fill:"#3fae49"}),sv("rect",{x,y:Y(sn),width:w,height:Y(0)-Y(sn),fill:"#3f7fd6"}));if(q>=.01&&cw>=13)svg.append(txt(x+w/2,Y(q)-3,q.toFixed(2).replace(/^0\./,"."),"mid",Math.min(9,cw*.5),"#111"))});
       [["#3fae49","Rain / mix"],["#3f7fd6","Snow (liquid)"]].forEach(([c,nm],j)=>svg.append(sv("rect",{x:L+10+j*130,y:y1+8,width:14,height:8,fill:c}),txt(L+28+j*130,y1+16,nm,"start",12)));
@@ -340,7 +340,7 @@ function meteo(){
     P.forEach(p=>{const ph=p.h,y0=y;const main=p.s.filter(s=>!s[4]),alt=p.s.filter(s=>s[4]);
       const vv=main.flatMap(([k])=>(val(k)||[]).filter(x=>x!=null));if(!vv.length){svg.append(txt(L+pw/2,y0+ph/2,`${p.t}: not available for this model`,"mid",12,"#777"),sv("rect",{x:L,y:y0,width:pw,height:ph,fill:"none",stroke:"#111"}));y+=ph+gap;return}
       let lo=p.lo!=null?p.lo:p.zero?0:Math.min(...vv),hi=p.hi!=null?p.hi:Math.max(...vv,p.zero?(/QPF|Ice/.test(p.t)?.1:1):-1e9);const sc=p.hi!=null?{lo,hi,st:(hi-lo)/4}:niceS(lo,hi+(hi-lo)*.06||1,4),Yf=v=>y0+ph-(v-sc.lo)/(sc.hi-sc.lo)*ph;
-      grid(svg,sc,Yf,L,W-R);svg.append(txt(14,y0+ph/2,p.t,"mid",11,"currentColor"));svg.lastChild.setAttribute("transform",`rotate(-90 14 ${y0+ph/2})`);
+      grid(svg,sc,Yf,L,W-R,unitOf(p.t));svg.append(txt(14,y0+ph/2,p.t,"mid",11,"currentColor"));svg.lastChild.setAttribute("transform",`rotate(-90 14 ${y0+ph/2})`);
       if(p.f32&&sc.lo<32&&sc.hi>32)svg.append(sv("line",{x1:L,x2:W-R,y1:Yf(32),y2:Yf(32),stroke:"#2a78d6","stroke-dasharray":"5 4"}));
       const line=(arr,c,Y,dots)=>{let d="",pen=false;hrs.forEach((f,i)=>{const v=arr[i];if(v==null){pen=false;return}d+=(pen?"L":"M")+X(f).toFixed(1)+","+Y(v).toFixed(1)+" ";pen=true});svg.append(sv("path",{d,fill:"none",stroke:c,"stroke-width":2.2,"stroke-dasharray":dots?"2 3":null}))};
       main.forEach(([k,c,nm,dots])=>{const a=val(k);if(!a)return;
@@ -494,7 +494,7 @@ function meteo(){
     const allv=series.flat().filter(x=>x!=null);if(!allv.length)throw new Error("empty");
     let lo=o.zero?0:Math.min(...allv),hi=o.max!=null?o.max:Math.max(...allv,o.zero?(o.unit==="in"?.1:1):-1e9);
     const sc=niceS(lo,hi+(hi-lo)*.04),Y=v=>Tp+ph-(v-sc.lo)/(sc.hi-sc.lo)*ph;
-    grid(svg,sc,Y,L,W-R);days(svg,hrs,ms,tz,fmax,X,Tp,Tp+ph,Ht,fmtDay,loc);
+    grid(svg,sc,Y,L,W-R,unitOf(o.unit,o.plume&&o.dec===1?"snow":""));days(svg,hrs,ms,tz,fmax,X,Tp,Tp+ph,Ht,fmtDay,loc);
     if(o.f32&&sc.lo<32&&sc.hi>32)svg.append(sv("line",{x1:L,x2:W-R,y1:Y(32),y2:Y(32),stroke:"#2a78d6","stroke-dasharray":"5 4"}),txt(L+4,Y(32)-4,"32°F","start",11,"#2a78d6"));
     const path=(vals,attrs)=>{let d="",pen=false;vals.forEach((v,j)=>{if(v==null){pen=false;return}d+=(pen?"L":"M")+X(hrs[j]).toFixed(1)+","+Y(v).toFixed(1)+" ";pen=true});return sv("path",{d,fill:"none",...attrs})};
     const mean=hrs.map((f,j)=>avg(series.map(r=>r[j]))),p10=hrs.map((f,j)=>quant(series.map(r=>r[j]),.1)),p90=hrs.map((f,j)=>quant(series.map(r=>r[j]),.9));
@@ -523,7 +523,7 @@ function meteo(){
     const top=Math.max(snow?2:.5,...cols.map(c=>c.p90||0))*1.15,Y=v=>T+ph-Math.sqrt(Math.min(v,top)/top)*ph;     // square-root scale: small amounts stay visible
     const svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart edchart",role:"img"});svg.append(sv("rect",{x:0,y:0,width:W,height:Ht,fill:C.bg}));
     const ticks=(snow?[0,1,2,4,6,8,12,18,24,36]:[0,.1,.25,.5,1,1.5,2,3,4,6]).filter(t=>t<=top);
-    ticks.forEach(t=>svg.append(sv("line",{x1:L,x2:W-R,y1:Y(t),y2:Y(t),stroke:C.grid}),txt(L-8,Y(t)+4,t+(t?"":""),"end",11,C.mute)));
+    ticks.forEach(t=>svg.append(sv("line",{x1:L,x2:W-R,y1:Y(t),y2:Y(t),stroke:C.grid}),tk(txt(L-8,Y(t)+4,t+(t?"":""),"end",11,C.mute),snow?"sn":"in")));
     svg.append(txt(L,T-56,`${daily?"Each day's":"Running total by each day's end,"} ${snow?"snow (10:1)":"rain and melted snow"} from every ${name} member  ·  ${snow?"inches":"inches"}`,"start",12,C.mute));
     svg.append(txt(L,T-38,`Top row: share of members with at least ${thr}${unit}`,"start",12,C.mute));
     cols.forEach((c,i)=>{const x=L+cw*i+cw/2,[d,wd]=fmtDay(c.ms,tz);
@@ -555,7 +555,7 @@ function meteo(){
     // summary panel: mean, control, min-max whiskers
     const y0=Tp+top+gap,stats=cols.map(j=>{const c=series.map(r=>r[j]);return{j,mean:avg(c),min:quant(c,0),max:quant(c,1),ctl:mem.findIndex(isCtl)>=0?c[mem.findIndex(isCtl)]:null}});
     const hi=Math.max(...stats.map(s=>s.max||0),snow?1:.1),sc=niceS(0,hi*1.05,5),Y=v=>y0+bot-(v-sc.lo)/(sc.hi-sc.lo)*bot,X=k=>L+k*cw+cw/2;
-    grid(svg,sc,Y,L,W-R);svg.append(sv("rect",{x:L,y:y0,width:pw,height:bot,fill:"none",stroke:"#111"}));
+    grid(svg,sc,Y,L,W-R,snow?"sn":"in");svg.append(sv("rect",{x:L,y:y0,width:pw,height:bot,fill:"none",stroke:"#111"}));
     stats.forEach((s,k)=>{if(s.min!=null)svg.append(sv("line",{x1:X(k),x2:X(k),y1:Y(s.min),y2:Y(s.max),stroke:"#333","stroke-width":1}),sv("line",{x1:X(k)-2,x2:X(k)+2,y1:Y(s.max),y2:Y(s.max),stroke:"#333"}))});
     const line=(key,c,w)=>{let d="",pen=false;stats.forEach((s,k)=>{if(s[key]==null){pen=false;return}d+=(pen?"L":"M")+X(k)+","+Y(s[key])+" ";pen=true});svg.append(sv("path",{d,fill:"none",stroke:c,"stroke-width":w}));stats.forEach((s,k)=>{if(s[key]!=null)svg.append(sv("circle",{cx:X(k),cy:Y(s[key]),r:w,fill:c}))})};
     line("ctl","#1f4fd8",1.6);line("mean","#1a9a55",2);
@@ -572,7 +572,7 @@ function meteo(){
     const st=js.map(j=>{const c=series.map(r=>r[j]);return{j,q0:quant(c,0),q10:quant(c,.1),q25:quant(c,.25),q50:quant(c,.5),q75:quant(c,.75),q90:quant(c,.9),q1:quant(c,1),m:avg(c)}}).filter(s=>s.q0!=null);
     if(!st.length)throw new Error("empty");
     const sc=niceS(0,Math.max(...st.map(s=>s.q1),dec===2?.1:1)*1.05),Y=v=>Tp+ph-(v-sc.lo)/(sc.hi-sc.lo)*ph,bw=pw/st.length,X=k=>L+k*bw+bw/2;
-    grid(svg,sc,Y,L,W-R);
+    grid(svg,sc,Y,L,W-R,unitOf(unit,dec===1?"snow":""));
     st.forEach((s,k)=>{const x=X(k),w=Math.min(26,bw*.55);
       svg.append(sv("line",{x1:x,x2:x,y1:Y(s.q0),y2:Y(s.q1),stroke:"#555"}),sv("line",{x1:x-w/3,x2:x+w/3,y1:Y(s.q1),y2:Y(s.q1),stroke:"#555"}),sv("line",{x1:x-w/3,x2:x+w/3,y1:Y(s.q0),y2:Y(s.q0),stroke:"#555"}),
         sv("rect",{x:x-w/2,y:Y(s.q90),width:w,height:Math.max(1,Y(s.q10)-Y(s.q90)),fill:"#9cc3f5",stroke:"#2a5bb8"}),sv("rect",{x:x-w/2,y:Y(s.q75),width:w,height:Math.max(1,Y(s.q25)-Y(s.q75)),fill:"#2a78d6",stroke:"#1d4fb8"}),
@@ -592,7 +592,7 @@ function meteo(){
     const t0=runs[0].ms0,t1=Math.max(...runs.map(r=>r.ms0+Math.max(...r.hrs)*3600e3)),X=ms=>L+(ms-t0)/(t1-t0)*pw;
     const allv=runs.flatMap(r=>r.s.filter((x,j)=>x!=null&&r.ms0+r.hrs[j]*3600e3>=t0));
     const zero=v!=="t2m",sc=niceS(zero?0:Math.min(...allv),Math.max(...allv,zero?(v==="snow"?1:.1):-1e9)*1.04),Y=x=>Tp+ph-(x-sc.lo)/(sc.hi-sc.lo)*ph;
-    grid(svg,sc,Y,L,W-R);const fmax=(t1-t0)/3600e3;days(svg,[0],f=>t0+f*3600e3,tz,fmax,f=>L+f/fmax*pw,Tp,Tp+ph,Ht,fmtDay,loc);
+    grid(svg,sc,Y,L,W-R,v==="t2m"?"F":v==="snow"?"sn":"in");const fmax=(t1-t0)/3600e3;days(svg,[0],f=>t0+f*3600e3,tz,fmax,f=>L+f/fmax*pw,Tp,Tp+ph,Ht,fmtDay,loc);
     const cols=["#111","#1f4fd8","#e0802a","#8a94a0"],wid=[3,2,1.8,1.6];
     runs.slice().reverse().forEach((r,ri)=>{const i=runs.length-1-ri;let d="",pen=false;r.s.forEach((x,j)=>{const t=r.ms0+r.hrs[j]*3600e3;if(x==null||t<t0){pen=false;return}d+=(pen?"L":"M")+X(t).toFixed(1)+","+Y(x).toFixed(1)+" ";pen=true});svg.append(sv("path",{d,fill:"none",stroke:cols[i],"stroke-width":wid[i]}))});
     runs.forEach((r,i)=>{const d=new Date(r.ms0);svg.append(sv("rect",{x:L+10+i*130,y:Tp+8,width:16,height:4,fill:cols[i]}),txt(L+32+i*130,Tp+14,`${String(d.getUTCHours()).padStart(2,"0")}z ${d.getUTCMonth()+1}/${d.getUTCDate()}${i===0?" (latest)":""}`,"start",12))});
@@ -605,7 +605,10 @@ function meteo(){
   function gridPt(ap,res){const la=Math.round(ap.lat/res)*res,lo0=Math.round(((ap.lon%360+360)%360)/res)*res,lo=lo0>180?lo0-360:lo0,rad=Math.PI/180,dl=(lo-ap.lon)*rad,p1=ap.lat*rad,p2=la*rad;
     const a=Math.sin((p2-p1)/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2,d=2*3958.8*Math.asin(Math.sqrt(a)),y=Math.sin(dl)*Math.cos(p2),x=Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl);return{la,lo,d,b:(Math.atan2(y,x)/rad+360)%360}}
   function txt(x,y,s,anchor="start",size=12,fill="currentColor"){const t=sv("text",{x,y,"text-anchor":anchor==="mid"?"middle":anchor,"font-size":size,fill});t.textContent=s;return t}
-  function grid(svg,sc,Y,x0,x1){for(let v=sc.lo;v<=sc.hi+1e-9;v+=sc.st){const y=Y(v);svg.append(sv("line",{x1:x0,x2:x1,y1:y,y2:y,stroke:"#8a94a0","stroke-opacity":.45,"stroke-dasharray":"4 4"}),txt(x0-8,y+4,+v.toFixed(2),"end",12))}}
+  function grid(svg,sc,Y,x0,x1,u){for(let v=sc.lo;v<=sc.hi+1e-9;v+=sc.st){const y=Y(v);svg.append(sv("line",{x1:x0,x2:x1,y1:y,y2:y,stroke:"#8a94a0","stroke-opacity":.45,"stroke-dasharray":"4 4"}),tk(txt(x0-8,y+4,+v.toFixed(2),"end",12),u))}}
+  // unit of an axis, so the °F/°C switch can convert its numbers: from a panel title or a unit label
+  function unitOf(t,key){t=String(t||"");if(/°F/.test(t))return"F";if(/mph/i.test(t))return"mph";if(/\((?:in|IN)\b|^in$|″/.test(t))return/snow|sn|kuch/i.test(t+" "+(key||""))?"sn":"in";return null}
+  function tk(el,u){if(u)el.setAttribute("data-u",u);return el}
   function days(svg,hrs,ms,tz,lim,X,y0,y1,Ht,fmtDay,loc){let prev=null;for(let f=0;f<=lim;f++){const p=loc(ms(f),tz,{hour:"numeric",hour12:false,day:"numeric"});if(p.hour==="24"||p.hour==="00"){if(f>0)svg.append(sv("line",{x1:X(f),x2:X(f),y1:y0,y2:y1,stroke:"#8a94a0","stroke-opacity":.35}))
         const [d,wd]=fmtDay(ms(f)+3600e3,tz);if(f+12<lim)svg.append(txt(X(Math.min(f+12,lim)),Ht-30,d,"mid",11),txt(X(Math.min(f+12,lim)),Ht-14,wd,"mid",11))}}}
   function hover(svg,pts,x0,x1,y0,y1){const ln=sv("line",{y1:y0,y2:y1,stroke:"#111","stroke-width":1,visibility:"hidden"}),ov=sv("rect",{x:x0,y:y0,width:x1-x0,height:y1-y0,fill:"transparent"});svg.append(ln,ov);

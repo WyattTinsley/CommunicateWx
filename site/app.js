@@ -42,17 +42,21 @@ function applyPhone(){const on=isPhone();document.documentElement.classList.togg
   shortLabels()}
 // header buttons: full words on wide screens, icons when space is tight, so every menu tab (About included) stays visible
 function shortLabels(){const on=isPhone(),tight=on||innerWidth<1500,t=document.querySelector(".themeb"),pb=document.querySelector(".phoneb");
-  if(t)t.textContent=tight?"◐":"Light / dark";if(pb)pb.textContent=on?"🖥":tight?"📱":"Phone view"}
+  if(t)iconLab(t,tight,"◐","Theme","Light / dark");if(pb)iconLab(pb,tight,on?"🖥":"📱",on?"Desktop":"Phone","Phone view")}
+// On narrow screens a header button is an icon with a small word under it, so nobody has to guess what it does
+function iconLab(b,tight,icon,word,full){if(!tight){b.textContent=full;b.classList.remove("ilab");return}
+  b.replaceChildren(h("span",{class:"ii",text:icon}),h("small",{text:word}));b.classList.add("ilab")}
 addEventListener("resize",()=>shortLabels());
 applyPhone();PHONE_MQ.addEventListener?.("change",()=>{applyPhone();phoneSides()});
 function phoneToggle(){const b=h("button",{class:"phoneb",title:"Phone view: bigger buttons, a tab bar at the bottom and swipeable panels",onclick(){
     try{localStorage.setItem("cwxPhone",isPhone()?"off":"on")}catch(e){}applyPhone();phoneSides()}});
-  b.textContent=isPhone()?"🖥":innerWidth<1500?"📱":"Phone view";b.title=isPhone()?"Switch to the full desktop layout":"Phone view: bigger buttons, a tab bar at the bottom and swipeable panels";return b}
+  iconLab(b,isPhone()||innerWidth<1500,isPhone()?"🖥":"📱",isPhone()?"Desktop":"Phone","Phone view");b.title=isPhone()?"Switch to the full desktop layout":"Phone view: bigger buttons, a tab bar at the bottom and swipeable panels";return b}
 const NAV_ICON={home:"⌂",forecast:"☀",radar:"◉",models:"▦",meteo:"📈",learn:"?",mjo:"↻",outlooks:"⚠",about:"i"};
 function phoneTabs(){
   if(document.querySelector(".ptabs"))return;
   const main=["home","forecast","radar","models"],more=NAV.filter(([k])=>!main.includes(k));
-  const sheet=h("div",{class:"psheet",hidden:true},more.map(([k,u,t])=>h("a",{href:u,"aria-current":k===D.page?"page":false},[h("span",{class:"pti",text:NAV_ICON[k]||"•"}),t])));
+  const sheet=h("div",{class:"psheet",hidden:true},[...more.map(([k,u,t])=>h("a",{href:u,"aria-current":k===D.page?"page":false},[h("span",{class:"pti",text:NAV_ICON[k]||"•"}),t])),
+    h("button",{class:"psu",onclick(){try{localStorage.setItem("cwx.units",UNITS()==="metric"?"us":"metric")}catch(e){}location.reload()}},[h("span",{class:"pti",text:"°"}),UNITS()==="metric"?"Units: metric (tap for °F)":"Units: °F, inches (tap for metric)"])]);
   const moreB=h("button",{class:"ptab"+(more.some(([k])=>k===D.page)?" on":""),"aria-expanded":"false",onclick(){sheet.hidden=!sheet.hidden;moreB.setAttribute("aria-expanded",String(!sheet.hidden))}},[h("span",{class:"pti",text:"☰"}),h("span",{text:"More"})]);
   document.body.append(sheet,h("nav",{class:"ptabs","aria-label":"Main"},[...NAV.filter(([k])=>main.includes(k)).map(([k,u,t])=>h("a",{class:"ptab"+(k===D.page?" on":""),href:u,"aria-current":k===D.page?"page":false},[h("span",{class:"pti",text:NAV_ICON[k]}),h("span",{text:t.replace("My ","")})])),moreB]));
   document.addEventListener("click",e=>{if(!sheet.hidden&&!sheet.contains(e.target)&&!moreB.contains(e.target)){sheet.hidden=true;moreB.setAttribute("aria-expanded","false")}});
@@ -80,10 +84,42 @@ let M,T="";
 const src=f=>f+"?t="+encodeURIComponent(T);
 const fmt=v=>(v>0?"+":"")+v.toFixed(2);
 
+// ---- Units: the site works in °F, inches, mph and feet; with metric on, everything shown is converted as it appears
+const UNITS=()=>{try{return localStorage.getItem("cwx.units")==="metric"?"metric":"us"}catch(e){return"us"}};
+const UC={F:v=>(v-32)*5/9,in:v=>v*25.4,sn:v=>v*2.54,mph:v=>v*1.609344,ft:v=>v*.3048};
+const UN={F:"°C",in:"mm",sn:"cm",mph:"km/h",ft:"m"};
+function uFmt(k,v,src){const x=UC[k](v),dec=(String(src).split(".")[1]||"").length;
+  const d=k==="F"||k==="mph"||k==="ft"?0:k==="in"?(Math.abs(x)<10&&dec>0?1:0):(Math.abs(x)<10?1:0);
+  let t=(+x.toFixed(d)).toLocaleString("en-US",{maximumFractionDigits:d});return t==="-0"?"0":t}
+const NUM="(-?\\d[\\d,]*(?:\\.\\d+)?|-?\\.\\d+)",nv=x=>parseFloat(String(x).replace(/,/g,""));
+const U_RULES=[
+  [new RegExp(NUM+"(\\s?(?:to|–|-)\\s?)"+NUM+"\\s?(in\\b(?!\\s*\\d)(?![a-z])|″|°F\\b|°(?![CF\\d])|mph\\b)","g"),(m,a,sep,b,u)=>{const k=u==="″"?"sn":u.startsWith("in")?"in":u.startsWith("°")?"F":"mph";
+    return uFmt(k,nv(a),a)+sep+uFmt(k,nv(b),b)+(k==="F"?(u==="°F"?"°C":"°\u200b"):" "+UN[k])}],
+  [/(\d{1,3})°(?= ?(?:wind|from|dir))/g,m=>m+"\u200b"],
+  [new RegExp(NUM+"\\s?°F\\b","g"),(m,a)=>uFmt("F",nv(a),a)+"°C"],
+  [new RegExp(NUM+"°(?![CF\\d\\u200b])","g"),(m,a)=>uFmt("F",nv(a),a)+"°"],
+  [new RegExp(NUM+"\\s?mph\\b","gi"),(m,a)=>uFmt("mph",nv(a),a)+" km/h"],
+  [new RegExp(NUM+"\\s?ft\\b","g"),(m,a)=>uFmt("ft",nv(a),a)+" m"],
+  [new RegExp(NUM+"\\s?(?:″|\"|in\\.? (?:of )?snow)","g"),(m,a)=>uFmt("sn",nv(a),a)+" cm"+(/snow/.test(m)?" snow":"")],
+  [new RegExp(NUM+"\\s?in\\b(?!\\s*\\d)(?![a-z])","g"),(m,a)=>uFmt("in",nv(a),a)+" mm"],
+  [/°F\b/g,()=>"°C"],[/\bmph\b/g,()=>"km/h"],[/\bMPH\b/g,()=>"KM/H"],
+  [/(snow[^()]*\()(in|IN)(?=[,)])/gi,(m,a,u)=>a+(u==="IN"?"CM":"cm")],[/\((in|IN)(?=[,)])/g,(m,u)=>"("+(u==="IN"?"MM":"mm")],[/(^|· )in(?= ·|$|"|\))/g,(m,a)=>a+"mm"],[/\(ft\)/g,()=>"(m)"]];
+const uSeen=new WeakMap();
+function uText(n){const t=n.nodeValue;if(!t||uSeen.get(n)===t||!/[°″"]|mph|\bin\b|\bft\b|\(IN\)|MPH/i.test(t))return;
+  const el=n.parentElement;if(!el||el.closest("script,style,textarea,input,.nounits"))return;let o=t;for(const[re,f]of U_RULES)o=o.replace(re,f);uSeen.set(n,o);if(o!==t)n.nodeValue=o}
+function uTick(el){const k=el.getAttribute("data-u"),t=el.textContent;if(!UC[k]||el._u===t)return;const v=nv(t);if(!isFinite(v))return;el.textContent=uFmt(k,v,t.replace(/[^\d.-]/g,""));el._u=el.textContent}
+function uWalk(root){if(UNITS()!=="metric")return;if(root.nodeType===3){uText(root);return}if(root.nodeType!==1)return;
+  if(root.hasAttribute&&root.hasAttribute("data-u"))uTick(root);root.querySelectorAll&&root.querySelectorAll("[data-u]").forEach(uTick);
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode())if(!n.parentElement||!n.parentElement.hasAttribute("data-u"))uText(n);
+  root.querySelectorAll&&root.querySelectorAll("[title],[aria-valuetext]").forEach(e=>{for(const a of["title","aria-valuetext"]){const v=e.getAttribute(a);if(!v)continue;let o=v;for(const[re,f]of U_RULES)o=o.replace(re,f);if(o!==v)e.setAttribute(a,o)}})}
+function unitsWatch(){if(UNITS()!=="metric")return;document.documentElement.classList.add("metric");uWalk(document.body);
+  new MutationObserver(L=>{for(const r of L){if(r.type==="characterData")uText(r.target);else r.addedNodes.forEach(uWalk)}}).observe(document.body,{subtree:true,childList:true,characterData:true})}
+function unitToggle(){return h("button",{class:"unitb",text:UNITS()==="metric"?"°C":"°F","aria-label":"Switch between °F and °C units",title:UNITS()==="metric"?"Showing metric (°C, mm, km/h). Tap for °F, inches, mph":"Showing °F, inches, mph. Tap for metric (°C, mm, km/h)",
+  onclick(){try{localStorage.setItem("cwx.units",UNITS()==="metric"?"us":"metric")}catch(e){}location.reload()}})}
 function shell(){
   const mark=h("span");mark.innerHTML='<svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="#f2a900" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 22c6-12 20-12 26 0"/><path d="M8 24c4-7 12-7 16 0"/><path d="M13 26c2-3 4-3 6 0"/></svg>';
-  const tb=h("button",{class:"themeb",text:innerWidth<1500||isPhone()?"◐":"Light / dark","aria-label":"Switch light or dark theme",onclick(){const d=document.documentElement.dataset,dark=d.theme?d.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;d.theme=dark?"light":"dark";try{localStorage.setItem("theme",d.theme)}catch(e){}}});
-  document.body.prepend(h("header",{class:"top"},[h("a",{class:"brand",href:"index.html"},[mark,"CommunicateWx"]),h("nav",{},NAV.map(([k,u,t])=>h("a",{href:u,text:t,"aria-current":k===D.page||(k==="outlooks"&&["mjo","enso","tele"].includes(D.page))?"page":false}))),typeof modeToggle==="function"?modeToggle():null,phoneToggle(),tb]),h("div",{class:"tick",id:"tick"}));
+  const tb=h("button",{class:"themeb",text:"Light / dark","aria-label":"Switch light or dark theme",onclick(){const d=document.documentElement.dataset,dark=d.theme?d.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;d.theme=dark?"light":"dark";try{localStorage.setItem("theme",d.theme)}catch(e){}}});
+  document.body.prepend(h("header",{class:"top"},[h("a",{class:"brand",href:"index.html"},[mark,"CommunicateWx"]),h("nav",{},NAV.map(([k,u,t])=>h("a",{href:u,text:t,"aria-current":k===D.page||(k==="outlooks"&&["mjo","enso","tele"].includes(D.page))?"page":false}))),typeof modeToggle==="function"?modeToggle():null,phoneToggle(),unitToggle(),tb]),h("div",{class:"tick",id:"tick"}));
 }
 function ticker(){
   const t=document.getElementById("tick");if(!M){t.textContent="Waiting for first data build";return}
@@ -111,6 +147,8 @@ function models(){
   const nowF=m=>{const r=Date.parse((m&&m.run||"")+"Z");return isFinite(r)?Math.max(0,Math.round((Date.now()-r)/3600e3)):0};   // open on the hour closest to now, not the run start
   const S={m:MS.find(x=>x.id===hp[0])||MS[0],r:hp[1],p:hp[2],f:0,pop:false,speed:1,open:{},q:"",playing:false,gen:0};
   S.f=nowF(S.m);
+  const wantF=/^f(\d+)$/.exec(hp[3]||""),wantRun=/^\d{10}$/.test(hp[4]||"")?hp[4]:null;
+  if(wantF)S.f=+wantF[1];
   window.addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1)).split("/")[0];if(id&&id!==S.m.id&&MS.some(x=>x.id===id))location.reload()});
   const cur=()=>S.m.params.find(p=>p.id===S.p);
   const regOK=(r,p)=>!!p.regions[r];
@@ -182,23 +220,40 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   // Copy / save the map exactly as shown, with a small credit line so it can be pasted into a post or chat
   function mapPng(){return new Promise((ok,no)=>{const pad=26,o=document.createElement("canvas");o.width=cv.width;o.height=cv.height+pad;const c=o.getContext("2d");
     c.fillStyle="#0b0f17";c.fillRect(0,0,o.width,o.height);c.drawImage(cv,0,0);c.fillStyle="#cfd6e4";c.font="600 14px system-ui,sans-serif";c.textBaseline="middle";
-    const p=(S.m.params||[]).find(q=>q.id===S.p);c.fillText(`${S.m.name} · ${p?p.name:S.p} · ${S.m.init} run · ${hrLabel(S.f)}`,10,cv.height+pad/2);
+    const p=(S.m.params||[]).find(q=>q.id===S.p);c.fillText(`${S.m.name} · ${p?(p.label||p.name):S.p} · ${S.m.init} run · ${hrLabel(S.f)}`,10,cv.height+pad/2);
     c.textAlign="right";c.fillText("communicatewx.com",o.width-10,cv.height+pad/2);o.toBlob(b=>b?ok(b):no(new Error("no image")),"image/png")})}
   const mapName=()=>[S.m.id,S.m.tag||tagOf(S.m),S.r,S.p,"f"+pad(S.f)].join("-")+".png";
   function saveBlob(b,n){const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
-  const copyb=h("button",{class:"gifb",text:"Copy",title:"Copy this map image to paste into a post or message",async onclick(){
+  const copyb=h("button",{class:"mi",text:"Copy image",title:"Copy this map image to paste into a post or message",async onclick(){
     stop();try{if(!navigator.clipboard||!window.ClipboardItem)throw new Error("no clipboard");
       await navigator.clipboard.write([new ClipboardItem({"image/png":mapPng()})]);toast("Map copied. Paste it anywhere.")}
     catch(e){try{saveBlob(await mapPng(),mapName());toast("This browser can't copy images, so it was saved instead")}catch(_){toast("Couldn't copy the map")}}}});
-  const saveb=h("button",{class:"gifb",text:"Save",title:"Download this map as a PNG",async onclick(){stop();try{saveBlob(await mapPng(),mapName())}catch(e){toast("Couldn't save the map")}}});
-  const gifb=h("button",{class:"gifb",text:"GIF",title:"Save this loop as an animated GIF",async onclick(){
+  const saveb=h("button",{class:"mi",text:"Download image",title:"Download this map as a PNG",async onclick(){stop();try{saveBlob(await mapPng(),mapName())}catch(e){toast("Couldn't save the map")}}});
+  // Link that opens exactly this map: model, region, field, hour and run (older runs too)
+  const shareURL=()=>location.origin+location.pathname+"#"+[S.m.id,S.r,S.p,"f"+pad(S.f),S.m.tag||tagOf(S.m)].join("/");
+  const linkb=h("button",{class:"mi",text:"Copy link",title:"Copy a link that opens this exact map",async onclick(){shareMenu.hidden=true;const u=shareURL();
+    try{await navigator.clipboard.writeText(u);toast("Link copied. Anyone who opens it sees this exact map.")}catch(e){prompt("Copy this link:",u)}}});
+  const nshb=navigator.share?h("button",{class:"mi",text:"Share…",title:"Open your device's share sheet",async onclick(){shareMenu.hidden=true;stop();
+    const p=cur();try{let files;try{const f=new File([await mapPng()],mapName(),{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]}))files=[f]}catch(_){}
+      await navigator.share({title:`${S.m.name} ${p?p.label||p.name:""}`,text:`${S.m.name} · ${hrLabel(S.f)} · CommunicateWx`,url:shareURL(),...(files?{files}:{})})}catch(e){}}}):null;
+  const shareMenu=h("div",{class:"smenu",hidden:true,role:"menu"},[nshb,linkb,copyb,saveb].filter(Boolean));
+  const shareb=h("button",{class:"shareb",text:"Share ▾","aria-haspopup":"menu",title:"Share or save this map",onclick(e){e.stopPropagation();shareMenu.hidden=!shareMenu.hidden}});
+  document.addEventListener("click",e=>{if(!shareMenu.hidden&&!shareMenu.contains(e.target)&&e.target!==shareb)shareMenu.hidden=true});
+  shareMenu.addEventListener("click",e=>{if(e.target.classList.contains("mi")&&e.target!==linkb)setTimeout(()=>shareMenu.hidden=true,50)});
+  const shareWrap=h("span",{class:"swrap"},[shareb,shareMenu]);
+  // Favorites: star a map to get a one-tap shortcut on the Home page
+  const favb=h("button",{class:"favb","aria-pressed":"false",onclick(){const F=favs(),k=[S.m.id,S.r,S.p].join("/"),i=F.findIndex(x=>x.k===k);
+    if(i>=0){F.splice(i,1);toast("Removed from your Home page")}else{F.unshift({k,m:S.m.id,r:S.r,p:S.p});toast("Added to Your maps on the Home page")}saveFavs(F.slice(0,12));favState()}});
+  const favState=()=>{const on=favs().some(x=>x.k===[S.m.id,S.r,S.p].join("/"));favb.textContent=on?"★":"☆";favb.setAttribute("aria-pressed",on);
+    favb.title=on?"Remove from Your maps on the Home page":"Add to Your maps on the Home page";favb.setAttribute("aria-label",favb.title)};
+  const gifb=h("button",{class:"mi",text:"Save loop as GIF",title:"Save this loop as an animated GIF",async onclick(){
     if(gifb.disabled)return;stop();gifb.disabled=true;const H=hrs(),key=[S.m.id,S.r,S.p].join("-");
     try{const {GIFEncoder,quantize,applyPalette}=await import("https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js");
       const g=GIFEncoder(),W=Math.min(cv.width,760),Hh=Math.round(cv.height*W/cv.width),oc=document.createElement("canvas");oc.width=W;oc.height=Hh;const oc2=oc.getContext("2d",{willReadFrequently:true});
       for(let i=0;i<H.length;i++){gifb.textContent=`GIF ${i+1}/${H.length}`;const im=await fetchFrame(H[i]);if(!im)continue;oc2.drawImage(im,0,0,W,Hh);const d=oc2.getImageData(0,0,W,Hh).data,pal=quantize(d,256);g.writeFrame(applyPalette(d,pal),W,Hh,{palette:pal,delay:i===H.length-1?1200:Math.round(450/S.speed)});await new Promise(r=>setTimeout(r))}
       g.finish();const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([g.bytes()],{type:"image/gif"}));a.download=key+".gif";document.body.append(a);a.click();a.remove()
     }catch(e){status.textContent="GIF failed";console.error(e)}
-    gifb.disabled=false;gifb.textContent="GIF"}});
+    gifb.disabled=false;gifb.textContent="Save loop as GIF"}});
   const spd=h("select",{"aria-label":"Playback speed",onchange(){S.speed=+spd.value}},[[.5,"0.5×"],[1,"1×"],[2,"2×"],[4,"4×"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===1})));
   let raf=0;
   function stop(){S.playing=false;cancelAnimationFrame(raf);play.textContent="Play"}
@@ -208,7 +263,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       if(t-last>=(450/S.speed)+dwell){const im=await fetchFrame(nx);if(!S.playing)return;if(im){last=t;S.f=nx;render()}}
       raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}
   play.onclick=()=>{if(S.playing){stop();return}S.playing=true;play.textContent="Pause";loop()};
-  bar.append(h("button",{text:"⏮","aria-label":"First hour",onclick(){stop();S.f=hrs()[0];render()}}),h("button",{text:"◀","aria-label":"Previous hour",onclick(){stop();step(-1)}}),play,h("button",{text:"▶","aria-label":"Next hour",onclick(){stop();step(1)}}),h("button",{text:"⏭","aria-label":"Last hour",onclick(){stop();const H=hrs();S.f=H[H.length-1];render()}}),slider,hsel,spd,copyb,saveb,gifb,lab,status);
+  bar.append(h("button",{text:"⏮","aria-label":"First hour",onclick(){stop();S.f=hrs()[0];render()}}),h("button",{text:"◀","aria-label":"Previous hour",onclick(){stop();step(-1)}}),play,h("button",{text:"▶","aria-label":"Next hour",onclick(){stop();step(1)}}),h("button",{text:"⏭","aria-label":"Last hour",onclick(){stop();const H=hrs();S.f=H[H.length-1];render()}}),slider,hsel,spd,shareWrap,favb,lab,status);shareMenu.append(gifb);
   // ---- compare: the same product, region and valid time from a second model, side by side or with a swipe divider
   const cv2=h("canvas",{class:"mapcv"}),ctx2=cv2.getContext("2d"),labA=h("div",{class:"cmpl"}),labB=h("div",{class:"cmpl"}),
     paneA=h("div",{class:"cmpp"},[labA]),paneB=h("div",{class:"cmpp"},[labB,cv2]),cmpWrap=h("div",{class:"cmpw"}),msgB=h("div",{class:"cmpmsg"});
@@ -286,7 +341,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     S.gen++;cache.clear();const H=hrs();if(!H.includes(S.f))S.f=H.reduce((a,b)=>Math.abs(b-S.f)<Math.abs(a-S.f)?b:a,H[0]);
     hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hrLabel(f)})));
     if(typeof helpCard==="function"){const sn=(typeof SIMPLE_MAPS!=="undefined"&&isSimple())?(SIMPLE_MAPS.find(x=>x[0]===S.p)||[])[1]:null;helpBox.replaceChildren(helpCard(S.p,sn))}
-    if(S.cmp!=null)layout();render();preload();history.replaceState(null,"","#"+[S.m.id,S.r,S.p].join("/"));
+    if(S.cmp!=null)layout();render();preload();history.replaceState(null,"","#"+[S.m.id,S.r,S.p].join("/"));favState();
   }
   async function render(){
     const p=cur(),H=hrs(),f=S.f;slider.setIdx(H.indexOf(f));hsel.value=f;slider.setAttribute("aria-valuetext","Hour "+f);runPanel();
@@ -322,9 +377,20 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const pick=m=>{if(m===S.m)return;stop();S.m=m;S.f=nowF(m);S.open={};fix();tabs();side();setView()};
   const MT=modelTabs(MS,()=>S.m,pick,soon),mtabs2=MT.el;const tabs=MT.render;
   tabs();
-  app.append(h("h1",{text:"Models"}),mtabs2,h("div",{class:"vwrap"},[left,h("div",{class:"vmid"},[bar,stage]),right]));
+  // One-time tips for first visitors (dismissed for good on this device)
+  let tipEl=null;try{if(!localStorage.getItem("cwx.tips1")){const ph=isPhone();
+    const li=(b,t)=>h("li",{},[h("b",{text:b}),t]);
+    tipEl=h("div",{class:"tips",role:"note"},[h("div",{class:"tips-h",text:"New here? A quick tour"}),h("ul",{},[
+      li(ph?"Maps ▴ ":"Left column: ","pick what to show, such as temperature, snow or radar."),
+      li(ph?"Run & region ▴ ":"Right column: ","change the area, tap a forecast hour, or pick an older run from the Run menu."),
+      li("▶ Play ","animates the forecast. "+(ph?"Swipe the slider":"Use the ← → keys")+" to step hour by hour."),
+      li("Share ▾ ","copies the image or a link to this exact map."),
+      li("☆ ","pins the map to Your maps on the Home page.")]),
+      h("button",{class:"tips-x",text:"Got it",onclick(){try{localStorage.setItem("cwx.tips1","1")}catch(e){}tipEl.remove()}})])}}catch(e){}
+  app.append(h("h1",{text:"Models"}),mtabs2,h("div",{class:"vwrap"},[left,h("div",{class:"vmid"},[tipEl,bar,stage]),right]));
   document.onkeydown=e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
   side();setView();
+  if(wantRun&&wantRun!==(S.m.tag||tagOf(S.m))){const f0=S.f;openRun(S.m,wantRun).then(()=>{if(wantF&&hrs().includes(+wantF[1])){S.f=+wantF[1];render()}});void f0}
   let lastV=Object.fromEntries(MS.map(m=>[m.id,m.v])),lastStamp=null;liveStamp().then(x=>{lastStamp=x}).catch(()=>{});
   async function poll(){
     if(document.hidden)return;
@@ -513,11 +579,23 @@ async function yourWeather(){const a=myTown(),now=document.getElementById("ywNow
   nwsObs(a).then(o=>now.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,a.n))).catch(()=>now.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
   if(a.lat!=null)nwsAlerts(a.lat,a.lon).then(L=>al.replaceChildren(h("h3",{text:"Alerts"}),alertList(L,a.n))).catch(()=>al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
 // ---- Home: a strip of the newest model maps, each opening on the Models page
+function favs(){try{return JSON.parse(localStorage.getItem("cwx.favs")||"[]")}catch(e){return[]}}
+function saveFavs(F){try{localStorage.setItem("cwx.favs",JSON.stringify(F))}catch(e){}}
 async function hpThumb(m,r,p,f){const src=m.alt&&m.src&&m.src[r+"/"+p]?m.alt:m;
   const X=await fetch(`${src.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(src.v||"")}`).then(x=>x.json());const e=X.h[String(f)];if(!e)return null;
   const i=X.keys.indexOf(r+"/"+p),L=e[1];if(i<0||!L[i])return null;let o=0;for(let k=0;k<i;k++)o+=L[k];
   const res=await fetch(`${src.base}/h/${m.id}/${m.tag}/${e[0]}.pk`,{headers:{Range:`bytes=${o}-${o+L[i]-1}`}});if(!res.ok)return null;
   const b=await res.arrayBuffer();return URL.createObjectURL(new Blob([res.status===206?b:b.slice(o,o+L[i])],{type:"image/webp"}))}
+// Maps the visitor starred on the Models page, newest run, the hour closest to now
+function yourMaps(){const box=document.getElementById("favs"),row=document.getElementById("fvRow");if(!box||!M)return;
+  const F=favs(),cards=[];
+  for(const x of F){const m=(M.models||[]).find(y=>y.id===x.m&&y.hp);if(!m)continue;const p=(m.params||[]).find(q=>q.id===x.p);const H=p&&p.regions&&p.regions[x.r];if(!H||!H.length)continue;
+    const reg=(m.regions||[]).find(r=>r.id===x.r),r0=Date.parse(m.run+"Z"),want=(Date.now()-r0)/36e5,f=H.reduce((b,v)=>Math.abs(v-want)<Math.abs(b-want)?v:b,H[0]);
+    const img=h("img",{alt:"",loading:"lazy"}),vt=new Date(r0+f*36e5).toLocaleString([],{weekday:"short",hour:"numeric"});
+    const del=h("button",{class:"fvx",text:"✕","aria-label":"Remove from Your maps",title:"Remove",onclick(e){e.preventDefault();saveFavs(favs().filter(y=>y.k!==x.k));yourMaps()}});
+    const card=h("a",{class:"lm",href:`models.html#${x.m}/${x.r}/${x.p}`},[del,img,h("b",{text:`${m.name} ${p.label||p.name||x.p}`}),h("span",{text:`${reg?reg.label:x.r} · ${m.init||""} · ${vt}`})]);cards.push(card);
+    hpThumb(m,x.r,x.p,f).then(u=>{if(u)img.src=u}).catch(()=>{})}
+  row.replaceChildren(...cards);box.hidden=!cards.length}
 async function latestMaps(){const box=document.getElementById("latest"),row=document.getElementById("lmRow");if(!box||!M)return;
   const pick=[["hrrr","refc",3,"HRRR future radar"],["gfs","t2m",24,"GFS temperature, this time tomorrow"],["ifs","qpf_tot",1e4,"Euro total precipitation"],["gfs","snow_tot",1e4,"GFS total snowfall"]];
   const cards=[];for(const [id,pid,ahead,label] of pick){const m=(M.models||[]).find(x=>x.id===id&&x.hp);if(!m)continue;const p=(m.params||[]).find(x=>x.id===pid);const H=p&&p.regions&&p.regions.conus;if(!H||!H.length)continue;
@@ -527,13 +605,13 @@ async function latestMaps(){const box=document.getElementById("latest"),row=docu
     hpThumb(m,"conus",pid,f).then(u=>{if(u)img.src=u;else img.closest(".lm").remove()}).catch(()=>img.closest(".lm").remove())}
   if(!cards.length)return;row.replaceChildren(...cards);box.hidden=false}
 async function init(){
-  shell();phoneTabs();applyPhone();
+  shell();phoneTabs();applyPhone();unitsWatch();
   if(D.page==="home"){document.getElementById("tick").remove();
     const ns=document.getElementById("notes");if(ns&&typeof loadNotes==="function")loadNotes().then(N=>{if(!N.length){ns.remove();return}ns.append(...N.slice(0,3).map(n=>glossify(noteEl(n))))});
     photoFallback(".homefoot .photo");
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
-      cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}yourWeather();next18();whatChanged();latestMaps();return}
+      cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}yourWeather();next18();whatChanged();yourMaps();latestMaps();return}
   if(D.page==="about"){document.getElementById("tick").remove();photoFallback(".ab-hero .photo");
     document.querySelectorAll("a[data-todo]").forEach(a=>{if(a.getAttribute("href")!=="#")return;a.removeAttribute("href");a.classList.add("soon");a.setAttribute("aria-disabled","true");
       const sp=a.querySelector("span");if(sp)sp.textContent="Coming soon";else a.append(h("span",{text:"Coming soon"}))});return}

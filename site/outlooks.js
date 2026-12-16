@@ -38,7 +38,8 @@ function outlooksPage(){
     const [,name,o]=OTABS.find(t=>t[0]===tab);
     if(tab==="long"){box.replaceChildren(h("p",{class:"lede",text:o.lede}),h("div",{class:"tool-list ol-long"},[
       h("a",{href:"mjo.html"},[h("b",{text:"MJO & Stratosphere"}),h("span",{text:"The tropical pulse and the polar vortex: what they suggest for the next 2 to 6 weeks."})]),
-      h("a",{href:"mjo.html#Teleconnections"},[h("b",{text:"Teleconnections & ENSO"}),h("span",{text:"El Niño, La Niña, the AO, NAO and PNA: the big patterns that tilt a whole season."})])]));return}
+      h("a",{href:"mjo.html#Teleconnections"},[h("b",{text:"Teleconnections"}),h("span",{text:"The AO, NAO and PNA: the big patterns that tilt the next few weeks warm or cold, wet or dry."})]),
+      h("a",{href:"enso.html"},[h("b",{text:"ENSO: El Niño & La Niña"}),h("span",{text:"Where the Pacific is headed and what that usually means for the season ahead."})])]));return}
     const grid=h("div",{class:"ol-grid"},o.imgs.map(([u,cap])=>h("figure",{class:"ol-fig"},[h("a",{href:u,target:"_blank",rel:"noopener"},[h("img",{src:u+bust,alt:cap,loading:"lazy",onerror(){this.closest("figure").classList.add("ol-miss")}})]),h("figcaption",{text:cap})])));
     const key=o.key?h("div",{class:"ol-key"},[h("h3",{text:o.keyTitle||"What the colors mean"}),h("ul",{},o.key.map(([c,n,t])=>h("li",{},[h("i",{style:"background:"+c}),h("b",{text:n}),h("span",{text:" "+t})])))]):null;
     const storms=tab==="tropics"?h("div",{class:"ol-storms"}):null;
