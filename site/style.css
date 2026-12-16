@@ -309,3 +309,8 @@ body[data-page=home] main{max-width:none;padding:0}
 .phone .hero h1,.phone .hero .big{font-size:40px}
 .phone .top{gap:6px}.phone .brand{font-size:19px;gap:6px;min-width:0;overflow:hidden}
 .phone .top .modeb{font-size:12px;padding:6px 7px}.phone .top .themeb,.phone .top .phoneb{min-width:36px;font-size:15px}
+.wxalert{background:#e8f1fb;border:1px solid #9cc2ea;border-left:6px solid #2d7fd3;border-radius:10px;padding:12px 16px;margin:12px 0;color:#0e1b2a}
+.wxalert.hi{background:#fde9f1;border-color:#f0a3c4;border-left-color:#c2417a}
+.wxalert b{font-size:17px}.wxalert ul{margin:6px 0 4px 18px;padding:0}.wxalert li{margin:3px 0}.wxalert .note{color:#4a5b6b;margin:4px 0 0}
+:root[data-theme=dark] .wxalert{background:#13263b;border-color:#2b5585;color:#e6eef5}:root[data-theme=dark] .wxalert.hi{background:#2b1522;border-color:#7a3355}:root[data-theme=dark] .wxalert .note{color:#9db0c2}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .wxalert{background:#13263b;border-color:#2b5585;color:#e6eef5}:root:not([data-theme=light]) .wxalert.hi{background:#2b1522;border-color:#7a3355}}
