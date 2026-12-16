@@ -298,8 +298,10 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
 }
 // Model tabs shared by the Models and Meteograms pages: regular models, then one button per group
 // (AI Single, Ensembles) that opens a second row with that group's models.
-const MGROUPS=[{k:"ai",label:"AI Single",soon:[]},{k:"ens",label:"Ensembles",soon:["ECMWF EPS","ECMWF AIFS Ens","CMC GEPS","NOAA AIGEFS"]}];
-const mgroup=m=>m.ens?"ens":(m.ai?"ai":"");
+// Three dropdowns: short-range (hours to 2–3 days), global (out to 1–2 weeks, AI models at the end) and ensembles.
+const MGROUPS=[{k:"short",label:"Short-range",soon:[]},{k:"global",label:"Global",soon:[]},{k:"ens",label:"Ensembles",soon:["ECMWF EPS","ECMWF AIFS Ens","CMC GEPS","NOAA AIGEFS"]}];
+const SHORT_IDS=["hrrr","rrfs","nam","nam3k","hrw"];
+const mgroup=m=>m.ens?"ens":(m.short||SHORT_IDS.includes(m.id))?"short":"global";
 function modelTabs(MS,cur,pick,soon=[]){
   // Regular models are tabs; each group (AI Single, Ensembles) is a tab that opens a dropdown menu of its models.
   const top=h("div",{class:"tabs"}),menu=h("div",{class:"mmenu",role:"menu",hidden:true}),el=h("div",{class:"mtabwrap"},[top,menu]);
@@ -311,7 +313,8 @@ function modelTabs(MS,cur,pick,soon=[]){
   const btn=(m,c)=>h("button",{text:m.name,"aria-current":c&&m.id===c.id?"true":false,onclick(){pick(m)}});
   function open(G){
     const c=cur();openK=G.k;
-    menu.replaceChildren(h("div",{class:"mmh",text:G.label}),...MS.filter(m=>mgroup(m)===G.k).map(m=>h("button",{role:"menuitemradio","aria-checked":m.id===c.id?"true":"false",text:m.name,onclick(){openK=null;menu.hidden=true;if(m!==cur())pick(m);render()}})),
+    const gm=MS.filter(m=>mgroup(m)===G.k).sort((a,b)=>(!!a.ai)-(!!b.ai));   // physics models first, then AI
+    menu.replaceChildren(h("div",{class:"mmh",text:G.label}),...gm.flatMap((m,i)=>[...(m.ai&&!(gm[i-1]||{}).ai&&i>0?[h("div",{class:"mmh",text:"AI models"})]:[]),h("button",{role:"menuitemradio","aria-checked":m.id===c.id?"true":"false",text:m.name,onclick(){openK=null;menu.hidden=true;if(m!==cur())pick(m);render()}})]),
       ...G.soon.filter(n=>!MS.some(m=>m.name===n)).map(n=>h("button",{role:"menuitem",disabled:true,text:n+" · coming soon"})));
     menu.hidden=false;render();
     const b=top.querySelector(`[data-k="${G.k}"]`),wr=el.getBoundingClientRect(),br=b.getBoundingClientRect();

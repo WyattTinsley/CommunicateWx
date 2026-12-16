@@ -15,7 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import models, pack          # noqa: E402
 
-MODELS = [m for m in os.environ.get("CWX_MODELS", "gfs,aigfs,ifs,aifs,gdps,gefs").split(",") if m in models.SOURCES]
+MODELS = [m for m in os.environ.get("CWX_MODELS", "gfs,ifs").split(",") if m in models.SOURCES]   # the two most-watched; GitHub's parallel machines draw the rest faster
 STATE = pathlib.Path(os.environ.get("CWX_STATE", "/var/lib/cwx"))
 CACHE = STATE / "mcache"; OUT = STATE / "out"
 BASE = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstrip("/")
