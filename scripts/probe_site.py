@@ -10,7 +10,7 @@ with sync_playwright() as p:
     ids = pg.evaluate("loadManifest().then(M=>M.models.filter(m=>m.hp||m.pack).map(m=>({id:m.id,tag:m.tag,merged:!!m.alt,base:m.base})))")
     print("models", json.dumps(ids))
     for m in ids:
-        for reg, prm in (("conus", "t2m"), ("conus", "qpf_tot"), ("va", "t2m"), ("ma", "ptype"), ("va", "qpf_tot")):
+        for reg, prm in (("conus", "qpf_tot"), ("s_va", "t2m"), ("midatl", "ptype"), ("s_va", "qpf_tot"), ("midatl", "snow_tot")):
             q = b.new_page(viewport={"width": 1400, "height": 900}); errs = []
             q.on("pageerror", lambda e: errs.append(str(e)[:150]))
             q.goto(f"{B}/models.html#{m['id']}/{reg}/{prm}", wait_until="domcontentloaded"); time.sleep(9)
