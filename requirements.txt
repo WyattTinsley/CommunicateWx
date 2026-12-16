@@ -2,6 +2,7 @@ herbie-data
 xarray
 cfgrib
 eccodes
+eccodeslib
 cartopy
 matplotlib
 numpy
