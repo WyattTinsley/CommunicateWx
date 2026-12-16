@@ -143,7 +143,7 @@ function models(){
 }
 // Model tabs shared by the Models and Meteograms pages: regular models, then one button per group
 // (AI Single, Ensembles) that opens a second row with that group's models.
-const MGROUPS=[{k:"ai",label:"AI Single",soon:[]},{k:"ens",label:"Ensembles",soon:["ECMWF EPS","CMC GEPS","AIGEFS"]}];
+const MGROUPS=[{k:"ai",label:"AI Single",soon:[]},{k:"ens",label:"Ensembles",soon:["ECMWF EPS","ECMWF AIFS Ens","CMC GEPS","NOAA AIGEFS"]}];
 const mgroup=m=>m.ens?"ens":(m.ai?"ai":"");
 function modelTabs(MS,cur,pick,soon=[]){
   // Regular models are tabs; each group (AI Single, Ensembles) is a tab that opens a dropdown menu of its models.
