@@ -436,3 +436,4 @@ main>div>.rmode{display:inline-flex;background:var(--hd);margin:0 0 12px}
 @media(max-width:640px){.hero-big{grid-template-columns:1fr}.hero-big a{padding:12px 14px}.hero-big b{font-size:22px}.home .hero{min-height:auto}.home .hero-in{padding-top:40px}}
 .hero-sub .beta{white-space:nowrap}
 .fc-nws{max-width:none;padding:0;margin:14px 0}
+.valtip{position:fixed;z-index:60;pointer-events:none;background:rgba(10,27,48,.92);color:#fff;padding:5px 9px;border-radius:6px;font:600 14px Barlow,sans-serif;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.3)}

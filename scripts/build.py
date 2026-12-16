@@ -294,7 +294,9 @@ for name, fn in [("cpc images", cpc_images), ("mjo composites", mjo_composites),
 import shutil as _sh; _sh.rmtree(OUT / "ens", ignore_errors=True)   # ensemble JSON lives on R2 only
 (OUT / "live.json").write_text(json.dumps({"generated": stamp, "app": now.strftime("%Y%m%d%H%M"), "v": {m["id"]: m.get("v", "") for m in MODELS}}, separators=(",", ":")))
 _shrink(MODELS)
-(OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "ap": AP, "links": CFG["links"], "latest": latest, "errors": errors}, separators=(",", ":")))
+try: KEYS = models.color_keys()
+except Exception as e: KEYS = {}; print("colour keys failed:", e)
+(OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "ap": AP, "keys": KEYS, "links": CFG["links"], "latest": latest, "errors": errors}, separators=(",", ":")))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
 
 # Cache-bust the page code so visitors get the new app.js/style.css right after each deploy

@@ -223,6 +223,22 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   {let x0=null,acc=0;cv.style.touchAction="pan-y";cv.addEventListener("pointerdown",e=>{x0=e.clientX;acc=0;cv.setPointerCapture(e.pointerId);stop()});
   cv.addEventListener("pointermove",e=>{if(x0===null)return;const n=Math.trunc((e.clientX-x0)/28);if(n!==acc){step(n-acc);acc=n}});
   const up=()=>{x0=null};cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up)}
+  // Point at (or tap) the map to read the value: the colour under the pointer is matched to the map's colour scale.
+  {const tip=h("div",{class:"valtip",hidden:true,role:"status"});document.body.append(tip);let tHide=0,down=null;
+    const fmt=v=>v==null?"":Math.abs(v)>=100?String(Math.round(v)):String(+v.toFixed(Math.abs(v)<1?2:1)).replace(/^0\./,".").replace(/^-0\./,"-.");
+    const TY={rain:"Rain",frzr:"Freezing rain",sleet:"Sleet",snow:"Snow"};
+    function valAt(e){const K=M&&M.keys;if(!K)return null;const key=K[S.p==="t2m"&&S.r!=="nh"&&K["t2m@bc"]?"t2m@bc":S.p];if(!key||!cv.width)return null;
+      const x=Math.round(e.offsetX*cv.width/cv.clientWidth),y=Math.round(e.offsetY*cv.height/cv.clientHeight);if(x<0||y<0||x>=cv.width||y>=cv.height)return null;
+      const d=ctx.getImageData(Math.max(0,x-1),Math.max(0,y-1),3,3).data;let r=0,g=0,b=0,n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>200){r+=d[i];g+=d[i+1];b+=d[i+2];n++}if(!n)return null;r/=n;g/=n;b/=n;
+      let best=null,bd=1e9;for(const k of key){const c=parseInt(k[2].slice(1),16),dd=(r-(c>>16))**2+(g-((c>>8)&255))**2+(b-(c&255))**2;if(dd<bd){bd=dd;best=k}}
+      if(!best||bd>26*26)return null;const u=(cur().units||"").replace(/^°/,"°");
+      const rng=best[1]==null?`${fmt(best[0])}+ ${u}`:`${fmt(best[0])}–${fmt(best[1])} ${u}`;return(best[3]?TY[best[3]]+" · ":"")+rng.trim()}
+    function showTip(e,txt){if(!txt){tip.hidden=true;return}tip.textContent="≈ "+txt;tip.hidden=false;const W=innerWidth;tip.style.left=Math.min(W-tip.offsetWidth-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-38)+"px"}
+    cv.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"&&!e.buttons)showTip(e,valAt(e))});
+    cv.addEventListener("pointerleave",()=>{tip.hidden=true});
+    cv.addEventListener("pointerdown",e=>{down=[e.clientX,e.clientY]});
+    cv.addEventListener("pointerup",e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<6&&e.pointerType!=="mouse"){showTip(e,valAt(e));clearTimeout(tHide);tHide=setTimeout(()=>tip.hidden=true,3500)}down=null});
+    addEventListener("scroll",()=>{tip.hidden=true},{passive:true})}
   const runp=h("div",{class:"runp"});
   const fmtLocal=ms=>{const d=new Date(ms);return d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}).replace(" ","")+" "+d.toLocaleDateString([],{month:"short",day:"numeric"})};
   function runPanel(){

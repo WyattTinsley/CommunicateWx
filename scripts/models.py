@@ -977,6 +977,26 @@ def _bands(cmap, levels):
     cm = cmap.copy(); cm.set_over(cmap(cmap.N - 1)); cm.set_under(cmap(0))
     return {"cmap": cm, "norm": BoundaryNorm(levels, cm.N)}
 
+def color_keys():
+    """Every map's colour scale as [low, high, "#rrggbb", (type)] bands, once for the whole site, so the Models page can
+    turn the colour under the pointer back into a value ("about 34-35 F"). Uses the same colour rules as the drawing code."""
+    from matplotlib.colors import to_hex, Normalize
+    r = lambda v: None if v is None else float(f"{v:.4g}")
+    def bands(cmap, lv, tag=None, even=False):
+        if even: cm, nm = cmap, Normalize(lv[0], lv[-1])
+        else: b = _bands(cmap, lv); cm, nm = b["cmap"], b["norm"]
+        out = [[r(lv[i]), r(lv[i + 1]), to_hex(cm(nm((lv[i] + lv[i + 1]) / 2)))] for i in range(len(lv) - 1)]
+        out.append([r(lv[-1]), None, to_hex(cm(nm(lv[-1] + (lv[-1] - lv[-2]) / 2)))])
+        return [x + [tag] for x in out] if tag else out
+    K = {}
+    for p in PARAMS:
+        try:
+            if p["ptype"]: K[p["id"]] = [x for nm in ("rain", "frzr", "sleet", "snow") for x in bands(ramp(PT_RAMPS[nm], p["levels"]), p["levels"], nm)]
+            elif p["levels"] is not None and p["cmap"] is not None: K[p["id"]] = bands(p["cmap"], list(p["levels"]))
+        except Exception as e: print("colour key", p["id"], e)
+    K["t2m@bc"] = bands(BC_CMAP, BC_LV, even=True)
+    return K
+
 # Broadcast-style 2 m temperature: one continuous ramp in 1 degree steps, land only, city temperatures.
 BC_STOPS = [(-40, "#f2e6ff"), (-30, "#e3ccff"), (-20, "#c9a6ef"), (-10, "#9b6fd9"), (0, "#6f4fc4"), (10, "#4064d0"), (20, "#3f9ae0"), (28, "#7ad0f0"),
             (32, "#d8f2fb"), (33, "#cfeec4"), (40, "#8fd27d"), (50, "#3fae4f"), (55, "#9fd14a"), (60, "#f2e14a"), (70, "#f6b23a"), (80, "#ee7a2c"),
