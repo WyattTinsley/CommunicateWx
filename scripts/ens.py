@@ -272,12 +272,13 @@ class _NcepEns(_Ens):
     @classmethod
     def tasks(cls, run, f):
         th = _Throttle(cls.throttle); T = {}
-        first = cls.members(run)[0]
-        if _idx(cls.url(run, f, first, cls.kinds[0]), th) is None: return None
+        first = cls.members(run)[0]; u0 = cls.url(run, f, first, cls.kinds[0])
+        rows0 = _idx(u0, th)
+        if rows0 is None: return None
         for m in cls.members(run):
             spec = {}
             for kind in cls.kinds:
-                u = cls.url(run, f, m, kind); rows = _idx(u, th)
+                u = cls.url(run, f, m, kind); rows = rows0 if u == u0 else _idx(u, th)
                 if rows is None: continue
                 for k, (kk, pats) in cls.want.items():
                     if kk != kind: continue
@@ -294,7 +295,7 @@ class GEPS(_NcepEns):
     want = {"t2m": ("a", [":TMP:2 m above ground:"]), "msl": ("a", [":PRMSL:mean sea level:"]), "tcc": ("a", [":TCDC:entire atmosphere"]),
             "pwat": ("a", [":PWAT:entire atmosphere"]), "z500": ("a", [":HGT:500 mb:"]), "t850": ("a", [":TMP:850 mb:"]),
             "apcp": ("a", [":APCP:surface:{f0}-{f} hour acc"]), "csnow": ("a", [":CSNOW:surface:{f0}-{f} hour", "parmcat=1 parm=195:surface:{f0}-{f} hour"])}
-    fields = {k: 1 for k in ("t2m", "msl", "tcc", "pwat", "z500", "t850", "apcp", "snow")}
+    fields = {k: 1 for k in ("t2m", "msl", "z500", "t850", "apcp", "snow")}      # the NAEFS files carry no cloud cover or PWAT
     @classmethod
     def members(cls, run): return ["c00"] + [f"p{i:02d}" for i in range(1, 21)]
     @classmethod
