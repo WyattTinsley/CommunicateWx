@@ -103,3 +103,16 @@ body[data-page=home] main{max-width:none;padding:0}
 .vbar .slider{flex:1 1 100%;order:9;min-width:0}.vbar .hsel{min-width:128px}
 .tabs.etabs{margin-top:-8px;border-bottom-width:1px}.tabs.etabs button{font-size:15px;padding:5px 12px}
 .tabs .ensb[aria-current]{color:var(--acc)}
+/* radar & satellite */
+.rbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--pn);border:1px solid var(--ln);border-bottom:0;padding:8px 10px}
+.rbar input[type=range]{accent-color:var(--acc)}.rbar>input[type=range]{flex:1;min-width:140px}
+.rbtn{background:var(--acc);color:#111;border:0;padding:6px 12px;font:700 15px "Barlow Condensed",sans-serif;cursor:pointer}
+.rstamp{font:700 16px "Barlow Condensed",sans-serif;min-width:170px}.rop{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}.rop input[type=range]{width:90px}
+.rmap{height:min(70vh,640px);border:1px solid var(--ln);background:#ddd}
+.rkey{display:flex;align-items:center;gap:0;margin-top:6px;font-size:11px}.rkey span{margin-right:8px;color:var(--mute)}.rkey i{flex:1;max-width:46px;height:14px;font-style:normal;color:#111;text-align:center;line-height:14px}
+.rsrc{color:var(--mute);font-size:12.5px;margin:8px 0}
+.wlist h3{font-size:16px;margin:16px 0 8px}.wchips{display:flex;flex-wrap:wrap;gap:6px}.wchip{display:inline-flex;align-items:center;gap:6px;background:var(--pn);border:1px solid var(--ln);padding:3px 9px;font-size:13px}.wchip i{width:12px;height:12px;display:inline-block}
+.rimg{width:100%;height:auto;display:block;margin-top:8px;background:#111}.rimg.sat{max-height:78vh;object-fit:contain}
+.rhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rhead b{font:700 20px "Barlow Condensed",sans-serif;margin-right:auto}
+.rhead select{background:var(--bg);color:var(--ink);border:1px solid var(--ln);padding:6px;font:inherit}
+.leaflet-container{font:13px Barlow,system-ui,sans-serif}

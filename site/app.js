@@ -1,4 +1,4 @@
-const NAV=[["home","index.html","Home"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["mjo","mjo.html","MJO"],["enso","enso.html","ENSO"],["tele","teleconnections.html","Teleconnections"]];
+const NAV=[["home","index.html","Home"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["mjo","mjo.html","MJO"],["tele","teleconnections.html","Teleconnections"],["radar","radar.html","Radar & Satellite"]];
 const h=(t,a={},k=[])=>{const e=document.createElement(t);for(const n in a){if(n==="class")e.className=a[n];else if(n==="text")e.textContent=a[n];else if(n.startsWith("on"))e[n]=a[n];else if(a[n]!==false)e.setAttribute(n,a[n]===true?"":a[n])}[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
 const D=document.body.dataset,app=document.getElementById("app");
 try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
@@ -170,11 +170,14 @@ function mjo(){
 }
 function tele(){
   const P=M.panels.filter(p=>p.group==="Teleconnections"),key=p=>p.title.split(" ")[0],rk=p=>/deterministic/.test(p.title)?0:/ensemble forecast/.test(p.title)?1:/observed/.test(p.title)?2:3;
-  const names=["AO","NAO","PNA","AAO"].filter(n=>P.some(p=>key(p)===n)),hash=location.hash.slice(1);
+  const EN=M.panels.filter(p=>p.group==="ENSO");
+  const names=["AO","NAO","PNA","AAO"].filter(n=>P.some(p=>key(p)===n)).concat(EN.length?["ENSO"]:[]),hash=decodeURIComponent(location.hash.slice(1));
   let sel=names.includes(hash)?hash:names[0];const box=h("div");
   app.append(h("h1",{text:"Teleconnections"}),box);
   function draw(){
-    box.replaceChildren(tabbed(names,sel,n=>{sel=n;location.hash=n;draw()},true),h("div",{class:"grid one"},P.filter(p=>key(p)===sel).sort((a,b)=>rk(a)-rk(b)).map(card)));
+    box.replaceChildren(tabbed(names,sel,n=>{sel=n;location.hash=n;draw()},true),
+      sel==="ENSO"?h("div",{},[h("p",{class:"lede",text:"El Niño and La Niña: observed ONI and CFSv2 Niño 3.4 forecasts."}),h("div",{class:"grid"},EN.map(card))])
+        :h("div",{class:"grid one"},P.filter(p=>key(p)===sel).sort((a,b)=>rk(a)-rk(b)).map(card)));
   }
   draw();
 }
@@ -206,7 +209,7 @@ async function init(){
   try{M=await(await fetch("data/manifest.json?t="+Date.now())).json();T=M.generated}catch(e){}
   if(D.page==='mjo'&&document.getElementById('tick'))ticker();
   if(!M){app.append(h("h1",{text:"No data yet"}),h("p",{class:"note",text:"data/manifest.json is missing. Run the Update weather site workflow in the Actions tab."}));return}
-  ({models,mjo,enso:groupPage,tele,meteo:window.meteo})[D.page]();
+  ({models,mjo,enso:groupPage,tele,meteo:window.meteo,radar:window.radar})[D.page]();
   if(M.errors&&M.errors.length)app.append(h("p",{class:"note",text:"Some sources failed in the last build: "+M.errors.join("; ")}));
 }
-init();setInterval(()=>{if(!document.hidden&&D.page!=="models"&&D.page!=="meteo"&&D.page!=="home")location.reload()},30*60*1000);
+init();setInterval(()=>{if(!document.hidden&&D.page!=="models"&&D.page!=="meteo"&&D.page!=="home"&&D.page!=="radar")location.reload()},30*60*1000);
