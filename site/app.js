@@ -51,7 +51,7 @@ function models(){
   // request), then each hour's bytes with another Range request. If Range is refused, fetch the file once.
   const packs=new Map();
   function packIdx(){const pu=`${S.m.base}/${S.m.id}/${S.r}/${S.p}.pk?v=${encodeURIComponent(S.m.v||S.m.run)}`;if(packs.has(pu))return packs.get(pu);
-    const pr=(async()=>{const r=await fetch(pu,{headers:{Range:"bytes=0-2047"}});if(!r.ok)throw new Error(r.status);const b=new Uint8Array(await r.arrayBuffer()),dv=new DataView(b.buffer);
+    const pr=(async()=>{const r=await fetch(pu);if(!r.ok)throw new Error(r.status);const b=new Uint8Array(await r.arrayBuffer()),dv=new DataView(b.buffer);
       if(String.fromCharCode(...b.slice(0,4))!=="WWP1")throw new Error("bad bundle");const n=dv.getUint16(4,true),idx=new Map();
       for(let i=0;i<n;i++){const o=6+10*i;idx.set(dv.getUint16(o,true),[dv.getUint32(o+2,true),dv.getUint32(o+6,true)])}
       return {pu,idx,whole:r.status===200?b:null}})();
@@ -190,7 +190,7 @@ function schedule(){
   const z=document.getElementById("sched");if(!z)return;
   const base=new Date();base.setUTCHours(0,0,0,0);
   const loc=(hh,[dh,dm])=>{const d=new Date(base.getTime()+((hh+dh)*60+dm)*60000);return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})};
-  const IDS={"GFS":"gfs","GEFS":"gefs","ECMWF IFS":"ifs","ECMWF AIFS":"aifs","CMC GDPS":"gdps","HRRR":"hrrr","RRFS":"rrfs"},live=new Set((M.models||[]).map(m=>m.id));
+  const IDS={"GFS":"gfs","GEFS":"gefs","ECMWF IFS":"ifs","ECMWF AIFS":"aifs","CMC GDPS":"gdps","HRRR":"hrrr","RRFS":"rrfs"},live=new Set(((M&&M.models)||[]).map(m=>m.id));
   const rows=SCHED.map(([n,st0,runs,dl,note])=>{const st=live.has(IDS[n])?"Live":st0;
     const many=runs.length>6,tz=Intl.DateTimeFormat([],{timeZoneName:"short"}).formatToParts(base).find(x=>x.type==="timeZoneName").value;
     return h("tr",{},[h("th",{text:n}),h("td",{},[h("span",{class:"chip "+(st==="Live"?"live":""),text:st})]),
@@ -201,7 +201,7 @@ function schedule(){
 }
 async function init(){
   shell();
-  if(D.page==="home"){document.getElementById("tick").remove();schedule();return}
+  if(D.page==="home"){document.getElementById("tick").remove();try{M=await(await fetch("data/manifest.json?t="+Date.now())).json()}catch(e){}schedule();return}
   if(D.page!=="mjo")document.getElementById("tick").remove();
   try{M=await(await fetch("data/manifest.json?t="+Date.now())).json();T=M.generated}catch(e){}
   if(D.page==='mjo'&&document.getElementById('tick'))ticker();

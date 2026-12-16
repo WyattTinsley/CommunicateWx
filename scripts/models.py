@@ -672,7 +672,7 @@ def write_meteo(mid, run, outroot, pts_by_hour):
 def to_webp(fig, path):
     from PIL import Image
     buf = io.BytesIO(); fig.savefig(buf, format="png", dpi=100); buf.seek(0)
-    Image.open(buf).convert("RGB").save(path, "WEBP", quality=82, method=4)
+    Image.open(buf).convert("RGB").save(path, "WEBP", quality=72, method=4)
 
 _feat = {}
 def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fields_for_clim=None, region_label="", wind_grid=None, label_data=None):
