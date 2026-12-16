@@ -1147,10 +1147,12 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         ax.coastlines(resolution=res, linewidth=.6, color="#7d8b97", zorder=6)
         _city_labels(ax, proj, pc, arr, lon, lat, R)
     else:
-        ax.coastlines(resolution=res, linewidth=.7, color="#111")
-        ax.add_feature(cf.BORDERS.with_scale(res), linewidth=.9, edgecolor="#111")
+        # Outlines go on top of the colors (zorder 5) so coastlines, borders and state lines stay visible under rain,
+        # snow and ice; a bit heavier and darker than before so the US stands out.
+        ax.coastlines(resolution=res, linewidth=1.0, color="#000", zorder=5)
+        ax.add_feature(cf.BORDERS.with_scale(res), linewidth=1.2, edgecolor="#000", zorder=5)
     if region != "nh" and not bcast:
-        ax.add_feature(cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), facecolor="none", edgecolor="#555", linewidth=.6 if big else .9)
+        ax.add_feature(cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), facecolor="none", edgecolor="#2b2b2b", linewidth=.8 if big else 1.1, zorder=5)
     if label_data is not None and R["ext"] is not None and not bcast:
         import matplotlib.patheffects as pe
         v, vlon, vlat = label_data

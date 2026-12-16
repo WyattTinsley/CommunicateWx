@@ -11,6 +11,10 @@
     "Map color strength (◐ on the Models page): make the colors lighter so borders, towns and isobars show through. Precipitation maps now start lighter (70%)."
    ],
    [
+    "improved",
+    "Coastlines, state lines and borders are drawn on top of the rain, snow and ice colors and are a bit darker, so you can always tell where things are. New model runs get the new outlines."
+   ],
+   [
     "new",
     "Radar now shows watches and advisories too: tornado and severe thunderstorm watches, winter storm and flood warnings, freeze and wind alerts. Tap any alert for the full National Weather Service statement."
    ],
