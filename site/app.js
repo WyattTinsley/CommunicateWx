@@ -357,6 +357,30 @@ function schedule(){
   z.append(h("h2",{text:"Model update schedule"}),h("p",{class:"lede",text:"When each model starts running and when its maps usually show up, in your local time. Times are approximate and depend on when NOAA and ECMWF publish."}),
     h("div",{class:"tw"},[h("table",{},[h("thead",{},[h("tr",{},["Model","Status","Runs (UTC)","Maps usually ready","Range"].map(t=>h("th",{text:t})))]),h("tbody",{},rows)])]));
 }
+// ---- Home: the next 18 hours for your town, hour by hour, from the short-range models (HRRR, else RRFS)
+async function next18(){
+  const box=document.getElementById("next18");if(!box||!M)return;
+  const m=(M.models||[]).find(x=>x.id==="hrrr"&&x.hourly)||(M.models||[]).find(x=>x.hourly);if(!m)return;
+  let ap="";try{ap=localStorage.getItem("meteoAirport")||""}catch(e){}
+  const all=m.hourly.flatMap(s=>s.airports.map(a=>({...a,st:s.st})));let a=all.find(x=>x.id===ap)||all.find(x=>x.id==="KLFI")||all[0];if(!a)return;
+  let D;try{D=await fetch(`data/meteo/${m.id}/${a.st}.json?t=${encodeURIComponent(m.v||M.generated||"")}`).then(r=>r.json())}catch(e){return}
+  const A=D.airports[a.id];if(!A)return;const V=A.v,r0=Date.parse(D.run+"Z"),now=Date.now(),tz=A.tz;
+  const rows=D.hours.map((f,i)=>({ms:r0+f*3600e3,t:V.t2m&&V.t2m[i],p:V.p1&&V.p1[i],ty:V.ty&&V.ty[i],c:V.tcc&&V.tcc[i],g:V.gust&&V.gust[i]})).filter(r=>r.ms>=now-1800e3&&r.ms<=now+18.5*3600e3&&r.t!=null);
+  if(rows.length<4)return;
+  const hr=ms=>new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric"}).format(new Date(ms)).replace(" ","").toLowerCase();
+  const kind=r=>r.p>=.005?(["rain","snow","sleet","freezing rain"][r.ty==null?0:r.ty]||"rain"):"";
+  const wet=rows.filter(r=>kind(r));let say;
+  if(!wet.length){const t0=Math.round(Math.min(...rows.map(r=>r.t))),t1=Math.round(Math.max(...rows.map(r=>r.t)));say=`Dry for the next 18 hours. Temperatures between ${t0}° and ${t1}°.`}
+  else{const first=wet[0],last=wet[wet.length-1],k=kind(first),tot=wet.reduce((s,r)=>s+r.p,0),started=first.ms<=now+3600e3;
+    const kinds=[...new Set(wet.map(kind))];
+    say=`${started?`${k[0].toUpperCase()+k.slice(1)} now`:`${k[0].toUpperCase()+k.slice(1)} starting around ${hr(first.ms)}`}${last.ms<rows[rows.length-1].ms-3600e3?`, ending around ${hr(last.ms+3600e3)}`:", lasting through the next 18 hours"}. About ${tot<.05?"a trace to .05":tot.toFixed(2)} in${kinds.length>1?` (${kinds.join(", then ")})`:""}.`}
+  const col=r=>{const k=kind(r);return k==="snow"?"#6c8ff0":k==="sleet"?"#9b6be0":k==="freezing rain"?"#e0407c":k?"#2fa35a":"transparent"};
+  const cells=rows.map(r=>h("div",{class:"n18c"},[h("span",{class:"n18h",text:hr(r.ms)}),h("span",{class:"n18t",text:Math.round(r.t)+"°"}),
+    h("span",{class:"n18p",title:kind(r)||"dry"},[h("i",{style:`height:${Math.min(100,Math.round((r.p||0)/.2*100))}%;background:${col(r)}`})]),h("span",{class:"n18k",text:kind(r)?kind(r).replace("freezing rain","ice"):(r.c!=null&&r.c>70?"cloudy":r.c!=null&&r.c<30?"clear":"")})]));
+  box.replaceChildren(h("div",{class:"n18in"},[h("div",{class:"n18top"},[h("h2",{text:"Next 18 hours"}),h("a",{href:"forecast.html#ap="+a.id,text:a.n+" · change town →"})]),
+    h("p",{class:"n18say",text:say}),h("div",{class:"n18row"},cells),
+    h("p",{class:"note",text:`From the ${m.name} ${m.init||""} run, hour by hour at the nearest model grid point. Bars show rain or snow each hour (green rain, blue snow, purple sleet, pink ice).`})]));
+  box.hidden=false}
 async function init(){
   shell();phoneTabs();applyPhone();
   if(D.page==="home"){document.getElementById("tick").remove();
@@ -364,7 +388,7 @@ async function init(){
     document.querySelectorAll(".about .photo").forEach(i=>{const gone=()=>i.remove();i.addEventListener("error",gone);if(i.complete&&!i.naturalWidth)gone()});
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
-      cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}schedule();return}
+      cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}next18();schedule();return}
   if(D.page!=="mjo")document.getElementById("tick").remove();
   if(D.page==="models"&&typeof loadNotes==="function")loadNotes().then(N=>{if(!N.length)return;const n=N[0],tb=document.querySelector(".vwrap");if(!tb)return;
     tb.before(h("details",{class:"fnbar"},[h("summary",{},[h("b",{text:"Forecaster's note"}),` · ${n.date?n.date+" · ":""}${n.head}`]),noteEl(n)]))});

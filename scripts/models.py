@@ -631,7 +631,7 @@ class _Regridded:
 class HRRR(_Regridded):
     id, name, res, meteo = "hrrr", "HRRR", "3 km", False
     hours = list(range(0, 19)) + list(range(21, 49, 3))      # hourly to 18 h, then every 3 h to 48 h (00/06/12/18z runs)
-    run_step = 6; short = True
+    run_step = 6; short = True; hourly_points = True
     params_only = ["refc", "t2m", "ptype", "precip1", "wind10", "mslp", "cape", "d2m"]
     regions_only = ["conus"] + [k for k in US_REGIONS if k not in ("ak", "hi")]
     fields = {"t2m": ":TMP:2 m above ground", "d2m": ":DPT:2 m above ground", "msl": ":MSLMA:mean sea level",
@@ -680,7 +680,7 @@ class RRFS(_Regridded):
     upper levels from prslev, fetched by HTTP Range from the .idx, then regridded like the HRRR."""
     id, name, res, meteo = "rrfs", "RRFS", "3 km", False
     hours = list(range(0, 19)) + list(range(21, 61, 3))       # hourly to 18 h, then every 3 h to 60 h
-    run_step = 6; short = True
+    run_step = 6; short = True; hourly_points = True
     params_only = HRRR.params_only; regions_only = HRRR.regions_only
     B = "https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod"
     fields = {"t2m": ("2dfld", ":TMP:2 m above ground:"), "d2m": ("2dfld", ":DPT:2 m above ground:"), "msl": ("2dfld", ":MSLET:mean sea level:"),
@@ -859,6 +859,7 @@ SOURCES.update(_ens.SOURCES)
 
 # ----------------------------------------------------------------------------- airports / meteograms
 AIRPORTS = None            # list of dicts, filled by load_airports()
+PT_HOURLY = ["t2m", "d2m", "u10", "v10", "gust", "apcp1", "refc", "tcc", "crain", "csnow", "cicep", "cfrzr"]
 PT_NEEDS = ["t2m", "d2m", "u10", "v10", "gust", "apcp", "msl", "tcc", "pwat", "cape", "tmax", "tmin", "t925", "t850", "t700"]
 STATES = {"AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado", "CT": "Connecticut", "DE": "Delaware", "DC": "District of Columbia",
           "FL": "Florida", "GA": "Georgia", "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois", "IN": "Indiana", "IA": "Iowa", "KS": "Kansas", "KY": "Kentucky", "LA": "Louisiana",
@@ -916,7 +917,14 @@ def point_values(F):
     return {"t2m": K2F(g("t2m")), "d2m": K2F(g("d2m")), "tmax": K2F(g("tmax")), "tmin": K2F(g("tmin")),
             "wind": np.hypot(u, v) * 2.23694, "wdir": (270 - np.degrees(np.arctan2(v, u))) % 360, "gust": g("gust") * 2.23694,
             "t925": K2F(g("t925")), "t850": K2F(g("t850")), "t700": K2F(g("t700")),
-            "apcp": g("apcp") / 25.4, "msl": g("msl") / 100, "tcc": g("tcc"), "pwat": g("pwat"), "cape": g("cape"), **_point_totals(F, lat, lon)}
+            "apcp": g("apcp") / 25.4, "msl": g("msl") / 100, "tcc": g("tcc"), "pwat": g("pwat"), "cape": g("cape"), **_point_totals(F, lat, lon), **_point_hourly(F, g)}
+
+def _point_hourly(F, g):
+    """Short-range extras: 1 h precipitation (in), composite reflectivity (dBZ) and the falling type (0 rain, 1 snow, 2 sleet, 3 freezing rain)."""
+    if "apcp1" not in F: return {}
+    fl = np.stack([np.nan_to_num(g(k)) for k in ("crain", "csnow", "cicep", "cfrzr")])
+    ty = np.where(fl.max(0) >= .5, np.argmax(fl * np.array([1, 1.02, 1.04, 1.06])[:, None], 0), np.nan)
+    return {"p1": g("apcp1") / 25.4, "refc": g("refc"), "ty": ty}
 
 def _point_totals(F, lat, lon):
     """Running totals at the airports (inches; snow as 10:1 and Kuchera depth). Empty when the model has no totals."""
@@ -938,7 +946,7 @@ def write_meteo(mid, run, outroot, pts_by_hour):
     idx = {a["id"]: i for i, a in enumerate(AIRPORTS)}
     vars_ = sorted({k for p in pts_by_hour.values() for k in p})               # hour 0 has no running totals, later hours do
     na = np.full(len(AIRPORTS), np.nan)
-    val = lambda f, k, i: (lambda x: None if not np.isfinite(x) else round(float(x), 2 if k in ("qpft", "zr", "ip", "apcp") else 1))(pts_by_hour[f].get(k, na)[i])
+    val = lambda f, k, i: (lambda x: None if not np.isfinite(x) else round(float(x), 2 if k in ("qpft", "zr", "ip", "apcp", "p1") else 1))(pts_by_hour[f].get(k, na)[i])
     by_state = {}
     for i, a in enumerate(AIRPORTS):
         v = {k: [val(f, k, i) for f in hrs] for k in vars_}
@@ -1220,7 +1228,7 @@ def work(args):
     mid, run_iso, f, outroot, want_ids = args
     S = SOURCES[mid]; run = dt.datetime.fromisoformat(run_iso)
     ps = [PBYID[i] for i in want_ids]
-    need = sorted({k for p in ps for k in p["need"]} | set(PT_NEEDS if (AIRPORTS and S.meteo) else []))
+    need = sorted({k for p in ps for k in p["need"]} | set(PT_NEEDS if (AIRPORTS and S.meteo) else []) | set(PT_HOURLY if (AIRPORTS and getattr(S, "hourly_points", False)) else []))
     done, notes, pts = [], [], None
     import faulthandler; faulthandler.dump_traceback_later(int(os.environ.get("WATCHDOG", "900")), exit=False)
     try:
@@ -1233,7 +1241,7 @@ def work(args):
                 for k, v in tot.items(): F[k] = xr.DataArray(v, coords={"latitude": alat, "longitude": alon}, dims=("latitude", "longitude"))
             except Exception as e:
                 notes.append(f"f{f:03d} totals: {type(e).__name__}: {str(e)[:120]}")
-        if S.meteo:
+        if S.meteo or getattr(S, "hourly_points", False):
             try: pts = point_values(F)
             except Exception as e: notes.append(f"f{f:03d} points: {type(e).__name__}: {str(e)[:100]}")
         else: pts = F.pop("_ens", {}) if getattr(S, "ensmeteo", False) else {}
@@ -1345,7 +1353,7 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
     print(f"{mid} run {run:%Y-%m-%d %HZ}: {len(hrs) - len(todo)} hours cached, {len(todo)} to render: {todo}", flush=True)
     warm_cartopy(); build_regions()
     notes = []
-    if S.meteo or getattr(S, "ensmeteo", False):
+    if S.meteo or getattr(S, "ensmeteo", False) or getattr(S, "hourly_points", False):
         try: load_airports(); _ens.AIRPORTS = [a for a in AIRPORTS if a["big"]]
         except Exception as e: notes.append(f"airports: {type(e).__name__}: {str(e)[:100]}")
     if todo and getattr(S, "acc", False) and any(i in _acc.KEYS for i in ids):
@@ -1385,7 +1393,7 @@ def assemble(mid, outroot, run, cache, hrs):
     outroot = Path(outroot); cache = Path(cache); S = SOURCES[mid]
     notes = []
     build_regions()
-    if S.meteo or getattr(S, "ensmeteo", False):
+    if S.meteo or getattr(S, "ensmeteo", False) or getattr(S, "hourly_points", False):
         try: load_airports(); _ens.AIRPORTS = [a for a in AIRPORTS if a["big"]]
         except Exception as e: notes.append(f"airports: {type(e).__name__}: {str(e)[:100]}")
     pbh, pdir = {}, cache / mid / "pts"
@@ -1410,6 +1418,9 @@ def assemble(mid, outroot, run, cache, hrs):
     if S.meteo:
         try: entry["meteo"] = write_meteo(mid, run, outroot, pbh)
         except Exception as e: notes.append(f"meteo json: {type(e).__name__}: {str(e)[:100]}")
+    if getattr(S, "hourly_points", False):                       # short-range models: hour-by-hour town data for the Home page
+        try: entry["hourly"] = write_meteo(mid, run, outroot, pbh)
+        except Exception as e: notes.append(f"hourly json: {type(e).__name__}: {str(e)[:100]}")
     if getattr(S, "ensmeteo", False) and _ens.AIRPORTS:
         try: entry["ensmeteo"] = _ens.write_points(mid, run, outroot.parent / "ens", pbh, _ens.AIRPORTS)
         except Exception as e: notes.append(f"ensemble points: {type(e).__name__}: {str(e)[:100]}"); traceback.print_exc()
