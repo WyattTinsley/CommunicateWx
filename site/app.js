@@ -142,7 +142,10 @@ function hpIndex(m=S.m){const k=m.id+"|"+m.v;if(!hidx.has(k)){const pr=fetch(`${
     function res0(){im.onerror()}
     cache.set(key,pr);pr.then(v=>{if(v){cache.set(key+"#",v);if(m===S.m)markHour(f)}});return pr}
   const ready=f=>cache.get(url(f)+"#");
-  function show(f){const im=ready(f);if(!im)return false;if(cv.width!==im.naturalWidth||cv.height!==im.naturalHeight){cv.width=im.naturalWidth;cv.height=im.naturalHeight}else ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0);return true}
+  let drawn="";
+  function show(f){const im=ready(f);if(!im)return false;if(cv.width!==im.naturalWidth||cv.height!==im.naturalHeight){cv.width=im.naturalWidth;cv.height=im.naturalHeight}else ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0);drawn=url(f);return true}
+  // safety net: if the map on screen isn't the one selected (a refresh or a slow first load got in the way), draw it again
+  setInterval(()=>{if(document.hidden||S.playing||!cv.isConnected||drawn===url(S.f))return;if(!show(S.f))fetchFrame(S.f).then(()=>show(S.f))},2000);
   async function preload(){const g=++S.gen,H=hrs(),i0=Math.max(H.indexOf(S.f),0),order=[...H.slice(i0),...H.slice(0,i0)];let n=0;
     const q=order.slice();const worker=async()=>{while(q.length&&g===S.gen){const f=q.shift();await fetchFrame(f);n++;if(g===S.gen)status.textContent=n<order.length?`Loading ${n}/${order.length}`:""}};
     await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()])}
