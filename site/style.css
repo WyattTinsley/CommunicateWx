@@ -231,3 +231,19 @@ body[data-page=home] main{max-width:none;padding:0}
 .zipin{width:110px;padding:7px 9px;font:inherit;font-size:16px;border:1px solid var(--ln);background:var(--pn);color:var(--ink);letter-spacing:.08em}
 .zmsg{font-size:14px;color:var(--blue);min-height:1.2em;margin:2px 0 0 128px}.privacy{font-size:12.5px;color:var(--mute);margin:6px 0 8px;max-width:80ch}
 @media(max-width:700px){.zmsg{margin-left:0}.tplab{min-width:0;width:100%}}
+/* ---- Week at a Glance (meteogram option C; dark theme = night version) ---- */
+.glance{display:flex;flex-direction:column;gap:10px}
+.gcards{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.gcard{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.gday{font-weight:700;font-size:16px}.gdate{font-size:12px;color:var(--mute)}.gico{margin:4px 0;line-height:0}.gkind{font-size:13px;color:var(--mute);min-height:2.4em;display:flex;align-items:center}
+.gtemp{font:700 28px "Barlow Condensed",sans-serif}.gtemp span{color:var(--mute);font-size:21px}
+.gchip{background:color-mix(in srgb,var(--blue) 16%,transparent);color:var(--blue);border-radius:10px;padding:2px 8px;font-size:12.5px;font-weight:600}.gdry{color:var(--mute);font-size:12.5px}
+.gleg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute)}.gleg i{display:inline-block;width:11px;height:11px;margin-right:5px;vertical-align:-1px}
+.gstrip{color:var(--ink)}
+@media(max-width:800px){.gcards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.pt-snow{color:#2d7be0}.pt-sleet{color:#8a46d6}.pt-frzr{color:#e0206e}.pt-rain{color:#2a9e3a}
+.gk-rain{background:#3fae49}.gk-snow{background:#3f7fd6}.gk-mix{background:#8a46d6}.gk-ice{background:#e0206e}
+/* Week at a Glance follows the site theme (night version in dark mode); the other charts keep their paper look */
+.mwrap:has(.glance){background:var(--bg);color:var(--ink);border:0;padding:10px 0 0}
+.glance .mchart{color:var(--ink)}.glance .gcard{color:var(--ink)}
+.mstage:has(.glance) .mhead{background:var(--pn);color:var(--ink)}

@@ -11,7 +11,7 @@ document.documentElement.dataset.mode=CWX_MODE;
 const SIMPLE_MAPS=[["ptype","Rain, snow or ice?"],["t2m","Temperature"],["t2m_anom","Warmer or colder than normal?"],["snow_kuch","Snow totals"],
   ["qpf_tot","Total rain & melted snow"],["qpf24","Rain & melted snow, last 24 hours"],["frzr_tot","Ice from freezing rain"],["wind10","Wind"],["gust","Wind gusts"],
   ["mslp","Highs, lows & storm systems"],["cloud","Clouds"],["z500","Jet stream pattern"]];
-const SIMPLE_CHARTS=["hilo","mmq","winter","sfc","temp","precip","qplume","splume","mv_t2m","spread_qpf","spread_snow"];
+const SIMPLE_CHARTS=["glance","hilo","mmq","winter","sfc","temp","precip","qplume","splume","mv_t2m","spread_qpf","spread_snow"];
 
 // Expert product list: the model groups folded into six sections, each with short sub-headers
 const SECTIONS=[["Temperature","🌡️",["Surface · Temperature"]],["Rain, Snow & Ice","🌨️",["Surface · Precipitation","Surface · Winter"]],
@@ -90,7 +90,7 @@ const HELP={
   jet250:{what:"Wind speed near the top of the jet stream, about 34,000 ft up.",read:"Storms tend to strengthen under the left front and right rear of a jet streak.",trap:"For forecasting storms, not for the wind you'll feel.",learn:"maps"}};
 const HELP_DEFAULT={what:"How spread out the ensemble members are for this field.",read:"Low values mean the members agree; high values mean the forecast is uncertain there.",trap:"Spread grows with time, so compare against other days too.",learn:"ensembles"};
 // Meteogram charts
-const MHELP={hilo:"Daily high and low at the nearest model grid point. Tall yellow bars are the high, blue the low.",
+const MHELP={glance:"The week in one picture. Cards: each day's high and low, the sky, and how much rain or snow this model expects. Strips, left to right through the week: temperature colors, what's falling (green rain, blue snow, purple mix, pink ice), and the running total of rain and melted snow.",hilo:"Daily high and low at the nearest model grid point. Tall yellow bars are the high, blue the low.",
   mmq:"Top rows: high and low for each 6-hour window, colored by temperature. Bars: 6-hour precipitation (green rain or mix, blue snow as melted water). Bottom rows: running totals of precipitation (inches of water) and snow (inches at 10:1).",
   sfc:"Everything at a glance: temperature and dew point, wind and gusts with arrows showing where the wind blows toward, clouds, running precipitation and snow totals, and pressure. Falling pressure usually means a storm is approaching.",
   winter:"Snow and ice at this spot: temperature (dashed line is 32°F), snow each 6 hours, total snow by the 10:1 rule and by Kuchera (which adds snow in colder air), and freezing rain and sleet totals.",
@@ -171,7 +171,7 @@ function learnPage(){
   const deep=h("input",{type:"checkbox",onchange:()=>upd()}),rd=h("label",{class:"simrow"},[h("span",{text:"Deep layer of cold air near the ground (over 3,000 ft)"}),deep]);
   function upd(){const w=+wr.value,s=+sr.value,r=ptypeFrom(w,s,deep.checked),cold=deep.checked?3500:1500;
     const prof=[[0,s],[cold,Math.min(s,32)-(deep.checked?2:0)],[5000,w],[8000,Math.min(w,30)-2],[11500,Math.min(w,24)-8]];
-    fig.replaceChildren(profileSvg(prof,r));out.replaceChildren(h("h3",{text:PTN[r.t],style:`color:${PTC[r.t]}`}),glossify(h("p",{text:r.why})))}
+    fig.replaceChildren(profileSvg(prof,r));out.replaceChildren(h("h3",{text:PTN[r.t],class:"pt-"+r.t}),glossify(h("p",{text:r.why})))}
   const presets=[["Classic snow",28,26,false],["Sleet storm",37,27,true],["Ice storm",42,29,false],["Cold rain",44,38,false]].map(([t,w,g,d])=>h("button",{class:"chip",text:t,onclick(){wr.value=w;sr.value=g;deep.checked=d;wr.dispatchEvent(new Event("input"));sr.dispatchEvent(new Event("input"));upd()}}));
   panes.sim=h("section",{class:"lsec",id:"sim"},[h("h2",{text:"Rain, snow or ice? Try it"}),glossify(h("p",{text:"Move the sliders to change the temperature high above the ground and at the ground, and see what falls. This is the same reasoning forecasters use on the precipitation-type map."})),
     h("div",{class:"chips"},[h("span",{text:"Try a classic setup: "}),...presets]),h("div",{class:"sim"},[h("div",{},[rw,rs,rd,out]),fig])]);upd();
@@ -186,7 +186,7 @@ function learnPage(){
   panes.real=h("section",{class:"lsec",id:"real"},[h("h2",{text:"Why your town gets what it gets"}),
     glossify(h("p",{text:"The rain, snow or ice map shows what falls, but not why. This tool shows the reason: the model's temperatures stacked up from the ground to about 10,000 ft over your town. Whether snow survives the trip down decides everything."})),
     h("details",{class:"howto",open:true},[h("summary",{text:"How to use this (1 minute)"}),h("ol",{class:"steps"},steps.map(([n,t,d])=>h("li",{},[h("b",{text:t}),h("span",{text:" "+d})]))),
-      h("div",{class:"keys"},keys.map(([k,t,d])=>h("div",{class:"key"},[h("b",{text:t,style:`color:${PTC[k]}`}),h("span",{text:d})])))])]);
+      h("div",{class:"keys"},keys.map(([k,t,d])=>h("div",{class:"key"},[h("b",{text:t,class:"pt-"+k}),h("span",{text:d})])))])]);
   realProfile(panes.real);
   // ---- guides
   panes.guides=h("div",{id:"guides"},[h("nav",{class:"ltoc","aria-label":"Guides"},GUIDES.map(([id,t])=>h("a",{href:"#"+id,text:t,onclick(e){e.preventDefault();document.getElementById(id).scrollIntoView({behavior:"smooth"})}}))),
@@ -215,7 +215,7 @@ async function realProfile(box){
     const aloft=lv.slice(1).map(p=>p[1]).filter(x=>x!=null),warm=Math.max(...aloft),cold=lv[1][1]!=null&&lv[1][1]<=32&&lv[0][1]<=32;
     const r=ptypeFrom(warm,V.t2m[i],cold),wet=V.apcp&&V.apcp[i]>=.01;
     fig.replaceChildren(profileSvg(lv,r));
-    out.replaceChildren(h("h3",{text:wet?`${PTN[r.t]} likely`:`If it precipitates: ${PTN[r.t].toLowerCase()}`,style:`color:${PTC[r.t]}`}),glossify(h("p",{text:r.why})),
+    out.replaceChildren(h("h3",{text:wet?`${PTN[r.t]} likely`:`If it precipitates: ${PTN[r.t].toLowerCase()}`,class:"pt-"+r.t}),glossify(h("p",{text:r.why})),
       h("p",{class:"note",text:wet?`The ${m.name} has ${V.apcp[i].toFixed(2)} in of precipitation in the 6 hours ending then.`:`The ${m.name} has no precipitation here at this time; the profile shows what would happen if it did.`}),
       h("p",{class:"note",text:"Simplified: uses the 2 m, 925 mb (~2,500 ft), 850 mb (~5,000 ft) and 700 mb (~10,000 ft) temperatures at the nearest grid point."}))}
   msel.onchange=()=>{m=MS.find(x=>x.id===msel.value);load()};hr.oninput=()=>D&&draw();load()}
