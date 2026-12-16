@@ -872,7 +872,7 @@ def warm_cartopy():
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces_lines")
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces")
 
-RENDER_VERSION = 5   # bump when map styling changes so cached frames are redrawn
+RENDER_VERSION = 6   # bump when map styling changes so cached frames are redrawn
 
 def model_params(S):
     """Parameters whose input fields this source can supply."""

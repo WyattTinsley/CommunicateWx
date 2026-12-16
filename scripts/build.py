@@ -173,9 +173,13 @@ def models_step():
         if base and pack.decide(entry, old, S.hours):
             k = pack.build(entry, ROOT / "mcache" / "frames", ROOT / "packs")
             nh = len(pack.hours_in(entry))
-            entry.update(base=base, pack=True, nh=nh, v=f"{dt.datetime.fromisoformat(iso):%Y%m%d%H}-{nh}")
             print(f"{mid}: {k} packs, {nh} hours")
-            MODELS.append(entry)
+            if k:
+                entry.update(base=base, pack=True, nh=nh, v=f"{dt.datetime.fromisoformat(iso):%Y%m%d%H}-{nh}")
+                MODELS.append(entry)
+            else:
+                errors.append(f"{mid}: no frames to bundle")
+                if old and old.get("pack"): MODELS.append(old)
         elif old and old.get("pack"):
             print(f"{mid}: keeping live entry ({old.get('init')}, {old.get('nh')} hours); this build has {len(pack.hours_in(entry))}")
             MODELS.append(old)
