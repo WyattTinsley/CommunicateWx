@@ -36,11 +36,12 @@ function liveRadar(box){
   const warnCb=h("input",{type:"checkbox",checked:true,id:"rw"}),legend=h("div",{class:"rkey"},[h("span",{text:"dBZ"}),...reflKey.map(([v,c])=>h("i",{style:`background:${c}`,title:v+" dBZ",text:v%10?"":String(v)}))]);
   const wlist=h("div",{class:"wlist"});
   box.append(h("div",{class:"rbar"},[play,slider,stamp,h("label",{class:"rop"},["Opacity ",op]),h("label",{class:"rop"},[warnCb," NWS warnings"])]),mapEl,legend,
-    h("p",{class:"rsrc",text:"Radar: NWS/NCEP MRMS base reflectivity mosaic (opengeo.ncep.noaa.gov). Warnings: api.weather.gov. Base map © OpenStreetMap contributors © CARTO."}),wlist);
+    h("p",{class:"rsrc",text:"Radar: NWS/NCEP MRMS base reflectivity mosaic (opengeo.ncep.noaa.gov). Warnings: api.weather.gov. Base map: Esri."}),wlist);
   const dark=document.documentElement.dataset.theme==="dark"||(!document.documentElement.dataset.theme&&matchMedia("(prefers-color-scheme: dark)").matches);
   const map=_map=L.map(mapEl,{zoomSnap:.5,worldCopyJump:true}).setView([38.5,-82],6);
-  L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark?"dark_all":"light_all"}/{z}/{x}/{y}{r}.png`,{maxZoom:12,subdomains:"abcd",attribution:"© OpenStreetMap contributors © CARTO"}).addTo(map);
-  const labels=L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark?"dark_only_labels":"light_only_labels"}/{z}/{x}/{y}{r}.png`,{maxZoom:12,subdomains:"abcd",pane:"shadowPane"}).addTo(map);
+  const ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/",cv=dark?"World_Dark_Gray":"World_Light_Gray";
+  L.tileLayer(`${ESRI}${cv}_Base/MapServer/tile/{z}/{y}/{x}`,{maxZoom:16,attribution:"Base map: Esri, HERE, Garmin, © OpenStreetMap contributors"}).addTo(map);
+  L.tileLayer(`${ESRI}${cv}_Reference/MapServer/tile/{z}/{y}/{x}`,{maxZoom:16,pane:"shadowPane"}).addTo(map);    // labels and borders above the radar
   let frames=[],layers=[],i=0,timer=null,playing=true;
   const show=k=>{layers.forEach((l,j)=>l.setOpacity(j===k?op.value/100:0));i=k;slider.value=k;
     const t=new Date(frames[k]);stamp.textContent=t.toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit",timeZoneName:"short"})+(k===frames.length-1?" · latest":"")};
