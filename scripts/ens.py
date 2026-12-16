@@ -112,14 +112,32 @@ def _fetch_member(spec, throttle):
 AIRPORTS = None                 # set by models.py (the big airports only)
 _AIX = {}
 
+def land_ix(la0, dla, nla, lo0, dlo, nlo, lat, lon):
+    """Grid indices for points: of the 4 grid points around each place, the nearest one that is on land
+    (a coastal airport otherwise often gets a point over the ocean, with less snow and milder temperatures);
+    the plain nearest point when none of the 4 is on land."""
+    lat = np.asarray(lat, "float64"); lon = np.asarray(lon, "float64") % 360
+    fy = (lat - la0) / dla; fx = (lon - lo0) / dlo
+    iy = np.clip(np.rint(fy).astype(int), 0, nla - 1); ix = np.rint(fx).astype(int) % nlo
+    try:
+        import models, shapely
+        land = models._land()
+    except Exception: land = None
+    if land is None: return iy, ix
+    cy = np.stack([np.floor(fy), np.floor(fy), np.ceil(fy), np.ceil(fy)]).astype(int).clip(0, nla - 1)
+    cx = np.stack([np.floor(fx), np.ceil(fx), np.floor(fx), np.ceil(fx)]).astype(int) % nlo
+    clat = la0 + cy * dla; clon = lo0 + cx * dlo; clon = np.where(clon > 180, clon - 360, clon)
+    on = shapely.contains_xy(land, clon, clat)
+    d = (clat - lat) ** 2 + ((np.where(clon < 0, clon + 360, clon) - lon) * np.cos(np.deg2rad(lat))) ** 2
+    d = np.where(on, d, np.inf); k = np.argmin(d, axis=0); has = np.isfinite(d.min(axis=0))
+    n = np.arange(len(lat))
+    return np.where(has, cy[k, n], iy), np.where(has, cx[k, n], ix)
+
 def _airport_ix(G):
     key = (len(G.lat), len(G.lon), float(G.lat[0]), float(G.lon[1] - G.lon[0]))
     if key not in _AIX:
-        lat = np.array([a["lat"] for a in AIRPORTS]); lon = np.array([a["lon"] for a in AIRPORTS]) % 360
-        dla, dlo = G.lat[1] - G.lat[0], G.lon[1] - G.lon[0]
-        iy = np.clip(np.rint((lat - G.lat[0]) / dla).astype(int), 0, len(G.lat) - 1)
-        ix = np.rint((lon - G.lon[0]) / dlo).astype(int) % len(G.lon)
-        _AIX[key] = (iy, ix)
+        lat = np.array([a["lat"] for a in AIRPORTS]); lon = np.array([a["lon"] for a in AIRPORTS])
+        _AIX[key] = land_ix(float(G.lat[0]), float(G.lat[1] - G.lat[0]), len(G.lat), float(G.lon[0]), float(G.lon[1] - G.lon[0]), len(G.lon), lat, lon)
     return _AIX[key]
 
 def _load(cls, run, f, need):

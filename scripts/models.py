@@ -903,8 +903,7 @@ def load_airports():
 
 def _grid_idx(da, lat, lon):
     la = da.latitude.values; lo = da.longitude.values
-    iy = np.clip(np.rint((lat - la[0]) / (la[1] - la[0])).astype(int), 0, len(la) - 1)
-    ix = np.rint(((lon % 360) - lo[0]) / (lo[1] - lo[0])).astype(int) % len(lo)
+    iy, ix = _ens.land_ix(float(la[0]), float(la[1] - la[0]), len(la), float(lo[0]), float(lo[1] - lo[0]), len(lo), lat, lon)   # nearest point on land
     return iy, ix, la[iy], lo[ix]
 
 def point_values(F):
