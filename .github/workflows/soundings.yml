@@ -1,0 +1,24 @@
+name: GFS soundings
+on:
+  schedule:
+    - cron: "47 3,9,15,21 * * *"     # about 3 h 47 min after each GFS run starts: hour 120 is out by then
+  workflow_dispatch:
+concurrency: { group: soundings, cancel-in-progress: false }
+jobs:
+  sound:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+      R2_BUCKET: wyattsweather
+      R2_PUBLIC_URL: https://maps.communicatewx.com
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: sudo apt-get update && sudo apt-get install -y libeccodes-dev
+      - run: pip install -r requirements.txt boto3
+      - run: python scripts/sound.py
