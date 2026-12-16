@@ -60,7 +60,7 @@ try: gh = {e["id"]: (e.get("tag"), e.get("nh", 0)) for e in requests.get("https:
 except Exception: pass
 # Models the server is keeping up with: it draws their big maps (North America, CONUS, hemisphere) within minutes,
 # and GitHub's parallel machines draw only the state and regional close-ups, which take the server's 2 CPUs hours.
-FAST = "na,conus,nh"
+FAST = "na,conus"          # the hemisphere maps go to GitHub too: the server spends its 2 CPUs on the maps people open first
 skip = {}
 for m in list(runs):
     t = dt.datetime.fromisoformat(runs[m]).strftime("%Y%m%d%H")

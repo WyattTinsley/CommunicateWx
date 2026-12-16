@@ -138,7 +138,7 @@ def publish_live(S_all):
 # ----------------------------------------------------------------------------- main loop
 # Important maps first: every new hour is drawn for the big maps (North America, CONUS, hemisphere) and published
 # right away; the regions and states for that hour are drawn afterwards, when no model has a new hour waiting.
-FAST_REGIONS = set(os.environ.get("CWX_FAST_REGIONS", "na,conus,nh").split(","))
+FAST_REGIONS = set(os.environ.get("CWX_FAST_REGIONS", "na,conus").split(","))
 def _regions(which):
     models.build_regions()
     models._ONLY_REGIONS.clear()
