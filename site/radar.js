@@ -32,19 +32,19 @@ function scope(box,sw){
   let st={};try{st=JSON.parse(localStorage.getItem("radarScope")||"{}")}catch(e){}
   const S={site:st.site||"AKQ",prod:st.prod||"N0B",op:st.op||85,warn:st.warn!==false,n:st.n||12,speed:st.speed||1,frames:[],i:0,playing:true,sites:[],center:st.center,zoom:st.zoom};
   const save=()=>{try{const c=map.getCenter();localStorage.setItem("radarScope",JSON.stringify({site:S.site,prod:S.prod,op:S.op,warn:S.warn,n:S.n,speed:S.speed,center:[c.lat,c.lng],zoom:map.getZoom()}))}catch(e){}};
-  const mapEl=h("div",{class:"rsmap"}),title=h("div",{class:"rs-site"}),when=h("div",{class:"rs-when"}),info=h("div",{class:"rs-info",hidden:true});
+  const mapEl=h("div",{class:"rsmap"}),title=h("div",{class:"rs-site"}),when=h("div",{class:"rs-when"}),loadEl=h("span",{class:"rs-load"}),info=h("div",{class:"rs-info",hidden:true});
   const prodBar=h("div",{class:"rs-prods",role:"group","aria-label":"Radar product"});
   const play=h("button",{class:"rs-play","aria-label":"Pause loop",text:"❚❚"}),scrub=h("input",{type:"range",min:0,max:0,value:0,class:"rs-scrub","aria-label":"Scan time"});
-  const ticks=h("div",{class:"rs-ticks"}),spd=h("select",{"aria-label":"Loop speed"},[[.5,"0.5×"],[1,"1×"],[2,"2×"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===S.speed})));
-  const nsel=h("select",{"aria-label":"Loop length"},[[6,"30 min"],[12,"1 hr"],[24,"2 hr"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===S.n})));
+  const ticks=h("div",{class:"rs-ticks"}),spd=h("select",{"aria-label":"Loop speed"},[[.5,"0.5×"],[1,"1×"],[2,"2×"],[3,"3×"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===S.speed})));
+  const nsel=h("select",{"aria-label":"Loop length"},[[6,"30 min"],[12,"1 hr"],[24,"2 hr"],[36,"3 hr"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===S.n})));
   const op=h("input",{type:"range",min:30,max:100,value:S.op,"aria-label":"Radar opacity",class:"rs-op"});
   const wbtn=h("button",{class:"rs-tool","aria-pressed":String(S.warn),title:"NWS warnings",text:"⚠"}),loc=h("button",{class:"rs-tool",title:"Find me and my nearest radar","aria-label":"Find me and my nearest radar",text:"◎"});
   const key=h("div",{class:"rs-key"}),wlist=h("div",{class:"rs-wlist"});
   box.append(h("div",{class:"rscope"},[mapEl,
-    h("div",{class:"rs-top"},[h("div",{class:"rs-id"},[title,when]),prodBar,sw]),
+    h("div",{class:"rs-top"},[h("div",{class:"rs-id"},[title,when,loadEl]),prodBar,sw]),
     h("div",{class:"rs-tools"},[loc,wbtn]),info,wlist,
     h("div",{class:"rs-bottom"},[play,h("div",{class:"rs-tl"},[ticks,scrub]),h("div",{class:"rs-opts"},[nsel,spd,h("label",{class:"rs-opl"},["Opacity",op])]),key])]));
-  const map=_rmap=L.map(mapEl,{zoomSnap:.25,zoomControl:false,attributionControl:true,worldCopyJump:true,minZoom:3,maxZoom:13}).setView(S.center||[37.2,-77],S.zoom||7);
+  const map=_rmap=L.map(mapEl,{zoomSnap:.25,zoomControl:false,fadeAnimation:false,attributionControl:true,worldCopyJump:true,minZoom:3,maxZoom:13}).setView(S.center||[37.2,-77],S.zoom||7);
   L.control.zoom({position:"bottomright"}).addTo(map);
   // Esri's dark gray canvas: free, no key (CARTO's dark tiles started asking for one)
   const ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
@@ -70,9 +70,14 @@ function scope(box,sw){
     key.replaceChildren(h("span",{text:v?"kt":"dBZ"}),...(v?velKey:reflKey).map(([x,c])=>h("i",{style:`background:${c}`,title:x+(v?" kt":" dBZ"),text:v?(x%20?"":String(Math.abs(x))):(x%10?"":String(x))})),...(v?[h("em",{text:"green toward · red away"})]:[]))}
   function head(){const s=site();if(single()){title.replaceChildren(h("b",{text:icao(s)}),h("span",{text:" "+(s.name||"")}))}else title.replaceChildren(h("b",{text:S.prod==="HRRR"?"Future radar":"United States"}),h("span",{text:S.prod==="HRRR"?" HRRR model forecast":" NEXRAD mosaic"}))}
   function show(k){S.i=k;scrub.value=k;layers.forEach((l,j)=>l.setOpacity(j===k?S.op/100:0));const f=S.frames[k];if(!f)return;
+    const nr=layers.filter(l=>l._ok).length;loadEl.textContent=nr<layers.length?`Loading ${nr}/${layers.length}`:"";
     [...ticks.children].forEach((t,j)=>t.classList.toggle("on",j===k));
     when.textContent=S.prod==="HRRR"?`${f.label} · ${fmtT(f.t)}`:`${fmtT(f.t)} · ${ago(f.t)}`+(k===S.frames.length-1&&S.prod!=="HRRR"?" · latest":"")}
-  function tick(){if(!S.frames.length)return;const n=(S.i+1)%S.frames.length;show(n);timer=setTimeout(tick,(n===S.frames.length-1?1600:420)/S.speed)}
+  // ~5 frames a second at 1×; frames still downloading are skipped so the loop never flashes blank, and it pauses while you pan or zoom
+  let moving=false;
+  function tick(){if(!S.frames.length)return;let n=S.i;
+    for(let k=1;k<=S.frames.length;k++){const j=(S.i+k)%S.frames.length;if(layers[j]&&layers[j]._ok){n=j;break}}
+    if(!moving)show(n);timer=setTimeout(tick,(n===S.frames.length-1?1400:200)/S.speed)}
   function setPlay(p){S.playing=p;play.textContent=p?"❚❚":"▶";play.setAttribute("aria-label",p?"Pause loop":"Play loop");clearTimeout(timer);if(p)timer=setTimeout(tick,700/S.speed)}
   play.onclick=()=>setPlay(!S.playing);
   scrub.oninput=()=>{setPlay(false);show(+scrub.value)};
@@ -94,9 +99,11 @@ function scope(box,sw){
   async function load(keep){
     const g=++gen;head();drawKey();const fr=await frameList();if(g!==gen)return;
     if(keep&&fr.length&&S.frames.length&&fr[fr.length-1].url===S.frames[S.frames.length-1].url)return;     // nothing new
-    const old=layers;S.frames=fr;
-    layers=fr.map(f=>L.tileLayer(f.url,{opacity:0,zIndex:300,maxZoom:13,maxNativeZoom:S.prod==="HRRR"||S.prod==="MOSAIC"?8:13,className:"rs-radar"}).addTo(map));
-    setTimeout(()=>old.forEach(l=>map.removeLayer(l)),900);
+    const old=layers,byUrl=new Map(old.map(l=>[l._url,l]));S.frames=fr;
+    layers=fr.map(f=>{if(byUrl.has(f.url)){const l=byUrl.get(f.url);byUrl.delete(f.url);return l}   // already downloaded: keep it
+      const l=L.tileLayer(f.url,{opacity:0,zIndex:300,maxZoom:13,maxNativeZoom:S.prod==="HRRR"||S.prod==="MOSAIC"?8:11,className:"rs-radar",keepBuffer:3,updateWhenZooming:false});
+      l.on("loading",()=>{l._ok=false});l.on("load",()=>{l._ok=true;if(!S.playing)show(S.i)});return l.addTo(map)});
+    setTimeout(()=>byUrl.forEach(l=>map.removeLayer(l)),900);
     scrub.max=Math.max(0,fr.length-1);ticks.replaceChildren(...fr.map(()=>h("i")));
     show(S.prod==="HRRR"?0:fr.length-1);setPlay(fr.length>1&&S.playing);
     if(fr.length===1&&fr[0].latestOnly)when.textContent="Latest scan · this product has no loop here";
@@ -126,7 +133,7 @@ function scope(box,sw){
       if(me)map.removeLayer(me);me=L.circleMarker([la,lo],{pane:"sites",radius:6,color:"#fff",weight:2,fillColor:"#2f8cff",fillOpacity:1}).addTo(map);
       let best=null,bd=1e9;S.sites.forEach(s=>{const d=(s.lat-la)**2+((s.lon-lo)*Math.cos(la*Math.PI/180))**2;if(d<bd){bd=d;best=s}});
       if(best){S.site=best.id;if(!single())S.prod="N0B";avail=null;products();drawProds();drawSites();load()}map.flyTo([la,lo],9,{duration:.8});save()},()=>loc.classList.remove("busy"),{timeout:10000})};
-  map.on("moveend",save);
+  map.on("movestart zoomstart",()=>{moving=true});map.on("moveend",()=>{moving=false;save()});
   drawProds();drawKey();head();sites();products();load();warnings();
   const iv=setInterval(()=>{if(!mapEl.isConnected){clearInterval(iv);return}if(!document.hidden){load(true);warnings()}},120000);
 }

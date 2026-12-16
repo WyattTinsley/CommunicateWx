@@ -393,3 +393,6 @@ main>div>.rmode{display:inline-flex;background:var(--hd);margin:0 0 12px}
   .rs-tools{top:auto;bottom:170px;transform:none;right:8px}.rs-wlist{top:auto;bottom:170px;left:8px}.rs-info{bottom:170px;right:60px}
   .rscope .leaflet-control-zoom{display:none}}
 .rscope [hidden]{display:none!important}
+.rs-radar{transition:opacity .12s linear}
+.rs-load{display:block;font-size:12px;color:#f2b230;min-height:0}
+.rs-load:empty{display:none}
