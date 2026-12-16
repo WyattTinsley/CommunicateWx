@@ -112,8 +112,14 @@ async function forecastPage(){
       else if(n>=10&&s1>=.25)alerts.push({lvl:"watch",t:`Snow possible ${nm}: ${Math.round(s1*100)}% of ensemble runs show at least an inch.`});
       if(dn>=2&&dz/dn>=.5)alerts.push({lvl:"ice",t:`Ice possible ${nm}: ${dz} of ${dn} models show freezing rain that could glaze roads and trees.`})});
     const banner=alerts.length?h("div",{class:"wxalert "+(alerts.some(a=>a.lvl==="ice")?"hi":"")},[h("b",{text:alerts.some(a=>a.lvl==="ice")?"🧊 Winter weather heads-up":"❄️ Snow heads-up"}),
-      h("ul",{},alerts.map(a=>h("li",{text:a.t}))),h("p",{class:"note",text:"This is a model outlook, not an official warning. For warnings, check the National Weather Service (the Radar page shows active ones)."})]):null;
-    return[head,banner,h("div",{class:"dgrid"},cards),h("section",{class:"wk"},[h("h3",{text:"Do the models agree?"}),tbl,h("p",{class:"note",text:"Highs and lows use the model values every 6 hours (and the 6-hour max/min where a model gives them), so true extremes can be a degree or two beyond these."})]),
+      h("ul",{},alerts.map(a=>h("li",{text:a.t}))),h("p",{class:"note",text:"This is a model outlook, not an official warning. Official National Weather Service alerts are shown above."})]):null;
+    // official National Weather Service: what it's doing at the airport right now, and any watches or warnings for the town
+    const nowB=h("div",{class:"yw-now"},[h("h3",{text:"Right now"}),h("p",{class:"al-none",text:"Loading…"})]),alB=h("div",{class:"yw-alerts"},[h("h3",{text:"Official alerts"}),h("p",{class:"al-none",text:"Loading…"})]);
+    const apo=(M&&M.ap?Object.values(M.ap).flatMap(s=>s.airports):[]).find(x=>x.id===ap);
+    if(apo&&typeof nwsObs==="function"){nwsObs(apo).then(o=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,apo.n))).catch(()=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
+      nwsAlerts(apo.lat,apo.lon).then(L=>alB.replaceChildren(h("h3",{text:"Official alerts"}),alertList(L,apo.n))).catch(()=>alB.replaceChildren(h("h3",{text:"Official alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
+    const nws=apo?h("div",{class:"yw-grid fc-nws yourwx"},[nowB,alB]):null;
+    return[head,nws,banner,h("div",{class:"dgrid"},cards),h("section",{class:"wk"},[h("h3",{text:"Do the models agree?"}),tbl,h("p",{class:"note",text:"Highs and lows use the model values every 6 hours (and the 6-hour max/min where a model gives them), so true extremes can be a degree or two beyond these."})]),
       h("p",{class:"note",text:ensNote+" Values are for the nearest model grid point, not a station observation."}),
       h("p",{},[h("a",{href:`meteograms.html#${dets[0].m.id}/${ap}/mmq`,text:"See the hour-by-hour meteograms →"}),"  ",h("a",{href:"learn.html#ensembles",text:"How confidence works →"})])]}
   run();

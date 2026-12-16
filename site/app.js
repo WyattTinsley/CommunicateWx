@@ -407,7 +407,7 @@ async function next18(){
   const col=r=>{const k=kind(r);return k==="snow"?"#6c8ff0":k==="sleet"?"#9b6be0":k==="freezing rain"?"#e0407c":k?"#2fa35a":"transparent"};
   const cells=rows.map(r=>h("div",{class:"n18c"},[h("span",{class:"n18h",text:hr(r.ms)}),h("span",{class:"n18t",text:Math.round(r.t)+"°"}),
     h("span",{class:"n18p",title:kind(r)||"dry"},[h("i",{style:`height:${Math.min(100,Math.round((r.p||0)/.2*100))}%;background:${col(r)}`})]),h("span",{class:"n18k",text:kind(r)?kind(r).replace("freezing rain","ice"):(r.c!=null&&r.c>70?"cloudy":r.c!=null&&r.c<30?"clear":"")})]));
-  box.replaceChildren(h("div",{class:"n18in"},[h("div",{class:"n18top"},[h("h2",{text:"Next 18 hours"}),h("a",{href:"forecast.html#ap="+a.id,text:a.n+" · change town →"})]),
+  box.replaceChildren(h("div",{class:"n18in"},[h("div",{class:"n18top"},[h("h3",{text:"Next 18 hours"})]),
     h("p",{class:"n18say",text:say}),h("div",{class:"n18row"},cells),
     h("p",{class:"note",text:`From the ${m.name} ${m.init||""} run, hour by hour at the nearest model grid point. Bars show rain or snow each hour (green rain, blue snow, purple sleet, pink ice).`})]));
   box.hidden=false}
@@ -428,17 +428,58 @@ async function whatChanged(){
     const bits=[];if(Math.abs(dq)>=.1)bits.push(`${dq>0?"wetter":"drier"} (${dq>0?"+":"−"}${Math.abs(dq).toFixed(2)} in)`);if(Math.abs(ds)>=.5)bits.push(`${ds>0?"snowier":"less snowy"} (${ds>0?"+":"−"}${Math.abs(ds).toFixed(1)} in)`);if(Math.abs(dt_)>=1.5)bits.push(`${Math.abs(dt_).toFixed(0)}° ${dt_>0?"warmer":"colder"} on average`);
     const fr=t=>t.slice(8,10)+"z";lines.push(`${m.name} (${fr(t0)} → ${fr(t1)} run): `+(bits.length?"the next 7 days turned "+bits.join(", ")+".":"little change for the next 7 days."))}catch(e){}}
   if(!lines.length)return;
-  box.replaceChildren(h("div",{class:"n18in"},[h("div",{class:"n18top"},[h("h2",{text:"What changed since the last run"}),h("a",{href:"forecast.html#ap="+me.id,text:me.n+" · full forecast →"})]),
+  box.replaceChildren(h("div",{class:"n18in"},[h("div",{class:"n18top"},[h("h3",{text:"What changed since the last run"})]),
     h("ul",{class:"chg"},lines.map(t=>h("li",{text:t}))),h("p",{class:"note",text:"Each ensemble runs dozens of versions of the forecast. When the newest run shifts the same way the one before did, that trend is worth watching; one jump often bounces back."})]));
   box.hidden=false}
+// ---- Your town: the saved airport (My Forecast / Meteograms), else Langley
+function myTown(){let id="";try{id=localStorage.getItem("meteoAirport")||""}catch(e){}
+  const A=M&&M.ap?Object.entries(M.ap).flatMap(([st,s])=>s.airports.map(a=>({...a,st}))):[];return A.find(a=>a.id===id)||A.find(a=>a.id==="KLFI")||A[0]||null}
+// ---- National Weather Service: active alerts for a point, and the latest observation at (or near) an airport
+const NWS="https://api.weather.gov",nwsJ=u=>fetch(NWS+u,{headers:{Accept:"application/geo+json"}}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+const ALERT_RANK=e=>/Warning/.test(e)?3:/Watch/.test(e)?2:/Advisory/.test(e)?1:0;
+async function nwsAlerts(lat,lon){const j=await nwsJ(`/alerts/active?status=actual&point=${lat.toFixed(4)},${lon.toFixed(4)}`);
+  return (j.features||[]).map(f=>f.properties).sort((a,b)=>ALERT_RANK(b.event)-ALERT_RANK(a.event))}
+function alertList(list,town){if(!list.length)return h("p",{class:"al-none",text:`No active alerts for ${town}.`});
+  const fmt=d=>d?new Date(d).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"}):"";
+  return h("div",{class:"al-list"},list.map(a=>h("details",{class:"al al"+ALERT_RANK(a.event)},[h("summary",{},[h("b",{text:a.event}),h("span",{text:(a.ends||a.expires)?" until "+fmt(a.ends||a.expires):""})]),
+    h("p",{class:"al-head",text:a.headline||""}),h("p",{class:"al-body",text:(a.description||"").replace(/\n(?!\n)/g," ")}),...(a.instruction?[h("p",{class:"al-do"},[h("b",{text:"What to do: "}),a.instruction.replace(/\n(?!\n)/g," ")])]:[]),
+    h("p",{class:"note",text:"From the National Weather Service "+(a.senderName||"")})])))}
+async function nwsObs(a){const one=async id=>{const j=await nwsJ(`/stations/${id}/observations/latest`);const p=j.properties;if(!p||p.temperature.value==null)throw 0;return{...p,station:id}};
+  try{return await one(a.id)}catch(e){}
+  const st=await nwsJ(`/points/${a.lat.toFixed(4)},${a.lon.toFixed(4)}/stations`);for(const f of (st.features||[]).slice(0,3)){try{return await one(f.properties.stationIdentifier)}catch(e){}}return null}
+function obsCard(o,town){if(!o)return h("p",{class:"al-none",text:"Current conditions aren't available right now."});
+  const F=c=>c==null?null:Math.round(c*9/5+32),mph=k=>k==null?null:Math.round(k/1.609),dir=d=>d==null?"":["N","NE","E","SE","S","SW","W","NW"][Math.round(d/45)%8]+" ";
+  const t=F(o.temperature.value),fl=F((o.windChill&&o.windChill.value)??(o.heatIndex&&o.heatIndex.value)),w=mph(o.windSpeed.value),g=mph(o.windGust&&o.windGust.value),mins=Math.round((Date.now()-Date.parse(o.timestamp))/6e4);
+  return h("div",{class:"obs"},[h("div",{class:"obs-t",text:t+"°"}),h("div",{},[h("b",{text:o.textDescription||"—"}),
+    h("div",{text:[fl!=null&&Math.abs(fl-t)>=2?`Feels like ${fl}°`:"",w!=null?(w<1?"Calm":`Wind ${dir(o.windDirection.value)}${w} mph${g?`, gusts ${g}`:""}`):"",o.relativeHumidity.value!=null?`Humidity ${Math.round(o.relativeHumidity.value)}%`:"",o.dewpoint.value!=null?`Dew point ${F(o.dewpoint.value)}°`:""].filter(Boolean).join(" · ")}),
+    h("small",{text:`Observed at ${o.station} ${mins<2?"just now":mins+" min ago"}`})])])}
+async function yourWeather(){const a=myTown(),now=document.getElementById("ywNow"),al=document.getElementById("ywAlerts"),tw=document.getElementById("ywTown");if(!a||!now)return;
+  tw.textContent=a.n+" · change town →";tw.href="forecast.html#ap="+a.id;
+  now.replaceChildren(h("h3",{text:"Right now"}),h("p",{class:"al-none",text:"Loading…"}));al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none",text:"Loading…"}));
+  nwsObs(a).then(o=>now.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,a.n))).catch(()=>now.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
+  if(a.lat!=null)nwsAlerts(a.lat,a.lon).then(L=>al.replaceChildren(h("h3",{text:"Alerts"}),alertList(L,a.n))).catch(()=>al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
+// ---- Home: a strip of the newest model maps, each opening on the Models page
+async function hpThumb(m,r,p,f){const src=m.alt&&m.src&&m.src[r+"/"+p]?m.alt:m;
+  const X=await fetch(`${src.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(src.v||"")}`).then(x=>x.json());const e=X.h[String(f)];if(!e)return null;
+  const i=X.keys.indexOf(r+"/"+p),L=e[1];if(i<0||!L[i])return null;let o=0;for(let k=0;k<i;k++)o+=L[k];
+  const res=await fetch(`${src.base}/h/${m.id}/${m.tag}/${e[0]}.pk`,{headers:{Range:`bytes=${o}-${o+L[i]-1}`}});if(!res.ok)return null;
+  const b=await res.arrayBuffer();return URL.createObjectURL(new Blob([res.status===206?b:b.slice(o,o+L[i])],{type:"image/webp"}))}
+async function latestMaps(){const box=document.getElementById("latest"),row=document.getElementById("lmRow");if(!box||!M)return;
+  const pick=[["hrrr","refc",3,"HRRR future radar"],["gfs","t2m",24,"GFS temperature, this time tomorrow"],["ifs","qpf_tot",1e4,"Euro total precipitation"],["gfs","snow_tot",1e4,"GFS total snowfall"]];
+  const cards=[];for(const [id,pid,ahead,label] of pick){const m=(M.models||[]).find(x=>x.id===id&&x.hp);if(!m)continue;const p=(m.params||[]).find(x=>x.id===pid);const H=p&&p.regions&&p.regions.conus;if(!H||!H.length)continue;
+    const r0=Date.parse(m.run+"Z"),want=ahead>=1e4?H[H.length-1]:(Date.now()-r0)/36e5+ahead,f=H.reduce((b,x)=>Math.abs(x-want)<Math.abs(b-want)?x:b,H[0]);
+    const img=h("img",{alt:label,loading:"lazy"}),vt=new Date(r0+f*36e5).toLocaleString([],{weekday:"short",hour:"numeric"});
+    cards.push(h("a",{class:"lm",href:`models.html#${id}/conus/${pid}`},[img,h("b",{text:label}),h("span",{text:`${m.name} ${m.init||""} · ${ahead>=1e4?"through "+vt:vt}`})]));
+    hpThumb(m,"conus",pid,f).then(u=>{if(u)img.src=u;else img.closest(".lm").remove()}).catch(()=>img.closest(".lm").remove())}
+  if(!cards.length)return;row.replaceChildren(...cards);box.hidden=false}
 async function init(){
   shell();phoneTabs();applyPhone();
   if(D.page==="home"){document.getElementById("tick").remove();
     const ns=document.getElementById("notes");if(ns&&typeof loadNotes==="function")loadNotes().then(N=>{if(!N.length){ns.remove();return}ns.append(...N.slice(0,3).map(n=>glossify(noteEl(n))))});
-    photoFallback(".about .photo");
+    photoFallback(".homefoot .photo");
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
-      cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}next18();whatChanged();schedule();return}
+      cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}yourWeather();next18();whatChanged();latestMaps();return}
   if(D.page==="about"){document.getElementById("tick").remove();photoFallback(".ab-hero .photo");
     document.querySelectorAll("a[data-todo]").forEach(a=>{if(a.getAttribute("href")!=="#")return;a.removeAttribute("href");a.classList.add("soon");a.setAttribute("aria-disabled","true");
       const sp=a.querySelector("span");if(sp)sp.textContent="Coming soon";else a.append(h("span",{text:"Coming soon"}))});return}
@@ -450,6 +491,7 @@ async function init(){
   if(!M){app.append(h("h1",{text:"No data yet"}),h("p",{class:"note",text:"data/manifest.json is missing. Run the Update weather site workflow in the Actions tab."}));return}
   ({models,mjo,enso:groupPage,tele,meteo:window.meteo,radar:window.radar,forecast:window.forecastPage,learn:window.learnPage})[D.page]();
   setTimeout(phoneSides,600);
-  if(M.errors&&M.errors.length)app.append(h("p",{class:"note",text:"Some sources failed in the last build: "+M.errors.join("; ")}));
+  if(M.errors&&M.errors.length)console.warn("Build notes:",M.errors);          // for the site owner, not visitors
+  if(D.page==="models"){const z=h("section",{class:"sched",id:"sched"});app.append(h("details",{class:"schedwrap"},[h("summary",{text:"When each model updates"}),z]));schedule()}
 }
 init();setInterval(()=>{if(!document.hidden&&D.page!=="models"&&D.page!=="meteo"&&D.page!=="home"&&D.page!=="radar")location.reload()},30*60*1000);
