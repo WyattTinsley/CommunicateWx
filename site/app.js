@@ -57,7 +57,9 @@ function models(){
   const soon=["HRRR","RRFS"].filter(n=>!MS.some(x=>x.name.includes(n)));
   if(!MS.length){app.append(h("h1",{text:"Models"}),h("p",{class:"note",text:"No model maps in the latest build. Check the Actions tab for the model maps step."}));return}
   const hp=decodeURIComponent(location.hash.slice(1)).split("/");
+  const nowF=m=>{const r=Date.parse((m&&m.run||"")+"Z");return isFinite(r)?Math.max(0,Math.round((Date.now()-r)/3600e3)):0};   // open on the hour closest to now, not the run start
   const S={m:MS.find(x=>x.id===hp[0])||MS[0],r:hp[1],p:hp[2],f:0,pop:false,speed:1,open:{},q:"",playing:false,gen:0};
+  S.f=nowF(S.m);
   window.addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1)).split("/")[0];if(id&&id!==S.m.id&&MS.some(x=>x.id===id))location.reload()});
   const cur=()=>S.m.params.find(p=>p.id===S.p);
   const regOK=(r,p)=>!!p.regions[r];
@@ -212,7 +214,7 @@ function models(){
     }
     right.replaceChildren(runp,h("h3",{text:"Region Selection"}),q);regList();right.append(box);
   }
-  const pick=m=>{if(m===S.m)return;stop();S.m=m;S.f=0;S.open={};fix();tabs();side();setView()};
+  const pick=m=>{if(m===S.m)return;stop();S.m=m;S.f=nowF(m);S.open={};fix();tabs();side();setView()};
   const MT=modelTabs(MS,()=>S.m,pick,soon),mtabs2=MT.el;const tabs=MT.render;
   tabs();
   app.append(h("h1",{text:"Models"}),mtabs2,h("div",{class:"vwrap"},[left,h("div",{class:"vmid"},[bar,stage]),right]));
@@ -228,7 +230,7 @@ function models(){
     (N.models||[]).forEach(n=>{const m=MS.find(x=>x.id===n.id);if(m&&m.v!==n.v){for(const k in m)delete m[k];Object.assign(m,n)}});
     lastV=Object.fromEntries(MS.map(m=>[m.id,m.v]));T=N.generated||T;
     fix();tabs();
-    if(tagOf(S.m)!==oldTag){S.f=0;side();setView();toast(`${S.m.name} ${S.m.init} run is coming in`);return}
+    if(tagOf(S.m)!==oldTag){S.f=nowF(S.m);side();setView();toast(`${S.m.name} ${S.m.init} run is coming in`);return}
     const H=hrs(),add=H.filter(f=>!before.includes(f));
     hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hrLabel(f)})));render();
     if(add.length){add.forEach(f=>fetchFrame(f));toast(`New ${S.m.name} hours: F${pad(add[0])}${add.length>1?"–F"+pad(add[add.length-1]):""}`)}
