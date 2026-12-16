@@ -93,6 +93,8 @@ function uFmt(k,v,src){const x=UC[k](v),dec=(String(src).split(".")[1]||"").leng
   let t=(+x.toFixed(d)).toLocaleString("en-US",{maximumFractionDigits:d});return t==="-0"?"0":t}
 const NUM="([-−]?\\d[\\d,]*(?:\\.\\d+)?|[-−]?\\.\\d+)",nv=x=>parseFloat(String(x).replace(/,/g,"").replace("−","-"));
 const U_RULES=[
+  // a size or spread in degrees ("each color band is 2°F", "off by 3°") is a difference too
+  [new RegExp("((?:bands? (?:is|are|of)|every|off by|by|spread of|within|±)\\s*)(\\d+(?:\\.\\d+)?)\\s?°F?(?![\\dCNSEW])","g"),(m,pre,a)=>{const v=nv(a)*5/9;return pre+(+v.toFixed(v<3?1:0))+"°\u200bC"}],
   [new RegExp(NUM+"(\\s?(?:to|–|-)\\s?)"+NUM+"\\s?(in\\b(?!\\s*\\d)(?![a-z])|″|°F\\b|°(?![CF\\d])|mph\\b)","g"),(m,a,sep,b,u)=>{const k=u==="″"?"sn":u.startsWith("in")?"in":u.startsWith("°")?"F":"mph";
     return uFmt(k,nv(a),a)+sep+uFmt(k,nv(b),b)+(k==="F"?(u==="°F"?"°C":"°\u200b"):" "+UN[k])}],
   [/(\d{1,3})°(?= ?(?:wind|from|dir))/g,m=>m+"\u200b"],
@@ -319,7 +321,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const live=m.live||m,rl=t=>{const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10)));return`${t.slice(8,10)}Z ${d.toLocaleString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}`};
     const tags=[...new Set([live.tag,...(live.prev||[]).map(p=>p.tag),...((live.alt&&live.alt.prev)||[]).map(p=>p.tag)].filter(Boolean))].sort().reverse();
     const sel=h("select",{class:"runsel","aria-label":"Run time",title:"Pick an older run to compare",onchange(){openRun(live,sel.value)}},
-      tags.map((t,i)=>h("option",{value:t,text:"Run: "+rl(t)+(i===0?" (latest)":""),selected:t===(m.tag||tagOf(m))})));
+      tags.map((t,i)=>h("option",{value:t,text:rl(t)+" run"+(i===0?" · latest":""),selected:t===(m.tag||tagOf(m))})));
     const grid=h("div",{class:"hgrid",role:"group","aria-label":"Forecast hours"},all.map(f=>{const ok=have.has(f),ld=!!ready(f);
       return h("button",{"data-f":f,class:ok?(ld?"ld":"nl"):"un",disabled:!ok,"aria-current":f===S.f?"true":false,title:ok?fmtLocal(r0+f*3600e3):"Not out yet",text:pad(f),onclick(){stop();S.f=f;render()}})}));
     runp.replaceChildren(sel,h("div",{class:"ftl",text:"Forecast time (local):"}),h("div",{class:"ftv"},[h("b",{text:`(+${S.f} hr) `}),fmtLocal(r0+S.f*3600e3)]),
