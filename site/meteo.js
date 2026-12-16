@@ -44,7 +44,7 @@ function meteo(){
     const a=find(S.ap),D=await load(a.st),ap=D.airports[S.ap],hrs=D.hours,run=Date.parse(D.run+"Z"),tz=ap.tz,V=ap.v,ch=CHARTS.find(c=>c[0]===S.ch);
     if(S.ch==="hilo")return show(D,ap,ch,editorial(D,ap),"Highs and lows use the 6-hour model windows through day 10, from the nearest model grid point (not a station observation). Snow uses a 10:1 ratio.");
     if(S.ch==="glance")return show(D,ap,ch,glance(D,ap),"Cards show each day's high and low and how much rain or snow this model expects. The strips run left to right through the week: temperature (purple cold → green mild → yellow warm), what's falling, and the running total. Nearest model grid point, not a station observation.");
-    if(["mmq","sfc","winter"].includes(S.ch))return show(D,ap,ch,summary(S.ch,D,ap),S.ch==="winter"?"Snow uses a 10:1 snow-to-liquid ratio, and Kuchera adjusts the ratio for how cold the air above the ground is. Freezing rain and sleet are liquid-equivalent totals. Nearest model grid point, not a station observation.":"Values are the nearest model grid point, not a station observation. Totals count from the start of this run.");
+    if(["mmq","sfc","winter"].includes(S.ch))return show(D,ap,ch,edSummary(S.ch,D,ap),S.ch==="winter"?"Snow uses a 10:1 snow-to-liquid ratio, and Kuchera adjusts the ratio for how cold the air above the ground is. Freezing rain and sleet are liquid-equivalent totals. Nearest model grid point, not a station observation.":"Values are the nearest model grid point, not a station observation. Totals count from the start of this run.");
     if(S.ch.startsWith("dmr_"))return show(D,ap,ch,...await detMulti(S.ch,a,D,ap));
     const t0=run,ms=f=>run+f*3600e3,W=1000,Ht=520,L=62,R=20,Tp=14,B=54,pw=W-L-R,ph=Ht-Tp-B,fmax=Math.max(...hrs);
     const lim=S.ch==="hilo"||S.ch==="precip"?240:fmax;
@@ -126,6 +126,85 @@ function meteo(){
     hover(svg,rows.map((r,i)=>({x:X(i),t:`${fmtDay(r.ms,tz).reverse().join(" ")}: high ${Math.round(r.hi)}°F, low ${Math.round(r.lo)}°F, ${r.q<.005?"dry":r.q.toFixed(2)+" in"+(r.sn>=.1?` (${r.sn.toFixed(1)} in snow)`:"")}`})),L,W-R,T,PB);
     const key=h("div",{class:"edkey"},[h("span",{class:"edhi",text:"━ High"}),h("span",{class:"edlo",text:"━ Low"})]);
     return h("div",{class:"editorial"+(dark?" dark":"")},[h("div",{class:"edhead"},[h("div",{},[h("h3",{text:head}),h("p",{text:`${ap.n} · next ${n} days`})]),key]),svg])}
+  // ---- Summaries in the editorial style (same family as Daily High/Low): headline from the numbers, titled panels on one time axis.
+  const isDark=()=>document.documentElement.dataset.theme==="dark"||(!document.documentElement.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);
+  const edPal=d=>d?{bg:"#151b23",ink:"#eee6da",mute:"#a39889",grid:"#2a323d",hi:"#ff8a6b",lo:"#6cb4de",dew:"#6fd0a0",rain:"#57c08a",snow:"#b9a8f0",snowk:"#e7a6ff",zr:"#ff7fb0",ip:"#c9a0ff",wind:"#6cb4de",gust:"#ff8a6b",cloud:"#8d8476",msl:"#c4a8e8",frz:"rgba(108,180,222,.10)",dot:"#151b23"}
+    :{bg:"#fbf6ee",ink:"#2b2620",mute:"#8c8273",grid:"#e7e1d6",hi:"#c8553d",lo:"#2c6e8f",dew:"#3d8f6a",rain:"#2f8f5b",snow:"#6c5bd4",snowk:"#a046b8",zr:"#c2417a",ip:"#8e5bb5",wind:"#2c6e8f",gust:"#c8553d",cloud:"#b3a898",msl:"#7a5c99",frz:"rgba(44,110,143,.07)",dot:"#fffaf2"};
+  function edShell(head,sub,keys,svg,dark){const k=h("div",{class:"edkey"},keys.map(([c,t])=>h("span",{text:"━ "+t,style:"color:"+c})));
+    return h("div",{class:"editorial"+(dark?" dark":"")},[h("div",{class:"edhead"},[h("div",{},[h("h3",{text:head}),h("p",{text:sub})]),k]),svg])}
+  function edSummary(kind,D,ap){
+    const dark=isDark(),C=edPal(dark),V=ap.v,run=Date.parse(D.run+"Z"),tz=ap.tz,ms=f=>run+f*3600e3,T=totalsOf(V,D.hours);
+    const lim=kind==="mmq"?Math.min(240,Math.max(...D.hours)):Math.max(...D.hours),idx=D.hours.map((f,i)=>i).filter(i=>D.hours[i]<=lim),hrs=idx.map(i=>D.hours[i]),pick=a=>a?idx.map(i=>a[i]):null;
+    const W=1000,L=58,R=92,pw=W-L-R,X=f=>L+f/lim*pw,dn=f=>fmtDay(ms(f),tz)[1],at=(a,fn)=>{let b=-1;(a||[]).forEach((v,i)=>{if(v!=null&&(b<0||fn(v,a[b])))b=i});return b};
+    const last=a=>a?[...a].reverse().find(v=>v!=null)||0:0,whenS=f=>{const p=loc(ms(f),tz,{weekday:"short",hour:"numeric",hour12:true});return`${p.weekday} ${p.hour}${(p.dayPeriod||"").toLowerCase()}`};
+    const t2m=pick(V.t2m),d2m=pick(V.d2m),hasMx=V.tmax&&V.tmax.some(x=>x!=null),tx=hasMx?pick(V.tmax):t2m,tn=hasMx?pick(V.tmin):t2m;
+    const q=pick(T.q),sn=pick(T.sn),snk=pick(T.snk),zr=pick(T.zr),ip=pick(T.ip),q6=pick(V.apcp),s6=pick(V.sn6),wind=pick(V.wind),gust=pick(V.gust),tcc=pick(V.tcc),msl=pick(V.msl);
+    let head,keys,P;
+    if(kind==="mmq"){
+      const Q=last(q),S=last(sn),fw=at(q6,(a,b)=>a>b);
+      head=Q<.01?"Dry for the next 10 days":`${Q.toFixed(2)} in of rain and melted snow over 10 days`+(S>=.1?`, ${S.toFixed(1)}″ of it as snow`:"")+(fw>=0&&q6[fw]>=.1?`; wettest ${dn(hrs[fw]-3)}`:"");
+      keys=[[C.hi,"Temperature"],[C.rain,"Rain"],[C.snow,"Snow"]];
+      P=[{t:"TEMPERATURE · 6-HOUR HIGH AND LOW RANGE (°F)",h:190,f32:1,s:[{type:"range",a:tn,b:tx,c:C.hi},{type:"line",a:t2m,c:C.hi,w:2.4},{type:"dayhl"}]},
+         {t:"PRECIPITATION EVERY 6 HOURS (IN)",h:150,zero:1,min:.1,s:[{type:"bars",a:q6,b:s6?s6.map(v=>v==null?0:v/10):null,c:C.rain,c2:C.snow}]},
+         {t:"RUNNING TOTAL, RAIN AND MELTED SNOW (IN)",h:120,zero:1,min:.1,s:[{type:"line",a:q,c:C.rain,w:2.6,end:"″ total"}]}];if(sn&&sn.some(v=>v>=.1))P.push({t:"TOTAL SNOW (IN, 10:1)",h:110,zero:1,min:1,s:[{type:"line",a:sn,c:C.snow,w:2.6,end:"″ snow"}]})}
+    else if(kind==="sfc"){
+      const g=at(gust&&gust.some(v=>v!=null)?gust:wind,(a,b)=>a>b),gv=g<0?null:(gust&&gust[g]!=null?gust[g]:wind[g]),pm=at(msl,(a,b)=>a<b),tmx=at(t2m,(a,b)=>a>b),tmn=at(t2m,(a,b)=>a<b);
+      head=[g>=0?`${gust&&gust[g]!=null?"Gusts":"Winds"} to ${Math.round(gv)} mph ${whenS(hrs[g])}`:"",tmn>=0?`temperatures ${Math.round(t2m[tmn])}° to ${Math.round(t2m[tmx])}°`:""].filter(Boolean).join("; ");
+      head=head.charAt(0).toUpperCase()+head.slice(1);
+      keys=[[C.hi,"Temp"],[C.dew,"Dew point"],[C.wind,"Wind"],[C.gust,"Gust"]];
+      P=[{t:"TEMPERATURE AND DEW POINT (°F)",h:170,f32:1,s:[{type:"fillbetween",a:t2m,b:d2m,c:C.hi},{type:"line",a:t2m,c:C.hi,w:2.4},{type:"line",a:d2m,c:C.dew,w:2}]},
+         {t:"WIND AND GUSTS (MPH) · ARROWS POINT WHERE THE WIND BLOWS",h:140,zero:1,min:10,s:[{type:"line",a:wind,c:C.wind,w:2.4},{type:"dots",a:gust,c:C.gust},{type:"arrows"}]},
+         {t:"CLOUD COVER (%)",h:90,lo:0,hi:100,s:[{type:"area",a:tcc,c:C.cloud}]},
+         {t:"RUNNING PRECIPITATION TOTAL (IN)",h:110,zero:1,min:.1,s:[{type:"line",a:q,c:C.rain,w:2.6,end:"″ total"}]},
+         {t:"SEA-LEVEL PRESSURE (HPA)",h:100,s:[{type:"line",a:msl,c:C.msl,w:2.2,lohi:1}]}]}
+    else{
+      const S=last(sn),K=last(snk),Z=last(zr),I=last(ip),fs=sn?sn.findIndex(v=>v!=null&&v>=.1):-1;
+      const parts=[];if(S>=.1)parts.push(`${S.toFixed(1)}″ of snow`+(K>=.1&&Math.abs(K-S)>=.3?` (${K.toFixed(1)}″ with Kuchera)`:"")+(fs>=0?`, starting ${dn(hrs[fs])}`:""));
+      if(Z>=.01)parts.push(`${Z.toFixed(2)}″ of freezing rain`);if(I>=.01)parts.push(`${I.toFixed(2)}″ of sleet`);
+      head=parts.length?parts.join("; ").replace(/^./,c=>c.toUpperCase()):sn?"No snow or ice in this run":"Winter totals aren't available for this model yet";
+      keys=[[C.snow,"Snow 10:1"],[C.snowk,"Kuchera"],[C.zr,"Freezing rain"],[C.ip,"Sleet"]];
+      P=[{t:"TEMPERATURE (°F) · BLUE SHADING IS BELOW FREEZING",h:150,f32:1,frz:1,s:[{type:"line",a:t2m,c:C.hi,w:2.4},{type:"line",a:d2m,c:C.dew,w:1.8}]},
+         {t:"SNOW EVERY 6 HOURS (IN, 10:1)",h:120,zero:1,min:.5,s:[{type:"bars",a:s6,c:C.snow}]},
+         {t:"TOTAL SNOW (IN)",h:140,zero:1,min:1,s:[{type:"line",a:sn,c:C.snow,w:2.8,end:"″ 10:1"},{type:"line",a:snk,c:C.snowk,w:2.4,dash:"6 4",end:"″ Kuchera"}]},
+         {t:"ICE (IN, LIQUID)",h:110,zero:1,min:.1,s:[{type:"line",a:zr,c:C.zr,w:2.6,end:"″ ZR"},{type:"line",a:ip,c:C.ip,w:2.2,dash:"6 4",end:"″ sleet"}]}]}
+    const top=34,gap=46,Ht=top+P.reduce((a,p)=>a+p.h+gap,0)-gap+14,svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart edchart",role:"img","aria-label":head});
+    svg.append(sv("rect",{x:0,y:0,width:W,height:Ht,fill:C.bg}));
+    // days across the top, faint midnight lines through every panel
+    for(let f=0;f<=lim;f++){const p=loc(ms(f),tz,{hour:"numeric",hour12:false});if(p.hour==="00"||p.hour==="24"){if(f>0)svg.append(sv("line",{x1:X(f),x2:X(f),y1:top-6,y2:Ht-6,stroke:C.grid}));if(f+12<=lim){const[d,wd]=fmtDay(ms(f)+3600e3,tz);svg.append(txt(X(f+12),top-16,wd.toUpperCase()+" "+d.split(" ")[0],"mid",11,C.mute))}}}
+    let y=top;const panels=[];
+    P.forEach(p=>{const y0=y+16,ph=p.h-16;y+=p.h+gap;panels.push([y0,ph]);
+      svg.append(txt(L,y0-8,p.t,"start",11,C.mute));svg.lastChild.setAttribute("letter-spacing",".06em");
+      const main=p.s.filter(s=>s.a&&!s.right),vv=main.flatMap(s=>[...(s.a||[]),...(s.type==="range"||s.type==="fillbetween"?(s.b||[]):[])]).filter(v=>v!=null);
+      if(!vv.length&&!p.s.some(s=>s.right&&s.a)){svg.append(txt(L+pw/2,y0+ph/2,"Not available for this model","mid",13,C.mute));return}
+      let lo=p.lo!=null?p.lo:p.zero?0:Math.min(...vv),hi=p.hi!=null?p.hi:Math.max(...vv,p.min||0);if(hi-lo<1e-6){lo-=1;hi+=1}const sc=p.hi!=null?{lo,hi,st:50}:niceS(lo,hi+(hi-lo)*.12||1,3),Y=v=>y0+ph-(v-sc.lo)/(sc.hi-sc.lo)*ph;
+      if(p.frz&&sc.lo<32)svg.append(sv("rect",{x:L,y:Y(Math.min(32,sc.hi)),width:pw,height:y0+ph-Y(Math.min(32,sc.hi)),fill:C.frz}));
+      for(let v=sc.lo;v<=sc.hi+1e-9;v+=sc.st)svg.append(sv("line",{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:C.grid}),txt(L-8,Y(v)+4,+v.toFixed(2),"end",11,C.mute));
+      if(p.f32&&sc.lo<32&&sc.hi>32)svg.append(sv("line",{x1:L,x2:W-R,y1:Y(32),y2:Y(32),stroke:C.lo,"stroke-dasharray":"2 4"}),txt(W-R+8,Y(32)+4,"32°","start",11,C.lo));
+      const path=(a,Yf)=>{let d="",pen=false;a.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?"L":"M")+X(hrs[i]).toFixed(1)+","+Yf(v).toFixed(1)+" ";pen=true});return d};
+      let endY=[];
+      p.s.forEach(s=>{const a=s.a;let Yf=Y;
+        if(s.right){const av=(a||[]).filter(v=>v!=null);if(!av.length)return;const s2=niceS(0,Math.max(...av,1)*1.12,3);Yf=v=>y0+ph-(v-s2.lo)/(s2.hi-s2.lo)*ph}
+        if(s.type==="range")a.forEach((v,i)=>{const b=s.b[i];if(v==null||b==null||hrs[i]===0)return;svg.append(sv("line",{x1:X(hrs[i]-3),x2:X(hrs[i]-3),y1:Y(v),y2:Y(b),stroke:s.c,"stroke-opacity":.28,"stroke-width":Math.max(2,pw/lim*6*.55),"stroke-linecap":"round"}))});
+        else if(s.type==="fillbetween"){if(!s.b)return;let d="";const ok=hrs.map((f,i)=>a[i]!=null&&s.b[i]!=null);const ii=hrs.map((f,i)=>i).filter(i=>ok[i]);if(ii.length<2)return;d=ii.map((i,k)=>(k?"L":"M")+X(hrs[i]).toFixed(1)+","+Y(a[i]).toFixed(1)).join(" ")+" "+ii.slice().reverse().map(i=>"L"+X(hrs[i]).toFixed(1)+","+Y(s.b[i]).toFixed(1)).join(" ")+" Z";svg.append(sv("path",{d,fill:s.c,"fill-opacity":.1}))}
+        else if(s.type==="area"){if(!a)return;const ii=hrs.map((f,i)=>i).filter(i=>a[i]!=null);if(!ii.length)return;svg.append(sv("path",{d:`M${X(hrs[ii[0]])},${Y(0)} `+ii.map(i=>`L${X(hrs[i]).toFixed(1)},${Y(a[i]).toFixed(1)}`).join(" ")+` L${X(hrs[ii[ii.length-1]])},${Y(0)} Z`,fill:s.c,"fill-opacity":.45}))}
+        else if(s.type==="bars"){if(!a)return;const bw=Math.max(2,pw/lim*6*.72);a.forEach((v,i)=>{if(v==null||v<=0||hrs[i]===0)return;const x=X(hrs[i]-3)-bw/2,sn2=s.b?Math.min(v,s.b[i]||0):0;
+          if(v-sn2>0)svg.append(sv("rect",{x,y:Y(v),width:bw,height:Y(sn2)-Y(v),fill:s.c}));if(sn2>0)svg.append(sv("rect",{x,y:Y(sn2),width:bw,height:Y(0)-Y(sn2),fill:s.c2}));
+          if(v>=(kind==="winter"?.5:.1)&&bw>=7)svg.append(txt(x+bw/2,Y(v)-4,v.toFixed(kind==="winter"?1:2).replace(/^0\./,"."),"mid",10,C.mute))})}
+        else if(s.type==="dots"){if(!a)return;a.forEach((v,i)=>{if(v!=null)svg.append(sv("circle",{cx:X(hrs[i]),cy:Y(v),r:2.6,fill:s.c}))})}
+        else if(s.type==="arrows"){if(!V.wdir)return;const wd=pick(V.wdir),step=Math.max(1,Math.round(hrs.length/36));wd.forEach((d0,i)=>{if(i%step||d0==null)return;const r=(d0+180)*Math.PI/180,x0=X(hrs[i]),yy=y0+ph-9,l=10,dx=Math.sin(r)*l/2,dy=-Math.cos(r)*l/2;
+          svg.append(sv("line",{x1:x0-dx,y1:yy-dy,x2:x0+dx,y2:yy+dy,stroke:C.mute,"stroke-width":1.4,"marker-end":"url(#edarr)"}))})}
+        else if(s.type==="dayhl"){let cur=null,grp=[];const flush=()=>{if(!grp.length)return;const hiI=grp.reduce((b,i)=>tx[i]>tx[b]?i:b),loI=grp.reduce((b,i)=>tn[i]<tn[b]?i:b);
+            svg.append(txt(X(hrs[hiI]-3),Y(tx[hiI])-8,Math.round(tx[hiI]),"mid",13,C.hi),txt(X(hrs[loI]-3),Y(tn[loI])+18,Math.round(tn[loI]),"mid",13,C.lo));[...svg.querySelectorAll("text")].slice(-2).forEach(t=>t.setAttribute("font-weight","700"));grp=[]};
+          hrs.forEach((f,i)=>{if(f===0||tx[i]==null||tn[i]==null)return;const k=new Intl.DateTimeFormat("en-CA",{timeZone:tz}).format(new Date(ms(f)-3*3600e3));if(k!==cur){flush();cur=k}grp.push(i)});flush()}
+        else if(s.type==="line"){if(!a||!a.some(v=>v!=null))return;svg.append(sv("path",{d:path(a,Yf),fill:"none",stroke:s.c,"stroke-width":s.w||2,"stroke-dasharray":s.dash||null,"stroke-linejoin":"round"}));
+          if(s.lohi){const lI=at(a,(x,y)=>x<y),hI=at(a,(x,y)=>x>y);svg.append(txt(X(hrs[lI]),Y(a[lI])+16,Math.round(a[lI]),"mid",12,s.c),txt(X(hrs[hI]),Y(a[hI])-7,Math.round(a[hI]),"mid",12,s.c))}
+          if(s.end){const v=last(a);let ey=Yf(v)+4;endY.forEach(o=>{if(Math.abs(o-ey)<14)ey=o+(ey>=o?14:-14)});endY.push(ey);svg.append(txt(W-R+8,ey,v.toFixed(/snow|Kuchera|10:1/.test(s.end)?1:2)+s.end,"start",12,s.c));svg.lastChild.setAttribute("font-weight","700")}}});
+    });
+    svg.prepend(sv("defs",{},[sv("marker",{id:"edarr",viewBox:"0 0 6 6",refX:3,refY:3,markerWidth:4,markerHeight:4,orient:"auto"},[sv("path",{d:"M0,0 L6,3 L0,6 Z",fill:C.mute})])]));
+    hover(svg,hrs.map((f,i)=>({x:X(f),t:`${when(ms(f),tz)} (F${f}): `+[t2m&&t2m[i]!=null?`${Math.round(t2m[i])}°F`:"",d2m&&d2m[i]!=null&&kind!=="mmq"?`dew ${Math.round(d2m[i])}°`:"",kind==="sfc"&&wind&&wind[i]!=null?`wind ${Math.round(wind[i])}${gust&&gust[i]!=null?" g"+Math.round(gust[i]):""} mph`:"",kind==="sfc"&&tcc&&tcc[i]!=null?`cloud ${Math.round(tcc[i])}%`:"",kind!=="winter"&&q6&&q6[i]!=null&&f>0?`6-h ${q6[i].toFixed(2)} in`:"",kind!=="winter"&&q&&q[i]!=null?`total ${q[i].toFixed(2)} in`:"",sn&&sn[i]!=null?`snow ${sn[i].toFixed(1)} in`:"",kind==="winter"&&snk&&snk[i]!=null?`Kuchera ${snk[i].toFixed(1)}`:"",kind==="winter"&&zr&&zr[i]!=null&&zr[i]>0?`ZR ${zr[i].toFixed(2)}`:"",kind==="sfc"&&msl&&msl[i]!=null?`${Math.round(msl[i])} hPa`:""].filter(Boolean).join(", ")})),L,W-R,top,Ht-6);
+    svg.querySelectorAll("line").forEach(l=>{if(l.getAttribute("stroke")==="#111")l.setAttribute("stroke",C.mute)});
+    const sub=`${ap.n} · ${kind==="mmq"?"next 10 days":"next "+Math.round(lim/24)+" days"} · ${S.m.name} run ${fmtDay(run,tz)[0]}`;
+    return edShell(head,sub,keys,svg,dark)}
   function show(D,ap,ch,svg,note){
     const r=new Date(Date.parse(D.run+"Z")),ut=`${String(r.getUTCHours()).padStart(2,"0")}z ${r.getUTCDate()} ${r.toLocaleString("en-US",{month:"short",timeZone:"UTC"})} ${r.getUTCFullYear()}`,g=gridPt(ap,.25);S.pos={lat:ap.lat,lon:ap.lon};
     stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${S.m.name} ${S.m.res}`})," Init "+ut+" • ",h("b",{text:`${ch[3]==="Multi-run"?"Multi-run ":""}${ch[1]}${ch[2]?" ("+ch[2]+")":""}`})]),h("div",{},[h("b",{text:ap.n})," • "+S.ap+` [${Math.abs(ap.lat).toFixed(4)}°${ap.lat>=0?"N":"S"}, ${Math.abs(ap.lon).toFixed(4)}°${ap.lon>=0?"E":"W"}${ap.el!=null?", "+ap.el+"ft elev":""}]`]),h("div",{text:`Grid: [${g.la.toFixed(1)}°N, ${Math.abs(g.lo).toFixed(1)}°${g.lo>=0?"E":"W"}], ${g.d.toFixed(2)}mi to the ${compass(g.b)} (${g.b.toFixed(1)}°) · times shown in ${ap.tz.replace("_"," ")}`})]),svg?h("div",{class:"mwrap"},[svg,tip]):null,h("p",{class:"note",text:note}));
