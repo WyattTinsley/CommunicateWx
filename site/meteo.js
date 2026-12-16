@@ -90,7 +90,7 @@ function meteo(){
     svg.append(sv("rect",{x:L,y:Tp,width:W-L-R,height:ph,fill:"none",stroke:"#111"}));
     const ig=Date.parse(D.run+"Z"),r=new Date(ig),ut=`${String(r.getUTCHours()).padStart(2,"0")}z ${r.getUTCDate()} ${r.toLocaleString("en-US",{month:"short",timeZone:"UTC"})} ${r.getUTCFullYear()}`;
     const g=gridPt(ap,.25);S.pos={lat:ap.lat,lon:ap.lon};
-    stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${S.m.name} ${S.m.res}`})," Init "+ut+" • ",h("b",{text:`${ch[1]} (${ch[2]})`})]),h("div",{},[h("b",{text:ap.n})," • "+S.ap+` [${Math.abs(ap.lat).toFixed(4)}°${ap.lat>=0?"N":"S"}, ${Math.abs(ap.lon).toFixed(4)}°${ap.lon>=0?"E":"W"}${ap.el!=null?", "+ap.el+"ft elev":""}]`]),h("div",{text:`Grid: [${g.la.toFixed(1)}°N, ${Math.abs(g.lo).toFixed(1)}°${g.lo>=0?"E":"W"}], ${g.d.toFixed(2)}mi to the ${compass(g.b)} (${g.b.toFixed(1)}°) · times shown in ${tz.replace("_"," ")}`})]),h("div",{class:"mwrap"},[svg,tip]),h("p",{class:"note",text:S.ch==="hilo"||S.ch==="precip"?"Daily highs/lows and precipitation use the 6-hour model windows through day 10. Values are the nearest model grid point, not a station observation.":"Values are the nearest model grid point, not a station observation."}));
+    stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${S.m.name} ${S.m.res}`})," Init "+ut+" • ",h("b",{text:`${ch[1]} (${ch[2]})`})]),h("div",{},[h("b",{text:ap.n})," • "+S.ap+` [${Math.abs(ap.lat).toFixed(4)}°${ap.lat>=0?"N":"S"}, ${Math.abs(ap.lon).toFixed(4)}°${ap.lon>=0?"E":"W"}${ap.el!=null?", "+ap.el+"ft elev":""}]`]),h("div",{text:`Values from the nearest model grid point on land · times shown in ${tz.replace("_"," ")}`})]),h("div",{class:"mwrap"},[svg,tip]),h("p",{class:"note",text:S.ch==="hilo"||S.ch==="precip"?"Daily highs/lows and precipitation use the 6-hour model windows through day 10. Values are the nearest model grid point, not a station observation.":"Values are the nearest model grid point, not a station observation."}));
   }
 
   // ---------------------------------------------------------------- deterministic summaries and multi-run grids (WeatherBell style)
@@ -207,7 +207,7 @@ function meteo(){
     return edShell(head,sub,keys,svg,dark)}
   function show(D,ap,ch,svg,note){
     const r=new Date(Date.parse(D.run+"Z")),ut=`${String(r.getUTCHours()).padStart(2,"0")}z ${r.getUTCDate()} ${r.toLocaleString("en-US",{month:"short",timeZone:"UTC"})} ${r.getUTCFullYear()}`,g=gridPt(ap,.25);S.pos={lat:ap.lat,lon:ap.lon};
-    stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${S.m.name} ${S.m.res}`})," Init "+ut+" • ",h("b",{text:`${ch[3]==="Multi-run"?"Multi-run ":""}${ch[1]}${ch[2]?" ("+ch[2]+")":""}`})]),h("div",{},[h("b",{text:ap.n})," • "+S.ap+` [${Math.abs(ap.lat).toFixed(4)}°${ap.lat>=0?"N":"S"}, ${Math.abs(ap.lon).toFixed(4)}°${ap.lon>=0?"E":"W"}${ap.el!=null?", "+ap.el+"ft elev":""}]`]),h("div",{text:`Grid: [${g.la.toFixed(1)}°N, ${Math.abs(g.lo).toFixed(1)}°${g.lo>=0?"E":"W"}], ${g.d.toFixed(2)}mi to the ${compass(g.b)} (${g.b.toFixed(1)}°) · times shown in ${ap.tz.replace("_"," ")}`})]),...(svg?[h("div",{class:"mwrap"},[svg,tip])]:[]),h("p",{class:"note",text:note}));
+    stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${S.m.name} ${S.m.res}`})," Init "+ut+" • ",h("b",{text:`${ch[3]==="Multi-run"?"Multi-run ":""}${ch[1]}${ch[2]?" ("+ch[2]+")":""}`})]),h("div",{},[h("b",{text:ap.n})," • "+S.ap+` [${Math.abs(ap.lat).toFixed(4)}°${ap.lat>=0?"N":"S"}, ${Math.abs(ap.lon).toFixed(4)}°${ap.lon>=0?"E":"W"}${ap.el!=null?", "+ap.el+"ft elev":""}]`]),h("div",{text:`Values from the nearest model grid point on land · times shown in ${ap.tz.replace("_"," ")}`})]),...(svg?[h("div",{class:"mwrap"},[svg,tip])]:[]),h("p",{class:"note",text:note}));
   }
   // running totals from the airport JSON (hour 0 counts as zero); falls back to adding up the 6 h amounts
   function totalsOf(V,hrs){
@@ -399,7 +399,7 @@ function meteo(){
     const g=gridPt(a,parseFloat(m.res)||.5);
     stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${m.name} ${m.res}`})," Init "+fmtRun(run)+" • ",h("b",{text:`${ch[3]==="Member View & Mean"?"Member View & Mean – ":ch[3]==="Multi-run"?"Multi-run ":ch[3]==="Spread"?"Spread – ":""}${ch[1]} (${ch[2]})`})]),
       h("div",{},[h("b",{text:a.n})," • "+S.ap+` [${Math.abs(a.lat).toFixed(4)}°${a.lat>=0?"N":"S"}, ${Math.abs(a.lon).toFixed(4)}°W${a.el!=null?", "+a.el+"ft elev":""}]`]),
-      h("div",{text:`Grid: [${g.la.toFixed(2)}°N, ${Math.abs(g.lo).toFixed(2)}°W], ${g.d.toFixed(2)}mi to the ${compass(g.b)} · ${E.n} members · times shown in ${tz.replace("_"," ")}`})]),
+      h("div",{text:`Nearest ${m.res} grid point on land · ${E.n} members · times shown in ${tz.replace("_"," ")}`})]),
       ...(svg?[h("div",{class:"mwrap"},[svg,tip])]:[]),h("p",{class:"note",text:note}));
     S.pos={lat:a.lat,lon:a.lon};
   }
