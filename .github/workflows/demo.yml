@@ -1,0 +1,24 @@
+name: Style demos
+on:
+  workflow_dispatch:
+    inputs:
+      run: { description: 'model run (ISO)', default: '2026-12-16T00:00' }
+permissions:
+  contents: write
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: sudo apt-get update && sudo apt-get install -y libeccodes-dev
+      - run: pip install -r requirements.txt
+      - run: python scripts/style_demo.py
+        env: { DEMO_RUN: "${{ inputs.run }}" }
+      - name: Publish images to the style-demos branch
+        run: |
+          cd demo && git init -q && git checkout -q -b style-demos && git add . \
+            && git -c user.name=cwx-bot -c user.email=bot@communicatewx.com commit -qm "style demos" \
+            && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" style-demos

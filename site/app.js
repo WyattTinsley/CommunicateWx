@@ -95,7 +95,7 @@ function models(){
     function res0(){im.onerror()}
     cache.set(key,pr);pr.then(v=>{if(v){cache.set(key+"#",v);if(m===S.m)markHour(f)}});return pr}
   const ready=f=>cache.get(url(f)+"#");
-  function show(f){const im=ready(f);if(!im)return false;if(cv.width!==im.naturalWidth){cv.width=im.naturalWidth;cv.height=im.naturalHeight}ctx.drawImage(im,0,0);return true}
+  function show(f){const im=ready(f);if(!im)return false;if(cv.width!==im.naturalWidth||cv.height!==im.naturalHeight){cv.width=im.naturalWidth;cv.height=im.naturalHeight}else ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0);return true}
   async function preload(){const g=++S.gen,H=hrs(),i0=Math.max(H.indexOf(S.f),0),order=[...H.slice(i0),...H.slice(0,i0)];let n=0;
     const q=order.slice();const worker=async()=>{while(q.length&&g===S.gen){const f=q.shift();await fetchFrame(f);n++;if(g===S.gen)status.textContent=n<order.length?`Loading ${n}/${order.length}`:""}};
     await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()])}
@@ -148,7 +148,7 @@ function models(){
     const vt=Date.parse(S.m.run+"Z")+f*3600e3,fB=Math.round((vt-Date.parse(B.run+"Z"))/3600e3),pB=B.params.find(p=>p.id===S.p),HB=pB&&pB.regions[S.r]||[];
     labB.textContent=`${B.name} · Init ${B.init} · F${pad(fB)}`;
     if(!HB.includes(fB)){ctx2.clearRect(0,0,cv2.width,cv2.height);msgB.textContent=`${B.name} has no map for this exact time (its run started at a different hour or hasn't reached it yet). Step to another hour.`;return}
-    msgB.textContent="";const im=await fetchFrame(fB,B);if(!im||S.f!==f)return;if(cv2.width!==im.naturalWidth){cv2.width=im.naturalWidth;cv2.height=im.naturalHeight}ctx2.drawImage(im,0,0)}
+    msgB.textContent="";const im=await fetchFrame(fB,B);if(!im||S.f!==f)return;if(cv2.width!==im.naturalWidth||cv2.height!==im.naturalHeight){cv2.width=im.naturalWidth;cv2.height=im.naturalHeight}else ctx2.clearRect(0,0,cv2.width,cv2.height);ctx2.drawImage(im,0,0)}
   const opts0=()=>MS.some(cmpOK);
   const helpBox=h("div",{class:"helpbox"});
   bar.prepend(cmpb);stage.append(cv,cap,helpBox);
