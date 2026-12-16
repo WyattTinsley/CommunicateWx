@@ -161,6 +161,7 @@ def step(mid, S_all, phase="fast"):
     S = models.SOURCES[mid]; st = S_all.setdefault(mid, {})
     run = _current_run(mid, st)
     if run is None: return False
+    models.use_run(S, run)
     same = (CACHE / mid / "run.txt").exists() and (CACHE / mid / "run.txt").read_text().startswith(run.isoformat())
     have = done_hours(mid) if same else set()
     if not same: st["full"] = []

@@ -325,7 +325,11 @@ class _ECMWFOpen:
     fields = {}
     hours = list(range(0, 241, 6)) + list(range(252, 361, 12))
     @classmethod
-    def base(cls, run, f): return f"https://storage.googleapis.com/ecmwf-open-data/{run:%Y%m%d}/{run:%H}z/{cls.path}/0p25/oper/{run:%Y%m%d%H}0000-{f}h-oper-fc"
+    def stream(cls, run): return "oper"
+    @classmethod
+    def base(cls, run, f):
+        s = cls.stream(run)
+        return f"https://storage.googleapis.com/ecmwf-open-data/{run:%Y%m%d}/{run:%H}z/{cls.path}/0p25/{s}/{run:%Y%m%d%H}0000-{f}h-{s}-fc"
     @classmethod
     def latest_run(cls, now):
         import requests
@@ -396,7 +400,12 @@ class _ECMWFOpen:
     def ptype(cls, run, f, rows, prev, out): pass
 
 class IFS(_ECMWFOpen):
-    id, name, run_step, path = "ifs", "ECMWF IFS", 12, "ifs"
+    # 00z/12z ("oper") run out 15 days; ECMWF's free 06z/18z runs ("scda", short cut-off) go out 90 hours
+    id, name, run_step, path = "ifs", "ECMWF IFS", 6, "ifs"
+    @classmethod
+    def stream(cls, run): return "scda" if run.hour in (6, 18) else "oper"
+    @classmethod
+    def hours_for(cls, run): return list(range(0, 91, 6)) if run.hour in (6, 18) else _ECMWFOpen.hours
     derived = ("crain", "csnow", "cicep", "cfrzr")
     fields = {"t2m": ("2t", "sfc"), "d2m": ("2d", "sfc"), "msl": ("msl", "sfc"), "u10": ("10u", "sfc"), "v10": ("10v", "sfc"),
               "gust": ("10fg", "sfc"), "tcc": ("tcc", "sfc"), "pwat": ("tcwv", "sfc"), "cape": ("mucape", "sfc"),
@@ -1340,7 +1349,12 @@ def model_params(S):
 
 def _sig(run, ids): return f"{run.isoformat()}|v{RENDER_VERSION}|{','.join(ids)}"
 
+def use_run(S, run):
+    """Models whose hours depend on the run (ECMWF's 06z/18z go 90 h, 00z/12z 15 days): set S.hours for this run."""
+    if hasattr(S, "hours_for") and run is not None: S.hours = S.hours_for(run)
+
 def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
+    use_run(SOURCES[mid], run)
     """Render the given forecast hours for one run (skipping hours already finished in `cache`). Returns notes."""
     from pathlib import Path
     import shutil

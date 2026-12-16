@@ -243,7 +243,7 @@ def models_step():
         if r.ok: LM = r.json(); live = {m["id"]: m for m in LM.get("models", [])}; AP.update(LM.get("ap") or {})
     except Exception as e: print("live manifest:", e)
     for mid, iso in runs.items():
-        S = models.SOURCES[mid]; run = dt.datetime.fromisoformat(iso); tag = f"{run:%Y%m%d%H}"
+        S = models.SOURCES[mid]; run = dt.datetime.fromisoformat(iso); tag = f"{run:%Y%m%d%H}"; models.use_run(S, run)
         entry, notes = models.assemble(mid, OUT / "models", run, ROOT / "mcache", S.hours)
         old = live.get(mid)
         for n in notes[:12]: errors.append(f"{mid} map: " + n)

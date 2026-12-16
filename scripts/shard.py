@@ -24,6 +24,7 @@ def live_hours():
     except Exception as e:
         print("live hours unknown:", type(e).__name__, e); return None
 
+models.use_run(S, run)
 mine = [f for k, f in enumerate(S.hours) if k % n == i]
 live = live_hours()
 # Self-heal: an hour that is finished here but not live, and whose frames were already pruned, can never be shipped.
