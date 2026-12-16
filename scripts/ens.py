@@ -245,9 +245,11 @@ class _ECMWFEns(_Ens):
         return out
 
 class EPS(_ECMWFEns):
-    """ECMWF IFS ensemble: 50 perturbed members, 0.25 degree, to day 15 (00 and 12 UTC)."""
+    """ECMWF IFS ensemble: 50 perturbed members, 0.25 degree, to day 15 (00/12 UTC) or 144 h (06/18 UTC)."""
     id, name, path, kinds = "eps", "ECMWF EPS", "ifs", ("ef",)
-    tp_in_m = True
+    tp_in_m = True; run_step = 6                               # 06z/18z runs are free too, out to 144 h
+    @classmethod
+    def hours_for(cls, run): return list(range(0, 145, 6)) if run.hour in (6, 18) else list(range(0, 361, 6))
     want = {"t2m": ("2t", "sfc", None), "msl": ("msl", "sfc", None), "tcc": ("tcc", "sfc", None), "pwat": ("tcwv", "sfc", None),
             "z500": ("gh", "pl", "500"), "t850": ("t", "pl", "850"), "tp": ("tp", "sfc", None), "sf": ("sf", "sfc", None)}
     fields = {k: 1 for k in ("t2m", "msl", "tcc", "pwat", "z500", "t850", "apcp", "snow")}
@@ -255,7 +257,7 @@ class EPS(_ECMWFEns):
 class AIFSEns(_ECMWFEns):
     """ECMWF AIFS ensemble (AI): control + 50 members, 0.25 degree, to day 15."""
     id, name, path, kinds, ai_ens = "aifsens", "ECMWF AIFS Ens", "aifs-ens", ("cf", "pf"), True
-    tp_in_m = False
+    tp_in_m = False; run_step = 6                              # all four runs a day go out 15 days
     want = {"t2m": ("2t", "sfc", None), "msl": ("msl", "sfc", None), "tcc": ("tcc", "sfc", None), "pwat": ("tcw", "sfc", None),
             "t850": ("t", "pl", "850"), "tp": ("tp", "sfc", None), "sf": ("sf", "sfc", None)}
     fields = {k: 1 for k in ("t2m", "msl", "tcc", "pwat", "t850", "apcp", "snow")}

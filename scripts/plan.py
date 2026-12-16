@@ -23,8 +23,8 @@ FINDERS = {
     "gdps": lambda: newest(12, 4, lambda t: f"https://dd.weather.gc.ca/{t:%Y%m%d}/WXO-DD/model_gdps/15km/{t:%H}/000/{t:%Y%m%d}T{t:%H}Z_MSC_GDPS_AirTemp_AGL-2m_LatLon0.15_PT000H.grib2")
                     or newest(12, 4, lambda t: f"https://dd.weather.gc.ca/today/model_gdps/15km/{t:%H}/000/{t:%Y%m%d}T{t:%H}Z_MSC_GDPS_AirTemp_AGL-2m_LatLon0.15_PT000H.grib2"),
     "aigfs": lambda: newest(6, 4, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod/aigfs.{t:%Y%m%d}/{t:%H}/model/atmos/grib2/aigfs.t{t:%H}z.sfc.f000.grib2.idx"),
-    "eps": lambda: newest(12, 7, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/ifs/0p25/enfo/{t:%Y%m%d%H}0000-0h-enfo-ef.index"),
-    "aifsens": lambda: newest(12, 7, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/aifs-ens/0p25/enfo/{t:%Y%m%d%H}0000-0h-enfo-pf.index"),
+    "eps": lambda: newest(6, 7, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/ifs/0p25/enfo/{t:%Y%m%d%H}0000-0h-enfo-ef.index"),
+    "aifsens": lambda: newest(6, 7, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/aifs-ens/0p25/enfo/{t:%Y%m%d%H}0000-0h-enfo-pf.index"),
     "geps": lambda: newest(12, 6, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/naefs/prod/cmce.{t:%Y%m%d}/{t:%H}/pgrb2ap5/cmc_gec00.t{t:%H}z.pgrb2a.0p50.f000.idx"),
     "aigefs": lambda: newest(6, 6, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigefs/prod/aigefs.{t:%Y%m%d}/{t:%H}/mem000/model/atmos/grib2/aigefs.t{t:%H}z.pres.f000.grib2.idx"),
     "icon": lambda: newest(6, 3, lambda t: f"https://opendata.dwd.de/weather/nwp/v1/m/icon/p/T_2M/r/{t:%Y-%m-%dT%H}%3A00/s/PT000H00M.grib2"),
