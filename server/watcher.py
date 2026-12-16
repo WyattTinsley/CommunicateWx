@@ -95,7 +95,7 @@ def publish(mid, run, st):
     elif st.get("entry", {}).get("mbase") and st.get("tag") == tag:
         entry["mbase"] = st["entry"]["mbase"]
     if st.get("tag") and st["tag"] != tag:                # new run is live: the previous one goes
-        st.setdefault("drop", []).extend([f"h/{mid}/{st['tag']}/", f"meteo/{mid}/{st['tag']}/"])
+        st.setdefault("drop", []).extend([f"h/{mid}/{st['tag']}/", f"meteo/{mid}/{st['tag']}/", f"acc/{mid}/{st['tag']}/"])
     st.update(tag=tag, index=index, entry=entry)
     # frames that are live are never needed again
     for h in written:

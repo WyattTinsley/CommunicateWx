@@ -13,3 +13,4 @@ zarr
 fsspec
 scipy
 timezonefinder
+boto3

@@ -1,0 +1,185 @@
+"""Running totals (precipitation, snow, sleet, freezing rain) for the deterministic models.
+
+Every forecast hour gets a small record (North America only) with what fell since the run started and the
+6-hour bucket, the precipitation type and the Kuchera snow ratio. Totals for hour F are then the sum of the
+records for every hour up to F, so they work the same whether one machine renders the hours in order or
+GitHub shards render them in parallel. Records are kept on disk and on R2 (acc/{model}/{run}/{hour}.npz),
+so the next build or another shard does not have to fetch the model data again.
+"""
+import io, os, numpy as np
+
+LAT, LON = (8.0, 78.0), (180.0, 320.0)          # North America incl. Alaska/Hawaii, longitudes 0-360
+NEED = ["apcp", "tpacc", "sfacc", "ipacc", "zracc", "crain", "csnow", "cicep", "cfrzr", "t2m", "t850", "t925", "t700"]
+KEYS = ("qpf_tot", "qpf24", "snow_tot", "snow24", "snow6", "snow_kuch", "sleet_tot", "frzr_tot")
+PUBLIC = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstrip("/")
+
+
+def _dir(mid, tag):
+    from pathlib import Path
+    d = Path(os.environ.get("CWX_ACC_DIR", "/tmp/cwx-acc")) / mid / tag
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _crop(da):
+    return da.sortby("latitude").sel(latitude=slice(*LAT), longitude=slice(*LON))
+
+
+def kuchera(tmax_k):
+    """Kuchera snow-to-liquid ratio from the warmest temperature (K) in the lower column."""
+    r = np.where(tmax_k > 271.16, 12 + 2 * (271.16 - tmax_k), 12 + (271.16 - tmax_k))
+    return np.clip(r, 0, 30)
+
+
+def build(S, F, f):
+    """One hour's record from the loaded fields F (dict of DataArrays)."""
+    ref = next((F[k] for k in ("tpacc", "apcp", "t850", "t2m", "msl") if k in F), None)
+    if ref is None: return None
+    g = _crop(ref); shape = g.shape
+
+    def get(k):
+        if k not in F: return None
+        v = np.asarray(_crop(F[k]).values, dtype="float32")
+        return v if v.shape == shape else None
+
+    scale = float(getattr(S, "tp_scale", 1.0))
+    T = get("tpacc")
+    if T is not None and S.id == "gdps" and f >= 12 and float(np.nanmax(T)) < 1.0: scale = 1000.0   # metres, not mm
+    rec = {"lat": g.latitude.values.astype("float32"), "lon": g.longitude.values.astype("float32"), "f": np.int32(f)}
+    for k, src in (("T", "tpacc"), ("S", "sfacc"), ("I", "ipacc"), ("Z", "zracc")):
+        v = get(src)
+        if v is not None: rec[k] = np.clip(np.nan_to_num(v) * scale, 0, None).astype("float32")
+    b = get("apcp")
+    if b is not None: rec["b"] = np.clip(np.nan_to_num(b), 0, None).astype("float32")
+    masks = [get(k) for k in ("crain", "csnow", "cicep", "cfrzr")]
+    if all(m is not None for m in masks):
+        st = np.stack([np.nan_to_num(m) for m in masks]) * np.array([1.0, 1.02, 1.04, 1.06])[:, None, None]
+        cat = np.where(st.max(0) > 0.05, st.argmax(0), 0)
+        rec["c"] = cat.astype("uint8")
+    temps = [get(k) for k in ("t925", "t850", "t700")]
+    temps = [t for t in temps if t is not None]
+    if temps:
+        tmax = np.max(np.stack(temps), axis=0)
+        if float(np.nanmean(tmax)) < 150: tmax = tmax + 273.15              # Celsius -> Kelvin
+        rec["k"] = kuchera(np.nan_to_num(tmax, nan=273.15)).astype("float16")
+    return rec
+
+
+def save(mid, tag, f, rec, upload=True):
+    buf = io.BytesIO(); np.savez_compressed(buf, **rec)
+    data = buf.getvalue()
+    (_dir(mid, tag) / f"{f:03d}.npz").write_bytes(data)
+    if upload: _upload(f"acc/{mid}/{tag}/{f:03d}.npz", data)
+
+
+_s3 = None
+def _upload(key, data):
+    global _s3
+    kid = os.environ.get("R2_ACCESS_KEY_ID") or os.environ.get("AWS_ACCESS_KEY_ID")
+    sec = os.environ.get("R2_SECRET_ACCESS_KEY") or os.environ.get("AWS_SECRET_ACCESS_KEY")
+    ep = os.environ.get("R2_ENDPOINT")
+    if not (kid and sec and ep): return
+    try:
+        if _s3 is None:
+            import boto3
+            _s3 = boto3.client("s3", endpoint_url=ep, aws_access_key_id=kid, aws_secret_access_key=sec, region_name="auto")
+        _s3.put_object(Bucket=os.environ.get("R2_BUCKET", "wyattsweather"), Key=os.environ.get("CWX_PREFIX", "") + key, Body=data,
+                       ContentType="application/octet-stream", CacheControl="public, max-age=31536000, immutable")
+    except Exception as e:
+        print(f"  acc upload {key}: {type(e).__name__}: {str(e)[:80]}", flush=True)
+
+
+def load(mid, tag, f):
+    p = _dir(mid, tag) / f"{f:03d}.npz"
+    if not p.exists(): return None
+    z = np.load(p)
+    return {k: z[k] for k in z.files}
+
+
+def _fetch(mid, tag, f):
+    import requests
+    try:
+        r = requests.get(f"{PUBLIC}/{os.environ.get('CWX_PREFIX', '')}acc/{mid}/{tag}/{f:03d}.npz", timeout=30)
+        if r.status_code == 200 and r.content[:2] == b"PK":
+            (_dir(mid, tag) / f"{f:03d}.npz").write_bytes(r.content); return True
+    except Exception: pass
+    return False
+
+
+def _compute(args):
+    mid, run_iso, f = args
+    import datetime as dt, models
+    S = models.SOURCES[mid]; run = dt.datetime.fromisoformat(run_iso); tag = f"{run:%Y%m%d%H}"
+    keys = set(S.fields) | set(getattr(S, "derived", ()))
+    try:
+        F = S.load(run, f, [k for k in NEED if k in keys])
+        if not F: return f, "not published"
+        rec = build(S, F, f)
+        if rec is None: return f, "no fields"
+        save(mid, tag, f, rec); return f, None
+    except Exception as e:
+        return f, f"{type(e).__name__}: {str(e)[:100]}"
+
+
+def ensure(mid, run, hours, procs=4):
+    """Make sure a record exists locally for every hour in `hours` (disk, then R2, then computed from the model data)."""
+    from concurrent.futures import ThreadPoolExecutor
+    tag = f"{run:%Y%m%d%H}"
+    import shutil
+    for old in _dir(mid, tag).parent.iterdir():                     # records of older runs are not needed any more
+        if old.name != tag: shutil.rmtree(old, ignore_errors=True)
+    miss = [f for f in hours if not (_dir(mid, tag) / f"{f:03d}.npz").exists()]
+    if miss:
+        with ThreadPoolExecutor(8) as ex: got = list(ex.map(lambda f: _fetch(mid, tag, f), miss))
+        miss = [f for f, ok in zip(miss, got) if not ok]
+    bad = {}
+    if miss:
+        from multiprocessing import Pool
+        with Pool(max(1, min(procs, len(miss)))) as pool:
+            for f, err in pool.imap_unordered(_compute, [(mid, run.isoformat(), f) for f in miss]):
+                if err: bad[f] = err
+    print(f"{mid} totals records: {len(hours) - len(bad)}/{len(hours)} ready" + (f", missing {sorted(bad)[:6]}" if bad else ""), flush=True)
+    return bad
+
+
+def totals(mid, run, hours, f):
+    """Totals at hour f (mm of liquid; snow_kuch in mm of snow/10 so that x10 gives inches of snow like 10:1). Raises if a record is missing."""
+    tag = f"{run:%Y%m%d%H}"
+    hs = [h for h in hours if h <= f]
+    recs = {}
+    for h in hs:
+        r = load(mid, tag, h)
+        if r is None:
+            if h == 0: continue
+            raise RuntimeError(f"totals: no record for hour {h}")
+        recs[h] = r
+    ref = recs.get(f) or next(iter(recs.values()))
+    shp = ref["lat"].shape + ref["lon"].shape
+    z = lambda: np.zeros(shp, dtype="float32")
+    out = {k: z() for k in KEYS}
+    prev = 0
+    for h in hs:
+        if h == 0: continue
+        r, p = recs[h], recs.get(prev)
+        gap = h - prev
+
+        def interval(key):
+            if key in r and (prev == 0 or (p is not None and key in p)):
+                return np.clip(r[key].astype("float32") - (p[key].astype("float32") if prev else 0), 0, None)
+            return None
+        q = interval("T")
+        if q is None: q = r["b"].astype("float32") * (gap / 6.0) if "b" in r else z()
+        cat = r.get("c")
+        typed = {}
+        for key, ci in (("S", 1), ("I", 2), ("Z", 3)):
+            v = interval(key)
+            if v is None: v = q * (cat == ci) if cat is not None else z()
+            typed[key] = v
+        snow = typed["S"]; kr = r["k"].astype("float32") if "k" in r else 10.0
+        out["qpf_tot"] += q; out["snow_tot"] += snow; out["snow_kuch"] += snow * kr / 10.0
+        out["sleet_tot"] += typed["I"]; out["frzr_tot"] += typed["Z"]
+        if h > f - 24: out["qpf24"] += q; out["snow24"] += snow
+        if h == f: out["snow6"] = snow * (6.0 / gap)
+        prev = h
+    if "T" in recs.get(f, {}): out["qpf_tot"] = recs[f]["T"].astype("float32")   # exact run total when the model gives it
+    return out, ref["lat"], ref["lon"]
