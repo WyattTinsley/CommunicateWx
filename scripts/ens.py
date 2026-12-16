@@ -26,8 +26,8 @@ def _session():
 
 class _Throttle:
     """At most `per_min` requests a minute from this process (NOMADS blocks addresses that go much faster)."""
-    def __init__(self, per_min):
-        procs = int(os.environ.get("ENS_PROCS") or os.cpu_count() or 1)       # the hour workers run side by side
+    def __init__(self, per_min, procs=None):
+        procs = int(procs or os.environ.get("ENS_PROCS") or os.cpu_count() or 1)       # the hour workers run side by side
         self.gap = 60.0 * procs / per_min if per_min else 0; self.lock = threading.Lock(); self.t = 0.0
     def wait(self):
         if not self.gap: return
@@ -128,7 +128,7 @@ def _load(cls, run, f, need):
     if not T: return None
     grids, acc, sq, n, G = {}, {}, {}, {}, None
     pts = {k: {} for k in PT_VARS}
-    throttle = cls.throttle and _Throttle(cls.throttle)
+    throttle = cls.throttle and _Throttle(cls.throttle, getattr(cls, "procs", None))
     with ThreadPoolExecutor(cls.threads) as pool:
         futs = {pool.submit(_fetch_member, spec, throttle): m for m, spec in T.items()}
         for fu in as_completed(futs):
@@ -257,7 +257,8 @@ def _match(rows, pats):
     return None
 
 class _NcepEns(_Ens):
-    throttle = 90; threads = 6
+    throttle = 110; threads = 6
+    procs = 2              # NOMADS limits requests per address, so fewer hours at once lets each one finish sooner
     want = {}                       # raw key -> (file kind, [patterns]); "{f0}" / "{f}" are filled in
     @classmethod
     def url(cls, run, f, m, kind): raise NotImplementedError
@@ -271,7 +272,7 @@ class _NcepEns(_Ens):
         raise RuntimeError(f"no recent {cls.id} run found")
     @classmethod
     def tasks(cls, run, f):
-        th = _Throttle(cls.throttle); T = {}
+        th = _Throttle(cls.throttle, getattr(cls, "procs", None)); T = {}
         first = cls.members(run)[0]; u0 = cls.url(run, f, first, cls.kinds[0])
         rows0 = _idx(u0, th)
         if rows0 is None: return None

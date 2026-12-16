@@ -1026,7 +1026,7 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
     if jobs:
         import multiprocessing as mp
         limit = int(os.environ.get("HOUR_TIMEOUT", "900"))
-        pool = Pool(procs or os.cpu_count() or 2, maxtasksperchild=4)
+        pool = Pool(procs or getattr(S, "procs", None) or os.cpu_count() or 2, maxtasksperchild=4)
         try:
             it = pool.imap_unordered(_work_tagged, jobs)
             budget = float(os.environ.get("SHARD_BUDGET", "0") or 0)       # seconds; the rest is picked up by the next build
