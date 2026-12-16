@@ -8,13 +8,16 @@ verCheck();setInterval(verCheck,5*60*1000);document.addEventListener("visibility
 const LIVE="https://maps.communicatewx.com/live";
 // The Pages manifest has everything; the always-on server publishes fresher entries for the models it watches.
 // Use the server's entry when it is for the same or a newer run.
+// Turn this on once the always-on server is running (it publishes maps.communicatewx.com/live/...).
+// While it is off the site doesn't ask for those files, so visitors see no 404s and R2 gets no extra reads.
+const HAS_SERVER=false;
 async function loadManifest(){
   const [P,R]=await Promise.all([fetch("data/manifest.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()),
-    fetch(LIVE+"/models.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]);
+    HAS_SERVER?fetch(LIVE+"/models.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null]);
   if(R&&R.models)R.models.forEach(e=>{const ms=P.models||(P.models=[]),i=ms.findIndex(x=>x.id===e.id);if(i<0)ms.push(e);else if(!ms[i].tag||(e.tag||"")>=ms[i].tag)ms[i]=e});
   return P}
 async function liveStamp(){const [a,b]=await Promise.all([fetch("data/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).catch(()=>null),
-  fetch(LIVE+"/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]);return JSON.stringify([a&&a.v,b&&b.v])}
+  HAS_SERVER?fetch(LIVE+"/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null]);return JSON.stringify([a&&a.v,b&&b.v])}
 const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast"],["radar","radar.html","Radar"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["learn","learn.html","Learn"],["mjo","mjo.html","MJO & Teleconnections"]];
 // (style goes through the CSS object model: the pages' security policy blocks style="..." attributes)
 const h=(t,a={},k=[])=>{const e=document.createElement(t);for(const n in a){if(n==="class")e.className=a[n];else if(n==="text")e.textContent=a[n];else if(n==="style")e.style.cssText=a[n];else if(n.startsWith("on"))e[n]=a[n];else if(a[n]!==false)e.setAttribute(n,a[n]===true?"":a[n])}[].concat(k).forEach(c=>c!=null&&e.append(c));return e};

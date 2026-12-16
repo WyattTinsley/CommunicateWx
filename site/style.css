@@ -258,3 +258,6 @@ body[data-page=home] main{max-width:none;padding:0}
 .edhi{color:#c8553d}.edlo{color:#2c6e8f}.editorial.dark .edhi{color:#ff8a6b}.editorial.dark .edlo{color:#6cb4de}
 .edchart{display:block;width:100%;height:auto}
 @media(max-width:640px){.edhead{flex-direction:column;align-items:flex-start}.edhead h3{font-size:1.3rem}}
+
+/* scrollable rows (nav, tabs, ticker) scroll without a visible bar */
+.top nav,.tick,.tabs{scrollbar-width:none}.top nav::-webkit-scrollbar,.tick::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
