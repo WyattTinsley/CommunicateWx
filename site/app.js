@@ -186,6 +186,7 @@ const SCHED=[
   ["GEFS","Planned",[0,6,12,18],[5,0],"31 members, out to day 16"],
   ["ECMWF IFS","Planned",[0,12],[8,0],"Out to day 15; 06z and 18z runs reach day 6"],
   ["ECMWF AIFS","Planned",[0,6,12,18],[7,0],"AI model, out to day 15"],
+  ["NOAA AIGFS","Planned",[0,6,12,18],[4,30],"AI model, out to day 16"],
   ["CMC GDPS","Planned",[0,12],[4,30],"Out to day 10"],
   ["HRRR","Planned",[...Array(24).keys()],[1,0],"Hourly; 00/06/12/18z reach 48 h, others 18 h"],
   ["RRFS","Planned",[0,6,12,18],[2,0],"Replaces NAM (retired Aug 31, 2026). 3 km, hourly cycles, 84 h at 00/06/12/18z"]];
@@ -193,7 +194,7 @@ function schedule(){
   const z=document.getElementById("sched");if(!z)return;
   const base=new Date();base.setUTCHours(0,0,0,0);
   const loc=(hh,[dh,dm])=>{const d=new Date(base.getTime()+((hh+dh)*60+dm)*60000);return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})};
-  const IDS={"GFS":"gfs","GEFS":"gefs","ECMWF IFS":"ifs","ECMWF AIFS":"aifs","CMC GDPS":"gdps","HRRR":"hrrr","RRFS":"rrfs"},live=new Set(((M&&M.models)||[]).map(m=>m.id));
+  const IDS={"GFS":"gfs","GEFS":"gefs","ECMWF IFS":"ifs","ECMWF AIFS":"aifs","NOAA AIGFS":"aigfs","CMC GDPS":"gdps","HRRR":"hrrr","RRFS":"rrfs"},live=new Set(((M&&M.models)||[]).map(m=>m.id));
   const rows=SCHED.map(([n,st0,runs,dl,note])=>{const st=live.has(IDS[n])?"Live":st0;
     const many=runs.length>6,tz=Intl.DateTimeFormat([],{timeZoneName:"short"}).formatToParts(base).find(x=>x.type==="timeZoneName").value;
     return h("tr",{},[h("th",{text:n}),h("td",{},[h("span",{class:"chip "+(st==="Live"?"live":""),text:st})]),
@@ -204,7 +205,10 @@ function schedule(){
 }
 async function init(){
   shell();
-  if(D.page==="home"){document.getElementById("tick").remove();try{M=await(await fetch("data/manifest.json?t="+Date.now())).json()}catch(e){}schedule();return}
+  if(D.page==="home"){document.getElementById("tick").remove();
+    const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
+    if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
+      cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await(await fetch("data/manifest.json?t="+Date.now())).json()}catch(e){}schedule();return}
   if(D.page!=="mjo")document.getElementById("tick").remove();
   try{M=await(await fetch("data/manifest.json?t="+Date.now())).json();T=M.generated}catch(e){}
   if(D.page==='mjo'&&document.getElementById('tick'))ticker();

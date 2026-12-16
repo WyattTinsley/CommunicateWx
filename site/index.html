@@ -7,17 +7,56 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="style.css"></head>
 <body data-page="home">
-<main id="app">
-<section class="land">
-<div class="txt">
-<h1>Wyatt Tinsley</h1>
-<p class="tag">Weather models, climate drivers and the patterns behind them.</p>
-<p>Replace this paragraph with a few lines about yourself: how you got into weather, what you follow, and what this site is for.</p>
-<p>The maps and charts on this site are built from NOAA data and rebuilt as each model run is published.</p>
-<a class="btn" href="models.html">Open the models</a>
-</div>
-<img class="photo" src="photo.jpg" alt="Wyatt" onerror="this.onerror=null;this.src=&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 500'%3E%3Crect width='400' height='500' fill='%2312315a'/%3E%3Ccircle cx='200' cy='190' r='72' fill='%2336587f'/%3E%3Cpath d='M60 500c0-110 60-170 140-170s140 60 140 170z' fill='%2336587f'/%3E%3C/svg%3E&quot;">
+<main id="app" class="home">
+<section class="hero" aria-labelledby="hero-h">
+  <img class="hero-sky" id="heroSky" alt="Live GOES-19 satellite view of the United States" src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg" fetchpriority="high">
+  <div class="hero-in">
+    <h1 id="hero-h">Weather you can actually understand.</h1>
+    <p class="hero-sub">CommunicateWx takes the same radar, satellite and computer-model data forecasters use and puts it in front of everyone, with plain-language explanations of what it means for you.</p>
+    <div class="hero-cta"><a class="btn" href="radar.html">See the live radar</a><a class="btn ghost" href="models.html">Explore forecast models</a></div>
+  </div>
+  <p class="hero-cap" id="heroCap">Live: the United States from the GOES-19 weather satellite</p>
 </section>
+
+<section class="mission" aria-labelledby="m-h">
+  <h2 id="m-h">Weather shouldn't need a translator.</h2>
+  <div class="mission-txt">
+    <p>Every day, forecasters look at the same tools you'll find here: radar, satellite and the big computer models that simulate the atmosphere days ahead. Most of that information is public, but it's buried behind jargon, odd color scales and maps built for experts.</p>
+    <p>CommunicateWx exists to close that gap. The goal is simple: get good weather information, and the know-how to read it, to regular folks. When you understand why a storm might turn to sleet, or why two models disagree, you can make better calls for your family, your work and your weekend.</p>
+  </div>
+</section>
+
+<section class="tools" aria-labelledby="t-h">
+  <h2 id="t-h">What you'll find here</h2>
+  <ul class="tool-list">
+    <li><a href="radar.html"><b>Radar &amp; Satellite</b><span>Where rain, snow and storms are right now, with active warnings from the National Weather Service. Start here when weather is happening.</span></a></li>
+    <li><a href="models.html"><b>Forecast models</b><span>Maps from the GFS, European, Canadian and AI models out to 16 days: temperature, rain and snow, wind and more. Use these to see what's coming.</span></a></li>
+    <li><a href="meteograms.html"><b>Meteograms</b><span>A forecast for one place, hour by hour, as simple charts. Pick your nearest airport and see temperature, rain and wind at a glance.</span></a></li>
+    <li><a href="mjo.html"><b>MJO &amp; Stratosphere</b><span>The slow-moving patterns in the tropics and high up over the pole that steer the weather weeks ahead.</span></a></li>
+    <li><a href="teleconnections.html"><b>Teleconnections &amp; ENSO</b><span>El Niño, La Niña and the big pressure patterns that tilt a whole season warmer, colder, wetter or drier.</span></a></li>
+  </ul>
+</section>
+
+<section class="learn" aria-labelledby="l-h">
+  <h2 id="l-h">Weather words, explained</h2>
+  <p class="learn-lede">Tap a question to open it.</p>
+  <details><summary>What is a weather model?</summary><p>A computer program that takes today's measurements from weather balloons, satellites, planes and ground stations, then uses the physics of the atmosphere to step forward in time. Each new "run" starts from fresh measurements, usually every 6 or 12 hours.</p></details>
+  <details><summary>Why do the models disagree?</summary><p>Small errors in today's measurements grow over time, and every model handles physics a little differently. Agreement between models means more confidence. Big disagreement means the forecast is still uncertain, so check back as the event gets closer.</p></details>
+  <details><summary>What's an ensemble?</summary><p>The same model run many times with slightly different starting conditions. If most runs show snow, snow is likely. If they split, there are several possible outcomes. The "mean" is the average of all the runs.</p></details>
+  <details><summary>What's the difference between AI models and regular ones?</summary><p>Regular models solve physics equations. AI models like ECMWF's AIFS and NOAA's AIGFS learned patterns from decades of past weather and are very fast. They're often competitive with regular models, but they're newer, so it's worth comparing them side by side.</p></details>
+  <details><summary>How do rain, sleet and freezing rain happen?</summary><p>It depends on the temperatures between the cloud and the ground. Snow falls when it stays below freezing all the way down. A warm layer above the ground melts snow into rain: if the air near the ground is cold enough to refreeze it into ice pellets, that's sleet. If the drops stay liquid and freeze only when they hit the cold ground, that's freezing rain.</p></details>
+  <details><summary>What does radar actually show?</summary><p>Radar sends out pulses and listens for echoes off raindrops, snowflakes and hail. Brighter colors mean more or bigger particles, so heavier precipitation. Radar can't always tell rain from snow, and it can overshoot light snow far away from the radar site.</p></details>
+</section>
+
+<section class="about" aria-labelledby="a-h">
+  <img class="photo" src="photo.jpg" alt="Wyatt Tinsley" loading="lazy" onerror="this.remove()">
+  <div>
+    <h2 id="a-h">Who's behind this</h2>
+    <p>CommunicateWx is built and run by Wyatt Tinsley. Every map and chart is made from free public data from NOAA, the National Weather Service, ECMWF and Environment Canada, and refreshed as new data comes in.</p>
+    <p>Questions, ideas or a weather word you'd like explained? Reach out anytime.</p>
+  </div>
+</section>
+
 <section class="sched" id="sched"></section>
 </main>
 <script src="app.js"></script></body></html>
