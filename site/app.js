@@ -381,6 +381,26 @@ async function next18(){
     h("p",{class:"n18say",text:say}),h("div",{class:"n18row"},cells),
     h("p",{class:"note",text:`From the ${m.name} ${m.init||""} run, hour by hour at the nearest model grid point. Bars show rain or snow each hour (green rain, blue snow, purple sleet, pink ice).`})]));
   box.hidden=false}
+// ---- Home: what changed for your town since the previous ensemble run (written from the numbers, every run)
+async function whatChanged(){
+  const box=document.getElementById("changed");if(!box||!M)return;
+  const ens=(M.models||[]).filter(m=>m.ensmeteo&&(m.ensmeteo.runs||[]).length>=2&&m.base);if(!ens.length)return;
+  let ap="";try{ap=localStorage.getItem("meteoAirport")||""}catch(e){}
+  const pts=(M.models||[]).flatMap(m=>(m.meteo||m.hourly||[]).flatMap(s=>s.airports||[]));const me=pts.find(x=>x.id===ap)||pts.find(x=>x.id==="KLFI")||pts[0];if(!me||me.lat==null)return;
+  const J=u=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()});const lines=[];
+  for(const m of ens.slice(0,3)){const E=m.ensmeteo,[t1,t0]=E.runs;try{
+    const X=await J(`${m.base}/ens/${m.id}/${t1}/index.json`);let best=null,bd=1e9,bst=null;
+    X.states.forEach(s=>s.airports.forEach(e=>{const d=(e.lat-me.lat)**2+((e.lon-me.lon)*Math.cos(me.lat*Math.PI/180))**2;if(d<bd){bd=d;best=e;bst=s.st}}));if(!best||bd>1.2)continue;
+    const [C,P]=await Promise.all([J(`${m.base}/ens/${m.id}/${t1}/${bst}/mean.json`),J(`${m.base}/ens/${m.id}/${t0}/${bst}/mean.json`)]);
+    const r0=t=>Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10)),a=Date.now(),b=a+7*864e5;
+    const agg=(X,t,v,avg)=>{const A=X.ap[best.id]&&X.ap[best.id][v];if(!A)return null;let s=0,n=0;X.hours.forEach((f,i)=>{const ms=r0(t)+f*3600e3;if(ms>a&&ms<=b&&A[i]!=null){s+=A[i];n++}});return n?(avg?s/n:s):null};
+    const dq=(agg(C,t1,"apcp")??0)-(agg(P,t0,"apcp")??0),ds=(agg(C,t1,"snow")??0)-(agg(P,t0,"snow")??0),tc=agg(C,t1,"t2m",1),tp=agg(P,t0,"t2m",1),dt_=tc!=null&&tp!=null?tc-tp:0;
+    const bits=[];if(Math.abs(dq)>=.1)bits.push(`${dq>0?"wetter":"drier"} (${dq>0?"+":"−"}${Math.abs(dq).toFixed(2)} in)`);if(Math.abs(ds)>=.5)bits.push(`${ds>0?"snowier":"less snowy"} (${ds>0?"+":"−"}${Math.abs(ds).toFixed(1)} in)`);if(Math.abs(dt_)>=1.5)bits.push(`${Math.abs(dt_).toFixed(0)}° ${dt_>0?"warmer":"colder"} on average`);
+    const fr=t=>t.slice(8,10)+"z";lines.push(`${m.name} (${fr(t0)} → ${fr(t1)} run): `+(bits.length?"the next 7 days turned "+bits.join(", ")+".":"little change for the next 7 days."))}catch(e){}}
+  if(!lines.length)return;
+  box.replaceChildren(h("div",{class:"n18in"},[h("div",{class:"n18top"},[h("h2",{text:"What changed since the last run"}),h("a",{href:"forecast.html#ap="+me.id,text:me.n+" · full forecast →"})]),
+    h("ul",{class:"chg"},lines.map(t=>h("li",{text:t}))),h("p",{class:"note",text:"Each ensemble runs dozens of versions of the forecast. When the newest run shifts the same way the one before did, that trend is worth watching; one jump often bounces back."})]));
+  box.hidden=false}
 async function init(){
   shell();phoneTabs();applyPhone();
   if(D.page==="home"){document.getElementById("tick").remove();
@@ -388,7 +408,7 @@ async function init(){
     document.querySelectorAll(".about .photo").forEach(i=>{const gone=()=>i.remove();i.addEventListener("error",gone);if(i.complete&&!i.naturalWidth)gone()});
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
-      cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}next18();schedule();return}
+      cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}next18();whatChanged();schedule();return}
   if(D.page!=="mjo")document.getElementById("tick").remove();
   if(D.page==="models"&&typeof loadNotes==="function")loadNotes().then(N=>{if(!N.length)return;const n=N[0],tb=document.querySelector(".vwrap");if(!tb)return;
     tb.before(h("details",{class:"fnbar"},[h("summary",{},[h("b",{text:"Forecaster's note"}),` · ${n.date?n.date+" · ":""}${n.head}`]),noteEl(n)]))});
