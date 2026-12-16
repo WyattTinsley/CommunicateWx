@@ -12,7 +12,7 @@ for(const fn of ["append","prepend","replaceChildren"]){const o=Element.prototyp
 // Use the server's entry when it is for the same or a newer run.
 // Turn this on once the always-on server is running (it publishes maps.communicatewx.com/live/...).
 // While it is off the site doesn't ask for those files, so visitors see no 404s and R2 gets no extra reads.
-const HAS_SERVER=false;
+const HAS_SERVER=true;
 async function loadManifest(){
   const [P,R]=await Promise.all([fetch("data/manifest.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()),
     HAS_SERVER?fetch(LIVE+"/models.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null]);
