@@ -400,12 +400,10 @@ class _ECMWFOpen:
     def ptype(cls, run, f, rows, prev, out): pass
 
 class IFS(_ECMWFOpen):
-    # 00z/12z ("oper") run out 15 days; ECMWF's free 06z/18z runs ("scda", short cut-off) go out 90 hours
+    # 00z/12z run out 15 days; ECMWF's free 06z/18z runs (same "oper" files) go out 144 hours
     id, name, run_step, path = "ifs", "ECMWF IFS", 6, "ifs"
     @classmethod
-    def stream(cls, run): return "scda" if run.hour in (6, 18) else "oper"
-    @classmethod
-    def hours_for(cls, run): return list(range(0, 91, 6)) if run.hour in (6, 18) else _ECMWFOpen.hours
+    def hours_for(cls, run): return list(range(0, 145, 6)) if run.hour in (6, 18) else _ECMWFOpen.hours
     derived = ("crain", "csnow", "cicep", "cfrzr")
     fields = {"t2m": ("2t", "sfc"), "d2m": ("2d", "sfc"), "msl": ("msl", "sfc"), "u10": ("10u", "sfc"), "v10": ("10v", "sfc"),
               "gust": ("10fg", "sfc"), "tcc": ("tcc", "sfc"), "pwat": ("tcwv", "sfc"), "cape": ("mucape", "sfc"),
