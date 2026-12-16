@@ -179,6 +179,18 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const lab=h("span",{class:"hr"}),play=h("button",{class:"go",text:"Play"});
   const hsel=h("select",{class:"hsel","aria-label":"Forecast hour",onchange(){stop();S.f=+hsel.value;render()}});
   const hrLabel=f=>{const d=new Date(Date.parse(S.m.run+"Z")+f*3600e3);return "F"+String(f).padStart(3,"0")+" · "+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getUTCDay()]+" "+String(d.getUTCHours()).padStart(2,"0")+"Z"};
+  // Copy / save the map exactly as shown, with a small credit line so it can be pasted into a post or chat
+  function mapPng(){return new Promise((ok,no)=>{const pad=26,o=document.createElement("canvas");o.width=cv.width;o.height=cv.height+pad;const c=o.getContext("2d");
+    c.fillStyle="#0b0f17";c.fillRect(0,0,o.width,o.height);c.drawImage(cv,0,0);c.fillStyle="#cfd6e4";c.font="600 14px system-ui,sans-serif";c.textBaseline="middle";
+    const p=(S.m.params||[]).find(q=>q.id===S.p);c.fillText(`${S.m.name} · ${p?p.name:S.p} · ${S.m.init} run · ${hrLabel(S.f)}`,10,cv.height+pad/2);
+    c.textAlign="right";c.fillText("communicatewx.com",o.width-10,cv.height+pad/2);o.toBlob(b=>b?ok(b):no(new Error("no image")),"image/png")})}
+  const mapName=()=>[S.m.id,S.m.tag||tagOf(S.m),S.r,S.p,"f"+pad(S.f)].join("-")+".png";
+  function saveBlob(b,n){const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+  const copyb=h("button",{class:"gifb",text:"Copy",title:"Copy this map image to paste into a post or message",async onclick(){
+    stop();try{if(!navigator.clipboard||!window.ClipboardItem)throw new Error("no clipboard");
+      await navigator.clipboard.write([new ClipboardItem({"image/png":mapPng()})]);toast("Map copied. Paste it anywhere.")}
+    catch(e){try{saveBlob(await mapPng(),mapName());toast("This browser can't copy images, so it was saved instead")}catch(_){toast("Couldn't copy the map")}}}});
+  const saveb=h("button",{class:"gifb",text:"Save",title:"Download this map as a PNG",async onclick(){stop();try{saveBlob(await mapPng(),mapName())}catch(e){toast("Couldn't save the map")}}});
   const gifb=h("button",{class:"gifb",text:"GIF",title:"Save this loop as an animated GIF",async onclick(){
     if(gifb.disabled)return;stop();gifb.disabled=true;const H=hrs(),key=[S.m.id,S.r,S.p].join("-");
     try{const {GIFEncoder,quantize,applyPalette}=await import("https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js");
@@ -196,7 +208,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       if(t-last>=(450/S.speed)+dwell){const im=await fetchFrame(nx);if(!S.playing)return;if(im){last=t;S.f=nx;render()}}
       raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}
   play.onclick=()=>{if(S.playing){stop();return}S.playing=true;play.textContent="Pause";loop()};
-  bar.append(h("button",{text:"⏮","aria-label":"First hour",onclick(){stop();S.f=hrs()[0];render()}}),h("button",{text:"◀","aria-label":"Previous hour",onclick(){stop();step(-1)}}),play,h("button",{text:"▶","aria-label":"Next hour",onclick(){stop();step(1)}}),h("button",{text:"⏭","aria-label":"Last hour",onclick(){stop();const H=hrs();S.f=H[H.length-1];render()}}),slider,hsel,spd,gifb,lab,status);
+  bar.append(h("button",{text:"⏮","aria-label":"First hour",onclick(){stop();S.f=hrs()[0];render()}}),h("button",{text:"◀","aria-label":"Previous hour",onclick(){stop();step(-1)}}),play,h("button",{text:"▶","aria-label":"Next hour",onclick(){stop();step(1)}}),h("button",{text:"⏭","aria-label":"Last hour",onclick(){stop();const H=hrs();S.f=H[H.length-1];render()}}),slider,hsel,spd,copyb,saveb,gifb,lab,status);
   // ---- compare: the same product, region and valid time from a second model, side by side or with a swipe divider
   const cv2=h("canvas",{class:"mapcv"}),ctx2=cv2.getContext("2d"),labA=h("div",{class:"cmpl"}),labB=h("div",{class:"cmpl"}),
     paneA=h("div",{class:"cmpp"},[labA]),paneB=h("div",{class:"cmpp"},[labB,cv2]),cmpWrap=h("div",{class:"cmpw"}),msgB=h("div",{class:"cmpmsg"});
