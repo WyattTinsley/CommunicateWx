@@ -1,5 +1,5 @@
 """Works out, for every model, the newest run whose first file is published, and the shard matrix for the workflow. Needs only `requests`."""
-import datetime as dt, json, os, requests
+import datetime as dt, json, os, re, requests
 
 MODELS = {"hrrr": 6, "rrfs": 5, "gfs": 8, "ifs": 4, "gdps": 3, "aifs": 4, "aigfs": 5, "gefs": 4, "eps": 6, "aifsens": 6, "geps": 6, "aigefs": 8}      # model id -> number of parallel shard jobs
 now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, minute=0, second=0, microsecond=0)
@@ -56,8 +56,21 @@ for m, fu in futs.items():
     else: print("no run found for", m, "(timed out)" if not fu.done() else "", flush=True)
 pool.shutdown(wait=False, cancel_futures=True)
 gh = {}                                               # how far GitHub's own copy of each run got
-try: gh = {e["id"]: (e.get("tag"), e.get("nh", 0)) for e in requests.get("https://communicatewx.com/data/manifest.json", params={"t": now.isoformat()}, timeout=15).json().get("models", [])}
+found = bool(runs)
+GHE = {}
+try:
+    GHE = {e["id"]: e for e in requests.get("https://communicatewx.com/data/manifest.json", params={"t": now.isoformat()}, timeout=15).json().get("models", [])}
+    gh = {k: (e.get("tag"), e.get("nh", 0)) for k, e in GHE.items()}
 except Exception: pass
+# A model whose newest run is already fully on the site (every hour, current map style) needs no machines this time.
+# Leaving it out frees GitHub's 20 job slots, so the models still coming in start at once instead of queueing.
+try: RV = int(re.search(r"^RENDER_VERSION\s*=\s*(\d+)", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "models.py")).read(), re.M).group(1))
+except Exception: RV = None
+for m in list(runs):
+    e, t = GHE.get(m) or {}, dt.datetime.fromisoformat(runs[m]).strftime("%Y%m%d%H")
+    ver = str(e.get("sig", "")).split("-")[0].lstrip("v")
+    if RV and e.get("hp") and e.get("tag") == t and e.get("all_n") and e.get("nh", 0) >= e["all_n"] and ver == str(RV):
+        print(m, t, "is complete on the site; no shards this build"); runs.pop(m)
 # Models the server is keeping up with: it draws their big maps (North America, CONUS, hemisphere) within minutes,
 # and GitHub's parallel machines draw only the state and regional close-ups, which take the server's 2 CPUs hours.
 FAST = "na,conus"          # the hemisphere maps go to GitHub too: the server spends its 2 CPUs on the maps people open first
@@ -66,7 +79,7 @@ for m in list(runs):
     t = dt.datetime.fromisoformat(runs[m]).strftime("%Y%m%d%H")
     if m in srv and srv[m][0] >= t:
         print("server has", m, srv[m], "- GitHub draws only states and regions"); skip[m] = FAST
-if not runs: raise SystemExit("no model runs found")
+if not found: raise SystemExit("no model runs found")
 matrix = {"include": [{"model": m, "shard": i, "n": MODELS[m], "run": r, "skip": skip.get(m, "")} for m, r in runs.items() for i in range(MODELS[m])]}
 print("runs", runs, flush=True)
 out = os.environ.get("GITHUB_OUTPUT")
