@@ -1,0 +1,28 @@
+name: Test the server watcher
+on:
+  workflow_dispatch:
+    inputs:
+      models: { description: "models", default: "gfs" }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+      R2_BUCKET: wyattsweather
+      R2_PUBLIC_URL: https://maps.communicatewx.com
+      CWX_STATE: /tmp/cwx
+      CWX_PREFIX: wtest/
+      CWX_ONCE: "1"
+      CWX_AHEAD: "2"
+      CWX_MODELS: ${{ inputs.models }}
+      MODEL_REGIONS: conus,na,s_va
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt boto3
+      - run: python -u server/watcher.py
+      - run: curl -s "https://maps.communicatewx.com/wtest/live/live.json?t=$(date +%s)"; echo; curl -s "https://maps.communicatewx.com/wtest/live/models.json?t=$(date +%s)" | head -c 600

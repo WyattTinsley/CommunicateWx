@@ -34,6 +34,14 @@ ENS = {"eps", "aifsens", "geps", "aigefs"}
 if (dt.datetime.now(dt.timezone.utc).minute // 15) % 2 and os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
     for m in ENS: MODELS.pop(m, None)
     print("ensembles skipped this build")
+# Models the always-on server is watching (fresh heartbeat on R2) are left to it; if it stops, GitHub takes them back.
+try:
+    hb = requests.get("https://maps.communicatewx.com/live/live.json", params={"t": now.isoformat()}, timeout=15).json()
+    age = (dt.datetime.utcnow() - dt.datetime.fromisoformat(hb["heartbeat"].rstrip("Z"))).total_seconds()
+    if age < 900:
+        for m in hb.get("models", []): MODELS.pop(m, None)
+        print("server is watching", hb.get("models"), f"(heartbeat {int(age)} s ago)")
+except Exception as e: print("no server heartbeat:", type(e).__name__)
 runs = {}
 from concurrent.futures import ThreadPoolExecutor, wait
 pool = ThreadPoolExecutor(len(MODELS))

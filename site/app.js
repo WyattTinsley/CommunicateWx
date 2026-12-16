@@ -5,6 +5,16 @@ async function verCheck(){try{const L=await(await fetch("data/live.json?t="+Date
   if(L&&L.app&&APPV&&L.app>APPV){const k="cwxReload"+L.app;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
     await fetch(location.pathname,{cache:"reload"}).catch(()=>{});location.reload()}}catch(e){}}
 verCheck();setInterval(verCheck,5*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)verCheck()});
+const LIVE="https://maps.communicatewx.com/live";
+// The Pages manifest has everything; the always-on server publishes fresher entries for the models it watches.
+// Use the server's entry when it is for the same or a newer run.
+async function loadManifest(){
+  const [P,R]=await Promise.all([fetch("data/manifest.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()),
+    fetch(LIVE+"/models.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]);
+  if(R&&R.models)R.models.forEach(e=>{const ms=P.models||(P.models=[]),i=ms.findIndex(x=>x.id===e.id);if(i<0)ms.push(e);else if(!ms[i].tag||(e.tag||"")>=ms[i].tag)ms[i]=e});
+  return P}
+async function liveStamp(){const [a,b]=await Promise.all([fetch("data/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).catch(()=>null),
+  fetch(LIVE+"/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]);return JSON.stringify([a&&a.v,b&&b.v])}
 const NAV=[["home","index.html","Home"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["mjo","mjo.html","MJO"],["tele","teleconnections.html","Teleconnections"],["radar","radar.html","Radar & Satellite"]];
 const h=(t,a={},k=[])=>{const e=document.createElement(t);for(const n in a){if(n==="class")e.className=a[n];else if(n==="text")e.textContent=a[n];else if(n.startsWith("on"))e[n]=a[n];else if(a[n]!==false)e.setAttribute(n,a[n]===true?"":a[n])}[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
 const D=document.body.dataset,app=document.getElementById("app");
@@ -171,12 +181,12 @@ function models(){
   app.append(h("h1",{text:"Models"}),mtabs2,h("div",{class:"vwrap"},[left,h("div",{class:"vmid"},[bar,stage]),right]));
   document.onkeydown=e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
   side();setView();
-  let lastV=Object.fromEntries(MS.map(m=>[m.id,m.v]));
+  let lastV=Object.fromEntries(MS.map(m=>[m.id,m.v])),lastStamp=null;liveStamp().then(x=>{lastStamp=x}).catch(()=>{});
   async function poll(){
     if(document.hidden)return;
-    let L;try{L=await(await fetch("data/live.json?t="+Date.now(),{cache:"no-store"})).json()}catch(e){return}
-    if(!L||!L.v||!Object.entries(L.v).some(([id,v])=>lastV[id]!==undefined&&lastV[id]!==v))return;
-    let N;try{N=await(await fetch("data/manifest.json?t="+Date.now(),{cache:"no-store"})).json()}catch(e){return}
+    let L;try{L=await liveStamp()}catch(e){return}
+    if(L===lastStamp)return;lastStamp=L;
+    let N;try{N=await loadManifest()}catch(e){return}
     const before=hrs().slice(),oldTag=tagOf(S.m);
     (N.models||[]).forEach(n=>{const m=MS.find(x=>x.id===n.id);if(m&&m.v!==n.v){for(const k in m)delete m[k];Object.assign(m,n)}});
     lastV=Object.fromEntries(MS.map(m=>[m.id,m.v]));T=N.generated||T;
@@ -276,9 +286,9 @@ async function init(){
     document.querySelectorAll(".about .photo").forEach(i=>{const gone=()=>i.remove();i.addEventListener("error",gone);if(i.complete&&!i.naturalWidth)gone()});
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
-      cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await(await fetch("data/manifest.json?t="+Date.now())).json()}catch(e){}schedule();return}
+      cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}schedule();return}
   if(D.page!=="mjo")document.getElementById("tick").remove();
-  try{M=await(await fetch("data/manifest.json?t="+Date.now())).json();T=M.generated}catch(e){}
+  try{M=await loadManifest();T=M.generated}catch(e){}
   if(D.page==='mjo'&&document.getElementById('tick'))ticker();
   if(!M){app.append(h("h1",{text:"No data yet"}),h("p",{class:"note",text:"data/manifest.json is missing. Run the Update weather site workflow in the Actions tab."}));return}
   ({models,mjo,enso:groupPage,tele,meteo:window.meteo,radar:window.radar})[D.page]();

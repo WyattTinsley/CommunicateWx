@@ -1,0 +1,161 @@
+"""CommunicateWx always-on watcher.
+
+Runs on the free Oracle Cloud server as a systemd service. Every minute it asks each model centre whether the next
+forecast hours are out; when one lands it draws that hour, uploads it to R2 as one hour pack, and updates the run
+index plus live/models.json, which the site reads every minute. New hours show up a few minutes after they are
+posted, instead of waiting for the next GitHub build.
+
+GitHub keeps building the site pages, the ensembles and everything else. While this watcher's heartbeat
+(live/live.json) is fresh, the GitHub build leaves the models listed there alone; if the server stops, GitHub picks
+them up again by itself.
+"""
+import datetime as dt, hashlib, json, os, pathlib, shutil, sys, time, traceback
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import models, pack          # noqa: E402
+
+MODELS = [m for m in os.environ.get("CWX_MODELS", "gfs,aigfs,ifs,aifs,gdps,gefs").split(",") if m in models.SOURCES]
+STATE = pathlib.Path(os.environ.get("CWX_STATE", "/var/lib/cwx"))
+CACHE = STATE / "mcache"; OUT = STATE / "out"
+BASE = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstrip("/")
+BUCKET = os.environ.get("R2_BUCKET", "wyattsweather")
+PROCS = int(os.environ.get("CWX_PROCS", "4"))
+PREFIX = os.environ.get("CWX_PREFIX", "")                # tests write under e.g. "wtest/" so the live site is untouched
+ONCE = os.environ.get("CWX_ONCE") == "1"
+AHEAD = int(os.environ.get("CWX_AHEAD", "3"))            # how many not-yet-drawn hours to try per model per pass
+RUN_CHECK = 300                                          # seconds between "is there a newer run?" checks
+os.environ.setdefault("AIRPORT_CACHE", str(STATE / "airports.json"))
+os.environ.setdefault("HERBIE_DIR", str(STATE / "herbie"))
+
+def log(*a): print(dt.datetime.utcnow().strftime("%H:%M:%S"), *a, flush=True)
+
+_s3 = None
+def s3():
+    global _s3
+    if _s3 is None:
+        import boto3
+        _s3 = boto3.client("s3", endpoint_url=os.environ["R2_ENDPOINT"], aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
+                           aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"], region_name="auto")
+    return _s3
+
+def put(key, body, ctype, cache="public, max-age=31536000, immutable"):
+    if isinstance(body, (str, pathlib.Path)) and not isinstance(body, bytes) and pathlib.Path(body).exists():
+        body = pathlib.Path(body).read_bytes()
+    elif isinstance(body, str): body = body.encode()
+    for k in range(4):
+        try: s3().put_object(Bucket=BUCKET, Key=PREFIX + key, Body=body, ContentType=ctype, CacheControl=cache); return
+        except Exception as e: log("upload retry", key, type(e).__name__); time.sleep(3 + 5 * k)
+    raise RuntimeError(f"upload failed: {key}")
+
+def delete_prefix(prefix):
+    n = 0
+    for page in s3().get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix=PREFIX + prefix):
+        keys = [{"Key": o["Key"]} for o in page.get("Contents", [])]
+        for i in range(0, len(keys), 1000):
+            s3().delete_objects(Bucket=BUCKET, Delete={"Objects": keys[i:i + 1000]}); n += len(keys[i:i + 1000])
+    log("removed", n, "files under", prefix)
+
+# ----------------------------------------------------------------------------- state
+SF = STATE / "state.json"
+def load_state():
+    try: return json.loads(SF.read_text())
+    except Exception: return {}
+def save_state(S):
+    tmp = SF.with_suffix(".tmp"); tmp.write_text(json.dumps(S)); tmp.replace(SF)
+
+def done_hours(mid):
+    d = CACHE / mid / "done"
+    return {int(p.stem) for p in d.glob("*.json")} if d.exists() else set()
+
+# ----------------------------------------------------------------------------- publishing
+def publish(mid, run, st):
+    """Hour packs for every drawn hour that is not live yet, the run index, and (every few hours) airport data."""
+    S = models.SOURCES[mid]; tag = f"{run:%Y%m%d%H}"
+    shutil.rmtree(OUT, ignore_errors=True)
+    entry, notes = models.assemble(mid, OUT / "site" / "data" / "models", run, CACHE, S.hours)
+    prev = st.get("index") if st.get("tag") == tag else None
+    index, written = pack.build_hour_packs(entry, CACHE / "frames", OUT / "packs", tag, prev)
+    if not index["h"]: return False
+    pack.regions_from_index(entry, index)
+    for h in written:
+        name = index["h"][str(h)][0]
+        put(f"h/{mid}/{tag}/{name}.pk", OUT / "packs" / "h" / mid / tag / f"{name}.pk", "application/octet-stream")
+    hrs = sorted(int(h) for h in index["h"])
+    v = f"{tag}-{len(hrs)}-{hashlib.md5(json.dumps(index['h'], sort_keys=True).encode()).hexdigest()[:6]}"
+    put(f"h/{mid}/{tag}/index.json", json.dumps(index, separators=(",", ":")), "application/json")
+    entry.update(base=BASE + ("/" + PREFIX.rstrip("/") if PREFIX else ""), hp=True, tag=tag, nh=len(hrs), all=list(S.hours), all_n=len(S.hours), v=v, src="server")
+    # airport meteogram data: ~50 files, so only for a new run, every 4th new hour, or the last hour
+    md = OUT / "site" / "data" / "meteo" / mid
+    if entry.get("meteo") and md.exists():
+        last = st.get("meteo_n", 0) if st.get("tag") == tag else -99
+        if len(hrs) - last >= 4 or len(hrs) >= len(S.hours) or last < 0:
+            for f in md.glob("*.json"): put(f"meteo/{mid}/{tag}/{f.name}", f, "application/json", "public, max-age=60")
+            st["meteo_n"] = len(hrs)
+        entry["mbase"] = f"{BASE}/{PREFIX}meteo/{mid}/{tag}"
+    elif st.get("entry", {}).get("mbase") and st.get("tag") == tag:
+        entry["mbase"] = st["entry"]["mbase"]
+    if st.get("tag") and st["tag"] != tag:                # new run is live: the previous one goes
+        st.setdefault("drop", []).extend([f"h/{mid}/{st['tag']}/", f"meteo/{mid}/{st['tag']}/"])
+    st.update(tag=tag, index=index, entry=entry)
+    # frames that are live are never needed again
+    for h in written:
+        for p in (CACHE / "frames" / mid).glob(f"*/*/{h:03d}.webp"): p.unlink(missing_ok=True)
+    log(f"{mid} {tag}: published {written} ({len(hrs)}/{len(S.hours)} live)")
+    for n in notes[:5]: log("  note:", n)
+    return bool(written)
+
+def publish_live(S_all):
+    ents = [S_all[m]["entry"] for m in MODELS if S_all.get(m, {}).get("entry")]
+    now = dt.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
+    put("live/models.json", json.dumps({"generated": now, "models": ents}, separators=(",", ":")), "application/json", "public, max-age=30")
+    put("live/live.json", json.dumps({"heartbeat": now, "models": MODELS, "v": {e["id"]: e["v"] for e in ents}}, separators=(",", ":")),
+        "application/json", "public, max-age=30")
+
+# ----------------------------------------------------------------------------- main loop
+def step(mid, S_all):
+    S = models.SOURCES[mid]; st = S_all.setdefault(mid, {})
+    now = dt.datetime.utcnow()
+    if time.time() - st.get("checked", 0) > RUN_CHECK or not st.get("run"):
+        try:
+            run = S.latest_run(now); st["checked"] = time.time()
+            if run.isoformat() != st.get("run"):
+                log(f"{mid}: run {run:%Y-%m-%d %HZ}" + (f" (was {st.get('run')})" if st.get("run") else ""))
+                st["run"] = run.isoformat()
+        except Exception as e:
+            log(f"{mid}: run check failed: {type(e).__name__}: {str(e)[:120]}"); st["checked"] = time.time() - RUN_CHECK + 60
+            if not st.get("run"): return False
+    run = dt.datetime.fromisoformat(st["run"])
+    have = done_hours(mid) if (CACHE / mid / "run.txt").exists() and (CACHE / mid / "run.txt").read_text().startswith(run.isoformat()) else set()
+    todo = [f for f in S.hours if f not in have][:AHEAD]
+    if not todo: return False
+    notes = models.render_hours(mid, CACHE / "frames", run, todo, CACHE, procs=PROCS)
+    for n in notes[:3]: log(f"  {mid}: {n}")
+    new = done_hours(mid) - have
+    if not new: return False
+    return publish(mid, run, st)
+
+def main():
+    STATE.mkdir(parents=True, exist_ok=True)
+    S_all = load_state()
+    log("watching", MODELS)
+    last_live = 0
+    while True:
+        t0 = time.time(); changed = False
+        for mid in MODELS:
+            try: changed |= step(mid, S_all)
+            except Exception: log(f"{mid}: error"); traceback.print_exc()
+            save_state(S_all)
+        try:
+            if changed or time.time() - last_live > 240:              # heartbeat at least every 4 minutes
+                publish_live(S_all); last_live = time.time()
+            for mid in MODELS:
+                st = S_all.get(mid, {})
+                for p in st.pop("drop", []): delete_prefix(p)
+            save_state(S_all)
+        except Exception: log("live/heartbeat error"); traceback.print_exc()
+        if ONCE: log("one pass done"); return
+        time.sleep(max(5, 60 - (time.time() - t0)) if not changed else 2)
+
+if __name__ == "__main__":
+    main()

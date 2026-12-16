@@ -26,7 +26,7 @@ function meteo(){
   const S={m:MD,ap:[hp[1],saved,"KLFI"].find(x=>x&&all.some(a=>a.id===x))||(all[0]||{}).id,ch:hp[2]||"",q:"",open:{},data:{},d:null,pos:null};
   const find=id=>all.find(a=>a.id===id);
   const left=h("aside",{class:"side prod"}),right=h("aside",{class:"side reg"}),stage=h("div",{class:"stage mstage"}),tip=h("div",{class:"mtip"});
-  async function load(st){const k=S.m.id+st;if(!S.data[k])S.data[k]=fetch(`data/meteo/${S.m.id}/${st}.json?t=${encodeURIComponent(T)}`).then(r=>r.json());return S.data[k]}
+  async function load(st){const k=S.m.id+st;if(!S.data[k])S.data[k]=fetch(`${S.m.mbase||"data/meteo/"+S.m.id}/${st}.json?t=${encodeURIComponent(S.m.v||T)}`).then(r=>r.json());return S.data[k]}
   const fmtDay=(ms,tz)=>{const p=new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"short",day:"numeric",month:"short"}).formatToParts(new Date(ms));const g=t=>p.find(x=>x.type===t).value;return[g("day")+" "+g("month"),g("weekday")]};
   const loc=(ms,tz,o)=>new Intl.DateTimeFormat("en-US",{timeZone:tz,...o}).formatToParts(new Date(ms)).reduce((a,x)=>(a[x.type]=x.value,a),{});
   function compass(b){return["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(b/22.5)%16]}

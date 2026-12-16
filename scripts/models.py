@@ -692,9 +692,14 @@ STATES = {"AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "C
 AIRPORT_CSV = "https://davidmegginson.github.io/ourairports-data/airports.csv"
 
 def load_airports():
-    """US airports with 4-letter ICAO idents (OurAirports, public domain), with local time zone."""
+    """US airports with 4-letter ICAO idents (OurAirports, public domain), with local time zone.
+    With AIRPORT_CACHE set (the always-on server), the finished list is kept on disk for a day."""
     global AIRPORTS
     import csv, re, requests
+    cf = os.environ.get("AIRPORT_CACHE")
+    if AIRPORTS and cf: return
+    if cf and os.path.exists(cf) and time.time() - os.path.getmtime(cf) < 86400:
+        AIRPORTS = json.load(open(cf)); return
     r = requests.get(AIRPORT_CSV, timeout=90); r.raise_for_status()
     rows = list(csv.DictReader(io.StringIO(r.text)))
     try:
@@ -714,6 +719,9 @@ def load_airports():
         out.append(dict(id=icao, name=a["name"], st=st, lat=lat, lon=lon, elev=el, tz=tz, big=a["type"] != "small_airport"))
     AIRPORTS = sorted(out, key=lambda a: (a["st"], a["name"]))
     print(f"{len(AIRPORTS)} airports", flush=True)
+    if cf:
+        try: json.dump(AIRPORTS, open(cf, "w"))
+        except Exception as e: print("airport cache:", e)
 
 def _grid_idx(da, lat, lon):
     la = da.latitude.values; lo = da.longitude.values
