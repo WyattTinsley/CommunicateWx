@@ -34,9 +34,9 @@ function liveRadar(box){
   const play=h("button",{class:"rbtn",text:"⏸ Pause"}),slider=h("input",{type:"range",min:0,max:0,value:0,"aria-label":"Radar frame"});
   const op=h("input",{type:"range",min:20,max:100,value:75,"aria-label":"Radar opacity"});
   const warnCb=h("input",{type:"checkbox",checked:true,id:"rw"}),legend=h("div",{class:"rkey"},[h("span",{text:"dBZ"}),...reflKey.map(([v,c])=>h("i",{style:`background:${c}`,title:v+" dBZ",text:v%10?"":String(v)}))]);
-  const wlist=h("div",{class:"wlist"});
+  const wlist=h("div",{class:"wlist"}),srcNote=h("p",{class:"rsrc",text:"Loading radar…"});
   box.append(h("div",{class:"rbar"},[play,slider,stamp,h("label",{class:"rop"},["Opacity ",op]),h("label",{class:"rop"},[warnCb," NWS warnings"])]),mapEl,legend,
-    h("p",{class:"rsrc",text:"Radar: NWS/NCEP MRMS base reflectivity mosaic (opengeo.ncep.noaa.gov). Warnings: api.weather.gov. Base map: Esri."}),wlist);
+    srcNote,wlist);
   const dark=document.documentElement.dataset.theme==="dark"||(!document.documentElement.dataset.theme&&matchMedia("(prefers-color-scheme: dark)").matches);
   const map=_map=L.map(mapEl,{zoomSnap:.5,worldCopyJump:true}).setView([38.5,-82],6);
   const ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/",cv=dark?"World_Dark_Gray":"World_Light_Gray";
@@ -49,13 +49,24 @@ function liveRadar(box){
   play.onclick=()=>{playing=!playing;play.textContent=playing?"⏸ Pause":"▶ Play";clearTimeout(timer);if(playing)tick()};
   slider.oninput=()=>{playing=false;play.textContent="▶ Play";clearTimeout(timer);show(+slider.value)};
   op.oninput=()=>show(i);
+  // NWS opengeo (MRMS) first; when it refuses (it sometimes blocks browsers or is down), fall back to the
+  // Iowa Environmental Mesonet NEXRAD composite, which keeps the last 50 minutes in 5-minute steps.
+  const IEM="https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913";
+  let src="nws";
+  const probe=()=>new Promise(r=>{const im=new Image(),t=setTimeout(()=>r(false),6000);im.onload=()=>{clearTimeout(t);r(im.naturalWidth>0)};im.onerror=()=>{clearTimeout(t);r(false)};
+    im.src=WMS+"?service=WMS&request=GetMap&layers=conus_bref_qcd&styles=&format=image/png&transparent=true&version=1.3.0&width=8&height=8&crs=EPSG:3857&bbox=-9400000,4400000,-9300000,4500000&t="+Date.now()});
   async function loadFrames(){
-    try{const x=await fetch(WMS+"?service=wms&version=1.3.0&request=GetCapabilities&t="+Date.now()).then(r=>r.text());
+    let ok=false;
+    if(await probe()){try{const x=await fetch(WMS+"?service=wms&version=1.3.0&request=GetCapabilities&t="+Date.now()).then(r=>r.text());
       const all=((x.match(/<Dimension[^>]*name="time"[^>]*>([^<]*)</)||[])[1]||"").split(",").map(s=>s.trim()).filter(Boolean);
-      const pick=[];for(let k=all.length-1;k>=0&&pick.length<13;k-=4)pick.unshift(all[k]);frames=pick}
-    catch(e){frames=[new Date().toISOString()]}
+      const pick=[];for(let k=all.length-1;k>=0&&pick.length<13;k-=4)pick.unshift(all[k]);frames=pick;ok=pick.length>0}
+      catch(e){frames=[new Date().toISOString()];ok=true}}
     layers.forEach(l=>map.removeLayer(l));
-    layers=frames.map(t=>L.tileLayer.wms(WMS,{layers:"conus_bref_qcd",format:"image/png",transparent:true,version:"1.3.0",time:t,opacity:0,zIndex:300,attribution:"NWS/NCEP MRMS"}).addTo(map));
+    if(ok){src="nws";layers=frames.map(t=>L.tileLayer.wms(WMS,{layers:"conus_bref_qcd",format:"image/png",transparent:true,version:"1.3.0",time:t,opacity:0,zIndex:300,attribution:"NWS/NCEP MRMS"}).addTo(map))}
+    else{src="iem";const now=Math.floor(Date.now()/3e5)*3e5,mins=[50,45,40,35,30,25,20,15,10,5,0];frames=mins.map(m=>now-m*6e4);
+      layers=mins.map(m=>L.tileLayer(`${IEM}${m?"-m"+String(m).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${now}`,{opacity:0,zIndex:300,maxNativeZoom:10,attribution:"NEXRAD composite: Iowa Environmental Mesonet"}).addTo(map))}
+    srcNote.textContent=src==="nws"?"Radar: NWS/NCEP MRMS base reflectivity mosaic (opengeo.ncep.noaa.gov). Warnings: api.weather.gov. Base map: Esri."
+      :"Radar: NEXRAD base reflectivity composite via the Iowa Environmental Mesonet (the NWS feed isn't answering right now). Warnings: api.weather.gov. Base map: Esri.";
     slider.max=frames.length-1;show(frames.length-1);clearTimeout(timer);if(playing)timer=setTimeout(tick,1500)}
   loadFrames();
   // NWS warnings
