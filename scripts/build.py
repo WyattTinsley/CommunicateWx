@@ -196,6 +196,7 @@ def publish_ens(mid, entry, old):
         if t not in em["runs"]: DELETE.append(f"ens/{mid}/{t}/")
 
 DELETE = []                                                  # R2 prefixes to remove once the new site is live
+KEEP_RUNS = 4                                                # older runs kept on R2 besides the newest
 
 def publish_meteo_runs(mid, tag, entry, old):
     """Airport meteogram JSON also goes to R2 per run (meteo/{model}/{run}/), and the last four runs are kept so the
@@ -278,7 +279,13 @@ def models_step():
         if entry.get("ensmeteo") and ens_due(entry, old): publish_ens(mid, entry, old)
         elif old and old.get("ensmeteo"): entry["ensmeteo"] = old["ensmeteo"]
         else: entry.pop("ensmeteo", None)
-        if old and old.get("hp") and old.get("tag") and old["tag"] != tag: DELETE.extend([f"h/{mid}/{old['tag']}/", f"acc/{mid}/{old['tag']}/"])    # previous run
+        # Keep the last KEEP_RUNS runs' maps so people can step back through them (the Run menu on the Models page).
+        prev = [p for p in (old or {}).get("prev", []) if p.get("tag") != tag]
+        if old and old.get("hp") and old.get("tag") and old["tag"] != tag:
+            prev = [{k: old.get(k) for k in ("tag", "run", "init", "v", "nh", "base")}] + prev
+            DELETE.append(f"acc/{mid}/{old['tag']}/")                  # running-total records only matter for the newest run
+        for p in prev[KEEP_RUNS:]: DELETE.append(f"h/{mid}/{p['tag']}/")
+        entry["prev"] = prev[:KEEP_RUNS]
         if old and old.get("pack") and not old.get("hp"): DELETE.append(f"{mid}/")                                    # old one-file-per-map layout
         MODELS.append(entry)
     for mid, old in live.items():                            # a model this build could not find a run for stays as it was

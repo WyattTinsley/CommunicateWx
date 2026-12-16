@@ -245,13 +245,30 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const m=S.m,all=(m.all&&m.all.length?m.all:hrs()).slice().sort((a,b)=>a-b),have=new Set(hrs()),r0=Date.parse(m.run+"Z");
     const lastAll=all[all.length-1],lastHave=Math.max(0,...have),done=have.size>=all.length||lastHave>=lastAll;
     const rd=new Date(r0),runLab=`${String(rd.getUTCHours()).padStart(2,"0")}Z ${rd.toLocaleString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}`;
-    const sel=h("select",{class:"runsel","aria-label":"Run time",title:"Run time"},[h("option",{text:"Run: "+runLab})]);
+    // Run menu: the newest run plus the last few, kept on R2
+    const live=m.live||m,rl=t=>{const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10)));return`${t.slice(8,10)}Z ${d.toLocaleString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}`};
+    const tags=[...new Set([live.tag,...(live.prev||[]).map(p=>p.tag),...((live.alt&&live.alt.prev)||[]).map(p=>p.tag)].filter(Boolean))].sort().reverse();
+    const sel=h("select",{class:"runsel","aria-label":"Run time",title:"Pick an older run to compare",onchange(){openRun(live,sel.value)}},
+      tags.map((t,i)=>h("option",{value:t,text:"Run: "+rl(t)+(i===0?" (latest)":""),selected:t===(m.tag||tagOf(m))})));
     const grid=h("div",{class:"hgrid",role:"group","aria-label":"Forecast hours"},all.map(f=>{const ok=have.has(f),ld=!!ready(f);
       return h("button",{"data-f":f,class:ok?(ld?"ld":"nl"):"un",disabled:!ok,"aria-current":f===S.f?"true":false,title:ok?fmtLocal(r0+f*3600e3):"Not out yet",text:pad(f),onclick(){stop();S.f=f;render()}})}));
     runp.replaceChildren(sel,h("div",{class:"ftl",text:"Forecast time (local):"}),h("div",{class:"ftv"},[h("b",{text:`(+${S.f} hr) `}),fmtLocal(r0+S.f*3600e3)]),
       h("div",{class:"prog"+(done?" done":""),text:done?`Model run complete: ${lastHave}/${lastAll}`:`Model run in progress: ${lastHave}/${lastAll}`}),
       h("div",{class:"hleg"},[h("span",{class:"ld",text:"Loaded"}),h("span",{class:"nl",text:"Not Loaded"}),h("span",{class:"un",text:"Unavailable"})]),grid);
   }
+  // Load an older run: its maps' hours come from that run's index on R2; labels come from the newest run's entry
+  async function openRun(live,tag){
+    if(tag===live.tag){stop();S.m=live;fix();tabs();side();setView();return}
+    const one=async(e)=>{const p=(e.prev||[]).find(x=>x.tag===tag);if(!p)return null;const base=p.base||e.base;
+      const X=await fetch(`${base}/h/${e.id}/${tag}/index.json?v=${encodeURIComponent(p.v||"")}`).then(r=>r.json());const reg={};
+      X.keys.forEach((k,i)=>{const[r,pid]=k.split("/");const hs=Object.entries(X.h).filter(([f,v])=>v[1][i]>0).map(([f])=>+f).sort((a,b)=>a-b);if(hs.length)(reg[pid]=reg[pid]||{})[r]=hs});
+      const params=[...(live.params||[]),...((live.alt&&live.alt.params)||[])].filter((q,i,a)=>a.findIndex(z=>z.id===q.id)===i&&reg[q.id]).map(q=>({...q,regions:reg[q.id]}));
+      return{...e,alt:undefined,src:undefined,all:undefined,mbase:undefined,tag,run:p.run,init:p.init,v:p.v,base,nh:p.nh,params,hp:true,prev:e.prev}};
+    try{let a=await one(live),b=live.alt?await one(live.alt):null;
+      if(!a&&b){a=b;b=null}if(!a){toast("That run isn't saved anymore");return}
+      const e=b?mergeSrc(a,b):a;e.live=live;e.old=true;stop();S.m=e;
+      if(!hrs().includes(S.f))S.f=(hrs()[0]??0);fix();tabs();side();setView();toast(`Showing the older ${e.name} ${e.init} run`)}
+    catch(err){toast("Couldn't load that run")}}
   function markHour(f){const b=runp.querySelector(`[data-f="${f}"]`);if(b&&b.className==="nl")b.className="ld"}
   function setView(){ // new product or region: restart the frame cache
     S.gen++;cache.clear();const H=hrs();if(!H.includes(S.f))S.f=H.reduce((a,b)=>Math.abs(b-S.f)<Math.abs(a-S.f)?b:a,H[0]);
@@ -306,6 +323,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     (N.models||[]).forEach(n=>{const m=MS.find(x=>x.id===n.id);if(m&&m.v!==n.v){for(const k in m)delete m[k];Object.assign(m,n)}});
     lastV=Object.fromEntries(MS.map(m=>[m.id,m.v]));T=N.generated||T;
     fix();tabs();
+    if(S.m.old){runPanel();return}                                  // looking at an older run: leave it alone
     if(tagOf(S.m)!==oldTag){S.f=nowF(S.m);side();setView();toast(`${S.m.name} ${S.m.init} run is coming in`);return}
     const H=hrs(),add=H.filter(f=>!before.includes(f));
     hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hrLabel(f)})));render();

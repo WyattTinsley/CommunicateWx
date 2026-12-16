@@ -103,8 +103,12 @@ def publish(mid, run, st):
         entry["mbase"] = f"{BASE}/{PREFIX}{DP}meteo/{mid}/{tag}"
     elif st.get("entry", {}).get("mbase") and st.get("tag") == tag:
         entry["mbase"] = st["entry"]["mbase"]
-    if st.get("tag") and st["tag"] != tag:                # new run is live: the previous one goes (airport data of the last 4 runs stays for multi-run charts)
-        st.setdefault("drop", []).extend([f"{DP}h/{mid}/{st['tag']}/", f"{DP}acc/{mid}/{st['tag']}/"])
+    if st.get("tag") and st["tag"] != tag:                # new run is live: the previous 4 runs' maps stay (Run menu), older ones go
+        old = st.get("entry") or {}
+        st["prev"] = [{k: old.get(k) for k in ("tag", "run", "init", "v", "nh", "base")}] + [p for p in st.get("prev", []) if p.get("tag") != tag]
+        st.setdefault("drop", []).append(f"{DP}acc/{mid}/{st['tag']}/")
+        st["drop"].extend(f"{DP}h/{mid}/{p['tag']}/" for p in st["prev"][4:]); st["prev"] = st["prev"][:4]
+    entry["prev"] = st.get("prev", [])
     mr = [tag] + [t for t in st.get("mruns", [st["tag"]] if st.get("tag") else []) if t != tag]
     st.setdefault("drop", []).extend(f"{DP}meteo/{mid}/{t}/" for t in mr[4:]); st["mruns"] = mr[:4]
     entry["mruns"] = st["mruns"]
