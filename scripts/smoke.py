@@ -1,6 +1,6 @@
 """Smoke test: python scripts/smoke.py MODEL [HOUR]. Loads one hour, reports what loaded, renders sample maps into site/data/models."""
 import datetime as dt, os, sys, pathlib
-os.environ.setdefault("MODEL_REGIONS", "conus,na,s_va")
+os.environ.setdefault("MODEL_REGIONS", "conus,na,midatl")
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import numpy as np
 import models
