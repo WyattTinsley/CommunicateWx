@@ -36,6 +36,8 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 
 ## Open to-do list
 - **First: look at the new Rain / Snow / Ice radar live** (commit "NEXRAD mosaic reflectivity … coloured by ECCC precipitation type", Dec 16 late). Already confirmed with `probe_ptype.py`: IEM and Environment Canada both allow browser reads (CORS *), the IEM loop frames to -m55m exist, the n0q colour table matches 100%. County lines were fixed (they must use TILEC `/c/`, the `/cache/` path 404s). Still needed: an eyeball check that it looks right on the page.
+- Check the new radar speed-ups live (warnings on canvas, hidden loop frames off the page, Rain / Snow / Ice coloured in Web Workers; radar.html CSP now allows `worker-src 'self' blob:`).
+- CMC GDPS / AIGFS speed: builds now keep frames already drawn (an hour used to restart every build and never finish). First build after: AIGFS shards finished up to 4 hours each instead of 0; GDPS 1–2. If CMC is still slow, next idea: have the server draw their North America/CONUS maps too (`CWX_MODELS` in server/watcher.py), watching that GFS/Euro don't slow down.
 - Meteograms: run picker like the Models page, with a "run loading" status.
 - Radar: keep improving toward Weatherwise (radar site labels on the map, smoother loop, legend strip).
 - Weather.gov fallbacks via IEM (current conditions, storm warnings, statements) because weather.gov blocks some browsers.
