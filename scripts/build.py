@@ -213,6 +213,11 @@ def publish_meteo_runs(mid, tag, entry, old):
     if entry["nh"] >= entry["all_n"] and done_n < entry["nh"]:          # once per run, when it is complete (R2 writes cost money past the free tier)
         dst = ROOT / "packs" / "meteo" / mid / tag; shutil.rmtree(dst, ignore_errors=True); shutil.copytree(src, dst)
         entry["m_n"] = entry["nh"]
+    # A complete run's airport data lives on R2 (uploaded above). Point the site there: once the run is complete the
+    # build skips the model, so the copy inside the Pages site (data/meteo/...) is no longer rebuilt.
+    if entry.get("m_n", 0) >= entry.get("nh", 1) and not str(entry.get("mbase", "")).startswith("http"):
+        pub = (os.environ.get("R2_PUBLIC_URL") or "https://maps.communicatewx.com").rstrip("/")
+        entry["mbase"] = f"{pub}/meteo/{mid}/{tag}"
 
 def ens_due(entry, old):
     """Ensemble airport JSON is ~300 files per model, so publish it only for a new run, every +24 hours, or at the end."""
@@ -294,7 +299,10 @@ def models_step():
         MODELS.append(entry)
     for mid, old in live.items():                            # a model this build could not find a run for stays as it was
         if mid not in runs and (old.get("pack") or old.get("hp")) and mid in models.SOURCES:
-            print(f"{mid}: no run found this time; keeping live entry"); MODELS.append(old)
+            print(f"{mid}: no run found this time; keeping live entry")
+            if old.get("meteo") and old.get("m_n", 0) >= old.get("nh", 1) and not str(old.get("mbase", "")).startswith("http") and old.get("tag"):
+                old["mbase"] = f"{(os.environ.get('R2_PUBLIC_URL') or 'https://maps.communicatewx.com').rstrip('/')}/meteo/{mid}/{old['tag']}"
+            MODELS.append(old)
     if base:
         for m in MODELS:
             if m.get("pack") or m.get("hp"): m["base"] = base

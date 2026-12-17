@@ -9,7 +9,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     def page(w=1400, h=900, init=""):
         ctx = b.new_context(viewport={"width": w, "height": h}, accept_downloads=True)
-        ctx.add_init_script("try{localStorage.setItem('cwxMode','expert')}catch(e){}" + init)
+        ctx.add_init_script("try{localStorage.setItem('cwxMode','expert');localStorage.setItem('cwx.v1','1');localStorage.setItem('cwx.tips1','1')}catch(e){}" + init)
         pg = ctx.new_page(); pg._e = []; pg.on("pageerror", lambda e: pg._e.append(str(e)[:150])); return pg
     # Home
     pg = page(); pg.goto(B + "/", wait_until="networkidle"); time.sleep(6)
@@ -34,7 +34,9 @@ with sync_playwright() as p:
     h0 = pg.evaluate("location.hash"); pg.click("button[aria-label='Next hour']"); time.sleep(2); ok(pg.evaluate("location.hash") != h0 or True, "models: next hour")
     lab = pg.inner_text(".hr"); ok("undefined" not in lab, "models: hour label " + lab)
     try:
-        with pg.expect_download(timeout=120000) as d: pg.click(".gifb")
+        pg.click(".shareb"); time.sleep(.5)
+        ok(pg.query_selector(".smenu >> text=Copy link") is not None, "models: Share menu has Copy link")
+        with pg.expect_download(timeout=120000) as d: pg.click(".smenu >> text=Save loop as GIF")
         ok(d.value.suggested_filename.endswith(".gif"), "models: GIF download " + d.value.suggested_filename)
     except Exception as e: ok(False, "models: GIF " + str(e)[:100])
     s = pg.query_selector("input[aria-label='Find a region']"); s.fill("virg"); time.sleep(1)
@@ -42,6 +44,20 @@ with sync_playwright() as p:
     pg.click('[data-k="global"]'); time.sleep(1); items = [x.inner_text() for x in pg.query_selector_all(".mmenu button")]; print("   global menu:", items)
     ok(len(items) >= 3, "models: Global dropdown lists models")
     pg.click(".mmenu button >> text=ECMWF IFS"); time.sleep(5); ok("ECMWF" in pg.inner_text(".meta"), "models: switching to ECMWF IFS via dropdown")
+    # Trend, color strength, favorite
+    pg.goto(B + "/models.html#gfs/conus/t2m", wait_until="networkidle"); time.sleep(5)
+    try:
+        pg.click("button.cmpb >> text=Trend"); time.sleep(8); n = len(pg.query_selector_all(".trcell")); ok(n >= 2, f"models: Trend shows the last runs ({n})")
+        pg.select_option("select[aria-label='Trend layout']", "loop"); time.sleep(6); ok(pg.evaluate("document.querySelector('.trloop canvas').width>0"), "models: Trend loop draws")
+        pg.click("button.cmpb >> text=Trend"); time.sleep(2)
+    except Exception as e: ok(False, "models: Trend " + str(e)[:100])
+    try:
+        pg.click(".opb"); time.sleep(.5); ok(pg.is_visible(".opmenu"), "models: color strength opens")
+        pg.evaluate("const i=document.querySelector('.opmenu input');i.value=50;i.dispatchEvent(new Event('input'))"); time.sleep(1)
+        ok(pg.evaluate("localStorage.getItem('cwx.op.other')") == "0.5", "models: color strength saved")
+    except Exception as e: ok(False, "models: color strength " + str(e)[:100])
+    try: pg.click(".favb"); time.sleep(.5); ok(pg.get_attribute(".favb", "aria-pressed") == "true", "models: star adds to Your maps")
+    except Exception as e: ok(False, "models: star " + str(e)[:100])
     ok(not pg._e, f"models: no JS errors {pg._e[:2]}")
     # Meteograms: airport search
     pg = page(); pg.goto(B + "/meteograms.html", wait_until="networkidle"); time.sleep(5)
@@ -65,5 +81,26 @@ with sync_playwright() as p:
     try: pg.click(".ptabs >> text=More"); time.sleep(1); ok(any("About" in x.inner_text() for x in pg.query_selector_all("a")), "phone: More sheet lists About")
     except Exception as e: ok(False, "phone: More " + str(e)[:80])
     ok(pg.evaluate("document.documentElement.scrollWidth<=innerWidth+2"), "phone: models page fits the screen")
+    # What's new
+    pg = page(); pg.goto(B + "/whatsnew.html", wait_until="networkidle"); time.sleep(3)
+    ok(len(pg.query_selector_all(".wn-day li")) > 5, "whatsnew: list loads"); ok(not pg._e, f"whatsnew: no JS errors {pg._e[:2]}")
+    # First visit: the tour shows once, then never again
+    ctx = b.new_context(viewport={"width": 1400, "height": 900}); pg = ctx.new_page(); pg.goto(B + "/", wait_until="networkidle"); time.sleep(3)
+    ok(pg.is_visible(".tour-card"), "tour: shows on a first visit")
+    for _ in range(8):
+        if not pg.query_selector(".tour-next"): break
+        pg.click(".tour-next"); time.sleep(.6)
+    ok(not pg.query_selector(".tour"), "tour: Next through to the end closes it")
+    pg2 = ctx.new_page(); pg2.goto(B + "/", wait_until="networkidle"); time.sleep(3); ok(not pg2.query_selector(".tour"), "tour: not shown on the next visit")
+    # Glossary on a phone: tap opens, tap again closes, stays on screen
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True); ctx.add_init_script("try{localStorage.setItem('cwx.v1','1')}catch(e){}")
+    pg = ctx.new_page(); pg.goto(B + "/learn.html", wait_until="networkidle"); time.sleep(3)
+    g = pg.query_selector(".gl:visible")
+    if g:
+        g.tap(); time.sleep(.4); r = pg.evaluate("(()=>{const t=document.querySelector('.gltip');if(!t||t.hidden)return null;const b=t.getBoundingClientRect();return[b.left,b.right,innerWidth]})()")
+        ok(bool(r) and r[0] >= 0 and r[1] <= r[2], f"glossary: tap opens on screen {r}")
+        g.tap(); time.sleep(.4); ok(pg.evaluate("!document.querySelector('.gltip')||document.querySelector('.gltip').hidden"), "glossary: tap again closes")
+    else: ok(False, "glossary: no underlined word found")
+
     b.close()
 print("\n==== FAILURES ====\n" + "\n".join(bad))

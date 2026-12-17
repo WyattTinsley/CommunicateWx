@@ -121,6 +121,10 @@
    [
     "fixed",
     "The AI GEFS ensemble stopped filling in after day 12. Its last few days now finish loading."
+   ],
+   [
+    "fixed",
+    "The Canadian model was missing from My Forecast and Meteograms once its run finished."
    ]
   ]
  }
