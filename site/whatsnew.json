@@ -3,6 +3,18 @@
   "date": "2026-12-17",
   "items": [
    [
+    "fix",
+    "Links to a specific map (like Total Snowfall) now open that map, even in Simple view."
+   ],
+   [
+    "fix",
+    "Models come in faster and more reliably overnight, especially the Canadian (CMC) and NOAA's AI GFS, and the Euro starts drawing within 90 seconds of its free release."
+   ],
+   [
+    "fix",
+    "Multi-run meteogram charts load faster."
+   ],
+   [
     "new",
     "Add CommunicateWx to your phone's home screen and it opens like an app. Look for the box near the bottom of Home."
    ],
