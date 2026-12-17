@@ -6,6 +6,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 ## December 16, 2026
 
 ### Evening
+- **Faster CMC and AI GFS maps**: each forecast hour has hundreds of maps (big maps, regions, every state). When an hour didn't finish inside one build's few minutes, the next build threw it away and started that hour over, so those two models crawled. Builds now keep the maps already drawn and pick up where the last one stopped.
 - **Buy Me a Coffee button in the top right of every page** (yellow, next to Light / dark). On smaller screens it shrinks to a ☕ with "Coffee" under it.
 - **Fixed: radar county lines didn't show** (the county map was being loaded from the wrong address).
 - **Rain / Snow / Ice radar rebuilt (Weatherwise-style)**: real NEXRAD reflectivity at full detail, colored by precipitation type (snow blues, mix pinks, ice purples, rain green-yellow-red), a 1-hour loop every 5 minutes, and county lines on the map from zoom 6.

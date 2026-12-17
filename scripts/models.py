@@ -1024,7 +1024,8 @@ def write_meteo(mid, run, outroot, pts_by_hour):
 def to_webp(fig, path):
     from PIL import Image
     buf = io.BytesIO(); fig.savefig(buf, format="png", dpi=100); buf.seek(0)
-    Image.open(buf).convert("RGB").save(path, "WEBP", quality=72, method=4)
+    tmp = f"{path}.part"                                       # write then rename: a frame cut off by the time budget is never half a file
+    Image.open(buf).convert("RGB").save(tmp, "WEBP", quality=72, method=4); os.replace(tmp, path)
 
 _feat = {}
 def _bands(cmap, levels):
@@ -1381,6 +1382,11 @@ def work(args):
                 if p.get("na") and R["ext"] is None: continue          # totals only cover North America
                 try:
                     d = outroot / mid / region / p["id"]; d.mkdir(parents=True, exist_ok=True)
+                    # Already drawn by an earlier build of this same run and style (the folder is wiped when either changes):
+                    # keep it. An hour too big for one build's time budget then finishes over two or three builds
+                    # instead of starting from scratch every time and never finishing.
+                    fo = d / f"{f:03d}.webp"
+                    if fo.exists() and fo.stat().st_size > 0: done.append((p["id"], region)); continue
                     arrs = {k: window(F[k], region) for k in p["need"]}
                     lon, lat = arrs[p["need"][0]][1], arrs[p["need"][0]][2]
                     A = {k: v[0] for k, v in arrs.items()}; st = 1
