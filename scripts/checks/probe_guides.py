@@ -18,7 +18,9 @@ GUIDES = ["weather-model-maps.html", "aigfs-maps.html", "gfs-vs-euro.html", "eur
 
 def shot(pg, name, full=False):
     b = pg.screenshot(full_page=full); im = Image.open(io.BytesIO(b)).convert("RGB"); im.thumbnail((900, 1600))
-    bio = io.BytesIO(); im.save(bio, "JPEG", quality=70); print(f"IMG {name} " + base64.b64encode(bio.getvalue()).decode())
+    bio = io.BytesIO(); im.save(bio, "JPEG", quality=70); d = base64.b64encode(bio.getvalue()).decode()
+    for i in range(0, len(d), 2000):          # short lines: one huge line blocks the log pipe
+        print(f"IMGC {name} {i//2000:04d} {d[i:i+2000]}"); time.sleep(.01)
 
 links = set()
 for g in GUIDES:
