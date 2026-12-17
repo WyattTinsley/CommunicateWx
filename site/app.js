@@ -571,7 +571,7 @@ async function next18(){
   const col=r=>{const k=kind(r);return k==="snow"?"#6c8ff0":k==="sleet"?"#9b6be0":k==="freezing rain"?"#e0407c":k?"#2fa35a":"transparent"};
   const cells=rows.map(r=>h("div",{class:"n18c"},[h("span",{class:"n18h",text:hr(r.ms)}),h("span",{class:"n18t",text:Math.round(r.t)+"°"}),
     h("span",{class:"n18p",title:kind(r)||"dry"},[h("i",{style:`height:${Math.min(100,Math.round((r.p||0)/.2*100))}%;background:${col(r)}`})]),h("span",{class:"n18k",text:kind(r)?kind(r).replace("freezing rain","ice"):(r.c!=null&&r.c>70?"cloudy":r.c!=null&&r.c<30?"clear":"")})]));
-  box.replaceChildren(h("div",{class:"n18in"},[h("div",{class:"n18top"},[h("h3",{text:"Next 18 hours"})]),
+  box.replaceChildren(h("div",{class:"n18in"},[h("div",{class:"n18top"},[h("h3",{text:"Next 18 hours"}),h("a",{class:"n18more",href:`forecast.html#ap=${a.id}&go=hourly`,text:"Hour by hour →"})]),
     h("p",{class:"n18say",text:say}),h("div",{class:"n18row"},cells),
     h("p",{class:"note",text:`From the ${m.name} ${m.init||""} run, hour by hour at the nearest model grid point. Bars show rain or snow each hour (green rain, blue snow, purple sleet, pink ice).`})]));
   box.hidden=false}

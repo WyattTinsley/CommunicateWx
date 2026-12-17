@@ -518,3 +518,4 @@ main>div>.rmode{display:inline-flex;background:var(--hd);margin:0 0 12px}
 .hr-det{display:flex;flex-wrap:wrap;gap:6px 18px;padding:8px 10px 12px 72px;font-size:14px;border-bottom:1px solid var(--ln);background:var(--bg)}.hr-det[hidden]{display:none}.hr-src{color:var(--mute)}
 .hourly:not(.hr-all) .hr-more{display:none!important}.hr-toggle{margin-top:10px;background:none;border:1px solid var(--ln);border-radius:8px;padding:8px 14px;font:600 14px inherit;color:inherit;cursor:pointer}
 @media(max-width:640px){.hr-row{grid-template-columns:52px 26px 1fr 44px 62px;font-size:14px}.hr-feel,.hr-w{display:none}.hr-det{padding-left:12px}}
+.n18top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.n18more{font-weight:600;font-size:14px;white-space:nowrap}

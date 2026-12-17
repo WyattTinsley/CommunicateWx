@@ -14,6 +14,7 @@ async function forecastPage(){
   const eurl=(m,tag,p)=>`${m.base}/ens/${m.id}/${tag}/${p}?v=${encodeURIComponent(tag===m.ensmeteo.tag?(m.v||tag):tag)}`;
   const J=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
   const eidx={};const ensIndex=m=>eidx[m.id]||(eidx[m.id]=J(eurl(m,m.ensmeteo.tag,"index.json")).catch(()=>null));
+  let goHourly=(()=>{try{return new URLSearchParams(location.hash.slice(1)).get("go")==="hourly"}catch(e){return false}})();
   async function run(){
     try{localStorage.setItem("meteoAirport",ap)}catch(e){}history.replaceState(null,"","#ap="+ap);
     const a=all.find(x=>x.id===ap);box.replaceChildren(h("p",{class:"note",text:"Gathering every model for "+a.n+"…"}));
@@ -32,7 +33,8 @@ async function forecastPage(){
     // hour-by-hour short-range models (HRRR, RRFS): CONUS airports only
     const HM=(M.models||[]).filter(m=>m.hourly&&m.hourly.length);
     const hrly=(await Promise.all(HM.map(m=>J(`${m.mbase||"data/meteo/"+m.id}/${a.st}.json?t=${encodeURIComponent(m.v||"")}`).then(X=>({m,X,A:X.airports[ap]})).catch(()=>null)))).filter(x=>x&&x.A);
-    box.replaceChildren(...build(a,dets,ens,tz,hrly));glossify(box)}
+    box.replaceChildren(...build(a,dets,ens,tz,hrly));glossify(box);
+    if(goHourly){goHourly=false;const el=document.getElementById("hourly");if(el)el.scrollIntoView({behavior:"smooth"})}}
   // local day key and label
   const dayKey=(ms,tz)=>new Intl.DateTimeFormat("en-CA",{timeZone:tz}).format(new Date(ms));
   const dayLab=(ms,tz)=>new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"long",month:"short",day:"numeric"}).format(new Date(ms));
