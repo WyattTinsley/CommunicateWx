@@ -4,6 +4,18 @@
   "items": [
    [
     "new",
+    "Trend on the Models page: see the same map and time from the last few runs, side by side or as a loop, to see how the forecast has changed."
+   ],
+   [
+    "new",
+    "Severe weather maps: 0–6 km bulk shear, storm-relative helicity (0–1 and 0–3 km), the Significant Tornado Parameter, and HRRR updraft helicity (storm rotation) and hail size."
+   ],
+   [
+    "new",
+    "More winter maps: wind chill, snow-depth change (new snow on the ground), and 24-hour high and low temperatures."
+   ],
+   [
+    "new",
     "HRRR now updates every hour. The newest run goes out 18 hours; the 00z, 06z, 12z and 18z runs go out 48 hours (marked \"48 h\" in the Run menu). The last 12 hours of HRRR runs are kept so you can look back."
    ],
    [
