@@ -9,8 +9,8 @@ so the next build or another shard does not have to fetch the model data again.
 import io, os, numpy as np
 
 LAT, LON = (8.0, 78.0), (180.0, 320.0)          # North America incl. Alaska/Hawaii, longitudes 0-360
-NEED = ["apcp", "tpacc", "sfacc", "ipacc", "zracc", "crain", "csnow", "cicep", "cfrzr", "t2m", "t850", "t925", "t700"]
-KEYS = ("qpf_tot", "qpf24", "snow_tot", "snow24", "snow6", "snow_kuch", "sleet_tot", "frzr_tot")
+NEED = ["apcp", "tpacc", "sfacc", "ipacc", "zracc", "crain", "csnow", "cicep", "cfrzr", "t2m", "t850", "t925", "t700", "snod", "tmax", "tmin"]
+KEYS = ("qpf_tot", "qpf24", "snow_tot", "snow24", "snow6", "snow_kuch", "sleet_tot", "frzr_tot", "snod_chg", "tmax24", "tmin24")
 PUBLIC = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstrip("/")
 
 
@@ -56,6 +56,10 @@ def build(S, F, f):
         st = np.stack([np.nan_to_num(m) for m in masks]) * np.array([1.0, 1.02, 1.04, 1.06])[:, None, None]
         cat = np.where(st.max(0) > 0.05, st.argmax(0), 0)
         rec["c"] = cat.astype("uint8")
+    # snow depth (m) for the depth-change map; 6 h high/low (K) for the 24 h high/low maps (or the 2 m temperature)
+    for k, src in (("d", "snod"), ("x", "tmax"), ("n", "tmin"), ("t", "t2m")):
+        v = get(src)
+        if v is not None: rec[k] = v.astype("float32")
     temps = [get(k) for k in ("t925", "t850", "t700")]
     temps = [t for t in temps if t is not None]
     if temps:
@@ -182,4 +186,15 @@ def totals(mid, run, hours, f):
         if h == f: out["snow6"] = snow * (6.0 / gap)
         prev = h
     if "T" in recs.get(f, {}): out["qpf_tot"] = recs[f]["T"].astype("float32")   # exact run total when the model gives it
+    nan = lambda: np.full(shp, np.nan, dtype="float32")
+    # new snow on the ground since the run started, in inches (only increases count)
+    d0, d1 = recs.get(0, {}).get("d"), recs.get(f, {}).get("d")
+    out["snod_chg"] = np.clip(d1 - d0, 0, None) * 39.37 if d0 is not None and d1 is not None and f > 0 else nan()
+    # highest and lowest temperature in the 24 hours ending at f (6 h max/min where the model has them), in F
+    win = [recs[h] for h in hs if h > f - 24 and h in recs and h > 0]
+    hi = [r.get("x", r.get("t")) for r in win]; lo = [r.get("n", r.get("t")) for r in win]
+    hi = [v for v in hi if v is not None]; lo = [v for v in lo if v is not None]
+    k2f = lambda k: (k - 273.15) * 1.8 + 32
+    out["tmax24"] = k2f(np.max(np.stack(hi), 0)) if hi and f >= 6 else nan()
+    out["tmin24"] = k2f(np.min(np.stack(lo), 0)) if lo and f >= 6 else nan()
     return out, ref["lat"], ref["lon"]

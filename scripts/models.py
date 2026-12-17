@@ -123,7 +123,36 @@ PARAMS = [
     P("mslp_anom", "Surface · Pressure & Wind", "MSLP Anomaly", "hPa", ["msl"], None, a_p, a_p_cm, contour=lambda f: f["msl"] / 100, cont_levels=lv(940, 1080, 4), anom=("msl", lambda f, c: (f["msl"] - c) / 100)),
 ]
 PBYID = {p["id"]: p for p in PARAMS}
-POPULAR = {"ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "qpf_tot", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
+# ---- Severe weather (spring storms) and more winter maps
+SEV = [(0, "#ffffff"), (1, "#d7f2c8"), (2, "#8fd67f"), (3, "#f2e04a"), (4, "#f2a03a"), (6, "#e0402a"), (8, "#b0186e"), (10, "#6a1b9a")]
+SHEAR = [(20, "#e8f3fb"), (30, "#9ccbeb"), (40, "#4f9ad6"), (50, "#f2d44a"), (60, "#f29a3a"), (70, "#d93a2a"), (80, "#9c1b6e"), (100, "#5a1b8a")]
+SRH = [(25, "#eef6e8"), (100, "#b8e0a0"), (150, "#6fc35a"), (200, "#f2e04a"), (300, "#f29a3a"), (400, "#d93a2a"), (600, "#9c1b6e"), (800, "#5a1b8a")]
+WCH = [(-50, "#3d0a63"), (-35, "#6c3bb8"), (-20, "#3557c8"), (-10, "#2d8fe0"), (0, "#55c3ec"), (10, "#a8e3f2"), (20, "#dff2f7"), (32, "#f2f2ea"), (50, "#f7ead2")]
+def _stp(f):
+    """Significant Tornado Parameter (fixed layer): surface CAPE, the cloud-base height estimated from the
+    temperature/dew point spread, 0-1 km storm-relative helicity and 0-6 km bulk shear. Above 1 favours significant tornadoes."""
+    lcl = 125 * (f["t2m"] - f["d2m"])
+    shr = np.hypot(f["ushr6"], f["vshr6"])
+    return (f["cape"].clip(0) / 1500) * ((2000 - lcl) / 1000).clip(0, 1) * (f["hlcy1"].clip(0) / 150) * ((shr >= 12.5) * (shr / 20).clip(0, 1.5))
+def _wchill(f):
+    T = K2F(f["t2m"]); V = np.hypot(f["u10"], f["v10"]) * 2.23694
+    W = 35.74 + 0.6215 * T - 35.75 * V ** 0.16 + 0.4275 * T * V ** 0.16
+    return W.where((T <= 50) & (V > 3), T)
+_SH_LV, _SRH_LV, _SRH1_LV = [20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 100], [50, 100, 150, 200, 250, 300, 400, 500, 600, 800], [25, 50, 75, 100, 150, 200, 250, 300, 400, 500]
+_STP_LV, _UH_LV, _HAIL_LV = [0.5, 1, 2, 3, 4, 6, 8, 10], [25, 50, 75, 100, 150, 200, 300, 400], [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]
+PARAMS += [
+    P("shear6", "Surface · Convection", "0–6 km Bulk Shear", "kt", ["ushr6", "vshr6"], lambda f: np.hypot(f["ushr6"], f["vshr6"]) * 1.94384, _SH_LV, ramp(SHEAR, _SH_LV), wind=("ushr6", "vshr6"), extend="max"),
+    P("srh3", "Surface · Convection", "0–3 km Storm-Relative Helicity", "m²/s²", ["hlcy3"], lambda f: f["hlcy3"].clip(0), _SRH_LV, ramp(SRH, _SRH_LV), extend="max"),
+    P("srh1", "Surface · Convection", "0–1 km Storm-Relative Helicity", "m²/s²", ["hlcy1"], lambda f: f["hlcy1"].clip(0), _SRH1_LV, ramp(SRH, _SRH1_LV), extend="max"),
+    P("stp", "Surface · Convection", "Significant Tornado Parameter", "", ["cape", "hlcy1", "ushr6", "vshr6", "t2m", "d2m"], _stp, _STP_LV, ramp(SEV, _STP_LV), extend="max"),
+    P("uh", "Surface · Convection", "Updraft Helicity (storm rotation, past hour)", "m²/s²", ["uh"], lambda f: f["uh"], _UH_LV, ramp(SRH, _UH_LV), extend="max"),
+    P("hail", "Surface · Convection", "Max Hail Size (past hour)", "in", ["hail"], lambda f: f["hail"] * 39.37, _HAIL_LV, ramp(SEV, _HAIL_LV), extend="max"),
+    P("wchill", "Surface · Winter", "Wind Chill", "°F", ["t2m", "u10", "v10"], _wchill, lv(-50, 50, 5), ramp(WCH, lv(-50, 50, 5))),
+    P("snod_chg", "Surface · Winter", "Snow Depth Change (new snow on the ground)", "in", ["snod_chg"], lambda f: f["snod_chg"], SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True),
+    P("tmax24", "Surface · Temperature", "24 hr High Temperature", "°F", ["tmax24"], lambda f: f["tmax24"], T_LV, ramp(TEMP_F, T_LV), na=True),
+    P("tmin24", "Surface · Temperature", "24 hr Low Temperature", "°F", ["tmin24"], lambda f: f["tmin24"], T_LV, ramp(TEMP_F, T_LV), na=True),
+]
+POPULAR = {"stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "qpf_tot", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
 
 # ----------------------------------------------------------------------------- regions
 BASE_REGIONS = {
@@ -153,7 +182,8 @@ US_REGIONS = {  # id: (label, [west, east, south, north]) -- East Coast and cent
     "umidwest": ("Upper Midwest", [-98, -84, 41.5, 49.5]),
     "ak": ("Alaska", [-170, -130, 53, 72]), "hi": ("Hawaii", [-161, -154, 18.5, 22.5]),
 }
-REGION_PARAMS = ["ps1", "ps3", "ps6", "pq05", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "wind10", "z500_anom", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot"]; REGION_MAXH = 999
+REGION_PARAMS = ["ps1", "ps3", "ps6", "pq05", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "wind10", "z500_anom", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot",
+                 "stp", "uh", "wchill", "snod_chg"]; REGION_MAXH = 999
 STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10", "qpf_tot", "snow_tot"]; STATE_MAXH = 999
 STATE_SHORT = {}   # (frames now live on R2 in bundles, so states get every product to the end of the run)
 STATE_OVERRIDE = {"ak": [-170, -130, 53, 72], "hi": [-161, -154, 18.5, 22.5]}
@@ -221,7 +251,8 @@ class GFS:
               "u250": ":UGRD:250 mb", "v250": ":VGRD:250 mb",
               "crain": ":CRAIN:surface", "csnow": ":CSNOW:surface", "cicep": ":CICEP:surface", "cfrzr": ":CFRZR:surface", "z1000": ":HGT:1000 mb",
               "tmax": ":TMAX:2 m above ground", "tmin": ":TMIN:2 m above ground",
-              "tpacc": ":APCP:surface", "t925": ":TMP:925 mb", "t700": ":TMP:700 mb"}
+              "tpacc": ":APCP:surface", "t925": ":TMP:925 mb", "t700": ":TMP:700 mb",
+              "hlcy3": ":HLCY:3000-0 m above ground", "ushr6": ":UGRD:500 mb", "vshr6": ":VGRD:500 mb", "snod": ":SNOD:surface"}
     acc = True
     @staticmethod
     def H(run, f):
@@ -260,6 +291,15 @@ class GFS:
                     break
                 except Exception as e:
                     if attempt == 2: print(f"  [gfs f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+        # GFS has no 0-6 km shear field: use the 500 mb (about 5.5 km) wind minus the 10 m wind, the usual stand-in
+        for k, s10 in (("ushr6", "u10"), ("vshr6", "v10")):
+            if k in out:
+                w10 = out.get(s10)
+                if w10 is None:
+                    try: ds = H.xarray(cls.fields[s10], remove_grib=False); ds = ds[0] if isinstance(ds, list) else ds; w10 = ds[list(ds.data_vars)[0]].squeeze(drop=True)
+                    except Exception: w10 = None
+                if w10 is None: out.pop(k)
+                else: out[k] = out[k] - w10.values
         return out
 
 def _dew_from_rh(t_k, rh):
@@ -652,13 +692,16 @@ class HRRR(_Regridded):
     keep_hours = 12                                              # older runs kept on R2: the last 12 hours of runs, not a count
     @classmethod
     def hours_for(cls, run): return list(HRRR.hours) if run.hour % 6 == 0 else list(range(0, 19))
-    params_only = ["refc", "t2m", "ptype", "precip1", "wind10", "mslp", "cape", "d2m"]
+    params_only = ["refc", "t2m", "ptype", "precip1", "wind10", "mslp", "cape", "d2m", "shear6", "srh1", "srh3", "stp", "uh", "hail", "wchill"]
     regions_only = ["conus"] + [k for k in US_REGIONS if k not in ("ak", "hi")]
     fields = {"t2m": ":TMP:2 m above ground", "d2m": ":DPT:2 m above ground", "msl": ":MSLMA:mean sea level",
               "u10": ":UGRD:10 m above ground", "v10": ":VGRD:10 m above ground", "gust": ":GUST:surface", "cape": ":CAPE:surface",
               "pwat": ":PWAT:entire atmosphere", "tcc": ":TCDC:entire atmosphere", "z500": ":HGT:500 mb", "z1000": ":HGT:1000 mb",
               "t850": ":TMP:850 mb", "refc": ":REFC:entire atmosphere", "apcp": "APCP", "apcp1": "APCP",
-              "crain": ":CRAIN:surface", "csnow": ":CSNOW:surface", "cicep": ":CICEP:surface", "cfrzr": ":CFRZR:surface"}
+              "crain": ":CRAIN:surface", "csnow": ":CSNOW:surface", "cicep": ":CICEP:surface", "cfrzr": ":CFRZR:surface",
+              "hlcy1": ":HLCY:1000-0 m above ground", "hlcy3": ":HLCY:3000-0 m above ground",
+              "ushr6": ":VUCSH:0-6000 m above ground", "vshr6": ":VVCSH:0-6000 m above ground",
+              "uh": ":MXUPHL:5000-2000 m above ground", "hail": ":HAIL:surface"}
     @staticmethod
     def H(run, f):
         from herbie import Herbie
@@ -1376,6 +1419,8 @@ RENDER_VERSION = 9   # bump when map styling changes so cached frames are redraw
 def model_params(S):
     """Parameters whose input fields this source can supply."""
     keys = set(S.fields) | set(getattr(S, "derived", ())) | {"d2m"} | (set(_acc.KEYS) if getattr(S, "acc", False) else set()) | ({k + "_s" for k in ("t2m", "msl", "z500", "t850")} if getattr(S, "spread", False) else set())
+    if "snod" not in S.fields: keys.discard("snod_chg")
+    if "tmax" not in S.fields: keys -= {"tmax24", "tmin24"}
     only = getattr(S, "params_only", None)
     return [p for p in PARAMS if all(k in keys for k in p["need"]) and (only is None or p["id"] in only)]
 
