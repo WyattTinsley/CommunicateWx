@@ -641,7 +641,7 @@ function meteo(){
   async function go(){await prep();history.replaceState(null,"","#"+[S.m.id,S.ap,S.ch].join("/"));sides();
     Promise.resolve(draw()).then(()=>{if(typeof chartHelp!=="function")return;const c=chartHelp(S.ch);if(c)stage.append(c);stage.querySelectorAll(".note").forEach(n=>glossify(n))});
     setTimeout(()=>{const c=right.querySelector('[aria-current="true"]');c&&c.scrollIntoView({block:"nearest"})},0)}
-  const MT=modelTabs(MM,()=>S.m,m=>{if(m===S.m)return;S.m=m;MT.render();go()},["HRRR","RRFS"].filter(n=>!MM.some(x=>x.name.includes(n))));
+  const MT=modelTabs(MM,()=>S.m,m=>{if(m===S.m)return;S.m=m;MT.render();go()},[]);
   app.append(h("h1",{text:"Meteograms"}),MT.el,h("div",{class:"vwrap"},[left,stage,right]));
   go();
   window.onhashchange=()=>{const q=decodeURIComponent(location.hash.slice(1)).split("/");const m=MM.find(x=>x.id===q[0])||S.m;if(m!==S.m||q[1]!==S.ap||q[2]!==S.ch){S.m=m;if(q[1])S.ap=q[1];if(q[2])S.ch=q[2];MT.render();go()}};

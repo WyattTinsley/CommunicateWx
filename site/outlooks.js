@@ -1,7 +1,7 @@
 /* Outlooks: the official NOAA outlooks for severe storms, heavy rain, winter weather and the tropics, each with a
    plain-English guide, plus the long-range pages (MJO, teleconnections). Images load straight from NOAA. */
 const SPC="https://www.spc.noaa.gov/products/outlook/",WPC="https://www.wpc.ncep.noaa.gov/",NHC="https://www.nhc.noaa.gov/";
-const OTABS=[
+const OTABS_ALL=[
   ["severe","Severe storms",{
     lede:"The Storm Prediction Center's outlook for thunderstorms that could bring tornadoes, damaging wind or large hail.",
     imgs:[1,2,3].map(d=>[`${SPC}day${d}otlk.png`,d===1?"Today (Day 1)":d===2?"Tomorrow (Day 2)":"Day 3"]),
@@ -31,7 +31,8 @@ const OTABS=[
     src:["National Hurricane Center","https://www.nhc.noaa.gov/"]}],
   ["long","Long range",{lede:"The slow patterns that steer the weather weeks ahead."}]];
 function outlooksPage(){
-  let tab=(location.hash.slice(1))||"severe";if(!OTABS.some(t=>t[0]===tab))tab="severe";
+  const OTABS=OTABS_ALL.filter(t=>t[0]!=="tropics");        // the tropics have their own tab now (Tropical, coming soon)
+  let tab=(location.hash.slice(1))||"severe";if(tab==="tropics"){location.replace("tropical.html");return}if(!OTABS.some(t=>t[0]===tab))tab="severe";
   const bust="?t="+Math.floor(Date.now()/9e5),box=h("div"),tabs=h("div",{class:"tabs otabs",role:"tablist"});
   app.replaceChildren(h("h1",{text:"Outlooks"}),h("p",{class:"lede",text:"The official forecasts from NOAA's national centers, explained. These are made by forecasters, not straight from a computer model."}),tabs,box);
   function draw(){tabs.replaceChildren(...OTABS.map(([k,n])=>h("button",{text:n,role:"tab","aria-selected":String(k===tab),"aria-current":k===tab?"true":false,onclick(){tab=k;history.replaceState(null,"","#"+k);draw()}})));
