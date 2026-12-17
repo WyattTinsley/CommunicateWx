@@ -15,12 +15,16 @@ function tcol(v){if(v==null)return null;const a=TANCH;if(v<=a[0][0])return a[0][
 const bandCol=(v,lv,cs)=>{if(v==null||v<lv[0])return null;let c=cs[0];lv.forEach((t,i)=>{if(v>=t)c=cs[i]});return c};
 const darkCell=c=>{if(!c)return false;const m=c.startsWith("#")?hex2(c):c.match(/\d+/g).map(Number);return(m[0]*.299+m[1]*.587+m[2]*.114)<120};
 const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-const ECH=[["Plumes",[["qplume","Total QPF Plume","in"],["splume","Total Snow Plume (10:1)","in"]]],
-  ["Member View & Mean",[["mv_t2m","2 m Temperature","°F"],["mv_qpf24","24-Hour QPF","in"],["mv_qpft","Total QPF","in"],["mv_snow24","24-Hour Snow (10:1)","in"],["mv_snowt","Total Snow (10:1)","in"],["mv_tcc","Cloud Cover","%"],["mv_pwat","Precipitable Water","in"]]],
-  ["Spread",[["spread_qpf","Total QPF","in"],["spread_snow","Total Snow (10:1)","in"]]],
-  ["Multi-run",[["mr_t2m","2 m Temperature","°F"],["mr_qpf24","24-Hour QPF","in"],["mr_snow24","24-Hour Snow (10:1)","in"],["mr_qpft","Total QPF","in"],["mr_snowt","Total Snow (10:1)","in"]]]];
+const ECH=[["Summaries",[["dhl","Daily High/Low Temp.","°F"],["ua_500850","500 mb Height & 850 mb Temp.","dam / °C"]]],
+  ["Plumes",[["qplume","Total QPF Plume","in"],["splume","Total Snow Plume (10:1)","in"],["pl_t2m","2 m Temperature Plume","°F"]]],
+  ["Member View & Mean",[["mv_tmax","Daily High Temp.","°F"],["mv_tmin","Daily Low Temp.","°F"],["mv_t2m","2 m Temperature","°F"],["mv_qpf24","24-Hour QPF","in"],["mv_qpft","Total QPF","in"],
+    ["mv_snow24","24-Hour Snow (10:1)","in"],["mv_snowt","Total Snow (10:1)","in"],["mv_tcc","Cloud Cover","%"],["mv_gust","6-Hour Max Gust","mph"],["mv_cape","CAPE (most unstable)","J/kg"],
+    ["mv_pwat","Precipitable Water","in"],["mv_z500","500 mb Height","dam"],["mv_t850","850 mb Temperature","°C"]]],
+  ["Spread",[["spread_tx","Daily High & Low Temp.","°F"],["spread_qpf","Total QPF","in"],["spread_snow","Total Snow (10:1)","in"]]],
+  ["Multi-run",[["mr_t2m","2 m Temperature","°F"],["mr_tmax","Daily High Temp.","°F"],["mr_tmin","Daily Low Temp.","°F"],["mr_qpf6","6-Hour QPF","in"],["mr_snow6","6-Hour Snow (10:1)","in"],
+    ["mr_qpf24","24-Hour QPF","in"],["mr_snow24","24-Hour Snow (10:1)","in"],["mr_qpft","Total QPF","in"],["mr_snowt","Total Snow (10:1)","in"]]]];
 const EFLAT=ECH.flatMap(([g,cs])=>cs.map(c=>[...c,g]));
-const EVAR=c=>/t2m/.test(c)?"t2m":/tcc/.test(c)?"tcc":/pwat/.test(c)?"pwat":/snow|splume/.test(c)?"snow":"apcp";
+const EVAR=c=>/gust/.test(c)?"gust":/cape/.test(c)?"cape":/z500|ua_/.test(c)?"z500":/t850/.test(c)?"t850":/t2m|tmax|tmin|dhl|_tx/.test(c)?"t2m":/tcc/.test(c)?"tcc":/pwat/.test(c)?"pwat":/snow|splume/.test(c)?"snow":"apcp";
 const isEns=m=>!!m.ensmeteo&&!(m.meteo&&m.meteo.length);
 function meteo(){
   const MM=(M.models||[]).filter(m=>(m.meteo&&m.meteo.length)||m.ensmeteo),hp0=decodeURIComponent(location.hash.slice(1)).split("/");
@@ -478,11 +482,22 @@ function meteo(){
       if(ch[0].startsWith("mr_"))({svg,note}=await multiRun(m,E,a,ch,tz,v));
       else{
         const D=await eload(m,E.tag,a.st,v),A=D.ap[S.ap];if(!A)throw new Error("no data for this airport");
-        const hrs=D.hours,mem=D.members,ms=f=>run+f*3600e3,fmax=Math.max(...hrs);
-        if(ch[0]==="qplume"||ch[0]==="splume")svg=spaghetti(derived(D,A,"cum"),hrs,mem,ms,fmax,tz,{zero:true,unit:ch[2],plume:true,dec:ch[0]==="qplume"?2:1});
-        else if(["mv_t2m","mv_tcc","mv_pwat"].includes(ch[0]))svg=spaghetti(derived(D,A,"raw"),hrs,mem,ms,fmax,tz,{zero:ch[0]!=="mv_t2m",max:ch[0]==="mv_tcc"?100:null,unit:ch[2],f32:ch[0]==="mv_t2m",dec:ch[0]==="mv_pwat"?2:0});
-        else if(ch[0].startsWith("spread")){note="Each box shows how the members spread out for the total through that day: dark box 25th–75th percentile, light box 10th–90th, whiskers the lowest and highest member, white line the median, red dot the mean.";svg=boxes(derived(D,A,"cum"),hrs,ms,tz,ch[2],v==="snow"?1:2);}
-        else{svg=dayDots(derived(D,A,"cum"),hrs,ms,tz,v==="snow",/24/.test(ch[0]),m.name);note="Each dot is one ensemble member at the nearest model grid point (not a station observation). Days are local days. Snow uses a 10:1 snow-to-liquid ratio. The scale is stretched near zero so small amounts stay visible.";}
+        const hrs=D.hours,mem=D.members,ms=f=>run+f*3600e3,fmax=Math.max(...hrs),c=ch[0];
+        const ex=async k=>{if(!(E.vars||[]).includes(k))return null;try{const X=await eload(m,E.tag,a.st,k);return X.ap[S.ap]?derived(X,X.ap[S.ap],"raw"):null}catch(e){return null}};
+        const daily=async kind=>dailyExt(derived(D,A,"raw"),await ex(kind==="max"?"tmax":"tmin"),hrs,ms,tz,kind);
+        if(c==="qplume"||c==="splume")svg=ensPlume(derived(D,A,"cum"),hrs,mem,ms,fmax,tz,{zero:true,unit:ch[2],plume:true,dec:c==="qplume"?2:1,name:ch[1],m});
+        else if(c==="pl_t2m")svg=ensPlume(derived(D,A,"raw"),hrs,mem,ms,fmax,tz,{unit:"°F",f32:true,dec:0,name:"2 m temperature",m});
+        else if(c==="ua_500850"){const T8=await ex("t850");svg=upperAir(derived(D,A,"raw"),T8,hrs,mem,ms,fmax,tz,m);note="Top: 500 mb height (dam), where the jet stream steers storms: higher heights mean warmer, calmer weather, lower heights a trough. Bottom: 850 mb temperature (about 5,000 ft up). Below 0°C there usually means snow if it's precipitating. Thin lines are members, the thick line is the mean.";}
+        else if(c==="dhl"){const hi=await daily("max"),lo=await daily("min");svg=dayRange(hi,lo,tz,m);note="For each day: every member's high (top) and low (bottom). Boxes cover the middle 80% of members, the line is the median. Highs and lows come from the model's 6-hourly temperatures"+((E.vars||[]).includes("tmax")?" and its highest and lowest readings between them":"")+", so the real high can run a degree or two warmer.";}
+        else if(c==="spread_tx"){const hi=await daily("max"),lo=await daily("min");svg=dayRange(hi,lo,tz,m,true);note="Each day's highs (red) and lows (blue) across all members: box 25th–75th percentile, light box 10th–90th, whiskers the lowest and highest member, line the median.";}
+        else if(c.startsWith("mv_")){
+          let g;
+          if(c==="mv_tmax"||c==="mv_tmin")g=await daily(c==="mv_tmax"?"max":"min");
+          else{const kind=/qpft|snowt/.test(c)?"cum":/24/.test(c)?"t24":"raw";const ser=derived(D,A,kind),js=hrs.map((f,j)=>j).filter(j=>(kind==="t24"?hrs[j]>=24:kind==="cum"?hrs[j]>0:true)&&ser.some(r=>r[j]!=null));
+            g={cols:js.map(j=>({ms:ms(hrs[j]),f:hrs[j]})),vals:ser.map(r=>js.map(j=>r[j]))}}
+          svg=memberGrid(g,mem,tz,c,ch,m);note="Each row is one ensemble member (control first), each column a time; the top row is the average of all members. The chart underneath shows the mean, the control and the spread. Values are the nearest model grid point on land, not a station observation."+(/snow/.test(c)?" Snow uses a 10:1 ratio.":"");}
+        else if(c.startsWith("spread")){note="Each box shows how the members spread out for the total through that day: dark box 25th–75th percentile, light box 10th–90th, whiskers the lowest and highest member, line the median, dot the mean.";svg=ensBoxes(derived(D,A,"cum"),hrs,ms,tz,ch[2],v==="snow"?1:2,ch[1],m);}
+        else svg=memberGrid({cols:hrs.map(f=>({ms:ms(f),f})),vals:derived(D,A,"raw")},mem,tz,c,ch,m);
       }
     }catch(e){svg=null;note="No ensemble data for this airport yet ("+e.message+"). The next build should add it."}
     const g=gridPt(a,parseFloat(m.res)||.5);
@@ -492,6 +507,125 @@ function meteo(){
       ...(svg?[h("div",{class:"mwrap"},[svg,tip])]:[]),h("p",{class:"note",text:note}));
     S.pos={lat:a.lat,lon:a.lon};
   }
+  // ---- Ensemble charts in the site's own editorial style (cream or dark panel, headline written from the numbers).
+  const EMAP={"#111":"ink","#333":"mute","#555":"mute","#444":"mute","#7d8792":"mute","#8a94a0":"grid","#1f4fd8":"lo","#2a78d6":"lo","#1a9a55":"rain","#e0402a":"hi","#e0802a":"hi"};
+  function paint(svg,C){svg.style.color=C.ink;svg.prepend(sv("rect",{x:-2000,y:-2000,width:9000,height:9000,fill:C.bg}));
+    svg.querySelectorAll("*").forEach(e=>{["stroke","fill"].forEach(a=>{const v=e.getAttribute(a);if(v&&EMAP[v])e.setAttribute(a,C[EMAP[v]])})});return svg}
+  const fmtN=(v,dec)=>v==null?"–":Math.abs(v)<1&&dec>0?v.toFixed(dec).replace(/^(-?)0\./,"$1."):v.toFixed(dec);
+  function wrapEd(svg,head,sub,keys){const dark=isDark(),C=edPal(dark);paint(svg,C);return edShell(head,sub,keys.map(([k,t])=>[C[k]||k,t]),svg,dark)}
+  function ensPlume(series,hrs,mem,ms,fmax,tz,o){
+    const svg=spaghetti(series,hrs,mem,ms,fmax,tz,o),last=hrs.length-1,fin=series.map(r=>r[last]).filter(x=>x!=null);
+    let head=o.name;
+    if(o.plume&&fin.length){const s=fin.slice().sort((a,b)=>a-b),q=p=>s[Math.round(p*(s.length-1))];head=`${o.name.replace(/ \(10:1\)| Plume/g,"")}: most ${o.m.name} members end with ${fmtN(q(.1),o.dec)}–${fmtN(q(.9),o.dec)} ${o.unit}, average ${fmtN(avg(fin),o.dec)}`}
+    else if(o.f32){const mn=hrs.map((f,j)=>avg(series.map(r=>r[j])));const lo=Math.min(...mn.filter(x=>x!=null)),hi=Math.max(...mn.filter(x=>x!=null));head=`Average of all ${o.m.name} members runs from ${Math.round(lo)}° to ${Math.round(hi)}°`}
+    return wrapEd(svg,head,`${mem.length} members · one line each · thick line is the average`,[["ink","Mean"],["lo","Control"],["mute","Members"]])}
+  function ensBoxes(series,hrs,ms,tz,unit,dec,name,m){const svg=boxes(series,hrs,ms,tz,unit,dec),last=hrs.length-1,fin=series.map(r=>r[last]).filter(x=>x!=null).sort((a,b)=>a-b);
+    const head=fin.length?`${name}: half of the ${m.name} members end between ${fmtN(quant(fin,.25),dec)} and ${fmtN(quant(fin,.75),dec)} ${unit}`:name;
+    return wrapEd(svg,head,"Running total through the end of each day",[["lo","25th–75th"],["hi","Mean"]])}
+  // Daily highs or lows per member, local days. t2m every 6 h, plus the model's own max/min readings where it has them.
+  function dailyExt(T,X,hrs,ms,tz,kind){
+    const dk=t=>new Intl.DateTimeFormat("en-CA",{timeZone:tz}).format(new Date(t)),days={};
+    hrs.forEach((f,j)=>{const k=dk(ms(f));(days[k]=days[k]||{t:[],x:[]}).t.push(j);if(X){const k2=dk(ms(f)-90*60e3);(days[k2]=days[k2]||{t:[],x:[]}).x.push(j)}});
+    const today=dk(Date.now()),keys=Object.keys(days).sort().filter(k=>days[k].t.length>=4&&k>=today).slice(0,16);
+    const pick=kind==="max"?Math.max:Math.min;
+    const vals=T.map((r,i)=>keys.map(k=>{const v=days[k].t.map(j=>r[j]).concat(X?days[k].x.map(j=>X[i]&&X[i][j]):[]).filter(x=>x!=null);return v.length>=3?pick(...v):null}));
+    return{daily:true,cols:keys.map(k=>{const [y,mo,d]=k.split("-").map(Number);const t0=Date.UTC(y,mo-1,d,17);return{ms:t0,key:k}}),vals}}
+  const GUST_LV=[10,20,30,40,50,60,75],GUST_C=["#fff3b0","#ffd166","#f9a03f","#ef6f3c","#d63d4a","#a8326e","#7a2a8c"];
+  const CAPE_LV=[100,250,500,1000,1500,2000,3000,4000],CAPE_C=["#dff2d0","#a8dc8e","#f3e27a","#f5b54a","#ec7a3a","#d9433f","#b3266e","#7d1f8c"];
+  const PW_LV=[.25,.5,.75,1,1.25,1.5,1.75,2,2.5],PW_C=["#d9c4a0","#c8d49a","#9fcf8a","#6fc08a","#45a98f","#3c8fb0","#3a6fc4","#5a4fc4","#8a3fb8"];
+  function cellStyle(c,v){
+    if(v==null)return null;
+    if(/tmax|tmin|t2m/.test(c))return tcol(v);
+    if(/t850/.test(c))return tcol(v*1.8+32);
+    if(/z500/.test(c))return tcol((v-500)*1.35-5);
+    if(/snow/.test(c))return bandCol(v,SNW_LV,SNW_C);
+    if(/qpf/.test(c))return bandCol(v,QPF_LV,QPF_C);
+    if(/tcc/.test(c)){const g=Math.round(248-v*1.55);return`rgb(${g},${g},${Math.min(255,g+8)})`}
+    if(/gust/.test(c))return bandCol(v,GUST_LV,GUST_C);
+    if(/cape/.test(c))return bandCol(v,CAPE_LV,CAPE_C);
+    if(/pwat/.test(c))return bandCol(v,PW_LV,PW_C);
+    return null}
+  // Member View & Mean: members down the left, one column per time (or day), the average on top, a summary chart below.
+  function memberGrid(g,mem,tz,c,ch,m){
+    const dark=isDark(),C=edPal(dark),unit=ch[2],dec=/qpf|pwat/.test(c)?2:/snow/.test(c)?1:0,u=/°F/.test(unit)?"F":/snow/.test(c)?"sn":/qpf|pwat/.test(c)?"in":/mph/.test(unit)?"mph":null;
+    const order=mem.map((x,i)=>i).sort((a,b)=>(isCtl(mem[b])?1:0)-(isCtl(mem[a])?1:0));
+    const n=mem.length,cols=g.cols,nc=cols.length;if(!nc)throw new Error("empty");
+    const mean=cols.map((x,k)=>avg(g.vals.map(r=>r[k]))),ci=mem.findIndex(isCtl);
+    const rh=n>40?13:15,cw=g.daily?58:(dec===2?34:30),HD=40,MG=8,top=HD+rh+MG,gh=n*rh,SG=34,SH=170,B=30,Ht=top+gh+SG+SH+B,W=Math.max(nc*cw,600);
+    // left column: row labels
+    const LW=58,left=sv("svg",{viewBox:`0 0 ${LW} ${Ht}`,width:LW,height:Ht,class:"mgleft"});left.append(sv("rect",{x:0,y:0,width:LW,height:Ht,fill:C.bg}));
+    const lt=(y,t,b,col)=>{const e=txt(LW-8,y,t,"end",11,col||C.ink);if(b)e.setAttribute("font-weight","700");left.append(e)};
+    lt(top-MG-rh/2+4,"Mean",true);
+    order.forEach((i,r)=>lt(top+r*rh+rh/2+4,isCtl(mem[i])?"Control":String(+String(mem[i]).replace(/\D/g,"")||mem[i]),isCtl(mem[i]),isCtl(mem[i])?C.ink:C.mute));
+    const y0=top+gh+SG,mx=Math.max(...g.vals.flat().filter(x=>x!=null)),mn=Math.min(...g.vals.flat().filter(x=>x!=null));
+    const zero=!/t2m|tmax|tmin|t850|z500/.test(c),sc=niceS(zero?0:mn,Math.max(mx,zero?(dec===2?.1:1):mn+1),4),Y=v=>y0+SH-(v-sc.lo)/(sc.hi-sc.lo)*SH;
+    for(let v=sc.lo;v<=sc.hi+1e-9;v+=sc.st)left.append(tk(txt(LW-8,Y(v)+4,+v.toFixed(2),"end",11,C.mute),u));
+    // grid
+    const svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,width:W,height:Ht,class:"mgrid"});svg.append(sv("rect",{x:0,y:0,width:W,height:Ht,fill:C.bg}));
+    let lastDay="";cols.forEach((cc,k)=>{const x=k*cw,p=loc(cc.ms,tz,{weekday:"short",day:"numeric",month:"numeric",hour:"numeric",hour12:true});
+      if(g.daily){svg.append(txt(x+cw/2,16,p.weekday,"mid",11,C.ink),txt(x+cw/2,31,`${p.month}/${p.day}`,"mid",10,C.mute))}
+      else{const dkey=p.weekday+p.day;if(dkey!==lastDay){svg.append(txt(x+2,16,`${p.weekday} ${p.month}/${p.day}`,"start",11,C.ink));if(k)svg.append(sv("line",{x1:x,x2:x,y1:4,y2:Ht-B,stroke:C.mute,"stroke-opacity":.5}));lastDay=dkey}
+        svg.append(txt(x+cw/2,31,(p.hour+(p.dayPeriod||"").charAt(0)).toLowerCase(),"mid",9.5,C.mute))}});
+    const cell=(x,y,v,bold)=>{const col=cellStyle(c,v);if(col)svg.append(sv("rect",{x:x+.5,y:y+.5,width:cw-1,height:rh-1,fill:col,rx:1.5}));
+      if(v!=null&&(col||v!==0||!zero)){const t=txt(x+cw/2,y+rh-3.5,fmtN(v,dec),"mid",rh>13?10:9.5,col?(darkCell(col)?"#fff":"#1d1d1d"):C.mute);if(bold)t.setAttribute("font-weight","700");if(u&&u!=="in"&&u!=="sn")tk(t,u);svg.append(t)}};
+    mean.forEach((v,k)=>cell(k*cw,top-MG-rh,v,true));
+    order.forEach((i,r)=>{g.vals[i].forEach((v,k)=>cell(k*cw,top+r*rh,v,false))});
+    svg.append(sv("rect",{x:.5,y:top-MG-rh,width:nc*cw-1,height:rh,fill:"none",stroke:C.ink,"stroke-width":1.2}));
+    // summary chart: spread band, min-max, control and mean
+    const X=k=>k*cw+cw/2,st=cols.map((x,k)=>{const v=g.vals.map(r=>r[k]);return{mean:mean[k],p10:quant(v,.1),p90:quant(v,.9),lo:quant(v,0),hi:quant(v,1),ctl:ci>=0?g.vals[ci][k]:null}});
+    for(let v=sc.lo;v<=sc.hi+1e-9;v+=sc.st)svg.append(sv("line",{x1:0,x2:nc*cw,y1:Y(v),y2:Y(v),stroke:C.grid}));
+    if(/t2m|tmax|tmin/.test(c)&&sc.lo<32&&sc.hi>32)svg.append(sv("line",{x1:0,x2:nc*cw,y1:Y(32),y2:Y(32),stroke:C.lo,"stroke-dasharray":"5 4"}));
+    if(/t850/.test(c)&&sc.lo<0&&sc.hi>0)svg.append(sv("line",{x1:0,x2:nc*cw,y1:Y(0),y2:Y(0),stroke:C.lo,"stroke-dasharray":"5 4"}));
+    const band=(a,b,op)=>{const ok=st.map((s,k)=>[k,s[a],s[b]]).filter(x=>x[1]!=null);if(ok.length)svg.append(sv("path",{d:"M"+ok.map(([k,lo])=>X(k)+","+Y(lo)).join(" L")+" L"+ok.slice().reverse().map(([k,,hi])=>X(k)+","+Y(hi)).join(" L")+"Z",fill:C.lo,"fill-opacity":op}))};
+    band("lo","hi",.10);band("p10","p90",.20);
+    const line=(key,col,w)=>{let d="",pen=false;st.forEach((s,k)=>{if(s[key]==null){pen=false;return}d+=(pen?"L":"M")+X(k)+","+Y(s[key]).toFixed(1)+" ";pen=true});svg.append(sv("path",{d,fill:"none",stroke:col,"stroke-width":w,"stroke-linejoin":"round"}))};
+    if(ci>=0)line("ctl",C.lo,1.6);line("mean",C.ink,2.6);
+    svg.append(txt(4,y0-10,`Mean (thick), ${ci>=0?"control (blue), ":""}middle 80% (shaded) and lowest–highest member (light)`,"start",11,C.mute));
+    cols.forEach((cc,k)=>{if(g.daily||k%Math.max(1,Math.round(4/(cw/30)))===0){const p=loc(cc.ms,tz,{weekday:"short",day:"numeric"});svg.append(txt(k?X(k):2,Ht-10,g.daily?p.weekday:`${p.weekday} ${p.day}`,k?"mid":"start",10,C.mute))}});
+    hover(svg,st.map((s,k)=>({x:X(k),t:`${g.daily?fmtDay(cols[k].ms,tz).reverse().join(" "):when(cols[k].ms,tz)}: mean ${fmtN(s.mean,dec)}, middle 80% ${fmtN(s.p10,dec)}–${fmtN(s.p90,dec)}, lowest ${fmtN(s.lo,dec)}, highest ${fmtN(s.hi,dec)}${s.ctl!=null?", control "+fmtN(s.ctl,dec):""} ${unit}`})),0,nc*cw,0,Ht-B,W,C.ink);
+    // headline from the numbers
+    let head=`${ch[1]} from every ${m.name} member`;const fin=mean.filter(x=>x!=null);
+    if(/tmax|tmin/.test(c)&&fin.length){const k=c==="mv_tmax"?mean.indexOf(Math.max(...fin)):mean.indexOf(Math.min(...fin)),v=g.vals.map(r=>r[k]).filter(x=>x!=null);head=`${c==="mv_tmax"?"Warmest":"Coldest"} day: ${fmtDay(cols[k].ms,tz)[1]}, members ${Math.round(Math.min(...v))}° to ${Math.round(Math.max(...v))}°, average ${Math.round(mean[k])}°`}
+    else if(/qpft|snowt/.test(c)){const v=g.vals.map(r=>r[nc-1]).filter(x=>x!=null).sort((a,b)=>a-b);if(v.length)head=`${/snow/.test(c)?"Total snow":"Total precipitation"}: half the members end between ${fmtN(quant(v,.25),dec)} and ${fmtN(quant(v,.75),dec)} ${unit}`}
+    else if(/gust|cape/.test(c)&&fin.length){const k=mean.indexOf(Math.max(...fin));head=`${/gust/.test(c)?"Windiest":"Most unstable"} around ${when(cols[k].ms,tz)}: average ${Math.round(mean[k])} ${unit}, top member ${Math.round(st[k].hi)} ${unit}`}
+    const scroll=h("div",{class:"mgscroll"},[svg]);
+    return edShell(head,`${n} members down the left · ${g.daily?"one column per day":"every 6 hours"} · scroll sideways for later days`,[[C.ink,"Mean"],[C.lo,"Control / spread"]],h("div",{class:"mgwrap"},[left,scroll]),dark)}
+  // Each day's highs and lows across members (dots + middle-80% box), or as box plots (spread view)
+  function dayRange(hi,lo,tz,m,spread){
+    const dark=isDark(),C=edPal(dark),n=hi.cols.length;if(!n)throw new Error("empty");
+    const stat=(G,k)=>{const v=G.vals.map(r=>r[k]).filter(x=>x!=null).sort((a,b)=>a-b);return{v,q0:quant(v,0),q10:quant(v,.1),q25:quant(v,.25),q50:quant(v,.5),q75:quant(v,.75),q90:quant(v,.9),q1:quant(v,1)}};
+    const H=hi.cols.map((x,k)=>stat(hi,k)),L_=lo.cols.map((x,k)=>stat(lo,k));
+    const all=[...H,...L_].flatMap(s=>s.v);const sc=niceS(Math.min(...all)-2,Math.max(...all)+2,7);
+    const W=1000,L=50,R=16,T=20,ph=380,B=50,Ht=T+ph+B,cw=(W-L-R)/n,Y=v=>T+ph-(v-sc.lo)/(sc.hi-sc.lo)*ph;
+    const svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart edchart",role:"img"});
+    for(let v=sc.lo;v<=sc.hi+1e-9;v+=sc.st)svg.append(sv("line",{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:C.grid}),tk(txt(L-8,Y(v)+4,String(v),"end",11,C.mute),"F"));
+    if(sc.lo<32&&sc.hi>32)svg.append(sv("line",{x1:L,x2:W-R,y1:Y(32),y2:Y(32),stroke:C.lo,"stroke-dasharray":"5 4"}));
+    const draw=(s,x,col)=>{if(!s.v.length)return;const w=Math.min(26,cw*.42);
+      if(spread){svg.append(sv("line",{x1:x,x2:x,y1:Y(s.q0),y2:Y(s.q1),stroke:col}),sv("rect",{x:x-w/2,y:Y(s.q90),width:w,height:Math.max(1,Y(s.q10)-Y(s.q90)),fill:col,"fill-opacity":.18,rx:3}),sv("rect",{x:x-w/2,y:Y(s.q75),width:w,height:Math.max(1,Y(s.q25)-Y(s.q75)),fill:col,"fill-opacity":.55,rx:3}))}
+      else{svg.append(sv("rect",{x:x-w/2,y:Y(s.q90),width:w,height:Math.max(1,Y(s.q10)-Y(s.q90)),fill:col,"fill-opacity":.16,rx:4}));const bins={};s.v.forEach(v=>{const b=Math.round(Y(v)/4.5);const c2=bins[b]=(bins[b]||0)+1,off=((c2%2?1:-1)*Math.floor(c2/2))*4.4;if(Math.abs(off)<w*.6)svg.append(sv("circle",{cx:x+off,cy:Y(v),r:2.2,fill:col,"fill-opacity":.8}))})}
+      svg.append(sv("line",{x1:x-w/2-3,x2:x+w/2+3,y1:Y(s.q50),y2:Y(s.q50),stroke:C.ink,"stroke-width":2.2}),tk(txt(x,col===C.hi?Y(s.q1)-7:Y(s.q0)+15,Math.round(s.q50)+"°","mid",11,col),"F"))};
+    hi.cols.forEach((cc,k)=>{const x=L+cw*k+cw/2,[d,wd]=fmtDay(cc.ms,tz);if(k)svg.append(sv("line",{x1:L+cw*k,x2:L+cw*k,y1:T,y2:T+ph,stroke:C.grid}));
+      draw(H[k],x,C.hi);draw(L_[k],x,C.lo);svg.append(txt(x,T+ph+20,wd.toUpperCase(),"mid",11,C.ink),txt(x,T+ph+36,d,"mid",10,C.mute))});
+    hover(svg,hi.cols.map((cc,k)=>({x:L+cw*k+cw/2,t:`${fmtDay(cc.ms,tz).reverse().join(" ")}: high ${Math.round(H[k].q10)}–${Math.round(H[k].q90)}° (median ${Math.round(H[k].q50)}°), low ${Math.round(L_[k].q10)}–${Math.round(L_[k].q90)}° (median ${Math.round(L_[k].q50)}°) for the middle 80% of members`})),L,W-R,T,T+ph,1000,C.ink);
+    const kH=H.reduce((b,s,k)=>s.q50>H[b].q50?k:b,0),kL=L_.reduce((b,s,k)=>s.q50<L_[b].q50?k:b,0);
+    const head=`Warmest ${fmtDay(hi.cols[kH].ms,tz)[1]} (around ${Math.round(H[kH].q50)}°), coldest ${fmtDay(lo.cols[kL].ms,tz)[1]} (around ${Math.round(L_[kL].q50)}°)`;
+    return edShell(head,`${m.name} · ${hi.vals.length} members · ${spread?"box plots":"one dot per member"}`,[[C.hi,"Highs"],[C.lo,"Lows"],[C.ink,"Median"]],svg,dark)}
+  // 500 mb height over 850 mb temperature, members as thin lines
+  function upperAir(Z,T8,hrs,mem,ms,fmax,tz,m){
+    const dark=isDark(),C=edPal(dark),W=1000,L=62,R=20,P=200,G=46,T=14,B=40,Ht=T+P+G+P+B,X=f=>L+f/fmax*(W-L-R);
+    const svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart edchart",role:"img"});
+    const panel=(ser,y0,col,label,u,mark)=>{const all=ser.flat().filter(x=>x!=null);if(!all.length){svg.append(txt(W/2,y0+P/2,"Not available for this model","mid",13,C.mute));return}
+      const sc=niceS(Math.min(...all),Math.max(...all),5),Y=v=>y0+P-(v-sc.lo)/(sc.hi-sc.lo)*P;
+      for(let v=sc.lo;v<=sc.hi+1e-9;v+=sc.st)svg.append(sv("line",{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:C.grid}),txt(L-8,Y(v)+4,String(+v.toFixed(1)),"end",11,C.mute));
+      if(mark!=null&&sc.lo<mark&&sc.hi>mark)svg.append(sv("line",{x1:L,x2:W-R,y1:Y(mark),y2:Y(mark),stroke:C.lo,"stroke-dasharray":"5 4"}));
+      const path=(r,a)=>{let d="",pen=false;r.forEach((v,j)=>{if(v==null){pen=false;return}d+=(pen?"L":"M")+X(hrs[j]).toFixed(1)+","+Y(v).toFixed(1)+" ";pen=true});svg.append(sv("path",{d,fill:"none",...a}))};
+      ser.forEach(r=>path(r,{stroke:col,"stroke-width":.8,"stroke-opacity":.35}));path(hrs.map((f,j)=>avg(ser.map(r=>r[j]))),{stroke:C.ink,"stroke-width":2.6});
+      svg.append(txt(L+6,y0+14,label,"start",12,C.ink),sv("rect",{x:L,y:y0,width:W-L-R,height:P,fill:"none",stroke:C.grid}))};
+    panel(Z,T,C.msl,"500 mb height (dam)",null,null);panel(T8||[],T+P+G,C.hi,"850 mb temperature (°C)",null,0);
+    days(svg,hrs,ms,tz,fmax,X,T,T+P+G+P,Ht,fmtDay,loc);
+    const zm=hrs.map((f,j)=>avg(Z.map(r=>r[j]))).filter(x=>x!=null),dz=zm.length?zm[zm.length-1]-zm[0]:0;
+    const head=`500 mb heights ${Math.abs(dz)<3?"hold steady":dz>0?"rise":"fall"} over the ${m.name} run${T8?"":" (no 850 mb temperatures from this model)"}`;
+    return edShell(head,`${mem.length} members · thin lines are members, thick line the average`,[[C.msl,"500 mb height"],[C.hi,"850 mb temp"],[C.ink,"Mean"]],svg,dark)}
   function frame(Ht,ph){const svg=sv("svg",{viewBox:`0 0 1000 ${Ht}`,class:"mchart",role:"img"});return svg}
   function spaghetti(series,hrs,mem,ms,fmax,tz,o){
     const W=1000,Ht=540,L=62,R=20,Tp=14,B=54,pw=W-L-R,ph=Ht-Tp-B,X=f=>L+f/fmax*pw,svg=frame(Ht);
@@ -592,18 +726,21 @@ function meteo(){
     if(!runs.length)throw new Error("no runs");
     const kind=/24/.test(ch[0])?"t24":/qpft|snowt/.test(ch[0])?"cum":"raw";
     runs.forEach(r=>{const D={scale:1,hours:r.hrs};r.s=derived(D,[r.v],kind)[0]});
+    if(/tmax|tmin/.test(ch[0]))runs.forEach(r=>{const d=dailyExt([r.s],null,r.hrs,f=>r.ms0+f*3600e3,tz,ch[0]==="mr_tmax"?"max":"min");r.hrs=d.cols.map(c=>(c.ms-r.ms0)/3600e3);r.s=d.vals[0]});
     const W=1000,Ht=520,L=62,R=20,Tp=14,B=54,pw=W-L-R,ph=Ht-Tp-B,svg=frame(Ht);
     const t0=runs[0].ms0,t1=Math.max(...runs.map(r=>r.ms0+Math.max(...r.hrs)*3600e3)),X=ms=>L+(ms-t0)/(t1-t0)*pw;
     const allv=runs.flatMap(r=>r.s.filter((x,j)=>x!=null&&r.ms0+r.hrs[j]*3600e3>=t0));
     const zero=v!=="t2m",sc=niceS(zero?0:Math.min(...allv),Math.max(...allv,zero?(v==="snow"?1:.1):-1e9)*1.04),Y=x=>Tp+ph-(x-sc.lo)/(sc.hi-sc.lo)*ph;
     grid(svg,sc,Y,L,W-R,v==="t2m"?"F":v==="snow"?"sn":"in");const fmax=(t1-t0)/3600e3;days(svg,[0],f=>t0+f*3600e3,tz,fmax,f=>L+f/fmax*pw,Tp,Tp+ph,Ht,fmtDay,loc);
-    const cols=["#111","#1f4fd8","#e0802a","#8a94a0"],wid=[3,2,1.8,1.6];
+    const cols=["#111","#1f4fd8","#e0802a","#9a7fc0"],wid=[3,2,1.8,1.6];
     runs.slice().reverse().forEach((r,ri)=>{const i=runs.length-1-ri;let d="",pen=false;r.s.forEach((x,j)=>{const t=r.ms0+r.hrs[j]*3600e3;if(x==null||t<t0){pen=false;return}d+=(pen?"L":"M")+X(t).toFixed(1)+","+Y(x).toFixed(1)+" ";pen=true});svg.append(sv("path",{d,fill:"none",stroke:cols[i],"stroke-width":wid[i]}))});
     runs.forEach((r,i)=>{const d=new Date(r.ms0);svg.append(sv("rect",{x:L+10+i*130,y:Tp+8,width:16,height:4,fill:cols[i]}),txt(L+32+i*130,Tp+14,`${String(d.getUTCHours()).padStart(2,"0")}z ${d.getUTCMonth()+1}/${d.getUTCDate()}${i===0?" (latest)":""}`,"start",12))});
     svg.append(sv("rect",{x:L,y:Tp,width:pw,height:ph,fill:"none",stroke:"#111"}));
     const dec=v==="t2m"?0:v==="snow"?1:2,r0=runs[0];
     hover(svg,r0.hrs.map((f,j)=>{const t=r0.ms0+f*3600e3;return{x:X(t),t:`${when(t,tz)}: `+runs.map(r=>{const k=r.hrs.indexOf((t-r.ms0)/3600e3);const x=k<0?null:r.s[k];const d=new Date(r.ms0);return`${String(d.getUTCHours()).padStart(2,"0")}z ${d.getUTCMonth()+1}/${d.getUTCDate()} ${x==null?"–":x.toFixed(dec)}`}).join(" · ")}}),L,W-R,Tp,Tp+ph);
-    return{svg,note:`Ensemble mean from each of the last ${runs.length} runs, so you can see how the forecast is trending. Totals count from each run's own start time.`}}
+    const fmtR=t=>{const d=new Date(t);return`${String(d.getUTCHours()).padStart(2,"0")}z`};
+    return{svg:wrapEd(svg,`${ch[1]}: the last ${runs.length} ${m.name} runs, newest in bold`,`Average of all members from each run (${runs.map(r=>fmtR(r.ms0)).join(", ")})`,[["ink","Latest"],["lo","Previous"],["hi","2 runs ago"]]),
+      note:`Ensemble mean from each of the last ${runs.length} runs, so you can see how the forecast is trending. Totals count from each run's own start time.${/tmax|tmin/.test(ch[0])?" Daily highs and lows here come from each run's average temperature every 6 hours.":""}`}}
   const niceS=(lo,hi,n=7)=>{const span=hi-lo||1,st0=span/n,mag=Math.pow(10,Math.floor(Math.log10(st0))),st=[1,2,2.5,5,10].map(m=>m*mag).find(s=>s>=st0);return{lo:Math.floor(lo/st)*st,hi:Math.ceil(hi/st)*st,st}};
   const when=(ms,tz)=>{const p=loc(ms,tz,{weekday:"short",month:"numeric",day:"numeric",hour:"numeric",hour12:false});return`${p.weekday} ${p.month}/${p.day} ${p.hour}:00`};
   function gridPt(ap,res){const la=Math.round(ap.lat/res)*res,lo0=Math.round(((ap.lon%360+360)%360)/res)*res,lo=lo0>180?lo0-360:lo0,rad=Math.PI/180,dl=(lo-ap.lon)*rad,p1=ap.lat*rad,p2=la*rad;
@@ -615,8 +752,8 @@ function meteo(){
   function tk(el,u){if(u)el.setAttribute("data-u",u);return el}
   function days(svg,hrs,ms,tz,lim,X,y0,y1,Ht,fmtDay,loc){let prev=null;for(let f=0;f<=lim;f++){const p=loc(ms(f),tz,{hour:"numeric",hour12:false,day:"numeric"});if(p.hour==="24"||p.hour==="00"){if(f>0)svg.append(sv("line",{x1:X(f),x2:X(f),y1:y0,y2:y1,stroke:"#8a94a0","stroke-opacity":.35}))
         const [d,wd]=fmtDay(ms(f)+3600e3,tz);if(f+12<lim)svg.append(txt(X(Math.min(f+12,lim)),Ht-30,d,"mid",11),txt(X(Math.min(f+12,lim)),Ht-14,wd,"mid",11))}}}
-  function hover(svg,pts,x0,x1,y0,y1){const ln=sv("line",{y1:y0,y2:y1,stroke:"#111","stroke-width":1,visibility:"hidden"}),ov=sv("rect",{x:x0,y:y0,width:x1-x0,height:y1-y0,fill:"transparent"});svg.append(ln,ov);
-    ov.addEventListener("pointermove",e=>{const r=svg.getBoundingClientRect(),sx=(e.clientX-r.left)/r.width*1000;let b=pts[0];pts.forEach(p=>{if(Math.abs(p.x-sx)<Math.abs(b.x-sx))b=p});ln.setAttribute("x1",b.x);ln.setAttribute("x2",b.x);ln.setAttribute("visibility","visible");tip.textContent=b.t;tip.style.display="block"});
+  function hover(svg,pts,x0,x1,y0,y1,vbW=1000,lc="#111"){const ln=sv("line",{y1:y0,y2:y1,stroke:lc,"stroke-width":1,visibility:"hidden"}),ov=sv("rect",{x:x0,y:y0,width:x1-x0,height:y1-y0,fill:"transparent"});svg.append(ln,ov);
+    ov.addEventListener("pointermove",e=>{const r=svg.getBoundingClientRect(),sx=(e.clientX-r.left)/r.width*vbW;let b=pts[0];pts.forEach(p=>{if(Math.abs(p.x-sx)<Math.abs(b.x-sx))b=p});ln.setAttribute("x1",b.x);ln.setAttribute("x2",b.x);ln.setAttribute("visibility","visible");tip.textContent=b.t;tip.style.display="block"});
     ov.addEventListener("pointerleave",()=>{ln.setAttribute("visibility","hidden");tip.style.display="none"})}
   function sides(){
     const easy=typeof isSimple==="function"&&isSimple(),ev=isEns(S.m)&&S.m.ensmeteo.vars,keep=c=>(!ev||!EFLAT.some(x=>x[0]===c[0])||ev.includes(EVAR(c[0])))&&(!easy||SIMPLE_CHARTS.includes(c[0])||c[0]===S.ch);
