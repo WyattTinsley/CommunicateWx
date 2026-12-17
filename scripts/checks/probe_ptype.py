@@ -33,7 +33,7 @@ for z, x, y in tiles:
     r = get(f"{IEM}nexrad-n0q-900913/{z}/{x}/{y}.png?t={now}")
     if r is None or not r.ok: continue
     im = Image.open(io.BytesIO(r.content)).convert("RGBA")
-    for (R, G, B, A), n in (im.getcolors(1 << 20) or []):
+    for n, (R, G, B, A) in (im.getcolors(1 << 20) or []):
         if A < 128: continue
         tot += n
         if (R, G, B) in table: exact += n
@@ -56,5 +56,5 @@ if last:
     r = get(f"{GEOMET}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=Radar_1km_SfcPrecipType&STYLES=&CRS=EPSG:3857&BBOX={bb}&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=TRUE&TIME={last}")
     if r is not None:
         ok = r.headers.get("Content-Type", "").startswith("image")
-        n = sum(c for (_, _, _, a), c in Image.open(io.BytesIO(r.content)).convert("RGBA").getcolors(1 << 20) if a >= 128) if ok else 0
+        n = sum(c for c, (_, _, _, a) in Image.open(io.BytesIO(r.content)).convert("RGBA").getcolors(1 << 20) if a >= 128) if ok else 0
         print(f"  GetMap HTTP {r.status_code}, ACAO={r.headers.get('Access-Control-Allow-Origin')!r}, typed pixels {n}")
