@@ -8,6 +8,10 @@ from playwright.sync_api import sync_playwright
 from PIL import Image
 
 os.makedirs("probe-out", exist_ok=True)
+# the pages wait for data/manifest.json, which only a site build writes: give the local copy a stand-in
+os.makedirs("site/data", exist_ok=True)
+if not os.path.exists("site/data/manifest.json"):
+    json.dump({"models": [], "generated": "local test"}, open("site/data/manifest.json", "w"))
 H = functools.partial(http.server.SimpleHTTPRequestHandler, directory="site")
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 8765), H)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
