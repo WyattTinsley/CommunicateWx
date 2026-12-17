@@ -1,7 +1,9 @@
 """Works out, for every model, the newest run whose first file is published, and the shard matrix for the workflow. Needs only `requests`."""
 import datetime as dt, json, os, re, requests
 
-MODELS = {"hrrr": 6, "rrfs": 5, "gfs": 8, "ifs": 6, "gdps": 9, "aifs": 6, "aigfs": 9, "gefs": 4, "eps": 6, "aifsens": 6, "geps": 6, "aigefs": 8}      # model id -> number of parallel shard jobs
+# Order = priority: GitHub gives this account 20 machines at once and starts jobs in this order, so the quick HRRR
+# goes first, then the slow CMC / AI GFS / Euro AI, then the rest, ensembles last.
+MODELS = {"hrrr": 6, "gdps": 7, "aigfs": 7, "aifs": 5, "gfs": 8, "ifs": 6, "rrfs": 5, "gefs": 4, "eps": 6, "aifsens": 6, "geps": 6, "aigefs": 8}      # model id -> number of parallel shard jobs
 now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, minute=0, second=0, microsecond=0)
 
 def newest(step, lag, urls, tries=6):
@@ -34,7 +36,9 @@ FINDERS = {
 # Ensembles are heavy (dozens of members per hour) and fill GitHub's 20 job slots; run them every other build
 # (the :11 and :41 ones) so the single models, which people check as each hour lands, never wait behind them.
 ENS = {"eps", "aifsens", "geps", "aigefs"}
-if (dt.datetime.now(dt.timezone.utc).minute // 15) % 2 and os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
+# (Builds started by the previous build are workflow_dispatch too, so this can't depend on how the build started:
+# it used to, and every chained build ran all 26 ensemble jobs and crowded out the single models.)
+if (dt.datetime.now(dt.timezone.utc).minute // 10) % 2:
     for m in ENS: MODELS.pop(m, None)
     print("ensembles skipped this build")
 # Models the always-on server already has on R2 at their newest run are left to it (checked below, once the newest runs

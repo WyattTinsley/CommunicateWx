@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: "11,26,41,56 * * * *"   # every 15 min, off the busy :00/:30 marks; shards stop after 9 min and finished hours carry over
   workflow_dispatch:
+# One build at a time: a scheduled build and a chained one used to run together and split the 20 machines.
+# A new build waits for the current one (GitHub keeps only the newest waiting build).
+concurrency:
+  group: build
+  cancel-in-progress: false
 permissions:
   contents: read
   pages: write
