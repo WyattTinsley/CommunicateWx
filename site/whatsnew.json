@@ -3,6 +3,18 @@
   "date": "2026-12-16",
   "items": [
    [
+    "new",
+    "Tropical has its own tab now (coming soon, well before hurricane season). The Outlooks page no longer has a Tropics tab."
+   ],
+   [
+    "new",
+    "Ensemble meteograms rebuilt: Member View & Mean grids with every member listed down the left and the average on top, for highs, lows, temperature, rain, snow, clouds, gusts, CAPE, precipitable water, 500 mb height and 850 mb temperature. Also new: Daily High/Low, 500 mb & 850 mb, a temperature plume, high/low spread, and multi-run highs, lows and 6-hour amounts. All ensemble charts (including the AI ones) now use the site's own look."
+   ],
+   [
+    "fix",
+    "Meteograms no longer show the HRRR and RRFS tabs."
+   ],
+   [
     "fix",
     "Maps are easier to read: state lines, borders and coasts now have a thin white edge so they show through any color, zoomed-in regional maps have smooth edges instead of blocky squares, and rain/snow/ice on precip-type maps meet without white gaps. New model runs from now on."
    ],
