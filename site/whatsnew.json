@@ -3,6 +3,10 @@
   "date": "2026-12-16",
   "items": [
    [
+    "new",
+    "You can now support CommunicateWx with a coffee (link on Home and About). The site stays free with no ads."
+   ],
+   [
     "fix",
     "Ensemble Member View charts no longer go blank when a model skips an hour. Waukesha County Airport added to the ensemble meteograms."
    ],
