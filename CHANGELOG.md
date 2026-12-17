@@ -6,7 +6,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 ## December 16, 2026
 
 ### Evening
-- **About page filled in**: your photo, "My story" (weather since age 7, meteorology degree by 2030, Hampton VA, eNASCAR with the Kansas City Pioneers), "Why I built CommunicateWx", and real links for X (@CommunicateWx and @MrWyat5), Instagram (@MrWyatt121) and email. Facebook, YouTube, TikTok, Cash App and PayPal still say "Coming soon".
+- **About page**: fixed the Instagram link to @MrWyatt212.
+- **About page filled in**: your photo, "My story" (weather since age 7, meteorology degree by 2030, Hampton VA, eNASCAR with the Kansas City Pioneers), "Why I built CommunicateWx", and real links for X (@CommunicateWx and @MrWyat5), Instagram (@MrWyatt212) and email. Facebook, YouTube, TikTok, Cash App and PayPal still say "Coming soon".
 - **Home footer** shows your photo instead of the "WT" initials.
 - **Radar: new "Rain / Snow / Ice" view**: live radar colored by what's falling (snow, rain/snow mix, rain, freezing rain, hail) for all of North America, with a 3-hour loop. Data from Environment Canada (free).
 - **Ensemble meteograms rebuilt**:
