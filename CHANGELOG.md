@@ -6,6 +6,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 ## December 16, 2026
 
 ### Evening
+- **Rain / Snow / Ice radar rebuilt (Weatherwise-style)**: real NEXRAD reflectivity at full detail, colored by precipitation type (snow blues, mix pinks, ice purples, rain green-yellow-red), a 1-hour loop every 5 minutes, and county lines on the map from zoom 6.
 - **Buy Me a Coffee**: a small "Help keep the maps running" section on Home and a button on About, both linking to https://buymeacoffee.com/communicat0. Cash App/PayPal placeholders removed.
 - **Fixed: ensemble Member View totals went blank** after an hour the model skipped (the Euro's latest run is missing hour 36). Totals now carry on through gaps, and a dry forecast says "No member shows measurable precipitation" instead of ".00 to .00".
 - **Waukesha County Airport (KUES)** added to the ensemble meteograms (it was already on the others).
