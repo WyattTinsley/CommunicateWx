@@ -1558,7 +1558,10 @@ def assemble(mid, outroot, run, cache, hrs):
         for fn in sorted(ddir.glob("*.json")):
             f = int(fn.stem)
             if f not in hrs: continue
-            for pid, reg in json.loads(fn.read_text()): have.setdefault(pid, {}).setdefault(reg, []).append(f)
+            try: rows = json.loads(fn.read_text())
+            except Exception as e:                                  # a damaged marker: that hour is left out (and drawn again), not the whole model
+                notes.append(f"F{f:03d} done marker damaged ({type(e).__name__}); skipped"); fn.unlink(missing_ok=True); continue
+            for pid, reg in rows: have.setdefault(pid, {}).setdefault(reg, []).append(f)
     params = []
     for p in PARAMS:
         rr = {reg: sorted(h) for reg, h in have.get(p["id"], {}).items() if reg in REGIONS}

@@ -63,14 +63,18 @@ def handoff():
             if p.suffix == ".json": json.loads(p.read_text()); return True
             return True
         except Exception: return False
+    # Only this shard's own hours: after the number of shards changes, a cache can still hold hours that now belong to
+    # another shard, and two shards shipping the same file made the site job's download write them on top of each other.
+    mineset = set(mine)
     for p in [src / mid / "run.txt", *(src / mid / "done").glob("*.json"), *(src / mid / "pts").glob("*.npz")]:
         if not p.exists(): continue
+        if p.suffix != ".txt" and p.stem.isdigit() and int(p.stem) not in mineset: continue
         if not ok(p):
             print(f"damaged file left out and deleted: {p.relative_to(src)}", flush=True); p.unlink(missing_ok=True)
             if p.parent.name == "pts": (src / mid / "done" / (p.stem + ".json")).unlink(missing_ok=True)
             continue
         put(p)
-    done = {int(p.stem) for p in (src / mid / "done").glob("*.json")}
+    done = {int(p.stem) for p in (src / mid / "done").glob("*.json")} & mineset
     ship = sorted(done - live) if live is not None else sorted(done)
     for f in ship:
         for p in (src / "frames" / mid).glob(f"*/*/{f:03d}.webp"): put(p)

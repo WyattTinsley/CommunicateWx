@@ -12,7 +12,7 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e: errs.append(str(e)[:300] + " @ " + (e.stack or "")[:300].replace("\n", " ")))
         pg.on("response", lambda r: r.status >= 400 and bad.append(f"{r.status} {r.url[:120]}"))
         pg.on("console", lambda m: m.type in ("error", "warning") and errs.append("console " + m.type + ": " + m.text[:400]))
-        pg.goto("https://communicatewx.com/meteograms.html#" + hsh, wait_until="domcontentloaded"); time.sleep(10)
+        pg.goto("https://communicatewx.com/meteograms.html#" + hsh, wait_until="domcontentloaded"); time.sleep(35)
         info = pg.evaluate("""(async()=>{const M=await loadManifest();const id=location.hash.slice(1).split('/')[0];const m=M.models.find(x=>x.id===id)||{};
             return {mruns:m.mruns,base:m.base,mbase:m.mbase,tag:m.tag,nh:m.nh,meteo:(m.meteo||[]).length,src:m.src}})()""")
         txt = pg.evaluate("(document.querySelector('.mstage, .stage')||document.body).innerText")
