@@ -385,11 +385,18 @@ class _ECMWFOpen:
             c = t - dt.timedelta(hours=cls.run_step * k)
             if requests.head(cls.base(c, 0) + ".index", timeout=30).status_code == 200: return c
         raise RuntimeError(f"no recent {cls.path} run found")
+    _idx_cache = {}
     @classmethod
     def index(cls, run, f):
+        k = (cls.path, run, f)
+        if k in cls._idx_cache: return cls._idx_cache[k]
         import requests
         r = requests.get(cls.base(run, f) + ".index", timeout=60)
-        return [json.loads(x) for x in r.text.splitlines()] if r.status_code == 200 else None
+        rows = [json.loads(x) for x in r.text.splitlines()] if r.status_code == 200 else None
+        if rows is not None:
+            if len(cls._idx_cache) > 64: cls._idx_cache.clear()
+            cls._idx_cache[k] = rows
+        return rows
     @classmethod
     def grab(cls, run, f, rows, param, levtype, level=None):
         import requests, tempfile, xarray as xr
@@ -417,13 +424,19 @@ class _ECMWFOpen:
         rows = cls.index(run, f)
         if rows is None: return None
         out = {}
+        # Each field is its own small download: fetch them side by side, and fetch a field only once even when two keys
+        # use it (apcp and tpacc are both "tp"). This used to be one download after another, ~20 per forecast hour.
+        specs = {}
         for k in sorted(set(need)):
-            spec = cls.fields.get(k)
-            if not spec: continue
-            try:
-                da = cls.grab(run, f, rows, *spec)
-                if da is not None: out[k] = da
-            except Exception as e: print(f"  [{cls.path} f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+            if cls.fields.get(k): specs.setdefault(cls.fields[k], []).append(k)
+        def get1(spec):
+            try: return spec, cls.grab(run, f, rows, *spec)
+            except Exception as e: print(f"  [{cls.path} f{f:03d}] {specs[spec]}: {type(e).__name__}: {str(e)[:90]}", flush=True); return spec, None
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(8) as pool:
+            for spec, da in pool.map(get1, list(specs)):
+                if da is not None:
+                    for k in specs[spec]: out[k] = da
         if "tcc" in out and float(out["tcc"].max()) <= 1.01: out["tcc"] = out["tcc"] * 100
         if "apcp" in out: cls.precip(run, f, rows, out, need)
         return out
@@ -434,7 +447,8 @@ class _ECMWFOpen:
         if f < 6: return
         prev = cls.index(run, f - 6)
         if prev is None: return
-        tp0 = cls.grab(run, f - 6, prev, "tp", "sfc"); tp1 = cls.grab(run, f, rows, "tp", "sfc")
+        tp0 = cls.grab(run, f - 6, prev, "tp", "sfc")
+        tp1 = out.get("tpacc") if out.get("tpacc") is not None else cls.grab(run, f, rows, "tp", "sfc")   # already fetched above
         if tp1 is None: return
         if tp0 is None:
             if f - 6 > 0: return

@@ -29,7 +29,8 @@ FULL = os.environ.get("CWX_FULL", "0") == "1"              # draw states and reg
 DP = "srv/"                                              # the server's maps live under srv/, apart from GitHub's, so the two never overwrite each other
 ONCE = os.environ.get("CWX_ONCE") == "1"
 AHEAD = int(os.environ.get("CWX_AHEAD", "0")) or PROCS   # not-yet-drawn hours to try per pass (one per CPU, so each is live minutes after it lands)
-RUN_CHECK = 300                                          # seconds between "is there a newer run?" checks
+RUN_CHECK = 90                                           # seconds between "is there a newer run?" checks (a HEAD request; was 300,
+                                                         # which could leave a new Euro run unnoticed for 5 minutes)
 os.environ.setdefault("AIRPORT_CACHE", str(STATE / "airports.json"))
 os.environ.setdefault("HERBIE_DIR", str(STATE / "herbie"))
 
