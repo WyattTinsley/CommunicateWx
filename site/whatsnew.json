@@ -3,6 +3,10 @@
   "date": "2026-12-16",
   "items": [
    [
+    "fix",
+    "Maps are easier to read: state lines, borders and coasts now have a thin white edge so they show through any color, zoomed-in regional maps have smooth edges instead of blocky squares, and rain/snow/ice on precip-type maps meet without white gaps. New model runs from now on."
+   ],
+   [
     "new",
     "Hourly forecast on My Forecast: the next 48 hours, hour by hour, with temperature, feels-like, chance of rain or snow, wind and a graph. Tap an hour for humidity, dew point, clouds and more."
    ],
