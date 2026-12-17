@@ -15,7 +15,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - **Maps**: Cloudflare R2 bucket `wyattsweather`, public at https://maps.communicatewx.com.
 - **Builds**: `.github/workflows/update.yml` runs about every 5–10 min: `plan` (scripts/plan.py picks new runs, skips models already complete) → `shard` matrix (scripts/shard.py / models.py draw hour packs to R2) → `site` (scripts/build.py writes data/manifest.json etc.) → `next`.
   Trigger one by hand: `gh api -X POST repos/WyattTinsley/CommunicateWx/actions/workflows/update.yml/dispatches -f ref=main`.
-- **Server**: Hetzner CPX22 runs `server/watcher.py`, drawing GFS and ECMWF IFS North America/CONUS maps fast (R2 prefix `srv/`). It pulls `main` automatically (`server/update.sh`).
+- **Server**: Hetzner CPX22 runs `server/watcher.py`, drawing GFS, ECMWF IFS, AIGFS and CMC GDPS North America/CONUS maps fast (in that priority order) (R2 prefix `srv/`). It pulls `main` automatically (`server/update.sh`).
 - **Models** (scripts/models.py, scripts/ens.py): HRRR (hourly runs, keep 12 h), RRFS, GFS, ECMWF IFS, CMC GDPS, AIFS, AIGFS, GEFS mean; ensembles ECMWF EPS, AIFS ens, CMC GEPS, AIGEFS. Last 4 runs kept. `RENDER_VERSION` in models.py: bumping it redraws every live map (expensive, avoid).
 - **Town data**: airport meteogram JSON per state (`data/meteo/{model}/{ST}.json` or R2 `meteo/{model}/{run}/`, `mbase` in the manifest points to it); ensembles at R2 `ens/{model}/{run}/{ST}/{var}.json`. Ensemble towns = medium/large airports plus `EXTRA_TOWNS` in models.py (KUES added on request).
 
@@ -37,7 +37,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 ## Open to-do list
 - **First: look at the new Rain / Snow / Ice radar live** (commit "NEXRAD mosaic reflectivity … coloured by ECCC precipitation type", Dec 16 late). Already confirmed with `probe_ptype.py`: IEM and Environment Canada both allow browser reads (CORS *), the IEM loop frames to -m55m exist, the n0q colour table matches 100%. County lines were fixed (they must use TILEC `/c/`, the `/cache/` path 404s). Still needed: an eyeball check that it looks right on the page.
 - Check the new radar speed-ups live (warnings on canvas, hidden loop frames off the page, Rain / Snow / Ice coloured in Web Workers; radar.html CSP now allows `worker-src 'self' blob:`).
-- CMC GDPS / AIGFS speed: builds now keep frames already drawn (an hour used to restart every build and never finish). First build after: AIGFS shards finished up to 4 hours each instead of 0; GDPS 1–2. If CMC is still slow, next idea: have the server draw their North America/CONUS maps too (`CWX_MODELS` in server/watcher.py), watching that GFS/Euro don't slow down.
+- CMC GDPS / AIGFS speed: builds now keep frames already drawn (an hour used to restart every build and never finish). First build after: AIGFS shards finished up to 4 hours each instead of 0; GDPS 1–2. Dec 17: the server now draws their North America/CONUS maps too (default `CWX_MODELS` = gfs,ifs,aigfs,gdps). Check GFS/Euro hours still go live as fast.
 - Meteograms: run picker like the Models page, with a "run loading" status.
 - Radar: keep improving toward Weatherwise (radar site labels on the map, smoother loop, legend strip).
 - Weather.gov fallbacks via IEM (current conditions, storm warnings, statements) because weather.gov blocks some browsers.

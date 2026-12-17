@@ -3,6 +3,10 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 17, 2026
+
+- **CMC and AI GFS come in much faster**: the always-on server now draws their North America and CONUS maps the minute each hour is out, like it does for the GFS and Euro (those two still go first). GitHub keeps drawing the regional and state maps.
+
 ## December 16, 2026
 
 ### Evening

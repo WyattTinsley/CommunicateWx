@@ -15,7 +15,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import models, pack          # noqa: E402
 
-MODELS = [m for m in os.environ.get("CWX_MODELS", "gfs,ifs").split(",") if m in models.SOURCES]   # the two most-watched; GitHub's parallel machines draw the rest faster
+# In priority order: the main loop always serves GFS, then the Euro, first; CMC and the AI GFS get the time in between
+# (their big maps take 15-45 s an hour, and the server sits idle most of the time waiting for new GFS/Euro data).
+# GitHub's parallel machines still draw everyone's regions and states.
+MODELS = [m for m in os.environ.get("CWX_MODELS", "gfs,ifs,aigfs,gdps").split(",") if m in models.SOURCES]
 STATE = pathlib.Path(os.environ.get("CWX_STATE", "/var/lib/cwx"))
 CACHE = STATE / "mcache"; OUT = STATE / "out"
 BASE = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstrip("/")
