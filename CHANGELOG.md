@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 17, 2026
 
+- **Fixed: builds stalling for over an hour.** A Canadian (CMC) map job could get stuck waiting on Canada's data server and hold the whole build for 80 minutes, so no new hours of any model went live. Every download now gives up after 45 seconds, and each map job hands off the hours it finished and stops about 2.5 minutes after its time is up.
+- **CMC and AI GFS (and the Euro AI) get more machines**: 9 map jobs each for CMC and AI GFS (was 5) and 6 for the Euro AI (was 4), so more forecast hours are drawn at once.
 - **Home screen app**: CommunicateWx can now be added to a phone's home screen and opens full screen like an app, with its own icon and shortcuts to Radar, Model maps and My Forecast. Home shows an "Add to home screen" box on phones and browsers that support it (on iPhone it explains Safari's Share → Add to Home Screen). With no connection it shows a simple offline page instead of an error. Nothing is stored, so maps are always fresh.
 - **New pages for Google searches**: Free weather model maps, AIGFS maps, GFS vs Euro, Euro model maps, Snowfall forecast maps and HRRR maps. Each explains the model in plain words and links straight to its maps. They're linked at the bottom of Home.
 - **sitemap.xml and robots.txt** so Google can find every page.

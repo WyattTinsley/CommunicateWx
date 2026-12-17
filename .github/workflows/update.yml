@@ -54,7 +54,8 @@ jobs:
           restore-keys: mc-${{ matrix.model }}-s${{ matrix.shard }}-
       - run: pip install -q -r requirements.txt
       - run: python scripts/shard.py ${{ matrix.model }} ${{ matrix.shard }} ${{ matrix.n }}
-        timeout-minutes: 80
+        # backstop only: shard.py hands off and stops itself about 2.5 min after SHARD_BUDGET (a stuck download once held a build 80 min)
+        timeout-minutes: ${{ contains(fromJSON('["eps","aifsens","geps","aigefs"]'), matrix.model) && 14 || 9 }}
         env:
           # Single models stop after 3.5 min so new hours go live about every 5 min (finished hours are cached and the next
           # build carries on). An ensemble hour is 20-50 members from rate-limited servers and can't finish in 3.5 min,
