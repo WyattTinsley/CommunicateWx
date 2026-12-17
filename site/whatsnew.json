@@ -1,5 +1,14 @@
 [
  {
+  "date": "2026-12-17",
+  "items": [
+   [
+    "new",
+    "Model map GIF loops now show the model, map, run and hour along the bottom of every frame, so a loop still makes sense when it's shared."
+   ]
+  ]
+ },
+ {
   "date": "2026-12-16",
   "items": [
    [

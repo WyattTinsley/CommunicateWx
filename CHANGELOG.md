@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 17, 2026
 
+- **Model map GIFs carry the site's name**: every frame of a saved GIF loop now has a bar along the bottom with the model, map, run and hour on the left and communicatewx.com on the right (yellow), like saved images already had. When people repost a loop, it points back here.
 - **CMC and AI GFS come in much faster**: the always-on server now draws their North America and CONUS maps the minute each hour is out, like it does for the GFS and Euro (those two still go first). GitHub keeps drawing the regional and state maps.
 
 ## December 16, 2026

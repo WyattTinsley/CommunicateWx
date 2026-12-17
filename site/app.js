@@ -149,6 +149,13 @@ function groupPage(){
   app.append(h("h1",{text:D.title}));app.append(h("p",{class:"lede",text:D.blurb||""}));
   app.append(ps.length?h("div",{class:"grid"},ps.map(card)):h("p",{class:"note",text:"Nothing here yet. If this section should have maps, check the build log in the Actions tab."}));
 }
+// Credit bar under a saved or shared map/radar image: what it shows on the left, the site's address on the right (yellow,
+// so it reads on any map). Used by the Models page images and GIFs and the radar's images and GIFs.
+function creditBar(c,W,y,bh,left){c.save();c.fillStyle="#0b0f17";c.fillRect(0,y,W,bh);c.textBaseline="middle";const fs=Math.max(11,Math.min(15,Math.round(bh*.56)));
+  c.font=`700 ${fs}px system-ui,sans-serif`;const brand="communicatewx.com",bw=c.measureText(brand).width;c.textAlign="right";c.fillStyle="#f2b230";c.fillText(brand,W-10,y+bh/2);
+  c.font=`600 ${fs}px system-ui,sans-serif`;c.textAlign="left";c.fillStyle="#cfd6e4";let t=left;const room=W-bw-30;
+  while(t.length>4&&c.measureText(t).width>room)t=t.slice(0,-2);if(t!==left)t=t.replace(/.$/,"…");c.fillText(t,10,y+bh/2);c.restore()}
+window.creditBar=creditBar;
 function models(){
   const MS=M.models||[];
   const soon=["HRRR","RRFS"].filter(n=>!MS.some(x=>x.name.includes(n)));
@@ -241,9 +248,9 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const hrLabel=f=>{const d=new Date(Date.parse(S.m.run+"Z")+f*3600e3);return "F"+String(f).padStart(3,"0")+" · "+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getUTCDay()]+" "+String(d.getUTCHours()).padStart(2,"0")+"Z"};
   // Copy / save the map exactly as shown, with a small credit line so it can be pasted into a post or chat
   function mapPng(){return new Promise((ok,no)=>{const pad=26,o=document.createElement("canvas");o.width=cv.width;o.height=cv.height+pad;const c=o.getContext("2d");
-    c.fillStyle="#0b0f17";c.fillRect(0,0,o.width,o.height);c.drawImage(cv,0,0);c.fillStyle="#cfd6e4";c.font="600 14px system-ui,sans-serif";c.textBaseline="middle";
-    const p=(S.m.params||[]).find(q=>q.id===S.p);c.fillText(`${S.m.name} · ${p?(p.label||p.name):S.p} · ${S.m.init} run · ${hrLabel(S.f)}`,10,cv.height+pad/2);
-    c.textAlign="right";c.fillText("communicatewx.com",o.width-10,cv.height+pad/2);o.toBlob(b=>b?ok(b):no(new Error("no image")),"image/png")})}
+    c.fillStyle="#0b0f17";c.fillRect(0,0,o.width,o.height);c.drawImage(cv,0,0);
+    const p=(S.m.params||[]).find(q=>q.id===S.p);creditBar(c,o.width,cv.height,pad,`${S.m.name} · ${p?(p.label||p.name):S.p} · ${S.m.init} run · ${hrLabel(S.f)}`);
+    o.toBlob(b=>b?ok(b):no(new Error("no image")),"image/png")})}
   const mapName=()=>[S.m.id,S.m.tag||tagOf(S.m),S.r,S.p,"f"+pad(S.f)].join("-")+".png";
   function saveBlob(b,n){const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
   const copyb=h("button",{class:"mi",text:"Copy image",title:"Copy this map image to paste into a post or message",async onclick(){
@@ -279,8 +286,12 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const gifb=h("button",{class:"mi",text:"Save loop as GIF",title:"Save this loop as an animated GIF",async onclick(){
     if(gifb.disabled)return;stop();gifb.disabled=true;const H=hrs(),key=[S.m.id,S.r,S.p].join("-");
     try{const {GIFEncoder,quantize,applyPalette}=await import("https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js");
-      const g=GIFEncoder(),W=Math.min(cv.width,760),Hh=Math.round(cv.height*W/cv.width),oc=document.createElement("canvas");oc.width=W;oc.height=Hh;const oc2=oc.getContext("2d",{willReadFrequently:true});
-      for(let i=0;i<H.length;i++){gifb.textContent=`GIF ${i+1}/${H.length}`;const im=await fetchFrame(H[i]);if(!im)continue;oc2.drawImage(im,0,0,W,Hh);const d=oc2.getImageData(0,0,W,Hh).data,pal=quantize(d,256);g.writeFrame(applyPalette(d,pal),W,Hh,{palette:pal,delay:i===H.length-1?1200:Math.round(450/S.speed)});await new Promise(r=>setTimeout(r))}
+      // every frame carries the same credit bar as the saved image: what it is on the left, communicatewx.com on the right
+      const g=GIFEncoder(),W=Math.min(cv.width,760),Mh=Math.round(cv.height*W/cv.width),bh=24,Hh=Mh+bh,oc=document.createElement("canvas");oc.width=W;oc.height=Hh;const oc2=oc.getContext("2d",{willReadFrequently:true});
+      const p=(S.m.params||[]).find(q=>q.id===S.p),what=`${S.m.name} · ${p?(p.label||p.name):S.p} · ${S.m.init} run`;
+      for(let i=0;i<H.length;i++){gifb.textContent=`GIF ${i+1}/${H.length}`;const im=await fetchFrame(H[i]);if(!im)continue;
+        oc2.fillStyle="#0b0f17";oc2.fillRect(0,0,W,Hh);oc2.drawImage(im,0,0,W,Mh);creditBar(oc2,W,Mh,bh,`${what} · ${hrLabel(H[i])}`);
+        const d=oc2.getImageData(0,0,W,Hh).data,pal=quantize(d,256);g.writeFrame(applyPalette(d,pal),W,Hh,{palette:pal,delay:i===H.length-1?1200:Math.round(450/S.speed)});await new Promise(r=>setTimeout(r))}
       g.finish();const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([g.bytes()],{type:"image/gif"}));a.download=key+".gif";document.body.append(a);a.click();a.remove()
     }catch(e){status.textContent="GIF failed";console.error(e)}
     gifb.disabled=false;gifb.textContent="Save loop as GIF"}});
