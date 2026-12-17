@@ -5,6 +5,19 @@ async function verCheck(){try{const L=await(await fetch("data/live.json?t="+Date
   if(L&&L.app&&APPV&&L.app>APPV){const k="cwxReload"+L.app;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
     await fetch(location.pathname,{cache:"reload"}).catch(()=>{});location.reload()}}catch(e){}}
 verCheck();setInterval(verCheck,5*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)verCheck()});
+
+// ---- Home screen app: register the small offline helper (sw.js) and offer "Add to home screen" on Home
+if("serviceWorker" in navigator&&location.protocol==="https:")addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+let _bip=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();_bip=e;appBox()});
+addEventListener("appinstalled",()=>{_bip=null;const b=document.getElementById("getapp");if(b)b.hidden=true});
+function appBox(){const box=document.getElementById("getapp");if(!box)return;
+  if(matchMedia("(display-mode: standalone)").matches||navigator.standalone){box.hidden=true;return}   // already opened as the app
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  const btn=box.querySelector(".sup-btn"),p=box.querySelector("p");
+  if(_bip){box.hidden=false;btn.hidden=false;btn.onclick=async()=>{const e=_bip;_bip=null;e.prompt();try{const r=await e.userChoice;if(r.outcome==="accepted")box.hidden=true}catch(_){}}}
+  else if(ios){box.hidden=false;btn.hidden=true;p.textContent="On iPhone or iPad: tap the Share button in Safari, then “Add to Home Screen.” CommunicateWx then opens full screen like an app."}}
+setTimeout(appBox,0);
 const LIVE="https://maps.communicatewx.com/live";
 // Optional pieces are often null/false; never let the DOM print them as the words "null" or "false".
 for(const fn of ["append","prepend","replaceChildren"]){const o=Element.prototype[fn];Element.prototype[fn]=function(...a){return o.apply(this,a.filter(x=>x!=null&&x!==false))}}
@@ -729,6 +742,7 @@ async function init(){
     if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
       cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}yourWeather();next18();whatChanged();yourMaps();latestMaps();if(firstOnce("cwx.tourHome"))setTimeout(homeTour,1500);return}
   if(D.page==="tropical"){document.getElementById("tick").remove();return}
+  if(D.page==="guide"){document.getElementById("tick").remove();return}      // search landing pages (aigfs-maps.html etc.): plain text and links
   if(D.page==="whatsnew"){document.getElementById("tick").remove();whatsNew();return}
   if(D.page==="about"){document.getElementById("tick").remove();photoFallback(".ab-hero .photo");
     document.querySelectorAll("a[data-todo]").forEach(a=>{if(a.getAttribute("href")!=="#")return;a.removeAttribute("href");a.classList.add("soon");a.setAttribute("aria-disabled","true");

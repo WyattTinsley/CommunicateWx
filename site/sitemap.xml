@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://communicatewx.com/</loc><lastmod>2026-12-17</lastmod><changefreq>hourly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://communicatewx.com/models.html</loc><lastmod>2026-12-17</lastmod><changefreq>hourly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://communicatewx.com/radar.html</loc><lastmod>2026-12-17</lastmod><changefreq>always</changefreq><priority>0.9</priority></url>
+  <url><loc>https://communicatewx.com/forecast.html</loc><lastmod>2026-12-17</lastmod><changefreq>hourly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://communicatewx.com/meteograms.html</loc><lastmod>2026-12-17</lastmod><changefreq>hourly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://communicatewx.com/weather-model-maps.html</loc><lastmod>2026-12-17</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://communicatewx.com/aigfs-maps.html</loc><lastmod>2026-12-17</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://communicatewx.com/gfs-vs-euro.html</loc><lastmod>2026-12-17</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://communicatewx.com/euro-model-maps.html</loc><lastmod>2026-12-17</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://communicatewx.com/snowfall-forecast-maps.html</loc><lastmod>2026-12-17</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://communicatewx.com/hrrr-maps.html</loc><lastmod>2026-12-17</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://communicatewx.com/outlooks.html</loc><lastmod>2026-12-17</lastmod><changefreq>daily</changefreq><priority>0.6</priority></url>
+  <url><loc>https://communicatewx.com/mjo.html</loc><lastmod>2026-12-17</lastmod><changefreq>daily</changefreq><priority>0.5</priority></url>
+  <url><loc>https://communicatewx.com/enso.html</loc><lastmod>2026-12-17</lastmod><changefreq>daily</changefreq><priority>0.5</priority></url>
+  <url><loc>https://communicatewx.com/learn.html</loc><lastmod>2026-12-17</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://communicatewx.com/tropical.html</loc><lastmod>2026-12-17</lastmod><changefreq>monthly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://communicatewx.com/whatsnew.html</loc><lastmod>2026-12-17</lastmod><changefreq>weekly</changefreq><priority>0.4</priority></url>
+  <url><loc>https://communicatewx.com/about.html</loc><lastmod>2026-12-17</lastmod><changefreq>monthly</changefreq><priority>0.4</priority></url>
+</urlset>
