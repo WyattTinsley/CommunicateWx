@@ -557,7 +557,7 @@ async function next18(){
   const m=(M.models||[]).find(x=>x.id==="hrrr"&&x.hourly)||(M.models||[]).find(x=>x.hourly);if(!m)return;
   let ap="";try{ap=localStorage.getItem("meteoAirport")||""}catch(e){}
   const all=m.hourly.flatMap(s=>s.airports.map(a=>({...a,st:s.st})));let a=all.find(x=>x.id===ap)||all.find(x=>x.id==="KLFI")||all[0];if(!a)return;
-  let D;try{D=await fetch(`data/meteo/${m.id}/${a.st}.json?t=${encodeURIComponent(m.v||M.generated||"")}`).then(r=>r.json())}catch(e){return}
+  let D;try{D=await fetch(`${m.mbase||"data/meteo/"+m.id}/${a.st}.json?t=${encodeURIComponent(m.v||M.generated||"")}`).then(r=>r.json())}catch(e){return}
   const A=D.airports[a.id];if(!A)return;const V=A.v,r0=Date.parse(D.run+"Z"),now=Date.now(),tz=A.tz;
   const rows=D.hours.map((f,i)=>({ms:r0+f*3600e3,t:V.t2m&&V.t2m[i],p:V.p1&&V.p1[i],ty:V.ty&&V.ty[i],c:V.tcc&&V.tcc[i],g:V.gust&&V.gust[i]})).filter(r=>r.ms>=now-1800e3&&r.ms<=now+18.5*3600e3&&r.t!=null);
   if(rows.length<4)return;

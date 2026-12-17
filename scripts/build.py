@@ -209,7 +209,7 @@ def publish_meteo_runs(mid, tag, entry, old):
     src = OUT / "meteo" / mid
     done_n = (old or {}).get("m_n", 0) if (old or {}).get("tag") == tag else 0
     entry["m_n"] = done_n
-    if not entry.get("meteo") or not src.exists(): return
+    if not (entry.get("meteo") or entry.get("hourly")) or not src.exists(): return
     if entry["nh"] >= entry["all_n"] and done_n < entry["nh"]:          # once per run, when it is complete (R2 writes cost money past the free tier)
         dst = ROOT / "packs" / "meteo" / mid / tag; shutil.rmtree(dst, ignore_errors=True); shutil.copytree(src, dst)
         entry["m_n"] = entry["nh"]
@@ -300,7 +300,7 @@ def models_step():
     for mid, old in live.items():                            # a model this build could not find a run for stays as it was
         if mid not in runs and (old.get("pack") or old.get("hp")) and mid in models.SOURCES:
             print(f"{mid}: no run found this time; keeping live entry")
-            if old.get("meteo") and old.get("m_n", 0) >= old.get("nh", 1) and not str(old.get("mbase", "")).startswith("http") and old.get("tag"):
+            if (old.get("meteo") or old.get("hourly")) and old.get("m_n", 0) >= old.get("nh", 1) and not str(old.get("mbase", "")).startswith("http") and old.get("tag"):
                 old["mbase"] = f"{(os.environ.get('R2_PUBLIC_URL') or 'https://maps.communicatewx.com').rstrip('/')}/meteo/{mid}/{old['tag']}"
             MODELS.append(old)
     if base:
