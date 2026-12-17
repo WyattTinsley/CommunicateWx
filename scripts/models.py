@@ -1378,7 +1378,7 @@ def work(args):
                     if os.environ.get("MODEL_TRACE"):
                         a0 = arr[0] if isinstance(arr, tuple) else arr
                         print(f"  [trace f{f:03d}] {p['id']}/{region} shape={np.shape(a0)} min={np.nanmin(a0):.3g} max={np.nanmax(a0):.3g} nan={int(np.isnan(a0).sum())}", flush=True)
-                    draw_map(p, region, arr, cont, wind, plon, plat, f"{tl} \u2022 {p['label']} ({p['units']})", tr, d / f"{f:03d}.webp", region_label=R["label"], wind_grid=(lon, lat), label_data=((arr0, lon, lat) if p["labels"] else None))
+                    draw_map(p, region, arr, cont, wind, plon, plat, f"{tl} \u2022 {p['label']}" + (f" ({p['units']})" if p['units'] else ""), tr, d / f"{f:03d}.webp", region_label=R["label"], wind_grid=(lon, lat), label_data=((arr0, lon, lat) if p["labels"] else None))
                     done.append((p["id"], region))
                 except Exception as e:
                     notes.append(f"f{f:03d} {p['id']}/{region}: {type(e).__name__}: {str(e)[:100]}")
