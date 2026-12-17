@@ -187,7 +187,8 @@ function models(){
     const has=r=>S.m.regions.some(x=>x.id===r)&&S.m.params.some(p=>regOK(r,p)&&(p.regions[r]||[]).length);   // region with at least one map hour
     if(!has(S.r))S.r=has("conus")?"conus":(S.m.regions.find(x=>has(x.id))||S.m.regions[0]).id;
     if(!cur()||!regOK(S.r,cur()))S.p=(S.m.params.find(p=>p.id==="t2m"&&regOK(S.r,p))||S.m.params.find(p=>regOK(S.r,p))||S.m.params[0]).id;
-    if(typeof isSimple==="function"&&isSimple()&&!SIMPLE_MAPS.some(x=>x[0]===S.p)){const e=SIMPLE_MAPS.map(x=>S.m.params.find(p=>p.id===x[0]&&regOK(S.r,p))).find(Boolean);if(e)S.p=e.id}};
+    // Simple view offers the everyday maps, but a link to a specific map (shared, or from the guide pages) opens that map
+    if(typeof isSimple==="function"&&isSimple()&&!SIMPLE_MAPS.some(x=>x[0]===S.p)&&!(S.p===hp[2]&&cur())){const e=SIMPLE_MAPS.map(x=>S.m.params.find(p=>p.id===x[0]&&regOK(S.r,p))).find(Boolean);if(e)S.p=e.id}};
   fix();
   const pad=n=>String(n).padStart(3,"0"),srcFor=m=>m.alt&&m.src&&m.src[S.r+"/"+S.p]?m.alt:m,url=(f,m=S.m)=>m.hp?`hp:${srcFor(m).base}/${m.id}/${m.tag}/${m.sig||""}/${S.r}/${S.p}/${pad(f)}`:`${m.base?m.base+"/":"data/models/"}${m.id}/${S.r}/${S.p}/${pad(f)}.webp?r=${encodeURIComponent(m.v||m.run)}`;
   const tagOf=m=>m.tag||(m.run||"").replace(/[-:T]/g,"").slice(0,10);
@@ -436,6 +437,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const filt=h("div",{class:"seg"},[["All",false],["Popular",true]].map(([t,v])=>h("button",{text:t,"aria-current":S.pop===v?"true":false,onclick(){S.pop=v;side()}})));
     const avail=S.m.params.filter(p=>regOK(S.r,p)),groups=[...new Set(avail.map(p=>p.group))];
     const easy=typeof isSimple==="function"&&isSimple()?SIMPLE_MAPS.map(([id,nm])=>[avail.find(p=>p.id===id),nm]).filter(x=>x[0]):[];
+    if(easy.length&&cur()&&!easy.some(([p])=>p.id===S.p))easy.push([cur(),cur().label]);       // the map a link opened stays in the list
     if(easy.length)left.replaceChildren(h("h3",{text:"Everyday maps"}),...easy.map(([p,nm])=>h("button",{class:"pi",text:nm,"aria-current":p.id===S.p?"true":false,onclick(){stop();S.p=p.id;setView();side()}})),
         h("p",{class:"simple-more"},["Showing the everyday maps. ",h("button",{class:"linkb",text:`See all ${avail.length} maps (Expert view)`,onclick(){setMode("expert")}})]));
     else{const secs=typeof sectionOf==="function"?[...new Map(groups.map(g=>{const x=sectionOf(g);return[x[0],x]})).values()].sort((a,b)=>{const i=x=>{const k=SECTIONS.findIndex(y=>y[0]===x[0]);return k<0?99:k};return i(a)-i(b)}):groups.map(g=>[g,"",[g]]);

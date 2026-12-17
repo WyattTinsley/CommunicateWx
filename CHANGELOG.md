@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 17, 2026
 
+- **Fixed: links to a specific map opened a different one in Simple view.** Simple view swapped any map outside its everyday list (like Total Snowfall) for the first everyday map, so shared links and the new guide pages' buttons opened Precip Type instead. A link now always opens the map it points to, and that map shows in the Simple list while you're on it.
 - **Multi-run meteograms load faster**: the earlier runs' data (about 400 KB each) now downloads all at once instead of one after another.
 - **Fixed: a damaged-file build note on the AI GFS.** After the number of map jobs changed, two jobs could hand off the same hour and the copies collided. Each job now hands off only its own hours, and a damaged file only skips that one hour (it's drawn again) instead of the whole model.
 - **Euro comes in sooner**: the server now checks for a new Euro run every 90 seconds (was every 5 minutes), and each Euro / Euro AI hour downloads its fields side by side instead of one after another (the rain total was also being downloaded twice per hour). ECMWF only releases the free regular-Euro data after it finishes sending to paying customers (about 2:35 AM Eastern for the 00Z run); the Euro AI comes out as soon as it's made.
