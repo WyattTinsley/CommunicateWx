@@ -4,6 +4,14 @@
   "items": [
    [
     "new",
+    "Add CommunicateWx to your phone's home screen and it opens like an app. Look for the box near the bottom of Home."
+   ],
+   [
+    "new",
+    "New guide pages for the AIGFS, GFS vs Euro, Euro, HRRR and snowfall maps, linked at the bottom of Home."
+   ],
+   [
+    "new",
     "Model map GIF loops now show the model, map, run and hour along the bottom of every frame, so a loop still makes sense when it's shared."
    ]
   ]

@@ -55,7 +55,7 @@ function applyPhone(){const on=isPhone();document.documentElement.classList.togg
   shortLabels()}
 // header buttons: full words on wide screens, icons when space is tight, so every menu tab (About included) stays visible
 function shortLabels(){const on=isPhone(),tight=on||innerWidth<1500,t=document.querySelector(".themeb"),pb=document.querySelector(".phoneb");
-  if(t)iconLab(t,tight,"◐","Theme","Light / dark");const cb=document.querySelector(".bmcb");if(cb)iconLab(cb,tight,"☕","Coffee","☕ Buy me a coffee");if(pb)iconLab(pb,tight,on?"🖥":"📱",on?"Desktop":"Phone","Phone view")}
+  if(t)iconLab(t,tight,"◐","Theme","Light / dark");const cb=document.querySelector(".supb");if(cb)iconLab(cb,tight,"☕","Coffee","☕ Buy me a coffee");if(pb)iconLab(pb,tight,on?"🖥":"📱",on?"Desktop":"Phone","Phone view")}
 // On narrow screens a header button is an icon with a small word under it, so nobody has to guess what it does
 function iconLab(b,tight,icon,word,full){if(!tight){b.textContent=full;b.classList.remove("ilab");return}
   b.replaceChildren(h("span",{class:"ii",text:icon}),h("small",{text:word}));b.classList.add("ilab")}
@@ -137,7 +137,8 @@ function unitToggle(){return h("button",{class:"unitb",text:UNITS()==="metric"?"
   onclick(){try{localStorage.setItem("cwx.units",UNITS()==="metric"?"us":"metric")}catch(e){}location.reload()}})}
 // Buy Me a Coffee, top right on every page
 const BMC="https://buymeacoffee.com/communicat0";
-function coffeeBtn(){const b=h("a",{class:"bmcb",href:BMC,target:"_blank",rel:"noopener","aria-label":"Buy me a coffee (opens Buy Me a Coffee)",title:"Help keep the maps running"});
+// A button (not a link to buymeacoffee.com) with a plain class name: ad blockers hide links to that site and "bmc" classes.
+function coffeeBtn(){const b=h("button",{type:"button",class:"supb","aria-label":"Buy me a coffee (opens Buy Me a Coffee)",title:"Help keep the maps running",onclick(){window.open(BMC,"_blank","noopener")}});
   iconLab(b,isPhone()||innerWidth<1500,"☕","Coffee","☕ Buy me a coffee");return b}
 function shell(){
   const mark=h("span");mark.innerHTML='<svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="#f2a900" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 22c6-12 20-12 26 0"/><path d="M8 24c4-7 12-7 16 0"/><path d="M13 26c2-3 4-3 6 0"/></svg>';

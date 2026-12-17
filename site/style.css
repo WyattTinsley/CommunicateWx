@@ -532,10 +532,10 @@ main>div>.rmode{display:inline-flex;background:var(--hd);margin:0 0 12px}
 @media(max-width:640px){.sup-in{flex-wrap:wrap}.sup-btn{width:100%;text-align:center}}
 
 /* Buy Me a Coffee button, top right of the header */
-.top .bmcb{margin-left:4px;background:#ffdd00;color:#1b1b1b;border-radius:6px;padding:5px 12px;font:700 15px "Barlow Condensed",sans-serif;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
-.top .bmcb:hover{background:#ffe94d}
-.top .bmcb.ilab{flex-direction:column;gap:0;padding:3px 8px;line-height:1}.top .bmcb.ilab small{font-size:10px;font-weight:700}
-.phone .top .bmcb{padding:4px 7px;min-height:36px;justify-content:center}
+.top .supb{margin-left:4px;border:0;cursor:pointer;background:#ffdd00;color:#1b1b1b;border-radius:6px;padding:5px 12px;font:700 15px "Barlow Condensed",sans-serif;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.top .supb:hover{background:#ffe94d}
+.top .supb.ilab{flex-direction:column;gap:0;padding:3px 8px;line-height:1}.top .supb.ilab small{font-size:10px;font-weight:700}
+.phone .top .supb{padding:4px 7px;min-height:36px;justify-content:center}
 
 /* search landing pages (aigfs-maps.html, gfs-vs-euro.html ...) */
 .guidepg h1{font:700 clamp(36px,5vw,54px)/1 "Barlow Condensed",sans-serif;margin:0 0 14px}

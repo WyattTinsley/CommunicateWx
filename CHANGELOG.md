@@ -5,6 +5,10 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 17, 2026
 
+- **Home screen app**: CommunicateWx can now be added to a phone's home screen and opens full screen like an app, with its own icon and shortcuts to Radar, Model maps and My Forecast. Home shows an "Add to home screen" box on phones and browsers that support it (on iPhone it explains Safari's Share → Add to Home Screen). With no connection it shows a simple offline page instead of an error. Nothing is stored, so maps are always fresh.
+- **New pages for Google searches**: Free weather model maps, AIGFS maps, GFS vs Euro, Euro model maps, Snowfall forecast maps and HRRR maps. Each explains the model in plain words and links straight to its maps. They're linked at the bottom of Home.
+- **sitemap.xml and robots.txt** so Google can find every page.
+- **Coffee button in the top right**: now a button instead of a link, because ad blockers were hiding links to Buy Me a Coffee.
 - **Model map GIFs carry the site's name**: every frame of a saved GIF loop now has a bar along the bottom with the model, map, run and hour on the left and communicatewx.com on the right (yellow), like saved images already had. When people repost a loop, it points back here.
 - **CMC and AI GFS come in much faster**: the always-on server now draws their North America and CONUS maps the minute each hour is out, like it does for the GFS and Euro (those two still go first). GitHub keeps drawing the regional and state maps.
 
