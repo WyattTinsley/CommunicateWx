@@ -35,6 +35,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - Wyatt's browser pane for live checks (ask first if heavy; it uses a lot of usage).
 
 ## Open to-do list
+- **First: check the new Rain / Snow / Ice radar** (commit "NEXRAD mosaic reflectivity … coloured by ECCC precipitation type", Dec 16 late) looks right live; it was still publishing when the last chat ended.
 - Meteograms: run picker like the Models page, with a "run loading" status.
 - Radar: keep improving toward Weatherwise (radar site labels on the map, smoother loop, legend strip).
 - Weather.gov fallbacks via IEM (current conditions, storm warnings, statements) because weather.gov blocks some browsers.
