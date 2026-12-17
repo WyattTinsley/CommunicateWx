@@ -96,7 +96,7 @@ function scope(box,sw){
   function baseMap(){bmLayers.forEach(l=>map.removeLayer(l));const dark=S.bm.startsWith("dark"),roads=S.bm.endsWith("roads"),G=dark?"Dark":"Light";
     document.querySelector(".rscope")?.classList.toggle("rs-light",!dark);
     bmLayers=[L.tileLayer(ESRI+`World_${G}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,{maxZoom:13,maxNativeZoom:16,zIndex:1,attribution:'Base map © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, © OpenStreetMap contributors · Radar: NWS via <a href="https://mesonet.agron.iastate.edu/">IEM</a> · Warnings: NWS'}),
-      L.tileLayer(TILE+"uscounties/{z}/{x}/{y}.png",{minZoom:6,maxZoom:13,maxNativeZoom:10,pane:"roads",opacity:dark?.35:.3}),
+      L.tileLayer(TILEC+"uscounties/{z}/{x}/{y}.png",{minZoom:6,maxZoom:13,maxNativeZoom:10,pane:"roads",opacity:dark?.35:.3}),
       ...(roads?[L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",{maxZoom:13,maxNativeZoom:16,pane:"roads",opacity:dark?.55:.8})]:[]),
       L.tileLayer(ESRI+`World_${G}_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,{maxZoom:13,maxNativeZoom:16,pane:"labels"})];
     bmLayers.forEach(l=>l.addTo(map))}

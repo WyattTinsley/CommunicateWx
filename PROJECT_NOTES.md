@@ -35,7 +35,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - Wyatt's browser pane for live checks (ask first if heavy; it uses a lot of usage).
 
 ## Open to-do list
-- **First: check the new Rain / Snow / Ice radar** (commit "NEXRAD mosaic reflectivity … coloured by ECCC precipitation type", Dec 16 late) looks right live; it was still publishing when the last chat ended.
+- **First: look at the new Rain / Snow / Ice radar live** (commit "NEXRAD mosaic reflectivity … coloured by ECCC precipitation type", Dec 16 late). Already confirmed with `probe_ptype.py`: IEM and Environment Canada both allow browser reads (CORS *), the IEM loop frames to -m55m exist, the n0q colour table matches 100%. County lines were fixed (they must use TILEC `/c/`, the `/cache/` path 404s). Still needed: an eyeball check that it looks right on the page.
 - Meteograms: run picker like the Models page, with a "run loading" status.
 - Radar: keep improving toward Weatherwise (radar site labels on the map, smoother loop, legend strip).
 - Weather.gov fallbacks via IEM (current conditions, storm warnings, statements) because weather.gov blocks some browsers.
