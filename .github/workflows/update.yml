@@ -144,6 +144,20 @@ jobs:
     permissions:
       actions: write
     steps:
+      # Each build saves every shard's work folder under a new name (mc-MODEL-sN-RUNID). GitHub keeps 10 GB of caches and
+      # throws out the least recently used, which could be a shard's newest one (it would then start its hour over).
+      # Keep the newest two of each shard and delete the rest; the installed-Python cache (py-...) is never touched.
+      - name: Delete old shard caches
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api --paginate "repos/$REPO/actions/caches?per_page=100&sort=created_at&direction=desc" -q '.actions_caches[] | select(.key | startswith("mc-")) | [.id, .key] | @tsv' > caches.tsv || exit 0
+          echo "$(wc -l < caches.tsv) shard caches"
+          awk -F'\t' '{ p = $2; sub(/-[0-9]+$/, "", p); if (++n[p] > 2) print $1 }' caches.tsv > old.txt
+          echo "deleting $(wc -l < old.txt) old ones"
+          while read -r id; do gh api -X DELETE "repos/$REPO/actions/caches/$id" --silent || true; done < old.txt
       - name: Queue the next build
         env:
           GH_TOKEN: ${{ github.token }}
