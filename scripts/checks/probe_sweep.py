@@ -46,7 +46,7 @@ with sync_playwright() as p:
             bs = pg.query_selector_all(".rs-prods button")
             if i >= len(bs): break
             name = bs[i].inner_text(); bs[i].click(); time.sleep(6); check(pg, f"radar product {name}")
-            if not pg.query_selector_all(".rs-radar img"): note(f"radar {name}", "no radar tiles on the map")
+            if not pg.query_selector_all(".rs-radar img, .rs-radar canvas"): note(f"radar {name}", "no radar tiles on the map")
         ctx.close()
     if PART in ("all", "models"):
         ctx, pg = mk(b); pg.goto(f"{B}/models.html", wait_until="networkidle", timeout=60000); time.sleep(3)
