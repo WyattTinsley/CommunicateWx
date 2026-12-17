@@ -4,6 +4,14 @@
   "items": [
    [
     "new",
+    "The About page is filled in: who I am, why I built CommunicateWx, and where to follow along."
+   ],
+   [
+    "new",
+    "Radar: new Rain / Snow / Ice view. Live radar colored by what's falling (snow, mix, rain, freezing rain, hail) with a 3-hour loop."
+   ],
+   [
+    "new",
     "Tropical has its own tab now (coming soon, well before hurricane season). The Outlooks page no longer has a Tropics tab."
    ],
    [

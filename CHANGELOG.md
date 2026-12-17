@@ -1,0 +1,39 @@
+# CommunicateWx update log
+
+Every change to the site, newest first, in plain English. A new line is added with each update.
+(The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
+
+## December 16, 2026
+
+### Evening
+- **About page filled in**: your photo, "My story" (weather since age 7, meteorology degree by 2030, Hampton VA, eNASCAR with the Kansas City Pioneers), "Why I built CommunicateWx", and real links for X (@CommunicateWx and @MrWyat5), Instagram (@MrWyatt121) and email. Facebook, YouTube, TikTok, Cash App and PayPal still say "Coming soon".
+- **Home footer** shows your photo instead of the "WT" initials.
+- **Radar: new "Rain / Snow / Ice" view**: live radar colored by what's falling (snow, rain/snow mix, rain, freezing rain, hail) for all of North America, with a 3-hour loop. Data from Environment Canada (free).
+- **Ensemble meteograms rebuilt**:
+  - "Member View & Mean" grids with every member listed down the left side and the average on top, for daily highs, lows, temperature, 24-hour and total rain, 24-hour and total snow, cloud cover, gusts, CAPE, precipitable water, 500 mb height and 850 mb temperature.
+  - New charts: Daily High/Low, 500 mb Height & 850 mb Temp, temperature plume, high/low spread, multi-run daily highs/lows and 6-hour rain/snow.
+  - All ensemble charts (including the AI ones) now use the site's own look instead of looking like WeatherBell.
+  - The pipeline now saves gusts, CAPE, highs/lows, 500 mb heights and 850 mb temperatures for each member where the model offers them. The Canadian ensemble's cloud cover and precipitable water are now picked up too.
+- **Meteograms**: removed the HRRR and RRFS tabs.
+- **Tropical tab** added (says "Coming soon"). The Tropics tab was removed from Outlooks.
+- **Visitor tracking**: Cloudflare Web Analytics (free, no cookies) on every page. See it in Cloudflare under Analytics & Logs, then Web Analytics.
+- **Clearer model maps** (new runs from now on):
+  - State lines, borders and coasts have a thin white edge so they show through any color.
+  - Zoomed-in regional maps have smooth edges instead of blocky squares.
+  - Rain, snow and ice on precipitation-type maps meet without white gaps.
+- **Hourly forecast** on My Forecast: the next 48 hours with temperature, feels-like, chance of rain or snow, wind and a graph. Tap an hour for more. An "Hour by hour" link was added on Home.
+- **Fixed**: Home's "Next 18 hours" strip and the HRRR town data were disappearing once a run finished.
+
+### Earlier today
+- Severe weather maps (shear, helicity, STP, updraft helicity, hail) and winter maps (wind chill, snow-depth change, 24-hour high/low).
+- Trend view on the Models page (compare the same time across recent runs).
+- Map color strength slider (◐). Precipitation maps default to 70%.
+- Darker map outlines.
+- HRRR every hour, keeping the last 12 hours of runs.
+- What's new page.
+- Radar county/zone watches, warnings and advisories, with the full statement.
+- NWS forecast discussion on My Forecast.
+- Glossary bubbles fixed on phones.
+- Share menu (copy link or image, download, GIF), favorites, first-visit tour, °F/°C switch.
+- Keep the last 4 runs of every model, with a Run menu to load older ones.
+- Faster builds.
