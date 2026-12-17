@@ -69,7 +69,9 @@ with sync_playwright() as p:
     ok(not pg._e, f"meteograms: no JS errors {pg._e[:2]}")
     # Radar: click another site, product switch, loop moves
     pg = page(); pg.goto(B + "/radar.html", wait_until="networkidle"); time.sleep(8)
-    v1 = pg.evaluate("document.querySelector('.rs-scrub').value"); time.sleep(2); v2 = pg.evaluate("document.querySelector('.rs-scrub').value"); ok(v1 != v2, f"radar: loop advancing {v1}->{v2}")
+    vs = []
+    for _ in range(8): vs.append(pg.evaluate("document.querySelector('.rs-scrub').value")); time.sleep(.7)   # the loop dwells 1.4 s on the newest frame
+    ok(len(set(vs)) > 2, f"radar: loop advancing {vs}")
     pg.evaluate("_rmap.setView([39.0,-77.5],7)"); time.sleep(3)
     pg.click(".rs-prods button >> nth=1"); time.sleep(5); ok(len(pg.query_selector_all(".rs-radar img")) > 0, "radar: second product shows tiles")
     ok(not pg._e, f"radar: no JS errors {pg._e[:2]}")
