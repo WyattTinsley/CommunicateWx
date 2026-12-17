@@ -1,5 +1,6 @@
 """Use the site's features in a real browser and report anything that doesn't work."""
 import subprocess, sys, time, re, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.stdout.reconfigure(line_buffering=True)
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "playwright"], check=True)
 subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"], check=True, capture_output=True)
 from playwright.sync_api import sync_playwright
@@ -9,6 +10,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     def page(w=1400, h=900, init=""):
         ctx = b.new_context(viewport={"width": w, "height": h}, accept_downloads=True)
+        import r2route; r2route.attach(ctx)
         ctx.add_init_script("try{localStorage.setItem('cwxMode','expert');localStorage.setItem('cwx.v1','1');localStorage.setItem('cwx.tips1','1')}catch(e){}" + init)
         pg = ctx.new_page(); pg._e = []; pg.on("pageerror", lambda e: pg._e.append(str(e)[:150])); return pg
     # Home

@@ -1,5 +1,6 @@
 """Whole-site sweep in a real browser: every page (desktop/phone, light/dark), every model map, every meteogram chart."""
 import subprocess, sys, json, time, re, collections, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.stdout.reconfigure(line_buffering=True)
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "playwright"], check=True)
 subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"], check=True, capture_output=True)
 from playwright.sync_api import sync_playwright
@@ -9,6 +10,7 @@ fails = collections.Counter(); issues = []
 def note(where, what): issues.append(f"{where}: {what}"); print("ISSUE", where, "::", what, flush=True)
 def mk(b, w=1400, h=900, mode="expert", theme="light", phone="off"):
     ctx = b.new_context(viewport={"width": w, "height": h})
+    import r2route; r2route.attach(ctx)
     ctx.add_init_script(f"try{{localStorage.setItem('cwxMode','{mode}');localStorage.setItem('theme','{theme}');localStorage.setItem('cwxPhone','{phone}')}}catch(e){{}}")
     pg = ctx.new_page(); pg._errs = []
     pg.on("pageerror", lambda e: pg._errs.append("JS: " + str(e)[:200]))
