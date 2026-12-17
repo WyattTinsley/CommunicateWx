@@ -248,17 +248,17 @@ def models_step():
         r = requests.get(os.environ.get("LIVE_MANIFEST", "https://communicatewx.com/data/manifest.json"), params={"t": stamp}, timeout=30)
         if r.ok: LM = r.json(); live = {m["id"]: m for m in LM.get("models", [])}; AP.update(LM.get("ap") or {})
     except Exception as e: print("live manifest:", e)
-    for mid, iso in runs.items():
+    def one_model(mid, iso):
         S = models.SOURCES[mid]; run = dt.datetime.fromisoformat(iso); tag = f"{run:%Y%m%d%H}"; models.use_run(S, run)
         entry, notes = models.assemble(mid, OUT / "models", run, ROOT / "mcache", S.hours)
         old = live.get(mid)
         for n in notes[:12]: errors.append(f"{mid} map: " + n)
         _ver = lambda e: int(str((e or {}).get("sig", "v0")).split("-")[0].lstrip("v") or 0)
         if old and _ver(old) > _ver(entry):                    # a newer build already published newer styling: never go back
-            print(f"{mid}: live entry is from newer code (v{_ver(old)} > v{_ver(entry)}); keeping it"); MODELS.append(old); continue
+            print(f"{mid}: live entry is from newer code (v{_ver(old)} > v{_ver(entry)}); keeping it"); MODELS.append(old); return
         if not base:
             if entry["params"]: MODELS.append(entry)
-            continue
+            return
         prev = None
         if old and old.get("hp") and old.get("tag") == tag:
             try:
@@ -266,13 +266,18 @@ def models_step():
                 if r.ok: prev = r.json()
             except Exception as e: print(f"{mid}: live index: {e}")
         if old and old.get("hp") and old.get("tag") == tag and prev is None:
-            print(f"{mid}: could not read the live index; keeping the live entry"); MODELS.append(old); continue
+            print(f"{mid}: could not read the live index; keeping the live entry"); MODELS.append(old); return
+        if not old:   # not in the site's list (it can get damaged): the hours already published are still in storage
+            try:
+                r = requests.get(f"{base}/h/{mid}/{tag}/index.json", params={"t": stamp}, timeout=60)
+                if r.ok: prev = r.json(); print(f"{mid}: not in the live list; read {len(prev.get('h', {}))} published hours from storage")
+            except Exception as e: print(f"{mid}: storage index: {e}")
         index, written, replaced = pack.build_hour_packs(entry, ROOT / "mcache" / "frames", ROOT / "packs", tag, prev)
         DELETE.extend(f"h/{mid}/{tag}/{n}.pk" for n in replaced)
         if not index["h"]:
             print(f"{mid}: nothing drawn yet for {tag}")
             if old and (old.get("hp") or old.get("pack")): MODELS.append(old)
-            continue
+            return
         pack.regions_from_index(entry, index)
         d = ROOT / "packs" / "h" / mid / tag; d.mkdir(parents=True, exist_ok=True)
         if written or prev is None: (d / "index.json").write_text(json.dumps(index, separators=(",", ":")))
@@ -297,6 +302,14 @@ def models_step():
         entry["prev"] = keep
         if old and old.get("pack") and not old.get("hp"): DELETE.append(f"{mid}/")                                    # old one-file-per-map layout
         MODELS.append(entry)
+    for mid, iso in runs.items():
+        n0 = len(MODELS)
+        try: one_model(mid, iso)
+        except Exception as e:                                # one model's trouble must never empty the whole list
+            import traceback; traceback.print_exc()
+            errors.append(f"{mid} map: build failed ({type(e).__name__}: {str(e)[:80]}); kept what was live")
+            del MODELS[n0:]
+            if live.get(mid): MODELS.append(live[mid])
     for mid, old in live.items():                            # a model this build could not find a run for stays as it was
         if mid not in runs and (old.get("pack") or old.get("hp")) and mid in models.SOURCES:
             print(f"{mid}: no run found this time; keeping live entry")

@@ -21,8 +21,12 @@ def live_hours():
     try:
         man = requests.get("https://communicatewx.com/data/manifest.json", params={"t": dt.datetime.utcnow().isoformat()}, timeout=20).json()
         m = next((x for x in man.get("models", []) if x["id"] == mid), None)
-        if not m or not m.get("hp") or m.get("tag") != tag: return set()
-        idx = requests.get(f"{m['base']}/h/{mid}/{tag}/index.json", params={"v": m.get("v", "")}, timeout=30).json()
+        if m and m.get("hp") and m.get("tag") != tag: return set()
+        if m and m.get("hp"): idx = requests.get(f"{m['base']}/h/{mid}/{tag}/index.json", params={"v": m.get("v", "")}, timeout=30).json()
+        else:   # not in the site's list (e.g. the list was damaged): ask the map storage directly
+            r = requests.get(f"https://maps.communicatewx.com/h/{mid}/{tag}/index.json", params={"t": dt.datetime.utcnow().isoformat()}, timeout=30)
+            if r.status_code == 404: return set()
+            idx = r.json()
         if not str(idx.get("sig", "")).startswith(f"v{models.RENDER_VERSION}-"): return set()   # restyled: everything goes again
         return {int(h) for h in idx.get("h", {})}
     except Exception as e:
@@ -49,8 +53,23 @@ def handoff():
         q = dst / p.relative_to(src); q.parent.mkdir(parents=True, exist_ok=True)
         try: os.link(p, q)
         except OSError: shutil.copy2(p, q)
+    # Never hand off a file that's half-written (the watchdog can stop a shard mid-save): check each one, and delete
+    # damaged ones so their hour is drawn again next time.
+    import zipfile
+    def ok(p):
+        try:
+            if p.suffix == ".npz":
+                with zipfile.ZipFile(p) as z: return z.testzip() is None
+            if p.suffix == ".json": json.loads(p.read_text()); return True
+            return True
+        except Exception: return False
     for p in [src / mid / "run.txt", *(src / mid / "done").glob("*.json"), *(src / mid / "pts").glob("*.npz")]:
-        if p.exists(): put(p)
+        if not p.exists(): continue
+        if not ok(p):
+            print(f"damaged file left out and deleted: {p.relative_to(src)}", flush=True); p.unlink(missing_ok=True)
+            if p.parent.name == "pts": (src / mid / "done" / (p.stem + ".json")).unlink(missing_ok=True)
+            continue
+        put(p)
     done = {int(p.stem) for p in (src / mid / "done").glob("*.json")}
     ship = sorted(done - live) if live is not None else sorted(done)
     for f in ship:

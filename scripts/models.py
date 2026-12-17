@@ -1536,7 +1536,8 @@ def assemble(mid, outroot, run, cache, hrs):
     for f in hrs:
         fn = pdir / f"{f:03d}.npz"
         if fn.exists():
-            z = np.load(fn); pbh[f] = {k: z[k] for k in z.files}
+            try: z = np.load(fn); pbh[f] = {k: z[k] for k in z.files}
+            except Exception as e: notes.append(f"F{f:03d} town data damaged ({type(e).__name__}); skipped"); fn.unlink(missing_ok=True)
     have = {}                                                       # {param: {region: [hours]}} from the per-hour "done" markers
     ddir = cache / mid / "done"
     if ddir.exists():
