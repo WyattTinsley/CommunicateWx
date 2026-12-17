@@ -14,7 +14,8 @@ const reflKey=[[5,"#04e9e7"],[10,"#019ff4"],[15,"#0300f4"],[20,"#02fd02"],[25,"#
    (Iowa Environmental Mesonet single-site Level III tiles), loops of the last hour of scans, NWS warning polygons,
    national mosaic and HRRR future radar. */
 const IEM="https://mesonet.agron.iastate.edu",TILE=IEM+"/cache/tile.py/1.0.0/",TILEC=IEM+"/c/tile.py/1.0.0/";
-const PRODS=[["N0B","Reflectivity","refl"],["N0U","Velocity","vel"],["N0G","Velocity","vel"],["N0S","Storm-relative velocity","vel"],["N0C","Correlation (debris)","cc"],["N0X","Differential reflectivity","zdr"],["MOSAIC","National mosaic","refl"],["HRRR","Future (HRRR)","refl"]];
+const GEOMET="https://geo.weather.gc.ca/geomet";
+const PRODS=[["N0B","Reflectivity","refl"],["N0U","Velocity","vel"],["N0G","Velocity","vel"],["N0S","Storm-relative velocity","vel"],["N0C","Correlation (debris)","cc"],["N0X","Differential reflectivity","zdr"],["MOSAIC","National mosaic","refl"],["PTYPE","Rain / Snow / Ice","ptype"],["HRRR","Future (HRRR)","refl"]];
 const WARN=[["Tornado Warning","#ff1e1e"],["Severe Thunderstorm Warning","#ffd21e"],["Flash Flood Warning","#22d36b"],["Special Marine Warning","#ff9b1e"],["Snow Squall Warning","#5fd7ff"],["Extreme Wind Warning","#ff4fd8"],["Dust Storm Warning","#d8b46b"]];
 const velKey=[[-60,"#02fc02"],[-40,"#01c501"],[-26,"#008e00"],[-10,"#5a8f5a"],[0,"#6e6e6e"],[10,"#8f5a5a"],[26,"#8e0000"],[40,"#c50101"],[60,"#fc0202"]];
 let _rmap=null;
@@ -55,21 +56,23 @@ function scope(box,sw){
   map.createPane("warn");map.getPane("warn").style.zIndex=460;
   map.createPane("sites");map.getPane("sites").style.zIndex=470;
   let layers=[],timer=null,ring=null,siteLayer=L.layerGroup().addTo(map),warnLayer=L.layerGroup({pane:"warn"}),zoneLayer=L.layerGroup({pane:"zones"}),me=null;
-  const P=()=>PRODS.find(p=>p[0]===S.prod)||PRODS[0],single=()=>!["MOSAIC","HRRR"].includes(S.prod);
+  const P=()=>PRODS.find(p=>p[0]===S.prod)||PRODS[0],single=()=>!["MOSAIC","HRRR","PTYPE"].includes(S.prod);
   const site=()=>S.sites.find(s=>s.id===S.site)||{id:S.site,name:"",lat:37.2,lon:-77};
   const icao=s=>s.id.length>3?s.id:((s.lat>50||s.lon<-140)?"P":(s.lat<20&&s.lon>-70)?"T":"K")+s.id;   // KAKQ, PAHG, TJUA
   const fmtT=d=>d.toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"});
   const ago=d=>{const m=Math.round((Date.now()-d)/6e4);return m<1?"just now":m<60?m+" min ago":Math.floor(m/60)+" h "+m%60+" min ago"};
   let avail=null;   // products this radar has right now (IEM); null = not known yet, show the basics
-  const shown=()=>{const ok=k=>["MOSAIC","HRRR","N0B"].includes(k)||(avail?avail.includes(k):["N0U","N0S"].includes(k));
+  const shown=()=>{const ok=k=>["MOSAIC","HRRR","PTYPE","N0B"].includes(k)||(avail?avail.includes(k):["N0U","N0S"].includes(k));
     const L2=PRODS.filter(p=>ok(p[0]));return L2.filter((p,i)=>!(p[0]==="N0G"&&L2.some(q=>q[0]==="N0U")))};   // one "Velocity" button
   async function products(){try{const j=await fetch(`${IEM}/json/radar.py?operation=products&radar=${S.site}&start=${iso(new Date(Date.now()-36e5))}`).then(r=>r.json());
       avail=(Array.isArray(j)?j:(j.products||[])).map(p=>p.id);if(single()&&!avail.includes(S.prod)&&S.prod!=="N0B"){S.prod=avail.includes("N0U")&&P()[2]==="vel"?"N0U":avail.includes("N0S")&&P()[2]==="vel"?"N0S":"N0B";load()}drawProds()}catch(e){}}
   function drawProds(){prodBar.replaceChildren(...shown().map(([k,n])=>h("button",{text:n,"aria-pressed":String(k===S.prod),onclick(){S.prod=k;save();drawProds();load()}})))}
+  const PTKEY=[["#80e0ec","Light snow"],["#48a8f0","Snow"],["#0a10e0","Heavy snow"],["#e2c0e8","Light mix"],["#c470d6","Mix"],["#9a28b0","Heavy mix"],["#a0ffa0","Light rain"],["#00d000","Rain"],["#008000","Heavy rain"],["#ffc000","Hail"],["#ffcfc8","Light freezing rain"],["#ff2410","Freezing rain"]];
   function drawKey(){const t=P()[2],v=t==="vel";
+    if(t==="ptype"){key.replaceChildren(...PTKEY.map(([c,n])=>h("i",{class:"ptk",style:`background:${c}`,title:n})),h("em",{text:"blue snow · purple rain/snow mix · green rain · pink/red freezing rain"}));return}
     if(t==="cc"||t==="zdr"){key.replaceChildren(h("span",{text:t==="cc"?"CC 0.2–1.0":"ZDR dB"}),h("em",{text:t==="cc"?"low values inside a hook echo can mean tornado debris":"big positive values: large drops; near 0: hail or snow"}));return}
     key.replaceChildren(h("span",{text:v?"kt":"dBZ"}),...(v?velKey:reflKey).map(([x,c])=>h("i",{style:`background:${c}`,title:x+(v?" kt":" dBZ"),text:v?(x%20?"":String(Math.abs(x))):(x%10?"":String(x))})),...(v?[h("em",{text:"green toward · red away"})]:[]))}
-  function head(){const s=site();if(single()){title.replaceChildren(h("b",{text:icao(s)}),h("span",{text:" "+(s.name||"")}))}else title.replaceChildren(h("b",{text:S.prod==="HRRR"?"Future radar":"United States"}),h("span",{text:S.prod==="HRRR"?" HRRR model forecast":" NEXRAD mosaic"}))}
+  function head(){const s=site();if(single()){title.replaceChildren(h("b",{text:icao(s)}),h("span",{text:" "+(s.name||"")}))}else title.replaceChildren(h("b",{text:S.prod==="HRRR"?"Future radar":"United States"}),h("span",{text:S.prod==="HRRR"?" HRRR model forecast":S.prod==="PTYPE"?" rain, snow and ice":" NEXRAD mosaic"}))}
   function show(k){S.i=k;scrub.value=k;layers.forEach((l,j)=>l.setOpacity(j===k?S.op/100:0));const f=S.frames[k];if(!f)return;
     const nr=layers.filter(l=>l._ok).length;loadEl.textContent=nr<layers.length?`Loading ${nr}/${layers.length}`:"";
     [...ticks.children].forEach((t,j)=>t.classList.toggle("on",j===k));
@@ -90,6 +93,10 @@ function scope(box,sw){
   let gen=0;
   async function frameList(){
     if(S.prod==="HRRR")return Array.from({length:18},(_,k)=>({url:`${TILE}hrrr::REFP-F${String((k+1)*60).padStart(4,"0")}-0/{z}/{x}/{y}.png`,t:new Date(Math.ceil(Date.now()/36e5)*36e5+k*36e5),label:`+${k+1} h`}));
+    if(S.prod==="PTYPE"){                 // Environment Canada's North American radar precipitation type, every 6 minutes for 3 hours
+      let last=Math.floor((Date.now()-12*6e4)/36e4)*36e4;
+      try{const x=await fetch(`${GEOMET}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities&LAYER=Radar_1km_SfcPrecipType`).then(r=>r.text());const m=x.match(/Radar_1km_SfcPrecipType<\/Name>[\s\S]*?default="([^"]+)"/);if(m)last=Date.parse(m[1])}catch(e){}
+      const n=Math.min(Math.max(S.n,6),30);return Array.from({length:n},(_,k)=>{const t=new Date(last-(n-1-k)*36e4);return{wms:true,url:GEOMET,key:"pt"+t.toISOString(),time:t.toISOString().slice(0,19)+"Z",t}})}
     if(S.prod==="MOSAIC"){const now=Math.floor(Date.now()/3e5)*3e5,n=Math.min(S.n,11),ms=Array.from({length:n},(_,k)=>(n-1-k)*5);
       return ms.map(m=>({url:`${TILE}nexrad-n0q-900913${m?"-m"+String(m).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${now}`,t:new Date(now-m*6e4)}))}
     const end=new Date(),start=new Date(Date.now()-(S.n*5+15)*6e4);
@@ -99,10 +106,12 @@ function scope(box,sw){
     return [{url:`${TILE}ridge::${S.site}-${S.prod}-0/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/12e4)}`,t:new Date(),latestOnly:true}]}
   async function load(keep){
     const g=++gen;head();drawKey();const fr=await frameList();if(g!==gen)return;
-    if(keep&&fr.length&&S.frames.length&&fr[fr.length-1].url===S.frames[S.frames.length-1].url)return;     // nothing new
-    const old=layers,byUrl=new Map(old.map(l=>[l._url,l]));S.frames=fr;
-    layers=fr.map(f=>{if(byUrl.has(f.url)){const l=byUrl.get(f.url);byUrl.delete(f.url);return l}   // already downloaded: keep it
-      const l=L.tileLayer(f.url,{opacity:0,zIndex:300,maxZoom:13,maxNativeZoom:S.prod==="HRRR"||S.prod==="MOSAIC"?8:11,className:"rs-radar",keepBuffer:3,updateWhenZooming:false});
+    const K=f=>f.key||f.url;
+    if(keep&&fr.length&&S.frames.length&&K(fr[fr.length-1])===K(S.frames[S.frames.length-1]))return;     // nothing new
+    const old=layers,byUrl=new Map(old.map(l=>[l._key||l._url,l]));S.frames=fr;
+    layers=fr.map(f=>{if(byUrl.has(K(f))){const l=byUrl.get(K(f));byUrl.delete(K(f));return l}   // already downloaded: keep it
+      const o={opacity:0,zIndex:300,maxZoom:13,maxNativeZoom:S.prod==="HRRR"||S.prod==="MOSAIC"?8:11,className:"rs-radar",keepBuffer:3,updateWhenZooming:false};
+      const l=f.wms?L.tileLayer.wms(f.url,{...o,maxNativeZoom:13,layers:"Radar_1km_SfcPrecipType",styles:"",format:"image/png",transparent:true,version:"1.3.0",time:f.time,tileSize:512,zoomOffset:-1,attribution:'Precipitation type: <a href="https://eccc-msc.github.io/open-data/">Environment and Climate Change Canada</a> (Open Government Licence – Canada)'}):L.tileLayer(f.url,o);l._key=K(f);
       l.on("loading",()=>{l._ok=false});l.on("load",()=>{l._ok=true;if(!S.playing)show(S.i)});return l.addTo(map)});
     setTimeout(()=>byUrl.forEach(l=>map.removeLayer(l)),900);
     scrub.max=Math.max(0,fr.length-1);ticks.replaceChildren(...fr.map(()=>h("i")));

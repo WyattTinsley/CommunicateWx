@@ -522,3 +522,4 @@ main>div>.rmode{display:inline-flex;background:var(--hd);margin:0 0 12px}
 .trsoon{text-align:center;max-width:640px;margin:40px auto}.trsoon-ic{font-size:64px;margin:0}.trsoon-tag{display:inline-block;font:700 15px "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;background:#f2a900;color:#111;border-radius:999px;padding:4px 14px;margin:6px 0 14px}.trsoon .lede{margin-left:auto;margin-right:auto}.trsoon-back{margin-top:22px}
 .mgwrap{display:flex;align-items:flex-start;max-width:100%}.mgleft{flex:none;display:block}.mgscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;flex:1;min-width:0}.mgrid{display:block}
 .mstage:has(.editorial) .mhead{background:var(--pn);color:var(--ink)}
+.ptk{width:16px!important}
