@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 17, 2026
 
+- **Multi-run meteograms load faster**: the earlier runs' data (about 400 KB each) now downloads all at once instead of one after another.
 - **Fixed: a damaged-file build note on the AI GFS.** After the number of map jobs changed, two jobs could hand off the same hour and the copies collided. Each job now hands off only its own hours, and a damaged file only skips that one hour (it's drawn again) instead of the whole model.
 - **Euro comes in sooner**: the server now checks for a new Euro run every 90 seconds (was every 5 minutes), and each Euro / Euro AI hour downloads its fields side by side instead of one after another (the rain total was also being downloaded twice per hour). ECMWF only releases the free regular-Euro data after it finishes sending to paying customers (about 2:35 AM Eastern for the 00Z run); the Euro AI comes out as soon as it's made.
 - **Fixed: CMC stuck, missing hours and missing snowfall totals.** Cloudflare's bot protection started showing a "Just a moment..." robot check to GitHub's machines on maps.communicatewx.com. Visitors weren't affected, but the builds couldn't read which hours were already published (so the CMC never added new hours and some models dropped hours), the server's heartbeat, or the earlier hours that running totals like snowfall are added up from. Builds and the server now read the map storage directly with its keys, which has no robot check.

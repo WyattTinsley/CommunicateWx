@@ -420,7 +420,9 @@ function meteo(){
     return h("div",{class:"glance"},[cards,leg,svg,h("p",{class:"note"},["How sure is this? ",h("a",{href:`forecast.html#ap=${S.ap}`,text:"My Forecast shows each day's confidence from the ensembles →"})])])}
   async function detMulti(kind,a,D,ap){
     const tags=(S.m.mruns||[]).slice(0,4),cur=D.run.replace(/[-:T]/g,"").slice(0,10),runs=[{t:cur,D,ap}];
-    for(const t of tags){if(t===cur||!S.m.base)continue;try{const R2=await fetch(`${S.m.base}/meteo/${S.m.id}/${t}/${a.st}.json`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});if(R2.airports[S.ap])runs.push({t,D:R2,ap:R2.airports[S.ap]})}catch(e){}}
+    // earlier runs' town files (~400 KB each) are fetched side by side, not one after another
+    const got=await Promise.all(tags.filter(t=>t!==cur&&S.m.base).map(t=>fetch(`${S.m.base}/meteo/${S.m.id}/${t}/${a.st}.json`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(R2=>R2.airports[S.ap]?{t,D:R2,ap:R2.airports[S.ap]}:null).catch(()=>null)));
+    got.forEach(x=>{if(x)runs.push(x)});
     runs.sort((x,y)=>y.t.localeCompare(x.t));const tz=ap.tz;
     const pick=r=>{const T=totalsOf(r.ap.v,r.D.hours),V=r.ap.v;return{t2m:V.t2m,qpf6:V.apcp,qpf24:T.q24,qpft:T.q,snow24:T.sn24,snowt:T.sn}[kind.slice(4)]};
     const isT=kind==="dmr_t2m",isS=/snow/.test(kind),dec=isT?0:isS?1:2,col=v=>isT?tcol(v):bandCol(v,isS?CS_LV:CQ_LV,isS?CS_C:CQ_C);
