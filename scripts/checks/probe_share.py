@@ -51,7 +51,16 @@ with sync_playwright() as p:
                 print(f"   {label}: FAILED {str(e)[:200]}")
         # copy link text = the address bar
         print("   link:", pg.evaluate("location.href"))
-        print("   errors:", errs[:6])
+        # small JPEG copies in the log (base64) so the pictures can be checked without downloading the artifact
+        import base64, io
+        for f in (f"probe-out/{name}.png", f"probe-out/{name}.gif"):
+            if not os.path.exists(f): continue
+            im = Image.open(f); n = getattr(im, "n_frames", 1)
+            for k in sorted({0, n - 1}):
+                im.seek(k); fr = im.convert("RGB"); fr.thumbnail((900, 900))
+                bio = io.BytesIO(); fr.save(bio, "JPEG", quality=72)
+                print(f"IMG {os.path.basename(f)}-{k} " + base64.b64encode(bio.getvalue()).decode())
+        print("   errors:", [e for e in errs if "communicatewx.com/live" not in e and "cloudflareinsights" not in e and "ERR_FAILED" not in e and "404" not in e][:6])
         print("   failed requests:", len(fails), fails[:6])
         ctx.close()
     b.close()
