@@ -2,6 +2,7 @@
 1) This branch's pages (served locally): no script errors, manifest + icons load, screenshots in the log.
 2) Every models.html#... link on those pages, opened on the LIVE site: does that model/region/map exist and draw?"""
 import subprocess, sys, time, os, json, re, glob, threading, functools, http.server, base64, io, traceback
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.stdout.reconfigure(line_buffering=True)
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "playwright", "pillow"], check=True)
 subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"], check=True, capture_output=True)
@@ -47,8 +48,9 @@ with sync_playwright() as p:
     print("IPHONE getapp hidden:", q.evaluate("(document.getElementById('getapp')||{}).hidden"), "| text:", q.evaluate("(document.querySelector('#getapp p')||{}).textContent"))
     q.evaluate("document.getElementById('getapp').scrollIntoView()"); time.sleep(.5); shot(q, "iphone-getapp"); ctx.close()
     # 2) live deep links
+    import r2route; lc = b.new_context(viewport={"width": 1400, "height": 900}); r2route.attach(lc)   # maps + server list from storage
     for L in sorted(links):
-        q = b.new_page(viewport={"width": 1400, "height": 900}); errs = []
+        q = lc.new_page(); errs = []
         q.on("pageerror", lambda e: errs.append(str(e)[:150]))
         q.goto("https://communicatewx.com/models.html#" + L, wait_until="domcontentloaded"); time.sleep(10)
         r = q.evaluate("""(()=>{const c=document.querySelector('canvas.mapcv');let drawn=false;
