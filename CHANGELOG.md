@@ -6,6 +6,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 ## December 16, 2026
 
 ### Evening
+- **Smoother radar**: warning and watch outlines are drawn on one canvas instead of hundreds of separate shapes, the loop frames you aren't looking at are taken off the page so zooming moves one layer instead of 12, and Rain / Snow / Ice does its coloring in the background so the map doesn't freeze while it loads.
 - **Faster CMC and AI GFS maps**: each forecast hour has hundreds of maps (big maps, regions, every state). When an hour didn't finish inside one build's few minutes, the next build threw it away and started that hour over, so those two models crawled. Builds now keep the maps already drawn and pick up where the last one stopped.
 - **Buy Me a Coffee button in the top right of every page** (yellow, next to Light / dark). On smaller screens it shrinks to a ☕ with "Coffee" under it.
 - **Fixed: radar county lines didn't show** (the county map was being loaded from the wrong address).

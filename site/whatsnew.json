@@ -3,6 +3,10 @@
   "date": "2026-12-16",
   "items": [
    [
+    "fix",
+    "Radar is smoother: panning, zooming and the loop no longer stutter, even with lots of warnings on the map."
+   ],
+   [
     "new",
     "You can now support CommunicateWx with a coffee: the yellow button in the top right of every page, or the links on Home and About. The site stays free with no ads."
    ],

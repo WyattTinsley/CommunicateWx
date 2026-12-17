@@ -19,8 +19,7 @@ const GEOMET="https://geo.weather.gc.ca/geomet";
 // n0q table turns each pixel back into dBZ). Type: Environment Canada's 1 km radar precipitation type for the same
 // spot and time. Each echo is coloured on a ramp for its type (snow blues, mix pinks, ice purples, rain green-yellow-red).
 // Tiles are drawn at zoom 7 at most (about the data's 1 km); closer in, the browser enlarges them smoothly.
-const N0Q_HEX="85718f85728f86738d87758b87768b887789897987897a878a7b858b7d848b7e848c7f828d81808d82808e837e8f847c8f857c90877b918879918979928b77938d759691539894579b975b9d9a60a09d64a3a068a5a36da8a671aaa976adac7ab0af7eb2b283b7b88cbabb90bdbe94bfc199c2c49dc4c7a2c7caa6cacdaaccd0afd2d4b4cfd2b4c9ccb4c6c9b4c3c7b4c0c4b4bdc1b4b9beb4b6bbb4b3b9b4b0b6b4adb3b4aab0b4a4abb4a0a8b49da5b49aa2b497a0b4949db4919ab4949bb59098b48c95b38892b2808cb07c89af7886ae7483ac7080ab6c7daa6779a96376a85f73a75b70a6576da44f67a24b64a14761a0435e9f415b9e4361a24568a6486faa4a76ae4d7db24f84b6518bbb5699c3599fc75ba6cb5eadcf60b4d462bbd865c2dc67c9e06ad0e46fd6e868d6d759d6b352d6a24bd69043d67e3cd66d35d65b11d51811d11710cd1710c81610c4160fbc150fb7140eb3140eaf130eab130da6120da2120d9e110c99110c95100c91100b880f0b840e0a800e0a7c0d0a770d09730c096f0c096b0b08660b08620a095e09327308467d085b88076f9207849d0698a806adb205c1bd05d6c704ead204ffe200ffd800ffd300ffce00ffc900ffc400ffc000ffbb00ffb600ffb100ffac00ffa700ffa200ff9900ff9400ff8f00ff8a00ff8500ff8000ff0000f80000f10000ea0000e30000d50000cd0000c60000bf0000b80000b10000aa0000a300009b00009400008d00007f0000780000710000fffffffff5ffffeaffffdfffffd4ffffc9ffffbeffffb3ffff9dffff92ffff75fffc6bfdf960faf656f7f34bf4f040f1ed36efea2bece720e9e10be3b200ffac00fca400f79b00f49300ef8800ea8300e87900e27200dd6900db05ecf005ebf005eaf005dde005dce005dbe005cdd005ccd004bdc004bcc004bbc004aeb004adb0049ea0049da0049ca0038e90038d90038c90037e80037d80036f70036e70036d70025f60025e60024f50024e50024d50023f40023e40023d40013030012f30012020011f20011e203a67b53a66b53a65b53a64b53a63b53a62b5",N0Q=new Map();
-for(let i=0;i<255;i++)N0Q.set(parseInt(N0Q_HEX.substr(i*6,6),16),-32+i*.5);
+const N0Q_HEX="85718f85728f86738d87758b87768b887789897987897a878a7b858b7d848b7e848c7f828d81808d82808e837e8f847c8f857c90877b918879918979928b77938d759691539894579b975b9d9a60a09d64a3a068a5a36da8a671aaa976adac7ab0af7eb2b283b7b88cbabb90bdbe94bfc199c2c49dc4c7a2c7caa6cacdaaccd0afd2d4b4cfd2b4c9ccb4c6c9b4c3c7b4c0c4b4bdc1b4b9beb4b6bbb4b3b9b4b0b6b4adb3b4aab0b4a4abb4a0a8b49da5b49aa2b497a0b4949db4919ab4949bb59098b48c95b38892b2808cb07c89af7886ae7483ac7080ab6c7daa6779a96376a85f73a75b70a6576da44f67a24b64a14761a0435e9f415b9e4361a24568a6486faa4a76ae4d7db24f84b6518bbb5699c3599fc75ba6cb5eadcf60b4d462bbd865c2dc67c9e06ad0e46fd6e868d6d759d6b352d6a24bd69043d67e3cd66d35d65b11d51811d11710cd1710c81610c4160fbc150fb7140eb3140eaf130eab130da6120da2120d9e110c99110c95100c91100b880f0b840e0a800e0a7c0d0a770d09730c096f0c096b0b08660b08620a095e09327308467d085b88076f9207849d0698a806adb205c1bd05d6c704ead204ffe200ffd800ffd300ffce00ffc900ffc400ffc000ffbb00ffb600ffb100ffac00ffa700ffa200ff9900ff9400ff8f00ff8a00ff8500ff8000ff0000f80000f10000ea0000e30000d50000cd0000c60000bf0000b80000b10000aa0000a300009b00009400008d00007f0000780000710000fffffffff5ffffeaffffdfffffd4ffffc9ffffbeffffb3ffff9dffff92ffff75fffc6bfdf960faf656f7f34bf4f040f1ed36efea2bece720e9e10be3b200ffac00fca400f79b00f49300ef8800ea8300e87900e27200dd6900db05ecf005ebf005eaf005dde005dce005dbe005cdd005ccd004bdc004bcc004bbc004aeb004adb0049ea0049da0049ca0038e90038d90038c90037e80037d80036f70036e70036d70025f60025e60024f50024e50024d50023f40023e40023d40013030012f30012020011f20011e203a67b53a66b53a65b53a64b53a63b53a62b5";
 const PT_SRC=[[127,224,236,2],[71,165,241,2],[0,0,225,2],[225,190,231,3],[196,109,211,3],[156,39,176,3],
   [155,254,155,1],[0,204,0,1],[0,128,0,1],[255,193,7,5],[255,204,201,4],[255,36,16,4]];
 const PT_RAMP={1:[[12,[120,200,120]],[18,[90,200,95]],[25,[40,165,70]],[32,[18,120,50]],[38,[246,214,60]],[44,[242,150,44]],[50,[226,74,40]],[56,[196,16,46]],[62,[160,0,100]],[70,[255,90,255]]],   // rain (dBZ)
@@ -29,29 +28,50 @@ const PT_RAMP={1:[[12,[120,200,120]],[18,[90,200,95]],[25,[40,165,70]],[32,[18,1
   4:[[2,[228,214,248]],[15,[186,150,234]],[25,[138,92,212]],[35,[92,48,170]],[45,[60,24,120]]],                                                                                        // freezing rain / ice
   5:[[30,[250,170,60]],[60,[200,30,90]]]};                                                                                                                                          // hail
 const PT_MIN={1:12,2:2,3:2,4:2,5:20};                       // weakest echo drawn for each type (dBZ); light rain-free echoes are mostly clutter
-const ptCls=new Map(),ptDbz=new Map();
-function ptClass(r,g,b){const k=(r<<16)|(g<<8)|b;let c=ptCls.get(k);if(c!==undefined)return c;let best=1,bd=1e9;
-  for(const s of PT_SRC){const d=(s[0]-r)**2+(s[1]-g)**2+(s[2]-b)**2;if(d<bd){bd=d;best=s[3]}}ptCls.set(k,best);return best}
-function ptDb(r,g,b){const k=(r<<16)|(g<<8)|b;let v=N0Q.get(k);if(v!==undefined)return v;v=ptDbz.get(k);if(v!==undefined)return v;
-  let bi=0,bd=1e9;for(let i=0;i<255;i++){const c=parseInt(N0Q_HEX.substr(i*6,6),16),d=((c>>16)-r)**2+(((c>>8)&255)-g)**2+((c&255)-b)**2;if(d<bd){bd=d;bi=i}}v=bd<300?-32+bi*.5:null;ptDbz.set(k,v);return v}
-function ptRamp(ty,v){const R=PT_RAMP[ty]||PT_RAMP[1];if(v<=R[0][0])return R[0][1];
-  for(let i=1;i<R.length;i++)if(v<=R[i][0]){const f=(v-R[i-1][0])/(R[i][0]-R[i-1][0]),a=R[i-1][1],b=R[i][1];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}return R[R.length-1][1]}
-const ptPix=(url,W)=>fetch(url).then(x=>x.ok?x.blob():Promise.reject(new Error(x.status))).then(b=>createImageBitmap(b)).then(bm=>{const c=document.createElement("canvas");c.width=c.height=W;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(bm,0,0,W,W);return x.getImageData(0,0,W,W).data});
+// The per-pixel work (decode dBZ, find the type, colour) runs in background workers so the map never freezes
+// while 12 frames of tiles are coloured; browsers without OffscreenCanvas in workers do it on the page as before.
+function ptCore(){
+  const N0Q=new Map(),ptCls=new Map(),ptDbz=new Map(),HEXN=[];
+  for(let i=0;i<255;i++){const c=parseInt(N0Q_HEX.substr(i*6,6),16);HEXN.push(c);N0Q.set(c,-32+i*.5)}
+  function ptClass(r,g,b){const k=(r<<16)|(g<<8)|b;let c=ptCls.get(k);if(c!==undefined)return c;let best=1,bd=1e9;
+    for(const s of PT_SRC){const d=(s[0]-r)**2+(s[1]-g)**2+(s[2]-b)**2;if(d<bd){bd=d;best=s[3]}}ptCls.set(k,best);return best}
+  function ptDb(r,g,b){const k=(r<<16)|(g<<8)|b;let v=N0Q.get(k);if(v!==undefined)return v;v=ptDbz.get(k);if(v!==undefined)return v;
+    let bi=0,bd=1e9;for(let i=0;i<255;i++){const c=HEXN[i],d=((c>>16)-r)**2+(((c>>8)&255)-g)**2+((c&255)-b)**2;if(d<bd){bd=d;bi=i}}v=bd<300?-32+bi*.5:null;ptDbz.set(k,v);return v}
+  function ptRamp(ty,v){const R=PT_RAMP[ty]||PT_RAMP[1];if(v<=R[0][0])return R[0][1];
+    for(let i=1;i<R.length;i++)if(v<=R[i][0]){const f=(v-R[i-1][0])/(R[i][0]-R[i-1][0]),a=R[i-1][1],b=R[i][1];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}return R[R.length-1][1]}
+  // q: reflectivity tile pixels, d: precip-type pixels (or null). Returns RGBA pixels, or null when there is no echo.
+  function ptPaint(q,d,T){const N=T*T,ty=new Uint8Array(N),o=new Uint8ClampedArray(N*4);let any=false;
+    if(d)for(let i=0,p=0;i<N;i++,p+=4)if(d[p+3]>=128)ty[i]=ptClass(d[p],d[p+1],d[p+2]);
+    for(let i=0,p=0;i<N;i++,p+=4){if(q[p+3]<128)continue;const db=ptDb(q[p],q[p+1],q[p+2]);if(db==null)continue;
+      let t=ty[i];if(!t){const x=i%T,y=(i/T)|0;search:for(let rr=1;rr<=4;rr++)for(let dy=-rr;dy<=rr;dy++)for(let dx=-rr;dx<=rr;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=T||yy>=T)continue;const tt=ty[yy*T+xx];if(tt){t=tt;break search}}if(!t)t=1}
+      if(db<PT_MIN[t])continue;const c=ptRamp(t,db);o[p]=c[0];o[p+1]=c[1];o[p+2]=c[2];o[p+3]=Math.round(225*Math.min(1,(db-PT_MIN[t]+3)/6));any=true}
+    return any?o:null}
+  async function ptPix(url,T){const r=await fetch(url);if(!r.ok)throw new Error(r.status);const bm=await createImageBitmap(await r.blob());
+    const c=typeof OffscreenCanvas!=="undefined"?new OffscreenCanvas(T,T):Object.assign(document.createElement("canvas"),{width:T,height:T});
+    const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(bm,0,0,T,T);bm.close&&bm.close();return x.getImageData(0,0,T,T).data}
+  async function ptTile(ref,typ,T){const [q,d]=await Promise.all([ptPix(ref,T),ptPix(typ,T).catch(()=>null)]);return ptPaint(q,d,T)}
+  return {ptTile};
+}
+const PT_CONST=`const N0Q_HEX=${JSON.stringify(N0Q_HEX)},PT_SRC=${JSON.stringify(PT_SRC)},PT_RAMP=${JSON.stringify(PT_RAMP)},PT_MIN=${JSON.stringify(PT_MIN)};`;
+let ptLocal=null,ptPool=null,ptSeq=0;const ptWait=new Map();
+function ptWorkers(){if(ptPool!==null)return ptPool;ptPool=[];
+  try{if(typeof Worker==="undefined"||typeof OffscreenCanvas==="undefined")return ptPool;
+    const src=`${PT_CONST}const {ptTile}=(${ptCore.toString()})();onmessage=async e=>{const {id,ref,typ,T}=e.data;try{const o=await ptTile(ref,typ,T);postMessage({id,o},o?[o.buffer]:[])}catch(err){postMessage({id,err:String(err)})}};`;
+    const url=URL.createObjectURL(new Blob([src],{type:"text/javascript"}));
+    const n=Math.max(2,Math.min(4,(navigator.hardwareConcurrency||4)-1));
+    for(let k=0;k<n;k++){const w=new Worker(url);w.onmessage=e=>{const cb=ptWait.get(e.data.id);ptWait.delete(e.data.id);if(cb)cb(e.data)};w.onerror=()=>{};ptPool.push(w)}}catch(e){ptPool=[]}
+  return ptPool}
+function ptRun(ref,typ,T){const P=ptWorkers();
+  if(P.length)return new Promise((res,rej)=>{const id=++ptSeq;ptWait.set(id,d=>d.err?rej(new Error(d.err)):res(d.o));P[id%P.length].postMessage({id,ref,typ,T})});
+  if(!ptLocal)ptLocal=ptCore();                            // fallback: the same code on the page
+  return ptLocal.ptTile(ref,typ,T)}
 const PtypeLayer=L.GridLayer.extend({
   createTile(co,done){const T=256,cv=document.createElement("canvas");cv.width=cv.height=T;
     const size=40075016.686,res=size/(T*2**co.z),x0=-size/2+co.x*T*res,y1=size/2-co.y*T*res;
     const bb=[x0,y1-T*res,x0+T*res,y1].map(v=>v.toFixed(1)).join(",");
-    const ref=this.options.refl.replace("{z}",co.z).replace("{x}",co.x).replace("{y}",co.y);
+    const ref=new URL(this.options.refl.replace("{z}",co.z).replace("{x}",co.x).replace("{y}",co.y),location.href).href;
     const typ=`${GEOMET}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=Radar_1km_SfcPrecipType&STYLES=&CRS=EPSG:3857&BBOX=${bb}&WIDTH=${T}&HEIGHT=${T}&FORMAT=image/png&TRANSPARENT=TRUE&TIME=${this.options.time}`;
-    Promise.all([ptPix(ref,T),ptPix(typ,T).catch(()=>null)]).then(([q,d])=>{
-      const out=cv.getContext("2d").createImageData(T,T),o=out.data;let any=false;
-      // type of each pixel; where Environment Canada shows none, borrow the nearest typed pixel within a few pixels, else rain
-      const N=T*T,ty=new Uint8Array(N);
-      if(d)for(let i=0,p=0;i<N;i++,p+=4)if(d[p+3]>=128)ty[i]=ptClass(d[p],d[p+1],d[p+2]);
-      for(let i=0,p=0;i<N;i++,p+=4){if(q[p+3]<128)continue;const db=ptDb(q[p],q[p+1],q[p+2]);if(db==null)continue;
-        let t=ty[i];if(!t){const x=i%T,y=(i/T)|0;search:for(let rr=1;rr<=4;rr++)for(let dy=-rr;dy<=rr;dy++)for(let dx=-rr;dx<=rr;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=T||yy>=T)continue;const tt=ty[yy*T+xx];if(tt){t=tt;break search}}if(!t)t=1}
-        if(db<PT_MIN[t])continue;const c=ptRamp(t,db);o[p]=c[0];o[p+1]=c[1];o[p+2]=c[2];o[p+3]=Math.round(225*Math.min(1,(db-PT_MIN[t]+3)/6));any=true}
-      if(any)cv.getContext("2d").putImageData(out,0,0);done(null,cv)}).catch(e=>done(e,cv));
+    ptRun(ref,typ,T).then(o=>{if(o)cv.getContext("2d").putImageData(new ImageData(o,T,T),0,0);done(null,cv)}).catch(e=>done(e,cv));
     return cv}});
 
 const PRODS=[["N0B","Reflectivity","refl"],["N0U","Velocity","vel"],["N0G","Velocity","vel"],["N0S","Storm-relative velocity","vel"],["N0C","Correlation (debris)","cc"],["N0X","Differential reflectivity","zdr"],["MOSAIC","National mosaic","refl"],["PTYPE","Rain / Snow / Ice","ptype"],["HRRR","Future (HRRR)","refl"]];
@@ -105,6 +125,8 @@ function scope(box,sw){
   map.createPane("warn");map.getPane("warn").style.zIndex=460;
   map.createPane("sites");map.getPane("sites").style.zIndex=470;
   let layers=[],timer=null,ring=null,siteLayer=L.layerGroup().addTo(map),warnLayer=L.layerGroup({pane:"warn"}),zoneLayer=L.layerGroup({pane:"zones"}),me=null;
+  // Warning shapes on one canvas each instead of hundreds of SVG paths: SVG redraws every county outline on every pan and zoom.
+  const zoneR=L.canvas({pane:"zones",padding:.3}),warnR=L.canvas({pane:"warn",padding:.3});
   const P=()=>PRODS.find(p=>p[0]===S.prod)||PRODS[0],single=()=>!["MOSAIC","HRRR","PTYPE"].includes(S.prod);
   const site=()=>S.sites.find(s=>s.id===S.site)||{id:S.site,name:"",lat:37.2,lon:-77};
   const icao=s=>s.id.length>3?s.id:((s.lat>50||s.lon<-140)?"P":(s.lat<20&&s.lon>-70)?"T":"K")+s.id;   // KAKQ, PAHG, TJUA
@@ -123,7 +145,7 @@ function scope(box,sw){
     if(t==="cc"||t==="zdr"){key.replaceChildren(h("span",{text:t==="cc"?"CC 0.2–1.0":"ZDR dB"}),h("em",{text:t==="cc"?"low values inside a hook echo can mean tornado debris":"big positive values: large drops; near 0: hail or snow"}));return}
     key.replaceChildren(h("span",{text:v?"kt":"dBZ"}),...(v?velKey:reflKey).map(([x,c])=>h("i",{style:`background:${c}`,title:x+(v?" kt":" dBZ"),text:v?(x%20?"":String(Math.abs(x))):(x%10?"":String(x))})),...(v?[h("em",{text:"green toward · red away"})]:[]))}
   function head(){const s=site();if(single()){title.replaceChildren(h("b",{text:icao(s)}),h("span",{text:" "+(s.name||"")}))}else title.replaceChildren(h("b",{text:S.prod==="HRRR"?"Future radar":"United States"}),h("span",{text:S.prod==="HRRR"?" HRRR model forecast":S.prod==="PTYPE"?" rain, snow and ice":" NEXRAD mosaic"}))}
-  function show(k){S.i=k;scrub.value=k;layers.forEach((l,j)=>l.setOpacity(j===k?S.op/100:0));const f=S.frames[k];if(!f)return;
+  function show(k){S.i=k;scrub.value=k;layers.forEach((l,j)=>{const on=j===k;l.setOpacity(on?S.op/100:0);const c=l.getContainer&&l.getContainer();if(c)c.style.display=on?"":"none"});const f=S.frames[k];if(!f)return;
     const nr=layers.filter(l=>l._ok).length;loadEl.textContent=nr<layers.length?`Loading ${nr}/${layers.length}`:"";
     [...ticks.children].forEach((t,j)=>t.classList.toggle("on",j===k));
     when.textContent=S.prod==="HRRR"?`${f.label} · ${fmtT(f.t)}`:`${fmtT(f.t)} · ${ago(f.t)}`+(k===S.frames.length-1&&S.prod!=="HRRR"?" · latest":"")}
@@ -161,7 +183,7 @@ function scope(box,sw){
     if(keep&&fr.length&&S.frames.length&&K(fr[fr.length-1])===K(S.frames[S.frames.length-1]))return;     // nothing new
     const old=layers,byUrl=new Map(old.map(l=>[l._key||l._url,l]));S.frames=fr;
     layers=fr.map(f=>{if(byUrl.has(K(f))){const l=byUrl.get(K(f));byUrl.delete(K(f));return l}   // already downloaded: keep it
-      const o={opacity:0,zIndex:300,maxZoom:13,maxNativeZoom:S.prod==="HRRR"||S.prod==="MOSAIC"?8:11,className:"rs-radar",keepBuffer:3,updateWhenZooming:false};
+      const o={opacity:0,zIndex:300,maxZoom:13,maxNativeZoom:S.prod==="HRRR"||S.prod==="MOSAIC"?8:11,className:"rs-radar",keepBuffer:1,updateWhenZooming:false};
       const l=f.wms?new PtypeLayer({...o,maxNativeZoom:7,refl:f.refl,time:f.time,attribution:'Radar: NWS NEXRAD via IEM · Precipitation type: <a href="https://eccc-msc.github.io/open-data/">Environment and Climate Change Canada</a> (Open Government Licence – Canada)'}):L.tileLayer(f.url,o);l._key=K(f);
       l.on("loading",()=>{l._ok=false});l.on("load",()=>{l._ok=true;if(!S.playing)show(S.i)});return l.addTo(map)});
     setTimeout(()=>byUrl.forEach(l=>map.removeLayer(l)),900);
@@ -194,14 +216,14 @@ function scope(box,sw){
       fetch("data/wawa.json?t="+Math.floor(Date.now()/600000)).then(r=>r.json()).catch(()=>null)]);
     if(wz){zoneLayer.clearLayers();
       (wz.features||[]).slice().sort((a,b)=>sigRank(b.properties.ps)-sigRank(a.properties.ps)).forEach(f=>{const p=f.properties,sig=(p.ps||"").split(".")[1],c=p.c||"#aaa";put(p.e,c);
-        L.geoJSON(f,{pane:"zones",style:{color:c,weight:sig==="A"?2.4:1.4,dashArray:sig==="A"?"6 5":null,fillColor:c,fillOpacity:sig==="W"?.16:sig==="Y"?.08:0,opacity:.9}})
+        L.geoJSON(f,{pane:"zones",renderer:zoneR,smoothFactor:1.5,style:{color:c,weight:sig==="A"?2.4:1.4,dashArray:sig==="A"?"6 5":null,fillColor:c,fillOpacity:sig==="W"?.16:sig==="Y"?.08:0,opacity:.9}})
           .bindPopup(()=>popup(p.e,`${p.u.length} ${p.u.length===1?"county or zone":"counties/zones"} · NWS ${p.wfo}`,p.x,
             async()=>{const j=await fetch("https://api.weather.gov/alerts/active?zone="+encodeURIComponent(p.u[0]),{headers:{Accept:"application/geo+json"}}).then(r=>r.json());
               return(j.features||[]).find(a=>a.properties.event===p.e)||null}),{maxWidth:340}).addTo(zoneLayer)});
       zoneLayer.addTo(map)}
     if(sb){warnLayer.clearLayers();const fs=(sb.features||[]).filter(f=>f.geometry);
       fs.forEach(f=>{const c=(WARN.find(w=>w[0]===f.properties.event)||[0,"#fff"])[1];put(f.properties.event,c);
-        L.geoJSON(f,{pane:"warn",style:{color:c,weight:2.5,fillOpacity:.08,fillColor:c}}).bindPopup(()=>{const p=f.properties;
+        L.geoJSON(f,{pane:"warn",renderer:warnR,smoothFactor:1.5,style:{color:c,weight:2.5,fillOpacity:.08,fillColor:c}}).bindPopup(()=>{const p=f.properties;
           return popup(p.event,p.areaDesc,p.ends||p.expires,async()=>f,[...(p.parameters&&p.parameters.maxHailSize?[h("div",{text:"Hail up to "+p.parameters.maxHailSize[0]+" in"})]:[]),...(p.parameters&&p.parameters.maxWindGust?[h("div",{text:"Gusts to "+p.parameters.maxWindGust[0]})]:[])])},{maxWidth:340}).addTo(warnLayer)});
       warnLayer.addTo(map)}
     const top=Object.entries(cnt).sort((a,b)=>sigRank(/Watch/.test(a[0])?"x.A":/Advisory/.test(a[0])?"x.Y":"x.W")-sigRank(/Watch/.test(b[0])?"x.A":/Advisory/.test(b[0])?"x.Y":"x.W")||b[1]-a[1]);
