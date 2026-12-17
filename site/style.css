@@ -530,3 +530,9 @@ main>div>.rmode{display:inline-flex;background:var(--hd);margin:0 0 12px}
 .sup-ic{font-size:34px}.support h2{font:700 22px "Barlow Condensed",sans-serif;margin:0 0 2px}.support p{margin:0;font-size:14px;color:var(--mute);line-height:1.5}.sup-in>div{flex:1}
 .sup-btn{flex:none;background:#f2a900;color:#111;font-weight:700;text-decoration:none;border-radius:999px;padding:10px 18px;white-space:nowrap}.sup-btn:hover{filter:brightness(1.06)}
 @media(max-width:640px){.sup-in{flex-wrap:wrap}.sup-btn{width:100%;text-align:center}}
+
+/* Buy Me a Coffee button, top right of the header */
+.top .bmcb{margin-left:4px;background:#ffdd00;color:#1b1b1b;border-radius:6px;padding:5px 12px;font:700 15px "Barlow Condensed",sans-serif;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.top .bmcb:hover{background:#ffe94d}
+.top .bmcb.ilab{flex-direction:column;gap:0;padding:3px 8px;line-height:1}.top .bmcb.ilab small{font-size:10px;font-weight:700}
+.phone .top .bmcb{padding:4px 7px;min-height:36px;justify-content:center}

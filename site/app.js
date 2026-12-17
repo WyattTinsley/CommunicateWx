@@ -42,7 +42,7 @@ function applyPhone(){const on=isPhone();document.documentElement.classList.togg
   shortLabels()}
 // header buttons: full words on wide screens, icons when space is tight, so every menu tab (About included) stays visible
 function shortLabels(){const on=isPhone(),tight=on||innerWidth<1500,t=document.querySelector(".themeb"),pb=document.querySelector(".phoneb");
-  if(t)iconLab(t,tight,"◐","Theme","Light / dark");if(pb)iconLab(pb,tight,on?"🖥":"📱",on?"Desktop":"Phone","Phone view")}
+  if(t)iconLab(t,tight,"◐","Theme","Light / dark");const cb=document.querySelector(".bmcb");if(cb)iconLab(cb,tight,"☕","Coffee","☕ Buy me a coffee");if(pb)iconLab(pb,tight,on?"🖥":"📱",on?"Desktop":"Phone","Phone view")}
 // On narrow screens a header button is an icon with a small word under it, so nobody has to guess what it does
 function iconLab(b,tight,icon,word,full){if(!tight){b.textContent=full;b.classList.remove("ilab");return}
   b.replaceChildren(h("span",{class:"ii",text:icon}),h("small",{text:word}));b.classList.add("ilab")}
@@ -122,10 +122,14 @@ function unitsWatch(){if(UNITS()!=="metric")return;document.documentElement.clas
   new MutationObserver(L=>{for(const r of L){if(r.type==="characterData")uText(r.target);else r.addedNodes.forEach(uWalk)}}).observe(document.body,{subtree:true,childList:true,characterData:true})}
 function unitToggle(){return h("button",{class:"unitb",text:UNITS()==="metric"?"°C":"°F","aria-label":"Switch between °F and °C units",title:UNITS()==="metric"?"Showing metric (°C, mm, km/h). Tap for °F, inches, mph":"Showing °F, inches, mph. Tap for metric (°C, mm, km/h)",
   onclick(){try{localStorage.setItem("cwx.units",UNITS()==="metric"?"us":"metric")}catch(e){}location.reload()}})}
+// Buy Me a Coffee, top right on every page
+const BMC="https://buymeacoffee.com/communicat0";
+function coffeeBtn(){const b=h("a",{class:"bmcb",href:BMC,target:"_blank",rel:"noopener","aria-label":"Buy me a coffee (opens Buy Me a Coffee)",title:"Help keep the maps running"});
+  iconLab(b,isPhone()||innerWidth<1500,"☕","Coffee","☕ Buy me a coffee");return b}
 function shell(){
   const mark=h("span");mark.innerHTML='<svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="#f2a900" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 22c6-12 20-12 26 0"/><path d="M8 24c4-7 12-7 16 0"/><path d="M13 26c2-3 4-3 6 0"/></svg>';
   const tb=h("button",{class:"themeb",text:"Light / dark","aria-label":"Switch light or dark theme",onclick(){const d=document.documentElement.dataset,dark=d.theme?d.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;d.theme=dark?"light":"dark";try{localStorage.setItem("theme",d.theme)}catch(e){}}});
-  document.body.prepend(h("header",{class:"top"},[h("a",{class:"brand",href:"index.html"},[mark,"CommunicateWx"]),h("nav",{},NAV.map(([k,u,t])=>h("a",{href:u,text:t,"aria-current":k===D.page||(k==="outlooks"&&["mjo","enso","tele"].includes(D.page))?"page":false}))),typeof modeToggle==="function"?modeToggle():null,phoneToggle(),unitToggle(),tb]),h("div",{class:"tick",id:"tick"}));
+  document.body.prepend(h("header",{class:"top"},[h("a",{class:"brand",href:"index.html"},[mark,"CommunicateWx"]),h("nav",{},NAV.map(([k,u,t])=>h("a",{href:u,text:t,"aria-current":k===D.page||(k==="outlooks"&&["mjo","enso","tele"].includes(D.page))?"page":false}))),typeof modeToggle==="function"?modeToggle():null,phoneToggle(),unitToggle(),tb,coffeeBtn()]),h("div",{class:"tick",id:"tick"}));
 }
 function ticker(){
   const t=document.getElementById("tick");if(!M){t.textContent="Waiting for first data build";return}

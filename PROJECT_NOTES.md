@@ -41,4 +41,4 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - Weather.gov fallbacks via IEM (current conditions, storm warnings, statements) because weather.gov blocks some browsers.
 - Map style check: new outlines/smoothing on new GFS/Euro runs; consider see-through precip colors if still too heavy.
 - Dec 23 reminder list: NAM, ICON, RGEM/HRDPS, REFS, simulated IR, upper-air extras, soundings anywhere, cross sections, hurricane models.
-- Change the Buy Me a Coffee link from communicat0 to communicatewx if Wyatt renames it (update index.html + about.html).
+- Change the Buy Me a Coffee link from communicat0 to communicatewx if Wyatt renames it (update `BMC` in app.js, index.html + about.html).
