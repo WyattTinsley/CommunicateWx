@@ -66,11 +66,12 @@ function ptRun(ref,typ,T){const P=ptWorkers();
   if(!ptLocal)ptLocal=ptCore();                            // fallback: the same code on the page
   return ptLocal.ptTile(ref,typ,T)}
 const PtypeLayer=L.GridLayer.extend({
-  createTile(co,done){const T=256,cv=document.createElement("canvas");cv.width=cv.height=T;
-    const size=40075016.686,res=size/(T*2**co.z),x0=-size/2+co.x*T*res,y1=size/2-co.y*T*res;
+  urls(co){const T=256,size=40075016.686,res=size/(T*2**co.z),x0=-size/2+co.x*T*res,y1=size/2-co.y*T*res;
     const bb=[x0,y1-T*res,x0+T*res,y1].map(v=>v.toFixed(1)).join(",");
     const ref=new URL(this.options.refl.replace("{z}",co.z).replace("{x}",co.x).replace("{y}",co.y),location.href).href;
     const typ=`${GEOMET}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=Radar_1km_SfcPrecipType&STYLES=&CRS=EPSG:3857&BBOX=${bb}&WIDTH=${T}&HEIGHT=${T}&FORMAT=image/png&TRANSPARENT=TRUE&TIME=${this.options.time}`;
+    return [ref,typ]},
+  createTile(co,done){const T=256,cv=document.createElement("canvas");cv.width=cv.height=T;const [ref,typ]=this.urls(co);
     ptRun(ref,typ,T).then(o=>{if(o)cv.getContext("2d").putImageData(new ImageData(o,T,T),0,0);done(null,cv)}).catch(e=>done(e,cv));
     return cv}});
 
@@ -91,7 +92,13 @@ function scope(box,sw){
   if(_rmap){_rmap.remove();_rmap=null}
   let st={};try{st=JSON.parse(localStorage.getItem("radarScope")||"{}")}catch(e){}
   const S={site:st.site||"AKQ",prod:st.prod||"N0B",op:st.op||85,bm:st.bm||"light-roads",warn:st.warn!==false,n:st.n||12,speed:st.speed||1,frames:[],i:0,playing:true,sites:[],center:st.center,zoom:st.zoom};
-  const save=()=>{try{const c=map.getCenter();localStorage.setItem("radarScope",JSON.stringify({site:S.site,prod:S.prod,op:S.op,bm:S.bm,warn:S.warn,n:S.n,speed:S.speed,center:[c.lat,c.lng],zoom:map.getZoom()}))}catch(e){}};
+  // A shared link (radar.html#radar/PTYPE/AKQ/37.20,-77.00,7) opens that exact product, radar site and view.
+  {const q=decodeURIComponent(location.hash.slice(1)).split("/");if(q[0]==="radar"){
+    if(PRODS.some(p=>p[0]===q[1]))S.prod=q[1];if(/^[A-Z0-9]{3,4}$/.test(q[2]||""))S.site=q[2];
+    const v=(q[3]||"").split(",").map(Number);if(v.length===3&&v.every(isFinite)&&Math.abs(v[0])<=85){S.center=[v[0],v[1]];S.zoom=Math.min(13,Math.max(3,v[2]))}}}
+  const viewHash=()=>{const c=map.getCenter(),z=Math.round(map.getZoom()*4)/4;return "#"+["radar",S.prod,S.site,`${c.lat.toFixed(2)},${L.Util.wrapNum(c.lng,[-180,180],true).toFixed(2)},${z}`].join("/")};
+  const save=()=>{try{history.replaceState(null,"",viewHash())}catch(e){}
+    try{const c=map.getCenter();localStorage.setItem("radarScope",JSON.stringify({site:S.site,prod:S.prod,op:S.op,bm:S.bm,warn:S.warn,n:S.n,speed:S.speed,center:[c.lat,c.lng],zoom:map.getZoom()}))}catch(e){}};
   const mapEl=h("div",{class:"rsmap"}),title=h("div",{class:"rs-site"}),when=h("div",{class:"rs-when"}),loadEl=h("span",{class:"rs-load"}),info=h("div",{class:"rs-info",hidden:true});
   const prodBar=h("div",{class:"rs-prods",role:"group","aria-label":"Radar product"});
   const play=h("button",{class:"rs-play","aria-label":"Pause loop",text:"❚❚"}),scrub=h("input",{type:"range",min:0,max:0,value:0,class:"rs-scrub","aria-label":"Scan time"});
@@ -100,10 +107,11 @@ function scope(box,sw){
   const op=h("input",{type:"range",min:30,max:100,value:S.op,"aria-label":"Radar opacity",class:"rs-op"});
   const bmsel=h("select",{"aria-label":"Map style"},[["light-roads","Light map + roads"],["light","Light map"],["dark-roads","Dark map + roads"],["dark","Dark map"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===S.bm})));
   const wbtn=h("button",{class:"rs-tool","aria-pressed":String(S.warn),title:"NWS watches, warnings and advisories","aria-label":"Show NWS watches, warnings and advisories",text:"⚠"}),loc=h("button",{class:"rs-tool",title:"Find me and my nearest radar","aria-label":"Find me and my nearest radar",text:"◎"});
+  const shb=h("button",{class:"rs-tool rs-shb",title:"Share or save this radar","aria-label":"Share or save this radar","aria-haspopup":"menu",text:"⇪"}),shm=h("div",{class:"smenu rs-smenu",hidden:true,role:"menu"});
   const key=h("div",{class:"rs-key"}),wlist=h("div",{class:"rs-wlist"});
   box.append(h("div",{class:"rscope"},[mapEl,
     h("div",{class:"rs-top"},[h("div",{class:"rs-id"},[title,when,loadEl]),prodBar,sw]),
-    h("div",{class:"rs-tools"},[loc,wbtn]),info,wlist,
+    h("div",{class:"rs-tools"},[loc,wbtn,h("span",{class:"rs-shw"},[shb,shm])]),info,wlist,
     h("div",{class:"rs-bottom"},[play,h("div",{class:"rs-tl"},[ticks,scrub]),h("div",{class:"rs-opts"},[bmsel,nsel,spd,h("label",{class:"rs-opl"},["Opacity",op])]),key])]));
   const map=_rmap=L.map(mapEl,{zoomSnap:.25,zoomControl:false,fadeAnimation:false,attributionControl:true,worldCopyJump:true,minZoom:3,maxZoom:13}).setView(S.center||[37.2,-77],S.zoom||7);
   L.control.zoom({position:"bottomright"}).addTo(map);
@@ -238,6 +246,82 @@ function scope(box,sw){
       let best=null,bd=1e9;S.sites.forEach(s=>{const d=(s.lat-la)**2+((s.lon-lo)*Math.cos(la*Math.PI/180))**2;if(d<bd){bd=d;best=s}});
       if(best){S.site=best.id;if(!single())S.prod="N0B";avail=null;products();drawProds();drawSites();load()}map.flyTo([la,lo],9,{duration:.8});save()},()=>loc.classList.remove("busy"),{timeout:10000})};
   map.on("movestart zoomstart",()=>{moving=true});map.on("moveend",()=>{moving=false;save()});
+  shareTools();
+  // ---- Share: a link to this exact view, and the radar as an image or a GIF loop with a credit bar
+  // (what it is and when on the left, communicatewx.com on the right). The picture is rebuilt from the same map
+  // tiles the page shows (every source allows that), so it matches what's on screen without a screenshot.
+  function shareTools(){
+    const rtoast=t=>{let el=document.querySelector(".toast");if(!el){el=h("div",{class:"toast",role:"status"});document.body.append(el)}
+      el.textContent=t;el.classList.add("on");clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove("on"),5000)};
+    const link=()=>location.origin+location.pathname+viewHash();
+    const what=()=>{const s=site();return single()?`${icao(s)} ${s.name?s.name+" · ":""}${P()[1]}`:S.prod==="HRRR"?"HRRR future radar":S.prod==="PTYPE"?"Rain / Snow / Ice radar":"U.S. radar mosaic"};
+    const tz=d=>{try{return d.toLocaleTimeString([],{timeZoneName:"short"}).split(" ").pop()}catch(e){return""}};
+    const whenTxt=f=>f?(S.prod==="HRRR"?`${f.label} · ${fmtT(f.t)} ${tz(f.t)}`:`${fmtT(f.t)} ${tz(f.t)}`):"";
+    const fileName=ext=>("communicatewx-radar-"+(single()?icao(site()):S.prod)+"-"+(S.frames[S.i]?S.frames[S.i].t.toISOString().slice(0,16).replace(/[-:]/g,"").replace("T","-"):"now")+"."+ext).toLowerCase();
+    const bits=new Map();     // tile pictures already fetched while making this image or GIF
+    // (a tile the browser cached from the map itself may have been saved without its sharing header: ask once more, uncached)
+    const get=u=>fetch(u,{mode:"cors"}).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>createImageBitmap(b));
+    function bitmap(u){if(!bits.has(u))bits.set(u,get(u).catch(()=>get(u+(u.includes("?")?"&":"?")+"cwx=1")).catch(()=>null));return bits.get(u)}
+    // Draw one tile layer onto ctx for the current view, the way Leaflet places it (whole-number tile zoom, scaled).
+    async function tiles(c,W,H,lyr,alpha){const o=lyr.options,mz=map.getZoom();if(o.minZoom!=null&&mz<o.minZoom)return 0;
+      const z=Math.max(0,Math.min(Math.round(mz),o.maxNativeZoom??18)),sc=map.getZoomScale(mz,z),tl=map.project(map.containerPointToLatLng([0,0]),z),n=2**z,T=256;
+      const x0=Math.floor(tl.x/T),x1=Math.floor((tl.x+W/sc)/T),y0=Math.max(0,Math.floor(tl.y/T)),y1=Math.min(n-1,Math.floor((tl.y+H/sc)/T)),jobs=[];
+      for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const xw=((x%n)+n)%n,co={x:xw,y,z};
+        const pr=lyr instanceof PtypeLayer?(()=>{const [ref,typ]=lyr.urls(co),k="pt|"+ref+"|"+typ;if(!bits.has(k))bits.set(k,ptRun(ref,typ,T).then(px=>px?createImageBitmap(new ImageData(px,T,T)):"empty").catch(()=>null));return bits.get(k)})()
+          :bitmap(lyr._url.replace("{z}",z).replace("{x}",xw).replace("{y}",y).replace("{s}","a"));
+        jobs.push(pr.then(b=>({b,x,y})))}
+      let ok=0;c.save();c.globalAlpha=alpha;c.imageSmoothingEnabled=true;
+      for(const {b,x,y} of await Promise.all(jobs)){if(!b)continue;ok++;if(b==="empty")continue;const px=(x*T-tl.x)*sc,py=(y*T-tl.y)*sc;c.drawImage(b,px,py,T*sc+.5,T*sc+.5)}
+      c.restore();return ok}
+    // Warning outlines are already drawn on canvases on the page: copy them where they sit.
+    function warnCanvases(c){if(!S.warn)return;const mr=mapEl.getBoundingClientRect();
+      [zoneR,warnR].forEach(r=>{const el=r._container;if(!el||!el.isConnected||!el.width)return;const b=el.getBoundingClientRect();try{c.drawImage(el,b.left-mr.left,b.top-mr.top,b.width,b.height)}catch(e){}})}
+    // The map under and over the radar is the same for every frame: draw it once.
+    async function layersOnce(W,H){const dark=S.bm.startsWith("dark"),under=document.createElement("canvas"),over=document.createElement("canvas");
+      under.width=over.width=W;under.height=over.height=H;const u=under.getContext("2d"),o=over.getContext("2d");
+      u.fillStyle=dark?"#1f2226":"#e3e3e3";u.fillRect(0,0,W,H);
+      const baseOk=await tiles(u,W,H,bmLayers[0],1);
+      for(const l of bmLayers.slice(1))await tiles(o,W,H,l,l.options.opacity??1);
+      warnCanvases(o);return {under,over,baseOk}}
+    async function frame(c,W,H,bh,k,LY){c.drawImage(LY.under,0,0);const ok=layers[k]?await tiles(c,W,H,layers[k],S.op/100):0;c.drawImage(LY.over,0,0);
+      creditBar(c,W,H,bh,`${what()} · ${whenTxt(S.frames[k])}`);return ok}
+    const BH=26,size=()=>[mapEl.clientWidth,mapEl.clientHeight];
+    async function png(){const [W,H]=size(),cv=Object.assign(document.createElement("canvas"),{width:W,height:H+BH}),c=cv.getContext("2d");
+      const LY=await layersOnce(W,H);await frame(c,W,H,BH,S.i,LY);bits.clear();return new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error("no image")),"image/png"))}
+    function saveBlob(b,n){const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+    const busy=(b,on,t)=>{b.disabled=on;if(t!=null)b.textContent=t};
+    const mi=(text,title,fn)=>h("button",{class:"mi",text,title,async onclick(e){e.stopPropagation();const b=e.currentTarget;if(b.disabled)return;await fn(b)}});
+    const linkb=mi("Copy link","Copy a link that opens this exact radar view",async()=>{shm.hidden=true;const u=link();
+      try{await navigator.clipboard.writeText(u);rtoast("Link copied. Anyone who opens it sees this radar and this spot.")}catch(e){prompt("Copy this link:",u)}});
+    const nshb=navigator.share?mi("Share…","Open your device's share sheet",async b=>{busy(b,true,"Making image…");let files;
+      try{const f=new File([await png()],fileName("png"),{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]}))files=[f]}catch(e){}
+      busy(b,false,"Share…");shm.hidden=true;try{await navigator.share({title:`${what()} | CommunicateWx`,text:`${what()} · ${whenTxt(S.frames[S.i])}`,url:link(),...(files?{files}:{})})}catch(e){}}):null;
+    const copyb=mi("Copy image","Copy this radar image to paste into a post or message",async b=>{busy(b,true,"Making image…");
+      try{if(!navigator.clipboard||!window.ClipboardItem)throw new Error("no clipboard");await navigator.clipboard.write([new ClipboardItem({"image/png":png()})]);rtoast("Radar image copied. Paste it anywhere.")}
+      catch(e){try{saveBlob(await png(),fileName("png"));rtoast("This browser can't copy images, so it was saved instead")}catch(_){rtoast("Couldn't make the radar image")}}
+      busy(b,false,"Copy image");shm.hidden=true});
+    const saveb=mi("Download image","Download this radar as a PNG",async b=>{busy(b,true,"Making image…");
+      try{saveBlob(await png(),fileName("png"))}catch(e){rtoast("Couldn't make the radar image")}busy(b,false,"Download image");shm.hidden=true});
+    const gifb=mi("Save loop as GIF","Save this radar loop as an animated GIF",async b=>{
+      if(S.frames.length<2){rtoast("This product has no loop here. Try Download image.");return}
+      const was=S.playing;setPlay(false);busy(b,true,"GIF: getting ready…");
+      try{const {GIFEncoder,quantize,applyPalette}=await import("https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js");
+        const [W0,H0]=size(),k=Math.min(1,720/W0),W=Math.round(W0*k),H=Math.round(H0*k),bh=Math.max(20,Math.round(BH*Math.max(k,.85)));
+        // draw at screen size, then shrink each frame (keeps the tiles where they are on screen)
+        const LY=await layersOnce(W0,H0),big=Object.assign(document.createElement("canvas"),{width:W0,height:H0}),bc=big.getContext("2d");
+        const out=Object.assign(document.createElement("canvas"),{width:W,height:H+bh}),oc=out.getContext("2d",{willReadFrequently:true});
+        const g=GIFEncoder(),N=S.frames.length;let made=0;
+        for(let i=0;i<N;i++){busy(b,true,`GIF ${i+1}/${N}`);bc.drawImage(LY.under,0,0);const ok=layers[i]?await tiles(bc,W0,H0,layers[i],S.op/100):0;bc.drawImage(LY.over,0,0);
+          if(!ok)continue;oc.drawImage(big,0,0,W,H);creditBar(oc,W,H,bh,`${what()} · ${whenTxt(S.frames[i])}`);
+          const d=oc.getImageData(0,0,W,H+bh).data,pal=quantize(d,256);g.writeFrame(applyPalette(d,pal),W,H+bh,{palette:pal,delay:Math.round((i===N-1?1400:220)/S.speed)});made++;
+          await new Promise(r=>setTimeout(r))}
+        if(made<2)throw new Error("not enough frames");g.finish();saveBlob(new Blob([g.bytes()],{type:"image/gif"}),fileName("gif"));rtoast("Radar loop saved as a GIF")
+      }catch(e){console.error(e);rtoast("Couldn't make the GIF. Try again in a minute.")}
+      bits.clear();busy(b,false,"Save loop as GIF");shm.hidden=true;if(was)setPlay(true)});
+    shm.replaceChildren(...[nshb,linkb,copyb,saveb,gifb].filter(Boolean));
+    shb.onclick=e=>{e.stopPropagation();shm.hidden=!shm.hidden};
+    document.addEventListener("click",e=>{if(!shm.hidden&&!shm.contains(e.target)&&e.target!==shb)shm.hidden=true});
+    L.DomEvent.disableClickPropagation(shm);L.DomEvent.disableScrollPropagation(shm)}
   drawProds();drawKey();head();sites();products();load();warnings();
   const iv=setInterval(()=>{if(!mapEl.isConnected){clearInterval(iv);return}if(!document.hidden){load(true);warnings()}},120000);
 }

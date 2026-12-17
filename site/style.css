@@ -372,6 +372,13 @@ main>div>.rmode{display:inline-flex;background:var(--hd);margin:0 0 12px}
 .rs-tools{position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:800;display:flex;flex-direction:column;gap:8px}
 .rs-tools button{width:44px;height:44px;color:#e8eef5;font-size:20px;cursor:pointer}
 .rs-tools button[aria-pressed=false]{opacity:.5}.rs-tools button.busy{animation:rsp 1s infinite}@keyframes rsp{50%{opacity:.4}}
+/* radar Share menu: opens to the left of the ⇪ button, growing upward */
+.rs-shw{position:relative;display:block}
+.rs-tools .rs-smenu{left:auto;right:54px;top:auto;bottom:0;min-width:200px}
+.rs-tools .rs-smenu .mi{width:auto;height:auto;border:0;background:none;backdrop-filter:none;border-radius:7px;text-align:left;padding:10px 12px;font:600 14px Barlow,system-ui,sans-serif;color:var(--ink);white-space:nowrap;cursor:pointer}
+.rs-tools .rs-smenu .mi:hover,.rs-tools .rs-smenu .mi:focus-visible{background:var(--bg)}
+.rs-tools .rs-smenu .mi:disabled{opacity:.6;cursor:progress}
+
 .rs-info{position:absolute;left:12px;bottom:96px;z-index:800;padding:8px 12px;font-size:14px}
 .rs-wlist{position:absolute;left:12px;top:84px;z-index:790;padding:6px 10px;display:flex;flex-direction:column;gap:4px;font-size:13px}
 .rs-wlist span{display:flex;align-items:center;gap:6px}.rs-wlist i{width:12px;height:12px;border-radius:2px;display:inline-block}
