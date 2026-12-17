@@ -3,6 +3,10 @@
   "date": "2026-12-16",
   "items": [
    [
+    "fix",
+    "Ensemble Member View charts no longer go blank when a model skips an hour. Waukesha County Airport added to the ensemble meteograms."
+   ],
+   [
     "new",
     "Radar looks better: Rain / Snow / Ice is smooth and shaded like a weather app, and you can pick a light or dark map with roads and city names on top."
    ],

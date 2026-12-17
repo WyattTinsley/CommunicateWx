@@ -6,6 +6,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 ## December 16, 2026
 
 ### Evening
+- **Fixed: ensemble Member View totals went blank** after an hour the model skipped (the Euro's latest run is missing hour 36). Totals now carry on through gaps, and a dry forecast says "No member shows measurable precipitation" instead of ".00 to .00".
+- **Waukesha County Airport (KUES)** added to the ensemble meteograms (it was already on the others).
 - **Radar Rain / Snow / Ice redrawn like a weather app**: smooth edges with no tile seams, shading from the radar's rain rate (light to heavy), weather.com-style colors (teal snow, pink mix, purple ice, green-yellow-orange-red rain) and a gradient legend. The colors are a bit see-through so the map shows.
 - **Radar map style menu**: light or dark map, with or without roads. Roads, highway shields, state lines and city names sit on top of the radar. Default is the light map with roads.
 - **Legal section** at the bottom of About (not an official forecast, no warranty, data credits and licences, no affiliation/trademarks, privacy, copyright). Home footer has a © line linking to it.

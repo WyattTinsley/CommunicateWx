@@ -933,6 +933,7 @@ STATES = {"AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "C
           "VA": "Virginia", "WA": "Washington", "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming"}
 AIRPORT_CSV = "https://davidmegginson.github.io/ourairports-data/airports.csv"
 
+EXTRA_TOWNS = {"KUES"}      # small airports visitors asked for, added to the ensemble meteograms too (KUES Waukesha, WI)
 def load_airports():
     """US airports with 4-letter ICAO idents (OurAirports, public domain), with local time zone.
     With AIRPORT_CACHE set (the always-on server), the finished list is kept on disk for a day."""
@@ -958,7 +959,7 @@ def load_airports():
         tz = (tf.timezone_at(lat=lat, lng=lon) if tf else None) or "America/New_York"
         try: el = int(float(a["elevation_ft"]))
         except Exception: el = None
-        out.append(dict(id=icao, name=a["name"], city=a.get("municipality") or "", st=st, lat=lat, lon=lon, elev=el, tz=tz, big=a["type"] != "small_airport"))
+        out.append(dict(id=icao, name=a["name"], city=a.get("municipality") or "", st=st, lat=lat, lon=lon, elev=el, tz=tz, big=a["type"] != "small_airport" or icao in EXTRA_TOWNS))
     AIRPORTS = sorted(out, key=lambda a: (a["st"], a["name"]))
     print(f"{len(AIRPORTS)} airports", flush=True)
     if cf:

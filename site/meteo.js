@@ -468,9 +468,11 @@ function meteo(){
   function derived(D,A,kind){ // kind: raw | cum | t24
     const sc=D.scale,hrs=D.hours;
     return A.map(row=>{const v=row.map(x=>x==null?null:x/sc);if(kind==="raw")return v;
-      const cum=[];let c=0,ok=true;hrs.forEach((f,j)=>{if(v[j]==null&&f>0){ok=false}if(f>0&&v[j]!=null)c+=v[j];cum.push(ok?c:null)});
+      // running total; a missing hour (one the model didn't publish) is skipped instead of ending the total, and stays blank itself
+      const last=v.reduce((a,x,j)=>x!=null?j:a,-1),cum=[];let c=0;hrs.forEach((f,j)=>{if(f>0&&v[j]!=null)c+=v[j];cum.push(j>last||(v[j]==null&&f>0)?null:c)});
       if(kind==="cum")return cum;
-      return hrs.map((f,j)=>{const k=hrs.indexOf(f-24);return k<0||cum[j]==null||cum[k]==null?null:Math.max(0,cum[j]-cum[k])})})}
+      const cc=[];let lastc=0;cum.forEach((x,j)=>{if(x!=null)lastc=x;cc.push(j>last?null:lastc)});
+      return hrs.map((f,j)=>{const k=hrs.indexOf(f-24);return k<0||cum[j]==null||cc[k]==null?null:Math.max(0,cum[j]-cc[k])})})}
   async function drawEns(){
     const m=S.m,E=m.ensmeteo,a=find(S.ap);if(!a)return;
     const okv=c=>!E.vars||E.vars.includes(EVAR(c[0])),ch=EFLAT.find(c=>c[0]===S.ch&&okv(c))||EFLAT.find(okv)||EFLAT[0],tz=a.tz,v=EVAR(ch[0]);
@@ -564,7 +566,7 @@ function meteo(){
     const svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,width:W,height:Ht,class:"mgrid"});svg.append(sv("rect",{x:0,y:0,width:W,height:Ht,fill:C.bg}));
     let lastDay="";cols.forEach((cc,k)=>{const x=k*cw,p=loc(cc.ms,tz,{weekday:"short",day:"numeric",month:"numeric",hour:"numeric",hour12:true});
       if(g.daily){svg.append(txt(x+cw/2,16,p.weekday,"mid",11,C.ink),txt(x+cw/2,31,`${p.month}/${p.day}`,"mid",10,C.mute))}
-      else{const dkey=p.weekday+p.day;if(dkey!==lastDay){svg.append(txt(x+2,16,`${p.weekday} ${p.month}/${p.day}`,"start",11,C.ink));if(k)svg.append(sv("line",{x1:x,x2:x,y1:4,y2:Ht-B,stroke:C.mute,"stroke-opacity":.5}));lastDay=dkey}
+      else{const dkey=p.weekday+p.day;if(dkey!==lastDay){if(x-(svg._lx??-999)>70){svg.append(txt(x+2,16,`${p.weekday} ${p.month}/${p.day}`,"start",11,C.ink));svg._lx=x}if(k)svg.append(sv("line",{x1:x,x2:x,y1:4,y2:Ht-B,stroke:C.mute,"stroke-opacity":.5}));lastDay=dkey}
         svg.append(txt(x+cw/2,31,(p.hour+(p.dayPeriod||"").charAt(0)).toLowerCase(),"mid",9.5,C.mute))}});
     const cell=(x,y,v,bold)=>{const col=cellStyle(c,v);if(col)svg.append(sv("rect",{x:x+.5,y:y+.5,width:cw-1,height:rh-1,fill:col,rx:1.5}));
       if(v!=null&&(col||v!==0||!zero)){const t=txt(x+cw/2,y+rh-3.5,fmtN(v,dec),"mid",rh>13?10:9.5,col?(darkCell(col)?"#fff":"#1d1d1d"):C.mute);if(bold)t.setAttribute("font-weight","700");if(u&&u!=="in"&&u!=="sn")tk(t,u);svg.append(t)}};
@@ -586,7 +588,9 @@ function meteo(){
     // headline from the numbers
     let head=`${ch[1]} from every ${m.name} member`;const fin=mean.filter(x=>x!=null);
     if(/tmax|tmin/.test(c)&&fin.length){const k=c==="mv_tmax"?mean.indexOf(Math.max(...fin)):mean.indexOf(Math.min(...fin)),v=g.vals.map(r=>r[k]).filter(x=>x!=null);head=`${c==="mv_tmax"?"Warmest":"Coldest"} day: ${fmtDay(cols[k].ms,tz)[1]}, members ${Math.round(Math.min(...v))}° to ${Math.round(Math.max(...v))}°, average ${Math.round(mean[k])}°`}
-    else if(/qpft|snowt/.test(c)){const v=g.vals.map(r=>r[nc-1]).filter(x=>x!=null).sort((a,b)=>a-b);if(v.length)head=`${/snow/.test(c)?"Total snow":"Total precipitation"}: half the members end between ${fmtN(quant(v,.25),dec)} and ${fmtN(quant(v,.75),dec)} ${unit}`}
+    else if(/qpf|snow/.test(c)){const v=g.vals.map(r=>r[nc-1]).filter(x=>x!=null).sort((a,b)=>a-b),mxv=Math.max(0,...g.vals.flat().filter(x=>x!=null));
+      if(mxv<(/snow/.test(c)?.1:.01))head=`No ${m.name} member shows ${/snow/.test(c)?"snow":"measurable precipitation"} through ${fmtDay(cols[nc-1].ms,tz).reverse().join(" ")}`;
+      else if(/qpft|snowt/.test(c)&&v.length)head=`${/snow/.test(c)?"Total snow":"Total precipitation"}: half the members end between ${fmtN(quant(v,.25),dec)} and ${fmtN(quant(v,.75),dec)} ${unit}${quant(v,1)>quant(v,.75)?`, wettest ${fmtN(quant(v,1),dec)}`:""}`}
     else if(/gust|cape/.test(c)&&fin.length){const k=mean.indexOf(Math.max(...fin));head=`${/gust/.test(c)?"Windiest":"Most unstable"} around ${when(cols[k].ms,tz)}: average ${Math.round(mean[k])} ${unit}, top member ${Math.round(st[k].hi)} ${unit}`}
     const scroll=h("div",{class:"mgscroll"},[svg]);
     return edShell(head,`${n} members down the left · ${g.daily?"one column per day":"every 6 hours"} · scroll sideways for later days`,[[C.ink,"Mean"],[C.lo,"Control / spread"]],h("div",{class:"mgwrap"},[left,scroll]),dark)}
