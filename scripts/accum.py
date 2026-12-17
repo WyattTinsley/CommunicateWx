@@ -103,9 +103,10 @@ def load(mid, tag, f):
 def _fetch(mid, tag, f):
     import requests
     try:
-        r = requests.get(f"{PUBLIC}/{os.environ.get('CWX_PREFIX', '')}acc/{mid}/{tag}/{f:03d}.npz", timeout=30)
-        if r.status_code == 200 and r.content[:2] == b"PK":
-            (_dir(mid, tag) / f"{f:03d}.npz").write_bytes(r.content); return True
+        import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import r2read   # straight from storage (no robot check)
+        b = r2read.get_bytes(f"{os.environ.get('CWX_PREFIX', '')}acc/{mid}/{tag}/{f:03d}.npz")
+        if b and b[:2] == b"PK":
+            (_dir(mid, tag) / f"{f:03d}.npz").write_bytes(b); return True
     except Exception: pass
     return False
 

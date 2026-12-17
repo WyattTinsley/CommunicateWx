@@ -27,9 +27,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - run: pip install requests
+      - run: pip install requests boto3
       - id: p
         run: python -u scripts/plan.py
+        env:   # reads the server heartbeat straight from storage (the public address robot-checks GitHub)
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
   shard:
     needs: plan
     if: ${{ fromJSON(needs.plan.outputs.matrix).include[0] != null }}   # every model already complete: nothing to draw
@@ -103,6 +107,10 @@ jobs:
           merge-multiple: true
           path: mcache
       - run: python scripts/build.py
+        env:   # reads published hour indexes straight from storage (the public address robot-checks GitHub)
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
       - name: Upload map bundles to R2
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}

@@ -45,7 +45,7 @@ if (dt.datetime.now(dt.timezone.utc).minute // 10) % 2:
 # are known); if it stops or falls behind, GitHub draws them as before.
 srv = {}
 try:
-    hb = requests.get("https://maps.communicatewx.com/live/live.json", params={"t": now.isoformat()}, timeout=15).json()
+    import r2read; hb = r2read.get_json("live/live.json")      # straight from storage: the public address now robot-checks GitHub
     age = (dt.datetime.utcnow() - dt.datetime.fromisoformat(hb["heartbeat"].rstrip("Z"))).total_seconds()
     if age < 900: srv = {m: v for m, v in (hb.get("runs") or {}).items() if isinstance(v, list)}
     print("server heartbeat", int(age), "s ago, has", srv)

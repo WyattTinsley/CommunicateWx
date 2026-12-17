@@ -22,11 +22,11 @@ def live_hours():
         man = requests.get("https://communicatewx.com/data/manifest.json", params={"t": dt.datetime.utcnow().isoformat()}, timeout=20).json()
         m = next((x for x in man.get("models", []) if x["id"] == mid), None)
         if m and m.get("hp") and m.get("tag") != tag: return set()
-        if m and m.get("hp"): idx = requests.get(f"{m['base']}/h/{mid}/{tag}/index.json", params={"v": m.get("v", "")}, timeout=30).json()
-        else:   # not in the site's list (e.g. the list was damaged): ask the map storage directly
-            r = requests.get(f"https://maps.communicatewx.com/h/{mid}/{tag}/index.json", params={"t": dt.datetime.utcnow().isoformat()}, timeout=30)
-            if r.status_code == 404: return set()
-            idx = r.json()
+        import r2read                       # straight from storage (the public address now robot-checks GitHub's machines)
+        idx = r2read.get_json(f"{m['base']}/h/{mid}/{tag}/index.json" if m and m.get("hp") else f"h/{mid}/{tag}/index.json")
+        if idx is None:
+            if m and m.get("hp"): raise RuntimeError("live index unreadable")
+            return set()
         if not str(idx.get("sig", "")).startswith(f"v{models.RENDER_VERSION}-"): return set()   # restyled: everything goes again
         return {int(h) for h in idx.get("h", {})}
     except Exception as e:

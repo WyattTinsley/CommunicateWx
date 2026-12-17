@@ -262,15 +262,14 @@ def models_step():
         prev = None
         if old and old.get("hp") and old.get("tag") == tag:
             try:
-                r = requests.get(f"{old['base']}/h/{mid}/{tag}/index.json", params={"v": old.get("v", "")}, timeout=60)
-                if r.ok: prev = r.json()
+                import r2read; prev = r2read.get_json(f"{old['base']}/h/{mid}/{tag}/index.json")   # straight from storage (no robot check)
             except Exception as e: print(f"{mid}: live index: {e}")
         if old and old.get("hp") and old.get("tag") == tag and prev is None:
             print(f"{mid}: could not read the live index; keeping the live entry"); MODELS.append(old); return
         if not old:   # not in the site's list (it can get damaged): the hours already published are still in storage
             try:
-                r = requests.get(f"{base}/h/{mid}/{tag}/index.json", params={"t": stamp}, timeout=60)
-                if r.ok: prev = r.json(); print(f"{mid}: not in the live list; read {len(prev.get('h', {}))} published hours from storage")
+                import r2read; prev = r2read.get_json(f"h/{mid}/{tag}/index.json")
+                if prev: print(f"{mid}: not in the live list; read {len(prev.get('h', {}))} published hours from storage")
             except Exception as e: print(f"{mid}: storage index: {e}")
         index, written, replaced = pack.build_hour_packs(entry, ROOT / "mcache" / "frames", ROOT / "packs", tag, prev)
         DELETE.extend(f"h/{mid}/{tag}/{n}.pk" for n in replaced)
