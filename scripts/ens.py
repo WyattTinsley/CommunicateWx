@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import numpy as np
 
 LAT_MIN = 0.0                       # every map region and airport is in the northern hemisphere
-PT_VARS = ("t2m", "apcp", "snow", "tcc", "pwat")
+PT_VARS = ("t2m", "apcp", "snow", "tcc", "pwat", "z500", "t850", "gust", "cape", "tmax", "tmin")   # airport meteograms; a model leaves out what it lacks
 _tls = threading.local()
 
 def _session():
@@ -240,7 +240,9 @@ class _ECMWFEns(_Ens):
             v = raw.get(k)
             if v is None: return None
             return v * 1000.0 if units.get(k) == "m" or np.nanmax(v) < 2.0 and cls.tp_in_m else v
-        out = {"t2m": raw.get("t2m"), "msl": raw.get("msl"), "z500": raw.get("z500"), "t850": raw.get("t850"), "pwat": raw.get("pwat")}
+        out = {"t2m": raw.get("t2m"), "msl": raw.get("msl"), "z500": raw.get("z500"), "t850": raw.get("t850"), "pwat": raw.get("pwat"),
+               "gust": raw.get("gust"), "cape": raw.get("cape"), "tmax": raw.get("tmax"), "tmin": raw.get("tmin")}
+        if out["z500"] is not None and np.nanmax(out["z500"]) > 20000: out["z500"] = out["z500"] / 9.80665     # geopotential -> metres
         if raw.get("tcc") is not None: out["tcc"] = raw["tcc"] * (100.0 if np.nanmax(raw["tcc"]) <= 1.01 else 1.0)
         tpt, sft = mm("tp"), mm("sf")                               # ECMWF accumulates from the start: each member's running total
         if tpt is not None: out["tpt"] = tpt if f else np.zeros_like(tpt)
@@ -265,7 +267,8 @@ class EPS(_ECMWFEns):
     @classmethod
     def hours_for(cls, run): return list(range(0, 145, 6)) if run.hour in (6, 18) else list(range(0, 361, 6))
     want = {"t2m": ("2t", "sfc", None), "msl": ("msl", "sfc", None), "tcc": ("tcc", "sfc", None), "pwat": ("tcwv", "sfc", None),
-            "z500": ("gh", "pl", "500"), "t850": ("t", "pl", "850"), "tp": ("tp", "sfc", None), "sf": ("sf", "sfc", None)}
+            "z500": ("gh", "pl", "500"), "t850": ("t", "pl", "850"), "tp": ("tp", "sfc", None), "sf": ("sf", "sfc", None),
+            "gust": ("10fg", "sfc", None), "cape": ("mucape", "sfc", None), "tmax": ("mx2t3", "sfc", None), "tmin": ("mn2t3", "sfc", None)}
     fields = {k: 1 for k in ("t2m", "msl", "tcc", "pwat", "z500", "t850", "apcp", "snow", "ps1", "ps3", "ps6", "pq05", "pq1")}
 
 class AIFSEns(_ECMWFEns):
@@ -273,7 +276,7 @@ class AIFSEns(_ECMWFEns):
     id, name, path, kinds, ai_ens = "aifsens", "ECMWF AIFS Ens", "aifs-ens", ("cf", "pf"), True
     tp_in_m = False; run_step = 6                              # all four runs a day go out 15 days
     want = {"t2m": ("2t", "sfc", None), "msl": ("msl", "sfc", None), "tcc": ("tcc", "sfc", None), "pwat": ("tcw", "sfc", None),
-            "t850": ("t", "pl", "850"), "tp": ("tp", "sfc", None), "sf": ("sf", "sfc", None)}
+            "t850": ("t", "pl", "850"), "z500": ("z", "pl", "500"), "tp": ("tp", "sfc", None), "sf": ("sf", "sfc", None)}
     fields = {k: 1 for k in ("t2m", "msl", "tcc", "pwat", "t850", "apcp", "snow", "ps1", "ps3", "ps6", "pq05", "pq1")}
 
 # ---- NCEP-style files with wgrib2 .idx (one file per member per hour)
@@ -327,8 +330,9 @@ class GEPS(_NcepEns):
     """Canadian GEPS: control + 20 members, 0.5 degree, to day 16 (00 and 12 UTC), from the NAEFS copy on NOMADS."""
     id, name, res = "geps", "CMC GEPS", "0.5°"
     hours = list(range(0, 385, 6)); kinds = ("a",)
-    want = {"t2m": ("a", [":TMP:2 m above ground:"]), "msl": ("a", [":PRMSL:mean sea level:"]), "tcc": ("a", [":TCDC:entire atmosphere"]),
-            "pwat": ("a", [":PWAT:entire atmosphere"]), "z500": ("a", [":HGT:500 mb:"]), "t850": ("a", [":TMP:850 mb:"]),
+    want = {"t2m": ("a", [":TMP:2 m above ground:"]), "msl": ("a", [":PRMSL:mean sea level:"]), "tcc": ("a", [":TCDC:entire atmosphere", ":TCDC:local level type 200"]),
+            "pwat": ("a", [":PWAT:entire atmosphere", ":PWAT:local level type 200"]), "z500": ("a", [":HGT:500 mb:"]), "t850": ("a", [":TMP:850 mb:"]),
+            "cape": ("a", [":CAPE:atmos col", ":CAPE:180-0 mb above ground"]), "tmax": ("a", [":TMAX:2 m above ground:"]), "tmin": ("a", [":TMIN:2 m above ground:"]),
             "apcp": ("a", [":APCP:surface:{f0}-{f} hour acc"]), "csnow": ("a", [":CSNOW:surface:{f0}-{f} hour", "parmcat=1 parm=195:surface:{f0}-{f} hour"])}
     fields = {k: 1 for k in ("t2m", "msl", "z500", "t850", "apcp", "snow")}      # the NAEFS files carry no cloud cover or PWAT
     @classmethod
@@ -337,7 +341,7 @@ class GEPS(_NcepEns):
     def url(cls, run, f, m, kind): return f"{N_COM}/naefs/prod/cmce.{run:%Y%m%d}/{run:%H}/pgrb2ap5/cmc_ge{m}.t{run:%H}z.pgrb2a.0p50.f{f:03d}"
     @classmethod
     def derive(cls, raw, units, f):
-        out = {k: raw.get(k) for k in ("t2m", "msl", "z500", "t850", "pwat", "tcc")}
+        out = {k: raw.get(k) for k in ("t2m", "msl", "z500", "t850", "pwat", "tcc", "gust", "cape", "tmax", "tmin")}
         ap = raw.get("apcp")
         if f == 0 and raw.get("t2m") is not None: ap = np.zeros_like(raw["t2m"])
         out["apcp"] = ap
@@ -361,7 +365,7 @@ class AIGEFS(_NcepEns):
     def url(cls, run, f, m, kind): return f"{N_COM}/aigefs/prod/aigefs.{run:%Y%m%d}/{run:%H}/mem{m}/model/atmos/grib2/aigefs.t{run:%H}z.{kind}.f{f:03d}.grib2"
     @classmethod
     def derive(cls, raw, units, f):
-        out = {k: raw.get(k) for k in ("t2m", "msl", "z500", "t850", "pwat", "tcc")}
+        out = {k: raw.get(k) for k in ("t2m", "msl", "z500", "t850", "pwat", "tcc", "gust", "cape", "tmax", "tmin")}
         ap = raw.get("apcp")
         if f == 0 and raw.get("t2m") is not None: ap = np.zeros_like(raw["t2m"])
         out["apcp"] = ap
@@ -400,7 +404,9 @@ def write_points(mid, run, outdir, pbh, airports):
                 if m in pos: a[i, j] = d[k][pos[m]]
         return a
     S = {k: series(k) for k in PT_VARS}
-    conv = {"t2m": (lambda v: (v - 273.15) * 9 / 5 + 32, 1, "°F"), "apcp": (lambda v: v / 25.4, 100, "in"), "snow": (lambda v: v / 25.4 * 10, 10, "in"),
+    F_ = lambda v: (v - 273.15) * 9 / 5 + 32
+    conv = {"t2m": (F_, 1, "°F"), "tmax": (F_, 1, "°F"), "tmin": (F_, 1, "°F"), "t850": (lambda v: v - 273.15, 10, "°C"),
+            "z500": (lambda v: v / 10, 1, "dam"), "gust": (lambda v: v * 2.23694, 1, "mph"), "cape": (lambda v: v, 1, "J/kg"), "apcp": (lambda v: v / 25.4, 100, "in"), "snow": (lambda v: v / 25.4 * 10, 10, "in"),
             "tcc": (lambda v: v, 1, "%"), "pwat": (lambda v: v / 25.4, 100, "in")}
     vars_ = [k for k in PT_VARS if np.isfinite(S[k]).any()]
     tag = f"{run:%Y%m%d%H}"; root = Path(outdir) / mid / tag
