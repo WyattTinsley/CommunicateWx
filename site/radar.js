@@ -15,6 +15,56 @@ const reflKey=[[5,"#04e9e7"],[10,"#019ff4"],[15,"#0300f4"],[20,"#02fd02"],[25,"#
    national mosaic and HRRR future radar. */
 const IEM="https://mesonet.agron.iastate.edu",TILE=IEM+"/cache/tile.py/1.0.0/",TILEC=IEM+"/c/tile.py/1.0.0/";
 const GEOMET="https://geo.weather.gc.ca/geomet";
+// ---- Rain / Snow / Ice, drawn like a weather app: precipitation type from Environment Canada's 1 km radar product,
+// shading from its 1 km precipitation-rate composite (a smooth 0.1-200 mm/h scale, so storms get real gradients).
+// Each tile is fetched with a margin, softened with a blur sized to ~1 km at this zoom, then the middle is coloured:
+// neighbouring tiles blur alike, so there are no seams.
+const PT_SRC=[[127,224,236,2],[71,165,241,2],[0,0,225,2],[225,190,231,3],[196,109,211,3],[156,39,176,3],
+  [155,254,155,1],[0,204,0,1],[0,128,0,1],[255,193,7,5],[255,204,201,4],[255,36,16,4]];
+const PT_RAMP={1:[0,1,[[0,[146,222,136]],[.08,[88,198,98]],[.2,[36,156,68]],[.3,[22,112,48]],[.38,[244,214,70]],[.48,[240,140,48]],[.62,[214,48,40]],[.8,[170,20,120]],[1,[120,10,110]]]],   // rain: rate 0.1-200 mm/h on a log scale
+  2:[0,.25,[[0,[176,230,244]],[.3,[104,200,230]],[.55,[46,148,206]],[.8,[30,94,176]],[1,[24,50,134]]]],                                                      // snow
+  3:[0,.3,[[0,[246,190,216]],[.35,[234,128,178]],[.7,[202,62,138]],[1,[138,20,92]]]],                                                                          // rain/snow mix
+  4:[0,.3,[[0,[214,196,246]],[.35,[172,136,230]],[.7,[124,82,204]],[1,[80,42,160]]]],                                                                          // freezing rain
+  5:[0,1,[[0,[250,170,60]],[1,[200,30,90]]]]};                                                                                                                  // hail
+const ptCls=new Map(),ptRate=new Map();
+function ptClass(r,g,b){const k=(r<<16)|(g<<8)|b;let c=ptCls.get(k);if(c!==undefined)return c;let best=1,bd=1e9;
+  for(const s of PT_SRC){const d=(s[0]-r)**2+(s[1]-g)**2+(s[2]-b)**2;if(d<bd){bd=d;best=s[3]}}ptCls.set(k,best);return best}
+let ptPal=null;                                  // rate legend colours, low to high
+function ptLegend(){if(!ptPal)ptPal=fetch(`${GEOMET}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&LAYER=RADAR_1KM_RRAI&FORMAT=image/png&SLD_VERSION=1.1.0&LANG=en`).then(r=>r.blob()).then(b=>createImageBitmap(b)).then(bm=>{
+    const c=document.createElement("canvas");c.width=bm.width;c.height=bm.height;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(bm,0,0);
+    const col=Math.round(bm.width*.15),d=x.getImageData(col,0,1,bm.height).data,P=[];
+    for(let y=bm.height-1;y>=0;y--){const p=y*4,r=d[p],g=d[p+1],b=d[p+2];if(d[p+3]<250||(r>235&&g>235&&b>235)||(r<25&&g<25&&b<25))continue;const L=P[P.length-1];if(!L||L[0]!==r||L[1]!==g||L[2]!==b)P.push([r,g,b])}
+    return P.length>20?P:null}).catch(()=>null);return ptPal}
+function ptLevel(P,r,g,b){const k=(r<<16)|(g<<8)|b;let v=ptRate.get(k);if(v!==undefined)return v;let bi=0,bd=1e9;
+  for(let i=0;i<P.length;i++){const p=P[i],d=(p[0]-r)**2+(p[1]-g)**2+(p[2]-b)**2;if(d<bd){bd=d;bi=i}}v=bi/(P.length-1);ptRate.set(k,v);return v}
+function ptBlur(a,W,r){const t=new Float32Array(a.length),n=2*r+1;
+  for(let y=0;y<W;y++){let s=0;const o=y*W;for(let x=-r;x<=r;x++)s+=a[o+Math.min(W-1,Math.max(0,x))];
+    for(let x=0;x<W;x++){t[o+x]=s/n;s+=a[o+Math.min(W-1,x+r+1)]-a[o+Math.max(0,x-r)]}}
+  for(let x=0;x<W;x++){let s=0;for(let y=-r;y<=r;y++)s+=t[Math.min(W-1,Math.max(0,y))*W+x];
+    for(let y=0;y<W;y++){a[y*W+x]=s/n;s+=t[Math.min(W-1,y+r+1)*W+x]-t[Math.max(0,y-r)*W+x]}}}
+function ptRamp(ty,v){const [lo,hi,R]=PT_RAMP[ty]||PT_RAMP[1],f0=Math.max(0,Math.min(1,(v-lo)/(hi-lo)));if(f0<=R[0][0])return R[0][1];
+  for(let i=1;i<R.length;i++)if(f0<=R[i][0]){const f=(f0-R[i-1][0])/(R[i][0]-R[i-1][0]),a=R[i-1][1],b=R[i][1];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}return R[R.length-1][1]}
+const ptImg=(layer,bb,W,time)=>fetch(`${GEOMET}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=${layer}&STYLES=&CRS=EPSG:3857&BBOX=${bb}&WIDTH=${W}&HEIGHT=${W}&FORMAT=image/png&TRANSPARENT=TRUE&TIME=${time}`)
+  .then(x=>x.ok?x.blob():Promise.reject(new Error(x.status))).then(b=>createImageBitmap(b)).then(bm=>{const c=document.createElement("canvas");c.width=c.height=W;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(bm,0,0,W,W);return x.getImageData(0,0,W,W).data});
+const PtypeLayer=L.GridLayer.extend({
+  createTile(co,done){const T=256,cv=document.createElement("canvas");cv.width=cv.height=T;
+    const size=40075016.686,res=size/(T*2**co.z),x0=-size/2+co.x*T*res,y1=size/2-co.y*T*res;
+    const lat=Math.atan(Math.sinh(Math.PI*(1-2*(co.y+.5)/2**co.z))),mpp=res*Math.cos(lat);
+    const r=Math.max(1,Math.min(9,Math.round(900/mpp))),M=r*3+2,W=T+2*M,tm=this.options.time;
+    const bb=[x0-M*res,y1-(T+M)*res,x0+(T+M)*res,y1+M*res].map(v=>v.toFixed(1)).join(",");
+    Promise.all([ptImg("Radar_1km_SfcPrecipType",bb,W,tm),ptImg("RADAR_1KM_RRAI",bb,W,tm).catch(()=>null),ptLegend()]).then(([d,q,P])=>{
+      const N=W*W,V=new Float32Array(N),TY=[1,2,3,4,5].map(()=>new Float32Array(N));let any=false;
+      for(let i=0,p=0;i<N;i++,p+=4){if(d[p+3]<128)continue;const ty=ptClass(d[p],d[p+1],d[p+2]);TY[ty-1][i]=1;any=true;
+        V[i]=q&&P&&q[p+3]>=128?ptLevel(P,q[p],q[p+1],q[p+2]):[0,.12,.2,.2,.2,.6][ty]}       // no rate pixel: a light default
+      if(!any){done(null,cv);return}
+      ptBlur(V,W,r);ptBlur(V,W,r);TY.forEach(a=>{ptBlur(a,W,r);ptBlur(a,W,r)});
+      const out=cv.getContext("2d").createImageData(T,T),o=out.data;
+      for(let y=0;y<T;y++)for(let x=0;x<T;x++){const i=(y+M)*W+x+M,cov=TY[0][i]+TY[1][i]+TY[2][i]+TY[3][i]+TY[4][i];if(cov<.12)continue;
+        let ty=1,bv=-1;for(let k=0;k<5;k++)if(TY[k][i]>bv){bv=TY[k][i];ty=k+1}
+        const c=ptRamp(ty,V[i]/cov),q2=(y*T+x)*4;o[q2]=c[0];o[q2+1]=c[1];o[q2+2]=c[2];o[q2+3]=Math.round(205*Math.min(1,(cov-.12)/.4))}
+      cv.getContext("2d").putImageData(out,0,0);done(null,cv)}).catch(e=>done(e,cv));
+    return cv}});
+
 const PRODS=[["N0B","Reflectivity","refl"],["N0U","Velocity","vel"],["N0G","Velocity","vel"],["N0S","Storm-relative velocity","vel"],["N0C","Correlation (debris)","cc"],["N0X","Differential reflectivity","zdr"],["MOSAIC","National mosaic","refl"],["PTYPE","Rain / Snow / Ice","ptype"],["HRRR","Future (HRRR)","refl"]];
 const WARN=[["Tornado Warning","#ff1e1e"],["Severe Thunderstorm Warning","#ffd21e"],["Flash Flood Warning","#22d36b"],["Special Marine Warning","#ff9b1e"],["Snow Squall Warning","#5fd7ff"],["Extreme Wind Warning","#ff4fd8"],["Dust Storm Warning","#d8b46b"]];
 const velKey=[[-60,"#02fc02"],[-40,"#01c501"],[-26,"#008e00"],[-10,"#5a8f5a"],[0,"#6e6e6e"],[10,"#8f5a5a"],[26,"#8e0000"],[40,"#c50101"],[60,"#fc0202"]];
@@ -31,27 +81,36 @@ function radar(){
 function scope(box,sw){
   if(_rmap){_rmap.remove();_rmap=null}
   let st={};try{st=JSON.parse(localStorage.getItem("radarScope")||"{}")}catch(e){}
-  const S={site:st.site||"AKQ",prod:st.prod||"N0B",op:st.op||85,warn:st.warn!==false,n:st.n||12,speed:st.speed||1,frames:[],i:0,playing:true,sites:[],center:st.center,zoom:st.zoom};
-  const save=()=>{try{const c=map.getCenter();localStorage.setItem("radarScope",JSON.stringify({site:S.site,prod:S.prod,op:S.op,warn:S.warn,n:S.n,speed:S.speed,center:[c.lat,c.lng],zoom:map.getZoom()}))}catch(e){}};
+  const S={site:st.site||"AKQ",prod:st.prod||"N0B",op:st.op||85,bm:st.bm||"light-roads",warn:st.warn!==false,n:st.n||12,speed:st.speed||1,frames:[],i:0,playing:true,sites:[],center:st.center,zoom:st.zoom};
+  const save=()=>{try{const c=map.getCenter();localStorage.setItem("radarScope",JSON.stringify({site:S.site,prod:S.prod,op:S.op,bm:S.bm,warn:S.warn,n:S.n,speed:S.speed,center:[c.lat,c.lng],zoom:map.getZoom()}))}catch(e){}};
   const mapEl=h("div",{class:"rsmap"}),title=h("div",{class:"rs-site"}),when=h("div",{class:"rs-when"}),loadEl=h("span",{class:"rs-load"}),info=h("div",{class:"rs-info",hidden:true});
   const prodBar=h("div",{class:"rs-prods",role:"group","aria-label":"Radar product"});
   const play=h("button",{class:"rs-play","aria-label":"Pause loop",text:"❚❚"}),scrub=h("input",{type:"range",min:0,max:0,value:0,class:"rs-scrub","aria-label":"Scan time"});
   const ticks=h("div",{class:"rs-ticks"}),spd=h("select",{"aria-label":"Loop speed"},[[.5,"0.5×"],[1,"1×"],[2,"2×"],[3,"3×"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===S.speed})));
   const nsel=h("select",{"aria-label":"Loop length"},[[6,"30 min"],[12,"1 hr"],[24,"2 hr"],[36,"3 hr"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===S.n})));
   const op=h("input",{type:"range",min:30,max:100,value:S.op,"aria-label":"Radar opacity",class:"rs-op"});
+  const bmsel=h("select",{"aria-label":"Map style"},[["light-roads","Light map + roads"],["light","Light map"],["dark-roads","Dark map + roads"],["dark","Dark map"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===S.bm})));
   const wbtn=h("button",{class:"rs-tool","aria-pressed":String(S.warn),title:"NWS watches, warnings and advisories","aria-label":"Show NWS watches, warnings and advisories",text:"⚠"}),loc=h("button",{class:"rs-tool",title:"Find me and my nearest radar","aria-label":"Find me and my nearest radar",text:"◎"});
   const key=h("div",{class:"rs-key"}),wlist=h("div",{class:"rs-wlist"});
   box.append(h("div",{class:"rscope"},[mapEl,
     h("div",{class:"rs-top"},[h("div",{class:"rs-id"},[title,when,loadEl]),prodBar,sw]),
     h("div",{class:"rs-tools"},[loc,wbtn]),info,wlist,
-    h("div",{class:"rs-bottom"},[play,h("div",{class:"rs-tl"},[ticks,scrub]),h("div",{class:"rs-opts"},[nsel,spd,h("label",{class:"rs-opl"},["Opacity",op])]),key])]));
+    h("div",{class:"rs-bottom"},[play,h("div",{class:"rs-tl"},[ticks,scrub]),h("div",{class:"rs-opts"},[bmsel,nsel,spd,h("label",{class:"rs-opl"},["Opacity",op])]),key])]));
   const map=_rmap=L.map(mapEl,{zoomSnap:.25,zoomControl:false,fadeAnimation:false,attributionControl:true,worldCopyJump:true,minZoom:3,maxZoom:13}).setView(S.center||[37.2,-77],S.zoom||7);
   L.control.zoom({position:"bottomright"}).addTo(map);
   // Esri's dark gray canvas: free, no key (CARTO's dark tiles started asking for one)
   const ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
-  L.tileLayer(ESRI+"World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxZoom:13,maxNativeZoom:16,attribution:'Base map © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, © OpenStreetMap contributors · Radar: NWS via <a href="https://mesonet.agron.iastate.edu/">IEM</a> · Warnings: NWS'}).addTo(map);
+  // Base map (light or dark gray), then the radar, then roads and highway shields, then state lines and city names on top.
+  map.createPane("roads");map.getPane("roads").style.zIndex=440;map.getPane("roads").style.pointerEvents="none";
   map.createPane("labels");map.getPane("labels").style.zIndex=450;map.getPane("labels").style.pointerEvents="none";
-  L.tileLayer(ESRI+"World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxZoom:13,maxNativeZoom:16,pane:"labels"}).addTo(map);   // state lines and place names over the radar
+  let bmLayers=[];
+  function baseMap(){bmLayers.forEach(l=>map.removeLayer(l));const dark=S.bm.startsWith("dark"),roads=S.bm.endsWith("roads"),G=dark?"Dark":"Light";
+    document.querySelector(".rscope")?.classList.toggle("rs-light",!dark);
+    bmLayers=[L.tileLayer(ESRI+`World_${G}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,{maxZoom:13,maxNativeZoom:16,zIndex:1,attribution:'Base map © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, © OpenStreetMap contributors · Radar: NWS via <a href="https://mesonet.agron.iastate.edu/">IEM</a> · Warnings: NWS'}),
+      ...(roads?[L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",{maxZoom:13,maxNativeZoom:16,pane:"roads",opacity:dark?.55:.8})]:[]),
+      L.tileLayer(ESRI+`World_${G}_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,{maxZoom:13,maxNativeZoom:16,pane:"labels"})];
+    bmLayers.forEach(l=>l.addTo(map))}
+  baseMap();bmsel.onchange=()=>{S.bm=bmsel.value;save();baseMap()};
   map.createPane("zones");map.getPane("zones").style.zIndex=455;
   map.createPane("warn");map.getPane("warn").style.zIndex=460;
   map.createPane("sites");map.getPane("sites").style.zIndex=470;
@@ -67,9 +126,10 @@ function scope(box,sw){
   async function products(){try{const j=await fetch(`${IEM}/json/radar.py?operation=products&radar=${S.site}&start=${iso(new Date(Date.now()-36e5))}`).then(r=>r.json());
       avail=(Array.isArray(j)?j:(j.products||[])).map(p=>p.id);if(single()&&!avail.includes(S.prod)&&S.prod!=="N0B"){S.prod=avail.includes("N0U")&&P()[2]==="vel"?"N0U":avail.includes("N0S")&&P()[2]==="vel"?"N0S":"N0B";load()}drawProds()}catch(e){}}
   function drawProds(){prodBar.replaceChildren(...shown().map(([k,n])=>h("button",{text:n,"aria-pressed":String(k===S.prod),onclick(){S.prod=k;save();drawProds();load()}})))}
-  const PTKEY=[["#80e0ec","Light snow"],["#48a8f0","Snow"],["#0a10e0","Heavy snow"],["#e2c0e8","Light mix"],["#c470d6","Mix"],["#9a28b0","Heavy mix"],["#a0ffa0","Light rain"],["#00d000","Rain"],["#008000","Heavy rain"],["#ffc000","Hail"],["#ffcfc8","Light freezing rain"],["#ff2410","Freezing rain"]];
+  const PTKEY_OLD=[["rgb(205,242,248)","Light snow"],["rgb(120,214,232)","Snow"],["rgb(24,92,160)","Heavy snow"],["rgb(250,205,226)","Light mix"],["rgb(236,140,186)","Mix"],["rgb(150,24,96)","Heavy mix"],["rgb(222,204,246)","Light freezing rain"],["rgb(132,92,210)","Freezing rain"],["rgb(150,226,140)","Light rain"],["rgb(34,150,64)","Rain"],["rgb(246,214,72)","Heavy rain"],["rgb(236,106,44)","Very heavy rain / hail"]];
   function drawKey(){const t=P()[2],v=t==="vel";
-    if(t==="ptype"){key.replaceChildren(...PTKEY.map(([c,n])=>h("i",{class:"ptk",style:`background:${c}`,title:n})),h("em",{text:"blue snow · purple rain/snow mix · green rain · pink/red freezing rain"}));return}
+    if(t==="ptype"){const bar=(ty,n)=>{const [,,R]=PT_RAMP[ty];return h("span",{class:"ptbar"},[h("b",{text:n}),h("i",{style:`background:linear-gradient(90deg,${R.map(([f,c])=>`rgb(${c.map(Math.round).join(",")}) ${Math.round(f*100)}%`).join(",")})`})])};
+      key.replaceChildren(bar(2,"Snow"),bar(3,"Mix"),bar(4,"Ice"),bar(1,"Rain"));return}
     if(t==="cc"||t==="zdr"){key.replaceChildren(h("span",{text:t==="cc"?"CC 0.2–1.0":"ZDR dB"}),h("em",{text:t==="cc"?"low values inside a hook echo can mean tornado debris":"big positive values: large drops; near 0: hail or snow"}));return}
     key.replaceChildren(h("span",{text:v?"kt":"dBZ"}),...(v?velKey:reflKey).map(([x,c])=>h("i",{style:`background:${c}`,title:x+(v?" kt":" dBZ"),text:v?(x%20?"":String(Math.abs(x))):(x%10?"":String(x))})),...(v?[h("em",{text:"green toward · red away"})]:[]))}
   function head(){const s=site();if(single()){title.replaceChildren(h("b",{text:icao(s)}),h("span",{text:" "+(s.name||"")}))}else title.replaceChildren(h("b",{text:S.prod==="HRRR"?"Future radar":"United States"}),h("span",{text:S.prod==="HRRR"?" HRRR model forecast":S.prod==="PTYPE"?" rain, snow and ice":" NEXRAD mosaic"}))}
@@ -111,7 +171,7 @@ function scope(box,sw){
     const old=layers,byUrl=new Map(old.map(l=>[l._key||l._url,l]));S.frames=fr;
     layers=fr.map(f=>{if(byUrl.has(K(f))){const l=byUrl.get(K(f));byUrl.delete(K(f));return l}   // already downloaded: keep it
       const o={opacity:0,zIndex:300,maxZoom:13,maxNativeZoom:S.prod==="HRRR"||S.prod==="MOSAIC"?8:11,className:"rs-radar",keepBuffer:3,updateWhenZooming:false};
-      const l=f.wms?L.tileLayer.wms(f.url,{...o,maxNativeZoom:13,layers:"Radar_1km_SfcPrecipType",styles:"",format:"image/png",transparent:true,version:"1.3.0",time:f.time,tileSize:512,zoomOffset:-1,attribution:'Precipitation type: <a href="https://eccc-msc.github.io/open-data/">Environment and Climate Change Canada</a> (Open Government Licence – Canada)'}):L.tileLayer(f.url,o);l._key=K(f);
+      const l=f.wms?new PtypeLayer({...o,maxNativeZoom:10,time:f.time,attribution:'Precipitation type: <a href="https://eccc-msc.github.io/open-data/">Environment and Climate Change Canada</a> (Open Government Licence – Canada)'}):L.tileLayer(f.url,o);l._key=K(f);
       l.on("loading",()=>{l._ok=false});l.on("load",()=>{l._ok=true;if(!S.playing)show(S.i)});return l.addTo(map)});
     setTimeout(()=>byUrl.forEach(l=>map.removeLayer(l)),900);
     scrub.max=Math.max(0,fr.length-1);ticks.replaceChildren(...fr.map(()=>h("i")));

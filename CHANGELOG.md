@@ -6,6 +6,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 ## December 16, 2026
 
 ### Evening
+- **Radar Rain / Snow / Ice redrawn like a weather app**: smooth edges with no tile seams, shading from the radar's rain rate (light to heavy), weather.com-style colors (teal snow, pink mix, purple ice, green-yellow-orange-red rain) and a gradient legend. The colors are a bit see-through so the map shows.
+- **Radar map style menu**: light or dark map, with or without roads. Roads, highway shields, state lines and city names sit on top of the radar. Default is the light map with roads.
 - **Legal section** at the bottom of About (not an official forecast, no warranty, data credits and licences, no affiliation/trademarks, privacy, copyright). Home footer has a © line linking to it.
 - **About page**: fixed the Instagram link to @MrWyatt212.
 - **About page filled in**: your photo, "My story" (weather since age 7, meteorology degree by 2030, Hampton VA, eNASCAR with the Kansas City Pioneers), "Why I built CommunicateWx", and real links for X (@CommunicateWx and @MrWyat5), Instagram (@MrWyatt212) and email. Facebook, YouTube, TikTok, Cash App and PayPal still say "Coming soon".

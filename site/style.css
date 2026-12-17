@@ -525,3 +525,4 @@ main>div>.rmode{display:inline-flex;background:var(--hd);margin:0 0 12px}
 .ptk{width:16px!important}
 .ab-legal h3{font:700 18px "Barlow Condensed",sans-serif;margin:18px 0 4px;letter-spacing:.02em}.ab-legal p,.ab-legal li{font-size:14px;line-height:1.6;color:var(--mute)}.ab-credits{padding-left:18px;margin:6px 0}.homefoot .legal{font-size:12px;color:var(--mute);margin-top:6px;flex-basis:100%}
 .homefoot{flex-wrap:wrap}.homefoot>p:not(.legal){flex:1;min-width:220px}
+.ptbar{display:inline-flex;align-items:center;gap:5px;margin-right:12px}.ptbar b{font-weight:600;color:#dfe7ef}.ptbar i{display:inline-block;width:56px!important;height:9px!important;border-radius:5px}
