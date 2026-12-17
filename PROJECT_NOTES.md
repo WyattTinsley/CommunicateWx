@@ -1,0 +1,43 @@
+# CommunicateWx: notes for a new chat
+
+Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo WyattTinsley/CommunicateWx, then …"
+
+## Owner and rules
+- Owner: Wyatt Tinsley (GitHub WyattTinsley, X @CommunicateWx / racing @MrWyat5, Instagram @MrWyatt212, email CommunicateWx@gmail.com).
+- **Don't spend money.** Already approved: R2 storage for 4 saved runs (~$0.55/mo) and 12 h of HRRR runs (~$0.01/mo). Hetzner server ~$20/mo. Anything else that costs money needs Wyatt's OK first.
+- Never type, see or handle passwords, card/bank numbers, codes or the R2 keys. R2 keys live only in GitHub secrets and on the server (/etc/cwx.env).
+- Ask before any post to X, any purchase, or any account change. Show the exact text first.
+- Keep posts and site copy plain and in Wyatt's voice (people noticed "AI-polished" wording).
+- After every change: add a line to **CHANGELOG.md** (plain English, newest first, under today's date) and, for visitor-facing changes, an item in `site/whatsnew.json`.
+
+## How the site works
+- **Site**: static files in `site/`, served by GitHub Pages at https://communicatewx.com. Pushing to `main` + the next build publishes it.
+- **Maps**: Cloudflare R2 bucket `wyattsweather`, public at https://maps.communicatewx.com.
+- **Builds**: `.github/workflows/update.yml` runs about every 5–10 min: `plan` (scripts/plan.py picks new runs, skips models already complete) → `shard` matrix (scripts/shard.py / models.py draw hour packs to R2) → `site` (scripts/build.py writes data/manifest.json etc.) → `next`.
+  Trigger one by hand: `gh api -X POST repos/WyattTinsley/CommunicateWx/actions/workflows/update.yml/dispatches -f ref=main`.
+- **Server**: Hetzner CPX22 runs `server/watcher.py`, drawing GFS and ECMWF IFS North America/CONUS maps fast (R2 prefix `srv/`). It pulls `main` automatically (`server/update.sh`).
+- **Models** (scripts/models.py, scripts/ens.py): HRRR (hourly runs, keep 12 h), RRFS, GFS, ECMWF IFS, CMC GDPS, AIFS, AIGFS, GEFS mean; ensembles ECMWF EPS, AIFS ens, CMC GEPS, AIGEFS. Last 4 runs kept. `RENDER_VERSION` in models.py: bumping it redraws every live map (expensive, avoid).
+- **Town data**: airport meteogram JSON per state (`data/meteo/{model}/{ST}.json` or R2 `meteo/{model}/{run}/`, `mbase` in the manifest points to it); ensembles at R2 `ens/{model}/{run}/{ST}/{var}.json`. Ensemble towns = medium/large airports plus `EXTRA_TOWNS` in models.py (KUES added on request).
+
+## Main pages (site/)
+- `index.html` + app.js: Home (your weather, next 18 h, what changed, latest maps, Buy Me a Coffee box).
+- `forecast.js`: My Forecast (NWS forecast + discussion, hourly 48 h, 7 day cards).
+- `radar.js`: radar (IEM NEXRAD single site/mosaic, HRRR future, Rain / Snow / Ice = IEM n0q reflectivity coloured by Environment Canada GeoMet precip type, warnings/zones, map style menu, county lines).
+- `models.html` / app.js: model maps (Share, Trend, Compare, color strength, Run menu, favorites).
+- `meteo.js`: Meteograms (deterministic editorial charts; ensemble Member View & Mean grids, plumes, spread, multi-run).
+- `outlooks.js`, `learn.js` (glossary, help text), `about.html` (bio, links, legal), `tropical.html` (coming soon), `whatsnew.html`.
+- Visitor stats: Cloudflare Web Analytics (Cloudflare → Analytics & Logs → Web Analytics). Support: https://buymeacoffee.com/communicat0.
+
+## Testing
+- The cloud workspace can't reach communicatewx.com, maps.*, NOAA or IEM directly. Use:
+  - `probe.yml` (workflow id 455597744): runs `scripts/checks/<script>`; sweeps: probe_sweep_pages.py, probe_sweep_models.py, probe_sweep_meteo.py, probe_func.py.
+  - `smoke.yml` (id 455638878, inputs model + hour): test-renders one hour to R2 `smoke/{model}/…` (Conus, NA, Mid Atlantic).
+  - Wyatt's browser pane for live checks (ask first if heavy; it uses a lot of usage).
+
+## Open to-do list
+- Meteograms: run picker like the Models page, with a "run loading" status.
+- Radar: keep improving toward Weatherwise (radar site labels on the map, smoother loop, legend strip).
+- Weather.gov fallbacks via IEM (current conditions, storm warnings, statements) because weather.gov blocks some browsers.
+- Map style check: new outlines/smoothing on new GFS/Euro runs; consider see-through precip colors if still too heavy.
+- Dec 23 reminder list: NAM, ICON, RGEM/HRDPS, REFS, simulated IR, upper-air extras, soundings anywhere, cross sections, hurricane models.
+- Change the Buy Me a Coffee link from communicat0 to communicatewx if Wyatt renames it (update index.html + about.html).
