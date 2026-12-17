@@ -1136,6 +1136,31 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         import matplotlib.path as mpath
         th = np.linspace(0, 2 * np.pi, 100); circ = mpath.Path(np.vstack([np.sin(th), np.cos(th)]).T * 0.5 + 0.5)
         ax.set_boundary(circ, transform=ax.transAxes)
+    # Zoomed-in maps of a coarse grid (a 0.25° global model over one region) look blocky: color edges follow the
+    # grid boxes. Resample to a finer grid first (straight-line between grid points), so edges come out smooth.
+    k = int(np.clip(round(240 / max(len(lat), len(lon), 1)), 1, 4)) if R["ext"] else 1
+    if k > 1:
+        from scipy.ndimage import zoom as _zoom
+        def up(a, order=1):
+            if a is None: return None
+            a = np.asarray(a)
+            if a.dtype == bool: return _zoom(a.astype("uint8"), k, order=0).astype(bool)
+            a = a.astype("float32"); bad = ~np.isfinite(a)
+            if not bad.any(): return _zoom(a, k, order=order)
+            z = _zoom(np.where(bad, np.nanmean(a) if (~bad).any() else 0, a), k, order=order)
+            z[_zoom(bad.astype("uint8"), k, order=0).astype(bool)] = np.nan; return z
+        if P_.get("ptype"):
+            pr, masks, hl = arr; pr = np.nan_to_num(np.asarray(pr, dtype="float32"))
+            # one precipitation type per grid box (snow over sleet over freezing rain over rain, as drawn before);
+            # a box with precipitation but no type counts as rain, so there are no white holes
+            cat = np.ones(pr.shape, dtype="uint8")
+            for c, mk in ((2, masks[3]), (3, masks[2]), (4, masks[1])): cat[np.asarray(mk, dtype=bool)] = c
+            cat = _zoom(cat, k, order=0); pr = _zoom(pr, k, order=1)
+            arr = (pr, [cat == 1, cat == 4, cat == 3, cat == 2], hl)
+        else: arr = up(arr)
+        if isinstance(cont, (tuple, list)): cont = tuple(up(c) for c in cont)
+        elif cont is not None: cont = up(cont)
+        lon = np.linspace(float(lon[0]), float(lon[-1]), len(lon) * k); lat = np.linspace(float(lat[0]), float(lat[-1]), len(lat) * k)
     # Convert the grid to map coordinates once and draw contours there. Letting cartopy reproject every
     # filled-contour polygon (transform=pc) can take forever on detailed high-resolution fields.
     _LO, _LA = np.meshgrid(np.asarray(lon, dtype="float64"), np.asarray(lat, dtype="float64"))
@@ -1146,10 +1171,12 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     bcast = P_["id"] == "t2m" and R["ext"] is not None                # broadcast-style temperature map
     if P_.get("ptype"):
         pr, masks, hl = arr; fz, ic, sn, rn = masks[3], masks[2], masks[1], masks[0]
-        sel = {"rain": rn, "frzr": fz, "sleet": ic, "snow": sn}
+        cat = np.ones(np.shape(pr), dtype="uint8")                   # one type per box; untyped precipitation counts as rain
+        for c, mk in ((2, fz), (3, ic), (4, sn)): cat[np.asarray(mk, dtype=bool)] = c
+        sel = {"rain": cat == 1, "frzr": cat == 2, "sleet": cat == 3, "snow": cat == 4}
         for nm in ("rain", "frzr", "sleet", "snow"):
-            z = np.where(sel[nm] & (pr >= P_["levels"][0]), pr, np.nan)
-            pcs[nm] = ax.contourf(X, Y, np.ma.masked_invalid(z), levels=P_["levels"], extend="max", antialiased=True, zorder=2, **_bands(ramp(PT_RAMPS[nm], P_["levels"]), P_["levels"]))
+            z = np.where(sel[nm], np.nan_to_num(pr), 0.0)
+            pcs[nm] = ax.contourf(X, Y, z, levels=P_["levels"], extend="max", antialiased=True, zorder=2, **_bands(ramp(PT_RAMPS[nm], P_["levels"]), P_["levels"]))
         cs = pcs["rain"]
         msl, thick = cont
         c3 = ax.contour(X, Y, msl, levels=lv(940, 1080, 2), colors="#202020", linewidths=.6, zorder=4)
@@ -1193,10 +1220,14 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     else:
         # Outlines go on top of the colors (zorder 5) so coastlines, borders and state lines stay visible under rain,
         # snow and ice; a bit heavier and darker than before so the US stands out.
-        ax.coastlines(resolution=res, linewidth=1.0, color="#000", zorder=5)
-        ax.add_feature(cf.BORDERS.with_scale(res), linewidth=1.2, edgecolor="#000", zorder=5)
-    if region != "nh" and not bcast:
-        ax.add_feature(cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), facecolor="none", edgecolor="#2b2b2b", linewidth=.8 if big else 1.1, zorder=5)
+        halo = (1, 1, 1, .8)
+        lines = [(cf.COASTLINE.with_scale(res), 1.0, "#000"), (cf.BORDERS.with_scale(res), 1.2, "#000")]
+        if region != "nh":
+            lines.append((cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), .8 if big else 1.1, "#1e1e1e"))
+        for feat, lw, col in lines:
+            ax.add_feature(feat, facecolor="none", edgecolor=halo, linewidth=lw + 1.8, zorder=5)
+        for feat, lw, col in lines:
+            ax.add_feature(feat, facecolor="none", edgecolor=col, linewidth=lw, zorder=5.2)
     if label_data is not None and R["ext"] is not None and not bcast:
         import matplotlib.patheffects as pe
         v, vlon, vlat = label_data
