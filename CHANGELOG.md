@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 17, 2026
 
+- **AI GFS (and Euro) US maps come in sooner**: these models release every hour at once, but the server gives the GFS first turn whenever a new GFS hour lands, so the AI GFS's US and North America maps could trail by an hour (16 of 53 at 11:20 AM ET while GitHub had 37 of 53 regional hours). Until the server is within 4 hours of done, GitHub now draws those big maps too, and the site shows whichever copy has more hours.
 - **Fixed: links to a specific map opened a different one in Simple view.** Simple view swapped any map outside its everyday list (like Total Snowfall) for the first everyday map, so shared links and the new guide pages' buttons opened Precip Type instead. A link now always opens the map it points to, and that map shows in the Simple list while you're on it.
 - **Multi-run meteograms load faster**: the earlier runs' data (about 400 KB each) now downloads all at once instead of one after another.
 - **Fixed: a damaged-file build note on the AI GFS.** After the number of map jobs changed, two jobs could hand off the same hour and the copies collided. Each job now hands off only its own hours, and a damaged file only skips that one hour (it's drawn again) instead of the whole model.

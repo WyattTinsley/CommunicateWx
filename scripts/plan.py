@@ -80,9 +80,17 @@ for m in list(runs):
 # and GitHub's parallel machines draw only the state and regional close-ups, which take the server's 2 CPUs hours.
 FAST = "na,conus"          # the hemisphere maps go to GitHub too: the server spends its 2 CPUs on the maps people open first
 skip = {}
+# Except: the AI GFS and the regular Euro release every hour at once, and the server gives the GFS first turn whenever a
+# new GFS hour lands (it trickles in about one a minute), so for those two the server can sit an hour behind on the big
+# maps. Until the server is within 4 hours of done, GitHub draws their big maps too (the site shows whichever copy has
+# more hours of a map).
+ALL_AT_ONCE = {"aigfs", "ifs"}
 for m in list(runs):
     t = dt.datetime.fromisoformat(runs[m]).strftime("%Y%m%d%H")
     if m in srv and srv[m][0] >= t:
+        alln = (GHE.get(m) or {}).get("all_n") or 0
+        if m in ALL_AT_ONCE and srv[m][0] == t and alln and srv[m][1] < alln - 4:
+            print("server has", m, srv[m], f"but is behind ({srv[m][1]}/{alln}) - GitHub draws the big maps too"); continue
         print("server has", m, srv[m], "- GitHub draws only states and regions"); skip[m] = FAST
 if not found: raise SystemExit("no model runs found")
 matrix = {"include": [{"model": m, "shard": i, "n": MODELS[m], "run": r, "skip": skip.get(m, "")} for m, r in runs.items() for i in range(MODELS[m])]}
