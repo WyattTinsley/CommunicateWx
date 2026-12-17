@@ -296,9 +296,10 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const cmpSel=h("select",{"aria-label":"Model to compare with",onchange(){S.cmp=cmpSel.value;render()}}),cmpMode=h("select",{"aria-label":"Compare layout",onchange(){S.cmode=cmpMode.value;layout();render()}},[["side","Side by side"],["swipe","Swipe"]].map(([v,t])=>h("option",{value:v,text:t})));
   const swipe=h("input",{type:"range",min:0,max:100,value:50,class:"swipe","aria-label":"Swipe position",oninput(){paneB.style.clipPath=`inset(0 0 0 ${swipe.value}%)`}});
   const cmpBar=h("div",{class:"cmpbar"},[h("span",{text:"Compare with"}),cmpSel,cmpMode,h("a",{href:"learn.html#models",text:"Why models disagree →"})]);
-  const cmpb=h("button",{class:"cmpb",text:"Compare",title:"Show a second model next to this one",onclick(){S.cmp=S.cmp?null:"";layout();render()}});
+  const cmpb=h("button",{class:"cmpb",text:"Compare",title:"Show a second model next to this one",onclick(){S.cmp=S.cmp?null:"";if(S.cmp!=null){S.trend=false;trLoopStop()}layout();render()}});
   const cmpOK=m=>m!==S.m&&m.params.some(p=>p.id===S.p&&p.regions[S.r]);
-  function layout(){cmpb.setAttribute("aria-pressed",S.cmp!=null?"true":"false");
+  function layout(){cmpb.setAttribute("aria-pressed",S.cmp!=null?"true":"false");trendb.setAttribute("aria-pressed",S.trend?"true":"false");
+    if(S.trend){stage.replaceChildren(trBar,trMsg,trMode==="grid"?trGrid:h("div",{class:"trloop"},[trBigLab,trBig]),cap,helpBox);return}
     if(S.cmp==null){stage.replaceChildren(cv,cap,helpBox);return}
     const opts=MS.filter(cmpOK);if(!opts.some(m=>m.id===S.cmp))S.cmp=(opts.find(m=>m.id===(S.m.id==="ifs"?"gfs":"ifs"))||opts[0]||{}).id||"";
     cmpSel.replaceChildren(...opts.map(m=>h("option",{value:m.id,text:m.name,selected:m.id===S.cmp})));
@@ -311,7 +312,28 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     msgB.textContent="";const im=await fetchFrame(fB,B);if(!im||S.f!==f)return;if(cv2.width!==im.naturalWidth||cv2.height!==im.naturalHeight){cv2.width=im.naturalWidth;cv2.height=im.naturalHeight}else ctx2.clearRect(0,0,cv2.width,cv2.height);ctx2.drawImage(im,0,0);fade(cv2,ctx2)}
   const opts0=()=>MS.some(cmpOK);
   const helpBox=h("div",{class:"helpbox"});
-  bar.prepend(cmpb);stage.append(cv,cap,helpBox);
+  // ---- Trend: the same map, region and valid time from the last few runs, oldest first, to see how the forecast changed
+  const trendb=h("button",{class:"cmpb",text:"Trend",title:"See how this forecast changed: the same time from the last few runs",onclick(){S.trend=!S.trend;if(S.trend)S.cmp=null;trLoopStop();layout();render()}});
+  const trGrid=h("div",{class:"trgrid"}),trBig=h("canvas",{class:"mapcv"}),trBigLab=h("div",{class:"cmpl"}),trMsg=h("p",{class:"note trmsg"});
+  let trMode="grid",trTimer=0,trFrames=[];
+  const trModeSel=h("select",{"aria-label":"Trend layout",onchange(){trMode=trModeSel.value;trLoopStop();layout();render()}},[["grid","Side by side"],["loop","Loop"]].map(([v,t])=>h("option",{value:v,text:t})));
+  const trBar=h("div",{class:"cmpbar"},[h("span",{text:"Same time, last few runs (oldest first)"}),trModeSel,h("a",{href:"learn.html#models",text:"Why forecasts change →"})]);
+  function trLoopStop(){clearInterval(trTimer);trTimer=0}
+  function drawOn(c,im){if(c.width!==im.naturalWidth||c.height!==im.naturalHeight){c.width=im.naturalWidth;c.height=im.naturalHeight}const x=c.getContext("2d",{willReadFrequently:true});x.clearRect(0,0,c.width,c.height);x.drawImage(im,0,0);fade(c,x)}
+  async function renderTrend(f){const live=S.m.live||S.m,vt=Date.parse(S.m.run+"Z")+f*3600e3,gen=++trGen;
+    const tags=[...new Set([live.tag,...(live.prev||[]).map(p=>p.tag),...((live.alt&&live.alt.prev)||[]).map(p=>p.tag)].filter(Boolean))].sort().reverse().slice(0,live.id==="hrrr"?6:5).reverse();
+    const ents=await Promise.all(tags.map(t=>t===live.tag?Promise.resolve(live):runEntry(live,t).catch(()=>null)));if(gen!==trGen)return;
+    const items=ents.map((e,i)=>{if(!e)return{tag:tags[i],miss:"not saved"};const fr=Math.round((vt-Date.parse(e.run+"Z"))/3600e3),p=e.params.find(q=>q.id===S.p),H=p&&p.regions[S.r]||[];
+      return{e,fr,tag:tags[i],miss:!p?"no such map":fr<0?"starts later":!H.includes(fr)?"not out yet":null}});
+    const lab=it=>`${(it.e||live).name} · ${it.e?it.e.init:it.tag.slice(8)+"Z"} run${it.e&&!it.miss?" · F"+pad(it.fr):""}`;
+    trMsg.textContent=`Valid ${new Date(vt).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric"})}. When run after run lands in the same place, confidence is higher; big jumps mean the models are still unsure.`;
+    if(trMode==="grid"){trGrid.replaceChildren(...items.map(it=>{const c=h("canvas",{class:"mapcv"}),cell=h("div",{class:"trcell"},[h("div",{class:"cmpl",text:lab(it)}),it.miss?h("div",{class:"trmiss",text:it.miss}):c]);
+        if(!it.miss)fetchFrame(it.fr,it.e).then(im=>{if(im&&gen===trGen)drawOn(c,im)});return cell}))}
+    else{trFrames=await Promise.all(items.filter(it=>!it.miss).map(async it=>({it,im:await fetchFrame(it.fr,it.e)})));if(gen!==trGen)return;trFrames=trFrames.filter(x=>x.im);
+      let k=0;const step=()=>{if(!trFrames.length){trBigLab.textContent="No saved runs reach this time yet.";return}const x=trFrames[k%trFrames.length];drawOn(trBig,x.im);trBigLab.textContent=lab(x.it)+(k%trFrames.length===trFrames.length-1?" (newest)":"");k++};
+      trLoopStop();step();trTimer=setInterval(step,1100)}}
+  let trGen=0;
+  bar.prepend(trendb);bar.prepend(cmpb);stage.append(cv,cap,helpBox);
   // swipe left/right on the map to step through hours
   {let x0=null,acc=0;cv.style.touchAction="pan-y";cv.addEventListener("pointerdown",e=>{x0=e.clientX;acc=0;cv.setPointerCapture(e.pointerId);stop()});
   cv.addEventListener("pointermove",e=>{if(x0===null)return;const n=Math.trunc((e.clientX-x0)/28);if(n!==acc){step(n-acc);acc=n}});
@@ -350,16 +372,19 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       h("div",{class:"hleg"},[h("span",{class:"ld",text:"Loaded"}),h("span",{class:"nl",text:"Not Loaded"}),h("span",{class:"un",text:"Unavailable"})]),grid);
   }
   // Load an older run: its maps' hours come from that run's index on R2; labels come from the newest run's entry
-  async function openRun(live,tag){
-    if(tag===live.tag){stop();S.m=live;fix();tabs();side();setView();return}
+  // An older run's entry (hours per map from that run's index on R2; labels from the newest run). Cached.
+  const runCache=new Map();
+  function runEntry(live,tag){const k=live.id+"|"+tag;if(runCache.has(k))return runCache.get(k);
     const one=async(e)=>{const p=(e.prev||[]).find(x=>x.tag===tag);if(!p)return null;const base=p.base||e.base;
       const X=await fetch(`${base}/h/${e.id}/${tag}/index.json?v=${encodeURIComponent(p.v||"")}`).then(r=>r.json());const reg={};
       X.keys.forEach((k,i)=>{const[r,pid]=k.split("/");const hs=Object.entries(X.h).filter(([f,v])=>v[1][i]>0).map(([f])=>+f).sort((a,b)=>a-b);if(hs.length)(reg[pid]=reg[pid]||{})[r]=hs});
       const params=[...(live.params||[]),...((live.alt&&live.alt.params)||[])].filter((q,i,a)=>a.findIndex(z=>z.id===q.id)===i&&reg[q.id]).map(q=>({...q,regions:reg[q.id]}));
       return{...e,alt:undefined,src:undefined,all:undefined,mbase:undefined,tag,run:p.run,init:p.init,v:p.v,base,nh:p.nh,params,hp:true,prev:e.prev}};
-    try{let a=await one(live),b=live.alt?await one(live.alt):null;
-      if(!a&&b){a=b;b=null}if(!a){toast("That run isn't saved anymore");return}
-      const e=b?mergeSrc(a,b):a;e.live=live;e.old=true;stop();S.m=e;
+    const pr=(async()=>{let a=await one(live).catch(()=>null),b=live.alt?await one(live.alt).catch(()=>null):null;if(!a&&b){a=b;b=null}if(!a)return null;const e=b?mergeSrc(a,b):a;e.live=live;e.old=true;return e})();
+    runCache.set(k,pr);pr.then(v=>{if(!v)runCache.delete(k)});return pr}
+  async function openRun(live,tag){
+    if(tag===live.tag){stop();S.m=live;fix();tabs();side();setView();return}
+    try{const e=await runEntry(live,tag);if(!e){toast("That run isn't saved anymore");return}stop();S.m=e;
       if(!hrs().includes(S.f))S.f=(hrs()[0]??0);fix();tabs();side();setView();toast(`Showing the older ${e.name} ${e.init} run`)}
     catch(err){toast("Couldn't load that run")}}
   function markHour(f){const b=runp.querySelector(`[data-f="${f}"]`);if(b&&b.className==="nl")b.className="ld"}
@@ -375,6 +400,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const vt=new Date(Date.parse(S.m.run+"Z")+f*3600e3),rg=S.m.regions.find(r=>r.id===S.r);
     cap.replaceChildren(h("span",{text:`${S.m.name} ${S.m.res} · ${p.label} · ${rg.label}`}),h("span",{text:"Valid "+vt.toUTCString().slice(0,-7)+"Z"}),h("a",{href:srcUrl(S.m.id),target:"_blank",rel:"noopener",text:"Data source"}));
     if(S.cmp!=null)renderB(f);
+    if(S.trend)renderTrend(f);
     if(!show(f)){await fetchFrame(f);if(S.f===f)show(f)}
   }
   function side(){

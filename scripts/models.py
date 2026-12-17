@@ -152,6 +152,7 @@ PARAMS += [
     P("tmax24", "Surface · Temperature", "24 hr High Temperature", "°F", ["tmax24"], lambda f: f["tmax24"], T_LV, ramp(TEMP_F, T_LV), na=True),
     P("tmin24", "Surface · Temperature", "24 hr Low Temperature", "°F", ["tmin24"], lambda f: f["tmin24"], T_LV, ramp(TEMP_F, T_LV), na=True),
 ]
+PBYID.update({p["id"]: p for p in PARAMS})
 POPULAR = {"stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "qpf_tot", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
 
 # ----------------------------------------------------------------------------- regions

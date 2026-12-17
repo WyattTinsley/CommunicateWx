@@ -506,3 +506,7 @@ main>div>.rmode{display:inline-flex;background:var(--hd);margin:0 0 12px}
 .vbar .opb{font-size:17px;padding:4px 10px}
 .opmenu{padding:12px 14px;min-width:240px;gap:8px}.opmenu .op-h{font:600 14px inherit}.opmenu input{width:100%;accent-color:var(--acc)}
 .op-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}.opmenu .mi{align-self:flex-start;padding:4px 10px!important;border:1px solid var(--ln)!important}
+.trgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.trcell .mapcv{width:100%;height:auto;display:block}.trmiss{display:grid;place-items:center;aspect-ratio:1.45;background:var(--bg);color:var(--mute);border:1px dashed var(--ln);font-size:14px}
+.trloop .mapcv{width:100%;height:auto;display:block}.trmsg{margin:4px 0 8px}
+.phone .trgrid{grid-template-columns:1fr 1fr}
