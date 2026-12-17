@@ -1,7 +1,8 @@
 """Check the search landing pages and the home screen app files.
 1) This branch's pages (served locally): no script errors, manifest + icons load, screenshots in the log.
 2) Every models.html#... link on those pages, opened on the LIVE site: does that model/region/map exist and draw?"""
-import subprocess, sys, time, os, json, re, glob, threading, functools, http.server, base64, io
+import subprocess, sys, time, os, json, re, glob, threading, functools, http.server, base64, io, traceback
+sys.stdout.reconfigure(line_buffering=True)
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "playwright", "pillow"], check=True)
 subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"], check=True, capture_output=True)
 from playwright.sync_api import sync_playwright
@@ -33,7 +34,8 @@ with sync_playwright() as p:
         r = pg.evaluate("""(()=>({title:document.title,h1:(document.querySelector('h1')||{}).textContent,manifest:!!document.querySelector('link[rel=manifest]'),
             header:!!document.querySelector('header.top'),links:document.querySelectorAll('.guide-links a').length,getapp:(document.getElementById('getapp')||{}).hidden}))()""")
         print("PAGE", g, json.dumps(r), "errors:", errs[:3])
-        if g in ("aigfs-maps.html", "index.html"): shot(pg, g, full=(g != "index.html"))
+        if g == "index.html": pg.evaluate("document.querySelector('footer.homefoot').scrollIntoView()"); time.sleep(.5); shot(pg, "index-foot")
+        if g in ("aigfs-maps.html", "index.html"): shot(pg, g)
         pg.close()
     pg = b.new_page()
     for f in ("manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "sw.js", "offline.html", "sitemap.xml", "robots.txt"):
