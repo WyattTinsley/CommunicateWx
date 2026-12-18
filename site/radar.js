@@ -49,29 +49,39 @@ function ptCore(){
   async function ptPix(url,T){const r=await fetch(url);if(!r.ok)throw new Error(r.status);const bm=await createImageBitmap(await r.blob());
     const c=typeof OffscreenCanvas!=="undefined"?new OffscreenCanvas(T,T):Object.assign(document.createElement("canvas"),{width:T,height:T});
     const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(bm,0,0,T,T);bm.close&&bm.close();return x.getImageData(0,0,T,T).data}
-  async function ptTile(ref,typ,T){const [q,d]=await Promise.all([ptPix(ref,T),ptPix(typ,T).catch(()=>null)]);return ptPaint(q,d,T)}
+  // Type images are fetched for the tile two zoom levels up (one image covers 16 tiles) and kept, so a 1-hour loop asks
+  // Environment Canada for a handful of images instead of one per tile per frame (each one takes 1-2 s to come back).
+  const typCache=new Map();
+  function typPix(url,T){let p=typCache.get(url);if(!p){p=ptPix(url,T).catch(()=>null);typCache.set(url,p);if(typCache.size>160)typCache.delete(typCache.keys().next().value)}return p}
+  async function ptTile(ref,typ,T,sub){const [q,D]=await Promise.all([ptPix(ref,T),typPix(typ,T)]);let d=D;
+    if(D&&sub&&sub.k>1){d=new Uint8ClampedArray(T*T*4);const k=sub.k;
+      for(let y=0;y<T;y++){const sy=Math.min(T-1,((y+sub.dy*T)/k)|0);for(let x=0;x<T;x++){const sx=Math.min(T-1,((x+sub.dx*T)/k)|0),a=(sy*T+sx)*4,b=(y*T+x)*4;d[b]=D[a];d[b+1]=D[a+1];d[b+2]=D[a+2];d[b+3]=D[a+3]}}}
+    return ptPaint(q,d,T)}
   return {ptTile};
 }
 const PT_CONST=`const N0Q_HEX=${JSON.stringify(N0Q_HEX)},PT_SRC=${JSON.stringify(PT_SRC)},PT_RAMP=${JSON.stringify(PT_RAMP)},PT_MIN=${JSON.stringify(PT_MIN)};`;
 let ptLocal=null,ptPool=null,ptSeq=0;const ptWait=new Map();
 function ptWorkers(){if(ptPool!==null)return ptPool;ptPool=[];
   try{if(typeof Worker==="undefined"||typeof OffscreenCanvas==="undefined")return ptPool;
-    const src=`${PT_CONST}const {ptTile}=(${ptCore.toString()})();onmessage=async e=>{const {id,ref,typ,T}=e.data;try{const o=await ptTile(ref,typ,T);postMessage({id,o},o?[o.buffer]:[])}catch(err){postMessage({id,err:String(err)})}};`;
+    const src=`${PT_CONST}const {ptTile}=(${ptCore.toString()})();onmessage=async e=>{const {id,ref,typ,T,sub}=e.data;try{const o=await ptTile(ref,typ,T,sub);postMessage({id,o},o?[o.buffer]:[])}catch(err){postMessage({id,err:String(err)})}};`;
     const url=URL.createObjectURL(new Blob([src],{type:"text/javascript"}));
     const n=Math.max(2,Math.min(4,(navigator.hardwareConcurrency||4)-1));
     for(let k=0;k<n;k++){const w=new Worker(url);w.onmessage=e=>{const cb=ptWait.get(e.data.id);ptWait.delete(e.data.id);if(cb)cb(e.data)};w.onerror=()=>{};ptPool.push(w)}}catch(e){ptPool=[]}
   return ptPool}
-function ptRun(ref,typ,T){const P=ptWorkers();
-  if(P.length)return new Promise((res,rej)=>{const id=++ptSeq;ptWait.set(id,d=>d.err?rej(new Error(d.err)):res(d.o));P[id%P.length].postMessage({id,ref,typ,T})});
+function ptRun(ref,typ,T,sub){const P=ptWorkers();
+  // the same type image always goes to the same worker, so its copy is reused
+  if(P.length)return new Promise((res,rej)=>{const id=++ptSeq;let hs=0;for(let i=0;i<typ.length;i++)hs=(hs*31+typ.charCodeAt(i))|0;
+    ptWait.set(id,d=>d.err?rej(new Error(d.err)):res(d.o));P[Math.abs(hs)%P.length].postMessage({id,ref,typ,T,sub})});
   if(!ptLocal)ptLocal=ptCore();                            // fallback: the same code on the page
-  return ptLocal.ptTile(ref,typ,T)}
+  return ptLocal.ptTile(ref,typ,T,sub)}
 const PtypeLayer=L.GridLayer.extend({
   createTile(co,done){const T=256,cv=document.createElement("canvas");cv.width=cv.height=T;
-    const size=40075016.686,res=size/(T*2**co.z),x0=-size/2+co.x*T*res,y1=size/2-co.y*T*res;
+    const dz=Math.min(2,co.z),pz=co.z-dz,px=co.x>>dz,py=co.y>>dz,sub={k:1<<dz,dx:co.x-(px<<dz),dy:co.y-(py<<dz)};
+    const size=40075016.686,res=size/(T*2**pz),x0=-size/2+px*T*res,y1=size/2-py*T*res;
     const bb=[x0,y1-T*res,x0+T*res,y1].map(v=>v.toFixed(1)).join(",");
     const ref=new URL(this.options.refl.replace("{z}",co.z).replace("{x}",co.x).replace("{y}",co.y),location.href).href;
     const typ=`${GEOMET}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=Radar_1km_SfcPrecipType&STYLES=&CRS=EPSG:3857&BBOX=${bb}&WIDTH=${T}&HEIGHT=${T}&FORMAT=image/png&TRANSPARENT=TRUE&TIME=${this.options.time}`;
-    ptRun(ref,typ,T).then(o=>{if(o)cv.getContext("2d").putImageData(new ImageData(o,T,T),0,0);done(null,cv)}).catch(e=>done(e,cv));
+    ptRun(ref,typ,T,sub).then(o=>{if(o)cv.getContext("2d").putImageData(new ImageData(o,T,T),0,0);done(null,cv)}).catch(e=>done(e,cv));
     return cv}});
 
 const PRODS=[["N0B","Reflectivity","refl"],["N0U","Velocity","vel"],["N0G","Velocity","vel"],["N0S","Storm-relative velocity","vel"],["N0C","Correlation (debris)","cc"],["N0X","Differential reflectivity","zdr"],["MOSAIC","National mosaic","refl"],["PTYPE","Rain / Snow / Ice","ptype"],["HRRR","Future (HRRR)","refl"]];
@@ -145,15 +155,19 @@ function scope(box,sw){
     if(t==="cc"||t==="zdr"){key.replaceChildren(h("span",{text:t==="cc"?"CC 0.2–1.0":"ZDR dB"}),h("em",{text:t==="cc"?"low values inside a hook echo can mean tornado debris":"big positive values: large drops; near 0: hail or snow"}));return}
     key.replaceChildren(h("span",{text:v?"kt":"dBZ"}),...(v?velKey:reflKey).map(([x,c])=>h("i",{style:`background:${c}`,title:x+(v?" kt":" dBZ"),text:v?(x%20?"":String(Math.abs(x))):(x%10?"":String(x))})),...(v?[h("em",{text:"green toward · red away"})]:[]))}
   function head(){const s=site();if(single()){title.replaceChildren(h("b",{text:icao(s)}),h("span",{text:" "+(s.name||"")}))}else title.replaceChildren(h("b",{text:S.prod==="HRRR"?"Future radar":"United States"}),h("span",{text:S.prod==="HRRR"?" HRRR model forecast":S.prod==="PTYPE"?" rain, snow and ice":" NEXRAD mosaic"}))}
-  function show(k){S.i=k;scrub.value=k;layers.forEach((l,j)=>{const on=j===k;l.setOpacity(on?S.op/100:0);const c=l.getContainer&&l.getContainer();if(c)c.style.display=on?"":"none"});const f=S.frames[k];if(!f)return;
+  // Frames swap by opacity only (each frame is its own GPU layer, so a swap costs nothing and the loop can run fast and
+  // smooth); the old frame fades out over a few hundredths of a second. While you pan or zoom, frames not on screen are
+  // taken off the page so the map moves one layer instead of 12.
+  function show(k){S.i=k;scrub.value=k;layers.forEach((l,j)=>{const on=j===k;l.setOpacity(on?S.op/100:0);const c=l.getContainer&&l.getContainer();
+      if(c){c.style.display=on||!moving?"":"none";c.style.transition=on?"none":"opacity 90ms linear";c.style.willChange="opacity"}});const f=S.frames[k];if(!f)return;
     const nr=layers.filter(l=>l._ok).length;loadEl.textContent=nr<layers.length?`Loading ${nr}/${layers.length}`:"";
     [...ticks.children].forEach((t,j)=>t.classList.toggle("on",j===k));
     when.textContent=S.prod==="HRRR"?`${f.label} · ${fmtT(f.t)}`:`${fmtT(f.t)} · ${ago(f.t)}`+(k===S.frames.length-1&&S.prod!=="HRRR"?" · latest":"")}
-  // ~5 frames a second at 1×; frames still downloading are skipped so the loop never flashes blank, and it pauses while you pan or zoom
+  // ~8 frames a second at 1× (16 at 2×); frames still downloading are skipped so the loop never flashes blank, and it pauses while you pan or zoom
   let moving=false;
   function tick(){if(!S.frames.length)return;let n=S.i;
     for(let k=1;k<=S.frames.length;k++){const j=(S.i+k)%S.frames.length;if(layers[j]&&layers[j]._ok){n=j;break}}
-    if(!moving)show(n);timer=setTimeout(tick,(n===S.frames.length-1?1400:200)/S.speed)}
+    if(!moving)show(n);timer=setTimeout(tick,(n===S.frames.length-1?1200:125)/S.speed)}
   function setPlay(p){S.playing=p;play.textContent=p?"❚❚":"▶";play.setAttribute("aria-label",p?"Pause loop":"Play loop");clearTimeout(timer);if(p)timer=setTimeout(tick,700/S.speed)}
   play.onclick=()=>setPlay(!S.playing);
   scrub.oninput=()=>{setPlay(false);show(+scrub.value)};
@@ -169,7 +183,7 @@ function scope(box,sw){
       let last=Math.floor((Date.now()-12*6e4)/36e4)*36e4;
       try{const x=await fetch(`${GEOMET}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities&LAYER=Radar_1km_SfcPrecipType`).then(r=>r.text());const m=x.match(/Radar_1km_SfcPrecipType<\/Name>[\s\S]*?default="([^"]+)"/);if(m)last=Date.parse(m[1])}catch(e){}
       const now=Math.floor(Date.now()/3e5)*3e5,n=Math.min(S.n,12),ms=Array.from({length:n},(_,k)=>(n-1-k)*5);
-      return ms.map(m=>{const t=new Date(now-m*6e4),et=new Date(Math.min(last,Math.round(t/36e4)*36e4));return{wms:true,key:"pt"+t.toISOString(),refl:`${TILE}nexrad-n0q-900913${m?"-m"+String(m).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${now}`,time:et.toISOString().slice(0,19)+"Z",t}})}
+      return ms.map(m=>{const t=new Date(now-m*6e4),et=new Date(Math.min(last,Math.round(t/18e5)*18e5));return{wms:true,key:"pt"+t.toISOString(),refl:`${TILE}nexrad-n0q-900913${m?"-m"+String(m).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${now}`,time:et.toISOString().slice(0,19)+"Z",t}})}
     if(S.prod==="MOSAIC"){const now=Math.floor(Date.now()/3e5)*3e5,n=Math.min(S.n,11),ms=Array.from({length:n},(_,k)=>(n-1-k)*5);
       return ms.map(m=>({url:`${TILE}nexrad-n0q-900913${m?"-m"+String(m).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${now}`,t:new Date(now-m*6e4)}))}
     const end=new Date(),start=new Date(Date.now()-(S.n*5+15)*6e4);
@@ -185,7 +199,12 @@ function scope(box,sw){
     layers=fr.map(f=>{if(byUrl.has(K(f))){const l=byUrl.get(K(f));byUrl.delete(K(f));return l}   // already downloaded: keep it
       const o={opacity:0,zIndex:300,maxZoom:13,maxNativeZoom:S.prod==="HRRR"||S.prod==="MOSAIC"?8:11,className:"rs-radar",keepBuffer:1,updateWhenZooming:false};
       const l=f.wms?new PtypeLayer({...o,maxNativeZoom:7,refl:f.refl,time:f.time,attribution:'Radar: NWS NEXRAD via IEM · Precipitation type: <a href="https://eccc-msc.github.io/open-data/">Environment and Climate Change Canada</a> (Open Government Licence – Canada)'}):L.tileLayer(f.url,o);l._key=K(f);
-      l.on("loading",()=>{l._ok=false});l.on("load",()=>{l._ok=true;if(!S.playing)show(S.i)});return l.addTo(map)});
+      l.on("loading",()=>{l._ok=false});l.on("load",()=>{l._ok=true;if(!S.playing)show(S.i);if(l._next){const n=l._next;l._next=null;n.addTo(map)}});
+      return f.wms?l:l.addTo(map)});
+    // Rain / Snow / Ice: the newest frame loads first and shows right away, then each older one in turn (all 12 at once
+    // made every frame wait on the others)
+    const pend=layers.filter(l=>l instanceof PtypeLayer&&!map.hasLayer(l)).reverse();
+    pend.forEach((l,k)=>{l._next=pend[k+1]||null});if(pend.length){pend[0].addTo(map);setTimeout(()=>pend.forEach(l=>{if(!map.hasLayer(l)){l._next=null;l.addTo(map)}}),20000)}
     setTimeout(()=>byUrl.forEach(l=>map.removeLayer(l)),900);
     scrub.max=Math.max(0,fr.length-1);ticks.replaceChildren(...fr.map(()=>h("i")));
     show(S.prod==="HRRR"?0:fr.length-1);setPlay(fr.length>1&&S.playing);
@@ -243,7 +262,8 @@ function scope(box,sw){
       if(me)map.removeLayer(me);me=L.circleMarker([la,lo],{pane:"sites",radius:6,color:"#fff",weight:2,fillColor:"#2f8cff",fillOpacity:1}).addTo(map);
       let best=null,bd=1e9;S.sites.forEach(s=>{const d=(s.lat-la)**2+((s.lon-lo)*Math.cos(la*Math.PI/180))**2;if(d<bd){bd=d;best=s}});
       if(best){S.site=best.id;if(!single())S.prod="N0B";avail=null;products();drawProds();drawSites();load()}map.flyTo([la,lo],9,{duration:.8});save()},()=>loc.classList.remove("busy"),{timeout:10000})};
-  map.on("movestart zoomstart",()=>{moving=true});map.on("moveend",()=>{moving=false;save()});
+  map.on("movestart zoomstart",()=>{moving=true;layers.forEach((l,j)=>{const c=l.getContainer&&l.getContainer();if(c&&j!==S.i)c.style.display="none"})});
+  map.on("moveend",()=>{moving=false;save();show(S.i)});
   drawProds();drawKey();head();sites();products();load();warnings();
   const iv=setInterval(()=>{if(!mapEl.isConnected){clearInterval(iv);return}if(!document.hidden){load(true);warnings()}},120000);
 }
