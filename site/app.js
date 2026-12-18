@@ -180,7 +180,7 @@ function models(){
   S.f=nowF(S.m);
   const wantF=/^f(\d+)$/.exec(hp[3]||""),wantRun=/^\d{10}$/.test(hp[4]||"")?hp[4]:null;
   if(wantF)S.f=+wantF[1];
-  window.addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1)).split("/")[0];if(id&&id!==S.m.id&&MS.some(x=>x.id===id))location.reload()});
+  window.addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1)).split("/")[0];if(id&&MS.some(x=>x.id===id))location.reload()});   // a pasted map link (same model too, e.g. an older run) opens it
   const cur=()=>S.m.params.find(p=>p.id===S.p);
   const regOK=(r,p)=>!!p.regions[r];
   const fix=()=>{
