@@ -11,6 +11,7 @@ import io, os, numpy as np
 LAT, LON = (8.0, 78.0), (180.0, 320.0)          # North America incl. Alaska/Hawaii, longitudes 0-360
 NEED = ["apcp", "tpacc", "sfacc", "ipacc", "zracc", "crain", "csnow", "cicep", "cfrzr", "t2m", "t850", "t925", "t700", "snod", "tmax", "tmin"]
 KEYS = ("qpf_tot", "qpf24", "snow_tot", "snow24", "snow6", "snow_kuch", "sleet_tot", "frzr_tot", "snod_chg", "tmax24", "tmin24")
+WEEK = ("qpf7d", "snow7d")          # 7-day totals, only for the long-range model (GEFS Extended)
 PUBLIC = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstrip("/")
 
 
@@ -160,7 +161,7 @@ def totals(mid, run, hours, f):
     ref = recs.get(f) or next(iter(recs.values()))
     shp = ref["lat"].shape + ref["lon"].shape
     z = lambda: np.zeros(shp, dtype="float32")
-    out = {k: z() for k in KEYS}
+    out = {k: z() for k in KEYS + WEEK}
     prev = 0
     for h in hs:
         if h == 0: continue
@@ -183,6 +184,7 @@ def totals(mid, run, hours, f):
         out["qpf_tot"] += q; out["snow_tot"] += snow; out["snow_kuch"] += snow * kr / 10.0
         out["sleet_tot"] += typed["I"]; out["frzr_tot"] += typed["Z"]
         if h > f - 24: out["qpf24"] += q; out["snow24"] += snow
+        if h > f - 168: out["qpf7d"] += q; out["snow7d"] += snow
         if h == f: out["snow6"] = snow * (6.0 / gap)
         prev = h
     if "T" in recs.get(f, {}): out["qpf_tot"] = recs[f]["T"].astype("float32")   # exact run total when the model gives it
