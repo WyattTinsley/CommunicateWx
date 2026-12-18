@@ -80,7 +80,7 @@ function phoneSides(){
   document.querySelectorAll(".pbar").forEach(x=>x.remove());document.querySelectorAll(".side.open").forEach(x=>x.classList.remove("open"));
   if(!isPhone())return;
   const sides=[...document.querySelectorAll(".side.prod,.side.reg")];if(!sides.length)return;
-  const lab=el=>el.classList.contains("prod")?(D.page==="meteo"?"Charts":"Maps"):(D.page==="meteo"?"Airport":"Run & region");
+  const lab=el=>el.classList.contains("prod")?(D.page==="meteo"?"Charts":"Maps"):(D.page==="meteo"?"Airport":"Hours");
   document.querySelectorAll(".pscrim").forEach(x=>x.remove());
   const close=()=>{sides.forEach(x=>x.classList.remove("open"));scrim.hidden=true};
   const scrim=h("div",{class:"pscrim",hidden:true,onclick:close});
@@ -241,7 +241,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       if(mx-mn<30&&mx<200)continue;p[i]=r+(255-r)*k;p[i+1]=g+(255-g)*k;p[i+2]=b+(255-b)*k}
     cx.putImageData(d,0,y0)}
   const raw=document.createElement("canvas"),rctx=raw.getContext("2d",{willReadFrequently:true});
-  function show(f){const im=ready(f);if(!im)return false;if(cv.width!==im.naturalWidth||cv.height!==im.naturalHeight){cv.width=im.naturalWidth;cv.height=im.naturalHeight}else ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0);
+  function show(f){const im=ready(f);if(!im)return false;if(cv.width!==im.naturalWidth||cv.height!==im.naturalHeight){cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.style.setProperty("--ar",(im.naturalWidth/im.naturalHeight).toFixed(4))}else ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0);
     if(raw.width!==cv.width||raw.height!==cv.height){raw.width=cv.width;raw.height=cv.height}rctx.drawImage(im,0,0);fade(cv,ctx);drawn=url(f);return true}
   // safety net: if the map on screen isn't the one selected (a refresh or a slow first load got in the way), draw it again
   setInterval(()=>{if(document.hidden||S.playing||!cv.isConnected||drawn===url(S.f))return;if(!show(S.f))fetchFrame(S.f).then(()=>show(S.f))},2000);
@@ -384,7 +384,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     cv.addEventListener("pointerdown",e=>{down=[e.clientX,e.clientY]});
     cv.addEventListener("pointerup",e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<6&&e.pointerType!=="mouse"){showTip(e,valAt(e));clearTimeout(tHide);tHide=setTimeout(()=>tip.hidden=true,3500)}down=null});
     addEventListener("scroll",()=>{tip.hidden=true},{passive:true})}
-  const runp=h("div",{class:"runp"});
+  const runp=h("div",{class:"runp"}),selbar=h("div",{class:"selbar"});
   const fmtLocal=ms=>{const d=new Date(ms);return d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}).replace(" ","")+" "+d.toLocaleDateString([],{month:"short",day:"numeric"})};
   function runPanel(){
     const m=S.m,all=(m.all&&m.all.length?m.all:hrs()).slice().sort((a,b)=>a-b),have=new Set(hrs()),r0=Date.parse(m.run+"Z");
@@ -397,7 +397,12 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       tags.map((t,i)=>h("option",{value:t,text:rl(t)+" run"+(live.id==="hrrr"&&+t.slice(8,10)%6===0?" · 48 h":"")+(i===0?" · latest":""),selected:t===(m.tag||tagOf(m))})));
     const grid=h("div",{class:"hgrid",role:"group","aria-label":"Forecast hours"},all.map(f=>{const ok=have.has(f),ld=!!ready(f);
       return h("button",{"data-f":f,class:ok?(ld?"ld":"nl"):"un",disabled:!ok,"aria-current":f===S.f?"true":false,title:ok?fmtLocal(r0+f*3600e3):"Not out yet",text:pad(f),onclick(){stop();S.f=f;render()}})}));
-    runp.replaceChildren(sel,h("div",{class:"ftl",text:"Forecast time (local):"}),h("div",{class:"ftv"},[h("b",{text:`(+${S.f} hr) `}),fmtLocal(r0+S.f*3600e3)]),
+    const rsel=h("select",{class:"regsel","aria-label":"Region",title:"Pick the area of the map",onchange(){const id=rsel.value;stop();S.r=id;
+        if(!regOK(id,cur())){const a=S.m.params.find(p=>regOK(id,p)&&p.id==="t2m")||S.m.params.find(p=>regOK(id,p));if(a)S.p=a.id}setView();side()}},
+      [...new Set(S.m.regions.map(r=>r.group))].map(g=>{const rs=S.m.regions.filter(r=>r.group===g&&(r.id===S.r||S.m.params.some(p=>regOK(r.id,p))));
+        return rs.length?h("optgroup",{label:g},rs.map(r=>h("option",{value:r.id,text:r.label,selected:r.id===S.r}))):null}).filter(Boolean));
+    selbar.replaceChildren(h("label",{class:"selb"},[h("span",{text:"Run"}),sel]),h("label",{class:"selb"},[h("span",{text:"Region"}),rsel]));
+    runp.replaceChildren(h("div",{class:"ftl",text:"Forecast time (local):"}),h("div",{class:"ftv"},[h("b",{text:`(+${S.f} hr) `}),fmtLocal(r0+S.f*3600e3)]),
       h("div",{class:"prog"+(done?" done":""),text:done?`Model run complete: ${lastHave}/${lastAll}`:`Model run in progress: ${lastHave}/${lastAll}`}),
       h("div",{class:"hleg"},[h("span",{class:"ld",text:"Loaded"}),h("span",{class:"nl",text:"Not Loaded"}),h("span",{class:"un",text:"Unavailable"})]),grid);
   }
@@ -448,14 +453,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
           return[sh?h("div",{class:"psub",text:sh}):null,...q.map(p=>h("button",{class:"pi",text:p.label+" ("+p.units+")","aria-current":p.id===S.p?"true":false,onclick(){stop();S.p=p.id;setView();side()}}))]});
         return h("div",{class:"grp"},[h("button",{class:"gh sec","aria-expanded":op?"true":"false",onclick(){S.open[name]=!op;side()}},[h("span",{class:"sico","aria-hidden":"true",text:ico}),h("span",{text:name}),h("span",{class:"scount",text:String(ps.length)}),h("span",{class:"chev",text:op?"▾":"▸"})]),...(op?items:[])]);
       }))}
-    const q=h("input",{type:"search",placeholder:"Find a state or region",value:S.q,"aria-label":"Find a region",oninput(){S.q=q.value;regList()}});
-    const box=h("div",{class:"rlist"});
-    function regList(){
-      const qq=S.q.trim().toLowerCase(),gs=[...new Set(S.m.regions.map(r=>r.group))];
-      box.replaceChildren(...gs.map(g=>{const rs=S.m.regions.filter(r=>r.group===g&&(!qq||r.label.toLowerCase().includes(qq))&&(r.id===S.r||S.m.params.some(p=>regOK(r.id,p))));if(!rs.length)return null;
-        return h("div",{},[h("h4",{text:g}),...rs.map(r=>h("button",{class:"pi",text:r.label,"aria-current":r.id===S.r?"true":false,onclick(){stop();S.r=r.id;if(!regOK(r.id,cur())){const a=S.m.params.find(p=>regOK(r.id,p)&&p.id==="t2m")||S.m.params.find(p=>regOK(r.id,p));S.p=a.id}setView();side()}}))])}));
-    }
-    right.replaceChildren(runp,h("h3",{text:"Region Selection"}),q);regList();right.append(box);
+    right.replaceChildren(runp);   // the Run and Region menus sit above the map (selbar), so the map gets the room
   }
   const pick=m=>{if(m===S.m)return;stop();S.m=m;S.f=nowF(m);S.open={};fix();tabs();side();setView()};
   const MT=modelTabs(MS,()=>S.m,pick,soon),mtabs2=MT.el;const tabs=MT.render;
@@ -465,12 +463,12 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const li=(b,t)=>h("li",{},[h("b",{text:b}),t]);
     tipEl=h("div",{class:"tips",role:"note"},[h("div",{class:"tips-h",text:"New here? A quick tour"}),h("ul",{},[
       li(ph?"Maps ▴ ":"Left column: ","pick what to show, such as temperature, snow or radar."),
-      li(ph?"Run & region ▴ ":"Right column: ","change the area, tap a forecast hour, or pick an older run from the Run menu."),
+      li("Run and Region ","menus above the map pick an older run or another area. "+(ph?"Hours ▴ ":"The right column ")+"shows which forecast hours are loaded."),
       li("▶ Play ","animates the forecast. "+(ph?"Swipe the slider":"Use the ← → keys")+" to step hour by hour."),
       li("Share ▾ ","copies the image or a link to this exact map."),
       li("☆ ","pins the map to Your maps on the Home page.")]),
       h("button",{class:"tips-x",text:"Got it",onclick(){try{localStorage.setItem("cwx.tips1","1")}catch(e){}tipEl.remove()}})])}}catch(e){}
-  app.append(h("h1",{text:"Models"}),mtabs2,h("div",{class:"vwrap"},[left,h("div",{class:"vmid"},[tipEl,bar,stage]),right]));
+  app.append(h("h1",{text:"Models"}),mtabs2,h("div",{class:"vwrap mwrap"},[left,h("div",{class:"vmid"},[tipEl,selbar,bar,stage]),right]));
   document.onkeydown=e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
   side();setView();
   if(wantRun&&wantRun!==(S.m.tag||tagOf(S.m))){const f0=S.f;openRun(S.m,wantRun).then(()=>{if(wantF&&hrs().includes(+wantF[1])){S.f=+wantF[1];render()}});void f0}

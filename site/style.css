@@ -547,3 +547,12 @@ main>div>.rmode{display:inline-flex;background:var(--hd);margin:0 0 12px}
 .mrunl{display:flex;align-items:center;gap:8px;font-weight:600;font-size:.85rem}
 .mrun{flex:1;min-width:0;padding:5px 6px;border-radius:6px;border:1px solid var(--line,#2a323d);background:var(--panel,transparent);color:inherit;font:inherit;font-weight:500}
 .mrunmsg{margin:6px 0 0;font-size:.78rem;line-height:1.35;opacity:.85}
+/* Models: Run and Region menus above the map; wider page and a map that fills the screen height */
+body[data-page=models] main{max-width:1920px}
+.mwrap{grid-template-columns:220px minmax(0,1fr) 168px}
+.selbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.selb{display:flex;align-items:center;gap:6px;font:600 13px Barlow,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.selb select{font:600 15px Barlow,sans-serif;text-transform:none;letter-spacing:0;padding:6px 8px;background:var(--pn);color:var(--ink);border:1px solid var(--ln);border-radius:6px;max-width:260px}
+.mwrap .vstage>.mapcv{width:100%;max-width:calc((100vh - 150px) * var(--ar,1.45));margin:0 auto}   /* as big as the column allows, never taller than the screen */
+.mwrap .runp{border-bottom:0}
+@media(max-width:900px){.mwrap{grid-template-columns:1fr}.selb select{max-width:none;flex:1}.selb{flex:1;min-width:150px}}
