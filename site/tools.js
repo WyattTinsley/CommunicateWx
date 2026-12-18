@@ -12,6 +12,8 @@ function baseMap(map){const G=dark()?"Dark":"Light",E="https://server.arcgisonli
   L.tileLayer(E+`World_${G}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,{maxZoom:12,attribution:'Base map © <a href="https://www.esri.com/">Esri</a>, HERE, Garmin, © OpenStreetMap contributors'}).addTo(map);
   map.createPane("labels");map.getPane("labels").style.zIndex=450;map.getPane("labels").style.pointerEvents="none";
   L.tileLayer(E+`World_${G}_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,{maxZoom:12,pane:"labels"}).addTo(map)}
+// Leaflet measures its box once; when the page layout settles (fonts, the phone layout) it has to measure again
+const fixSize=(map,el)=>{[60,400,1200].forEach(t=>setTimeout(()=>map.invalidateSize(),t));if(window.ResizeObserver)new ResizeObserver(()=>map.invalidateSize()).observe(el)};
 const fmtT=(iso,tz)=>new Date(iso).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",...(tz?{timeZone:tz}:{})});
 const omCredit=()=>h("p",{class:"note"},["Model data from ",h("a",{href:"https://open-meteo.com/",target:"_blank",rel:"noopener",text:"Open-Meteo.com"})," (CC BY 4.0), which serves the raw NOAA, ECMWF, DWD and Environment Canada model output."]);
 
@@ -29,7 +31,7 @@ window.soundingPage=function(){
     h("p",{class:"lede tl-lede",text:"Pick a model, then tap the map. Sounding: a Skew-T for that exact spot. Cross section: tap a start and an end point to slice through the atmosphere between them."}),
     h("div",{class:"tl-bar"},[h("div",{class:"seg"},modeB),h("label",{class:"selb"},[h("span",{text:"Model"}),msel])]),
     h("div",{class:"tl-grid"},[mapEl,h("div",{},[h("div",{class:"tl-time"},[prev,sl,next,when]),msg,out])]),omCredit());
-  const map=L.map(mapEl,{zoomSnap:.5,worldCopyJump:true}).setView(S.pt,5);baseMap(map);
+  const map=L.map(mapEl,{zoomSnap:.5,worldCopyJump:true}).setView(S.pt,5);baseMap(map);fixSize(map,mapEl);
   let mk=[],line=null;
   function draw(){mk.forEach(m=>map.removeLayer(m));mk=[];if(line){map.removeLayer(line);line=null}
     const dot=(ll,lab)=>{const m=L.circleMarker(ll,{radius:7,color:"#fff",weight:2,fillColor:"#f2a900",fillOpacity:1}).addTo(map);if(lab)m.bindTooltip(lab,{permanent:true,direction:"top",offset:[0,-8]});mk.push(m)};
@@ -157,7 +159,7 @@ window.obsPage=function(){
   app.append(h("h1",{text:"Observations"}),h("p",{class:"lede tl-lede",text:"What's happening right now: the latest reading from about 2,500 airport weather stations, and how much snow actually fell."}),
     h("div",{class:"tl-bar"},[h("div",{class:"seg"},tabs),vl,sl,when]),mapEl,key,snowBox,
     h("p",{class:"note"},["Station data: NWS/FAA ASOS and AWOS stations via the ",h("a",{href:"https://mesonet.agron.iastate.edu/",target:"_blank",rel:"noopener",text:"Iowa Environmental Mesonet"}),". \"Today\" runs from local midnight at each station."]));
-  const map=L.map(mapEl,{zoomSnap:.5,worldCopyJump:true}).setView(S.center,S.zoom);baseMap(map);
+  const map=L.map(mapEl,{zoomSnap:.5,worldCopyJump:true}).setView(S.center,S.zoom);baseMap(map);fixSize(map,mapEl);
   map.on("moveend",()=>{save();plot()});
   const layer=L.layerGroup().addTo(map);let D=null;
   async function data(){if(D&&Date.now()-D.t<5*6e4)return D;const j=await fetch("data/obs.json?t="+Math.floor(Date.now()/3e5)).then(r=>{if(!r.ok)throw 0;return r.json()});D={...j,t:Date.now()};return D}
@@ -256,7 +258,7 @@ window.tropicalPage=function(){
     const t=new Date(c0).toUTCString().slice(0,22).replace(":00 ","Z ");
     wrap.append(h("h2",{text:`${demo?"Example: ":""}${d.name||d.id.toUpperCase()}`}),h("p",{class:"note",text:demo?`A past storm, replayed: the ${t} model run, about 3 days before its peak. Grey lines are the 30 GFS ensemble members; black is the storm's actual path up to then.`:`Model run ${t}. Late models (GFS, Euro, HAFS) can be from the run before. Grey lines are the 30 GFS ensemble members.`}),
       h("div",{class:"tp-grid"},[mapEl,leg]),h("h3",{text:"Intensity (maximum sustained wind)"}),chart);
-    setTimeout(()=>{const map=L.map(mapEl,{zoomSnap:.5,worldCopyJump:true});baseMap(map);const grp=L.layerGroup().addTo(map),all=[];
+    setTimeout(()=>{const map=L.map(mapEl,{zoomSnap:.5,worldCopyJump:true});baseMap(map);fixSize(map,mapEl);const grp=L.layerGroup().addTo(map),all=[];
       const kt=v=>v>=137?"#c10a8a":v>=113?"#d62a22":v>=96?"#f05a20":v>=83?"#f59a1c":v>=64?"#f2c230":v>=34?"#2a9e3a":"#3a86e0";
       function draw(){grp.clearLayers();
         if(showMem)mem.forEach(k=>L.polyline(d.tracks[k].pts.map(p=>[p[1],p[2]]),{color:"#8a94a0",weight:1,opacity:.55,interactive:false}).addTo(grp));
