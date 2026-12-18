@@ -655,6 +655,11 @@ async function next18(){
   const col=r=>{const k=kind(r);return k==="snow"?"#6c8ff0":k==="sleet"?"#9b6be0":k==="freezing rain"?"#e0407c":k?"#2fa35a":"transparent"};
   const cells=rows.map(r=>h("div",{class:"n18c"},[h("span",{class:"n18h",text:hr(r.ms)}),h("span",{class:"n18t",text:Math.round(r.t)+"°"}),
     h("span",{class:"n18p",title:kind(r)||"dry"},[h("i",{style:`height:${Math.min(100,Math.round((r.p||0)/.2*100))}%;background:${col(r)}`})]),h("span",{class:"n18k",text:kind(r)?kind(r).replace("freezing rain","ice"):(r.c!=null&&r.c>70?"cloudy":r.c!=null&&r.c<30?"clear":"")})]));
+  if(NL){const nowH=rows[0];const bub=rows.filter((r,i)=>i%2===0).slice(0,10).map((r,i)=>{const k=kind(r);
+      return h("div",{class:"nl-n18b"+(k?" wet":"")},[h("span",{class:"nl-n18h",text:i===0?"Now":new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric"}).format(new Date(r.ms))}),h("b",{text:Math.round(r.t)+"°"}),
+        h("small",{style:k?"color:"+col(r):"",text:k?(r.p>=.01?r.p.toFixed(2)+" in":k.replace("freezing rain","ice")):(r.c!=null&&r.c>70?"cloudy":r.c!=null&&r.c<30?"clear":"dry")})])});
+    box.replaceChildren(h("div",{class:"n18in nl-n18"},[h("div",{class:"n18top"},[h("h3",{text:"Next 18 hours"}),h("a",{class:"n18more",href:`forecast.html#ap=${a.id}&go=hourly`,text:"Hour by hour →"})]),
+      h("div",{class:"nl-n18row"},bub),h("p",{class:"n18say",text:say})]));box.hidden=false;return}
   box.replaceChildren(h("div",{class:"n18in"},[h("div",{class:"n18top"},[h("h3",{text:"Next 18 hours"}),h("a",{class:"n18more",href:`forecast.html#ap=${a.id}&go=hourly`,text:"Hour by hour →"})]),
     h("p",{class:"n18say",text:say}),h("div",{class:"n18row"},cells),
     h("p",{class:"note",text:`From the ${m.name} ${m.init||""} run, hour by hour at the nearest model grid point. Bars show rain or snow each hour (green rain, blue snow, purple sleet, pink ice).`})]));
@@ -676,6 +681,8 @@ async function whatChanged(){
     const bits=[];if(Math.abs(dq)>=.1)bits.push(`${dq>0?"wetter":"drier"} (${dq>0?"+":"−"}${Math.abs(dq).toFixed(2)} in)`);if(Math.abs(ds)>=.5)bits.push(`${ds>0?"snowier":"less snowy"} (${ds>0?"+":"−"}${Math.abs(ds).toFixed(1)} in)`);if(Math.abs(dt_)>=1.5)bits.push(`${Math.abs(dt_).toFixed(0)}° ${dt_>0?"warmer":"colder"} on average`);
     const fr=t=>t.slice(8,10)+"z";lines.push(`${m.name} (${fr(t0)} → ${fr(t1)} run): `+(bits.length?"the next 7 days turned "+bits.join(", ")+".":"little change for the next 7 days."))}catch(e){}}
   if(!lines.length)return;
+  if(NL){const ic=h("span",{class:"nl-chi"});ic.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg>';
+    box.replaceChildren(h("div",{class:"nl-chg"},[ic,h("div",{},[h("b",{text:"What changed since the last run"}),...lines.map(t=>h("span",{text:t}))]),h("a",{href:`forecast.html#ap=${me.id}`,text:"Compare runs"})]));box.hidden=false;return}
   box.replaceChildren(h("div",{class:"n18in"},[h("div",{class:"n18top"},[h("h3",{text:"What changed since the last run"})]),
     h("ul",{class:"chg"},lines.map(t=>h("li",{text:t}))),h("p",{class:"note",text:"Each ensemble runs dozens of versions of the forecast. When the newest run shifts the same way the one before did, that trend is worth watching; one jump often bounces back."})]));
   box.hidden=false}
@@ -836,6 +843,7 @@ function yourMaps(){const box=document.getElementById("favs"),row=document.getEl
     const del=h("button",{class:"fvx",text:"✕","aria-label":"Remove from Your maps",title:"Remove",onclick(e){e.preventDefault();saveFavs(favs().filter(y=>y.k!==x.k));yourMaps()}});
     const card=h("a",{class:"lm",href:`models.html#${x.m}/${x.r}/${x.p}`},[del,img,h("b",{text:`${m.name} ${p.label||p.name||x.p}`}),h("span",{text:`${reg?reg.label:x.r} · ${m.init||""} · ${vt}`})]);cards.push(card);
     hpThumb(m,x.r,x.p,f).then(u=>{if(u)img.src=u}).catch(()=>{})}
+  if(NL){cards.push(h("a",{class:"lm nl-pin",href:"models.html"},[h("span",{class:"nl-pinp",text:"+"}),h("span",{text:"Star a map on the Models page to pin it here"})]));row.replaceChildren(...cards);box.hidden=false;return}
   row.replaceChildren(...cards);box.hidden=!cards.length}
 async function latestMaps(){const box=document.getElementById("latest"),row=document.getElementById("lmRow");if(!box||!M)return;
   const pick=[["hrrr","refc",3,"HRRR future radar"],["gfs","t2m",24,"GFS temperature, this time tomorrow"],["ifs","qpf_tot",1e4,"Euro total precipitation"],["gfs","snow_tot",1e4,"GFS total snowfall"]];
@@ -941,9 +949,26 @@ function nlAbout(){
   give.replaceChildren(h("span",{class:"nl-abcup",text:"☕"}),h("div",{},[gh,gp,gn]),gb);
   const two=h("div",{class:"nl-ab2"},[story,h("div",{class:"nl-abcol"},[why,follow])]),three=h("div",{class:"nl-ab3"},[data,legal]);
   hero.after(two);two.after(give);give.after(three)}
+// New look, Home (Final mockup): satellite in a rounded box beside the title, pill links, cards, dark footer card
+function nlHome(){
+  const hero=document.querySelector(".home .hero"),sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");
+  if(hero&&sky){const fig=h("figure",{class:"nl-hsat"});hero.append(fig);fig.append(sky);if(cap)fig.append(cap)}
+  const tw=document.getElementById("ywTown");if(tw)tw.classList.add("nl-pillink");
+  document.querySelectorAll(".home .yw-top>a").forEach(a=>{a.classList.add("nl-pillink");a.textContent=a.textContent.replace(/\s*→\s*$/,"")});
+  const sup=document.querySelector(".home .support:not(.getapp)"),app2=document.getElementById("getapp");
+  if(sup){const pair=h("div",{class:"nl-hpair"});sup.before(pair);pair.append(sup);if(app2)pair.append(app2);
+    const sp=sup.querySelector("p");if(sp)sp.textContent="Free with no ads. The map server costs about $20 a month.";
+    if(app2){const ah=app2.querySelector("h2"),ap=app2.querySelector("p"),ab=app2.querySelector(".sup-btn");if(ah)ah.textContent="Put it on your home screen";if(ap)ap.textContent="One tap to radar and maps, like an app.";if(ab)ab.textContent="Add it"}}
+  const ft=document.querySelector(".homefoot");
+  if(ft){const ps=[...ft.querySelectorAll("p")],links=[...ft.querySelectorAll("p a")].filter(a=>!/weather\.gov|#legal/.test(a.getAttribute("href")));
+    const seen=new Set(),pills=links.filter(a=>{const k=a.getAttribute("href");if(seen.has(k))return false;seen.add(k);return true}).map(a=>h("a",{href:a.getAttribute("href"),text:a.textContent.replace(/\s*→\s*$/,"").replace("About CommunicateWx","About").replace("Learn to read the maps","Learn the maps")}));
+    const legal=ps[ps.length-1],intro=ps[0],b=intro.querySelector("b");
+    const txt=h("p",{class:"nl-fti"},[b,(" "+intro.childNodes[1]?.textContent||"").replace(/\s+/g," ").trim().replace(/^/," ")]);
+    ft.replaceChildren(ft.querySelector(".photo"),h("div",{},[txt,h("div",{class:"nl-ftl"},pills),legal]))}}
 async function init(){
   shell();phoneTabs();if(NL)nlInit();applyPhone();unitsWatch();
   if(D.page==="home"){document.getElementById("tick").remove();
+    if(NL)nlHome();
     homeNew();
     photoFallback(".homefoot .photo");
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
