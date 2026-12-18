@@ -1313,7 +1313,7 @@ def _city_labels(ax, proj, pc, arr, lon, lat, R):
         if any((qx - a) ** 2 + ((qy - b) * 1.6) ** 2 < gap ** 2 for a, b in placed): continue
         placed.append((qx, qy))
         ax.plot(px, py, "o", ms=2.6, color="#111", zorder=8)
-        ax.annotate(f"{v:.0f}\u00b0", (px, py), xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=10 if names else 9.5, fontweight="bold", color="#111", zorder=8,
+        ax.annotate(f"{round(v) + 0:.0f}\u00b0", (px, py), xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=10 if names else 9.5, fontweight="bold", color="#111", zorder=8,
                     path_effects=[pe.withStroke(linewidth=2.6, foreground=(1, 1, 1, .85))])
         if names or name in keep:
             ax.annotate(name, (px, py), xytext=(0, -3), textcoords="offset points", ha="center", va="top", fontsize=7, color="#333", zorder=8,
