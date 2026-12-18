@@ -103,6 +103,8 @@ PARAMS = [
     P("snow_kuch", "Surface · Winter", "Total Snowfall (Kuchera)", "in", ["snow_kuch"], lambda f: f["snow_kuch"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True, labels="amt"),
     P("snow24", "Surface · Winter", "24 hr Snowfall (10:1)", "in", ["snow24"], lambda f: f["snow24"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True, labels="amt"),
     P("snow6", "Surface · Winter", "6 hr Snowfall (10:1)", "in", ["snow6"], lambda f: f["snow6"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True),
+    P("snow7d", "Surface · Winter", "7-Day Snowfall (10:1)", "in", ["snow7d"], lambda f: f["snow7d"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True, labels="amt"),
+    P("qpf7d", "Surface · Precipitation", "7-Day Precipitation", "in", ["qpf7d"], lambda f: f["qpf7d"] / 25.4, QPF_LV, ListedColormap(QPF_C), extend="max", na=True),
     P("frzr_tot", "Surface · Winter", "Total Freezing Rain", "in", ["frzr_tot"], lambda f: f["frzr_tot"] / 25.4, ICE_LV, ramp(ICE_C, ICE_LV), extend="max", na=True),
     P("sleet_tot", "Surface · Winter", "Total Sleet (liquid)", "in", ["sleet_tot"], lambda f: f["sleet_tot"] / 25.4, ICE_LV, ramp(SLEET_C, ICE_LV), extend="max", na=True),
     *[P(pid, "Ensemble · Chances", lab, "%", [pid], (lambda k: lambda f: f[k] * 100)(pid), lv(10, 100, 10), ramp(rp, lv(10, 100, 10)), extend="max")
@@ -363,11 +365,38 @@ class GEFS:
                 for k in sp:
                     try: out[k] = cls._get(Hs, k, cls.fields[k[:-2]])
                     except Exception as e: print(f"  [gefs spr f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
-        if _ens.AIRPORTS:                                      # every member at the airports, for Member View & Mean
+        if _ens.AIRPORTS and getattr(cls, "ensmeteo", False):   # every member at the airports, for Member View & Mean
             try:
                 E = _ens.GEFSMem.load(run, f, ["t2m"])
                 if E and E.get("_ens"): out["_ens"] = E["_ens"]
             except Exception as e: print(f"  [gefs members f{f:03d}] {type(e).__name__}: {str(e)[:120]}", flush=True)
+        return out
+
+class GEFSX(GEFS):
+    """GEFS extended range: the 00z run goes out 35 days. Long Range tab: 7-day and total snow and precipitation from
+    the ensemble mean, one map a day (like the ECMWF extended ensemble weekly snow maps, which aren't free data)."""
+    id, name, res = "gefsx", "GEFS Extended (35 day)", "0.5°"
+    long = True; ensmeteo = False; spread = False; weekly = True
+    hours = list(range(24, 841, 24))                         # one map a day
+    acc_hours = list(range(0, 841, 6))                       # totals add up every 6-hour bucket
+    acc_need = ["apcp", "csnow", "t2m"]                      # csnow alone stays the share of members with snow (no single dominant type)
+    params_only = ["snow7d", "qpf7d", "snow_tot", "qpf_tot"]
+    regions_only = ["conus", "na"]
+    keep_runs = 1                                            # one older run besides the newest (small storage)
+    @classmethod
+    def latest_run(cls, now):
+        import requests                                          # the days 17-35 part comes out about a day after the run:
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None).replace(hour=0)     # use the newest 00z run that has day 35
+        for k in range(5):
+            c = t - dt.timedelta(days=k)
+            try:
+                if requests.head(f"https://noaa-gefs-pds.s3.amazonaws.com/gefs.{c:%Y%m%d}/00/atmos/pgrb2ap5/geavg.t00z.pgrb2a.0p50.f840", timeout=20).status_code == 200: return c
+            except Exception: pass
+        raise RuntimeError("no recent GEFS 00z run with day 35 found")
+    @classmethod
+    def load(cls, run, f, need):
+        out = GEFS.load.__func__(cls, run, f, need)              # the mean fields; no member points for this one
+        if out: out.pop("_ens", None)
         return out
 
 class _ECMWFOpen:
@@ -938,7 +967,7 @@ class ICON:
 for _S in (GEFS, IFS, AIFS, GDPS): _S.meteo = True        # every model gets airport meteograms
 AIFS.ai = True
 
-SOURCES = {"hrrr": HRRR, "rrfs": RRFS, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON}
+SOURCES = {"hrrr": HRRR, "rrfs": RRFS, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "gefsx": GEFSX, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON}
 import ens as _ens
 import accum as _acc
 SOURCES.update(_ens.SOURCES)
@@ -1378,10 +1407,10 @@ def work(args):
     try:
         F = S.load(run, f, need)
         if not F: return done, [f"f{f:03d}: not published yet"], None
-        if getattr(S, "acc", False) and any(k in _acc.KEYS for p in ps for k in p["need"]) and f > 0:
+        if getattr(S, "acc", False) and any(k in _acc.KEYS + _acc.WEEK for p in ps for k in p["need"]) and f > 0:
             try:
                 import xarray as xr
-                tot, alat, alon = _acc.totals(mid, run, S.hours, f)
+                tot, alat, alon = _acc.totals(mid, run, getattr(S, "acc_hours", None) or S.hours, f)
                 for k, v in tot.items(): F[k] = xr.DataArray(v, coords={"latitude": alat, "longitude": alon}, dims=("latitude", "longitude"))
             except Exception as e:
                 notes.append(f"f{f:03d} totals: {type(e).__name__}: {str(e)[:120]}")
@@ -1482,7 +1511,7 @@ RENDER_VERSION = 9   # bump when map styling changes so cached frames are redraw
 
 def model_params(S):
     """Parameters whose input fields this source can supply."""
-    keys = set(S.fields) | set(getattr(S, "derived", ())) | {"d2m"} | (set(_acc.KEYS) if getattr(S, "acc", False) else set()) | ({k + "_s" for k in ("t2m", "msl", "z500", "t850")} if getattr(S, "spread", False) else set())
+    keys = set(S.fields) | set(getattr(S, "derived", ())) | {"d2m"} | (set(_acc.KEYS) if getattr(S, "acc", False) else set()) | (set(_acc.WEEK) if getattr(S, "weekly", False) else set()) | ({k + "_s" for k in ("t2m", "msl", "z500", "t850")} if getattr(S, "spread", False) else set())
     if "snod" not in S.fields: keys.discard("snod_chg")
     if "tmax" not in S.fields: keys -= {"tmax24", "tmin24"}
     only = getattr(S, "params_only", None)
@@ -1513,9 +1542,9 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
     if S.meteo or getattr(S, "ensmeteo", False) or getattr(S, "hourly_points", False):
         try: load_airports(); _ens.AIRPORTS = [a for a in AIRPORTS if a["big"]]
         except Exception as e: notes.append(f"airports: {type(e).__name__}: {str(e)[:100]}")
-    if todo and getattr(S, "acc", False) and any(i in _acc.KEYS for i in ids):
+    if todo and getattr(S, "acc", False) and any(i in _acc.KEYS + _acc.WEEK for i in ids):
         os.environ.setdefault("CWX_ACC_DIR", str(cache / "acc"))
-        try: _acc.ensure(mid, run, [h for h in S.hours if h <= max(todo)], procs=procs or getattr(S, "procs", None) or os.cpu_count() or 2)
+        try: _acc.ensure(mid, run, [h for h in (getattr(S, "acc_hours", None) or S.hours) if h <= max(todo)], procs=procs or getattr(S, "procs", None) or os.cpu_count() or 2)
         except Exception as e: notes.append(f"totals records: {type(e).__name__}: {str(e)[:100]}")
     jobs = [(mid, run.isoformat(), f, outroot, ids) for f in todo]
     if jobs:
@@ -1579,7 +1608,7 @@ def assemble(mid, outroot, run, cache, hrs):
         rr = {reg: sorted(h) for reg, h in have.get(p["id"], {}).items() if reg in REGIONS}
         if not rr: continue
         params.append({"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "regions": rr})
-    entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), "init": f"{run:%HZ %m/%d}", "ens": bool(getattr(S, "ens", False)), "ai": bool(getattr(S, "ai", False)), "sig": f"v{RENDER_VERSION}-" + "-".join(sorted(REGIONS))[:0] + str(len(REGIONS)),
+    entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), "init": f"{run:%HZ %m/%d}", "ens": bool(getattr(S, "ens", False)), "ai": bool(getattr(S, "ai", False)), "long": bool(getattr(S, "long", False)), "sig": f"v{RENDER_VERSION}-" + "-".join(sorted(REGIONS))[:0] + str(len(REGIONS)),
              "regions": [{"id": k, "label": v["label"], "group": v["group"]} for k, v in REGIONS.items()], "params": params}
     if S.meteo:
         try: entry["meteo"] = write_meteo(mid, run, outroot, pbh)

@@ -11,7 +11,13 @@ import io, os, numpy as np
 LAT, LON = (8.0, 78.0), (180.0, 320.0)          # North America incl. Alaska/Hawaii, longitudes 0-360
 NEED = ["apcp", "tpacc", "sfacc", "ipacc", "zracc", "crain", "csnow", "cicep", "cfrzr", "t2m", "t850", "t925", "t700", "snod", "tmax", "tmin"]
 KEYS = ("qpf_tot", "qpf24", "snow_tot", "snow24", "snow6", "snow_kuch", "sleet_tot", "frzr_tot", "snod_chg", "tmax24", "tmin24")
+WEEK = ("qpf7d", "snow7d")          # 7-day totals, only for the long-range model (GEFS Extended)
 PUBLIC = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstrip("/")
+
+
+def _key(mid, tag, f):
+    """Storage key of one record. GEFS Extended records changed format (snow share), so they live one folder down."""
+    return f"acc/{mid}/{tag}/" + ("w2/" if mid == "gefsx" else "") + f"{f:03d}.npz"
 
 
 def _dir(mid, tag):
@@ -56,6 +62,8 @@ def build(S, F, f):
         st = np.stack([np.nan_to_num(m) for m in masks]) * np.array([1.0, 1.02, 1.04, 1.06])[:, None, None]
         cat = np.where(st.max(0) > 0.05, st.argmax(0), 0)
         rec["c"] = cat.astype("uint8")
+    elif masks[1] is not None:                     # only the snow share is there (ensemble mean: the fraction of members with snow)
+        rec["sf"] = np.clip(np.nan_to_num(masks[1]), 0, 1).astype("float16")
     # snow depth (m) for the depth-change map; 6 h high/low (K) for the 24 h high/low maps (or the 2 m temperature)
     for k, src in (("d", "snod"), ("x", "tmax"), ("n", "tmin"), ("t", "t2m")):
         v = get(src)
@@ -73,7 +81,7 @@ def save(mid, tag, f, rec, upload=True):
     buf = io.BytesIO(); np.savez_compressed(buf, **rec)
     data = buf.getvalue()
     (_dir(mid, tag) / f"{f:03d}.npz").write_bytes(data)
-    if upload: _upload(f"acc/{mid}/{tag}/{f:03d}.npz", data)
+    if upload: _upload(_key(mid, tag, f), data)
 
 
 _s3 = None
@@ -103,7 +111,7 @@ def _fetch(mid, tag, f):
     import requests
     try:
         import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import r2read   # straight from storage (no robot check)
-        b = r2read.get_bytes(f"{os.environ.get('CWX_PREFIX', '')}acc/{mid}/{tag}/{f:03d}.npz")
+        b = r2read.get_bytes(os.environ.get('CWX_PREFIX', '') + _key(mid, tag, f))
         if b and b[:2] == b"PK":
             (_dir(mid, tag) / f"{f:03d}.npz").write_bytes(b); return True
     except Exception: pass
@@ -160,7 +168,7 @@ def totals(mid, run, hours, f):
     ref = recs.get(f) or next(iter(recs.values()))
     shp = ref["lat"].shape + ref["lon"].shape
     z = lambda: np.zeros(shp, dtype="float32")
-    out = {k: z() for k in KEYS}
+    out = {k: z() for k in KEYS + WEEK}
     prev = 0
     for h in hs:
         if h == 0: continue
@@ -177,12 +185,13 @@ def totals(mid, run, hours, f):
         typed = {}
         for key, ci in (("S", 1), ("I", 2), ("Z", 3)):
             v = interval(key)
-            if v is None: v = q * (cat == ci) if cat is not None else z()
+            if v is None: v = q * (cat == ci) if cat is not None else (q * r["sf"].astype("float32") if key == "S" and "sf" in r else z())
             typed[key] = v
         snow = typed["S"]; kr = r["k"].astype("float32") if "k" in r else 10.0
         out["qpf_tot"] += q; out["snow_tot"] += snow; out["snow_kuch"] += snow * kr / 10.0
         out["sleet_tot"] += typed["I"]; out["frzr_tot"] += typed["Z"]
         if h > f - 24: out["qpf24"] += q; out["snow24"] += snow
+        if h > f - 168: out["qpf7d"] += q; out["snow7d"] += snow
         if h == f: out["snow6"] = snow * (6.0 / gap)
         prev = h
     if "T" in recs.get(f, {}): out["qpf_tot"] = recs[f]["T"].astype("float32")   # exact run total when the model gives it

@@ -295,7 +295,7 @@ def models_step():
             DELETE.append(f"acc/{mid}/{old['tag']}/")                  # running-total records only matter for the newest run
         kh = getattr(S, "keep_hours", None)                   # HRRR runs every hour: keep the last 12 hours of runs instead of 4
         age = lambda t: (run - dt.datetime.strptime(t, "%Y%m%d%H")).total_seconds() / 3600
-        keep = [p for p in prev if age(p["tag"]) <= kh] if kh else prev[:KEEP_RUNS]
+        keep = [p for p in prev if age(p["tag"]) <= kh] if kh else prev[:getattr(S, "keep_runs", KEEP_RUNS)]
         for p in prev:
             if p not in keep: DELETE.append(f"h/{mid}/{p['tag']}/")
         entry["prev"] = keep
