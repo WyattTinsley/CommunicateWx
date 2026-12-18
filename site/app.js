@@ -443,15 +443,15 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const avail=S.m.params.filter(p=>regOK(S.r,p)),groups=[...new Set(avail.map(p=>p.group))];
     const easy=typeof isSimple==="function"&&isSimple()?SIMPLE_MAPS.map(([id,nm])=>[avail.find(p=>p.id===id),nm]).filter(x=>x[0]):[];
     if(easy.length&&cur()&&!easy.some(([p])=>p.id===S.p))easy.push([cur(),cur().label]);       // the map a link opened stays in the list
-    if(easy.length)left.replaceChildren(h("h3",{text:"Everyday maps"}),...easy.map(([p,nm])=>h("button",{class:"pi",text:nm,"aria-current":p.id===S.p?"true":false,onclick(){stop();S.p=p.id;setView();side()}})),
-        h("p",{class:"simple-more"},["Showing the everyday maps. ",h("button",{class:"linkb",text:`See all ${avail.length} maps (Expert view)`,onclick(){setMode("expert")}})]));
+    if(easy.length)left.replaceChildren(h("h3",{text:"Main products"}),...easy.map(([p,nm])=>h("button",{class:"pi",text:nm,"aria-current":p.id===S.p?"true":false,onclick(){stop();S.p=p.id;setView();side()}})),
+        h("p",{class:"simple-more"},["Simple view shows the most-used products. ",h("button",{class:"linkb",text:`Show all ${avail.length} products (Expert view)`,onclick(){setMode("expert")}})]));
     else{const secs=typeof sectionOf==="function"?[...new Map(groups.map(g=>{const x=sectionOf(g);return[x[0],x]})).values()].sort((a,b)=>{const i=x=>{const k=SECTIONS.findIndex(y=>y[0]===x[0]);return k<0?99:k};return i(a)-i(b)}):groups.map(g=>[g,"",[g]]);
       left.replaceChildren(h("h3",{text:"Product Selection"}),filt,...secs.map(([name,ico,gs])=>{
         const inside=gs.filter(g=>groups.includes(g)),ps=avail.filter(p=>inside.includes(p.group)&&(!S.pop||p.popular));if(!ps.length)return null;
         const op=S.open[name]!==undefined?S.open[name]:ps.some(p=>p.id===S.p);
         const items=inside.flatMap(g=>{const q=ps.filter(p=>p.group===g);if(!q.length)return[];const sh=inside.length>1&&typeof SUBHEAD!=="undefined"?SUBHEAD[g]:null;
           return[sh?h("div",{class:"psub",text:sh}):null,...q.map(p=>h("button",{class:"pi",text:p.label+" ("+p.units+")","aria-current":p.id===S.p?"true":false,onclick(){stop();S.p=p.id;setView();side()}}))]});
-        return h("div",{class:"grp"},[h("button",{class:"gh sec","aria-expanded":op?"true":"false",onclick(){S.open[name]=!op;side()}},[h("span",{class:"sico","aria-hidden":"true",text:ico}),h("span",{text:name}),h("span",{class:"scount",text:String(ps.length)}),h("span",{class:"chev",text:op?"▾":"▸"})]),...(op?items:[])]);
+        return h("div",{class:"grp"},[h("button",{class:"gh sec","aria-expanded":op?"true":"false",onclick(){S.open[name]=!op;side()}},[ico?h("span",{class:"sico","aria-hidden":"true",text:ico}):null,h("span",{text:name}),h("span",{class:"scount",text:String(ps.length)}),h("span",{class:"chev",text:op?"▾":"▸"})]),...(op?items:[])]);
       }))}
     right.replaceChildren(runp);   // the Run and Region menus sit above the map (selbar), so the map gets the room
   }
@@ -744,7 +744,7 @@ function homeTour(){const ph=isPhone();tour([
   {sel:".hero-big",t:"Start here",d:"My Forecast gives your town's week from every model. Radar is live. Models has the same maps forecasters use."},
   {sel:"#yourwx",t:"Your weather",d:"Conditions right now, any alerts, and what changed since the last model run. Tap \"change town\" to pick yours."},
   {sel:"#latest",t:"Latest model maps",d:"Tap any map to open it. On the Models page, ☆ pins a map to this page and Share copies the image or a link."},
-  {sel:".modeb",t:"Simple or Expert",d:"Simple view shows the everyday maps with plain names. Switch to Expert for every product."},
+  {sel:".modeb",t:"Simple or Expert",d:"Simple view lists the most-used products. Expert view lists every product."},
   {sel:ph?".ptabs":"header nav",t:"Getting around",d:ph?"These tabs take you anywhere. Under More you'll find Meteograms, Learn, Outlooks and the °F/°C switch.":"Learn explains how to read every map. The °F button in the corner switches to metric."}])}
 function favs(){try{return JSON.parse(localStorage.getItem("cwx.favs")||"[]")}catch(e){return[]}}
 function saveFavs(F){try{localStorage.setItem("cwx.favs",JSON.stringify(F))}catch(e){}}

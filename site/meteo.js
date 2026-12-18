@@ -1,10 +1,10 @@
 /* Meteograms: point forecasts for US airports, drawn in the browser from per-state JSON. */
 const NS="http://www.w3.org/2000/svg";
 const sv=(t,a={},k=[])=>{const e=document.createElementNS(NS,t);for(const n in a)e.setAttribute(n,a[n]);[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
-const CGROUPS=[["Summaries",[["glance","Week at a Glance",""],["hilo","Daily High/Low Temp.","°F"],["mmq","Max/Min 6Hr 2M Temp. + QPF + Snow","°F · in"],["sfc","Surface Summary","°F · mph · % · in"],["winter","Winter Weather Summary","in"]]],
+const CGROUPS=[["Summaries",[["glance","Week at a Glance",""],["hilo","Daily Maximum/Minimum Temperature","°F"],["mmq","6 hr Max/Min 2 m Temperature, QPF & Snowfall","°F · in"],["sfc","Surface Summary","°F · mph · % · in"],["winter","Winter Weather Summary","in"]]],
   ["Single Parameter",[["temp","2 m Temperature & Dew Point","°F"],["precip","6 hr Precipitation (QPF)","in"],["wind","10 m Wind & Gusts","mph"],["pres","Mean Sea Level Pressure","hPa"],["cloud","Total Cloud Cover","%"],["cape","CAPE & Precipitable Water","J/kg · mm"]]],
   ["Sounding",[["snd","Sounding (Skew-T)","°C · kt"]]],
-  ["Multi-run",[["dmr_t2m","2m Temperature","°F"],["dmr_qpf6","6-Hour QPF","in"],["dmr_qpf24","24-Hour QPF","in"],["dmr_qpft","Total QPF","in"],["dmr_snow24","24-Hour Snow (10:1)","in"],["dmr_snowt","Total Snow (10:1)","in"]]]];
+  ["Multi-run",[["dmr_t2m","2 m Temperature","°F"],["dmr_qpf6","6-Hour QPF","in"],["dmr_qpf24","24-Hour QPF","in"],["dmr_qpft","Total QPF","in"],["dmr_snow24","24-Hour Snow (10:1)","in"],["dmr_snowt","Total Snow (10:1)","in"]]]];
 const CHARTS=CGROUPS.flatMap(([g,cs])=>cs.map(c=>[...c,g]));
 // Cell colours (same scales as the total maps) and a temperature ramp for the table rows
 const CQ_LV=[.01,.05,.1,.2,.3,.4,.5,.6,.7,.8,.9,1,1.25,1.5,1.75,2,2.5,3,4,5,6,8,10,12,15],CQ_C=["#e6e6e6","#bdbdbd","#b6eea4","#7ed67a","#4ec24e","#2a9e3a","#11802c","#86d6f2","#5aaee8","#3a86e0","#2a5ec8","#1c3c9e","#f7f06a","#f7d040","#f7b230","#f07a20","#e3321e","#c0141c","#8f0818","#e07ad6","#c44ac8","#a822b4","#cbb0f2","#e0d0fa","#f2e8ff"];
@@ -15,7 +15,7 @@ function tcol(v){if(v==null)return null;const a=TANCH;if(v<=a[0][0])return a[0][
 const bandCol=(v,lv,cs)=>{if(v==null||v<lv[0])return null;let c=cs[0];lv.forEach((t,i)=>{if(v>=t)c=cs[i]});return c};
 const darkCell=c=>{if(!c)return false;const m=c.startsWith("#")?hex2(c):c.match(/\d+/g).map(Number);return(m[0]*.299+m[1]*.587+m[2]*.114)<120};
 const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-const ECH=[["Summaries",[["dhl","Daily High/Low Temp.","°F"],["ua_500850","500 mb Height & 850 mb Temp.","dam / °C"]]],
+const ECH=[["Summaries",[["dhl","Daily Maximum/Minimum Temperature","°F"],["ua_500850","500 mb Height & 850 mb Temperature","dam / °C"]]],
   ["Plumes",[["qplume","Total QPF Plume","in"],["splume","Total Snow Plume (10:1)","in"],["pl_t2m","2 m Temperature Plume","°F"]]],
   ["Member View & Mean",[["mv_tmax","Daily High Temp.","°F"],["mv_tmin","Daily Low Temp.","°F"],["mv_t2m","2 m Temperature","°F"],["mv_qpf24","24-Hour QPF","in"],["mv_qpft","Total QPF","in"],
     ["mv_snow24","24-Hour Snow (10:1)","in"],["mv_snowt","Total Snow (10:1)","in"],["mv_tcc","Cloud Cover","%"],["mv_gust","6-Hour Max Gust","mph"],["mv_wind","10 m Wind Speed","mph"],["mv_cape","CAPE (most unstable)","J/kg"],
@@ -783,7 +783,7 @@ function meteo(){
   function sides(){
     const easy=typeof isSimple==="function"&&isSimple(),ev=isEns(S.m)&&S.m.ensmeteo.vars,keep=c=>(!ev||!EFLAT.some(x=>x[0]===c[0])||ev.includes(EVAR(c[0])))&&(!easy||SIMPLE_CHARTS.includes(c[0])||c[0]===S.ch);
     const plist=G=>G.flatMap(([g,cs])=>{const k=cs.filter(keep);return k.length?[h("div",{class:"pgh",text:g}),...k.map(c=>h("button",{class:"pi",text:c[1],"aria-current":c[0]===S.ch?"true":false,onclick(){S.ch=c[0];go()}}))]:[]});
-    const more=easy?h("p",{class:"simple-more"},["Showing the everyday charts. ",h("button",{class:"linkb",text:"See every chart (Expert view)",onclick(){setMode("expert")}})]):null;
+    const more=easy?h("p",{class:"simple-more"},["Simple view shows the most-used charts. ",h("button",{class:"linkb",text:"Show all charts (Expert view)",onclick(){setMode("expert")}})]):null;
     if(isEns(S.m))left.replaceChildren(h("h3",{text:"Parameter Selection"}),h("h4",{text:S.m.name+" · "+(S.m.ensmeteo.n||"")+" members"}),runBox(),...plist(ECH),...(more?[more]:[]));
     else left.replaceChildren(h("h3",{text:"Parameter Selection"}),h("h4",{text:S.m.name+" · Global"}),runBox(),...plist(CGROUPS),...(more?[more]:[]));
     const q=h("input",{type:"search",placeholder:"Find an airport or state",value:S.q,"aria-label":"Find an airport",oninput(){S.q=q.value;list()}}),box=h("div",{class:"rlist"});

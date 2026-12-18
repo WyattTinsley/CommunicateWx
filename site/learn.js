@@ -8,18 +8,19 @@ function setMode(m){try{localStorage.setItem("cwxMode",m)}catch(e){}location.rel
 document.documentElement.dataset.mode=CWX_MODE;
 
 // Maps shown in Simple view, in this order, with friendly names
-const SIMPLE_MAPS=[["refc","Simulated radar"],["ptype","Rain, snow or ice?"],["t2m","Temperature"],["t2m_anom","Warmer or colder than normal?"],["snow_kuch","Snow totals"],
-  ["qpf_tot","Total rain & melted snow"],["qpf24","Rain & melted snow, last 24 hours"],["frzr_tot","Ice from freezing rain"],["wind10","Wind"],["gust","Wind gusts"],
-  ["mslp","Highs, lows & storm systems"],["cloud","Clouds"],["z500","Jet stream pattern"]];
+const SIMPLE_MAPS=[["refc","Simulated Radar Reflectivity"],["ptype","Precipitation Type"],["t2m","2 m Temperature"],["t2m_anom","2 m Temperature Anomaly"],["snow_kuch","Total Snowfall (Kuchera)"],
+  ["qpf_tot","Total Precipitation"],["qpf24","24 hr Precipitation"],["frzr_tot","Freezing Rain Accumulation"],["wind10","10 m Wind Speed"],["gust","10 m Wind Gust"],
+  ["mslp","Mean Sea Level Pressure"],["cloud","Total Cloud Cover"],["z500","500 mb Height"]];
 const SIMPLE_CHARTS=["glance","hilo","mmq","winter","sfc","temp","precip","qplume","splume","dhl","pl_t2m","mv_tmax","mv_tmin","mv_snowt","spread_qpf","spread_snow"];
 
-// Expert product list: the model groups folded into six sections, each with short sub-headers
-const SECTIONS=[["Temperature","🌡️",["Surface · Temperature"]],["Rain, Snow & Ice","🌨️",["Surface · Precipitation","Surface · Winter"]],
-  ["Wind & Storm Systems","🌀",["Surface · Pressure & Wind"]],["Clouds, Moisture & Thunderstorms","⛈️",["Surface · Clouds","Surface · Moisture","Surface · Convection"]],
-  ["Upper Air (Jet Stream)","✈️",["Upper Air · 850 mb","Upper Air · 500 mb","Upper Air · 250 mb"]],["Ensemble Spread","📊",["Ensemble · Spread"]]];
-const SUBHEAD={"Surface · Precipitation":"Rain & totals","Surface · Winter":"Snow & ice","Surface · Clouds":"Clouds","Surface · Moisture":"Moisture","Surface · Convection":"Thunderstorms & severe",
-  "Upper Air · 850 mb":"850 mb · about 5,000 ft","Upper Air · 500 mb":"500 mb · about 18,000 ft","Upper Air · 250 mb":"250 mb · jet stream level"};
-const sectionOf=g=>(SECTIONS.find(x=>x[2].includes(g))||[g,"•",[g]]);
+// Expert product list: the model groups folded into sections (level, then type), with sub-headers where a section has several
+const SECTIONS=[["Surface \u203a Temperature","",["Surface · Temperature"]],["Surface \u203a Precipitation","",["Surface · Precipitation"]],["Surface \u203a Winter","",["Surface · Winter"]],
+  ["Surface \u203a Pressure & Wind","",["Surface · Pressure & Wind"]],["Surface \u203a Clouds & Moisture","",["Surface · Clouds","Surface · Moisture"]],
+  ["Severe \u203a Instability & Shear","",["Surface · Convection"]],
+  ["Upper Air","",["Upper Air · 850 mb","Upper Air · 700 mb","Upper Air · 500 mb","Upper Air · 250 mb"]],
+  ["Ensemble \u203a Probabilities","",["Ensemble · Probabilities","Ensemble · Chances"]],["Ensemble \u203a Spread","",["Ensemble · Spread"]]];
+const SUBHEAD={"Surface · Clouds":"Clouds","Surface · Moisture":"Moisture","Upper Air · 850 mb":"850 mb","Upper Air · 700 mb":"700 mb","Upper Air · 500 mb":"500 mb","Upper Air · 250 mb":"250 mb"};
+const sectionOf=g=>(SECTIONS.find(x=>x[2].includes(g))||[g.replace(" · "," \u203a "),"",[g]]);
 
 // ---------------------------------------------------------------- glossary (hover or tap a dotted word)
 const GLOSS={
@@ -277,7 +278,7 @@ function townPicker(all,cur,onPick,loadState,withGeo){
     h("div",{class:"tprow"},[h("label",{class:"tplab",text:"Or choose"}),ss,as])]),sync}}
 
 // ---------------------------------------------------------------- shared header pieces (called from app.js shell())
-function modeToggle(){return h("button",{class:"modeb",title:"Simple view shows the everyday maps with plain names; Expert view shows every product",text:isSimple()?"Simple view":"Expert view","aria-label":"Switch between simple and expert view",onclick(){setMode(isSimple()?"expert":"simple")}})}
+function modeToggle(){return h("button",{class:"modeb",title:"Simple view lists the most-used products; Expert view lists every product",text:isSimple()?"Simple view":"Expert view","aria-label":"Switch between simple and expert view",onclick(){setMode(isSimple()?"expert":"simple")}})}
 
 // Glossary bubble: one floating box, placed under (or above) the word and always kept inside the screen,
 // so on a phone a definition near the right edge never runs off the side.
