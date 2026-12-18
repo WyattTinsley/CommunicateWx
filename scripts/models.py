@@ -46,6 +46,8 @@ CLOUD = [(0, "#2a6fd0"), (30, "#9ab8d8"), (60, "#c8d0d8"), (100, "#f4f6f8")]
 PWAT = [(0, "#f5e9c8"), (10, "#d8c890"), (20, "#8fd0a0"), (35, "#2aa89a"), (50, "#2d78d0"), (65, "#5a3fc4"), (80, "#c46bd0")]
 
 def lv(lo, hi, st): return list(np.arange(lo, hi + st / 2, st))
+VORT_LV = lv(12, 52, 2)              # absolute vorticity, 10^-5 per second: Earth's own spin is about 10 at mid-latitudes
+VORT_C = [(12, "#fff4a8"), (16, "#ffd84a"), (22, "#f7a12b"), (28, "#ec5a1e"), (34, "#c4161c"), (42, "#8b0a5a"), (52, "#4e1a8c")]
 
 def anom_cmap(lim, step):
     levels = lv(-lim, lim, step)
@@ -121,6 +123,9 @@ PARAMS = [
     P("t850_anom", "Upper Air · 850 mb", "850 mb Temperature Anomaly", "°C", ["t850"], None, a_c, a_c_cm, anom=("t850", lambda f, c: f["t850"] - c)),
     P("z500", "Upper Air · 500 mb", "500 mb Height", "dam", ["z500"], lambda f: f["z500"] / 10, Z5_LV, ramp(HGT, Z5_LV), contour=lambda f: f["z500"] / 10, cont_levels=lv(480, 600, 6)),
     P("z500_anom", "Upper Air · 500 mb", "500 mb Height Anomaly", "dam", ["z500"], None, a_z, a_z_cm, contour=lambda f: f["z500"] / 10, cont_levels=lv(480, 600, 6), anom=("z500", lambda f, c: (f["z500"] - c) / 10)),
+    *[P(f"vort{l}", f"Upper Air · {l} mb", f"{l} mb Height & Absolute Vorticity", "10⁻⁵ s⁻¹", [f"z{l}", f"vort{l}", f"u{l}", f"v{l}"],
+        (lambda k: lambda f: f[k] * 1e5)(f"vort{l}"), VORT_LV, ramp(VORT_C, VORT_LV), contour=(lambda k: lambda f: f[k] / 10)(f"z{l}"),
+        cont_levels={500: lv(480, 600, 6), 700: lv(240, 330, 3), 850: lv(105, 165, 3)}[l], wind=(f"u{l}", f"v{l}"), extend="max") for l in (500, 700, 850)],
     P("jet250", "Upper Air · 250 mb", "250 mb Wind Speed", "kt", ["u250", "v250"], lambda f: np.hypot(f["u250"], f["v250"]) * 1.94384, lv(30, 230, 10), ramp(JET, lv(30, 230, 10)), wind=("u250", "v250"), extend="max"),
     P("mslp_anom", "Surface · Pressure & Wind", "MSLP Anomaly", "hPa", ["msl"], None, a_p, a_p_cm, contour=lambda f: f["msl"] / 100, cont_levels=lv(940, 1080, 4), anom=("msl", lambda f, c: (f["msl"] - c) / 100)),
 ]
@@ -186,7 +191,7 @@ US_REGIONS = {  # id: (label, [west, east, south, north]) -- East Coast and cent
     "ak": ("Alaska", [-170, -130, 53, 72]), "hi": ("Hawaii", [-161, -154, 18.5, 22.5]),
 }
 REGION_PARAMS = ["ps1", "ps3", "ps6", "pq05", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "wind10", "z500_anom", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot",
-                 "stp", "uh", "wchill", "snod_chg"]; REGION_MAXH = 999
+                 "stp", "uh", "wchill", "snod_chg", "vort500"]; REGION_MAXH = 999
 STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10", "qpf_tot", "snow_tot"]; STATE_MAXH = 999
 STATE_SHORT = {}   # (frames now live on R2 in bundles, so states get every product to the end of the run)
 STATE_OVERRIDE = {"ak": [-170, -130, 53, 72], "hi": [-161, -154, 18.5, 22.5]}
@@ -244,6 +249,34 @@ def clim_field(key, valid, like):
 _ONLY_REGIONS = set(filter(None, os.environ.get("MODEL_REGIONS", "").split(",")))   # test runs: limit regions
 _SKIP_REGIONS = set(filter(None, os.environ.get("MODEL_SKIP_REGIONS", "").split(",")))   # big maps the server already draws
 
+# ---- Vorticity: absolute vorticity (relative vorticity of the wind plus the Earth's spin), worked out here from the
+# u/v wind at each level so every model gets the same map, whether or not it sends vorticity itself.
+VORT_LEVELS = (500, 700, 850)
+VORT_NCEP = {**{f"{c}{l}": f":{'UGRD' if c == 'u' else 'VGRD'}:{l} mb" for c in "uv" for l in VORT_LEVELS}, "z700": ":HGT:700 mb", "z850": ":HGT:850 mb"}
+VORT_ECMWF = {**{f"{c}{l}": (c, "pl", l) for c in "uv" for l in VORT_LEVELS}, "z700": ("gh", "pl", 700), "z850": ("gh", "pl", 850)}
+
+def vort_fields(need):
+    """The wind fields a vorticity map needs, in place of the vorticity itself."""
+    out = set(need)
+    for l in VORT_LEVELS:
+        if f"vort{l}" in out: out.discard(f"vort{l}"); out |= {f"u{l}", f"v{l}"}
+    return sorted(out)
+
+def add_vort(F):
+    """Absolute vorticity (1/s) at each level that has u and v, on the model's latitude/longitude grid."""
+    for l in VORT_LEVELS:
+        u, v = F.get(f"u{l}"), F.get(f"v{l}")
+        if u is None or v is None or f"vort{l}" in F: continue
+        try:
+            la = np.radians(np.asarray(u.latitude.values, "float64")); lo = np.radians(np.asarray(u.longitude.values, "float64"))
+            if la.ndim != 1 or lo.ndim != 1: continue
+            U, V = np.asarray(u.values, "float64"), np.asarray(v.values, "float64"); R = 6.371e6
+            dv_dlo = np.gradient(V, lo, axis=1); du_dla = np.gradient(U * np.cos(la)[:, None], la, axis=0)
+            cos = np.maximum(np.cos(la), 0.02)[:, None]
+            zeta = (dv_dlo - du_dla) / (R * cos) + 2 * 7.292e-5 * np.sin(la)[:, None]
+            F[f"vort{l}"] = u.copy(data=zeta.astype("float32"))
+        except Exception as e: print(f"  vorticity {l} mb: {type(e).__name__}: {str(e)[:80]}", flush=True)
+
 class GFS:
     id, name, res, meteo = "gfs", "GFS", "0.25°", True
     hours = list(range(0, 241, 6)) + list(range(252, 385, 12))   # 6-hourly to day 10, then 12-hourly to day 16
@@ -255,7 +288,8 @@ class GFS:
               "crain": ":CRAIN:surface", "csnow": ":CSNOW:surface", "cicep": ":CICEP:surface", "cfrzr": ":CFRZR:surface", "z1000": ":HGT:1000 mb",
               "tmax": ":TMAX:2 m above ground", "tmin": ":TMIN:2 m above ground",
               "tpacc": ":APCP:surface", "t925": ":TMP:925 mb", "t700": ":TMP:700 mb",
-              "hlcy3": ":HLCY:3000-0 m above ground", "ushr6": ":UGRD:500 mb", "vshr6": ":VGRD:500 mb", "snod": ":SNOD:surface"}
+              "hlcy3": ":HLCY:3000-0 m above ground", "ushr6": ":UGRD:500 mb", "vshr6": ":VGRD:500 mb", "snod": ":SNOD:surface",
+              **VORT_NCEP}
     acc = True
     @staticmethod
     def H(run, f):
@@ -321,7 +355,7 @@ class GEFS:
               "u10": ":UGRD:10 m above ground", "v10": ":VGRD:10 m above ground", "apcp": ":APCP:surface",
               "pwat": ":PWAT:entire atmosphere", "tcc": ":TCDC:entire atmosphere", "t850": ":TMP:850 mb", "z500": ":HGT:500 mb",
               "z1000": ":HGT:1000 mb", "u250": ":UGRD:250 mb", "v250": ":VGRD:250 mb",
-              "crain": ":CRAIN:surface", "csnow": ":CSNOW:surface", "cicep": ":CICEP:surface", "cfrzr": ":CFRZR:surface"}
+              "crain": ":CRAIN:surface", "csnow": ":CSNOW:surface", "cicep": ":CICEP:surface", "cfrzr": ":CFRZR:surface", **VORT_NCEP}
     @staticmethod
     def H(run, f, member="avg"):
         from herbie import Herbie
@@ -503,7 +537,7 @@ class IFS(_ECMWFOpen):
     fields = {"t2m": ("2t", "sfc"), "d2m": ("2d", "sfc"), "msl": ("msl", "sfc"), "u10": ("10u", "sfc"), "v10": ("10v", "sfc"),
               "gust": ("10fg", "sfc"), "tcc": ("tcc", "sfc"), "pwat": ("tcwv", "sfc"), "cape": ("mucape", "sfc"),
               "t850": ("t", "pl", 850), "z500": ("gh", "pl", 500), "z1000": ("gh", "pl", 1000), "u250": ("u", "pl", 250), "v250": ("v", "pl", 250),
-              "apcp": ("tp", "sfc"), "tpacc": ("tp", "sfc"), "sfacc": ("sf", "sfc"), "t925": ("t", "pl", 925), "t700": ("t", "pl", 700)}
+              "apcp": ("tp", "sfc"), "tpacc": ("tp", "sfc"), "sfacc": ("sf", "sfc"), "t925": ("t", "pl", 925), "t700": ("t", "pl", 700), **VORT_ECMWF}
     acc = True
     @classmethod
     def ptype(cls, run, f, rows, prev, out):
@@ -521,7 +555,7 @@ class AIFS(_ECMWFOpen):
     fields = {"t2m": ("2t", "sfc"), "d2m": ("2d", "sfc"), "msl": ("msl", "sfc"), "u10": ("10u", "sfc"), "v10": ("10v", "sfc"),
               "tcc": ("tcc", "sfc"), "pwat": ("tcw", "sfc"), "t850": ("t", "pl", 850), "z500": ("gh", "pl", 500), "z1000": ("gh", "pl", 1000),
               "u250": ("u", "pl", 250), "v250": ("v", "pl", 250), "apcp": ("tp", "sfc"),
-              "tpacc": ("tp", "sfc"), "sfacc": ("sf", "sfc"), "t925": ("t", "pl", 925), "t700": ("t", "pl", 700)}
+              "tpacc": ("tp", "sfc"), "sfacc": ("sf", "sfc"), "t925": ("t", "pl", 925), "t700": ("t", "pl", 700), **VORT_ECMWF}
     acc = True
     @classmethod
     def ptype(cls, run, f, rows, prev, out):
@@ -546,7 +580,8 @@ class AIGFS:
     fields = {"t2m": ("sfc", ":TMP:2 m above ground:"), "msl": ("sfc", ":PRMSL:mean sea level:"), "u10": ("sfc", ":UGRD:10 m above ground:"),
               "v10": ("sfc", ":VGRD:10 m above ground:"), "apcp": ("sfc", None), "t850": ("pres", ":TMP:850 mb:"), "t925": ("pres", ":TMP:925 mb:"),
               "z500": ("pres", ":HGT:500 mb:"), "z1000": ("pres", ":HGT:1000 mb:"), "u250": ("pres", ":UGRD:250 mb:"), "v250": ("pres", ":VGRD:250 mb:"),
-              "tpacc": ("sfc", None), "t700": ("pres", ":TMP:700 mb:")}
+              "tpacc": ("sfc", None), "t700": ("pres", ":TMP:700 mb:"),
+              **{k: ("pres", v + ":") for k, v in VORT_NCEP.items()}}
     acc = True
     @classmethod
     def url(cls, run, f, kind): return f"{cls.B}/aigfs.{run:%Y%m%d}/{run:%H}/model/atmos/grib2/aigfs.t{run:%H}z.{kind}.f{f:03d}.grib2"
@@ -635,7 +670,9 @@ class GDPS:
               "u250": [("UWind", "IsbL-0250"), ("WindU", "IsbL-0250")], "v250": [("VWind", "IsbL-0250"), ("WindV", "IsbL-0250")],
               "apcp": [("Precip-Accum6h", "Sfc")], "tpacc": [("Precip-Accum", "Sfc")], "sfacc": [("Snow-Accum", "Sfc")],
               "ipacc": [("IcePellets-Accum", "Sfc")], "zracc": [("FreezingRain-Accum", "Sfc")],
-              "t925": [("AirTemp", "IsbL-0925")], "t700": [("AirTemp", "IsbL-0700")]}
+              "t925": [("AirTemp", "IsbL-0925")], "t700": [("AirTemp", "IsbL-0700")],
+              **{f"{c}{l}": [(("UWind" if c == "u" else "VWind"), f"IsbL-0{l}"), (("WindU" if c == "u" else "WindV"), f"IsbL-0{l}")] for c in "uv" for l in VORT_LEVELS},
+              "z700": [("GeopotentialHeight", "IsbL-0700")], "z850": [("GeopotentialHeight", "IsbL-0850")]}
     acc = True
     # totals records need only MSC's running totals (rain, snow, sleet, freezing rain) and the temperatures for Kuchera snow
     acc_need = ["tpacc", "sfacc", "ipacc", "zracc", "t925", "t850", "t700"]
@@ -684,6 +721,7 @@ class GDPS:
         for k in ("t2m", "d2m", "t850", "t925", "t700"): fix(k, lambda m: m < 100, lambda v: v + 273.15)
         fix("msl", lambda m: m < 2000, lambda v: v * 100)
         fix("z500", lambda m: abs(m) < 700, lambda v: v * 10)        # decametres -> metres
+        fix("z700", lambda m: abs(m) < 400, lambda v: v * 10); fix("z850", lambda m: abs(m) < 200, lambda v: v * 10)
         fix("z1000", lambda m: abs(m) < 20, lambda v: v * 10)
         fix("tcc", lambda m: m <= 1.01, lambda v: v * 100)
         if "d2m" not in out and "t2m" in out:
@@ -1405,8 +1443,9 @@ def work(args):
     done, notes, pts = [], [], None
     import faulthandler; faulthandler.dump_traceback_later(int(os.environ.get("WATCHDOG", "900")), exit=False)
     try:
-        F = S.load(run, f, need)
+        F = S.load(run, f, vort_fields(need))
         if not F: return done, [f"f{f:03d}: not published yet"], None
+        add_vort(F)
         if getattr(S, "acc", False) and any(k in _acc.KEYS + _acc.WEEK for p in ps for k in p["need"]) and f > 0:
             try:
                 import xarray as xr
@@ -1512,6 +1551,7 @@ RENDER_VERSION = 9   # bump when map styling changes so cached frames are redraw
 def model_params(S):
     """Parameters whose input fields this source can supply."""
     keys = set(S.fields) | set(getattr(S, "derived", ())) | {"d2m"} | (set(_acc.KEYS) if getattr(S, "acc", False) else set()) | (set(_acc.WEEK) if getattr(S, "weekly", False) else set()) | ({k + "_s" for k in ("t2m", "msl", "z500", "t850")} if getattr(S, "spread", False) else set())
+    keys |= {f"vort{l}" for l in VORT_LEVELS if f"u{l}" in keys and f"v{l}" in keys and f"z{l}" in keys}
     if "snod" not in S.fields: keys.discard("snod_chg")
     if "tmax" not in S.fields: keys -= {"tmax24", "tmin24"}
     only = getattr(S, "params_only", None)
