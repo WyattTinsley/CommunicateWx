@@ -542,3 +542,8 @@ main>div>.rmode{display:inline-flex;background:var(--hd);margin:0 0 12px}
 .guide-links{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 6px}
 .guide-more{padding-left:20px;font-size:17px;line-height:1.8}
 .getapp{margin-top:14px}.getapp .sup-ic{border-radius:9px}
+/* Meteograms: Run menu */
+.mrunbox{margin:4px 0 10px;padding:8px 10px;border:1px solid var(--line,#2a323d);border-radius:8px}
+.mrunl{display:flex;align-items:center;gap:8px;font-weight:600;font-size:.85rem}
+.mrun{flex:1;min-width:0;padding:5px 6px;border-radius:6px;border:1px solid var(--line,#2a323d);background:var(--panel,transparent);color:inherit;font:inherit;font-weight:500}
+.mrunmsg{margin:6px 0 0;font-size:.78rem;line-height:1.35;opacity:.85}

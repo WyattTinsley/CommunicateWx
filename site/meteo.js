@@ -34,13 +34,32 @@ function meteo(){
   const ixOf=st=>st.flatMap(s=>s.airports.map(a=>({...a,st:s.st})));
   let idx=DET?DET.meteo:[],all=ixOf(idx);const detIdx=idx,detAll=all,eIdx={};
   const eurl=(m,tag,p)=>`${m.base}/ens/${m.id}/${tag}/${p}?v=${encodeURIComponent(tag===m.ensmeteo.tag?(m.v||tag):tag)}`;
-  async function ensIndex(m){if(!eIdx[m.id])eIdx[m.id]=fetch(eurl(m,m.ensmeteo.tag,"index.json")).then(r=>r.json());return eIdx[m.id]}
+  async function ensIndex(m){const k=m.id+m.ensmeteo.tag;if(!eIdx[k])eIdx[k]=fetch(eurl(m,m.ensmeteo.tag,"index.json")).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});return eIdx[k]}
   const hp=decodeURIComponent(location.hash.slice(1)).split("/");
   let saved="";try{saved=localStorage.getItem("meteoAirport")||""}catch(e){}
-  const S={m:MD,ap:[hp[1],saved,"KLFI"].find(x=>x&&all.some(a=>a.id===x))||(all[0]||{}).id,ch:hp[2]||"",q:"",open:{},data:{},d:null,pos:null};
+  const S={m:MD,base:MD,run:null,ap:[hp[1],saved,"KLFI"].find(x=>x&&all.some(a=>a.id===x))||(all[0]||{}).id,ch:hp[2]||"",q:"",open:{},data:{},d:null,pos:null};
   const find=id=>all.find(a=>a.id===id);
   const left=h("aside",{class:"side prod"}),right=h("aside",{class:"side reg"}),stage=h("div",{class:"stage mstage"}),tip=h("div",{class:"mtip"});
-  async function load(st){const k=S.m.id+st;if(!S.data[k])S.data[k]=fetch(`${S.m.mbase||"data/meteo/"+S.m.id}/${st}.json?t=${encodeURIComponent(S.m.v||T)}`).then(r=>r.json());return S.data[k]}
+  async function load(st){const m=S.m,k=m.id+(m.mbase||"")+st;
+    const get=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+    if(!S.data[k])S.data[k]=get(`${m.mbase||"data/meteo/"+m.id}/${st}.json?t=${encodeURIComponent(m.v||T)}`)
+      .catch(e=>{if(m._old&&m.base)return get(`${m.base}/meteo/${m.id}/${m._old}/${st}.json`);throw e}).catch(e=>{delete S.data[k];throw e});
+    return S.data[k]}
+  // ---- Run menu (like the Models page): the newest run or one of the 3 before it, and whether a newer run is still coming in
+  const tagOf=m=>isEns(m)?m.ensmeteo.tag:((m.mbase||"").match(/(\d{10})\/?$/)||[])[1]||m.tag||"";
+  const runsOf=m=>{const cur=tagOf(m),L=isEns(m)?(m.ensmeteo.runs||[cur]):(m.mruns||[cur]);return[...new Set([cur,...L])].filter(Boolean).sort().reverse().slice(0,4)};
+  const runName=t=>{if(!t)return"";const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10)));return`${t.slice(8,10)}z ${d.toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}`};
+  function viewOf(b,run){const cur=tagOf(b);if(!run||run===cur)return b;
+    if(isEns(b))return{...b,ensmeteo:{...b.ensmeteo,tag:run},v:run,_old:run};
+    return{...b,mbase:b.mbase?b.mbase.replace(/\d{10}\/?$/,run):`${b.base}/meteo/${b.id}/${run}`,v:run,_old:run}}
+  function runBox(){const b=S.base,cur=tagOf(b),L=runsOf(b);
+    const sel=h("select",{class:"mrun","aria-label":"Model run"},L.map(t=>h("option",{value:t,text:runName(t)+(t===cur?" run · latest":" run"),selected:t===(S.run||cur)})));
+    sel.onchange=()=>{S.run=sel.value===cur?null:sel.value;go()};
+    const msg=[],newest=b.tag||"";
+    if(newest&&cur&&newest>cur)msg.push(`The ${runName(newest)} run is coming in (${b.nh||0} of ${b.all_n||"?"} hours of maps so far). Its town data shows up here when it's ready.`);
+    else if(b.nh!=null&&b.all_n&&b.nh<b.all_n)msg.push(`The ${runName(cur)} run is still coming in: ${b.nh} of ${b.all_n} hours so far. Later days fill in as they arrive.`);
+    if(S.run)msg.push(`You're looking at an older run. Compare it with the latest to see how the forecast changed.`);
+    return h("div",{class:"mrunbox"},[h("label",{class:"mrunl"},["Run ",sel]),...msg.map(t=>h("p",{class:"mrunmsg",text:t}))])}
   const fmtDay=(ms,tz)=>{const p=new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"short",day:"numeric",month:"short"}).formatToParts(new Date(ms));const g=t=>p.find(x=>x.type===t).value;return[g("day")+" "+g("month"),g("weekday")]};
   const loc=(ms,tz,o)=>new Intl.DateTimeFormat("en-US",{timeZone:tz,...o}).formatToParts(new Date(ms)).reduce((a,x)=>(a[x.type]=x.value,a),{});
   function compass(b){return["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(b/22.5)%16]}
@@ -765,8 +784,8 @@ function meteo(){
     const easy=typeof isSimple==="function"&&isSimple(),ev=isEns(S.m)&&S.m.ensmeteo.vars,keep=c=>(!ev||!EFLAT.some(x=>x[0]===c[0])||ev.includes(EVAR(c[0])))&&(!easy||SIMPLE_CHARTS.includes(c[0])||c[0]===S.ch);
     const plist=G=>G.flatMap(([g,cs])=>{const k=cs.filter(keep);return k.length?[h("div",{class:"pgh",text:g}),...k.map(c=>h("button",{class:"pi",text:c[1],"aria-current":c[0]===S.ch?"true":false,onclick(){S.ch=c[0];go()}}))]:[]});
     const more=easy?h("p",{class:"simple-more"},["Showing the everyday charts. ",h("button",{class:"linkb",text:"See every chart (Expert view)",onclick(){setMode("expert")}})]):null;
-    if(isEns(S.m))left.replaceChildren(h("h3",{text:"Parameter Selection"}),h("h4",{text:S.m.name+" · "+(S.m.ensmeteo.n||"")+" members"}),...plist(ECH),...(more?[more]:[]));
-    else left.replaceChildren(h("h3",{text:"Parameter Selection"}),h("h4",{text:S.m.name+" · Global"}),...plist(CGROUPS),...(more?[more]:[]));
+    if(isEns(S.m))left.replaceChildren(h("h3",{text:"Parameter Selection"}),h("h4",{text:S.m.name+" · "+(S.m.ensmeteo.n||"")+" members"}),runBox(),...plist(ECH),...(more?[more]:[]));
+    else left.replaceChildren(h("h3",{text:"Parameter Selection"}),h("h4",{text:S.m.name+" · Global"}),runBox(),...plist(CGROUPS),...(more?[more]:[]));
     const q=h("input",{type:"search",placeholder:"Find an airport or state",value:S.q,"aria-label":"Find an airport",oninput(){S.q=q.value;list()}}),box=h("div",{class:"rlist"});
     function list(){const qq=S.q.trim().toLowerCase();box.replaceChildren(...idx.map(s=>{
         const aps=s.airports.filter(a=>!qq||s.name.toLowerCase().includes(qq)||a.n.toLowerCase().includes(qq)||a.id.toLowerCase().includes(qq));if(!aps.length)return null;const op=qq?true:!!S.open[s.st];
@@ -781,11 +800,12 @@ function meteo(){
       if(!EFLAT.some(c=>c[0]===S.ch))S.ch="qplume"}
     else{idx=detIdx;all=detAll;if(!all.some(a=>a.id===S.ap))S.ap=(all.find(a=>a.id==="KLFI")||all[0]).id;if(!CHARTS.some(c=>c[0]===S.ch))S.ch="glance"}
     const a=find(S.ap);if(a)S.open[a.st]=true}
-  async function go(){await prep();history.replaceState(null,"","#"+[S.m.id,S.ap,S.ch].join("/"));sides();
-    Promise.resolve(draw()).then(()=>{if(typeof chartHelp!=="function")return;const c=chartHelp(S.ch);if(c)stage.append(c);stage.querySelectorAll(".note").forEach(n=>glossify(n))});
+  async function go(){S.m=viewOf(S.base,S.run);
+    try{await prep()}catch(e){if(S.run){S.run=null;S.m=S.base;await prep()}else throw e}history.replaceState(null,"","#"+[S.m.id,S.ap,S.ch].join("/"));sides();
+    Promise.resolve(draw()).catch(e=>{if(S.run)stage.replaceChildren(h("p",{class:"note",text:`The ${runName(S.run)} run's town data isn't available anymore. Pick another run.`}));else throw e}).then(()=>{if(typeof chartHelp!=="function")return;const c=chartHelp(S.ch);if(c)stage.append(c);stage.querySelectorAll(".note").forEach(n=>glossify(n))});
     setTimeout(()=>{const c=right.querySelector('[aria-current="true"]');c&&c.scrollIntoView({block:"nearest"})},0)}
-  const MT=modelTabs(MM,()=>S.m,m=>{if(m===S.m)return;S.m=m;MT.render();go()},[]);
+  const MT=modelTabs(MM,()=>S.base,m=>{if(m===S.base)return;S.base=m;S.run=null;MT.render();go()},[]);
   app.append(h("h1",{text:"Meteograms"}),MT.el,h("div",{class:"vwrap"},[left,stage,right]));
   go();
-  window.onhashchange=()=>{const q=decodeURIComponent(location.hash.slice(1)).split("/");const m=MM.find(x=>x.id===q[0])||S.m;if(m!==S.m||q[1]!==S.ap||q[2]!==S.ch){S.m=m;if(q[1])S.ap=q[1];if(q[2])S.ch=q[2];MT.render();go()}};
+  window.onhashchange=()=>{const q=decodeURIComponent(location.hash.slice(1)).split("/");const m=MM.find(x=>x.id===q[0])||S.base;if(m!==S.base||q[1]!==S.ap||q[2]!==S.ch){if(m!==S.base){S.base=m;S.run=null}if(q[1])S.ap=q[1];if(q[2])S.ch=q[2];MT.render();go()}};
 }
