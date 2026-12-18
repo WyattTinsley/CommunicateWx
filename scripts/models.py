@@ -99,9 +99,9 @@ PARAMS = [
     P("ptype", "Surface · Precipitation", "Precip Type, Rate \u2022 MSLP \u2022 1000-500 mb Thickness", "in/hr", ["apcp", "crain", "csnow", "cicep", "cfrzr", "msl", "z500", "z1000"], None, PT_LV, None, ptype=True, extend="max"),
     P("qpf24", "Surface · Precipitation", "24 hr Precipitation", "in", ["qpf24"], lambda f: f["qpf24"] / 25.4, QPF_LV, ListedColormap(QPF_C), extend="max", na=True),
     P("qpf_tot", "Surface · Precipitation", "Total Precipitation", "in", ["qpf_tot"], lambda f: f["qpf_tot"] / 25.4, QPF_LV, ListedColormap(QPF_C), extend="max", na=True),
-    P("snow_tot", "Surface · Winter", "Total Snowfall (10:1)", "in", ["snow_tot"], lambda f: f["snow_tot"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True),
-    P("snow_kuch", "Surface · Winter", "Total Snowfall (Kuchera)", "in", ["snow_kuch"], lambda f: f["snow_kuch"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True),
-    P("snow24", "Surface · Winter", "24 hr Snowfall (10:1)", "in", ["snow24"], lambda f: f["snow24"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True),
+    P("snow_tot", "Surface · Winter", "Total Snowfall (10:1)", "in", ["snow_tot"], lambda f: f["snow_tot"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True, labels="amt"),
+    P("snow_kuch", "Surface · Winter", "Total Snowfall (Kuchera)", "in", ["snow_kuch"], lambda f: f["snow_kuch"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True, labels="amt"),
+    P("snow24", "Surface · Winter", "24 hr Snowfall (10:1)", "in", ["snow24"], lambda f: f["snow24"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True, labels="amt"),
     P("snow6", "Surface · Winter", "6 hr Snowfall (10:1)", "in", ["snow6"], lambda f: f["snow6"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True),
     P("frzr_tot", "Surface · Winter", "Total Freezing Rain", "in", ["frzr_tot"], lambda f: f["frzr_tot"] / 25.4, ICE_LV, ramp(ICE_C, ICE_LV), extend="max", na=True),
     P("sleet_tot", "Surface · Winter", "Total Sleet (liquid)", "in", ["sleet_tot"], lambda f: f["sleet_tot"] / 25.4, ICE_LV, ramp(SLEET_C, ICE_LV), extend="max", na=True),
@@ -148,7 +148,7 @@ PARAMS += [
     P("uh", "Surface · Convection", "Updraft Helicity (storm rotation, past hour)", "m²/s²", ["uh"], lambda f: f["uh"], _UH_LV, ramp(SRH, _UH_LV), extend="max"),
     P("hail", "Surface · Convection", "Max Hail Size (past hour)", "in", ["hail"], lambda f: f["hail"] * 39.37, _HAIL_LV, ramp(SEV, _HAIL_LV), extend="max"),
     P("wchill", "Surface · Winter", "Wind Chill", "°F", ["t2m", "u10", "v10"], _wchill, lv(-50, 50, 5), ramp(WCH, lv(-50, 50, 5))),
-    P("snod_chg", "Surface · Winter", "Snow Depth Change (new snow on the ground)", "in", ["snod_chg"], lambda f: f["snod_chg"], SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True),
+    P("snod_chg", "Surface · Winter", "Snow Depth Change (new snow on the ground)", "in", ["snod_chg"], lambda f: f["snod_chg"], SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True, labels="amt"),
     P("tmax24", "Surface · Temperature", "24 hr High Temperature", "°F", ["tmax24"], lambda f: f["tmax24"], T_LV, ramp(TEMP_F, T_LV), na=True),
     P("tmin24", "Surface · Temperature", "24 hr Low Temperature", "°F", ["tmin24"], lambda f: f["tmin24"], T_LV, ramp(TEMP_F, T_LV), na=True),
 ]
@@ -1255,6 +1255,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     if label_data is not None and R["ext"] is not None and not bcast:
         import matplotlib.patheffects as pe
         v, vlon, vlat = label_data
+        amt = P_.get("labels") == "amt"                                        # amounts (snow): 0.5, 1, 2.5, 12 ... and nothing where it's dry
         x0, x1, y0, y1 = R["ext"]
         ncol = 22 if R["group"] == "Global & Continental" else (16 if R["group"] == "US Regions" else 12)
         st = max(1, int(round(((x1 - x0) / ncol) / 0.25)))
@@ -1271,8 +1272,10 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         xl, yl = ax.get_xlim(), ax.get_ylim()
         for (px, py, _), val in zip(pts, VV[m]):
             if xl[0] < px < xl[1] and yl[0] < py < yl[1] and np.isfinite(val):
-                ax.text(px, py, f"{val:.0f}", fontsize=7.5 if ncol > 12 else 9, ha="center", va="center", color="#0b0b0b", fontweight="semibold", clip_on=True,
-                        path_effects=[pe.withStroke(linewidth=1.8, foreground=(1, 1, 1, .55))], zorder=6)
+                if amt and val < 0.5: continue                                 # snow totals: only where it snows
+                ax.text(px, py, (f"{val:.1f}".rstrip("0").rstrip(".") if val < 10 else f"{val:.0f}") if amt else f"{val:.0f}", fontsize=7.5 if ncol > 12 else 9, ha="center", va="center",
+                        color="#ffffff" if amt else "#0b0b0b", fontweight="bold" if amt else "semibold", clip_on=True,
+                        path_effects=[pe.withStroke(linewidth=2.2 if amt else 1.8, foreground=(0, 0, 0, .85) if amt else (1, 1, 1, .55))], zorder=6)
     try:
         gl = ax.gridlines(draw_labels=(region != "nh"), linewidth=.3, color="#00000030", linestyle=":", x_inline=False, y_inline=False)
         if region != "nh":
