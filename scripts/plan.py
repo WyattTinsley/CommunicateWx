@@ -3,7 +3,7 @@ import datetime as dt, json, os, re, requests
 
 # Order = priority: GitHub gives this account 20 machines at once and starts jobs in this order, so the quick HRRR
 # goes first, then the slow CMC / AI GFS / Euro AI, then the rest, ensembles last.
-MODELS = {"hrrr": 6, "gdps": 7, "aigfs": 7, "aifs": 5, "gfs": 8, "ifs": 6, "rrfs": 5, "gefs": 4, "eps": 6, "aifsens": 6, "geps": 6, "aigefs": 8, "gefsx": 3}      # model id -> number of parallel shard jobs
+MODELS = {"hrrr": 6, "gdps": 7, "aigfs": 7, "aifs": 5, "gfs": 8, "ifs": 6, "rrfs": 5, "gefs": 4, "eps": 6, "aifsens": 6, "geps": 6, "aigefs": 8, "gefsx": 3, "rgem": 4, "nbm": 3, "icon": 4}      # model id -> number of parallel shard jobs
 now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, minute=0, second=0, microsecond=0)
 
 def newest(step, lag, urls, tries=6):
@@ -30,6 +30,8 @@ FINDERS = {
     "aifsens": lambda: newest(6, 1, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/aifs-ens/0p25/enfo/{t:%Y%m%d%H}0000-0h-enfo-pf.index"),
     "geps": lambda: newest(12, 1, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/naefs/prod/cmce.{t:%Y%m%d}/{t:%H}/pgrb2ap5/cmc_gec00.t{t:%H}z.pgrb2a.0p50.f000.idx"),
     "aigefs": lambda: newest(6, 1, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigefs/prod/aigefs.{t:%Y%m%d}/{t:%H}/mem000/model/atmos/grib2/aigefs.t{t:%H}z.pres.f000.grib2.idx"),
+    "rgem": lambda: newest(6, 3, lambda t: f"https://dd.weather.gc.ca/{t:%Y%m%d}/WXO-DD/model_rdps/10km/{t:%H}/000/{t:%Y%m%d}T{t:%H}Z_MSC_RDPS_AirTemp_AGL-2m_RLatLon0.09_PT000H.grib2"),
+    "nbm": lambda: newest(6, 2, lambda t: f"https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.{t:%Y%m%d}/{t:%H}/core/blend.t{t:%H}z.core.f264.co.grib2.idx"),
     "gefsx": lambda: newest(24, 0, lambda t: f"https://noaa-gefs-pds.s3.amazonaws.com/gefs.{t:%Y%m%d}/00/atmos/pgrb2ap5/geavg.t00z.pgrb2a.0p50.f840"),   # day 35 is out about a day later
     "icon": lambda: newest(6, 1, lambda t: f"https://opendata.dwd.de/weather/nwp/v1/m/icon/p/T_2M/r/{t:%Y-%m-%dT%H}%3A00/s/PT000H00M.grib2"),
 }

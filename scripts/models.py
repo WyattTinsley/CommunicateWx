@@ -888,6 +888,96 @@ class RRFS(_Regridded):
         if "apcp" in out: out["apcp"] = out["apcp"] * 6.0
         return out
 
+
+class RGEM(_Regridded, GDPS):
+    """Environment Canada RDPS ("RGEM"), 10 km over North America to 84 hours, from the same MSC data server as the
+    CMC global; its rotated grid is put on a regular 0.1 degree latitude/longitude grid like the HRRR."""
+    id, name, res, meteo = "rgem", "CMC RGEM", "10 km", False
+    GRID = (18.0, 72.0, 190.0, 320.0, .1)
+    hours = list(range(0, 85, 3)); run_step = 6; short = True
+    regions_only = ["na", "conus"] + list(US_REGIONS)
+    @staticmethod
+    def H(run, f, var, lev):
+        from herbie import Herbie
+        return Herbie(run, model="rdps", variable=var, level=lev, fxx=f, verbose=False, save_dir=os.environ.get("HERBIE_DIR", "/tmp/herbie"))
+    @classmethod
+    def latest_run(cls, now):
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=3)
+        t = t.replace(hour=(t.hour // 6) * 6)
+        for k in range(6):
+            c = t - dt.timedelta(hours=6 * k)
+            try:
+                if cls.H(c, 0, "AirTemp", "AGL-2m").grib: return c
+            except Exception: pass
+        raise RuntimeError("no recent RDPS run found")
+    @classmethod
+    def one(cls, run, f, var, lev):
+        H = cls.H(run, f, var, lev)
+        if not H.grib: return None
+        ds = H.xarray(remove_grib=False)
+        if isinstance(ds, list): ds = ds[0]
+        return cls.regrid(ds[list(ds.data_vars)[0]].load().squeeze(drop=True))
+    @classmethod
+    def load(cls, run, f, need):
+        return GDPS.load.__func__(cls, run, f, need)
+
+class NBM(_Regridded):
+    """National Blend of Models (NWS): the blend of every model that the NWS forecast starts from, 2.5 km over the
+    lower 48, every 6 hours to day 11. Its own snowfall amounts (not 10:1), temperature, wind and cloud cover."""
+    id, name, res, meteo = "nbm", "NBM (National Blend)", "2.5 km", False
+    hours = list(range(6, 265, 6)); run_step = 6
+    acc = True
+    acc_need = ["apcp", "asnow", "t2m"]
+    params_only = ["t2m", "d2m", "t2m_anom", "wind10", "gust", "cloud", "precip6", "qpf24", "qpf_tot", "snow6", "snow24", "snow_tot"]
+    regions_only = ["conus"] + [k for k in US_REGIONS if k not in ("ak", "hi")]
+    fields = {"t2m": ":TMP:2 m above ground:", "d2m": ":DPT:2 m above ground:", "gust": ":GUST:10 m above ground:", "tcc": ":TCDC:surface:",
+              "wspd": ":WIND:10 m above ground:", "wdir": ":WDIR:10 m above ground:", "apcp": "APCP6", "asnow": "ASNOW6",
+              "u10": "derived", "v10": "derived"}
+    B = "https://noaa-nbm-grib2-pds.s3.amazonaws.com"
+    @classmethod
+    def url(cls, run, f): return f"{cls.B}/blend.{run:%Y%m%d}/{run:%H}/core/blend.t{run:%H}z.core.f{f:03d}.co.grib2"
+    @classmethod
+    def latest_run(cls, now):
+        import requests
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=2); t = t.replace(hour=(t.hour // 6) * 6)
+        for k in range(6):
+            c = t - dt.timedelta(hours=6 * k)
+            if requests.head(cls.url(c, 264) + ".idx", timeout=30).status_code == 200: return c
+        raise RuntimeError("no recent NBM run found")
+    @classmethod
+    def load(cls, run, f, need):
+        import requests, tempfile, xarray as xr
+        r = requests.get(cls.url(run, f) + ".idx", timeout=60)
+        if r.status_code != 200: return None
+        L_ = [x.split(":") for x in r.text.strip().splitlines()]
+        rows = [(int(a[1]), (int(b[1]) - 1) if b else None, ":" + ":".join(a[3:])) for a, b in zip(L_, L_[1:] + [None])]
+        want = set(need)
+        if "u10" in want or "v10" in want: want |= {"wspd", "wdir"}
+        out = {}
+        for k in sorted(want):
+            q = cls.fields.get(k)
+            if not q or q == "derived": continue
+            if q == "APCP6": pats = [f":APCP:surface:{f - 6}-{f} hour acc fcst:"]
+            elif q == "ASNOW6": pats = [f":ASNOW:surface:{f - 6}-{f} hour acc fcst:"]
+            else: pats = [q]
+            hit = next(((a, b) for a, b, txt in rows if any(p in txt for p in pats) and "prob" not in txt and "std dev" not in txt), None)
+            if not hit: continue
+            try:
+                a, b = hit; rg = requests.get(cls.url(run, f), headers={"Range": f"bytes={a}-{b}" if b is not None else f"bytes={a}-"}, timeout=120); rg.raise_for_status()
+                with tempfile.NamedTemporaryFile(suffix=".grib2", delete=False) as fh: fh.write(rg.content); fn = fh.name
+                try:
+                    ds = xr.open_dataset(fn, engine="cfgrib", backend_kwargs={"indexpath": ""})
+                    out[k] = cls.regrid(ds[list(ds.data_vars)[0]].load().squeeze(drop=True))
+                    ds.close()
+                finally:
+                    try: os.remove(fn)
+                    except Exception: pass
+            except Exception as e: print(f"  [nbm f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+        if "wspd" in out and "wdir" in out:                     # wind speed and direction -> the two wind components
+            d = np.radians(out["wdir"].values); sp = out["wspd"].values
+            out["u10"] = out["wspd"].copy(data=(-sp * np.sin(d)).astype("float32")); out["v10"] = out["wspd"].copy(data=(-sp * np.cos(d)).astype("float32"))
+        return out
+
 class ICON:
     """DWD ICON global (13 km icosahedral grid), nearest-point regridded onto a 0.2 degree latitude/longitude grid."""
     id, name, res, meteo = "icon", "ICON", "0.2°", False
@@ -897,7 +987,8 @@ class ICON:
     # standard key -> (DWD variable, pressure level in Pa or None)
     fields = {"t2m": ("T_2M", None), "d2m": ("TD_2M", None), "msl": ("PMSL", None), "u10": ("U_10M", None), "v10": ("V_10M", None),
               "gust": ("VMAX_10M", None), "tcc": ("CLCT", None), "cape": ("CAPE_ML", None), "apcp": ("TOT_PREC", None),
-              "t850": ("T", 85000), "z500": ("FI", 50000), "z1000": ("FI", 100000), "u250": ("U", 25000), "v250": ("V", 25000)}
+              "t850": ("T", 85000), "z500": ("FI", 50000), "z1000": ("FI", 100000), "u250": ("U", 25000), "v250": ("V", 25000),
+              **{f"{c}{l}": (c.upper(), l * 100) for c in "uv" for l in VORT_LEVELS}, "z700": ("FI", 70000), "z850": ("FI", 85000)}
     LAT = np.arange(-90, 90.01, 0.2); LON = np.arange(0, 360, 0.2)
     _idx = None
     @classmethod
@@ -974,7 +1065,7 @@ class ICON:
                 v = cls.get(run, f, var, lev)
                 if v is not None: raw[k] = v
             except Exception as e: print(f"  [icon f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
-        for k in ("z500", "z1000"):
+        for k in ("z500", "z1000", "z700", "z850"):
             if k in raw: raw[k] = raw[k] / 9.80665                       # geopotential -> geopotential height
         out = {k: cls.grid(run, v) for k, v in raw.items()}
         if "apcp" in need and f >= 6:
@@ -1010,7 +1101,7 @@ class ICON:
 for _S in (GEFS, IFS, AIFS, GDPS): _S.meteo = True        # every model gets airport meteograms
 AIFS.ai = True
 
-SOURCES = {"hrrr": HRRR, "rrfs": RRFS, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "gefsx": GEFSX, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON}
+SOURCES = {"hrrr": HRRR, "rrfs": RRFS, "rgem": RGEM, "nbm": NBM, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "gefsx": GEFSX, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON}
 import ens as _ens
 import accum as _acc
 SOURCES.update(_ens.SOURCES)

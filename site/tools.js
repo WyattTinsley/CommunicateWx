@@ -2,7 +2,7 @@
 // Open-Meteo's free model API), Observations (IEM station data + NOHRSC observed snowfall) and Race Weather.
 const OM="https://api.open-meteo.com/v1/forecast";
 const OM_MODELS=[["gfs_seamless","GFS",16],["ecmwf_ifs025","ECMWF IFS (Euro)",15],["ecmwf_aifs025_single","ECMWF AIFS (Euro AI)",15],["gem_seamless","CMC GDPS / RGEM",10],
-  ["icon_seamless","ICON (German)",7],["ncep_nam_conus","NAM 3 km",3],["ncep_hrrr_conus","HRRR",2]];
+  ["icon_seamless","ICON (German)",7],["ncep_hrrr_conus","HRRR",2]];
 const SND_P=[1000,975,950,925,900,850,800,750,700,650,600,550,500,450,400,350,300,250,200,150,100];
 const svgNS="http://www.w3.org/2000/svg";
 const S_=(n,a={},kids=[])=>{const e=document.createElementNS(svgNS,n);for(const k in a)e.setAttribute(k,a[k]);kids.forEach(c=>c&&e.append(c));return e};

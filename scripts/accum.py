@@ -57,6 +57,8 @@ def build(S, F, f):
         if v is not None: rec[k] = np.clip(np.nan_to_num(v) * scale, 0, None).astype("float32")
     b = get("apcp")
     if b is not None: rec["b"] = np.clip(np.nan_to_num(b), 0, None).astype("float32")
+    sn = get("asnow")                                    # the model's own 6 h snowfall (NBM, metres of snow): used instead of 10:1
+    if sn is not None: rec["sn"] = (np.clip(np.nan_to_num(sn), 0, None) * 100.0).astype("float32")   # mm of water at 10:1
     masks = [get(k) for k in ("crain", "csnow", "cicep", "cfrzr")]
     if all(m is not None for m in masks):
         st = np.stack([np.nan_to_num(m) for m in masks]) * np.array([1.0, 1.02, 1.04, 1.06])[:, None, None]
@@ -187,7 +189,8 @@ def totals(mid, run, hours, f):
             v = interval(key)
             if v is None: v = q * (cat == ci) if cat is not None else (q * r["sf"].astype("float32") if key == "S" and "sf" in r else z())
             typed[key] = v
-        snow = typed["S"]; kr = r["k"].astype("float32") if "k" in r else 10.0
+        snow = typed["S"] if "sn" not in r else r["sn"].astype("float32") * (gap / 6.0)
+        kr = r["k"].astype("float32") if "k" in r else 10.0
         out["qpf_tot"] += q; out["snow_tot"] += snow; out["snow_kuch"] += snow * kr / 10.0
         out["sleet_tot"] += typed["I"]; out["frzr_tot"] += typed["Z"]
         if h > f - 24: out["qpf24"] += q; out["snow24"] += snow
