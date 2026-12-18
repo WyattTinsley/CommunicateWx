@@ -60,7 +60,7 @@ function skewTView(H,i,j,mname,pt){
       h("p",{class:"note",text:`${mn} at ${pt[0].toFixed(2)}°, ${pt[1].toFixed(2)}° (model ground ${j.elevation!=null?Math.round(j.elevation*3.281).toLocaleString()+" ft":"?"}). Red: temperature, green: dew point, barbs: wind (kt). Where the lines touch, the air is saturated.`})])])]}
 window.openSounding=async function(lat,lon,mid,validMs){
   const [om,mname,why]=OM_FOR[mid]||OM_FOR.gfs,pt=[lat,lon];
-  const body=h("div",{class:"sm-body"},[h("p",{class:"note",text:"Loading the sounding…"})]),when=h("b",{class:"tl-when"});
+  const body=h("div",{class:"sm-body"},[h("p",{class:"note loadmsg",text:"Loading the sounding…"})]),when=h("b",{class:"tl-when"});
   const close=()=>{wrap.remove();removeEventListener("keydown",key)},key=e=>{if(e.key==="Escape")close();if(e.key==="ArrowRight")step(1);if(e.key==="ArrowLeft")step(-1)};
   const prev=h("button",{class:"btn2",text:"◀","aria-label":"Earlier hour",onclick(){step(-1)}}),next=h("button",{class:"btn2",text:"▶","aria-label":"Later hour",onclick(){step(1)}});
   const wrap=h("div",{class:"sm-wrap",role:"dialog","aria-modal":"true","aria-label":"Sounding",onclick(e){if(e.target===wrap)close()}},[h("div",{class:"sm-box"},[
@@ -132,7 +132,7 @@ window.obsPage=function(){
   show();setInterval(()=>{if(!document.hidden&&S.tab==="st"){D=null;plot()}},5*6e4)};
 
 // ------------------------------------------------------------------ Race Weather: NASCAR tracks
-const TRACKS=[["Daytona International Speedway","Daytona Beach, FL",29.1852,-81.0705],["Talladega Superspeedway","Lincoln, AL",33.5667,-86.0654],["Atlanta Motor Speedway","Hampton, GA",33.3839,-84.3165],
+const TRACKS=[["Daytona International Speedway","Daytona Beach, FL",29.1852,-81.0705],["Talladega Superspeedway","Lincoln, AL",33.5667,-86.0654],["EchoPark Speedway (Atlanta)","Hampton, GA",33.3839,-84.3165],
   ["Charlotte Motor Speedway","Concord, NC",35.3523,-80.6828],["Bristol Motor Speedway","Bristol, TN",36.5157,-82.2570],["Martinsville Speedway","Ridgeway, VA",36.6340,-79.8514],["Richmond Raceway","Richmond, VA",37.5918,-77.4196],
   ["Darlington Raceway","Darlington, SC",34.2955,-79.9055],["Dover Motor Speedway","Dover, DE",39.1898,-75.5301],["Pocono Raceway","Long Pond, PA",41.0547,-75.5115],["Watkins Glen International","Watkins Glen, NY",42.3369,-76.9272],
   ["New Hampshire Motor Speedway","Loudon, NH",43.3631,-71.4603],["Michigan International Speedway","Brooklyn, MI",42.0664,-84.2412],["Indianapolis Motor Speedway","Speedway, IN",39.7950,-86.2347],
@@ -144,13 +144,13 @@ const TRACKS=[["Daytona International Speedway","Daytona Beach, FL",29.1852,-81.
 // 2027 Cup Series (NASCAR's released schedule). Start times: only the Clash and Daytona 500 are out so far; the rest say "not announced",
 // and race-day forecasts use a usual start (3 p.m. ET day races, 7:30 p.m. ET night races) until NASCAR posts the real ones. [date, ET "HH:MM" or "", night?, race, track]
 const CUP27=[["2027-02-13","20:00",1,"Clash at Daytona (exhibition)","Daytona International Speedway"],["2027-02-18","",1,"Duels at Daytona","Daytona International Speedway"],
-  ["2027-02-21","14:30",0,"Daytona 500","Daytona International Speedway"],["2027-02-28","",0,"Autotrader 400","Atlanta Motor Speedway"],["2027-03-07","",0,"Texas Grand Prix","Circuit of the Americas"],
+  ["2027-02-21","14:30",0,"Daytona 500","Daytona International Speedway"],["2027-02-28","",0,"Autotrader 400","EchoPark Speedway (Atlanta)"],["2027-03-07","",0,"Texas Grand Prix","Circuit of the Americas"],
   ["2027-03-14","",0,"Straight Talk Wireless 500","Phoenix Raceway"],["2027-03-21","",0,"Pennzoil 400","Las Vegas Motor Speedway"],["2027-04-04","",0,"Goodyear 400","Darlington Raceway"],
   ["2027-04-11","",0,"Food City 500","Bristol Motor Speedway"],["2027-04-18","",0,"Cook Out 400","Martinsville Speedway"],["2027-04-25","",0,"Jack Link's 500","Talladega Superspeedway"],
   ["2027-05-02","",0,"Würth 400","Texas Motor Speedway"],["2027-05-09","",0,"AdventHealth 400","Kansas Speedway"],["2027-05-16","",0,"Dover 400","Dover Motor Speedway"],
   ["2027-05-23","",1,"All-Star Race (exhibition)","North Wilkesboro Speedway"],["2027-05-30","",1,"Coca-Cola 600","Charlotte Motor Speedway"],["2027-06-06","",0,"Cracker Barrel 400","Nashville Superspeedway"],
   ["2027-06-13","",0,"Pocono 400","Pocono Raceway"],["2027-06-20","",0,"FireKeepers Casino 400","Michigan International Speedway"],["2027-06-27","",0,"Chicagoland 400","Chicagoland Speedway"],
-  ["2027-07-04","",1,"Iowa Corn 350","Iowa Speedway"],["2027-07-11","",0,"Toyota / Save Mart 350","Sonoma Raceway"],["2027-07-18","",0,"Quaker State 400","Atlanta Motor Speedway"],
+  ["2027-07-04","",1,"Iowa Corn 350","Iowa Speedway"],["2027-07-11","",0,"Toyota / Save Mart 350","Sonoma Raceway"],["2027-07-18","",0,"Quaker State 400","EchoPark Speedway (Atlanta)"],
   ["2027-07-25","",0,"Brickyard 400","Indianapolis Motor Speedway"],["2027-08-01","",0,"San Diego street race","Naval Base Coronado"],["2027-08-14","",1,"Bristol Night Race","Bristol Motor Speedway"],
   ["2027-08-22","",0,"Enjoy Illinois 300","World Wide Technology Raceway"],["2027-08-28","",1,"Coke Zero Sugar 400","Daytona International Speedway"],["2027-09-05","",1,"Southern 500","Darlington Raceway"],
   ["2027-09-11","",1,"Cook Out 400 (Chase)","Richmond Raceway"],["2027-09-19","",0,"Watkins Glen (Chase)","Watkins Glen International"],["2027-09-26","",0,"New Hampshire (Chase)","New Hampshire Motor Speedway"],
@@ -177,7 +177,7 @@ window.racePage=function(){
     if(!R.length){nextEl.replaceChildren(h("h3",{text:"Next race"}),h("p",{class:"note",text:"No Cup race at this track on the 2027 schedule."}));return}
     const r=R[0],st=raceStart(r),days=Math.ceil((st-now)/864e5),when=new Date(st);
     const fmt=when.toLocaleString([],{weekday:"long",month:"long",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"America/New_York"})+" ET";
-    const fc=h("div",{class:"rc-fc"},[h("p",{class:"note",text:days>15?`Race-day forecast shows up ${days-15} days from now (about 15 days before the race).`:"Loading the race-day forecast…"})]);
+    const fc=h("div",{class:"rc-fc"},[h("p",{class:"note"+(days>15?"":" loadmsg"),text:days>15?`Race-day forecast shows up ${days-15} days from now (about 15 days before the race).`:"Loading the race-day forecast…"})]);
     nextEl.replaceChildren(h("h3",{text:"Next race"}),h("div",{class:"rc-nn",text:r[3]}),h("div",{class:"rc-nw",text:(r[1]?"":"About ")+fmt}),
       r[1]?null:h("p",{class:"note",text:"NASCAR hasn't posted this start time yet. The forecast uses a usual start for now."}),fc,R.length>1?h("p",{class:"note",text:`Also here in 2027: ${R.slice(1).map(x=>x[3]+" ("+new Date(x[0]+"T12:00").toLocaleDateString([],{month:"short",day:"numeric"})+")").join(", ")}`}):null);
     if(days>15)return;
@@ -198,7 +198,7 @@ window.racePage=function(){
         h("span",{class:"rc-ld",text:new Date(r[0]+"T12:00").toLocaleDateString([],{weekday:"short",month:"short",day:"numeric"})}),h("span",{class:"rc-ln",text:r[3]}),
         h("span",{class:"rc-lt",text:r[4]}),h("span",{class:"rc-lh",text:r[1]?new Date(raceStart(r)).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"}):"TBA"})])]))))}
   sel.onchange=()=>{cur=sel.value;try{localStorage.setItem("cwx.track",cur)}catch(e){}go()};
-  async function go(){const t=TRACKS.find(x=>x[0]===cur)||TRACKS[0];radar(t);nextRace(t);out.replaceChildren(h("p",{class:"note",text:"Loading…"}));
+  async function go(){const t=TRACKS.find(x=>x[0]===cur)||TRACKS[0];radar(t);nextRace(t);out.replaceChildren(h("p",{class:"note loadmsg",text:"Loading…"}));
     try{const base=`latitude=${t[2]}&longitude=${t[3]}&timezone=auto&forecast_days=7&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch`;
       const [E,Dt]=await Promise.all([fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${base}&hourly=precipitation&models=gfs025,ecmwf_ifs025`).then(r=>r.json()),
         fetch(`${OM}?${base}&hourly=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&models=best_match`).then(r=>r.json())]);

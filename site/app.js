@@ -55,15 +55,19 @@ function applyPhone(){const on=isPhone();document.documentElement.classList.togg
   shortLabels()}
 // header buttons: full words on wide screens, icons when space is tight, so every menu tab (About included) stays visible
 function shortLabels(){const on=isPhone(),tight=on||innerWidth<1500,t=document.querySelector(".themeb"),pb=document.querySelector(".phoneb");
-  if(t)iconLab(t,tight,"◐","Theme","Light / dark");const cb=document.querySelector(".supb");if(cb)iconLab(cb,tight,"☕","Coffee","☕ Buy me a coffee");if(pb)iconLab(pb,tight,on?"🖥":"📱",on?"Desktop":"Phone","Phone view")}
+  if(t)iconLab(t,tight,"◐","Theme","Light / dark");const cb=document.querySelector(".supb");if(cb)iconLab(cb,tight,"cup","Coffee","Buy me a coffee");if(pb)iconLab(pb,tight,on?"desk":"phone",on?"Desktop":"Phone","Phone view")}
 // On narrow screens a header button is an icon with a small word under it, so nobody has to guess what it does
+// small line icons (no emoji) for the header buttons
+const ICO={phone:'<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>',desk:'<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/>',
+  cup:'<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5c0 1.2 1 1.3 1 2.5M12 3.5c0 1.2 1 1.3 1 2.5"/>'};
+function icoEl(k){const sp=h("span",{class:"ii"});if(ICO[k])sp.innerHTML=`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;else sp.textContent=k;return sp}
 function iconLab(b,tight,icon,word,full){if(!tight){b.textContent=full;b.classList.remove("ilab");return}
-  b.replaceChildren(h("span",{class:"ii",text:icon}),h("small",{text:word}));b.classList.add("ilab")}
+  b.replaceChildren(icoEl(icon),h("small",{text:word}));b.classList.add("ilab")}
 addEventListener("resize",()=>shortLabels());
 applyPhone();PHONE_MQ.addEventListener?.("change",()=>{applyPhone();phoneSides()});
 function phoneToggle(){const b=h("button",{class:"phoneb",title:"Phone view: bigger buttons, a tab bar at the bottom and swipeable panels",onclick(){
     try{localStorage.setItem("cwxPhone",isPhone()?"off":"on")}catch(e){}applyPhone();phoneSides()}});
-  iconLab(b,isPhone()||innerWidth<1500,isPhone()?"🖥":"📱",isPhone()?"Desktop":"Phone","Phone view");b.title=isPhone()?"Switch to the full desktop layout":"Phone view: bigger buttons, a tab bar at the bottom and swipeable panels";return b}
+  iconLab(b,isPhone()||innerWidth<1500,isPhone()?"desk":"phone",isPhone()?"Desktop":"Phone","Phone view");b.title=isPhone()?"Switch to the full desktop layout":"Phone view: bigger buttons, a tab bar at the bottom and swipeable panels";return b}
 const NAV_ICON={home:"⌂",forecast:"☀",radar:"◉",models:"▦",meteo:"📈",learn:"?",mjo:"↻",outlooks:"⚠",tropical:"🌀",obs:"◎",race:"⚑",about:"i"};
 function phoneTabs(){
   if(document.querySelector(".ptabs"))return;
@@ -139,7 +143,7 @@ function unitToggle(){return h("button",{class:"unitb",text:UNITS()==="metric"?"
 const BMC="https://buymeacoffee.com/communicat0";
 // A button (not a link to buymeacoffee.com) with a plain class name: ad blockers hide links to that site and "bmc" classes.
 function coffeeBtn(){const b=h("button",{type:"button",class:"supb","aria-label":"Buy me a coffee (opens Buy Me a Coffee)",title:"Help keep the maps running",onclick(){window.open(BMC,"_blank","noopener")}});
-  iconLab(b,isPhone()||innerWidth<1500,"☕","Coffee","☕ Buy me a coffee");return b}
+  iconLab(b,isPhone()||innerWidth<1500,"cup","Coffee","Buy me a coffee");return b}
 function shell(){
   const mark=h("span");mark.innerHTML='<svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="#f2a900" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 22c6-12 20-12 26 0"/><path d="M8 24c4-7 12-7 16 0"/><path d="M13 26c2-3 4-3 6 0"/></svg>';
   const tb=h("button",{class:"themeb",text:"Light / dark","aria-label":"Switch light or dark theme",onclick(){const d=document.documentElement.dataset,dark=d.theme?d.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;d.theme=dark?"light":"dark";try{localStorage.setItem("theme",d.theme)}catch(e){}}});
@@ -702,7 +706,7 @@ async function nwsAFD(lat,lon,a){
   const pt=await nwsJ(`/points/${lat.toFixed(4)},${lon.toFixed(4)}`),cwa=pt.properties.cwa;
   const L=await nwsJ(`/products/types/AFD/locations/${cwa}`),id=((L["@graph"]||[])[0]||{}).id;if(!id)throw 0;const P=await nwsJ(`/products/${id}`);
   return{cwa,office:(pt.properties.relativeLocation&&pt.properties.relativeLocation.properties)||{},time:P.issuanceTime,text:P.productText||""}}
-function afdBox(apo){const body=h("div",{class:"afd-body"},[h("p",{class:"al-none",text:"Loading…"})]),sum=h("summary",{},[h("b",{text:"Forecaster discussion"}),h("span",{class:"afd-from",text:" from your local National Weather Service office"})]);
+function afdBox(apo){const body=h("div",{class:"afd-body"},[h("p",{class:"al-none loadmsg",text:"Loading…"})]),sum=h("summary",{},[h("b",{text:"Forecaster discussion"}),h("span",{class:"afd-from",text:" from your local National Weather Service office"})]);
   const box=h("details",{class:"afd"},[sum,body]);let done=false;
   box.addEventListener("toggle",()=>{if(!box.open||done)return;done=true;nwsAFD(apo.lat,apo.lon,apo).then(d=>{
     // drop the header lines and the $$ / && separators; keep the sections (KEY MESSAGES, SHORT TERM, ...) as paragraphs
@@ -750,7 +754,7 @@ function obsCard(o,town){if(!o)return h("p",{class:"al-none",text:"Current condi
     h("small",{text:`Observed at ${o.station} ${mins<2?"just now":mins+" min ago"}`})])])}
 async function yourWeather(){const a=myTown(),now=document.getElementById("ywNow"),al=document.getElementById("ywAlerts"),tw=document.getElementById("ywTown");if(!a||!now)return;
   tw.textContent=a.n+" · change town →";tw.href="forecast.html#ap="+a.id;
-  now.replaceChildren(h("h3",{text:"Right now"}),h("p",{class:"al-none",text:"Loading…"}));al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none",text:"Loading…"}));
+  now.replaceChildren(h("h3",{text:"Right now"}),h("p",{class:"al-none loadmsg",text:"Loading…"}));al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none loadmsg",text:"Loading…"}));
   nwsObs(a).then(o=>now.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,a.n))).catch(()=>now.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
   if(a.lat!=null)nwsAlerts(a.lat,a.lon,a).then(L=>al.replaceChildren(h("h3",{text:"Alerts"}),alertList(L,a.n))).catch(()=>al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
 // ---- Home: a strip of the newest model maps, each opening on the Models page

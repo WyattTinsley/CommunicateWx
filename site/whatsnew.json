@@ -93,6 +93,10 @@
    [
     "new",
     "Long Range tab on Models: GEFS 35-day 7-day snowfall and precipitation."
+   ],
+   [
+    "improved",
+    "Cleaner header icons, and the menu fits on laptop screens."
    ]
   ]
  },

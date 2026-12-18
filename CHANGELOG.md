@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 18, 2026
 
+- **Cleanup**: header buttons use simple line icons instead of emoji (phone, desktop, coffee cup), and the Home coffee box too; the menu tabs are a bit tighter on laptop screens so "Observations" and the rest aren't cut off; every "Loading…" message has the same look (a small pulsing dot); Atlanta shows as EchoPark Speedway (Atlanta) on Race Weather.
 - **Soundings moved onto the Models page.** Click any spot on a model map (or tap it on a phone, then "Sounding here") for a Skew-T at that spot and time, like Tropical Tidbits, with arrows to step through the hours. Uses that model's newest run from Open-Meteo (the AI GFS, RRFS and the Blend fall back to the GFS/HRRR and say so). The separate Soundings & Cross Sections page is gone; its old link now forwards to Models. Each build writes a small map-to-lat/lon file per region (data/geo/).
 - **2 m dew point and 850 mb temperature maps now look like the 2 m temperature map**: the same smooth color ramp, city values, white state lines. Dew point is land only like temperature; 850 mb (°C) covers the ocean too. New runs only. City labels no longer say "-0°".
 - **Snowfall amounts printed on the 6 hr snowfall maps too** (total, Kuchera, 24 hr and 7 day already had them), on every model that has snow.

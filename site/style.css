@@ -630,3 +630,11 @@ body[data-page=models] main{max-width:1560px}
 .hero-more{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .hero-more a{color:#fff;text-decoration:none;font-size:14px;padding:5px 12px;border-radius:999px;background:rgba(10,27,48,.55);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(4px)}
 .hero-more a:hover{background:rgba(10,27,48,.8);border-color:#f2a900}
+/* header fits on laptops: tighter tabs between phone and wide desktop */
+@media (min-width:761px) and (max-width:1440px){.top nav a{padding:0 7px;font-size:15.5px}}
+.ilab .ii svg{display:block;margin:0 auto}
+/* one look for every "Loading…" message: a small pulsing dot before the text */
+.loadmsg{color:var(--mute)}
+.loadmsg::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--acc);vertical-align:middle;animation:ldp 1s ease-in-out infinite}
+@keyframes ldp{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.loadmsg::before{animation:none}}
