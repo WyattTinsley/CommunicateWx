@@ -450,7 +450,7 @@ try:
             for pid in OGP:
                 k = f"conus/{pid}"
                 if k not in X["keys"]: continue
-                ki = X["keys"].index(k); hrs = sorted((int(h_), v) for h_, v in X["h"].items() if v[1][ki])
+                ki = X["keys"].index(k); hrs = sorted((int(h_), v) for h_, v in X["h"].items() if len(v[1]) > ki and v[1][ki])
                 if not hrs: continue
                 tot = pid in ("snow_tot", "snow_kuch", "qpf_tot")
                 h_, (name, lens) = hrs[-1] if tot else min(hrs, key=lambda x: abs(x[0] - 24))
