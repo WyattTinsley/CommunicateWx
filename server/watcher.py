@@ -34,6 +34,22 @@ RUN_CHECK = 90                                           # seconds between "is t
 os.environ.setdefault("AIRPORT_CACHE", str(STATE / "airports.json"))
 os.environ.setdefault("HERBIE_DIR", str(STATE / "herbie"))
 
+# Open-file limit: the watcher runs for days, and once it hit the default 1024 open files every map failed with
+# "Too many open files" (Dec 18) and GFS / AI GFS / CMC stopped updating. Raise the soft limit as far as allowed, and
+# restart cleanly (systemd brings the watcher back in 20 s) before it ever runs out again.
+import resource
+try:
+    _soft, _hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    _want = 65536 if _hard == resource.RLIM_INFINITY else min(_hard, 65536)
+    if _soft < _want: resource.setrlimit(resource.RLIMIT_NOFILE, (_want, _hard))
+except Exception: pass
+def open_files():
+    try: return len(os.listdir("/proc/self/fd"))
+    except Exception: return -1
+def file_limit():
+    try: return resource.getrlimit(resource.RLIMIT_NOFILE)[0]
+    except Exception: return 1024
+
 import collections
 LOG = collections.deque(maxlen=120)                     # recent lines, posted to live/status.json (no secrets are ever logged)
 def log(*a):
@@ -139,7 +155,7 @@ def publish_live(S_all):
     put("live/models.json", json.dumps({"generated": now, "models": ents}, separators=(",", ":")), "application/json", "public, max-age=30")
     put("live/live.json", json.dumps({"heartbeat": now, "models": sorted(runs), "runs": runs, "v": {e["id"]: e["v"] for e in ents}}, separators=(",", ":")),
         "application/json", "public, max-age=30")
-    put("live/status.json", json.dumps({"at": now, "started": STARTED, "procs": PROCS, "ahead": AHEAD,
+    put("live/status.json", json.dumps({"at": now, "started": STARTED, "procs": PROCS, "ahead": AHEAD, "files": open_files(), "file_limit": file_limit(),
         "state": {m: {k: S_all.get(m, {}).get(k) for k in ("run", "tag", "full")} for m in MODELS}, "log": list(LOG)}),
         "application/json", "no-store")
 
@@ -186,6 +202,7 @@ def step(mid, S_all, phase="fast"):
     t0 = time.time()
     notes = models.render_hours(mid, CACHE / "frames", run, todo, CACHE, procs=PROCS)
     for n in notes[:3]: log(f"  {mid}: {n}")
+    if any("Too many open files" in n for n in notes): restart("maps failed with 'Too many open files'")
     if phase == "full":
         got = [f for f in todo if (CACHE / mid / "pts" / f"{f:03d}.npz").exists()]
         st["full"] = sorted(set(st.get("full", [])) | set(got))
@@ -196,10 +213,20 @@ def step(mid, S_all, phase="fast"):
     log(f"{mid}: big maps for hours {sorted(new)} in {time.time() - t0:.0f} s")
     return publish(mid, run, st)
 
+def restart(why):
+    """Exit so systemd starts a fresh watcher (all open files released). State is on disk, nothing drawn is lost."""
+    log(f"restarting: {why} ({open_files()} open files, limit {file_limit()})")
+    try: publish_live(_S_ALL) if _S_ALL is not None else None
+    except Exception: pass
+    os._exit(3)
+_S_ALL = None
+
 STARTED = dt.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
 def main():
     STATE.mkdir(parents=True, exist_ok=True)
-    S_all = load_state()
+    global _S_ALL
+    S_all = load_state(); _S_ALL = S_all
+    log(f"open-file limit {file_limit()}")
     for mid, st in S_all.items():                              # state from before the srv/ folder: draw that run again there
         if isinstance(st, dict) and st.get("dp") != DP:
             if st.get("index"):
@@ -219,6 +246,8 @@ def main():
     threading.Thread(target=beat, daemon=True).start()
     while True:
         t0 = time.time(); changed = False
+        nf = open_files()
+        if nf > 0 and nf > 0.6 * file_limit(): restart("too many files left open")
         for mid in MODELS:                                     # new hours, big maps only; models in priority order (GFS first):
             try: changed = step(mid, S_all, "fast")            # after any new hours go live, start over from the top, so the
             except Exception: log(f"{mid}: error"); traceback.print_exc()   # model people watch most never waits behind the rest

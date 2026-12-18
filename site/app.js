@@ -630,15 +630,46 @@ async function whatChanged(){
 function myTown(){let id="";try{id=localStorage.getItem("meteoAirport")||""}catch(e){}
   const A=M&&M.ap?Object.entries(M.ap).flatMap(([st,s])=>s.airports.map(a=>({...a,st}))):[];return A.find(a=>a.id===id)||A.find(a=>a.id==="KLFI")||A[0]||null}
 // ---- National Weather Service: active alerts for a point, and the latest observation at (or near) an airport
-const NWS="https://api.weather.gov",nwsJ=u=>fetch(NWS+u,{headers:{Accept:"application/geo+json"}}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+const NWS="https://api.weather.gov",nwsJ=u=>fetch(NWS+u,{headers:{Accept:"application/geo+json"},signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+// weather.gov refuses some browsers outright (Akamai "Access Denied"), so the Iowa Environmental Mesonet (IEM), which
+// copies the same NWS observations and alerts, is tried first and weather.gov is the backup.
+const IEMB="https://mesonet.agron.iastate.edu",iemJ=u=>fetch(IEMB+u,{signal:AbortSignal.timeout?AbortSignal.timeout(10000):undefined}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+const iemId=id=>/^K[A-Z0-9]{3}$/.test(id)?id.slice(1):id;
+const _iemNet={};
+async function iemStation(a){   // the airport's IEM station: its latest reading, network, NWS office and zone
+  const c=await iemJ(`/api/1/currents.json?station=${iemId(a.id)}`);
+  const rows=(c.data||[]).filter(r=>/_ASOS|AWOS/.test(r.network||"")).sort((x,y)=>Date.parse(y.utc_valid)-Date.parse(x.utc_valid));
+  const r=rows.find(r=>r.tmpf!=null)||rows[0];if(!r)throw 0;
+  if(!_iemNet[r.network])_iemNet[r.network]=iemJ(`/geojson/network/${r.network}.geojson`).catch(()=>null);
+  const net=await _iemNet[r.network],f=net&&(net.features||[]).find(x=>(x.properties.sid||x.id)===r.station);
+  return{cur:r,meta:f?f.properties:{}}}
+const _iemSt={},iemSt=a=>_iemSt[a.id]||(_iemSt[a.id]=iemStation(a).catch(e=>{delete _iemSt[a.id];throw e}));
+function iemWx(r){   // plain words for the sky and weather in an IEM reading
+  const w=(r.wxcodes||[]).join(" ");
+  const k=[[/TS/,"Thunderstorm"],[/FZRA|FZDZ/,"Freezing rain"],[/PL/,"Sleet"],[/SN|SG/,"Snow"],[/RA|DZ|SH/,"Rain"],[/FG/,"Fog"],[/BR|HZ/,"Mist"]].find(([re])=>re.test(w));
+  const lvl=/(^|\s)-/.test(w)?"Light ":/\+/.test(w)?"Heavy ":"";
+  if(k)return(k[1]==="Mist"||k[1]==="Fog"?"":lvl)+(lvl?k[1].toLowerCase():k[1]);
+  const cov=["skyc1","skyc2","skyc3","skyc4"].map(x=>r[x]).filter(Boolean),top=["OVC","BKN","SCT","FEW","CLR","SKC"].find(x=>cov.includes(x));
+  return{OVC:"Cloudy",BKN:"Mostly cloudy",SCT:"Partly cloudy",FEW:"Mostly clear",CLR:"Clear",SKC:"Clear"}[top]||""}
+async function iemObs(a){const{cur:r}=await iemSt(a);if(r.tmpf==null)throw 0;
+  const C=f=>f==null?null:(f-32)*5/9,K=kt=>kt==null?null:kt*1.852;
+  const feel=r.feel!=null&&Math.abs(r.feel-r.tmpf)>=1?C(r.feel):null;
+  return{timestamp:r.utc_valid,station:a.id,textDescription:iemWx(r),temperature:{value:C(r.tmpf)},dewpoint:{value:C(r.dwpf)},relativeHumidity:{value:r.relh},
+    windSpeed:{value:K(r.sknt)},windGust:{value:K(r.gust)},windDirection:{value:r.drct},windChill:{value:feel!=null&&r.feel<r.tmpf?feel:null},heatIndex:{value:feel!=null&&r.feel>r.tmpf?feel:null}}}
+// NWS text products (warnings, discussions) through IEM: the raw text, minus the coded header lines
+const iemText=pid=>fetch(`${IEMB}/api/1/nwstext/${pid}`).then(r=>{if(!r.ok)throw 0;return r.text()});
+function cleanProduct(t){return t.replace(/\r/g,"").split("\n").filter(l=>!/^\/[OEXTKC]\.|^\/[A-Z0-9]{5}\.|^[A-Z]{2}[CZ]\d{3}.*-\s*$|^\d{3}\s*$|^[A-Z]{4}\d{2} [A-Z]{4} \d{6}|^[A-Z]{3}[A-Z0-9]{3}\s*$/.test(l.trim())).join("\n").replace(/\$\$[\s\S]*$/,"").replace(/\n{3,}/g,"\n\n").trim()}
 const ALERT_RANK=e=>/Warning/.test(e)?3:/Watch/.test(e)?2:/Advisory/.test(e)?1:0;
 // The local NWS office's Area Forecast Discussion: the forecasters' own reasoning behind the forecast
-async function nwsAFD(lat,lon){const pt=await nwsJ(`/points/${lat.toFixed(4)},${lon.toFixed(4)}`),cwa=pt.properties.cwa;
+async function nwsAFD(lat,lon,a){
+  if(a)try{const{meta}=await iemSt(a);const cwa=meta.wfo;if(cwa){const L=await iemJ(`/api/1/nws/afos/list.json?pil=AFD${cwa}`),it=(L.data||[]).sort((x,y)=>Date.parse(y.entered)-Date.parse(x.entered))[0];
+    if(it){const t=await iemText(it.product_id);return{cwa,office:{},time:it.entered,text:t}}}}catch(e){}
+  const pt=await nwsJ(`/points/${lat.toFixed(4)},${lon.toFixed(4)}`),cwa=pt.properties.cwa;
   const L=await nwsJ(`/products/types/AFD/locations/${cwa}`),id=((L["@graph"]||[])[0]||{}).id;if(!id)throw 0;const P=await nwsJ(`/products/${id}`);
   return{cwa,office:(pt.properties.relativeLocation&&pt.properties.relativeLocation.properties)||{},time:P.issuanceTime,text:P.productText||""}}
 function afdBox(apo){const body=h("div",{class:"afd-body"},[h("p",{class:"al-none",text:"Loading…"})]),sum=h("summary",{},[h("b",{text:"Forecaster discussion"}),h("span",{class:"afd-from",text:" from your local National Weather Service office"})]);
   const box=h("details",{class:"afd"},[sum,body]);let done=false;
-  box.addEventListener("toggle",()=>{if(!box.open||done)return;done=true;nwsAFD(apo.lat,apo.lon).then(d=>{
+  box.addEventListener("toggle",()=>{if(!box.open||done)return;done=true;nwsAFD(apo.lat,apo.lon,apo).then(d=>{
     // drop the header lines and the $$ / && separators; keep the sections (KEY MESSAGES, SHORT TERM, ...) as paragraphs
     const t=d.text.replace(/\r/g,"").split("\n").slice(0).join("\n"),start=t.search(/^\.[A-Z]/m),secs=(start>=0?t.slice(start):t).replace(/\$\$[\s\S]*$/,"").split(/\n&&\n/);
     body.replaceChildren(h("p",{class:"afd-meta",text:`NWS ${d.cwa} · issued ${new Date(d.time).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}`}),
@@ -646,7 +677,17 @@ function afdBox(apo){const body=h("div",{class:"afd-body"},[h("p",{class:"al-non
       h("a",{href:`https://forecast.weather.gov/product.php?site=${d.cwa}&issuedby=${d.cwa}&product=AFD`,target:"_blank",rel:"noopener",text:"Read it on weather.gov →"}))})
     .catch(()=>{done=false;body.replaceChildren(h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Close and open this again in a minute."}))})});
   return box}
-async function nwsAlerts(lat,lon){const j=await nwsJ(`/alerts/active?status=actual&point=${lat.toFixed(4)},${lon.toFixed(4)}`);
+async function iemAlerts(a){   // active watches/warnings/advisories for the airport's county and forecast zone
+  const{meta}=await iemSt(a),ugc=new Set([meta.ugc_zone,meta.ugc_county].filter(Boolean));if(!ugc.size)throw 0;
+  const [cz,st]=await Promise.all([iemJ("/api/1/vtec/county_zone.json"),iemJ("/api/1/vtec/events_status.json").catch(()=>({data:[]}))]);
+  const now=Date.now(),seen=new Set();
+  const act=(cz.data||[]).filter(e=>ugc.has(e.ugc)&&Date.parse(e.utc_expire)>now).filter(e=>{const k=e.wfo+e.ph_sig+e.eventid;if(seen.has(k))return false;seen.add(k);return true});
+  return Promise.all(act.map(async e=>{const s=(st.data||[]).find(x=>x.wfo===e.wfo&&x.eventid===e.eventid&&x.phenomena===e.phenomena&&x.significance===e.significance);
+    let text="";if(s&&s.last_product_id)try{text=cleanProduct(await iemText(s.last_product_id))}catch(_){}
+    return{event:e.event_label||e.ph_sig,ends:e.utc_expire,headline:"",description:text,senderName:e.wfo}}))
+    .then(L=>L.sort((x,y)=>ALERT_RANK(y.event)-ALERT_RANK(x.event)))}
+async function nwsAlerts(lat,lon,a){if(a)try{return await iemAlerts(a)}catch(e){}
+  const j=await nwsJ(`/alerts/active?status=actual&point=${lat.toFixed(4)},${lon.toFixed(4)}`);
   return (j.features||[]).map(f=>f.properties).sort((a,b)=>ALERT_RANK(b.event)-ALERT_RANK(a.event))}
 function alertList(list,town){if(!list.length)return h("p",{class:"al-none",text:`No active alerts for ${town}.`});
   const fmt=d=>d?new Date(d).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"}):"";
@@ -654,6 +695,7 @@ function alertList(list,town){if(!list.length)return h("p",{class:"al-none",text
     h("p",{class:"al-head",text:a.headline||""}),h("p",{class:"al-body",text:(a.description||"").replace(/\n(?!\n)/g," ")}),...(a.instruction?[h("p",{class:"al-do"},[h("b",{text:"What to do: "}),a.instruction.replace(/\n(?!\n)/g," ")])]:[]),
     h("p",{class:"note",text:"From the National Weather Service "+(a.senderName||"")})])))}
 async function nwsObs(a){
+  let io=null;try{io=await iemObs(a);if((Date.now()-Date.parse(io.timestamp))/6e4<=90)return io}catch(e){}
   // newest reading without waiting for NWS quality control (that can lag an hour+); if the airport's own station is
   // still over an hour old, use the nearest station with a current reading
   const age=o=>(Date.now()-Date.parse(o.timestamp))/6e4;
@@ -663,6 +705,7 @@ async function nwsObs(a){
   try{const st=await nwsJ(`/points/${a.lat.toFixed(4)},${a.lon.toFixed(4)}/stations`);
     for(const f of (st.features||[]).slice(0,4)){const id=f.properties.stationIdentifier;if(id===a.id)continue;
       try{const o=await one(id);if(!best||age(o)<age(best))best=o;if(age(o)<=70)break}catch(e){}}}catch(e){}
+  if(io&&(!best||Date.parse(io.timestamp)>Date.parse(best.timestamp)))best=io;
   return best}
 function obsCard(o,town){if(!o)return h("p",{class:"al-none",text:"Current conditions aren't available right now."});
   const F=c=>c==null?null:Math.round(c*9/5+32),mph=k=>k==null?null:Math.round(k/1.609),dir=d=>d==null?"":["N","NE","E","SE","S","SW","W","NW"][Math.round(d/45)%8]+" ";
@@ -674,7 +717,7 @@ async function yourWeather(){const a=myTown(),now=document.getElementById("ywNow
   tw.textContent=a.n+" · change town →";tw.href="forecast.html#ap="+a.id;
   now.replaceChildren(h("h3",{text:"Right now"}),h("p",{class:"al-none",text:"Loading…"}));al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none",text:"Loading…"}));
   nwsObs(a).then(o=>now.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,a.n))).catch(()=>now.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
-  if(a.lat!=null)nwsAlerts(a.lat,a.lon).then(L=>al.replaceChildren(h("h3",{text:"Alerts"}),alertList(L,a.n))).catch(()=>al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
+  if(a.lat!=null)nwsAlerts(a.lat,a.lon,a).then(L=>al.replaceChildren(h("h3",{text:"Alerts"}),alertList(L,a.n))).catch(()=>al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
 // ---- Home: a strip of the newest model maps, each opening on the Models page
 // ---- First visit: tours show only during a visitor's first visit; when they come back another day, they are gone
 const FIRST=(()=>{try{if(!localStorage.getItem("cwx.v1")){localStorage.setItem("cwx.v1",String(Date.now()));sessionStorage.setItem("cwx.first","1")}return sessionStorage.getItem("cwx.first")==="1"}catch(e){return false}})();

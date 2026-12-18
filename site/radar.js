@@ -212,19 +212,25 @@ function scope(box,sw){
   async function warnings(){if(!S.warn){map.removeLayer(warnLayer);map.removeLayer(zoneLayer);wlist.hidden=true;return}
     const cnt={},col={},put=(e,c)=>{cnt[e]=(cnt[e]||0)+1;col[e]=c};
     const [sb,wz]=await Promise.all([
-      fetch("https://api.weather.gov/alerts/active?status=actual&event="+encodeURIComponent(WARN.map(w=>w[0]).join(",")),{headers:{Accept:"application/geo+json"}}).then(r=>r.json()).catch(()=>null),
+      // storm-based warnings: IEM's live copy first (weather.gov refuses some browsers), weather.gov as the backup
+      fetch(IEM+"/geojson/sbw.geojson?t="+Math.floor(Date.now()/60000)).then(r=>{if(!r.ok)throw 0;return r.json()}).then(g=>({features:(g.features||[]).filter(f=>f.geometry&&Date.parse(f.properties.expire_utc||f.properties.expire)>Date.now()&&WARN.some(w=>w[0]===f.properties.ps)).map(f=>{const p=f.properties;
+        return{type:"Feature",geometry:f.geometry,properties:{event:p.ps,areaDesc:"NWS "+p.wfo,ends:p.expire_utc||p.expire,_pid:p.product_id,parameters:{...(p.hailtag?{maxHailSize:[p.hailtag]}:{}),...(p.windtag?{maxWindGust:[p.windtag+" mph"]}:{})}}}})}))
+        .catch(()=>fetch("https://api.weather.gov/alerts/active?status=actual&event="+encodeURIComponent(WARN.map(w=>w[0]).join(",")),{headers:{Accept:"application/geo+json"}}).then(r=>r.json())).catch(()=>null),
       fetch("data/wawa.json?t="+Math.floor(Date.now()/600000)).then(r=>r.json()).catch(()=>null)]);
     if(wz){zoneLayer.clearLayers();
       (wz.features||[]).slice().sort((a,b)=>sigRank(b.properties.ps)-sigRank(a.properties.ps)).forEach(f=>{const p=f.properties,sig=(p.ps||"").split(".")[1],c=p.c||"#aaa";put(p.e,c);
         L.geoJSON(f,{pane:"zones",renderer:zoneR,smoothFactor:1.5,style:{color:c,weight:sig==="A"?2.4:1.4,dashArray:sig==="A"?"6 5":null,fillColor:c,fillOpacity:sig==="W"?.16:sig==="Y"?.08:0,opacity:.9}})
           .bindPopup(()=>popup(p.e,`${p.u.length} ${p.u.length===1?"county or zone":"counties/zones"} · NWS ${p.wfo}`,p.x,
-            async()=>{const j=await fetch("https://api.weather.gov/alerts/active?zone="+encodeURIComponent(p.u[0]),{headers:{Accept:"application/geo+json"}}).then(r=>r.json());
+            async()=>{if(p.id!=null)try{const st=await fetch(IEM+"/api/1/vtec/events_status.json").then(r=>r.json()),[ph,sg]=(p.ps||"").split(".");
+                const s=(st.data||[]).find(x=>x.wfo===p.wfo&&x.eventid===p.id&&x.phenomena===ph&&x.significance===sg);
+                if(s&&s.last_product_id)return{headline:"",description:cleanProduct(await iemText(s.last_product_id))}}catch(e){}
+              const j=await fetch("https://api.weather.gov/alerts/active?zone="+encodeURIComponent(p.u[0]),{headers:{Accept:"application/geo+json"}}).then(r=>r.json());
               return(j.features||[]).find(a=>a.properties.event===p.e)||null}),{maxWidth:340}).addTo(zoneLayer)});
       zoneLayer.addTo(map)}
     if(sb){warnLayer.clearLayers();const fs=(sb.features||[]).filter(f=>f.geometry);
       fs.forEach(f=>{const c=(WARN.find(w=>w[0]===f.properties.event)||[0,"#fff"])[1];put(f.properties.event,c);
         L.geoJSON(f,{pane:"warn",renderer:warnR,smoothFactor:1.5,style:{color:c,weight:2.5,fillOpacity:.08,fillColor:c}}).bindPopup(()=>{const p=f.properties;
-          return popup(p.event,p.areaDesc,p.ends||p.expires,async()=>f,[...(p.parameters&&p.parameters.maxHailSize?[h("div",{text:"Hail up to "+p.parameters.maxHailSize[0]+" in"})]:[]),...(p.parameters&&p.parameters.maxWindGust?[h("div",{text:"Gusts to "+p.parameters.maxWindGust[0]})]:[])])},{maxWidth:340}).addTo(warnLayer)});
+          return popup(p.event,p.areaDesc,p.ends||p.expires,async()=>p._pid?{headline:"",description:cleanProduct(await iemText(p._pid))}:f,[...(p.parameters&&p.parameters.maxHailSize?[h("div",{text:"Hail up to "+p.parameters.maxHailSize[0]+" in"})]:[]),...(p.parameters&&p.parameters.maxWindGust?[h("div",{text:"Gusts to "+p.parameters.maxWindGust[0]})]:[])])},{maxWidth:340}).addTo(warnLayer)});
       warnLayer.addTo(map)}
     const top=Object.entries(cnt).sort((a,b)=>sigRank(/Watch/.test(a[0])?"x.A":/Advisory/.test(a[0])?"x.Y":"x.W")-sigRank(/Watch/.test(b[0])?"x.A":/Advisory/.test(b[0])?"x.Y":"x.W")||b[1]-a[1]);
     wlist.hidden=!top.length;wlist.replaceChildren(...top.slice(0,6).map(([e,n])=>h("span",{},[h("i",{style:"background:"+col[e]}),`${n} ${e}`])),...(top.length>6?[h("span",{text:`+${top.length-6} more`})]:[]))}

@@ -96,8 +96,7 @@ def _upload(key, data):
 def load(mid, tag, f):
     p = _dir(mid, tag) / f"{f:03d}.npz"
     if not p.exists(): return None
-    z = np.load(p)
-    return {k: z[k] for k in z.files}
+    with np.load(p) as z: return {k: z[k] for k in z.files}
 
 
 def _fetch(mid, tag, f):

@@ -355,7 +355,7 @@ try:
         if not ugc[:2].isalpha() or ugc[:2] in ("AM", "AN", "GM", "PZ", "PK", "PH", "PM", "PS", "LM", "LS", "LH", "LE", "LO", "LC", "SL"): continue
         k = (p.get("wfo"), p.get("ph_sig"), p.get("eventid"))
         e = ev.setdefault(k, {"type": "Feature", "properties": {"e": p.get("event_label"), "c": p.get("nws_color"), "ps": p.get("ph_sig"),
-                                                                "wfo": p.get("wfo"), "x": p.get("utc_expire"), "u": []}, "geometry": {"type": "MultiPolygon", "coordinates": []}})
+                                                                "wfo": p.get("wfo"), "id": p.get("eventid"), "x": p.get("utc_expire"), "u": []}, "geometry": {"type": "MultiPolygon", "coordinates": []}})
         e["properties"]["u"].append(ugc)
         polys = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
         raw.append((e, polys))
