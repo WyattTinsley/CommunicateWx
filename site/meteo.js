@@ -574,12 +574,14 @@ function meteo(){
     const order=mem.map((x,i)=>i).sort((a,b)=>(isCtl(mem[b])?1:0)-(isCtl(mem[a])?1:0));
     const n=mem.length,cols=g.cols,nc=cols.length;if(!nc)throw new Error("empty");
     const mean=cols.map((x,k)=>avg(g.vals.map(r=>r[k]))),ci=mem.findIndex(isCtl);
-    const rh=n>40?13:15,cw=g.daily?58:(dec===2?34:30),HD=40,MG=8,top=HD+rh+MG,gh=n*rh,SG=34,SH=170,B=30,Ht=top+gh+SG+SH+B,W=Math.max(nc*cw,600);
+    // fit the whole grid and its chart on one screen: rows shrink with the window (numbers hide when rows get too thin to read)
+    const avail=Math.max(440,innerHeight-(document.documentElement.classList.contains("phone")?170:250)),SH=avail<700?110:150,HD=40,MG=8,SG=30,B=26;
+    const rh=Math.max(6,Math.min(15,Math.floor((avail-HD-MG-SG-SH-B-15)/n))),cw=g.daily?58:(dec===2?34:30),MR=15,top=HD+MR+MG,gh=n*rh,Ht=top+gh+SG+SH+B,W=Math.max(nc*cw,600);
     // left column: row labels
     const LW=58,left=sv("svg",{viewBox:`0 0 ${LW} ${Ht}`,width:LW,height:Ht,class:"mgleft"});left.append(sv("rect",{x:0,y:0,width:LW,height:Ht,fill:C.bg}));
     const lt=(y,t,b,col)=>{const e=txt(LW-8,y,t,"end",11,col||C.ink);if(b)e.setAttribute("font-weight","700");left.append(e)};
-    lt(top-MG-rh/2+4,"Mean",true);
-    order.forEach((i,r)=>lt(top+r*rh+rh/2+4,isCtl(mem[i])?"Control":String(+String(mem[i]).replace(/\D/g,"")||mem[i]),isCtl(mem[i]),isCtl(mem[i])?C.ink:C.mute));
+    lt(top-MG-MR/2+4,"Mean",true);
+    order.forEach((i,r)=>{if(rh<10&&!isCtl(mem[i])&&r%5)return;lt(top+r*rh+rh/2+(rh<10?3:4),isCtl(mem[i])?"Control":String(+String(mem[i]).replace(/\D/g,"")||mem[i]),isCtl(mem[i]),isCtl(mem[i])?C.ink:C.mute)});
     const y0=top+gh+SG,mx=Math.max(...g.vals.flat().filter(x=>x!=null)),mn=Math.min(...g.vals.flat().filter(x=>x!=null));
     const zero=!/t2m|tmax|tmin|t850|z500/.test(c),sc=niceS(zero?0:mn,Math.max(mx,zero?(dec===2?.1:1):mn+1),4),Y=v=>y0+SH-(v-sc.lo)/(sc.hi-sc.lo)*SH;
     for(let v=sc.lo;v<=sc.hi+1e-9;v+=sc.st)left.append(tk(txt(LW-8,Y(v)+4,+v.toFixed(2),"end",11,C.mute),u));
@@ -589,11 +591,11 @@ function meteo(){
       if(g.daily){svg.append(txt(x+cw/2,16,p.weekday,"mid",11,C.ink),txt(x+cw/2,31,`${p.month}/${p.day}`,"mid",10,C.mute))}
       else{const dkey=p.weekday+p.day;if(dkey!==lastDay){if(x-(svg._lx??-999)>70){svg.append(txt(x+2,16,`${p.weekday} ${p.month}/${p.day}`,"start",11,C.ink));svg._lx=x}if(k)svg.append(sv("line",{x1:x,x2:x,y1:4,y2:Ht-B,stroke:C.mute,"stroke-opacity":.5}));lastDay=dkey}
         svg.append(txt(x+cw/2,31,(p.hour+(p.dayPeriod||"").charAt(0)).toLowerCase(),"mid",9.5,C.mute))}});
-    const cell=(x,y,v,bold)=>{const col=cellStyle(c,v);if(col)svg.append(sv("rect",{x:x+.5,y:y+.5,width:cw-1,height:rh-1,fill:col,rx:1.5}));
-      if(v!=null&&(col||v!==0||!zero)){const t=txt(x+cw/2,y+rh-3.5,fmtN(v,dec),"mid",rh>13?10:9.5,col?(darkCell(col)?"#fff":"#1d1d1d"):C.mute);if(bold)t.setAttribute("font-weight","700");if(u&&u!=="in"&&u!=="sn")tk(t,u);svg.append(t)}};
-    mean.forEach((v,k)=>cell(k*cw,top-MG-rh,v,true));
+    const cell=(x,y,v,bold,hh=rh)=>{const col=cellStyle(c,v);if(col)svg.append(sv("rect",{x:x+.5,y:y+.5,width:cw-1,height:hh-1,fill:col,rx:hh<10?1:1.5}));
+      if(v!=null&&hh>=10&&(col||v!==0||!zero)){const t=txt(x+cw/2,y+hh-3.5,fmtN(v,dec),"mid",hh>13?10:9.5,col?(darkCell(col)?"#fff":"#1d1d1d"):C.mute);if(bold)t.setAttribute("font-weight","700");if(u&&u!=="in"&&u!=="sn")tk(t,u);svg.append(t)}};
+    mean.forEach((v,k)=>cell(k*cw,top-MG-MR,v,true,MR));
     order.forEach((i,r)=>{g.vals[i].forEach((v,k)=>cell(k*cw,top+r*rh,v,false))});
-    svg.append(sv("rect",{x:.5,y:top-MG-rh,width:nc*cw-1,height:rh,fill:"none",stroke:C.ink,"stroke-width":1.2}));
+    svg.append(sv("rect",{x:.5,y:top-MG-MR,width:nc*cw-1,height:MR,fill:"none",stroke:C.ink,"stroke-width":1.2}));
     // summary chart: spread band, min-max, control and mean
     const X=k=>k*cw+cw/2,st=cols.map((x,k)=>{const v=g.vals.map(r=>r[k]);return{mean:mean[k],p10:quant(v,.1),p90:quant(v,.9),lo:quant(v,0),hi:quant(v,1),ctl:ci>=0?g.vals[ci][k]:null}});
     for(let v=sc.lo;v<=sc.hi+1e-9;v+=sc.st)svg.append(sv("line",{x1:0,x2:nc*cw,y1:Y(v),y2:Y(v),stroke:C.grid}));
