@@ -35,6 +35,8 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - Wyatt's browser pane for live checks (ask first if heavy; it uses a lot of usage).
 
 ## Open to-do list
+- **Dec 18 (later)**: vorticity maps `vort500/700/850` computed in models.add_vort from u/v (fields VORT_NCEP / VORT_ECMWF / GDPS UWind). The cache signature (`_sig`) is now run + RENDER_VERSION only, so adding a map doesn't restart a run. CMC vorticity not yet seen on a test render (the CMC smoke test timed out on Canada's server); check a real CMC run. HRRR/RRFS and the ensembles have no vorticity maps.
+- Models page layout class is `.modwrap` (`.mwrap` belongs to the meteogram charts; reusing it caused the white panels).
 - **Dec 18**: server watcher now logs `files` / `file_limit` in live/status.json and restarts itself before running out of open files (it hit "Too many open files" on Dec 18). If `files` keeps climbing between restarts, find the leak (suspects: cfgrib datasets left open, accum pool). `scripts/checks/probe_stuck.py` prints every model's progress + the server log.
 - **Dec 18**: "Right now", alerts, forecaster discussion and radar storm warnings read IEM first (app.js iemObs/iemAlerts, radar.js sbw.geojson), weather.gov second. wawa.json features now carry the VTEC event id (`id`) so statements come from IEM.
 - **Dec 18**: GEFS meteograms use all 31 members (ens.GEFSMem, from AWS noaa-gefs-pds, no rate limit), fetched inside GEFS map shards. Runs drawn before Dec 18 05:30Z have members only for the later hours.
