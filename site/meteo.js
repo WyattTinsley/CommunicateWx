@@ -18,16 +18,16 @@ const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const ECH=[["Summaries",[["dhl","Daily High/Low Temp.","°F"],["ua_500850","500 mb Height & 850 mb Temp.","dam / °C"]]],
   ["Plumes",[["qplume","Total QPF Plume","in"],["splume","Total Snow Plume (10:1)","in"],["pl_t2m","2 m Temperature Plume","°F"]]],
   ["Member View & Mean",[["mv_tmax","Daily High Temp.","°F"],["mv_tmin","Daily Low Temp.","°F"],["mv_t2m","2 m Temperature","°F"],["mv_qpf24","24-Hour QPF","in"],["mv_qpft","Total QPF","in"],
-    ["mv_snow24","24-Hour Snow (10:1)","in"],["mv_snowt","Total Snow (10:1)","in"],["mv_tcc","Cloud Cover","%"],["mv_gust","6-Hour Max Gust","mph"],["mv_cape","CAPE (most unstable)","J/kg"],
+    ["mv_snow24","24-Hour Snow (10:1)","in"],["mv_snowt","Total Snow (10:1)","in"],["mv_tcc","Cloud Cover","%"],["mv_gust","6-Hour Max Gust","mph"],["mv_wind","10 m Wind Speed","mph"],["mv_cape","CAPE (most unstable)","J/kg"],
     ["mv_pwat","Precipitable Water","in"],["mv_z500","500 mb Height","dam"],["mv_t850","850 mb Temperature","°C"]]],
   ["Spread",[["spread_tx","Daily High & Low Temp.","°F"],["spread_qpf","Total QPF","in"],["spread_snow","Total Snow (10:1)","in"]]],
   ["Multi-run",[["mr_t2m","2 m Temperature","°F"],["mr_tmax","Daily High Temp.","°F"],["mr_tmin","Daily Low Temp.","°F"],["mr_qpf6","6-Hour QPF","in"],["mr_snow6","6-Hour Snow (10:1)","in"],
     ["mr_qpf24","24-Hour QPF","in"],["mr_snow24","24-Hour Snow (10:1)","in"],["mr_qpft","Total QPF","in"],["mr_snowt","Total Snow (10:1)","in"]]]];
 const EFLAT=ECH.flatMap(([g,cs])=>cs.map(c=>[...c,g]));
-const EVAR=c=>/gust/.test(c)?"gust":/cape/.test(c)?"cape":/z500|ua_/.test(c)?"z500":/t850/.test(c)?"t850":/t2m|tmax|tmin|dhl|_tx/.test(c)?"t2m":/tcc/.test(c)?"tcc":/pwat/.test(c)?"pwat":/snow|splume/.test(c)?"snow":"apcp";
-const isEns=m=>!!m.ensmeteo&&!(m.meteo&&m.meteo.length);
+const EVAR=c=>/gust/.test(c)?"gust":/mv_wind/.test(c)?"wind":/cape/.test(c)?"cape":/z500|ua_/.test(c)?"z500":/t850/.test(c)?"t850":/t2m|tmax|tmin|dhl|_tx/.test(c)?"t2m":/tcc/.test(c)?"tcc":/pwat/.test(c)?"pwat":/snow|splume/.test(c)?"snow":"apcp";
+const isEns=m=>!!m.ensmeteo&&(m.id==="gefs"||!(m.meteo&&m.meteo.length));   // GEFS: its members (Member View & Mean) over the mean-only charts
 function meteo(){
-  const MM=(M.models||[]).filter(m=>(m.meteo&&m.meteo.length)||m.ensmeteo),hp0=decodeURIComponent(location.hash.slice(1)).split("/");
+  const MM=(M.models||[]).filter(m=>(m.meteo&&m.meteo.length)||m.ensmeteo).map(m=>m.id==="gefs"&&m.ensmeteo?{...m,name:"NOAA GEFS"}:m),hp0=decodeURIComponent(location.hash.slice(1)).split("/");
   const DET=MM.find(m=>!isEns(m));
   const MD=MM.find(m=>m.id===hp0[0])||DET||MM[0];
   if(!MD){app.append(h("h1",{text:"Meteograms"}),h("p",{class:"note",text:"No airport data in the latest build yet."}));return}
@@ -545,7 +545,7 @@ function meteo(){
     if(/snow/.test(c))return bandCol(v,SNW_LV,SNW_C);
     if(/qpf/.test(c))return bandCol(v,QPF_LV,QPF_C);
     if(/tcc/.test(c)){const g=Math.round(248-v*1.55);return`rgb(${g},${g},${Math.min(255,g+8)})`}
-    if(/gust/.test(c))return bandCol(v,GUST_LV,GUST_C);
+    if(/gust|mv_wind/.test(c))return bandCol(v,GUST_LV,GUST_C);
     if(/cape/.test(c))return bandCol(v,CAPE_LV,CAPE_C);
     if(/pwat/.test(c))return bandCol(v,PW_LV,PW_C);
     return null}
@@ -593,7 +593,7 @@ function meteo(){
     else if(/qpf|snow/.test(c)){const v=g.vals.map(r=>r[nc-1]).filter(x=>x!=null).sort((a,b)=>a-b),mxv=Math.max(0,...g.vals.flat().filter(x=>x!=null));
       if(mxv<(/snow/.test(c)?.1:.01))head=`No ${m.name} member shows ${/snow/.test(c)?"snow":"measurable precipitation"} through ${fmtDay(cols[nc-1].ms,tz).reverse().join(" ")}`;
       else if(/qpft|snowt/.test(c)&&v.length)head=`${/snow/.test(c)?"Total snow":"Total precipitation"}: half the members end between ${fmtN(quant(v,.25),dec)} and ${fmtN(quant(v,.75),dec)} ${unit}${quant(v,1)>quant(v,.75)?`, wettest ${fmtN(quant(v,1),dec)}`:""}`}
-    else if(/gust|cape/.test(c)&&fin.length){const k=mean.indexOf(Math.max(...fin));head=`${/gust/.test(c)?"Windiest":"Most unstable"} around ${when(cols[k].ms,tz)}: average ${Math.round(mean[k])} ${unit}, top member ${Math.round(st[k].hi)} ${unit}`}
+    else if(/gust|cape|mv_wind/.test(c)&&fin.length){const k=mean.indexOf(Math.max(...fin));head=`${/gust|mv_wind/.test(c)?"Windiest":"Most unstable"} around ${when(cols[k].ms,tz)}: average ${Math.round(mean[k])} ${unit}, top member ${Math.round(st[k].hi)} ${unit}`}
     const scroll=h("div",{class:"mgscroll"},[svg]);
     return edShell(head,`${n} members down the left · ${g.daily?"one column per day":"every 6 hours"} · scroll sideways for later days`,[[C.ink,"Mean"],[C.lo,"Control / spread"]],h("div",{class:"mgwrap"},[left,scroll]),dark)}
   // Each day's highs and lows across members (dots + middle-80% box), or as box plots (spread view)
