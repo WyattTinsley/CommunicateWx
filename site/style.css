@@ -592,3 +592,11 @@ body[data-page=models] main{max-width:1560px}
 .hn-tag{flex:none;font:700 11px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.05em;padding:2px 7px;border-radius:9px;background:var(--acc);color:#111}
 .hn-fixed{background:#2a9e3a;color:#fff}.hn-improved{background:var(--blue);color:#fff}.hn-more{font-weight:600}
 .eunote{margin-top:8px;font-size:12px;color:var(--mute)}.eunote summary{cursor:pointer;list-style:none}.eunote summary::-webkit-details-marker{display:none}.eunote p{margin:6px 0 0;line-height:1.4}
+/* click-a-map sounding */
+.sm-wrap{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:12px}
+.sm-box{background:var(--card,#141a24);color:var(--ink,#e6ebf1);border-radius:12px;max-width:820px;width:100%;max-height:94vh;overflow:auto;padding:12px 14px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.sm-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.sm-x{background:none;border:0;color:inherit;font-size:20px;cursor:pointer;padding:2px 8px}
+.sm-body .sndsvg{width:100%;height:auto;max-height:70vh}
+.valtip .sndbtn{margin-left:6px;background:#2563eb;color:#fff;border:0;border-radius:6px;padding:3px 8px;font:inherit;cursor:pointer;pointer-events:auto}
+.valtip:has(.sndbtn){pointer-events:auto}

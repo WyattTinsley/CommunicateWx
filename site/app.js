@@ -64,7 +64,7 @@ applyPhone();PHONE_MQ.addEventListener?.("change",()=>{applyPhone();phoneSides()
 function phoneToggle(){const b=h("button",{class:"phoneb",title:"Phone view: bigger buttons, a tab bar at the bottom and swipeable panels",onclick(){
     try{localStorage.setItem("cwxPhone",isPhone()?"off":"on")}catch(e){}applyPhone();phoneSides()}});
   iconLab(b,isPhone()||innerWidth<1500,isPhone()?"🖥":"📱",isPhone()?"Desktop":"Phone","Phone view");b.title=isPhone()?"Switch to the full desktop layout":"Phone view: bigger buttons, a tab bar at the bottom and swipeable panels";return b}
-const NAV_ICON={home:"⌂",forecast:"☀",radar:"◉",models:"▦",meteo:"📈",learn:"?",mjo:"↻",outlooks:"⚠",tropical:"🌀",sounding:"⤒",obs:"◎",race:"⚑",about:"i"};
+const NAV_ICON={home:"⌂",forecast:"☀",radar:"◉",models:"▦",meteo:"📈",learn:"?",mjo:"↻",outlooks:"⚠",tropical:"🌀",obs:"◎",race:"⚑",about:"i"};
 function phoneTabs(){
   if(document.querySelector(".ptabs"))return;
   const main=["home","forecast","radar","models"],more=NAV.filter(([k])=>!main.includes(k));
@@ -89,7 +89,7 @@ function phoneSides(){
   const host=document.querySelector(".vwrap,.mwrap2,.mgrid")||sides[0].parentElement;host.parentElement.insertBefore(bar,host);document.body.append(scrim);
   sides.forEach(el=>{if(el._pc)return;el._pc=1;el.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&!b.matches(".gh,.pclose,.linkb,[aria-expanded]")&&el.classList.contains("open"))setTimeout(()=>{el.classList.remove("open");const sc=document.querySelector(".pscrim");if(sc)sc.hidden=true},150)})});
 }
-const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast"],["radar","radar.html","Radar"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["sounding","sounding.html","Soundings"],["obs","obs.html","Observations"],["learn","learn.html","Learn"],["outlooks","outlooks.html","Outlooks"],["tropical","tropical.html","Tropical"],["race","race.html","Race Weather"],["about","about.html","About"]];
+const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast"],["radar","radar.html","Radar"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["obs","obs.html","Observations"],["learn","learn.html","Learn"],["outlooks","outlooks.html","Outlooks"],["tropical","tropical.html","Tropical"],["race","race.html","Race Weather"],["about","about.html","About"]];
 // (style goes through the CSS object model: the pages' security policy blocks style="..." attributes)
 const h=(t,a={},k=[])=>{const e=document.createElement(t);for(const n in a){if(n==="class")e.className=a[n];else if(n==="text")e.textContent=a[n];else if(n==="style")e.style.cssText=a[n];else if(n.startsWith("on"))e[n]=a[n];else if(a[n]!==false)e.setAttribute(n,a[n]===true?"":a[n])}[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
 const D=document.body.dataset,app=document.getElementById("app");
@@ -382,10 +382,22 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       if(!best||bd>26*26)return null;const u=(cur().units||"").replace(/^°/,"°");
       const rng=best[1]==null?`${fmt(best[0])}+ ${u}`:`${fmt(best[0])}–${fmt(best[1])} ${u}`;return(best[3]?TY[best[3]]+" · ":"")+rng.trim()}
     function showTip(e,txt){if(!txt){tip.hidden=true;return}tip.textContent="≈ "+txt;tip.hidden=false;const W=innerWidth;tip.style.left=Math.min(W-tip.offsetWidth-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-38)+"px"}
-    cv.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"&&!e.buttons)showTip(e,valAt(e))});
+    cv.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"&&!e.buttons)showTip(e,valAt(e))});cv.title="Click for a sounding at that spot";cv.style.cursor="crosshair";
     cv.addEventListener("pointerleave",()=>{tip.hidden=true});
     cv.addEventListener("pointerdown",e=>{down=[e.clientX,e.clientY]});
-    cv.addEventListener("pointerup",e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<6&&e.pointerType!=="mouse"){showTip(e,valAt(e));clearTimeout(tHide);tHide=setTimeout(()=>tip.hidden=true,3500)}down=null});
+    cv.addEventListener("pointerup",e=>{const tap=down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<6;down=null;if(!tap)return;
+      if(e.pointerType==="mouse"){soundAt(e);return}
+      tip.textContent="";const v=valAt(e);tip.append((v?"≈ "+v+"  ":""),h("button",{class:"sndbtn",text:"Sounding here ›",onclick(){tip.hidden=true;soundAt(e)}}));
+      tip.hidden=false;tip.style.left=Math.min(innerWidth-tip.offsetWidth-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-38)+"px";clearTimeout(tHide);tHide=setTimeout(()=>tip.hidden=true,5000)});
+    // Click the map for a sounding at that spot (like Tropical Tidbits): pixel -> lat/lon from data/geo/{region}.json, then tools.js draws it
+    const geo={};async function soundAt(e){const x=e.offsetX*cv.width/cv.clientWidth,y=e.offsetY*cv.height/cv.clientHeight;
+      try{const G=geo[S.r]||(geo[S.r]=await fetch(`data/geo/${S.r}.json`).then(r=>r.ok?r.json():Promise.reject(r.status)));
+        const sx=G.w/cv.width,fx=x*sx/G.step,fy=y*sx/G.step,i=Math.floor(fx),j=Math.floor(fy);if(i<0||j<0||i>=G.nx-1||j>=G.ny-1)return;
+        const c=[G.ll[j*G.nx+i],G.ll[j*G.nx+i+1],G.ll[(j+1)*G.nx+i],G.ll[(j+1)*G.nx+i+1]];if(c.some(q=>!q))return toast("No sounding off the map edge.");
+        const ax=fx-i,ay=fy-j,uw=c.map(q=>q[0]);if(Math.max(...uw)-Math.min(...uw)>180)return;
+        const lerp=k=>(c[0][k]*(1-ax)+c[1][k]*ax)*(1-ay)+(c[2][k]*(1-ax)+c[3][k]*ax)*ay,lat=lerp(1),lon=lerp(0);
+        if(!window.openSounding)await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="tools.js?v="+(window.CWX_V||"");sc.onload=ok;sc.onerror=no;document.head.append(sc)});
+        window.openSounding(lat,lon,S.m.id,Date.parse(S.m.run+"Z")+S.f*3600e3)}catch(err){toast("Soundings aren't available for this map yet.")}}
     addEventListener("scroll",()=>{tip.hidden=true},{passive:true})}
   const runp=h("div",{class:"runp"}),selbar=h("div",{class:"selbar"});
   const fmtLocal=ms=>{const d=new Date(ms);return d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}).replace(" ","")+" "+d.toLocaleDateString([],{month:"short",day:"numeric"})};
@@ -801,7 +813,7 @@ async function init(){
       cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}yourWeather();next18();whatChanged();yourMaps();latestMaps();if(firstOnce("cwx.tourHome"))setTimeout(homeTour,1500);return}
   if(D.page==="towns"){document.getElementById("tick")?.remove();return}
   if(D.page==="tropical"){document.getElementById("tick")?.remove();return}
-  if(["sounding","obs","race"].includes(D.page)){document.getElementById("tick")?.remove();({sounding:window.soundingPage,obs:window.obsPage,race:window.racePage,tropical:window.tropicalPage})[D.page]();return}
+  if(["obs","race"].includes(D.page)){document.getElementById("tick")?.remove();({obs:window.obsPage,race:window.racePage})[D.page]();return}
   if(D.page==="guide"){document.getElementById("tick").remove();return}      // search landing pages (aigfs-maps.html etc.): plain text and links
   if(D.page==="whatsnew"){document.getElementById("tick").remove();whatsNew();return}
   if(D.page==="about"){document.getElementById("tick").remove();photoFallback(".ab-hero .photo");

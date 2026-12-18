@@ -1256,8 +1256,8 @@ BC_LV_C = list(range(-40, 50))
 def _bc_cmap_c():
     from matplotlib.colors import LinearSegmentedColormap
     st = [((f - 32) * 5 / 9, c) for f, c in BC_STOPS]; lo, hi = BC_LV_C[0], BC_LV_C[-1]
-    st = [(min(max(v, lo), hi), c) for v, c in st]
-    cm = LinearSegmentedColormap.from_list("bcastc", [((v - lo) / (hi - lo), c) for v, c in st], N=len(BC_LV_C) - 1)
+    pts = [(min(max((v - lo) / (hi - lo), 0), 1), c) for v, c in st]; pts[0] = (0, pts[0][1]); pts[-1] = (1, pts[-1][1])
+    cm = LinearSegmentedColormap.from_list("bcastc", pts, N=len(BC_LV_C) - 1)
     cm.set_under(BC_STOPS[0][1]); cm.set_over(BC_STOPS[-1][1]); return cm
 BC_CMAP_C = _bc_cmap_c()
 BC_STYLE = {"t2m": ("F", True), "d2m": ("F", True), "t850": ("C", False)}   # id -> (scale, land only)
@@ -1318,6 +1318,30 @@ def _city_labels(ax, proj, pc, arr, lon, lat, R):
         if names or name in keep:
             ax.annotate(name, (px, py), xytext=(0, -3), textcoords="offset points", ha="center", va="top", fontsize=7, color="#333", zorder=8,
                         path_effects=[pe.withStroke(linewidth=2, foreground=(1, 1, 1, .8))])
+
+def region_geo(out_dir, step=40):
+    """For the Models page's click-for-a-sounding: per region, the latitude/longitude at every 40th pixel of the map
+    image (same figure and projection as draw_map), so the page can turn a click into a place by interpolating."""
+    import cartopy.crs as ccrs, json as _json
+    from pathlib import Path
+    build_regions(); out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
+    pc = ccrs.PlateCarree()
+    for region, R in REGIONS.items():
+        try:
+            proj = ccrs.LambertConformal(central_longitude=-100, central_latitude=45, standard_parallels=(33, 60)) if R["proj"] == "lcc" else ccrs.NorthPolarStereo(central_longitude=-100)
+            fig = plt.figure(figsize=R["size"], dpi=100); ax = fig.add_axes([0.012, 0.115, 0.976, 0.815], projection=proj)
+            if R["ext"]: ax.set_extent(R["ext"], pc)
+            else: ax.set_extent([-180, 180, 18, 90], pc)
+            fig.canvas.draw(); W, H = fig.canvas.get_width_height()
+            xs = list(range(0, W + 1, step)); ys = list(range(0, H + 1, step))
+            PX = np.array([[x, H - y] for y in ys for x in xs], "float64")
+            bb = ax.get_window_extent()
+            D = ax.transData.inverted().transform(PX); ll = pc.transform_points(proj, D[:, 0], D[:, 1])
+            inside = (PX[:, 0] >= bb.x0) & (PX[:, 0] <= bb.x1) & (PX[:, 1] >= bb.y0) & (PX[:, 1] <= bb.y1) & np.isfinite(ll[:, 0])
+            g = [[round(float(a), 3), round(float(b), 3)] if ok else None for (a, b, _), ok in zip(ll, inside)]
+            (out_dir / f"{region}.json").write_text(_json.dumps({"w": W, "h": H, "step": step, "nx": len(xs), "ny": len(ys), "ll": g}, separators=(",", ":")))
+            plt.close(fig)
+        except Exception as e: print("region geo", region, type(e).__name__, str(e)[:80])
 
 def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fields_for_clim=None, region_label="", wind_grid=None, label_data=None):
     import cartopy.crs as ccrs, cartopy.feature as cf

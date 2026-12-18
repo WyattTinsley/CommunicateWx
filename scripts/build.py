@@ -390,6 +390,11 @@ try:
     (OUT / "obs.json").write_text(json.dumps({"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "st": rows}, separators=(",", ":")))
     print("observations:", len(rows), "stations,", round((OUT / "obs.json").stat().st_size / 1e3), "KB")
 except Exception as e: print("observations:", type(e).__name__, str(e)[:120])
+# Map geometry for click-for-a-sounding on the Models page (data/geo/{region}.json)
+try:
+    sys.path.insert(0, str(ROOT / "scripts")); import models
+    models.region_geo(OUT / "geo"); print("region geometry:", len(list((OUT / "geo").glob("*.json"))))
+except Exception as e: print("region geometry:", type(e).__name__, str(e)[:120])
 # Town landing pages for Google ("Richmond, VA weather forecast"): one page per bigger airport town, from the
 # My Forecast page with that airport preset, plus their addresses in sitemap.xml.
 try:
