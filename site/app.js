@@ -770,7 +770,7 @@ async function nwsObs(a){
 function obsCard(o,town){if(!o)return h("p",{class:"al-none",text:"Current conditions aren't available right now."});
   const F=c=>c==null?null:Math.round(c*9/5+32),mph=k=>k==null?null:Math.round(k/1.609),dir=d=>d==null?"":["N","NE","E","SE","S","SW","W","NW"][Math.round(d/45)%8]+" ";
   const t=F(o.temperature.value),fl=F((o.windChill&&o.windChill.value)??(o.heatIndex&&o.heatIndex.value)),w=mph(o.windSpeed.value),g=mph(o.windGust&&o.windGust.value),mins=Math.round((Date.now()-Date.parse(o.timestamp))/6e4);
-  if(NL)return h("div",{class:"obs nl-obs"},[h("div",{class:"obs-t",text:t+"°"}),h("div",{},[h("b",{text:"Right now · "+(o.textDescription||"—")}),
+  if(NL)return h("div",{class:"obs nl-obs"},[h("div",{class:"obs-t",text:t+"°"}),h("div",{},[h("b",{text:(D.page==="home"?"":"Right now · ")+(o.textDescription||"—")}),
     h("div",{class:"nl-chips2"},[fl!=null&&Math.abs(fl-t)>=2?`Feels ${fl}°`:"",w!=null?(w<1?"Calm":`${dir(o.windDirection.value)}${w} mph${g?` G${g}`:""}`):"",o.relativeHumidity.value!=null?`Humidity ${Math.round(o.relativeHumidity.value)}%`:"",o.dewpoint.value!=null?`Dew point ${F(o.dewpoint.value)}°`:""].filter(Boolean).map(x=>h("span",{text:x}))),
     h("small",{text:`Observed at ${o.station} ${mins<2?"just now":mins+" min ago"}`})])]);
   return h("div",{class:"obs"},[h("div",{class:"obs-t",text:t+"°"}),h("div",{},[h("b",{text:o.textDescription||"—"}),
