@@ -857,7 +857,8 @@ function nlInit(){
   if(tabs&&top){top.after(tabs);tabs.after(sheet);
     tabs.querySelectorAll(".ptab").forEach(t=>{const p=t.querySelector(".pti");if(!p)return;const k=t.tagName==="A"?keyOf(t.getAttribute("href")):"more";p.replaceChildren(nlSvg(k,22))});
     const mb=tabs.querySelector("button.ptab");if(mb)mb.addEventListener("click",()=>{const o=!sheet.hidden;mb.classList.toggle("open",o);mb.querySelector(".pti").replaceChildren(nlSvg(o?"close":"more",22));mb.lastChild.textContent=o?"Close":"More"});
-    sheet.querySelectorAll("a,button").forEach(a=>{const p=a.querySelector(".pti");if(!p)return;const k=a.classList.contains("psu")?(a.tagName==="A"?"whatsnew":"units"):keyOf(a.getAttribute("href"));p.replaceChildren(nlSvg(k,20))});
+    sheet.querySelectorAll("a,button").forEach(a=>{const p=a.querySelector(".pti");if(!p)return;const k=a.classList.contains("psu")?(a.tagName==="A"?"whatsnew":"units"):keyOf(a.getAttribute("href"));p.replaceChildren(nlSvg(k,20));
+      if(k==="units"&&a.lastChild&&a.lastChild.nodeType===3){a.title=a.lastChild.textContent;a.lastChild.textContent=UNITS()==="metric"?"Units: metric":"Units: °F"}});
     const mode=document.querySelector(".top .modeb"),pb=document.querySelector(".top .phoneb");
     if(mode)sheet.append(h("button",{class:"psu",onclick(){mode.click();sheet.hidden=true}},[h("span",{class:"pti"},[nlSvg("learn",20)]),mode.textContent.trim()||"Simple view"]));
     if(pb)sheet.append(h("button",{class:"psu",onclick(){pb.click()}},[h("span",{class:"pti"},[nlSvg("models",20)]),"Desktop view"]));
