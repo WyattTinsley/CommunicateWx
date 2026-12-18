@@ -59,7 +59,7 @@ function meteo(){
     if(newest&&cur&&newest>cur)msg.push(`The ${runName(newest)} run is coming in (${b.nh||0} of ${b.all_n||"?"} hours of maps so far). Its town data shows up here when it's ready.`);
     else if(b.nh!=null&&b.all_n&&b.nh<b.all_n)msg.push(`The ${runName(cur)} run is still coming in: ${b.nh} of ${b.all_n} hours so far. Later days fill in as they arrive.`);
     if(S.run)msg.push(`You're looking at an older run. Compare it with the latest to see how the forecast changed.`);
-    return h("div",{class:"mrunbox"},[h("label",{class:"mrunl"},["Run ",sel]),...msg.map(t=>h("p",{class:"mrunmsg",text:t}))])}
+    return h("div",{class:"mrunbox"},[h("label",{class:"mrunl"},["Run ",sel]),...msg.map(t=>h("p",{class:"mrunmsg",text:t})),...(["ifs","eps"].includes(b.id)&&typeof euroNote==="function"?[euroNote()]:[])])}
   const fmtDay=(ms,tz)=>{const p=new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"short",day:"numeric",month:"short"}).formatToParts(new Date(ms));const g=t=>p.find(x=>x.type===t).value;return[g("day")+" "+g("month"),g("weekday")]};
   const loc=(ms,tz,o)=>new Intl.DateTimeFormat("en-US",{timeZone:tz,...o}).formatToParts(new Date(ms)).reduce((a,x)=>(a[x.type]=x.value,a),{});
   function compass(b){return["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(b/22.5)%16]}

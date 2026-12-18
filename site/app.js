@@ -176,7 +176,7 @@ function models(){
   if(!MS.length){app.append(h("h1",{text:"Models"}),h("p",{class:"note",text:"No model maps in the latest build. Check the Actions tab for the model maps step."}));return}
   const hp=decodeURIComponent(location.hash.slice(1)).split("/");
   const nowF=m=>{const r=Date.parse((m&&m.run||"")+"Z");return isFinite(r)?Math.max(0,Math.round((Date.now()-r)/3600e3)):0};   // open on the hour closest to now, not the run start
-  const S={m:MS.find(x=>x.id===hp[0])||MS[0],r:hp[1],p:hp[2],f:0,pop:false,speed:1,open:{},q:"",playing:false,gen:0};
+  const S={m:MS.find(x=>x.id===hp[0])||MS.find(x=>x.id==="gfs")||MS[0],r:hp[1],p:hp[2],f:0,pop:false,speed:1,open:{},q:"",playing:false,gen:0};
   S.f=nowF(S.m);
   const wantF=/^f(\d+)$/.exec(hp[3]||""),wantRun=/^\d{10}$/.test(hp[4]||"")?hp[4]:null;
   if(wantF)S.f=+wantF[1];
@@ -407,7 +407,8 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     selbar.replaceChildren(h("label",{class:"selb"},[h("span",{text:"Run"}),sel]),h("label",{class:"selb"},[h("span",{text:"Region"}),rsel]));
     runp.replaceChildren(h("div",{class:"ftl",text:"Forecast time (local):"}),h("div",{class:"ftv"},[h("b",{text:`(+${S.f} hr) `}),fmtLocal(r0+S.f*3600e3)]),
       h("div",{class:"prog"+(done?" done":""),text:done?`Model run complete: ${lastHave}/${lastAll}`:`Model run in progress: ${lastHave}/${lastAll}`}),
-      h("div",{class:"hleg"},[h("span",{class:"ld",text:"Loaded"}),h("span",{class:"nl",text:"Not Loaded"}),h("span",{class:"un",text:"Unavailable"})]),grid);
+      h("div",{class:"hleg"},[h("span",{class:"ld",text:"Loaded"}),h("span",{class:"nl",text:"Not Loaded"}),h("span",{class:"un",text:"Unavailable"})]),grid,
+      ...(["ifs","eps"].includes(m.id)?[euroNote()]:[]));
   }
   // Load an older run: its maps' hours come from that run's index on R2; labels come from the newest run's entry
   // An older run's entry (hours per map from that run's index on R2; labels from the newest run). Cached.
@@ -499,7 +500,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
 // (AI Single, Ensembles) that opens a second row with that group's models.
 // Three dropdowns: short-range (hours to 2–3 days), global (out to 1–2 weeks, AI models at the end) and ensembles.
 const MGROUPS=[{k:"short",label:"Short-range",soon:[]},{k:"global",label:"Global",soon:[]},{k:"ens",label:"Ensembles",soon:["ECMWF EPS","ECMWF AIFS Ens","CMC GEPS","NOAA AIGEFS"]},{k:"long",label:"Long Range",soon:[]}];
-const SHORT_IDS=["hrrr","rrfs","rgem","nam","nam3k","hrw"];
+const SHORT_IDS=["hrrr","rrfs","rgem","nbm","nam","nam3k","hrw"];
 const mgroup=m=>m.long||m.id==="gefsx"?"long":m.ens?"ens":(m.short||SHORT_IDS.includes(m.id))?"short":"global";
 function modelTabs(MS,cur,pick,soon=[]){
   // Regular models are tabs; each group (AI Single, Ensembles) is a tab that opens a dropdown menu of its models.
@@ -752,9 +753,19 @@ function homeTour(){const ph=isPhone();tour([
 function favs(){try{return JSON.parse(localStorage.getItem("cwx.favs")||"[]")}catch(e){return[]}}
 function saveFavs(F){try{localStorage.setItem("cwx.favs",JSON.stringify(F))}catch(e){}}
 // "What's new": a plain changelog kept in whatsnew.json (newest first)
+// The Euro shows up later here than on paid sites: ECMWF gives paying customers the run first, then releases it free
+const euroNote=()=>h("details",{class:"eunote"},[h("summary",{text:"ⓘ Why is the Euro later here?"}),h("p",{text:"The Euro (ECMWF) is a paid service. ECMWF sends each run to paying customers first and releases the free copy about an hour later, so sites that pay for it show the Euro about an hour before we can. The Euro AI (AIFS) is free right away."})]);
+// Home: the newest updates, so visitors see what changed (the full list is on whatsnew.html)
+async function homeNew(){const box=document.getElementById("notes");if(!box)return;
+  try{const L=await fetch("whatsnew.json?t="+Math.floor(Date.now()/600000)).then(r=>r.json()),items=L.flatMap(d=>d.items.map(x=>({d:d.date,k:x[0],t:x[1]}))).slice(0,6);
+    if(!items.length){box.remove();return}
+    const TAG={new:"New",improved:"Improved",fixed:"Fixed",fix:"Fixed"};
+    box.append(h("ul",{class:"hn-list"},items.map(x=>h("li",{},[h("span",{class:"hn-tag hn-"+(x.k==="fix"?"fixed":x.k),text:TAG[x.k]||"New"}),h("span",{text:x.t})]))),
+      h("a",{class:"hn-more",href:"whatsnew.html",text:"Every update →"}))}
+  catch(e){box.remove()}}
 async function whatsNew(){const box=document.getElementById("wnList");if(!box)return;
   try{const L=await fetch("whatsnew.json?t="+Math.floor(Date.now()/600000)).then(r=>r.json()),TAG={new:"New",improved:"Improved",fixed:"Fixed"};
-    box.replaceChildren(...L.map(d=>h("article",{class:"wn-day"},[h("h2",{text:new Date(d.date+"T12:00:00").toLocaleDateString([],{weekday:"long",month:"long",day:"numeric",year:"numeric"})}),
+    L.forEach(d=>d.items.forEach(x=>{if(x[0]==="fix")x[0]="fixed"}));box.replaceChildren(...L.map(d=>h("article",{class:"wn-day"},[h("h2",{text:new Date(d.date+"T12:00:00").toLocaleDateString([],{weekday:"long",month:"long",day:"numeric",year:"numeric"})}),
       ...["new","improved","fixed"].filter(k=>d.items.some(x=>x[0]===k)).map(k=>h("div",{class:"wn-grp"},[h("h3",{class:"wn-tag wn-"+k,text:TAG[k]}),h("ul",{},d.items.filter(x=>x[0]===k).map(x=>h("li",{text:x[1]})))]))])))}
   catch(e){box.replaceChildren(h("p",{class:"note",text:"Couldn't load the list. Try again in a minute."}))}}
 async function hpThumb(m,r,p,f){const src=m.alt&&m.src&&m.src[r+"/"+p]?m.alt:m;
@@ -783,21 +794,21 @@ async function latestMaps(){const box=document.getElementById("latest"),row=docu
 async function init(){
   shell();phoneTabs();applyPhone();unitsWatch();
   if(D.page==="home"){document.getElementById("tick").remove();
-    const ns=document.getElementById("notes");if(ns&&typeof loadNotes==="function")loadNotes().then(N=>{if(!N.length){ns.remove();return}ns.append(...N.slice(0,3).map(n=>glossify(noteEl(n))))});
+    homeNew();
     photoFallback(".homefoot .photo");
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
       cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}yourWeather();next18();whatChanged();yourMaps();latestMaps();if(firstOnce("cwx.tourHome"))setTimeout(homeTour,1500);return}
   if(D.page==="towns"){document.getElementById("tick")?.remove();return}
-  if(["sounding","obs","race","tropical"].includes(D.page)){document.getElementById("tick")?.remove();({sounding:window.soundingPage,obs:window.obsPage,race:window.racePage,tropical:window.tropicalPage})[D.page]();return}
+  if(D.page==="tropical"){document.getElementById("tick")?.remove();return}
+  if(["sounding","obs","race"].includes(D.page)){document.getElementById("tick")?.remove();({sounding:window.soundingPage,obs:window.obsPage,race:window.racePage,tropical:window.tropicalPage})[D.page]();return}
   if(D.page==="guide"){document.getElementById("tick").remove();return}      // search landing pages (aigfs-maps.html etc.): plain text and links
   if(D.page==="whatsnew"){document.getElementById("tick").remove();whatsNew();return}
   if(D.page==="about"){document.getElementById("tick").remove();photoFallback(".ab-hero .photo");
     document.querySelectorAll("a[data-todo]").forEach(a=>{if(a.getAttribute("href")!=="#")return;a.removeAttribute("href");a.classList.add("soon");a.setAttribute("aria-disabled","true");
       const sp=a.querySelector("span");if(sp)sp.textContent="Coming soon";else a.append(h("span",{text:"Coming soon"}))});return}
   if(D.page!=="mjo")document.getElementById("tick").remove();
-  if(D.page==="models"&&typeof loadNotes==="function")loadNotes().then(N=>{if(!N.length)return;const n=N[0],tb=document.querySelector(".vwrap");if(!tb)return;
-    tb.before(h("details",{class:"fnbar"},[h("summary",{},[h("b",{text:"Forecaster's note"}),` · ${n.date?n.date+" · ":""}${n.head}`]),noteEl(n)]))});
+
   try{M=await loadManifest();T=M.generated}catch(e){}
   if(D.page==='mjo'&&document.getElementById('tick'))ticker();
   if(!M){app.append(h("h1",{text:"No data yet"}),h("p",{class:"note",text:"data/manifest.json is missing. Run the Update weather site workflow in the Actions tab."}));return}
