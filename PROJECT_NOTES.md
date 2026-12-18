@@ -23,7 +23,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - `index.html` + app.js: Home (your weather, next 18 h, what changed, latest maps, Buy Me a Coffee box).
 - `forecast.js`: My Forecast (NWS forecast + discussion, hourly 48 h, 7 day cards).
 - `radar.js`: radar (IEM NEXRAD single site/mosaic, HRRR future, Rain / Snow / Ice = IEM n0q reflectivity coloured by Environment Canada GeoMet precip type, warnings/zones, map style menu, county lines).
-- `models.html` / app.js: model maps (Share, Trend, Compare, color strength, Run menu, favorites).
+- `models.html` / app.js: model maps (Share, Trend, Compare, color strength, Run + Region dropdowns above the map, favorites; Long Range tab).
 - `meteo.js`: Meteograms (deterministic editorial charts; ensemble Member View & Mean grids, plumes, spread, multi-run).
 - `outlooks.js`, `learn.js` (glossary, help text), `about.html` (bio, links, legal), `tropical.html` (coming soon), `whatsnew.html`.
 - Visitor stats: Cloudflare Web Analytics (Cloudflare → Analytics & Logs → Web Analytics). Support: https://buymeacoffee.com/communicat0.
@@ -35,6 +35,10 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - Wyatt's browser pane for live checks (ask first if heavy; it uses a lot of usage).
 
 ## Open to-do list
+- **Dec 18**: server watcher now logs `files` / `file_limit` in live/status.json and restarts itself before running out of open files (it hit "Too many open files" on Dec 18). If `files` keeps climbing between restarts, find the leak (suspects: cfgrib datasets left open, accum pool). `scripts/checks/probe_stuck.py` prints every model's progress + the server log.
+- **Dec 18**: "Right now", alerts, forecaster discussion and radar storm warnings read IEM first (app.js iemObs/iemAlerts, radar.js sbw.geojson), weather.gov second. wawa.json features now carry the VTEC event id (`id`) so statements come from IEM.
+- **Dec 18**: GEFS meteograms use all 31 members (ens.GEFSMem, from AWS noaa-gefs-pds, no rate limit), fetched inside GEFS map shards. Runs drawn before Dec 18 05:30Z have members only for the later hours.
+- **Dec 18**: Long Range tab = `gefsx` (GEFS 00z out to day 35, one map a day, conus + na, 7-day/total snow + precip from the mean; keeps 1 older run). ECMWF extended ensemble is NOT in ECMWF open data (paid only). Records at R2 acc/gefsx/{tag}/w2/.
 - **Dec 17 overnight (see CHANGELOG + the Dec 17 overnight report doc)**: Cloudflare shows a robot check (403, cf-mitigated: challenge) to GitHub machines on maps.communicatewx.com. Builds/server/tests now read R2 directly (`scripts/r2read.py`; tests use `scripts/checks/r2route.py`). Never read maps.* over HTTPS from GitHub code again. Wyatt to check Cloudflare Bot Fight Mode for maps.* (visitors flagged by it would get blank maps).
 - Test browsers on GitHub: probe.yml now has read-only R2 keys; probe_sweep*.py, probe_func.py, probe_guides.py, probe_meteo1.py, probe_radarloop.py, probe_srvlog.py (server status log), probe_snow.py (totals maps per model), probe_r2.py.
 - Idea not done: ensembles in their own workflow so single models publish without waiting ~12 extra min (risk: two site jobs overwriting each other's manifest; needs a merge-on-publish design).
@@ -46,9 +50,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - **First: look at the new Rain / Snow / Ice radar live** (commit "NEXRAD mosaic reflectivity … coloured by ECCC precipitation type", Dec 16 late). Already confirmed with `probe_ptype.py`: IEM and Environment Canada both allow browser reads (CORS *), the IEM loop frames to -m55m exist, the n0q colour table matches 100%. County lines were fixed (they must use TILEC `/c/`, the `/cache/` path 404s). Still needed: an eyeball check that it looks right on the page.
 - Check the new radar speed-ups live (warnings on canvas, hidden loop frames off the page, Rain / Snow / Ice coloured in Web Workers; radar.html CSP now allows `worker-src 'self' blob:`).
 - CMC GDPS / AIGFS speed: builds now keep frames already drawn (an hour used to restart every build and never finish). First build after: AIGFS shards finished up to 4 hours each instead of 0; GDPS 1–2. Dec 17: the server now draws their North America/CONUS maps too (default `CWX_MODELS` = gfs,ifs,aigfs,gdps). Check GFS/Euro hours still go live as fast.
-- Meteograms: run picker like the Models page, with a "run loading" status.
 - Radar: keep improving toward Weatherwise (radar site labels on the map, smoother loop, legend strip).
-- Weather.gov fallbacks via IEM (current conditions, storm warnings, statements) because weather.gov blocks some browsers.
 - Map style check: new outlines/smoothing on new GFS/Euro runs; consider see-through precip colors if still too heavy.
 - Dec 23 reminder list: NAM, ICON, RGEM/HRDPS, REFS, simulated IR, upper-air extras, soundings anywhere, cross sections, hurricane models.
 - Change the Buy Me a Coffee link from communicat0 to communicatewx if Wyatt renames it (update `BMC` in app.js, index.html + about.html).
