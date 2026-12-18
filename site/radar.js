@@ -264,6 +264,18 @@ function scope(box,sw){
     const lst=h("div",{class:"nl-wl"}),side=h("aside",{class:"nl-rside"},[h("div",{class:"nl-rcard"},[h("div",{class:"nl-rh"},[h("h2",{text:"Warnings in view"}),h("small",{class:"nl-rn"})]),lst]),
       h("p",{class:"nl-rsrc",text:"Radar from the NWS NEXRAD network via Iowa Environmental Mesonet. Warnings from the National Weather Service. Tap one to read the statement."})]);
     box.classList.add("nl-rbox");box.append(side);
+    // Final mockup: title row with Radar/Satellite and the products above the map, map style on the map, color key and source under it
+    const scopeEl=box.querySelector(".rscope"),src=side.querySelector(".nl-rsrc");
+    box.before(h("div",{class:"nl-rtitle"},[h("h1",{text:"Radar"}),sw,prodBar]));
+    box.querySelector(".rs-id").after(h("div",{class:"nl-bm"},[bmsel]));
+    scopeEl.after(h("div",{class:"nl-rbelow"},[key,src]));
+    // right now near you (the town picked on My Forecast)
+    const nowC=h("div",{class:"nl-rcard nl-rnow"},[h("h2",{text:"Right now near you"}),h("p",{class:"nl-wnone",text:"Loading…"})]);side.prepend(nowC);
+    (async()=>{try{const a=typeof myTown==="function"?myTown():null;if(!a){nowC.querySelector("p").textContent="Pick your town on My Forecast to see it here.";return}
+      const o=await nwsObs(a),F=c=>c==null?null:Math.round(c*9/5+32),t=F(o.temperature.value),w=o.windSpeed.value==null?null:Math.round(o.windSpeed.value/1.609),d=o.windDirection.value,tx=(o.textDescription||"").toLowerCase();
+      const ic=/snow|flurr/.test(tx)?"🌨️":/thunder/.test(tx)?"⛈️":/rain|drizzle|shower/.test(tx)?"🌧️":/fog|mist|haze/.test(tx)?"🌫️":/overcast|cloudy/.test(tx)?(/partly|mostly clear/.test(tx)?"⛅":"☁️"):"☀️";
+      nowC.replaceChildren(h("h2",{text:"Right now near you"}),h("div",{class:"nl-rnowb"},[h("span",{class:"nl-rnowi",text:ic}),h("b",{text:t==null?"–":t+"°"}),h("div",{},[h("span",{text:o.textDescription||""}),h("span",{text:w==null?"":w<1?"Calm":`${d==null?"":["N","NE","E","SE","S","SW","W","NW"][Math.round(d/45)%8]+" "}${w} mph`})])]),
+        h("small",{class:"nl-rn",text:a.n}))}catch(e){nowC.querySelector("p").textContent="Current conditions aren't available right now."}})();
     nlList=()=>{const B=map.getBounds(),items=[];
       [[warnLayer,0],[zoneLayer,1]].forEach(([grp,z])=>{if(!map.hasLayer(grp))return;grp.eachLayer(g=>{let b;try{b=g.getBounds()}catch(e){return}if(!b.isValid()||!B.intersects(b))return;
         const f=(g.getLayers&&g.getLayers()[0]||{}).feature;if(!f)return;const p=f.properties;
@@ -271,8 +283,8 @@ function scope(box,sw){
         items.push({ev,c,until,area,g,b,r:z?sigRank(p.ps):-1})})});
       items.sort((a,b)=>a.r-b.r);
       side.querySelector(".nl-rn").textContent=items.length?items.length+" active":"";
-      lst.replaceChildren(...(items.length?items.slice(0,8).map(it=>h("button",{class:"nl-w",onclick(){map.fitBounds(it.b,{maxZoom:9});it.g.openPopup(it.b.getCenter())}},[
-          h("span",{class:"nl-wd",style:"background:"+it.c}),h("b",{text:it.ev}),h("small",{text:[it.area,it.until&&Date.parse(it.until)>Date.now()?"until "+fmtT(new Date(it.until)):""].filter(Boolean).join(" · ")})])):
+      lst.replaceChildren(...(items.length?items.slice(0,8).map(it=>h("button",{class:"nl-w",style:"--wc:"+it.c,onclick(){map.fitBounds(it.b,{maxZoom:9});it.g.openPopup(it.b.getCenter())}},[
+          h("span",{class:"nl-wd",style:"background:"+it.c}),h("b",{text:it.ev}),h("small",{text:[it.area,it.until&&Date.parse(it.until)>Date.now()?"until "+fmtT(new Date(it.until)):""].filter(Boolean).join(" · ")}),h("em",{text:"Read the statement ›"})])):
         [h("p",{class:"nl-wnone",text:S.warn?"No watches or warnings in this part of the map right now.":"Warnings are turned off (the ⚠ button on the map)."})]),
         ...(items.length>8?[h("small",{class:"nl-wmore",text:`+${items.length-8} more on the map`})]:[]))};
     map.on("moveend",()=>nlList())}

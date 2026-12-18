@@ -64,20 +64,28 @@ const OTABS_ALL=[
   ["long","Long range",{lede:"The slow patterns that steer the weather weeks ahead."}]];
 function outlooksPage(){
   const OTABS=OTABS_ALL.filter(t=>t[0]!=="tropics");        // the tropics have their own tab now (Tropical, coming soon)
-  const nl=typeof NL!=="undefined"&&NL;if(nl)OTABS.unshift(["town","Your town",{}]);
-  let tab=(location.hash.slice(1))||(nl?"town":"severe");if(tab==="tropics"){location.replace("tropical.html");return}if(!OTABS.some(t=>t[0]===tab))tab="severe";
+  const nl=typeof NL!=="undefined"&&NL;if(nl)OTABS.push(["town","Your town",{}]);
+  let tab=(location.hash.slice(1))||"severe";if(tab==="tropics"){location.replace("tropical.html");return}if(!OTABS.some(t=>t[0]===tab))tab="severe";
   const bust="?t="+Math.floor(Date.now()/9e5),box=h("div"),tabs=h("div",{class:"tabs otabs",role:"tablist"});
-  app.replaceChildren(h("h1",{text:"NWS Outlooks"}),h("p",{class:"lede",text:"The official forecasts from the National Weather Service's national centers, explained: severe storms, flooding, snow and ice, fire weather, fronts and the weeks ahead. People make these, not a computer model on its own."}),tabs,box);
+  if(nl){box.className="nl-olbox";app.replaceChildren(h("div",{class:"nl-oltitle"},[h("h1",{text:"NWS Outlooks"}),h("p",{class:"lede",text:"The official forecasts from the National Weather Service's national centers, explained."})]),tabs,box)}
+  else app.replaceChildren(h("h1",{text:"NWS Outlooks"}),h("p",{class:"lede",text:"The official forecasts from the National Weather Service's national centers, explained: severe storms, flooding, snow and ice, fire weather, fronts and the weeks ahead. People make these, not a computer model on its own."}),tabs,box);
   function draw(){tabs.replaceChildren(...OTABS.map(([k,n])=>h("button",{text:n,role:"tab","aria-selected":String(k===tab),"aria-current":k===tab?"true":false,onclick(){tab=k;history.replaceState(null,"","#"+k);draw()}})));
     const [,name,o]=OTABS.find(t=>t[0]===tab);
     if(tab==="town"){olTown(box,k=>{tab=k;history.replaceState(null,"","#"+k);draw();scrollTo({top:0,behavior:"smooth"})});return}
+    if(tab==="long"&&nl){const wk=`${CPC}WK34/gifs/WK34temp.gif`,bust2="?t="+Math.floor(Date.now()/9e5);
+      box.replaceChildren(h("p",{class:"nl-ollede",text:o.lede}),h("div",{class:"nl-ollong"},[["🌀","MJO & Stratosphere","mjo.html","The tropical pulse and the polar vortex: what they suggest for the next 2 to 6 weeks."],["🔗","Teleconnections","mjo.html#Teleconnections","The AO, NAO and PNA: the big patterns that tilt the next few weeks warm or cold, wet or dry."],["🌊","ENSO: El Niño & La Niña","enso.html","Where the Pacific is headed and what that usually means for the season ahead."]].map(([ic,t,u,d])=>h("a",{href:u},[h("span",{class:"nl-lti",text:ic}),h("div",{},[h("b",{text:t+" ›"}),h("span",{text:d})])]))),
+        h("div",{class:"nl-ol34"},[h("figure",{class:"ol-fig"},[h("a",{href:wk,target:"_blank",rel:"noopener"},[h("img",{src:wk+bust2,alt:"Week 3-4 temperature outlook",loading:"lazy"})]),h("figcaption",{text:"Furthest official outlook: weeks 3 and 4"})]),
+          h("div",{class:"ol-tip nl-oltip"},[h("h3",{text:"Good to know"}),h("p",{text:"Past about two weeks, nobody can forecast a single storm. These patterns tilt the odds for a whole stretch of weeks, warm or cold, wet or dry."})])]));return}
     if(tab==="long"){box.replaceChildren(h("p",{class:"lede",text:o.lede}),h("div",{class:"tool-list ol-long"},[
       h("a",{href:"mjo.html"},[h("b",{text:"MJO & Stratosphere"}),h("span",{text:"The tropical pulse and the polar vortex: what they suggest for the next 2 to 6 weeks."})]),
       h("a",{href:"mjo.html#Teleconnections"},[h("b",{text:"Teleconnections"}),h("span",{text:"The AO, NAO and PNA: the big patterns that tilt the next few weeks warm or cold, wet or dry."})]),
       h("a",{href:"enso.html"},[h("b",{text:"ENSO: El Niño & La Niña"}),h("span",{text:"Where the Pacific is headed and what that usually means for the season ahead."})])]));return}
-    const grid=h("div",{class:"ol-grid"},o.imgs.map(([u,cap])=>h("figure",{class:"ol-fig"},[h("a",{href:u,target:"_blank",rel:"noopener"},[h("img",{src:u+bust,alt:cap,loading:"lazy",onerror(){this.closest("figure").classList.add("ol-miss")}})]),h("figcaption",{text:cap})])));
+    const imgs=nl?o.imgs.slice(0,6):o.imgs,extra=nl?o.imgs.slice(6):[];
+    const grid=h("div",{class:"ol-grid"},imgs.map(([u,cap])=>h("figure",{class:"ol-fig"},[h("a",{href:u,target:"_blank",rel:"noopener"},[h("img",{src:u+bust,alt:cap,loading:"lazy",onerror(){this.closest("figure").classList.add("ol-miss")}})]),h("figcaption",{text:cap})])));
     const key=o.key?h("div",{class:"ol-key"},[h("h3",{text:o.keyTitle||"What the colors mean"}),h("ul",{},o.key.map(([c,n,t])=>h("li",{},[h("i",{style:"background:"+c}),h("b",{text:n}),h("span",{text:" "+t})])))]):null;
     const storms=tab==="tropics"?h("div",{class:"ol-storms"}):null;
+    if(nl){box.replaceChildren(h("p",{class:"nl-ollede",text:o.lede}),grid,h("div",{class:"nl-olside"},[...(key?[key]:[]),h("div",{class:"ol-tip nl-oltip"},[h("h3",{text:"Good to know"}),h("p",{text:o.tip}),h("small",{},["Source: ",h("a",{href:o.src[1],target:"_blank",rel:"noopener",text:o.src[0]}),". Tap a map for full size."])])]),
+      ...(extra.length?[h("div",{class:"nl-olextra"},[h("span",{text:"Also on this tab:"}),...extra.map(([u,cap])=>h("a",{href:u,target:"_blank",rel:"noopener",text:cap}))])]:[]));return}
     box.replaceChildren(h("p",{class:"lede",text:o.lede}),...(storms?[storms]:[]),grid,...(key?[key]:[]),h("p",{class:"ol-tip"},[h("b",{text:"Good to know: "}),o.tip]),
       h("p",{class:"note"},["Source: ",h("a",{href:o.src[1],target:"_blank",rel:"noopener",text:o.src[0]}),". Images update on NOAA's schedule; tap one for full size."]));
     if(storms)fetch("data/tropics.json?t="+Math.floor(Date.now()/3e5)).then(r=>r.json()).then(j=>{const S=j.activeStorms||[];

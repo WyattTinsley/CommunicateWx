@@ -39,7 +39,7 @@ function meteo(){
   let saved="";try{saved=localStorage.getItem("meteoAirport")||""}catch(e){}
   const S={m:MD,base:MD,run:null,ap:[hp[1],saved,"KLFI"].find(x=>x&&all.some(a=>a.id===x))||(all[0]||{}).id,ch:hp[2]||"",q:"",open:{},data:{},d:null,pos:null};
   const find=id=>all.find(a=>a.id===id);
-  const left=h("aside",{class:"side prod"}),right=h("aside",{class:"side reg"}),stage=h("div",{class:"stage mstage"}),tip=h("div",{class:"mtip"});
+  let nlSync=null;const left=h("aside",{class:"side prod"}),right=h("aside",{class:"side reg"}),stage=h("div",{class:"stage mstage"}),tip=h("div",{class:"mtip"});
   async function load(st){const m=S.m,k=m.id+(m.mbase||"")+st;
     const get=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
     if(!S.data[k])S.data[k]=get(`${m.mbase||"data/meteo/"+m.id}/${st}.json?t=${encodeURIComponent(m.v||T)}`)
@@ -576,7 +576,7 @@ function meteo(){
     const mean=cols.map((x,k)=>avg(g.vals.map(r=>r[k]))),ci=mem.findIndex(isCtl);
     // fit the whole grid and its chart on one screen: rows shrink with the window (numbers hide when rows get too thin to read)
     const avail=Math.max(440,innerHeight-(document.documentElement.classList.contains("phone")?170:250)),SH=avail<700?110:150,HD=40,MG=8,SG=30,B=26;
-    const rh=Math.max(6,Math.min(15,Math.floor((avail-HD-MG-SG-SH-B-15)/n))),cw=g.daily?58:(dec===2?34:30),MR=15,top=HD+MR+MG,gh=n*rh,Ht=top+gh+SG+SH+B,W=Math.max(nc*cw,600);
+    const rh=Math.max(typeof NL!=="undefined"&&NL?11:6,Math.min(15,Math.floor((avail-HD-MG-SG-SH-B-15)/n))),cw=g.daily?58:(dec===2?34:30),MR=15,top=HD+MR+MG,gh=n*rh,Ht=top+gh+SG+SH+B,W=Math.max(nc*cw,600);
     // left column: row labels
     const LW=58,left=sv("svg",{viewBox:`0 0 ${LW} ${Ht}`,width:LW,height:Ht,class:"mgleft"});left.append(sv("rect",{x:0,y:0,width:LW,height:Ht,fill:C.bg}));
     const lt=(y,t,b,col)=>{const e=txt(LW-8,y,t,"end",11,col||C.ink);if(b)e.setAttribute("font-weight","700");left.append(e)};
@@ -793,6 +793,7 @@ function meteo(){
         const aps=s.airports.filter(a=>!qq||s.name.toLowerCase().includes(qq)||a.n.toLowerCase().includes(qq)||a.id.toLowerCase().includes(qq));if(!aps.length)return null;const op=qq?true:!!S.open[s.st];
         return h("div",{class:"grp"},[h("button",{class:"gh",text:(op?"▾ ":"▸ ")+s.name,onclick(){S.open[s.st]=!op;list()}}),...(op?aps.map(a=>h("button",{class:"pi",text:a.n,title:a.id,"aria-current":a.id===S.ap?"true":false,onclick(){S.ap=a.id;S.open[s.st]=true;try{localStorage.setItem("meteoAirport",a.id)}catch(e){}go()}})):[])])}))}
     right.replaceChildren(h("h3",{text:"Airport Selection"}),q);list();right.append(box);
+    if(nlSync)nlSync();
   }
   async function prep(){
     if(isEns(S.m)){const X=await ensIndex(S.m);idx=X.states;all=ixOf(idx);
@@ -808,6 +809,14 @@ function meteo(){
     setTimeout(()=>{const c=right.querySelector('[aria-current="true"]');c&&c.scrollIntoView({block:"nearest"})},0)}
   const MT=modelTabs(MM,()=>S.base,m=>{if(m===S.base)return;S.base=m;S.run=null;MT.render();go()},[]);
   app.append(h("h1",{text:"Meteograms"}),MT.el,h("div",{class:"vwrap"},[left,stage,right]));
+  if(typeof NL!=="undefined"&&NL){
+    // Final mockup: title row with the airport and run as pills; the airport list opens under its pill
+    const apBtn=h("button",{class:"nl-apbtn","aria-expanded":"false",onclick(e){e.stopPropagation();const o=!right.classList.contains("nl-open");right.classList.toggle("nl-open",o);apBtn.setAttribute("aria-expanded",String(o));if(o)setTimeout(()=>right.querySelector("input")?.focus(),30)}}),runSlot=h("div",{class:"nl-runslot"});
+    const apWrap=h("div",{class:"nl-apwrap"},[apBtn,right]),h1=app.querySelector("main h1, #app>h1")||app.querySelector("h1"),row=h("div",{class:"nl-mtitle nl-meteotitle"});
+    h1.before(row);row.append(h1,apWrap,runSlot);
+    document.addEventListener("pointerdown",e=>{if(!apWrap.contains(e.target)){right.classList.remove("nl-open");apBtn.setAttribute("aria-expanded","false")}});
+    right.addEventListener("click",e=>{if(e.target.closest(".pi")){right.classList.remove("nl-open");apBtn.setAttribute("aria-expanded","false")}});
+    nlSync=()=>{const a=find(S.ap);apBtn.textContent=a?`${a.n} (${a.id}) ▾`:"Pick an airport ▾";const rl=left.querySelector(".mrunl");if(rl)runSlot.replaceChildren(rl)}}
   go();
   window.onhashchange=()=>{const q=decodeURIComponent(location.hash.slice(1)).split("/");const m=MM.find(x=>x.id===q[0])||S.base;if(m!==S.base||q[1]!==S.ap||q[2]!==S.ch){if(m!==S.base){S.base=m;S.run=null}if(q[1])S.ap=q[1];if(q[2])S.ch=q[2];MT.render();go()}};
 }

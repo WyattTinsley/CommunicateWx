@@ -742,7 +742,7 @@ async function iemAlerts(a){   // active watches/warnings/advisories for the air
 async function nwsAlerts(lat,lon,a){if(a)try{return await iemAlerts(a)}catch(e){}
   const j=await nwsJ(`/alerts/active?status=actual&point=${lat.toFixed(4)},${lon.toFixed(4)}`);
   return (j.features||[]).map(f=>f.properties).sort((a,b)=>ALERT_RANK(b.event)-ALERT_RANK(a.event))}
-function alertList(list,town){if(!list.length)return h("p",{class:"al-none",text:`No active alerts for ${town}.`});
+function alertList(list,town){if(!list.length)return h("p",{class:"al-none"+(NL?" al-ok":""),text:`No active alerts for ${town}.`});
   const fmt=d=>d?new Date(d).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"}):"";
   return h("div",{class:"al-list"},list.map(a=>h("details",{class:"al al"+ALERT_RANK(a.event)},[h("summary",{},[h("b",{text:a.event}),h("span",{text:(a.ends||a.expires)?" until "+fmt(a.ends||a.expires):""})]),
     h("p",{class:"al-head",text:a.headline||""}),h("p",{class:"al-body",text:(a.description||"").replace(/\n(?!\n)/g," ")}),...(a.instruction?[h("p",{class:"al-do"},[h("b",{text:"What to do: "}),a.instruction.replace(/\n(?!\n)/g," ")])]:[]),
@@ -763,6 +763,9 @@ async function nwsObs(a){
 function obsCard(o,town){if(!o)return h("p",{class:"al-none",text:"Current conditions aren't available right now."});
   const F=c=>c==null?null:Math.round(c*9/5+32),mph=k=>k==null?null:Math.round(k/1.609),dir=d=>d==null?"":["N","NE","E","SE","S","SW","W","NW"][Math.round(d/45)%8]+" ";
   const t=F(o.temperature.value),fl=F((o.windChill&&o.windChill.value)??(o.heatIndex&&o.heatIndex.value)),w=mph(o.windSpeed.value),g=mph(o.windGust&&o.windGust.value),mins=Math.round((Date.now()-Date.parse(o.timestamp))/6e4);
+  if(NL)return h("div",{class:"obs nl-obs"},[h("div",{class:"obs-t",text:t+"°"}),h("div",{},[h("b",{text:"Right now · "+(o.textDescription||"—")}),
+    h("div",{class:"nl-chips2"},[fl!=null&&Math.abs(fl-t)>=2?`Feels ${fl}°`:"",w!=null?(w<1?"Calm":`${dir(o.windDirection.value)}${w} mph${g?` G${g}`:""}`):"",o.relativeHumidity.value!=null?`Humidity ${Math.round(o.relativeHumidity.value)}%`:"",o.dewpoint.value!=null?`Dew point ${F(o.dewpoint.value)}°`:""].filter(Boolean).map(x=>h("span",{text:x}))),
+    h("small",{text:`Observed at ${o.station} ${mins<2?"just now":mins+" min ago"}`})])]);
   return h("div",{class:"obs"},[h("div",{class:"obs-t",text:t+"°"}),h("div",{},[h("b",{text:o.textDescription||"—"}),
     h("div",{text:[fl!=null&&Math.abs(fl-t)>=2?`Feels like ${fl}°`:"",w!=null?(w<1?"Calm":`Wind ${dir(o.windDirection.value)}${w} mph${g?`, gusts ${g}`:""}`):"",o.relativeHumidity.value!=null?`Humidity ${Math.round(o.relativeHumidity.value)}%`:"",o.dewpoint.value!=null?`Dew point ${F(o.dewpoint.value)}°`:""].filter(Boolean).join(" · ")}),
     h("small",{text:`Observed at ${o.station} ${mins<2?"just now":mins+" min ago"}`})])])}
@@ -843,15 +846,43 @@ async function latestMaps(){const box=document.getElementById("latest"),row=docu
     hpThumb(m,"conus",pid,f).then(u=>{if(u)img.src=u;else img.closest(".lm").remove()}).catch(()=>img.closest(".lm").remove())}
   if(!cards.length)return;row.replaceChildren(...cards);box.hidden=false}
 // New look: line icons on the menu, and on phones the round buttons sit at the top under the logo
-const NLI={home:"M3 11l9-7 9 7v9h-6v-6H9v6H3z",forecast:"M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8",
+const NLI={search:"M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L20 20",moon:"M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",home:"M3 11l9-7 9 7v9h-6v-6H9v6H3z",forecast:"M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8",
   radar:"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 12l5.5-5.5",models:"M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",meteo:"M3 17l5-6 4 3 6-8 3 3",
   obs:"M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6",learn:"M3 5h7.5v14H3zM13.5 5H21v14h-7.5z",
   outlooks:"M12 3l10 18H2zM12 10v4.5M12 17.5v.5",tropical:"M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 3a9 9 0 0 1 9 9M12 21a9 9 0 0 1-9-9M5 5.5A9 9 0 0 1 12 3M19 18.5A9 9 0 0 1 12 21",
   race:"M5 21V4h12l-2.5 4.5L17 13H5",about:"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v6M12 7.5v.5",mjo:"M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4",
   more:"M5 12h.01M12 12h.01M19 12h.01",close:"M6 6l12 12M18 6L6 18",whatsnew:"M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z",units:"M8 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6M14 20l6-14",coffee:"M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16"};
 function nlSvg(k,s=18){const sp=h("span",{class:"nli"});sp.innerHTML=`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${NLI[k]||NLI.more}"/></svg>`;return sp}
+// New look header: search box for towns, maps and pages
+async function nlSearchIndex(){if(nlSearchIndex.c)return nlSearchIndex.c;const out=[];
+  NAV.forEach(([k,u,t])=>out.push({t,u,k:"Page"}));
+  [["What's new","whatsnew.html"],["MJO & Stratosphere","mjo.html"],["ENSO: El Niño & La Niña","enso.html"],["Town forecasts","towns.html"]].forEach(([t,u])=>out.push({t,u,k:"Page"}));
+  try{const m=M||await loadManifest();M=M||m;
+    const g=(m.models||[]).find(x=>x.id==="gfs")||(m.models||[])[0];
+    if(g)(g.params||[]).forEach(p=>out.push({t:(p.label||p.name||p.id),u:`models.html#${g.id}/conus/${p.id}`,k:"Map"}));
+    const mm=(m.models||[]).find(x=>x.meteo&&x.meteo.length);
+    if(mm)mm.meteo.forEach(st=>st.airports.forEach(a=>out.push({t:`${a.n} (${a.id})`,u:`forecast.html#ap=${a.id}`,k:"Town · "+st.st,s:st.name})))}catch(e){}
+  return nlSearchIndex.c=out}
+function nlSearch(){
+  const inp=h("input",{type:"search",placeholder:"Search a town or map","aria-label":"Search a town or map",autocomplete:"off"}),res=h("div",{class:"nl-sres",role:"listbox",hidden:true});
+  let hits=[];
+  const go=x=>{if(x)location.href=x.u};
+  const run=async()=>{const q=inp.value.trim().toLowerCase();if(q.length<2){res.hidden=true;return}
+    const all=await nlSearchIndex(),w=q.split(/\s+/);
+    hits=all.filter(x=>{const tt=(x.t+" "+(x.s||"")).toLowerCase();return w.every(z=>tt.includes(z))})
+      .sort((a,b)=>(a.k==="Page"?0:a.k==="Map"?1:2)-(b.k==="Page"?0:b.k==="Map"?1:2)||(a.t.toLowerCase().startsWith(q)?0:1)-(b.t.toLowerCase().startsWith(q)?0:1)).slice(0,8);
+    res.replaceChildren(...(hits.length?hits.map(x=>h("a",{href:x.u,role:"option"},[h("b",{text:x.t}),h("span",{text:x.k})])):[h("p",{text:/^\d{5}$/.test(q)?"For a ZIP code, use My Forecast.":"Nothing found. Try a town, an airport code or a map name."})]));res.hidden=false};
+  inp.addEventListener("input",run);inp.addEventListener("focus",()=>{nlSearchIndex();if(inp.value)run()});
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();if(/^\d{5}$/.test(inp.value.trim()))location.href="forecast.html";else go(hits[0])}if(e.key==="Escape"){res.hidden=true;inp.blur()}});
+  document.addEventListener("pointerdown",e=>{if(!box.contains(e.target))res.hidden=true});
+  const box=h("div",{class:"nl-search"},[nlSvg("search",16),inp,res]);return box}
 function nlInit(){
   const keyOf=u=>(NAV.find(n=>n[1]===u)||[])[0];
+  {const top=document.querySelector(".top"),brand=top&&top.querySelector(".brand");
+    if(brand){brand.after(nlSearch());
+      const tb=top.querySelector(".themeb");
+      top.append(h("button",{class:"nl-themeb","aria-label":"Switch light or dark theme",title:"Light / dark",onclick(){tb&&tb.click()}},[nlSvg("moon",18)]),
+        h("button",{class:"nl-coffee",onclick(){window.open(BMC,"_blank","noopener")}},["Buy me a coffee"]))}}
   document.querySelectorAll(".top nav a").forEach(a=>a.prepend(nlSvg(keyOf(a.getAttribute("href")))));
   const tabs=document.querySelector(".ptabs"),sheet=document.querySelector(".psheet"),top=document.querySelector(".top");
   if(tabs&&top){top.after(tabs);tabs.after(sheet);
@@ -869,7 +900,47 @@ function nlModels(){const bar=document.querySelector(".modwrap .vbar"),vmid=docu
   vmid.classList.add("nl-hidehelp");
   const hb=h("button",{class:"nl-tb","aria-pressed":"false",onclick(){const on=vmid.classList.toggle("nl-showhelp");hb.setAttribute("aria-pressed",String(on));if(on)document.querySelector(".modwrap .helpbox")?.scrollIntoView({block:"nearest",behavior:"smooth"})}},[nlSvg("about",16),"How to read"]);
   const sb=sw&&h("button",{class:"nl-tb","aria-pressed":"false",onclick(){const on=sw.classList.toggle("nl-on");sw.open=on;sb.setAttribute("aria-pressed",String(on));if(on)sw.scrollIntoView({block:"nearest",behavior:"smooth"})}},[nlSvg("mjo",16),"Model update times"]);
-  if(sw)vmid.append(sw);bar.append(h("span",{class:"nl-sp"}),hb,sb)}
+  if(sw)vmid.append(sw);bar.append(h("span",{class:"nl-sp"}),hb,sb);
+  // title row from the Final mockup: Models, the model groups, then Run and Region on the right
+  const h1=document.querySelector("main>h1"),mt=document.querySelector(".mtabwrap"),sel=document.querySelector(".modwrap .selbar");
+  if(h1&&mt){const row=h("div",{class:"nl-mtitle"});h1.before(row);row.append(h1,mt);if(sel)row.append(sel)}}
+// New look, Tropical (Final mockup TropicalA): coming-soon hero, then the live NHC 7-day outlook and any active storms
+function nlTropical(){
+  const ics="data:text/calendar;charset=utf-8,"+encodeURIComponent("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//CommunicateWx//EN\r\nBEGIN:VEVENT\r\nUID:tropical-2027@communicatewx.com\r\nDTSTAMP:20261218T000000Z\r\nDTSTART;VALUE=DATE:20270501\r\nDTEND;VALUE=DATE:20270502\r\nSUMMARY:CommunicateWx Tropical page launches\r\nDESCRIPTION:Hurricane season starts June 1. https://communicatewx.com/tropical.html\r\nURL:https://communicatewx.com/tropical.html\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+  const B={atl:["Atlantic","two_atl_7d0.png"],epac:["East Pacific","two_pac_7d0.png"],cpac:["Central Pacific","two_cpac_7d0.png"]};let cur="atl";
+  const img=h("img",{alt:"National Hurricane Center 7-day tropical weather outlook",loading:"lazy"}),cap=h("p",{class:"nl-trcap"});
+  const tabs=h("div",{class:"nl-trtabs",role:"tablist"});
+  const show=()=>{tabs.replaceChildren(...Object.entries(B).map(([k,[n]])=>h("button",{role:"tab","aria-selected":String(k===cur),text:n,onclick(){cur=k;show()}})));
+    img.src="https://www.nhc.noaa.gov/xgtwo/"+B[cur][1]+"?t="+Math.floor(Date.now()/9e5);cap.textContent=`Live from the National Hurricane Center: where storms could form in the ${B[cur][0]} over the next 7 days.`};
+  const storms=h("div",{class:"nl-trstorms"},[h("p",{class:"nl-trnone",text:"Checking…"})]);
+  fetch("data/tropics.json?t="+Math.floor(Date.now()/3e5)).then(r=>r.json()).then(j=>{const S=j.activeStorms||[];
+    if(!S.length){storms.replaceChildren(h("p",{class:"nl-trnone",text:"No active tropical storms or hurricanes right now."}));return}
+    storms.replaceChildren(...S.map(s=>{const c=s.classification,lab=c==="HU"?"Hurricane":c==="TS"?"Tropical Storm":c==="TD"?"Tropical Depression":"Storm",mph=s.intensity?Math.round(s.intensity*1.15):null;
+      return h("div",{class:"nl-trs"},[h("span",{class:"nl-trb"+(c==="HU"?" hu":""),text:c==="HU"?"H":c||"•"}),h("div",{},[h("b",{text:`${lab} ${s.name}`}),h("small",{text:[mph?mph+" mph":"",s.movementDir!=null&&s.movementSpeed!=null?`moving ${["N","NE","E","SE","S","SW","W","NW"][Math.round(s.movementDir/45)%8]} ${Math.round(s.movementSpeed*1.15)}`:""].filter(Boolean).join(" · ")})])])}))}).catch(()=>storms.replaceChildren(h("p",{class:"nl-trnone",text:"Couldn't load the storm list. Try again in a minute."})));
+  show();
+  app.replaceChildren(
+    h("section",{class:"nl-trhero"},[h("div",{},[h("span",{class:"nl-trtag",text:"Coming May 2027"}),h("h1",{text:"Tropical"}),
+      h("p",{text:"Hurricane season starts June 1. This page will have the NHC outlook, every active storm, model tracks and ensembles, all explained in plain English."}),
+      h("div",{class:"nl-trbtns"},[h("a",{class:"nl-trb1",href:ics,download:"communicatewx-tropical.ics",text:"Remind me in May"}),h("a",{class:"nl-trb2",href:"https://www.nhc.noaa.gov/prepare/ready.php",target:"_blank",rel:"noopener",text:"Read: hurricane basics (NHC)"})])]),
+      h("span",{class:"nl-trswirl","aria-hidden":"true"})]),
+    h("div",{class:"nl-trhead"},[h("h2",{text:"Right now in the tropics"}),tabs]),
+    h("div",{class:"nl-trgrid"},[h("figure",{class:"nl-trmap"},[h("a",{href:"https://www.nhc.noaa.gov/gtwo.php",target:"_blank",rel:"noopener"},[img]),cap]),
+      h("aside",{class:"nl-trside"},[h("div",{class:"nl-trcard"},[h("h3",{text:"Active storms"}),storms]),
+        h("div",{class:"nl-trcard"},[h("h3",{text:"Coming in May"}),h("ul",{},["Every active storm with its cone","Hurricane model tracks (spaghetti plots)","Ensemble tracks and intensity","What it means for your town"].map(t=>h("li",{text:t})))])])]))}
+// New look, About (Final mockup AboutB): same words, rearranged into cards; the legal text folds into sections
+function nlAbout(){
+  const q=c=>document.querySelector(c),secs=[...document.querySelectorAll("main .ab-sec")],by=t=>secs.find(x=>(x.querySelector("h2")||{}).textContent===t);
+  const story=by("My story"),why=by("Why I built CommunicateWx"),follow=by("Follow along"),give=q(".ab-give"),nw=q(".ab-new"),data=q(".ab-data"),legal=q(".ab-legal"),hero=q(".ab-hero");if(!story||!legal)return;
+  document.body.classList.add("nl-about");
+  const nwl=nw&&nw.querySelector("a");if(nwl&&data){nwl.textContent="What's new on the site →";data.append(h("p",{class:"nl-abnew"},[nwl]));nw.remove()}
+  const G=[["Not an official forecast · No warranty",[]],["Data sources and credits",[]],["Privacy and copyright",[]]],map={"Not an official forecast":0,"No warranty":0,"Data sources and credits":1,"Privacy":2,"Copyright":2};
+  let gi=0;[...legal.children].forEach(el=>{if(el.tagName==="H2")return;if(el.tagName==="H3"&&map[el.textContent]!=null)gi=map[el.textContent];G[gi][1].push(el)});
+  const h2=legal.querySelector("h2");h2.textContent="Legal and credits";
+  legal.replaceChildren(h2,...G.map(([t,els],i)=>h("details",{class:"nl-abd",...(i===0&&location.hash==="#legal"?{open:true}:{})},[h("summary",{text:t}),...els])),h("p",{class:"note",text:"For warnings, always go to the National Weather Service. In an emergency, call 911."}));
+  const gp=give.querySelector("p:not(.note)"),gn=give.querySelector(".note"),gb=give.querySelector(".btn"),gh=give.querySelector("h2");
+  give.replaceChildren(h("span",{class:"nl-abcup",text:"☕"}),h("div",{},[gh,gp,gn]),gb);
+  const two=h("div",{class:"nl-ab2"},[story,h("div",{class:"nl-abcol"},[why,follow])]),three=h("div",{class:"nl-ab3"},[data,legal]);
+  hero.after(two);two.after(give);give.after(three)}
 async function init(){
   shell();phoneTabs();if(NL)nlInit();applyPhone();unitsWatch();
   if(D.page==="home"){document.getElementById("tick").remove();
@@ -879,13 +950,13 @@ async function init(){
     if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
       cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}yourWeather();next18();whatChanged();yourMaps();latestMaps();if(firstOnce("cwx.tourHome"))setTimeout(homeTour,1500);return}
   if(D.page==="towns"){document.getElementById("tick")?.remove();return}
-  if(D.page==="tropical"){document.getElementById("tick")?.remove();return}
+  if(D.page==="tropical"){document.getElementById("tick")?.remove();if(NL)nlTropical();return}
   if(["obs","race"].includes(D.page)){document.getElementById("tick")?.remove();({obs:window.obsPage,race:window.racePage})[D.page]();return}
   if(D.page==="guide"){document.getElementById("tick").remove();return}      // search landing pages (aigfs-maps.html etc.): plain text and links
   if(D.page==="whatsnew"){document.getElementById("tick").remove();whatsNew();return}
   if(D.page==="about"){document.getElementById("tick").remove();photoFallback(".ab-hero .photo");
     document.querySelectorAll("a[data-todo]").forEach(a=>{if(a.getAttribute("href")!=="#")return;a.removeAttribute("href");a.classList.add("soon");a.setAttribute("aria-disabled","true");
-      const sp=a.querySelector("span");if(sp)sp.textContent="Coming soon";else a.append(h("span",{text:"Coming soon"}))});return}
+      const sp=a.querySelector("span");if(sp)sp.textContent="Coming soon";else a.append(h("span",{text:"Coming soon"}))});if(NL)nlAbout();return}
   if(D.page!=="mjo")document.getElementById("tick").remove();
 
   try{M=await loadManifest();T=M.generated}catch(e){}
