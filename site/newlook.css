@@ -252,3 +252,7 @@ html.nl.phone .modwrap .vstage{padding:4px;border-radius:18px}
 html.nl.phone .modwrap .vstage>.mapcv{max-width:100%;border-radius:12px}
 html.nl.phone main{overflow-x:hidden}
 html.nl.phone .modwrap>.side.reg.open{background:var(--hd);color:#fff}html.nl.phone .modwrap>.side.reg .pclose{background:#16304f;color:#fff}
+/* race weather and tropical: same rounded cards */
+html.nl :is(.rc-radar,.rc-next,.rc-fc,.rc-list,.rc-day,.tp-box){border:0!important;border-radius:var(--r)!important;box-shadow:var(--sh);background:var(--pn);overflow:hidden}
+html.nl .rc-day{box-shadow:none;background:var(--bg)}
+html.nl .rc-list button{border-radius:16px}
