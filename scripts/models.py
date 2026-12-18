@@ -1562,7 +1562,10 @@ def model_params(S):
     only = getattr(S, "params_only", None)
     return [p for p in PARAMS if all(k in keys for k in p["need"]) and (only is None or p["id"] in only)]
 
-def _sig(run, ids): return f"{run.isoformat()}|v{RENDER_VERSION}|{','.join(ids)}"
+def _sig(run, ids):
+    # run + map style only: adding a new map (like vorticity) must not throw away the hours already drawn for this run;
+    # the new map simply starts with the next hours drawn and the next run.
+    return f"{run.isoformat()}|v{RENDER_VERSION}"
 
 def use_run(S, run):
     """Models whose hours depend on the run (ECMWF's 06z/18z go 90 h, 00z/12z 15 days): set S.hours for this run."""
@@ -1576,7 +1579,7 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
     outroot = Path(outroot); cache = Path(cache); S = SOURCES[mid]
     ids = [p["id"] for p in model_params(S) if (only is None or p["id"] in only)]
     pdir = cache / mid / "pts"; rf = cache / mid / "run.txt"; sig = _sig(run, ids)
-    if not rf.exists() or rf.read_text().strip() != sig:          # new model run or new styling: start clean
+    if not rf.exists() or rf.read_text().strip().split("|")[:2] != sig.split("|")[:2]:   # new model run or new styling: start clean
         shutil.rmtree(outroot / mid, ignore_errors=True); shutil.rmtree(cache / mid, ignore_errors=True)
         pdir.mkdir(parents=True, exist_ok=True); rf.write_text(sig)
     pdir.mkdir(parents=True, exist_ok=True)
