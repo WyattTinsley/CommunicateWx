@@ -433,6 +433,45 @@ try:
     (OUT / "towns.json").write_text(json.dumps([[s_, a["city"], a["st"], a["id"]] for s_, a in towns], separators=(",", ":")))
     print("town pages:", len(towns))
 except Exception as e: print("town pages:", type(e).__name__, str(e)[:150]); traceback.print_exc()
+# Share previews: a small page per popular map (map-gfs-snow_tot.html) whose preview image is that map's latest
+# CONUS frame, so a shared link shows the map on X, Facebook, iMessage... The page sends visitors on to the Models page.
+try:
+    import re; sys.path.insert(0, str(ROOT / "scripts")); import r2read
+    OGM = ["gfs", "ifs", "aigfs", "aifs", "gdps", "hrrr", "rrfs", "gefs", "nam", "icon", "rgem", "nbm"]
+    OGP = ["t2m", "ptype", "refc", "snow_tot", "snow_kuch", "qpf_tot", "z500_anom", "vort500", "mslp", "wind10", "t2m_anom"]
+    ogd = ROOT / "site" / "og"; ogd.mkdir(exist_ok=True); made = []
+    head = (ROOT / "site" / "tropical.html").read_text().split("</head>")[0]
+    c = r2read._client()
+    for m in MODELS:
+        if m.get("id") not in OGM or not m.get("tag") or not m.get("base"): continue
+        try:
+            key = r2read.key_of(f'{m["base"]}/h/{m["id"]}/{m["tag"]}/index.json'); X = r2read.get_json(key)
+            if not X: continue
+            for pid in OGP:
+                k = f"conus/{pid}"
+                if k not in X["keys"]: continue
+                ki = X["keys"].index(k); hrs = sorted((int(h_), v) for h_, v in X["h"].items() if v[1][ki])
+                if not hrs: continue
+                tot = pid in ("snow_tot", "snow_kuch", "qpf_tot")
+                h_, (name, lens) = hrs[-1] if tot else min(hrs, key=lambda x: abs(x[0] - 24))
+                off = sum(lens[:ki]); pk = r2read.key_of(f'{m["base"]}/h/{m["id"]}/{m["tag"]}/{name}.pk')
+                if not c: continue
+                b = c.get_object(Bucket=os.environ["R2_BUCKET"], Key=pk, Range=f"bytes={off}-{off + lens[ki] - 1}")["Body"].read()
+                (ogd / f"{m['id']}-{pid}.webp").write_bytes(b)
+                lab = next((p_["label"] for p_ in m.get("params", []) if p_["id"] == pid), pid)
+                t = f"{m['name']} {lab} · {m.get('init', '')}"
+                import html as _h
+                pg = head.replace("<title>Tropical | CommunicateWx</title>", f"<title>{_h.escape(t)} | CommunicateWx</title>")
+                pg = re.sub(r'<meta property="og:title" content="[^"]*">', f'<meta property="og:title" content="{_h.escape(t)}">', pg)
+                pg = re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{_h.escape(m["name"] + " " + lab)} for the US, hour {h_}. Free model maps on CommunicateWx.">', pg)
+                pg = pg.replace("https://communicatewx.com/og-image.png", f"https://communicatewx.com/og/{m['id']}-{pid}.webp?v={m['tag']}{h_}")
+                pg = re.sub(r'<meta property="og:image:(width|height)" content="\d+">', "", pg).replace("https://communicatewx.com/tropical.html", f"https://communicatewx.com/map-{m['id']}-{pid}.html")
+                pg = pg.replace('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>', "")
+                (ROOT / "site" / f"map-{m['id']}-{pid}.html").write_text(pg + f'</head>\n<body data-go="models.html#{m["id"]}/conus/{pid}"><p><a href="models.html#{m["id"]}/conus/{pid}">Open the {_h.escape(m["name"] + " " + lab)} map</a></p><script src="go.js"></script></body></html>\n')
+                made.append(f"{m['id']}-{pid}")
+        except Exception as e: print("share preview", m.get("id"), type(e).__name__, str(e)[:100])
+    (OUT / "og.json").write_text(json.dumps(made)); print("share previews:", len(made))
+except Exception as e: print("share previews:", type(e).__name__, str(e)[:120])
 (OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "ap": AP, "keys": KEYS, "links": CFG["links"], "latest": latest, "errors": errors}, separators=(",", ":")))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
 

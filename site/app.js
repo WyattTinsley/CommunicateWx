@@ -274,7 +274,10 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     catch(e){try{saveBlob(await mapPng(),mapName());toast("This browser can't copy images, so it was saved instead")}catch(_){toast("Couldn't copy the map")}}}});
   const saveb=h("button",{class:"mi",text:"Download image",title:"Download this map as a PNG",async onclick(){stop();try{saveBlob(await mapPng(),mapName())}catch(e){toast("Couldn't save the map")}}});
   // Link that opens exactly this map: model, region, field, hour and run (older runs too)
-  const shareURL=()=>location.origin+location.pathname+"#"+[S.m.id,S.r,S.p,"f"+pad(S.f),S.m.tag||tagOf(S.m)].join("/");
+  // popular US maps have a share page whose link preview shows the map itself (built each run: data/og.json)
+  let OG=[];fetch("data/og.json?t="+Math.floor(Date.now()/36e5)).then(r=>r.ok?r.json():[]).then(x=>{OG=x||[]}).catch(()=>{});
+  const shareURL=()=>{const hs="#"+[S.m.id,S.r,S.p,"f"+pad(S.f),S.m.tag||tagOf(S.m)].join("/"),k=`${S.m.id}-${S.p}`;
+    return(S.r==="conus"&&OG.includes(k)?`${location.origin}/map-${k}.html`:location.origin+location.pathname)+hs};
   const linkb=h("button",{class:"mi",text:"Copy link",title:"Copy a link that opens this exact map",async onclick(){shareMenu.hidden=true;const u=shareURL();
     try{await navigator.clipboard.writeText(u);toast("Link copied. Anyone who opens it sees this exact map.")}catch(e){prompt("Copy this link:",u)}}});
   const nshb=navigator.share?h("button",{class:"mi",text:"Share…",title:"Open your device's share sheet",async onclick(){shareMenu.hidden=true;stop();
