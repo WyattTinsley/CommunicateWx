@@ -785,6 +785,7 @@ async function init(){
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
       cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}yourWeather();next18();whatChanged();yourMaps();latestMaps();if(firstOnce("cwx.tourHome"))setTimeout(homeTour,1500);return}
+  if(D.page==="towns"){document.getElementById("tick")?.remove();return}
   if(["sounding","obs","race","tropical"].includes(D.page)){document.getElementById("tick")?.remove();({sounding:window.soundingPage,obs:window.obsPage,race:window.racePage,tropical:window.tropicalPage})[D.page]();return}
   if(D.page==="guide"){document.getElementById("tick").remove();return}      // search landing pages (aigfs-maps.html etc.): plain text and links
   if(D.page==="whatsnew"){document.getElementById("tick").remove();whatsNew();return}

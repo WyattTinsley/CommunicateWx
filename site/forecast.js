@@ -3,10 +3,12 @@
    the range and the confidence; the last two ensemble runs give the trend. */
 async function forecastPage(){
   const DET=(M.models||[]).filter(m=>m.meteo&&m.meteo.length),ENS=(M.models||[]).filter(m=>m.ensmeteo&&m.base);
-  app.append(h("h1",{text:"My Forecast"}),glossify(h("p",{class:"lede",text:"A plain-English week for your town, built from every model on the site. The ensembles tell us the chance and the range, and how confident to be in each day."})));
+  const TOWN=document.body.dataset.town,TAP=document.body.dataset.ap;   // town landing pages (forecast-richmond-va.html): their own airport and heading
+  if(TOWN)app.append(h("h1",{text:`${TOWN} Weather Forecast`}),glossify(h("p",{class:"lede",text:`The next 7 days for ${TOWN} from every major weather model: chance of rain or snow, how much, temperatures hour by hour, and how confident the models are. Updated every few hours, free and without ads.`})));
+  else app.append(h("h1",{text:"My Forecast"}),glossify(h("p",{class:"lede",text:"A plain-English week for your town, built from every model on the site. The ensembles tell us the chance and the range, and how confident to be in each day."})));
   if(!DET.length){app.append(h("p",{class:"note",text:"No model point data in this build yet."}));return}
   const all=DET[0].meteo.flatMap(s=>s.airports.map(a=>({...a,st:s.st,sn:s.name})));
-  let ap=(()=>{try{return new URLSearchParams(location.hash.slice(1)).get("ap")||localStorage.getItem("meteoAirport")}catch(e){return null}})()||"KLFI";if(!all.some(a=>a.id===ap))ap=all[0].id;
+  let ap=(()=>{try{return new URLSearchParams(location.hash.slice(1)).get("ap")||TAP||localStorage.getItem("meteoAirport")}catch(e){return null}})()||"KLFI";if(!all.some(a=>a.id===ap))ap=all[0].id;
   const box=h("div",{class:"fcast"});
   const loadState=st=>fetch(`${DET[0].mbase||"data/meteo/"+DET[0].id}/${st}.json?t=${encodeURIComponent(DET[0].v||"")}`).then(r=>r.json()).then(X=>X.airports);
   const TP=townPicker(all,ap,id=>{ap=id;run()},loadState,true);
@@ -16,7 +18,7 @@ async function forecastPage(){
   const eidx={};const ensIndex=m=>eidx[m.id]||(eidx[m.id]=J(eurl(m,m.ensmeteo.tag,"index.json")).catch(()=>null));
   let goHourly=(()=>{try{return new URLSearchParams(location.hash.slice(1)).get("go")==="hourly"}catch(e){return false}})();
   async function run(){
-    try{localStorage.setItem("meteoAirport",ap)}catch(e){}history.replaceState(null,"","#ap="+ap);
+    try{if(!TOWN||ap!==TAP)localStorage.setItem("meteoAirport",ap)}catch(e){}if(!TOWN||ap!==TAP)history.replaceState(null,"","#ap="+ap);
     const a=all.find(x=>x.id===ap);box.replaceChildren(h("p",{class:"note",text:"Gathering every model for "+a.n+"…"}));
     // deterministic models
     const dets=(await Promise.all(DET.map(m=>J(`${m.mbase||"data/meteo/"+m.id}/${a.st}.json?t=${encodeURIComponent(m.v||"")}`).then(D=>({m,D,A:D.airports[ap]})).catch(()=>null)))).filter(x=>x&&x.A);

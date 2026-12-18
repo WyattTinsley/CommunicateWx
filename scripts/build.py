@@ -390,6 +390,49 @@ try:
     (OUT / "obs.json").write_text(json.dumps({"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "st": rows}, separators=(",", ":")))
     print("observations:", len(rows), "stations,", round((OUT / "obs.json").stat().st_size / 1e3), "KB")
 except Exception as e: print("observations:", type(e).__name__, str(e)[:120])
+# Town landing pages for Google ("Richmond, VA weather forecast"): one page per bigger airport town, from the
+# My Forecast page with that airport preset, plus their addresses in sitemap.xml.
+try:
+    import html as _h, re as _re
+    sys.path.insert(0, str(ROOT / "scripts")); import models
+    if not getattr(models, "AIRPORTS", None): models.load_airports()
+    tpl = (ROOT / "site" / "forecast.html").read_text()
+    seen, towns = set(), []
+    for a in sorted(models.AIRPORTS, key=lambda a: (a["st"], a["city"], a["name"])):
+        if not a.get("big") or not a.get("city") or a["st"] not in models.STATES: continue
+        slug = _re.sub(r"[^a-z0-9]+", "-", f"{a['city']} {a['st']}".lower()).strip("-")
+        if slug in seen: continue
+        seen.add(slug); towns.append((slug, a))
+    for f in (ROOT / "site").glob("forecast-*.html"): f.unlink()
+    for slug, a in towns:
+        town = f"{a['city']}, {a['st']}"; t = _h.escape(town)
+        desc = _h.escape(f"{town} weather forecast: 7-day forecast, chance of rain and snow, snowfall totals and hour-by-hour temperatures from the GFS, Euro, Canadian and AI models. Free, no ads.")
+        p_ = tpl.replace("<title>My Forecast | CommunicateWx</title>", f"<title>{t} Weather Forecast: Rain, Snow &amp; Models | CommunicateWx</title>")
+        p_ = _re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{desc}">', p_)
+        p_ = _re.sub(r'<meta property="og:title" content="[^"]*">', f'<meta property="og:title" content="{t} Weather Forecast | CommunicateWx">', p_)
+        p_ = _re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{desc}">', p_)
+        p_ = p_.replace("https://communicatewx.com/forecast.html", f"https://communicatewx.com/forecast-{slug}.html")
+        p_ = _re.sub(r'<body([^>]*)data-page="forecast"', lambda m: f'<body{m.group(1)}data-page="forecast" data-ap="{a["id"]}" data-town="{t}"', p_, count=1)
+        if 'rel="canonical"' not in p_: p_ = p_.replace("</head>", f'<link rel="canonical" href="https://communicatewx.com/forecast-{slug}.html">\n</head>', 1)
+        (ROOT / "site" / f"forecast-{slug}.html").write_text(p_)
+    sm = ROOT / "site" / "sitemap.xml"; x = sm.read_text()
+    x = _re.sub(r"\s*<url><loc>https://communicatewx.com/forecast-[^<]+</loc>.*?</url>", "", x)
+    day = now.strftime("%Y-%m-%d")
+    x = x.replace("</urlset>", "".join(f'\n  <url><loc>https://communicatewx.com/forecast-{s_}.html</loc><lastmod>{day}</lastmod><changefreq>daily</changefreq><priority>0.6</priority></url>' for s_, _ in towns) + "\n</urlset>")
+    sm.write_text(x)
+    # an index page with every town, by state (static links, so search engines find each page)
+    gt = (ROOT / "site" / "tropical.html").read_text().split("</head>")[0] + "</head>"
+    gt = gt.replace("<title>Tropical | CommunicateWx</title>", "<title>Town Forecasts: Every State | CommunicateWx</title>").replace("https://communicatewx.com/tropical.html", "https://communicatewx.com/towns.html")
+    gt = _re.sub(r'<meta name="description" content="[^"]*">', '<meta name="description" content="Free 7-day weather forecasts with rain and snow chances for towns in every US state, built from every major weather model.">', gt)
+    gt = gt.replace('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>', "")
+    bys = {}
+    for s_, a in towns: bys.setdefault(a["st"], []).append((s_, a["city"]))
+    body = "".join(f'<section class="tw-st"><h2>{_h.escape(models.STATES[st])}</h2><ul>' + "".join(f'<li><a href="forecast-{s_}.html">{_h.escape(c)}</a></li>' for s_, c in L_) + "</ul></section>" for st, L_ in sorted(bys.items(), key=lambda x: models.STATES[x[0]]))
+    (ROOT / "site" / "towns.html").write_text(gt + '\n<body data-page="towns" data-title="Town Forecasts">\n<main id="app"><h1>Town Forecasts</h1><p class="lede tl-lede">Pick a town for its 7-day forecast from every model: rain and snow chances, amounts, and hour by hour.</p><div class="tw-grid">' + body + '</div></main>\n<script src="learn.js"></script><script src="app.js"></script></body></html>\n')
+    if "towns.html" not in x: sm.write_text(sm.read_text().replace("</urlset>", f'  <url><loc>https://communicatewx.com/towns.html</loc><lastmod>{day}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>\n</urlset>'))
+    (OUT / "towns.json").write_text(json.dumps([[s_, a["city"], a["st"], a["id"]] for s_, a in towns], separators=(",", ":")))
+    print("town pages:", len(towns))
+except Exception as e: print("town pages:", type(e).__name__, str(e)[:150]); traceback.print_exc()
 (OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "ap": AP, "keys": KEYS, "links": CFG["links"], "latest": latest, "errors": errors}, separators=(",", ":")))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
 

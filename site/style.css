@@ -586,3 +586,4 @@ body[data-page=models] main{max-width:1560px}
 .tp-chart .mchart{width:100%;height:auto;background:var(--pn);border:1px solid var(--ln);border-radius:6px}
 .tp-out{margin-top:20px}.tp-twos{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tp-twos img{width:100%;height:auto;border:1px solid var(--ln);border-radius:6px;background:#fff}.tp-twos figcaption{font-size:13px;color:var(--mute)}
 @media(max-width:900px){.tp-grid,.tp-twos{grid-template-columns:1fr}.tp-map{height:380px}}
+.tw-grid{columns:3 260px;column-gap:24px}.tw-st{break-inside:avoid;margin-bottom:16px}.tw-st h2{font-size:18px;margin-bottom:4px}.tw-st ul{list-style:none;padding:0;margin:0}.tw-st li{padding:2px 0}
