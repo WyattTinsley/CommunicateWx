@@ -274,6 +274,11 @@ def add_vort(F):
             dv_dlo = np.gradient(V, lo, axis=1); du_dla = np.gradient(U * np.cos(la)[:, None], la, axis=0)
             cos = np.maximum(np.cos(la), 0.02)[:, None]
             zeta = (dv_dlo - du_dla) / (R * cos) + 2 * 7.292e-5 * np.sin(la)[:, None]
+            try:                                                   # a light smoothing (about 40 km) so streaks read as features, like other model sites
+                from scipy.ndimage import gaussian_filter
+                sg = max(0.5, 0.35 / max(abs(np.degrees(lo[1] - lo[0])), 1e-3))
+                zeta = gaussian_filter(zeta, sg, mode="nearest")
+            except Exception: pass
             F[f"vort{l}"] = u.copy(data=zeta.astype("float32"))
         except Exception as e: print(f"  vorticity {l} mb: {type(e).__name__}: {str(e)[:80]}", flush=True)
 
