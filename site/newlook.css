@@ -824,3 +824,48 @@ html.nl.phone .nl-oblegend{position:static;background:none;box-shadow:none;paddi
 html.nl.phone .nl-obwrap{overflow:visible;box-shadow:none;border-radius:0}
 html.nl.phone .nl-obwrap .ob-map{border-radius:20px;box-shadow:var(--sh)}
 html.nl .nl-obseg button{white-space:nowrap}
+/* phone Radar like 05c: no title, options as a row of pills under the map */
+html.nl.phone .nl-rtitle h1{display:none}
+html.nl.phone .nl-ropts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+html.nl.phone .nl-ropts select{border:0;border-radius:999px;background:var(--pn);color:var(--ink);padding:9px 14px;font:700 14px "Barlow Condensed",sans-serif;box-shadow:var(--sh)}
+html.nl.phone .nl-ropts .rs-opl{display:flex;align-items:center;gap:6px;background:var(--pn);border-radius:999px;padding:6px 12px;font-size:13px;box-shadow:var(--sh)}
+/* phone Models like 08: groups in one dark bar, map first, controls under it */
+html.nl.phone .nl-mtitle .mtabwrap{background:#0f2336;border-radius:999px;padding:4px;overflow-x:auto;scrollbar-width:none;width:100%}
+html.nl.phone .nl-mtitle .mtabwrap .tabs{flex-wrap:nowrap;gap:2px}
+html.nl.phone .nl-mtitle .mtabwrap button:not([aria-current]):not(.on){background:none;border:0;color:#fff;box-shadow:none}
+html.nl.phone .nl-mtitle .selbar{display:flex;gap:8px}
+html.nl.phone .nl-mtitle .selbar select,html.nl.phone .nl-mtitle .selbar label{flex:1;min-width:0}
+html.nl.phone .modwrap .vmid{display:flex;flex-direction:column}
+html.nl.phone .modwrap .vmid>.stage{order:1}
+html.nl.phone .modwrap .vmid>.vbar{order:2;margin-top:10px}
+html.nl.phone .modwrap .vmid>*:not(.stage):not(.vbar){order:3}
+/* phone Learn like 16: two columns of short topic cards */
+html.nl.phone .nl-ltopics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html.nl.phone .nl-ltopic{padding:14px}
+html.nl.phone .nl-lti{width:36px;height:36px;font-size:18px;margin-bottom:6px}
+html.nl.phone .nl-ltopic h2{font-size:19px;margin-bottom:4px}
+html.nl.phone .nl-ltopic li:nth-child(n+3){display:none}
+html.nl.phone .nl-ltopic li button{font-size:13px;padding:1px 0;line-height:1.3}
+html.nl.phone .nl-lpath{padding:12px 14px;gap:10px}
+html.nl.phone .nl-lpi{font-size:24px}
+html.nl.phone .nl-lpath b{font-size:17px}
+html.nl.phone .nl-lpath span{font-size:12px}
+html.nl.phone .nl-lpath>button{padding:9px 16px}
+/* phone NWS Outlooks like 19: short tabs, one map at a time, key and tip fold */
+html.nl.phone .nl-oltitle{display:none}
+html.nl.phone .nl-ollede{display:none}
+html.nl.phone .nl-oldays{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px}
+html.nl.phone .nl-oldays button{flex:1 0 auto;border:0;border-radius:999px;background:var(--pn);color:var(--ink);padding:9px 16px;font:700 15px "Barlow Condensed",sans-serif;box-shadow:var(--sh)}
+html.nl.phone .nl-oldays button[aria-pressed=true]{background:#0f2336;color:#fff}
+html.nl.phone .ol-grid.nl-one{grid-template-columns:1fr}
+html.nl.phone .ol-grid.nl-one>figure:not(.nl-on){display:none}
+html.nl.phone .nl-olside{display:grid;gap:10px}
+html.nl.phone .nl-olside>div{padding:12px 16px}
+html.nl.phone .nl-olside h3{margin:0;cursor:pointer;font-size:17px}
+html.nl.phone .nl-olside h3::before{content:"▸ ";display:inline-block;width:1em}
+html.nl.phone .nl-olside .nl-open h3::before{content:"▾ "}
+html.nl.phone .nl-olside .nl-open h3{margin-bottom:8px}
+html.nl.phone .nl-olside>div:not(.nl-open)>:not(h3){display:none}
+html.nl.phone .nl-trbtns{display:grid;gap:8px}
+html.nl.phone .nl-trbtns a{text-align:center;justify-content:center}
+html.nl.phone .nl-trhero{padding:20px}

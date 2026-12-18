@@ -325,7 +325,9 @@ for name, fn in [("cpc images", cpc_images), ("mjo composites", mjo_composites),
 import shutil as _sh; _sh.rmtree(OUT / "ens", ignore_errors=True)   # ensemble JSON lives on R2 only
 (OUT / "live.json").write_text(json.dumps({"generated": stamp, "app": now.strftime("%Y%m%d%H%M"), "v": {m["id"]: m.get("v", "") for m in MODELS}}, separators=(",", ":")))
 _shrink(MODELS)
-try: KEYS = models.color_keys()
+try:
+    sys.path.insert(0, str(ROOT / "scripts")); import models
+    KEYS = models.color_keys()
 except Exception as e: KEYS = {}; print("colour keys failed:", e)
 try:                                                          # active hurricanes for the Outlooks page (NHC sends no CORS header)
     r = requests.get("https://www.nhc.noaa.gov/CurrentStorms.json", timeout=20); r.raise_for_status(); (OUT / "tropics.json").write_text(r.text)
@@ -529,5 +531,5 @@ import re as _re
 _v = now.strftime("%Y%m%d%H%M")
 for _f in (ROOT / "site").glob("*.html"):
     _t = _f.read_text()
-    _t2 = _re.sub(r'(src="(?:app|meteo|radar|learn|forecast|tools|outlooks)\.js|href="style\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
+    _t2 = _re.sub(r'(src="(?:app|meteo|radar|learn|forecast|tools|outlooks)\.js|href="(?:style|newlook)\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
     if _t2 != _t: _f.write_text(_t2)

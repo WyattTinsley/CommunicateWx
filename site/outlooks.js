@@ -67,9 +67,12 @@ function outlooksPage(){
   const nl=typeof NL!=="undefined"&&NL;if(nl)OTABS.push(["town","Your town",{}]);
   let tab=(location.hash.slice(1))||"severe";if(tab==="tropics"){location.replace("tropical.html");return}if(!OTABS.some(t=>t[0]===tab))tab="severe";
   const bust="?t="+Math.floor(Date.now()/9e5),box=h("div"),tabs=h("div",{class:"tabs otabs",role:"tablist"});
+  if(nl)box.addEventListener("click",e=>{const t=e.target.closest(".nl-olside h3");if(t&&document.documentElement.classList.contains("phone"))t.parentElement.classList.toggle("nl-open")});
   if(nl){box.className="nl-olbox";app.replaceChildren(h("div",{class:"nl-oltitle"},[h("h1",{text:"NWS Outlooks"}),h("p",{class:"lede",text:"The official forecasts from the National Weather Service's national centers, explained."})]),tabs,box)}
   else app.replaceChildren(h("h1",{text:"NWS Outlooks"}),h("p",{class:"lede",text:"The official forecasts from the National Weather Service's national centers, explained: severe storms, flooding, snow and ice, fire weather, fronts and the weeks ahead. People make these, not a computer model on its own."}),tabs,box);
-  function draw(){tabs.replaceChildren(...OTABS.map(([k,n])=>h("button",{text:n,role:"tab","aria-selected":String(k===tab),"aria-current":k===tab?"true":false,onclick(){tab=k;history.replaceState(null,"","#"+k);draw()}})));
+  const PH=nl&&document.documentElement.classList.contains("phone"),SHORT={"Severe storms":"Severe","Rain & flooding":"Rain","Fire weather":"Fire","Fronts & hazards":"Fronts","Warm or cold ahead":"Warm/cold","Long range":"Long range"};
+  const shortCap=c=>c.replace(/^Today \((Day 1)\)$/,"$1").replace(/^Tomorrow \((Day 2)\)$/,"$1").replace(/^Today: chance of (a |large |damaging )?/,"").replace(/^./,x=>x.toUpperCase());
+  function draw(){tabs.replaceChildren(...OTABS.map(([k,n])=>h("button",{text:PH&&SHORT[n]||n,role:"tab","aria-selected":String(k===tab),"aria-current":k===tab?"true":false,onclick(){tab=k;history.replaceState(null,"","#"+k);draw()}})));
     const [,name,o]=OTABS.find(t=>t[0]===tab);
     if(tab==="town"){olTown(box,k=>{tab=k;history.replaceState(null,"","#"+k);draw();scrollTo({top:0,behavior:"smooth"})});return}
     if(tab==="long"&&nl){const wk=`${CPC}WK34/gifs/WK34temp.gif`,bust2="?t="+Math.floor(Date.now()/9e5);
@@ -84,7 +87,10 @@ function outlooksPage(){
     const grid=h("div",{class:"ol-grid"},imgs.map(([u,cap])=>h("figure",{class:"ol-fig"},[h("a",{href:u,target:"_blank",rel:"noopener"},[h("img",{src:u+bust,alt:cap,loading:"lazy",onerror(){this.closest("figure").classList.add("ol-miss")}})]),h("figcaption",{text:cap})])));
     const key=o.key?h("div",{class:"ol-key"},[h("h3",{text:o.keyTitle||"What the colors mean"}),h("ul",{},o.key.map(([c,n,t])=>h("li",{},[h("i",{style:"background:"+c}),h("b",{text:n}),h("span",{text:" "+t})])))]):null;
     const storms=tab==="tropics"?h("div",{class:"ol-storms"}):null;
-    if(nl){box.replaceChildren(h("p",{class:"nl-ollede",text:o.lede}),grid,h("div",{class:"nl-olside"},[...(key?[key]:[]),h("div",{class:"ol-tip nl-oltip"},[h("h3",{text:"Good to know"}),h("p",{text:o.tip}),h("small",{},["Source: ",h("a",{href:o.src[1],target:"_blank",rel:"noopener",text:o.src[0]}),". Tap a map for full size."])])]),
+    let dtabs=null;if(PH&&imgs.length>1){const figs=[...grid.children];let on=0;dtabs=h("div",{class:"nl-oldays"});
+      const pick=i=>{on=i;figs.forEach((f,j)=>f.classList.toggle("nl-on",j===i));dtabs.querySelectorAll("button").forEach((b,j)=>b.setAttribute("aria-pressed",String(j===i)))};
+      dtabs.append(...imgs.map(([,c],i)=>h("button",{text:shortCap(c),onclick(){pick(i)}})));grid.classList.add("nl-one");pick(0)}
+    if(nl){box.replaceChildren(h("p",{class:"nl-ollede",text:o.lede}),...(dtabs?[dtabs]:[]),grid,h("div",{class:"nl-olside"},[...(key?[key]:[]),h("div",{class:"ol-tip nl-oltip"},[h("h3",{text:"Good to know"}),h("p",{text:o.tip}),h("small",{},["Source: ",h("a",{href:o.src[1],target:"_blank",rel:"noopener",text:o.src[0]}),". Tap a map for full size."])])]),
       ...(extra.length?[h("div",{class:"nl-olextra"},[h("span",{text:"Also on this tab:"}),...extra.map(([u,cap])=>h("a",{href:u,target:"_blank",rel:"noopener",text:cap}))])]:[]));return}
     box.replaceChildren(h("p",{class:"lede",text:o.lede}),...(storms?[storms]:[]),grid,...(key?[key]:[]),h("p",{class:"ol-tip"},[h("b",{text:"Good to know: "}),o.tip]),
       h("p",{class:"note"},["Source: ",h("a",{href:o.src[1],target:"_blank",rel:"noopener",text:o.src[0]}),". Images update on NOAA's schedule; tap one for full size."]));

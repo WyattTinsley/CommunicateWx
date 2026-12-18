@@ -427,7 +427,7 @@ def write_points(mid, run, outdir, pbh, airports):
     """pbh: {hour: {"_members": [...], var: array[n_members, n_airports]}} -> JSON per state and variable.
     Returns the manifest piece: {"tag", "hours", "n", "vars"}."""
     from pathlib import Path
-    hrs = sorted(h for h in pbh if "t2m" in pbh[h])
+    hrs = sorted(h for h in pbh if "t2m" in pbh[h] and "_members" in pbh[h])   # skip hours that only have the plain (non-member) points
     if not hrs: return None
     mem = None
     for h in hrs:

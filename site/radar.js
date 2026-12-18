@@ -269,6 +269,7 @@ function scope(box,sw){
     box.before(h("div",{class:"nl-rtitle"},[h("h1",{text:"Radar"}),sw,prodBar]));
     box.querySelector(".rs-id").after(h("div",{class:"nl-bm"},[bmsel]));
     scopeEl.after(h("div",{class:"nl-rbelow"},[key,src]));
+    if(document.documentElement.classList.contains("phone")){const o=document.querySelector(".rs-opts");if(o){o.classList.add("nl-ropts");scopeEl.after(o)}}   // phone: loop, speed and opacity as a row under the map
     // right now near you (the town picked on My Forecast)
     const nowC=h("div",{class:"nl-rcard nl-rnow"},[h("h2",{text:"Right now near you"}),h("p",{class:"nl-wnone",text:"Loading…"})]);side.prepend(nowC);
     (async()=>{try{const a=typeof myTown==="function"?myTown():null;if(!a){nowC.querySelector("p").textContent="Pick your town on My Forecast to see it here.";return}

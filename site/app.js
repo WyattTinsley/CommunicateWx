@@ -1,9 +1,10 @@
 // Version stamp of this script (the build adds ?v=). If a newer site has gone live since this page was opened,
 // refresh once so an old page never runs against new data.
 const APPV=(()=>{try{return new URL(document.currentScript.src).searchParams.get("v")||""}catch(e){return""}})();
-// ---- New look (testing): communicatewx.com/?look=new turns it on for this device, ?look=old turns it back off
-const NL=(()=>{try{const q=new URLSearchParams(location.search).get("look");if(q==="new"||q==="old")localStorage.setItem("cwx.look",q);return localStorage.getItem("cwx.look")==="new"}catch(e){return false}})();
-if(NL){document.documentElement.classList.add("nl");const l=document.createElement("link");l.rel="stylesheet";l.href="newlook.css?v="+APPV;document.head.append(l)}
+// The new look is the default since Dec 18, 2026. ?look=old switches back to the old one (remembered), ?look=new undoes that.
+const NL=(()=>{try{const q=new URLSearchParams(location.search).get("look");if(q==="new"||q==="old")localStorage.setItem("cwx.look",q);return localStorage.getItem("cwx.look")!=="old"}catch(e){return true}})();
+if(NL){document.documentElement.classList.add("nl");if(!document.getElementById("nlcss")){const l=document.createElement("link");l.rel="stylesheet";l.href="newlook.css?v="+APPV;document.head.append(l)}}
+else{document.documentElement.classList.remove("nl");document.getElementById("nlcss")?.remove()}
 async function verCheck(){try{const L=await(await fetch("data/live.json?t="+Date.now(),{cache:"no-store"})).json();
   if(L&&L.app&&APPV&&L.app>APPV){const k="cwxReload"+L.app;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
     await fetch(location.pathname,{cache:"reload"}).catch(()=>{});location.reload()}}catch(e){}}

@@ -204,7 +204,7 @@ function nlLearnHome(show){
   const tname=id=>id==="@sim"?"Rain, snow or ice? Try it":id==="@real"?"Why your town gets what it gets":((GUIDES.find(g=>g[0]===id)||[])[1]||id);
   const open=id=>{if(id[0]==="@"){show(id.slice(1));setTimeout(()=>document.getElementById(id.slice(1))?.scrollIntoView({behavior:"smooth"}),40);return}
     show("guides");inp.value="";res.replaceChildren();setTimeout(()=>document.getElementById(id)?.scrollIntoView({behavior:"smooth"}),40)};
-  const res=h("div",{class:"nl-lres",role:"list"}),inp=h("input",{type:"search",placeholder:'Search the guides: "freezing rain", "Kuchera"…',"aria-label":"Search the guides"});
+  const res=h("div",{class:"nl-lres",role:"list"}),inp=h("input",{type:"search",placeholder:document.documentElement.classList.contains("phone")?'"freezing rain", "Kuchera"…':'Search the guides: "freezing rain", "Kuchera"…',"aria-label":"Search the guides"});
   const find=()=>{const q=inp.value.trim().toLowerCase();if(q.length<2){res.replaceChildren();return}
     const hits=GUIDES.map(([id,t,ps])=>{const tt=t.toLowerCase(),body=ps.join(" ").toLowerCase();return{id,t,sc:(tt.includes(q)?10:0)+(body.split(q).length-1),ps}}).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,6);
     res.replaceChildren(...(hits.length?hits.map(x=>{const body=x.ps.join(" "),i=body.toLowerCase().indexOf(q),snip=i<0?body.slice(0,110):(i>40?"…":"")+body.slice(Math.max(0,i-40),i+80);
@@ -214,7 +214,7 @@ function nlLearnHome(show){
   const hero=h("section",{class:"nl-lhero"},[h("h1",{text:"What do you want to understand?"}),h("div",{class:"nl-lsearch"},[inp,h("button",{class:"nl-lgo",text:"Search",onclick(){find();inp.focus()}})]),h("div",{class:"nl-lquick"},quick),res]);
   const grid=h("div",{class:"nl-ltopics"},NL_TOPICS.map(([ic,t,ids])=>h("div",{class:"nl-ltopic"},[h("span",{class:"nl-lti",text:ic}),h("h2",{text:t}),
     h("ul",{},ids.map(id=>h("li",{},[h("button",{text:tname(id),onclick(){open(id)}})]))),h("button",{class:"nl-lmore",text:`${ids.length} guides ›`,onclick(){open(ids[0])}})])));
-  const path=h("div",{class:"nl-lpath"},[h("span",{class:"nl-lpi",text:"🎓"}),h("div",{},[h("b",{text:"New to weather maps?"}),h("span",{text:'Read the four "Start here" guides in order, about 10 minutes total.'})]),h("button",{text:"Start the path",onclick(){open("maps")}})]);
+  const path=h("div",{class:"nl-lpath"},[h("span",{class:"nl-lpi",text:"🎓"}),h("div",{},[h("b",{text:"New to weather maps?"}),h("span",{text:'Read the four "Start here" guides in order, about 10 minutes total.'})]),h("button",{text:document.documentElement.classList.contains("phone")?"Start":"Start the path",onclick(){open("maps")}})]);
   app.append(hero,grid,path)}
 function learnPage(){
   app.append(h("h1",{text:"Learn"}),glossify(h("p",{class:"lede",text:"Short, plain-English guides to reading weather maps and models, plus hands-on tools. The dotted words anywhere on the site have quick definitions: hover or tap them."})));

@@ -4,6 +4,22 @@
   "items": [
    [
     "new",
+    "A brand new look for the whole site: rounder cards, a cleaner header with search for towns, maps and pages, and every page redone, from Home and My Forecast to Radar, Models, Meteograms, Observations, Learn, NWS Outlooks, Tropical, Race Weather and About."
+   ],
+   [
+    "new",
+    "On phones: big round buttons for Home, Forecast, Radar and Models, with everything else under More."
+   ],
+   [
+    "improved",
+    "Want the old look back for now? Add ?look=old to the address (communicatewx.com/?look=old). ?look=new switches back."
+   ],
+   [
+    "fixed",
+    "Pointing at or tapping a model map now shows its value (\"about 34°\")."
+   ],
+   [
+    "new",
     "NWS Outlooks: new Fire weather, Fronts & hazards, Warm or cold ahead (6–10, 8–14 day, weeks 3–4) and Drought tabs, plus tornado/wind/hail chances."
    ],
    [
