@@ -823,3 +823,4 @@ html.nl.phone .nl-obtitle .ob-when{order:5}
 html.nl.phone .nl-oblegend{position:static;background:none;box-shadow:none;padding:8px 2px 0;color:var(--ink);border-radius:0}
 html.nl.phone .nl-obwrap{overflow:visible;box-shadow:none;border-radius:0}
 html.nl.phone .nl-obwrap .ob-map{border-radius:20px;box-shadow:var(--sh)}
+html.nl .nl-obseg button{white-space:nowrap}
