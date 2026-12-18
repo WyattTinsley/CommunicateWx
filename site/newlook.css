@@ -1,0 +1,90 @@
+/* CommunicateWx new look (testing: ?look=new). Everything here only applies with html.nl, so the current look is untouched. */
+html.nl{--r:26px;--rs:18px;--sh:0 6px 20px rgba(10,27,48,.08);--pill:#16304f}
+html.nl body{background:var(--bg)}
+html.nl[data-theme=dark]{--sh:0 6px 20px rgba(0,0,0,.3)}
+
+/* ---------- desktop header: one rounded dark bar, logo + buttons on top, every page as a pill below ---------- */
+html.nl .top{position:sticky;top:10px;z-index:20;margin:10px auto 0;width:calc(100% - 40px);max-width:1460px;height:auto;border-radius:28px;
+  padding:12px 16px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 8px;box-shadow:0 8px 28px rgba(10,27,48,.25)}
+html.nl .top .brand{margin-right:auto;font-size:26px}
+html.nl .top nav{order:10;flex:1 0 100%;height:auto;gap:5px;flex-wrap:wrap;overflow:visible}
+html.nl .top nav a{border:0;border-radius:999px;background:var(--pill);color:#fff;padding:7px 12px 7px 10px;gap:6px;font:600 15px "Barlow Condensed",sans-serif;line-height:1}
+html.nl .top nav a:hover{background:#21436b}
+html.nl .top nav a[aria-current]{background:var(--acc);color:#111;border:0}
+html.nl .nli{display:inline-grid;place-items:center;line-height:0}
+html.nl .top button{border:0;border-radius:999px;background:var(--pill);color:#fff;padding:8px 14px;font:600 15px Barlow,sans-serif;min-height:38px}
+html.nl .top button:hover{background:#21436b}
+html.nl .top .supb{background:var(--acc);color:#111;font-weight:700}
+html.nl .top .supb:hover{background:#ffbf1f}
+html.nl .tick{max-width:1460px;width:calc(100% - 40px);margin:8px auto 0;border-radius:999px;padding:7px 18px}
+html.nl main{max-width:1500px;padding:22px 20px 40px}
+html.nl h1{font-size:44px;line-height:1.05}
+html.nl h2{font-size:26px}
+html.nl .lede{font-size:16px}
+
+/* ---------- cards and panels: rounded, soft shadow, no hard borders ---------- */
+html.nl .card,html.nl .side,html.nl .tile,html.nl .n18in,html.nl .dcard,html.nl .wk,html.nl .trend,html.nl .editorial,html.nl .lsec,html.nl .sim,
+html.nl .help,html.nl .mstage,html.nl .vstage,html.nl .ol-fig,html.nl .ol-key,html.nl .glance,html.nl .sched,html.nl .tpick,html.nl .wlist,
+html.nl .yw-now,html.nl .yw-alerts,html.nl .lm,html.nl .fnote{border:0!important;border-radius:var(--r)!important;box-shadow:var(--sh);background:var(--pn)}
+html.nl .card,html.nl .dcard,html.nl .lsec,html.nl .help,html.nl .ol-key{padding:18px 20px}
+html.nl .side{padding:12px;overflow:hidden}
+html.nl .side h3,html.nl .side h4{text-transform:uppercase;letter-spacing:.05em;font:700 13px "Barlow Condensed",sans-serif;color:var(--mute);padding:8px 8px 4px}
+html.nl .side button,html.nl .side .pi{border:0!important;border-radius:16px;margin:2px 0;padding:8px 12px;background:var(--bg)}
+html.nl .side button[aria-current],html.nl .side .pi[aria-current]{background:var(--acc)!important;color:#111;font-weight:700}
+html.nl .tile{border-left:0!important;padding:16px 18px}
+
+/* ---------- buttons: pills everywhere ---------- */
+html.nl .btn,html.nl .btn2,html.nl .linkb,html.nl .go,html.nl .vbar button,html.nl .rbtn,html.nl .pbar button,html.nl .cmpb{border-radius:999px!important}
+html.nl .btn{padding:11px 20px;font-weight:700}
+html.nl select,html.nl input[type=text],html.nl input[type=search],html.nl input[type=number]{border-radius:999px;padding-left:14px;padding-right:14px}
+html.nl .tabs{border:0;gap:6px;flex-wrap:wrap;margin-bottom:14px;overflow:visible}
+html.nl .tabs button,html.nl .tabs a{border:1.5px solid var(--ln);border-radius:999px;margin:0;padding:8px 16px;font:600 16px "Barlow Condensed",sans-serif;background:var(--pn);color:var(--ink);text-decoration:none}
+html.nl .tabs button[aria-current],html.nl .tabs button[aria-selected=true],html.nl .tabs a[aria-current]{background:var(--hd);border-color:var(--hd);color:#fff}
+html.nl .tabs .ensb[aria-current]{background:var(--acc);border-color:var(--acc);color:#111}
+html.nl .ltabs{border:0;gap:6px}
+html.nl .ltabs button{border-radius:999px;border:1.5px solid var(--ln)}
+html.nl .ltabs button[aria-selected=true]{background:var(--hd);color:#fff;border-color:var(--hd)}
+html.nl .hours button{border-radius:999px;min-width:48px;border:1.5px solid var(--ln)}
+html.nl .hours button[aria-current]{background:var(--acc);border-color:var(--acc);color:#111}
+html.nl .seg{border-radius:999px;overflow:hidden}
+html.nl .mmenu{border-radius:20px;overflow:hidden}
+html.nl .runp{border-radius:var(--r);background:var(--hd);color:#fff}
+html.nl .runp .hgrid button{border-radius:999px}
+html.nl .runp .hgrid button[aria-current=true]{background:var(--acc)!important;color:#111!important}
+html.nl .toast{border-radius:999px}
+html.nl details>summary{cursor:pointer}
+
+/* ---------- home ---------- */
+html.nl .home .hero{max-width:1460px;width:calc(100% - 40px);margin:16px auto 0;border-radius:32px;overflow:hidden}
+html.nl .hero-big a{border-radius:24px!important}
+html.nl .hero-big a:first-child{background:var(--acc)!important;color:#111!important}
+html.nl .hero-big a:first-child span{color:#2b2b2b!important}
+html.nl .hero-more a{border-radius:999px!important}
+html.nl .n18c{border-radius:999px;padding:10px 0}
+html.nl .lm img{border-radius:18px}
+html.nl .support .sup-in,html.nl .homefoot{border-radius:var(--r)}
+
+/* ---------- phone: logo row, then round buttons, then the More panel (no bar at the bottom) ---------- */
+html.nl.phone body{padding-bottom:0}
+html.nl.phone .top{position:static;margin:0;width:100%;border-radius:0;box-shadow:none;padding:12px 14px 4px;flex-wrap:nowrap}
+html.nl.phone .top .brand{font-size:24px}
+html.nl.phone .top button{min-height:38px;padding:6px 10px}
+html.nl.phone .ptabs{position:static;display:grid;grid-template-columns:repeat(5,1fr);background:var(--hd);border:0;padding:4px 8px 14px}
+html.nl.phone .ptab{gap:6px;padding:4px 0;min-height:0;color:#fff;font:700 13px "Barlow Condensed",sans-serif;box-shadow:none!important}
+html.nl.phone .ptab .pti{width:52px;height:52px;border-radius:50%;background:var(--pill);display:grid;place-items:center;color:#fff}
+html.nl.phone .ptab.on .pti,html.nl.phone .ptab.open .pti{background:var(--acc);color:#111}
+html.nl.phone .psheet{position:static;margin:0;border:0;border-radius:0;box-shadow:none;background:var(--hd);padding:6px 10px 18px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px 4px}
+html.nl.phone .psheet[hidden]{display:none}
+html.nl.phone .psheet a,html.nl.phone .psheet button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 0;color:#fff;background:none;border:0;font:700 12.5px "Barlow Condensed",sans-serif;text-align:center;border-radius:0}
+html.nl.phone .psheet .pti{width:46px;height:46px;border-radius:50%;background:var(--pill);display:grid;place-items:center;font-size:0;color:#fff}
+html.nl.phone .psheet a[aria-current]{background:none}
+html.nl.phone .psheet a[aria-current] .pti{background:var(--acc);color:#111}
+html.nl.phone .psheet .nlcoffee .pti{background:#4a3600;color:var(--acc)}
+html.nl.phone main{padding:12px 10px 24px}
+html.nl.phone h1{font-size:30px}
+html.nl.phone{--r:22px}
+html.nl.phone .pbar{top:0}
+html.nl.phone .vbar{top:0}
+html.nl.phone .home .hero{width:calc(100% - 20px);margin-top:12px;border-radius:24px}
+html.nl.phone .top .modeb,html.nl.phone .top .phoneb,html.nl.phone .top .unitb,html.nl.phone .top .supb{display:none}
+html.nl.phone .top .themeb{width:40px;height:40px;border-radius:50%;padding:0}

@@ -1,6 +1,9 @@
 // Version stamp of this script (the build adds ?v=). If a newer site has gone live since this page was opened,
 // refresh once so an old page never runs against new data.
 const APPV=(()=>{try{return new URL(document.currentScript.src).searchParams.get("v")||""}catch(e){return""}})();
+// ---- New look (testing): communicatewx.com/?look=new turns it on for this device, ?look=old turns it back off
+const NL=(()=>{try{const q=new URLSearchParams(location.search).get("look");if(q==="new"||q==="old")localStorage.setItem("cwx.look",q);return localStorage.getItem("cwx.look")==="new"}catch(e){return false}})();
+if(NL){document.documentElement.classList.add("nl");const l=document.createElement("link");l.rel="stylesheet";l.href="newlook.css?v="+APPV;document.head.append(l)}
 async function verCheck(){try{const L=await(await fetch("data/live.json?t="+Date.now(),{cache:"no-store"})).json();
   if(L&&L.app&&APPV&&L.app>APPV){const k="cwxReload"+L.app;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
     await fetch(location.pathname,{cache:"reload"}).catch(()=>{});location.reload()}}catch(e){}}
@@ -828,8 +831,29 @@ async function latestMaps(){const box=document.getElementById("latest"),row=docu
     cards.push(h("a",{class:"lm",href:`models.html#${id}/conus/${pid}`},[img,h("b",{text:label}),h("span",{text:`${m.name} ${m.init||""} · ${ahead>=1e4?"through "+vt:vt}`})]));
     hpThumb(m,"conus",pid,f).then(u=>{if(u)img.src=u;else img.closest(".lm").remove()}).catch(()=>img.closest(".lm").remove())}
   if(!cards.length)return;row.replaceChildren(...cards);box.hidden=false}
+// New look: line icons on the menu, and on phones the round buttons sit at the top under the logo
+const NLI={home:"M3 11l9-7 9 7v9h-6v-6H9v6H3z",forecast:"M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8",
+  radar:"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 12l5.5-5.5",models:"M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",meteo:"M3 17l5-6 4 3 6-8 3 3",
+  obs:"M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6",learn:"M3 5h7.5v14H3zM13.5 5H21v14h-7.5z",
+  outlooks:"M12 3l10 18H2zM12 10v4.5M12 17.5v.5",tropical:"M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 3a9 9 0 0 1 9 9M12 21a9 9 0 0 1-9-9M5 5.5A9 9 0 0 1 12 3M19 18.5A9 9 0 0 1 12 21",
+  race:"M5 21V4h12l-2.5 4.5L17 13H5",about:"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v6M12 7.5v.5",mjo:"M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4",
+  more:"M5 12h.01M12 12h.01M19 12h.01",close:"M6 6l12 12M18 6L6 18",whatsnew:"M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z",units:"M8 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6M14 20l6-14",coffee:"M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16"};
+function nlSvg(k,s=18){const sp=h("span",{class:"nli"});sp.innerHTML=`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${NLI[k]||NLI.more}"/></svg>`;return sp}
+function nlInit(){
+  const keyOf=u=>(NAV.find(n=>n[1]===u)||[])[0];
+  document.querySelectorAll(".top nav a").forEach(a=>a.prepend(nlSvg(keyOf(a.getAttribute("href")))));
+  const tabs=document.querySelector(".ptabs"),sheet=document.querySelector(".psheet"),top=document.querySelector(".top");
+  if(tabs&&top){top.after(tabs);tabs.after(sheet);
+    tabs.querySelectorAll(".ptab").forEach(t=>{const p=t.querySelector(".pti");if(!p)return;const k=t.tagName==="A"?keyOf(t.getAttribute("href")):"more";p.replaceChildren(nlSvg(k,22))});
+    const mb=tabs.querySelector("button.ptab");if(mb)mb.addEventListener("click",()=>{const o=!sheet.hidden;mb.classList.toggle("open",o);mb.querySelector(".pti").replaceChildren(nlSvg(o?"close":"more",22));mb.lastChild.textContent=o?"Close":"More"});
+    sheet.querySelectorAll("a,button").forEach(a=>{const p=a.querySelector(".pti");if(!p)return;const k=a.classList.contains("psu")?(a.tagName==="A"?"whatsnew":"units"):keyOf(a.getAttribute("href"));p.replaceChildren(nlSvg(k,20))});
+    const mode=document.querySelector(".top .modeb"),pb=document.querySelector(".top .phoneb");
+    if(mode)sheet.append(h("button",{class:"psu",onclick(){mode.click();sheet.hidden=true}},[h("span",{class:"pti"},[nlSvg("learn",20)]),mode.textContent.trim()||"Simple view"]));
+    if(pb)sheet.append(h("button",{class:"psu",onclick(){pb.click()}},[h("span",{class:"pti"},[nlSvg("models",20)]),"Desktop view"]));
+    sheet.append(h("button",{class:"psu nlcoffee",onclick(){window.open(BMC,"_blank","noopener")}},[h("span",{class:"pti"},[nlSvg("coffee",20)]),"Coffee"]))}
+}
 async function init(){
-  shell();phoneTabs();applyPhone();unitsWatch();
+  shell();phoneTabs();if(NL)nlInit();applyPhone();unitsWatch();
   if(D.page==="home"){document.getElementById("tick").remove();
     homeNew();
     photoFallback(".homefoot .photo");
