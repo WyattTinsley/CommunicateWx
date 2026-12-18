@@ -333,10 +333,26 @@ except Exception as e:
     print("tropics:", e)
     if not (OUT / "tropics.json").exists(): (OUT / "tropics.json").write_text('{"activeStorms":[]}')
 # NWS outlooks as small shapes, so the Outlooks page can say what each one means for one town (point-in-polygon in the browser)
+def _simplify(pts, tol=0.04):                                  # Douglas-Peucker; ~4 km is plenty for "is my town inside"
+    if len(pts) < 5: return pts
+    keep = [False] * len(pts); keep[0] = keep[-1] = True; stack = [(0, len(pts) - 1)]
+    while stack:
+        a, b = stack.pop(); (ax, ay), (bx, by) = pts[a], pts[b]; dx, dy = bx - ax, by - ay; L = (dx * dx + dy * dy) ** .5 or 1e-9
+        i, dm = 0, 0.0
+        for k in range(a + 1, b):
+            d = abs(dy * (pts[k][0] - ax) - dx * (pts[k][1] - ay)) / L
+            if d > dm: i, dm = k, d
+        if dm > tol: keep[i] = True; stack += [(a, i), (i, b)]
+    return [q for q, k in zip(pts, keep) if k]
 def _rings(g):
     if not g: return []
     polys = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"] if g["type"] == "MultiPolygon" else []
-    return [[[round(x, 2), round(y, 2)] for x, y, *_ in ring] for poly in polys for ring in poly]
+    out = []
+    for poly in polys:
+        for ring in poly:
+            r = _simplify([[round(x, 2), round(y, 2)] for x, y, *_ in ring])
+            if len(r) >= 4: out.append(r)
+    return out
 def outlook_shapes():
     out = {"at": now.strftime("%Y-%m-%dT%H:%MZ")}
     for d in (1, 2, 3):

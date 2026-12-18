@@ -18,8 +18,8 @@ html.nl .top .supb{background:var(--acc);color:#111;font-weight:700}
 html.nl .top .supb:hover{background:#ffbf1f}
 html.nl .tick{max-width:1460px;width:calc(100% - 40px);margin:8px auto 0;border-radius:999px;padding:7px 18px}
 html.nl main{max-width:1500px;padding:22px 20px 40px}
-html.nl h1{font-size:44px;line-height:1.05}
-html.nl h2{font-size:26px}
+html.nl main>h1{font-size:44px;line-height:1.05}html.nl .hero h1{font-size:clamp(46px,6.4vw,84px)}
+html.nl main h2{font-size:28px}
 html.nl .lede{font-size:16px}
 
 /* ---------- cards and panels: rounded, soft shadow, no hard borders ---------- */
@@ -81,7 +81,7 @@ html.nl.phone .psheet a[aria-current]{background:none}
 html.nl.phone .psheet a[aria-current] .pti{background:var(--acc);color:#111}
 html.nl.phone .psheet .nlcoffee .pti{background:#4a3600;color:var(--acc)}
 html.nl.phone main{padding:12px 10px 24px}
-html.nl.phone h1{font-size:30px}
+html.nl.phone main>h1{font-size:30px}
 html.nl.phone{--r:22px}
 html.nl.phone .pbar{top:0}
 html.nl.phone .vbar{top:0}
@@ -106,10 +106,10 @@ html.nl .nl-rcard{background:var(--pn);border-radius:var(--r);box-shadow:var(--s
 html.nl .nl-rh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
 html.nl .nl-rh h2{font-size:22px}html.nl .nl-rn{color:var(--mute)}
 html.nl .nl-wl{display:flex;flex-direction:column;gap:8px;max-height:calc(100dvh - 330px);overflow:auto}
-html.nl .nl-w{display:grid;grid-template-columns:12px 1fr;gap:2px 10px;align-items:center;text-align:left;border:0;border-radius:20px;padding:12px 14px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
+html.nl .nl-w{display:grid;grid-template-columns:12px 1fr;gap:2px 10px;align-items:center;text-align:left;border:0;border-radius:20px;padding:9px 14px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
 html.nl .nl-w:hover{filter:brightness(.97)}
 html.nl .nl-wd{width:12px;height:12px;border-radius:50%;grid-row:1}
-html.nl .nl-w b{font:700 18px "Barlow Condensed",sans-serif;grid-column:2}
+html.nl .nl-w b{font:700 17px "Barlow Condensed",sans-serif;grid-column:2}
 html.nl .nl-w small,html.nl .nl-w em{grid-column:2;font-size:13px;color:var(--mute)}
 html.nl .nl-w em{font-style:normal;font-weight:700;color:var(--blue)}
 html.nl .nl-wnone{margin:0;color:var(--mute)}
@@ -218,3 +218,16 @@ html.nl .ol-tip{background:color-mix(in srgb,var(--acc) 14%,var(--pn));border-ra
 html.nl.phone .nl-olcards{grid-template-columns:1fr}
 html.nl.phone .nl-town{border-radius:24px;padding:12px 12px 12px 18px}html.nl.phone .nl-town b{font-size:20px}
 html.nl .tool-list{display:grid;gap:10px}html.nl .tool-list a{border-radius:var(--r)!important;border:0!important;box-shadow:var(--sh);background:var(--pn);padding:18px 22px}
+html.nl .nl-w small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.nl .nl-w:hover{outline:2px solid var(--acc)}
+/* models: fixes after the first live look */
+html.nl main:has(.modwrap)>h1{display:none}
+html.nl .modwrap .runp .hgrid button{font:700 13px "Barlow Condensed",sans-serif!important;min-height:0!important;height:28px;padding:0!important;border:0!important}
+html.nl .modwrap .runp .hgrid button.ld{background:#4f4a8c!important;color:#fff!important}
+html.nl .modwrap .runp .hgrid button.nl{background:#1f3550!important;color:#dfe7f0!important}
+html.nl .modwrap .runp .hgrid button.un{background:transparent!important;color:#7f93a8!important;box-shadow:inset 0 0 0 1px #33475f!important}
+html.nl .modwrap .runp .hgrid button[aria-current=true]{background:var(--acc)!important;color:#111!important}
+html.nl .modwrap .runp .hleg span{border-radius:999px;padding:3px 8px}
+html.nl .modwrap .vbar button,html.nl .modwrap .vbar select{min-height:36px;padding:0 12px;font-size:14px}
+html.nl .modwrap .vbar .meta,html.nl .modwrap .vbar>span:not(.nl-sp){font-size:12.5px}
+html.nl .modwrap .vstage>.mapcv{max-width:min(1300px,calc((100vh - 250px) * var(--ar,1.45)))}

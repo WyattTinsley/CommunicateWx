@@ -272,7 +272,7 @@ function scope(box,sw){
       items.sort((a,b)=>a.r-b.r);
       side.querySelector(".nl-rn").textContent=items.length?items.length+" active":"";
       lst.replaceChildren(...(items.length?items.slice(0,8).map(it=>h("button",{class:"nl-w",onclick(){map.fitBounds(it.b,{maxZoom:9});it.g.openPopup(it.b.getCenter())}},[
-          h("span",{class:"nl-wd",style:"background:"+it.c}),h("b",{text:it.ev}),h("small",{text:[it.area,it.until?"until "+fmtT(new Date(it.until)):""].filter(Boolean).join(" · ")}),h("em",{text:"Read the statement ›"})])):
+          h("span",{class:"nl-wd",style:"background:"+it.c}),h("b",{text:it.ev}),h("small",{text:[it.area,it.until&&Date.parse(it.until)>Date.now()?"until "+fmtT(new Date(it.until)):""].filter(Boolean).join(" · ")})])):
         [h("p",{class:"nl-wnone",text:S.warn?"No watches or warnings in this part of the map right now.":"Warnings are turned off (the ⚠ button on the map)."})]),
         ...(items.length>8?[h("small",{class:"nl-wmore",text:`+${items.length-8} more on the map`})]:[]))};
     map.on("moveend",()=>nlList())}
