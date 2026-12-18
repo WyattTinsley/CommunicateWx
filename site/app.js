@@ -284,9 +284,18 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const p=cur();try{let files;try{const f=new File([await mapPng()],mapName(),{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]}))files=[f]}catch(_){}
       await navigator.share({title:`${S.m.name} ${p?p.label||p.name:""}`,text:`${S.m.name} · ${hrLabel(S.f)} · CommunicateWx`,url:shareURL(),...(files?{files}:{})})}catch(e){}}}):null;
   const shareMenu=h("div",{class:"smenu",hidden:true,role:"menu"},[nshb,linkb,copyb,saveb].filter(Boolean));
-  const shareb=h("button",{class:"shareb",text:"Share ▾","aria-haspopup":"menu",title:"Share or save this map",onclick(e){e.stopPropagation();shareMenu.hidden=!shareMenu.hidden}});
+  const shareb=h("button",{class:"shareb",text:"Share ▾","aria-haspopup":"menu",title:"Share or save this map",onclick(e){e.stopPropagation();gifFill();shareMenu.hidden=!shareMenu.hidden}});
+  // Right-click the map (desktop): Copy image / Download / Copy link right where you clicked. Shift+right-click still gives the browser's menu.
+  const ctxm=h("div",{class:"smenu ctxm",hidden:true,role:"menu"});document.body.append(ctxm);
+  cv.addEventListener("contextmenu",e=>{if(e.shiftKey||matchMedia("(pointer:coarse)").matches)return;e.preventDefault();
+    const it=(t,fn)=>h("button",{class:"mi",text:t,onclick(){ctxm.hidden=true;fn()}});
+    ctxm.replaceChildren(it("Copy image",()=>copyb.onclick()),it("Download image",()=>saveb.onclick()),it("Copy link to this map",()=>linkb.onclick()),it("Sounding here",()=>cv._snd&&cv._snd(e)));
+    ctxm.hidden=false;ctxm.style.left=Math.min(innerWidth-ctxm.offsetWidth-8,e.clientX)+"px";ctxm.style.top=Math.min(innerHeight-ctxm.offsetHeight-8,e.clientY)+"px"});
+  document.addEventListener("click",()=>{ctxm.hidden=true});addEventListener("scroll",()=>{ctxm.hidden=true},{passive:true});
+  // Ctrl/Cmd+C on the Models page copies the map when nothing is selected
+  document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="c"&&!String(getSelection())&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||""))copyb.onclick()});
   document.addEventListener("click",e=>{if(!shareMenu.hidden&&!shareMenu.contains(e.target)&&e.target!==shareb)shareMenu.hidden=true});
-  shareMenu.addEventListener("click",e=>{if(e.target.classList.contains("mi")&&e.target!==linkb)setTimeout(()=>shareMenu.hidden=true,50)});
+  shareMenu.addEventListener("click",e=>{if(e.target.classList.contains("mi")&&e.target!==linkb&&e.target!==gifb)setTimeout(()=>shareMenu.hidden=true,50)});
   const shareWrap=h("span",{class:"swrap"},[shareb,shareMenu]);
   const opLab=h("span",{class:"op-lab"}),opIn=h("input",{type:"range",min:30,max:100,step:5,"aria-label":"Map color strength",oninput(){
       try{localStorage.setItem("cwx.op."+opKey(),String(opIn.value/100))}catch(e){}opSync();drawn="";show(S.f);if(S.cmp!=null)renderB(S.f)}});
@@ -302,7 +311,8 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const favState=()=>{const on=favs().some(x=>x.k===[S.m.id,S.r,S.p].join("/"));favb.textContent=on?"★":"☆";favb.setAttribute("aria-pressed",on);
     favb.title=on?"Remove from Your maps on the Home page":"Add to Your maps on the Home page";favb.setAttribute("aria-label",favb.title)};
   const gifb=h("button",{class:"mi",text:"Save loop as GIF",title:"Save this loop as an animated GIF",async onclick(){
-    if(gifb.disabled)return;stop();gifb.disabled=true;const H=hrs(),key=[S.m.id,S.r,S.p].join("-");
+    if(gifb.disabled)return;stop();gifb.disabled=true;const A=hrs(),a0=+gfrom.value,a1=+gto.value,lo=Math.min(a0,a1),hi=Math.max(a0,a1);
+    const H=A.filter(f=>f>=lo&&f<=hi),key=[S.m.id,S.r,S.p,"f"+pad(lo)+"-"+pad(hi)].join("-");if(!H.length){gifb.disabled=false;return}
     try{const {GIFEncoder,quantize,applyPalette}=await import("https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js");
       // every frame carries the same credit bar as the saved image: what it is on the left, communicatewx.com on the right
       const g=GIFEncoder(),W=Math.min(cv.width,760),Mh=Math.round(cv.height*W/cv.width),bh=24,Hh=Mh+bh,oc=document.createElement("canvas");oc.width=W;oc.height=Hh;const oc2=oc.getContext("2d",{willReadFrequently:true});
@@ -313,6 +323,17 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       g.finish();const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([g.bytes()],{type:"image/gif"}));a.download=key+".gif";document.body.append(a);a.click();a.remove()
     }catch(e){status.textContent="GIF failed";console.error(e)}
     gifb.disabled=false;gifb.textContent="Save loop as GIF"}});
+  // GIF hour range (e.g. 228 to 384): two pickers above the GIF button, filled when the menu opens
+  const gfrom=h("select",{"aria-label":"GIF from hour"}),gto=h("select",{"aria-label":"GIF to hour"});
+  const gifRow=h("div",{class:"gifrow"},[h("span",{text:"GIF hours"}),gfrom,h("span",{text:"to"}),gto]);
+  function gifFill(){const H=hrs(),k=[S.m.id,S.r,S.p].join("/"),o=f=>h("option",{value:f,text:"F"+pad(f)});
+    if(gifFill.k===k&&gfrom.options.length===H.length)return;gifFill.k=k;gfrom.replaceChildren(...H.map(o));gto.replaceChildren(...H.map(o));gfrom.value=H[0];gto.value=H[H.length-1]}
+  [gfrom,gto].forEach(x=>x.addEventListener("click",e=>e.stopPropagation()));
+  // Phones: a plain picture of the map, so press-and-hold gives the phone's own Copy / Save / Share
+  const holdb=h("button",{class:"mi",text:"Open image to copy",title:"Opens the map as a picture: press and hold it to copy or save",async onclick(){stop();
+    try{const u=URL.createObjectURL(await mapPng()),close=()=>{w.remove();URL.revokeObjectURL(u)};
+      const w=h("div",{class:"imgview",onclick(e){if(e.target===w)close()}},[h("div",{class:"iv-top"},[h("span",{text:matchMedia("(pointer:coarse)").matches?"Press and hold the map to copy or save it":"Right-click the map to copy or save it"}),h("button",{class:"sm-x",text:"✕","aria-label":"Close",onclick:close})]),h("img",{src:u,alt:"Map image"})]);
+      document.body.append(w)}catch(e){toast("Couldn't make the image")}}});
   const spd=h("select",{"aria-label":"Playback speed",onchange(){S.speed=+spd.value}},[[.5,"0.5×"],[1,"1×"],[2,"2×"],[4,"4×"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===1})));
   let raf=0;
   function stop(){S.playing=false;cancelAnimationFrame(raf);play.textContent="Play"}
@@ -322,7 +343,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       if(t-last>=(450/S.speed)+dwell){const im=await fetchFrame(nx);if(!S.playing)return;if(im){last=t;S.f=nx;render()}}
       raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}
   play.onclick=()=>{if(S.playing){stop();return}S.playing=true;play.textContent="Pause";loop()};
-  bar.append(h("button",{text:"⏮","aria-label":"First hour",onclick(){stop();S.f=hrs()[0];render()}}),h("button",{text:"◀","aria-label":"Previous hour",onclick(){stop();step(-1)}}),play,h("button",{text:"▶","aria-label":"Next hour",onclick(){stop();step(1)}}),h("button",{text:"⏭","aria-label":"Last hour",onclick(){stop();const H=hrs();S.f=H[H.length-1];render()}}),slider,hsel,spd,shareWrap,opWrap,favb,lab,status);shareMenu.append(gifb);
+  bar.append(h("button",{text:"⏮","aria-label":"First hour",onclick(){stop();S.f=hrs()[0];render()}}),h("button",{text:"◀","aria-label":"Previous hour",onclick(){stop();step(-1)}}),play,h("button",{text:"▶","aria-label":"Next hour",onclick(){stop();step(1)}}),h("button",{text:"⏭","aria-label":"Last hour",onclick(){stop();const H=hrs();S.f=H[H.length-1];render()}}),slider,hsel,spd,shareWrap,opWrap,favb,lab,status);shareMenu.append(holdb,gifRow,gifb);
   // ---- compare: the same product, region and valid time from a second model, side by side or with a swipe divider
   const cv2=h("canvas",{class:"mapcv"}),ctx2=cv2.getContext("2d"),labA=h("div",{class:"cmpl"}),labB=h("div",{class:"cmpl"}),
     paneA=h("div",{class:"cmpp"},[labA]),paneB=h("div",{class:"cmpp"},[labB,cv2]),cmpWrap=h("div",{class:"cmpw"}),msgB=h("div",{class:"cmpmsg"});
@@ -390,7 +411,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       tip.textContent="";const v=valAt(e);tip.append((v?"≈ "+v+"  ":""),h("button",{class:"sndbtn",text:"Sounding here ›",onclick(){tip.hidden=true;soundAt(e)}}));
       tip.hidden=false;tip.style.left=Math.min(innerWidth-tip.offsetWidth-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-38)+"px";clearTimeout(tHide);tHide=setTimeout(()=>tip.hidden=true,5000)});
     // Click the map for a sounding at that spot (like Tropical Tidbits): pixel -> lat/lon from data/geo/{region}.json, then tools.js draws it
-    const geo={};async function soundAt(e){const x=e.offsetX*cv.width/cv.clientWidth,y=e.offsetY*cv.height/cv.clientHeight;
+    const geo={};cv._snd=e=>soundAt(e);async function soundAt(e){const x=e.offsetX*cv.width/cv.clientWidth,y=e.offsetY*cv.height/cv.clientHeight;
       try{const G=geo[S.r]||(geo[S.r]=await fetch(`data/geo/${S.r}.json`).then(r=>r.ok?r.json():Promise.reject(r.status)));
         const sx=G.w/cv.width,fx=x*sx/G.step,fy=y*sx/G.step,i=Math.floor(fx),j=Math.floor(fy);if(i<0||j<0||i>=G.nx-1||j>=G.ny-1)return;
         const c=[G.ll[j*G.nx+i],G.ll[j*G.nx+i+1],G.ll[(j+1)*G.nx+i],G.ll[(j+1)*G.nx+i+1]];if(c.some(q=>!q))return toast("No sounding off the map edge.");
