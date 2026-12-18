@@ -80,7 +80,7 @@ window.openSounding=async function(lat,lon,mid,validMs){
     const keep=H.time.map((t,k)=>k).filter(k=>ok[k]);if(!keep.length)throw new Error("no data for that time");
     const H2={};for(const k in H)H2[k]=keep.map(x=>H[k][x]);H=H2;
     i=H.time.reduce((b,t,k)=>Math.abs(Date.parse(t+"Z")-validMs)<Math.abs(Date.parse(H.time[b]+"Z")-validMs)?k:b,0);draw()}
-  catch(e){body.replaceChildren(h("p",{class:"note",text:`No sounding here for that time (${e.message||e}). ${mname} may not cover this spot or reach this far ahead.`}))}};
+  catch(e){const busy=String(e.message||e)==="429";body.replaceChildren(h("p",{class:"note",text:busy?"The free sounding service is busy right now. Try again in a minute.":`No sounding here for that time. ${mname} may not cover this spot or reach this far ahead.`}))}};
 
 // ------------------------------------------------------------------ Observations (IEM station data, NOHRSC snowfall)
 const OBS_VARS=[["tmpf","Temperature","°F"],["dwpf","Dew point","°F"],["feel","Feels like","°F"],["wind","Wind & gusts","kt"],["max_tmpf","Today's high","°F"],["min_tmpf","Today's low","°F"],
