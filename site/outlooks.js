@@ -1,15 +1,18 @@
 /* Outlooks: the official NOAA outlooks for severe storms, heavy rain, winter weather and the tropics, each with a
    plain-English guide, plus the long-range pages (MJO, teleconnections). Images load straight from NOAA. */
-const SPC="https://www.spc.noaa.gov/products/outlook/",WPC="https://www.wpc.ncep.noaa.gov/",NHC="https://www.nhc.noaa.gov/";
+const SPC="https://www.spc.noaa.gov/products/outlook/",SPCP="https://www.spc.noaa.gov/products/",WPC="https://www.wpc.ncep.noaa.gov/",NHC="https://www.nhc.noaa.gov/",CPC="https://www.cpc.ncep.noaa.gov/products/predictions/";
+const CPC_KEY=[["#e7642b","Above normal","Shading shows the chance of warmer (or wetter) than normal. Darker = more confident."],["#3d7fd1","Below normal","Colder (or drier) than normal."],["#d8d8d8","Near normal / equal chances","No strong lean either way."]];
 const OTABS_ALL=[
   ["severe","Severe storms",{
     lede:"The Storm Prediction Center's outlook for thunderstorms that could bring tornadoes, damaging wind or large hail.",
-    imgs:[1,2,3].map(d=>[`${SPC}day${d}otlk.png`,d===1?"Today (Day 1)":d===2?"Tomorrow (Day 2)":"Day 3"]),
+    imgs:[...[1,2,3].map(d=>[`${SPC}day${d}otlk.png`,d===1?"Today (Day 1)":d===2?"Tomorrow (Day 2)":"Day 3"]),
+      [`${SPC}day1probotlk_torn.png`,"Today: chance of a tornado"],[`${SPC}day1probotlk_wind.png`,"Today: chance of damaging wind"],[`${SPC}day1probotlk_hail.png`,"Today: chance of large hail"],
+      [`${SPCP}exper/day4-8/day48prob.gif`,"Days 4 to 8"],[`${SPCP}watch/validww.png`,"Tornado & severe thunderstorm watches now"],[`${SPCP}md/validmd.png`,"Mesoscale discussions now (storms forecasters are watching)"]],
     key:[["#c1e9c1","Thunderstorms","General storms, not expected to be severe."],["#66a366","1 · Marginal","Isolated severe storms possible."],["#ffe066","2 · Slight","Scattered severe storms possible."],
       ["#ffa366","3 · Enhanced","Numerous severe storms possible."],["#e06666","4 · Moderate","Widespread severe storms likely."],["#ee99ee","5 · High","A major severe weather outbreak is expected."]],
     tip:"Even a Marginal or Slight risk can bring a tornado. On those days, know where you'd take shelter and keep a way to get warnings.",
     src:["Storm Prediction Center","https://www.spc.noaa.gov/products/outlook/"]}],
-  ["rain","Heavy rain",{
+  ["rain","Rain & flooding",{
     lede:"How much rain the Weather Prediction Center expects, and where flash flooding is a risk.",
     imgs:[[`${WPC}qpf/fill_94qwbg.gif`,"Rain today (Day 1)"],[`${WPC}qpf/fill_98qwbg.gif`,"Rain tomorrow (Day 2)"],[`${WPC}qpf/fill_99qwbg.gif`,"Rain Day 3"],[`${WPC}qpf/p168i.gif`,"Total rain, next 7 days"],
       [`${WPC}qpf/94ewbg.gif`,"Flash flood risk today"],[`${WPC}qpf/98ewbg.gif`,"Flash flood risk tomorrow"],[`${WPC}qpf/99ewbg.gif`,"Flash flood risk Day 3"]],
@@ -18,10 +21,39 @@ const OTABS_ALL=[
     tip:"The flood maps show the chance that rain overwhelms the ground and streams within 25 miles of a point. Never drive through water on a road.",
     src:["Weather Prediction Center","https://www.wpc.ncep.noaa.gov/"]}],
   ["winter","Winter",{
-    lede:"The Weather Prediction Center's chance of 4 inches or more of snow, day by day.",
-    imgs:[1,2,3].map(d=>[`${WPC}wwd/day${d}_psnow_gt_04_conus.gif`,`Chance of 4"+ of snow, Day ${d}`]),
+    lede:"The Weather Prediction Center's chance of 4 and 8 inches of snow, and a quarter inch of ice, day by day.",
+    imgs:[...[1,2,3].map(d=>[`${WPC}wwd/day${d}_psnow_gt_04_conus.gif`,`Chance of 4"+ of snow, Day ${d}`]),...[1,2,3].map(d=>[`${WPC}wwd/day${d}_psnow_gt_08_conus.gif`,`Chance of 8"+ of snow, Day ${d}`]),
+      ...[1,2].map(d=>[`${WPC}wwd/day${d}_pice_gt_25_conus.gif`,`Chance of a quarter inch of ice, Day ${d}`])],
     tip:"These are chances, not amounts: 70% means 4 inches or more is likely; 10% means it's possible but unlikely. For amounts, compare the snow maps on the Models page.",
     src:["Weather Prediction Center winter weather desk","https://www.wpc.ncep.noaa.gov/wwd/winter_wx.shtml"]}],
+  ["fire","Fire weather",{
+    lede:"Where dry air, strong wind and dry ground could let fires spread fast, from the Storm Prediction Center.",
+    imgs:[[`${SPCP}fire_wx/day1otlk_fire.gif`,"Fire weather today (Day 1)"],[`${SPCP}fire_wx/day2otlk_fire.gif`,"Fire weather tomorrow (Day 2)"],[`${SPCP}exper/fire_wx/imgs/day38_fire.gif`,"Days 3 to 8"]],
+    key:[["#d9b38c","Elevated","Fires could spread if they start."],["#ff8c00","Critical","Strong wind and very dry air: fires can spread quickly."],["#ff00ff","Extremely critical","Very dangerous: any fire could grow out of control."],["#c08040","Dry thunderstorms","Lightning with little rain, which can start new fires."]],
+    tip:"On Critical days, skip burning yard waste, don't park on dry grass, and secure anything that throws sparks (trailer chains, mowers).",
+    src:["Storm Prediction Center fire weather","https://www.spc.noaa.gov/products/fire_wx/"]}],
+  ["fronts","Fronts & hazards",{
+    lede:"Where the highs, lows and fronts are now and where forecasters expect them, plus the big weather threats over the next week.",
+    imgs:[[`${WPC}sfc/namussfcwbg.gif`,"Fronts and pressure right now"],[`${WPC}basicwx/92fndfd.gif`,"Fronts tomorrow (24 hours)"],[`${WPC}basicwx/99fndfd.gif`,"Fronts in 48 hours"],
+      [`${WPC}medr/9jhwbg_conus.gif`,"Day 3"],[`${WPC}medr/9khwbg_conus.gif`,"Day 4"],[`${WPC}medr/9lhwbg_conus.gif`,"Day 5"],[`${WPC}medr/9mhwbg_conus.gif`,"Day 6"],[`${WPC}medr/9nhwbg_conus.gif`,"Day 7"],
+      [`${WPC}threats/final/hazards_d3_7_contours.png`,"Weather hazards, Days 3 to 7"]],
+    key:[["#1f4fd8","Cold front","Blue line with triangles: colder air is pushing in."],["#d81e1e","Warm front","Red line with half circles: warmer air is moving north."],["#8a46d6","Occluded front","Purple: the storm has matured and is wrapping up."],["#666","H and L","High pressure (usually calm and dry) and low pressure (storms)."]],
+    keyTitle:"How to read the front maps",
+    tip:"Most rain and storms line up along fronts and around lows. Comparing Day 3 through Day 7 is a quick way to see when the next storm arrives.",
+    src:["Weather Prediction Center","https://www.wpc.ncep.noaa.gov/"]}],
+  ["temps","Warm or cold ahead",{
+    lede:"The Climate Prediction Center's odds of warmer or colder, wetter or drier than normal, from about a week out to a month.",
+    imgs:[[`${CPC}610day/610temp.new.gif`,"Temperature, 6 to 10 days"],[`${CPC}610day/610prcp.new.gif`,"Precipitation, 6 to 10 days"],[`${CPC}814day/814temp.new.gif`,"Temperature, 8 to 14 days"],
+      [`${CPC}814day/814prcp.new.gif`,"Precipitation, 8 to 14 days"],[`${CPC}WK34/gifs/WK34temp.gif`,"Temperature, weeks 3 and 4"],[`${CPC}WK34/gifs/WK34prcp.gif`,"Precipitation, weeks 3 and 4"]],
+    key:CPC_KEY,keyTitle:"What the colors mean",
+    tip:"These are odds, not amounts. 60% above normal still leaves a 40% chance it isn't. They're best for planning a trip or a project weeks out.",
+    src:["Climate Prediction Center","https://www.cpc.ncep.noaa.gov/"]}],
+  ["drought","Drought",{
+    lede:"How dry the ground is across the country this week, from the U.S. Drought Monitor.",
+    imgs:[["https://droughtmonitor.unl.edu/data/png/current/current_usdm.png","U.S. Drought Monitor (updated Thursdays)"]],
+    key:[["#ffff00","D0 · Abnormally dry","Heading into or coming out of drought."],["#fcd37f","D1 · Moderate","Some crop and pasture damage, streams low."],["#ffaa00","D2 · Severe","Water shortages common."],["#e60000","D3 · Extreme","Major crop losses, widespread shortages."],["#730000","D4 · Exceptional","Emergencies from water shortages."]],
+    tip:"Drought builds and fades slowly. One big rain helps the top of the soil, but it usually takes weeks of wet weather to change the map.",
+    src:["U.S. Drought Monitor","https://droughtmonitor.unl.edu/"]}],
   ["tropics","Tropics",{
     lede:"The National Hurricane Center's 7-day outlook for the Atlantic and Eastern Pacific, and any active storms.",
     imgs:[[`${NHC}xgtwo/two_atl_7d0.png`,"Atlantic: next 7 days"],[`${NHC}xgtwo/two_pac_7d0.png`,"Eastern Pacific: next 7 days"]],
@@ -34,7 +66,7 @@ function outlooksPage(){
   const OTABS=OTABS_ALL.filter(t=>t[0]!=="tropics");        // the tropics have their own tab now (Tropical, coming soon)
   let tab=(location.hash.slice(1))||"severe";if(tab==="tropics"){location.replace("tropical.html");return}if(!OTABS.some(t=>t[0]===tab))tab="severe";
   const bust="?t="+Math.floor(Date.now()/9e5),box=h("div"),tabs=h("div",{class:"tabs otabs",role:"tablist"});
-  app.replaceChildren(h("h1",{text:"Outlooks"}),h("p",{class:"lede",text:"The official forecasts from NOAA's national centers, explained. These are made by forecasters, not straight from a computer model."}),tabs,box);
+  app.replaceChildren(h("h1",{text:"NWS Outlooks"}),h("p",{class:"lede",text:"The official forecasts from the National Weather Service's national centers, explained: severe storms, flooding, snow and ice, fire weather, fronts and the weeks ahead. People make these, not a computer model on its own."}),tabs,box);
   function draw(){tabs.replaceChildren(...OTABS.map(([k,n])=>h("button",{text:n,role:"tab","aria-selected":String(k===tab),"aria-current":k===tab?"true":false,onclick(){tab=k;history.replaceState(null,"","#"+k);draw()}})));
     const [,name,o]=OTABS.find(t=>t[0]===tab);
     if(tab==="long"){box.replaceChildren(h("p",{class:"lede",text:o.lede}),h("div",{class:"tool-list ol-long"},[

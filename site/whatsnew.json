@@ -4,6 +4,14 @@
   "items": [
    [
     "new",
+    "NWS Outlooks: new Fire weather, Fronts & hazards, Warm or cold ahead (6–10, 8–14 day, weeks 3–4) and Drought tabs, plus tornado/wind/hail chances."
+   ],
+   [
+    "fixed",
+    "Member View & Mean meteograms now fit on one screen."
+   ],
+   [
+    "new",
     "Click any spot on a model map for a sounding (Skew-T) at that time, like Tropical Tidbits."
    ],
    [
