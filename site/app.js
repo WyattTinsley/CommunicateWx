@@ -375,7 +375,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   {const tip=h("div",{class:"valtip",hidden:true,role:"status"});document.body.append(tip);let tHide=0,down=null;
     const fmt=v=>v==null?"":Math.abs(v)>=100?String(Math.round(v)):String(+v.toFixed(Math.abs(v)<1?2:1)).replace(/^0\./,".").replace(/^-0\./,"-.");
     const TY={rain:"Rain",frzr:"Freezing rain",sleet:"Sleet",snow:"Snow"};
-    function valAt(e){const K=M&&M.keys;if(!K)return null;const key=K[S.p==="t2m"&&S.r!=="nh"&&K["t2m@bc"]?"t2m@bc":S.p];if(!key||!cv.width)return null;
+    function valAt(e){const K=M&&M.keys;if(!K)return null;const key=K[["t2m","d2m","t850"].includes(S.p)&&S.r!=="nh"&&K[S.p+"@bc"]?S.p+"@bc":S.p];if(!key||!cv.width)return null;
       const x=Math.round(e.offsetX*cv.width/cv.clientWidth),y=Math.round(e.offsetY*cv.height/cv.clientHeight);if(x<0||y<0||x>=cv.width||y>=cv.height)return null;
       const d=rctx.getImageData(Math.max(0,x-1),Math.max(0,y-1),3,3).data;let r=0,g=0,b=0,n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>200){r+=d[i];g+=d[i+1];b+=d[i+2];n++}if(!n)return null;r/=n;g/=n;b/=n;
       let best=null,bd=1e9;for(const k of key){const c=parseInt(k[2].slice(1),16),dd=(r-(c>>16))**2+(g-((c>>8)&255))**2+(b-(c&255))**2;if(dd<bd){bd=dd;best=k}}

@@ -1237,7 +1237,7 @@ def color_keys():
             if p["ptype"]: K[p["id"]] = [x for nm in ("rain", "frzr", "sleet", "snow") for x in bands(ramp(PT_RAMPS[nm], p["levels"]), p["levels"], nm)]
             elif p["levels"] is not None and p["cmap"] is not None: K[p["id"]] = bands(p["cmap"], list(p["levels"]))
         except Exception as e: print("colour key", p["id"], e)
-    K["t2m@bc"] = bands(BC_CMAP, BC_LV, even=True)
+    K["t2m@bc"] = bands(BC_CMAP, BC_LV, even=True); K["d2m@bc"] = K["t2m@bc"]; K["t850@bc"] = bands(BC_CMAP_C, BC_LV_C, even=True)
     return K
 
 # Broadcast-style 2 m temperature: one continuous ramp in 1 degree steps, land only, city temperatures.
@@ -1251,6 +1251,16 @@ def _bc_cmap():
     cm = LinearSegmentedColormap.from_list("bcast", [((v - lo) / (hi - lo), c) for v, c in BC_STOPS], N=len(BC_LV) - 1)
     cm.set_under(BC_STOPS[0][1]); cm.set_over(BC_STOPS[-1][1]); return cm
 BC_CMAP = _bc_cmap()
+# the same look for 850 mb temperature in °C: the 2 m ramp's colours at the same temperatures (32 °F = 0 °C ...)
+BC_LV_C = list(range(-40, 50))
+def _bc_cmap_c():
+    from matplotlib.colors import LinearSegmentedColormap
+    st = [((f - 32) * 5 / 9, c) for f, c in BC_STOPS]; lo, hi = BC_LV_C[0], BC_LV_C[-1]
+    st = [(min(max(v, lo), hi), c) for v, c in st]
+    cm = LinearSegmentedColormap.from_list("bcastc", [((v - lo) / (hi - lo), c) for v, c in st], N=len(BC_LV_C) - 1)
+    cm.set_under(BC_STOPS[0][1]); cm.set_over(BC_STOPS[-1][1]); return cm
+BC_CMAP_C = _bc_cmap_c()
+BC_STYLE = {"t2m": ("F", True), "d2m": ("F", True), "t850": ("C", False)}   # id -> (scale, land only)
 CITIES = [("Seattle", 47.61, -122.33), ("Portland", 45.52, -122.68), ("San Francisco", 37.77, -122.42), ("Los Angeles", 34.05, -118.24), ("San Diego", 32.72, -117.16),
           ("Sacramento", 38.58, -121.49), ("Las Vegas", 36.17, -115.14), ("Phoenix", 33.45, -112.07), ("Tucson", 32.22, -110.97), ("Salt Lake City", 40.76, -111.89),
           ("Boise", 43.62, -116.2), ("Spokane", 47.66, -117.43), ("Reno", 39.53, -119.81), ("Denver", 39.74, -104.99), ("Albuquerque", 35.08, -106.65), ("El Paso", 31.76, -106.49),
@@ -1355,7 +1365,9 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     _ok = np.isfinite(X) & np.isfinite(Y)
     if not _ok.all(): X = np.where(_ok, X, np.nan); Y = np.where(_ok, Y, np.nan)
     pcs = {}
-    bcast = P_["id"] == "t2m" and R["ext"] is not None                # broadcast-style temperature map
+    bcast = P_["id"] in BC_STYLE and R["ext"] is not None             # broadcast-style temperature map (2 m temperature, dew point, 850 mb)
+    bc_scale, bc_land = BC_STYLE.get(P_["id"], ("F", True))
+    bc_lv, bc_cm = (BC_LV, BC_CMAP) if bc_scale == "F" else (BC_LV_C, BC_CMAP_C)
     if P_.get("ptype"):
         pr, masks, hl = arr; fz, ic, sn, rn = masks[3], masks[2], masks[1], masks[0]
         cat = np.ones(np.shape(pr), dtype="uint8")                   # one type per box; untyped precipitation counts as rain
@@ -1384,9 +1396,12 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
             ax.text(pxy[0], pxy[1], f"\n\n{val:.0f}", color=col, fontsize=7.5, fontweight="bold", ha="center", va="center", zorder=7, clip_on=True,
                     path_effects=[pe.withStroke(linewidth=1.8, foreground="white")])
     elif bcast:
-        land = _land_mask(lon, lat)
-        ax.set_facecolor("#dfe6ec")                                   # sea: soft gray; temperatures are shown on land only
-        cs = ax.contourf(X, Y, np.where(land, arr, np.nan), levels=BC_LV, cmap=BC_CMAP, extend="both", antialiased=True, zorder=1)
+        if bc_land:
+            land = _land_mask(lon, lat)
+            ax.set_facecolor("#dfe6ec")                               # sea: soft gray; temperatures are shown on land only
+            arr_ = np.where(land, arr, np.nan)
+        else: arr_ = arr                                              # 850 mb: over the ocean too
+        cs = ax.contourf(X, Y, arr_, levels=bc_lv, cmap=bc_cm, extend="both", antialiased=True, zorder=1)
     else:
         cs = ax.contourf(X, Y, arr, levels=P_["levels"], extend=P_["extend"], antialiased=True, **_bands(P_["cmap"], P_["levels"]))
     if cont is not None and P_["cont_levels"] and not P_.get("ptype"):
@@ -1468,7 +1483,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     cax = fig.add_axes([0.08, 0.05, 0.62, 0.02])
     cb = fig.colorbar(cs, cax=cax, orientation="horizontal"); cb.ax.tick_params(labelsize=8, length=2)
     lv_ = P_["levels"]; nl = len(lv_)
-    if bcast: cb.set_ticks(list(range(-40, 121, 10))); cb.outline.set_visible(False)
+    if bcast: cb.set_ticks(list(range(-40, 121, 10)) if bc_scale == "F" else list(range(-40, 41, 5))); cb.outline.set_visible(False)
     elif nl > 40: cb.set_ticks(lv_[::10])
     elif nl > 14: cb.set_ticks(lv_[::2])
     cb.set_label(P_["units"], fontsize=8, labelpad=1)
