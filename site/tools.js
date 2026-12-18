@@ -232,3 +232,51 @@ window.racePage=function(){
     catch(e){out.replaceChildren(h("p",{class:"note",text:"Couldn't load the forecast right now. Try again in a minute."}))}}
   const hrs=a=>{const r=[];let s=a[0],p=a[0];for(const x of a.slice(1)){if(x===p+1){p=x;continue}r.push([s,p]);s=p=x}r.push([s,p]);const f=x=>`${x%12||12}${x<12?"am":"pm"}`;return r.map(([s2,e])=>s2===e?f(s2):`${f(s2)}–${f((e+1)%24)}`).join(", ")};
   go()};
+
+// ------------------------------------------------------------------ Tropical: hurricane model tracks (NHC ATCF), intensity, outlooks
+window.tropicalPage=function(){
+  const box=h("div",{class:"tp-box"}),head=h("div",{class:"tp-storms"});
+  app.append(h("h1",{text:"Tropical"}),h("p",{class:"lede tl-lede",text:"Hurricanes and tropical storms: where every model takes each storm, how strong they make it, and the National Hurricane Center's outlook."}),head,box,
+    h("p",{class:"note"},["Tracks and intensity from the ",h("a",{href:"https://ftp.nhc.noaa.gov/atcf/",target:"_blank",rel:"noopener",text:"National Hurricane Center's public model guidance (ATCF)"}),". Always follow the official forecast at ",h("a",{href:"https://www.nhc.noaa.gov/",target:"_blank",rel:"noopener",text:"nhc.noaa.gov"}),"."]));
+  const J=u=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()});
+  J("data/tracks/index.json?t="+Math.floor(Date.now()/6e5)).catch(()=>({storms:[]})).then(I=>{
+    const S=I.storms||[];
+    const outlook=h("section",{class:"tp-out"},[h("h2",{text:"7-day tropical weather outlook"}),
+      h("div",{class:"tp-twos"},[["atl","Atlantic"],["pac","Eastern Pacific"]].map(([k,n])=>h("figure",{},[h("img",{src:`https://www.nhc.noaa.gov/xgtwo/two_${k}_7d0.png?t=${Math.floor(Date.now()/36e5)}`,alt:`NHC 7-day outlook, ${n}`,loading:"lazy"}),h("figcaption",{text:n})])))]);
+    if(!S.length){head.replaceChildren(h("p",{class:"tp-none"},["No active tropical storms or hurricanes in the Atlantic or eastern Pacific right now. ",
+        h("button",{class:"linkb",text:"See how this page looks with a past storm →",onclick(){J("tracks-demo.json").then(d=>storm(d,true)).catch(()=>{})}})]));box.replaceChildren(outlook);return}
+    head.replaceChildren(...S.map((s,k)=>h("button",{class:"tp-sb","aria-pressed":String(k===0),text:`${s.cls||""} ${s.name||s.id}`.trim(),onclick(){head.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b===this)));J(`data/tracks/${s.id}.json?c=${s.cycle}`).then(d=>storm(d))}})));
+    J(`data/tracks/${S[0].id}.json?c=${S[0].cycle}`).then(d=>storm(d));
+    function storm(d,demo){box.replaceChildren(drawStorm(d,demo),outlook)}
+  });
+  function drawStorm(d,demo){
+    const cy=d.cycle,c0=Date.UTC(+cy.slice(0,4),+cy.slice(4,6)-1,+cy.slice(6,8),+cy.slice(8,10)),M=Object.fromEntries(d.models.map(m=>[m[0],m]));
+    const show=new Set(Object.keys(d.tracks).filter(k=>M[k]&&M[k][3]!=="statistical")),mem=Object.keys(d.tracks).filter(k=>/^AP\d\d$/.test(k));let showMem=true;
+    const wrap=h("section",{class:"tp-storm"}),mapEl=h("div",{class:"tp-map"}),leg=h("div",{class:"tp-leg"}),chart=h("div",{class:"tp-chart"});
+    const t=new Date(c0).toUTCString().slice(0,22).replace(":00 ","Z ");
+    wrap.append(h("h2",{text:`${demo?"Example: ":""}${d.name||d.id.toUpperCase()}`}),h("p",{class:"note",text:demo?`A past storm, replayed: the ${t} model run, about 3 days before its peak. Grey lines are the 30 GFS ensemble members; black is the storm's actual path up to then.`:`Model run ${t}. Late models (GFS, Euro, HAFS) can be from the run before. Grey lines are the 30 GFS ensemble members.`}),
+      h("div",{class:"tp-grid"},[mapEl,leg]),h("h3",{text:"Intensity (maximum sustained wind)"}),chart);
+    setTimeout(()=>{const map=L.map(mapEl,{zoomSnap:.5,worldCopyJump:true});baseMap(map);const grp=L.layerGroup().addTo(map),all=[];
+      const kt=v=>v>=137?"#c10a8a":v>=113?"#d62a22":v>=96?"#f05a20":v>=83?"#f59a1c":v>=64?"#f2c230":v>=34?"#2a9e3a":"#3a86e0";
+      function draw(){grp.clearLayers();
+        if(showMem)mem.forEach(k=>L.polyline(d.tracks[k].pts.map(p=>[p[1],p[2]]),{color:"#8a94a0",weight:1,opacity:.55,interactive:false}).addTo(grp));
+        [...show].sort((a,b)=>(a==="OFCL")-(b==="OFCL")).forEach(k=>{const T=d.tracks[k].pts,m=M[k];const ll=T.map(p=>[p[1],p[2]]);all.push(...ll);
+          L.polyline(ll,{color:m[2],weight:k==="OFCL"?4:2.4,dashArray:m[3]==="consensus"?"6 5":null}).bindTooltip(m[1]).addTo(grp);
+          T.forEach(p=>{if(p[0]%24===0&&p[0]>0)L.circleMarker([p[1],p[2]],{radius:k==="OFCL"?5:3,color:m[2],weight:1,fillColor:kt(p[3]||0),fillOpacity:1}).bindTooltip(`${m[1]} · +${p[0]} h · ${p[3]??"?"} kt`).addTo(grp)})});
+        if(d.best.length){const b=d.best.map(p=>[p[2],p[3]]);L.polyline(b,{color:dark()?"#fff":"#000",weight:3}).addTo(grp);all.push(...b);
+          const l=d.best[d.best.length-1];L.circleMarker([l[2],l[3]],{radius:7,color:"#fff",weight:2,fillColor:kt(l[4]||0),fillOpacity:1}).bindTooltip(`Storm at ${l[0].slice(8,10)}Z: ${l[4]} kt`).addTo(grp)}}
+      draw();if(all.length)map.fitBounds(L.latLngBounds(all).pad(.15));
+      const items=d.models.filter(m=>d.tracks[m[0]]).filter((m,i,a)=>a.findIndex(x=>x[1]===m[1])===i);
+      leg.replaceChildren(h("label",{class:"tp-li"},[h("input",{type:"checkbox",checked:showMem,onchange(){showMem=this.checked;draw()}}),h("i",{style:"background:#8a94a0"}),`GFS ensemble members (${mem.length})`]),
+        ...items.map(m=>h("label",{class:"tp-li"+(m[3]==="statistical"?" stat":"")},[h("input",{type:"checkbox",checked:show.has(m[0]),onchange(){this.checked?show.add(m[0]):show.delete(m[0]);draw();inten()}}),h("i",{style:`background:${m[2]}`}),m[1]])),
+        h("p",{class:"note",text:"Dots every 24 hours, coloured by strength: blue depression, green tropical storm, yellow to red category 1–4, pink category 5."}));
+      function inten(){const W=1000,Ht=300,Lf=46,Rt=W-12,Tp=12,B=Ht-30,ks=Object.keys(d.tracks).filter(k=>(show.has(k)||(M[k]&&M[k][3]==="statistical"))&&M[k]);
+        const mx=Math.max(70,...ks.flatMap(k=>d.tracks[k].pts.map(p=>p[3]||0)),...d.best.map(p=>p[4]||0)),tm=Math.max(120,...ks.flatMap(k=>d.tracks[k].pts.map(p=>p[0])));
+        const X=f=>Lf+f/tm*(Rt-Lf),Y=v=>B-v/(mx+10)*(B-Tp),svg=S_("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart",role:"img","aria-label":"Intensity forecasts"}),ink=dark()?"#dde3ea":"#1b2430";
+        [[34,"TS"],[64,"Cat 1"],[83,"Cat 2"],[96,"Cat 3"],[113,"Cat 4"],[137,"Cat 5"]].filter(x=>x[0]<mx+10).forEach(([v,n])=>svg.append(S_("line",{x1:Lf,x2:Rt,y1:Y(v),y2:Y(v),stroke:kt(v),"stroke-dasharray":"4 4"}),T_(Rt-4,Y(v)-3,n,"end",10,kt(v))));
+        for(let f=0;f<=tm;f+=24)svg.append(T_(X(f),Ht-10,`+${f}h`,"mid",10,ink));for(let v=0;v<=mx;v+=20)svg.append(T_(Lf-6,Y(v)+4,v,"end",10,ink));
+        ks.forEach(k=>{const P=d.tracks[k].pts.filter(p=>p[3]!=null);if(P.length<2)return;svg.append(S_("path",{d:P.map((p,i)=>(i?"L":"M")+X(p[0]).toFixed(1)+","+Y(p[3]).toFixed(1)).join(""),fill:"none",stroke:M[k][2],"stroke-width":k==="OFCL"?3.5:1.8,"stroke-dasharray":M[k][3]==="statistical"?"3 3":null}))});
+        svg.append(T_(Lf,Tp+10,"knots","start",10,ink));chart.replaceChildren(svg)}
+      inten()},0);
+    return wrap}
+};
