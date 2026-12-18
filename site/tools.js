@@ -103,9 +103,13 @@ window.obsPage=function(){
   let obCard=null;
   if(typeof NL!=="undefined"&&NL){vl.classList.add("nl-off");const cw=h("div",{class:"nl-obchips",role:"group","aria-label":"What to show"});
     const paint=()=>cw.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.k===S.v)));
-    cw.append(...OBS_VARS.map(([k,n])=>h("button",{"data-k":k,text:n,onclick(){vsel.value=k;vsel.onchange();paint()}})));paint();
+    const SH={pday:"Precipitation",snow:"Snowfall reports",max_gust:"Peak gust",mslp:"Pressure"};cw.append(...OBS_VARS.map(([k,n])=>h("button",{"data-k":k,text:SH[k]||n,onclick(){vsel.value=k;vsel.onchange();paint()}})));paint();
     const wrap=h("div",{class:"nl-obwrap"});mapEl.replaceWith(wrap);obCard=h("div",{class:"nl-obcard",hidden:true});wrap.append(mapEl,cw,obCard);
-    new MutationObserver(()=>{wrap.style.display=mapEl.style.display}).observe(mapEl,{attributes:true,attributeFilter:["style"]})}
+    new MutationObserver(()=>{wrap.style.display=mapEl.style.display}).observe(mapEl,{attributes:true,attributeFilter:["style"]});
+    // Final mockup: title row with the two tabs and the updated note; no lede; legend sits on the map
+    const lede=app.querySelector(".tl-lede"),bar=tabs[0].closest(".tl-bar");if(lede)lede.remove();
+    tabs[0].textContent="Station readings";key.classList.add("nl-oblegend");wrap.append(key);
+    app.querySelector("h1").replaceWith(h("div",{class:"nl-obtitle"},[h("h1",{text:"Observations"}),h("div",{class:"seg nl-obseg"},tabs),sl,when]));if(bar)bar.remove()}
   const map=L.map(mapEl,{zoomSnap:.5,worldCopyJump:true}).setView(S.center,S.zoom);baseMap(map);fixSize(map,mapEl);
   map.on("moveend",()=>{save();plot()});
   const layer=L.layerGroup().addTo(map);let D=null;
@@ -118,9 +122,9 @@ window.obsPage=function(){
     if(k==="wind"||k==="max_gust"){const g=k==="wind"?(o.gust||o.sknt):v;return g>=50?"#a0141c":g>=35?"#ee6a2a":g>=25?"#f2b230":g>=15?"#3a86e0":"#8aa0b3"}
     if(k==="vsby")return v<1?"#d62a22":v<3?"#f2b230":v<5?"#3a86e0":"#8aa0b3";return dark()?"#e6eef5":"#1b2430"}
   async function plot(){if(S.tab!=="st")return;let d;try{d=await data()}catch(e){when.textContent="Couldn't load the observations. Try again in a minute.";return}
-    layer.clearLayers();const nl=typeof NL!=="undefined"&&NL,b=map.getBounds().pad(.05),z=map.getZoom(),minPx=nl?(z>=8?44:z>=6?52:60):z>=8?26:z>=6?30:34,taken=[];
+    layer.clearLayers();const nl=typeof NL!=="undefined"&&NL,b=map.getBounds().pad(.05),z=map.getZoom(),minPx=nl?(z>=8?44:z>=7?56:z>=6?72:88):z>=8?26:z>=6?30:34,taken=[];
     const list=d.st.filter(o=>b.contains([o.lat,o.lon])&&val(o)!=null&&(!nl||z>=7||o.big||S.v==="pday"||S.v==="snow")).sort((a,c)=>(c.big||0)-(a.big||0));
-    for(const o of list){const p=map.latLngToContainerPoint([o.lat,o.lon]);if(taken.some(q=>Math.abs(q.x-p.x)<minPx&&Math.abs(q.y-p.y)<(nl?30:16)))continue;taken.push(p);
+    for(const o of list){const p=map.latLngToContainerPoint([o.lat,o.lon]);if(taken.some(q=>Math.abs(q.x-p.x)<minPx&&Math.abs(q.y-p.y)<(nl?(z>=7?30:44):16)))continue;taken.push(p);
       const t=txt(o);if(t==null)continue;
       const html=(nl?`<span class="nlb" style="background:${S.v==="mslp"?"#33475f":col(o)}">${t}</span>`:`<span style="color:${col(o)}">${t}</span>`)+(S.v==="wind"&&o.sknt>=1&&o.drct!=null?`<i style="transform:rotate(${o.drct+180}deg)">↑</i>`:"");
       L.marker([o.lat,o.lon],{icon:L.divIcon({className:"ob-pt",html,iconSize:nl?[48,24]:[44,18],iconAnchor:nl?[24,12]:[22,9]})}).bindTooltip(`${o.id} · ${o.name}<br>${OBS_VARS.find(x=>x[0]===S.v)[1]}: ${t} ${OBS_VARS.find(x=>x[0]===S.v)[2]}<br>${new Date(o.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`).on("click",()=>{if(!obCard)return;const V=OBS_VARS.find(x=>x[0]===S.v);
@@ -129,7 +133,9 @@ window.obsPage=function(){
           h("small",{text:[o.tmpf!=null&&S.v!=="tmpf"?`Temp ${Math.round(o.tmpf)}°F`:"",o.dwpf!=null&&S.v!=="dwpf"?`Dew point ${Math.round(o.dwpf)}°F`:"",o.sknt!=null&&S.v!=="wind"?`Wind ${o.sknt<1?"calm":Math.round(o.sknt)+" kt"}`:""].filter(Boolean).join(" · ")}),
           h("small",{text:"Reported "+new Date(o.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}));
         obCard.querySelector(".nl-dot").style.background=S.v==="mslp"?"#33475f":col(o);obCard.hidden=false}).addTo(layer)}
-    when.textContent=`Updated ${new Date(d.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`}
+    when.textContent=(nl&&z<7?"Biggest cities shown · zoom in for all ~2,500 stations · updated ":"Updated ")+new Date(d.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+    if(nl&&["tmpf","dwpf","feel","max_tmpf","min_tmpf"].includes(S.v)){const L2=[[0,"under 15°"],[10,"15–24°"],[20,"25–31°"],[32,"32–39°"],[40,"40–49°"],[50,"50–59°"],[60,"60–69°"],[70,"70°+"]];
+      key.replaceChildren(...L2.map(([v,t])=>{const i=h("i");i.style.background=tcolO(v===0?5:v);return h("span",{},[i,t])}))}}
   function show(){const vis=(e,on)=>{e.style.display=on?"":"none"};vis(vl,S.tab==="st");vis(sl,S.tab==="snow");vis(mapEl,S.tab==="st");vis(snowBox,S.tab==="snow");vis(key,S.tab==="st");snowBox.hidden=false;
     if(S.tab==="st"){setTimeout(()=>map.invalidateSize(),0);plot();key.textContent=S.v==="wind"?"Wind in knots: speed, G = gust; arrows point where the wind blows.":S.v==="mslp"?"Sea level pressure in millibars (mb).":"Tap a number for the station and time."}
     else snow()}
@@ -174,22 +180,33 @@ window.racePage=function(){
   let cur=(()=>{try{return localStorage.getItem("cwx.track")||TRACKS[0][0]}catch(e){return TRACKS[0][0]}})();
   const sel=h("select",{"aria-label":"Track"},TRACKS.map(t=>h("option",{value:t[0],text:`${t[0]} (${t[1]})`,selected:t[0]===cur})));
   const out=h("div",{class:"rc-out"}),top=h("div",{class:"rc-top"}),sched=h("section",{class:"rc-sched"});
-  app.append(h("h1",{text:"Race Weather"}),h("p",{class:"lede tl-lede",text:"Will it rain at the track? Live radar, the race-day forecast and the next 7 days at every NASCAR track, plus the 2027 Cup schedule."}),
+  const nl=typeof NL!=="undefined"&&NL,chart72=h("section",{class:"nl-rc72"}),rhero=h("section",{class:"nl-rchero"}),pills=h("div",{class:"nl-rcpills"});
+  if(nl){// Final mockup: track pills in the title row, a dark next-race card with a countdown, then cards
+    const now0=Date.now(),seen=[];CUP27.filter(r=>raceStart(r)>now0-4*36e5).forEach(r=>{if(!seen.includes(r[4])&&seen.length<8)seen.push(r[4])});
+    const short=n=>n.replace(/ International Speedway| Motor Speedway| Speedway| Raceway| International/,"").replace("Circuit of the Americas","COTA").replace(/ \(Atlanta\)/,"").replace("EchoPark","Atlanta").replace("Homestead-Miami","Homestead");
+    const drawPills=()=>pills.replaceChildren(...seen.map(n=>h("button",{text:short(n),"aria-pressed":String(n===cur),onclick(){sel.value=n;cur=n;try{localStorage.setItem("cwx.track",cur)}catch(e){}drawPills();go()}})),h("label",{class:"nl-rcall"},[sel]));
+    sel.addEventListener("change",()=>setTimeout(drawPills,0));drawPills();racePage._pills=drawPills;
+    app.append(h("div",{class:"nl-rctitle"},[h("h1",{text:"Race Weather"}),pills]),rhero,top,out,h("div",{class:"nl-rcbot"},[chart72,sched]),omCredit())}
+  else app.append(h("h1",{text:"Race Weather"}),h("p",{class:"lede tl-lede",text:"Will it rain at the track? Live radar, the race-day forecast and the next 7 days at every NASCAR track, plus the 2027 Cup schedule."}),
     h("div",{class:"tl-bar"},[h("label",{class:"selb"},[h("span",{text:"Track"}),sel])]),top,out,sched,omCredit());
   // small live radar (last 50 minutes, IEM NEXRAD mosaic) centred on the track
   const radEl=h("div",{class:"rc-radar","aria-label":"Live radar near the track"}),radT=h("span",{class:"rc-rt"}),nextEl=h("div",{class:"rc-next"});
-  top.append(h("div",{class:"rc-rbox"},[h("div",{class:"rc-rh"},[h("b",{text:"Live radar"}),radT]),radEl,h("a",{class:"rc-rl",href:"radar.html",text:"Full radar ›"})]),nextEl);
+  top.append(h("div",{class:"rc-rbox"},[h("div",{class:"rc-rh"},[h("b",{text:typeof NL!=="undefined"&&NL?"Live radar around the track":"Live radar"}),radT]),radEl,h("a",{class:"rc-rl",href:"radar.html",text:"Full radar ›"})]),nextEl);
   let rmap=null,rlay=[],rk=0,rtimer=0;
   function radar(t){if(!window.L)return;if(!rmap){rmap=L.map(radEl,{zoomControl:false,attributionControl:false,scrollWheelZoom:false});baseMap(rmap);fixSize(rmap,radEl)}
     rmap.setView([t[2],t[3]],7);if(rmap._pin)rmap._pin.remove();rmap._pin=L.circleMarker([t[2],t[3]],{radius:5,color:"#111",weight:2,fillColor:"#f2a900",fillOpacity:1}).addTo(rmap);
     if(!rlay.length){const m=[50,40,30,20,10,0];rlay=m.map(x=>L.tileLayer(`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913${x?"-m"+String(x).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/3e5)}`,{opacity:0,zIndex:5}).addTo(rmap));rlay.ago=m;
       clearInterval(rtimer);rtimer=setInterval(()=>{if(document.hidden)return;rlay.forEach((l,i)=>l.setOpacity(i===rk?.75:0));const a=rlay.ago[rk];radT.textContent=a?`${a} min ago`:"Now";rk=(rk+1)%rlay.length},700)}}
   function nextRace(t){const now=Date.now(),R=CUP27.filter(r=>r[4]===t[0]&&raceStart(r)>now-4*36e5);
-    if(!R.length){nextEl.replaceChildren(h("h3",{text:"Next race"}),h("p",{class:"note",text:"No Cup race at this track on the 2027 schedule."}));return}
+    if(!R.length){if(nl)rhero.replaceChildren(h("div",{},[h("span",{class:"nl-rck",text:"Next race · NASCAR Cup"}),h("h2",{text:t[0]}),h("p",{text:"No Cup race at this track on the 2027 schedule."})]));
+      nextEl.replaceChildren(h("h3",{text:nl?"Race-day forecast":"Next race"}),h("p",{class:"note",text:"No Cup race at this track on the 2027 schedule."}));return}
     const r=R[0],st=raceStart(r),days=Math.ceil((st-now)/864e5),when=new Date(st);
     const fmt=when.toLocaleString([],{weekday:"long",month:"long",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"America/New_York"})+" ET";
     const fc=h("div",{class:"rc-fc"},[h("p",{class:"note"+(days>15?"":" loadmsg"),text:days>15?`Race-day forecast shows up ${days-15} days from now (about 15 days before the race).`:"Loading the race-day forecast…"})]);
-    nextEl.replaceChildren(h("h3",{text:"Next race"}),h("div",{class:"rc-nn",text:r[3]}),h("div",{class:"rc-nw",text:(r[1]?"":"About ")+fmt}),
+    if(nl){const box=n=>h("div",{class:"nl-rccd"},[h("b",{}),h("span",{text:n})]),cd=h("div",{class:"nl-rccds"},[box("days"),box("hours"),box("min")]);
+      const tick=()=>{const ms=Math.max(0,st-Date.now()),v=[Math.floor(ms/864e5),Math.floor(ms/36e5)%24,Math.floor(ms/6e4)%60];cd.querySelectorAll("b").forEach((b,k)=>b.textContent=String(v[k]).padStart(2,"0"))};tick();clearInterval(racePage._cd);racePage._cd=setInterval(tick,30000);
+      rhero.replaceChildren(h("div",{},[h("span",{class:"nl-rck",text:"Next race · NASCAR Cup"}),h("h2",{text:r[3]}),h("p",{text:`${r[4]} · ${(r[1]?"":"about ")+fmt}${r[1]?"":" (start time not posted yet)"}`})]),cd)}
+    nextEl.replaceChildren(h("h3",{text:nl?"Race-day forecast":"Next race"}),nl?null:h("div",{class:"rc-nn",text:r[3]}),nl?null:h("div",{class:"rc-nw",text:(r[1]?"":"About ")+fmt}),
       r[1]?null:h("p",{class:"note",text:"NASCAR hasn't posted this start time yet. The forecast uses a usual start for now."}),fc,R.length>1?h("p",{class:"note",text:`Also here in 2027: ${R.slice(1).map(x=>x[3]+" ("+new Date(x[0]+"T12:00").toLocaleDateString([],{month:"short",day:"numeric"})+")").join(", ")}`}):null);
     if(days>15)return;
     const d0=new Date(st-6*36e5).toISOString().slice(0,13)+":00",d1=new Date(st+6*36e5).toISOString().slice(0,13)+":00",q=`latitude=${t[2]}&longitude=${t[3]}&timezone=GMT&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&start_hour=${d0}&end_hour=${d1}`;
@@ -204,9 +221,12 @@ window.racePage=function(){
       .catch(()=>fc.replaceChildren(h("p",{class:"note",text:"Couldn't load the race-day forecast right now."})))}
   // the season list: tap a race to see that track
   {const now=Date.now(),nx=CUP27.find(r=>raceStart(r)>now-4*36e5);
-    sched.append(h("h2",{text:"2027 Cup Series schedule"}),h("p",{class:"note",text:"Times are Eastern. Tap a race for that track's weather. Start times fill in as NASCAR releases them."}),
-      h("ol",{class:"rc-list"},CUP27.map(r=>h("li",{class:(r===nx?"nx ":"")+(raceStart(r)<now-4*36e5?"done":"")},[h("button",{class:"rc-lb",onclick(){sel.value=r[4];cur=r[4];try{localStorage.setItem("cwx.track",cur)}catch(e){}go();scrollTo({top:0,behavior:"smooth"})}},[
-        h("span",{class:"rc-ld",text:new Date(r[0]+"T12:00").toLocaleDateString([],{weekday:"short",month:"short",day:"numeric"})}),h("span",{class:"rc-ln",text:r[3]}),
+    if(nl){const all=h("button",{class:"linkb nl-rcallb",text:`All ${CUP27.length} races ›`,onclick(){const o=sched.classList.toggle("nl-all");this.textContent=o?"Show fewer ‹":`All ${CUP27.length} races ›`}});
+      sched.append(h("div",{class:"nl-rch"},[h("h2",{text:"2027 Cup schedule"}),all]))}
+    else sched.append(h("h2",{text:"2027 Cup Series schedule"}));
+    sched.append(nl?h("p",{class:"note nl-rcsn",text:"Times are Eastern. Tap a race for that track's weather."}):h("p",{class:"note",text:"Times are Eastern. Tap a race for that track's weather. Start times fill in as NASCAR releases them."}),
+      h("ol",{class:"rc-list"},CUP27.map((r,k)=>h("li",{class:(r===nx?"nx ":"")+(raceStart(r)<now-4*36e5?"done":"")+(k-CUP27.indexOf(nx)>=5?" nl-far":"")},[h("button",{class:"rc-lb",onclick(){sel.value=r[4];cur=r[4];try{localStorage.setItem("cwx.track",cur)}catch(e){}if(racePage._pills)racePage._pills();go();scrollTo({top:0,behavior:"smooth"})}},[
+        h("span",{class:"rc-ld",text:new Date(r[0]+"T12:00").toLocaleDateString([],nl?{month:"short",day:"numeric"}:{weekday:"short",month:"short",day:"numeric"})}),h("span",{class:"rc-ln",text:r[3]}),
         h("span",{class:"rc-lt",text:r[4]}),h("span",{class:"rc-lh",text:r[1]?new Date(raceStart(r)).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"}):"TBA"})])]))))}
   sel.onchange=()=>{cur=sel.value;try{localStorage.setItem("cwx.track",cur)}catch(e){}go()};
   async function go(){const t=TRACKS.find(x=>x[0]===cur)||TRACKS[0];radar(t);nextRace(t);out.replaceChildren(h("p",{class:"note loadmsg",text:"Loading…"}));
@@ -232,9 +252,25 @@ window.racePage=function(){
         if(H.time[i].endsWith("T00:00")||k===0)svg.append(T_(X(k),172,new Date(H.time[i]).toLocaleDateString([],{weekday:"short"}),"start",12,ink),S_("line",{x1:X(k),x2:X(k),y1:10,y2:152,stroke:ink,"stroke-opacity":.2}));
         if(+H.time[i].slice(11,13)%6===0)svg.append(T_(X(k),190,(+H.time[i].slice(11,13)%12||12)+(+H.time[i].slice(11,13)<12?"a":"p"),"mid",10,ink))});
       [0,50,100].forEach(v=>svg.append(T_(Lf-4,150-v*1.3+4,v+"%","end",10,ink)));
+      if(nl){const ico=(c,p)=>c>=71&&c<=77||c===85||c===86?"🌨️":c>=95?"⛈️":(p||0)>=60?"🌧️":(p||0)>=35?"🌦️":c>=3?"☁️":c>=2?"⛅":"☀️";
+        const tiles=Dt.daily.time.map((d,k)=>{const idx=H.time.map((t2,i)=>t2.startsWith(d)?i:-1).filter(i=>i>=0),dp=idx.map(i=>pop[E.hourly.time.indexOf(H.time[i])]).filter(v=>v!=null),mx=dp.length?Math.max(...dp):null;
+          const wc=Math.max(...idx.filter(i=>{const hr=+H.time[i].slice(11,13);return hr>=8&&hr<=20}).map(i=>H.weather_code[i]||0),0);
+          return h("div",{class:"nl-rcd",title:`${(Dt.daily.precipitation_sum[k]||0).toFixed(2)} in of rain in the models`},[h("span",{class:"nl-rcdn",text:k?new Date(d+"T12:00").toLocaleDateString([],{weekday:"short"}):"Today"}),
+            h("span",{class:"nl-rcdi",text:ico(wc,mx)}),h("span",{class:"nl-rcdt"},[h("b",{text:Math.round(Dt.daily.temperature_2m_max[k])+"°"})," ",h("i",{text:Math.round(Dt.daily.temperature_2m_min[k])+"°"})]),
+            h("span",{class:"nl-rcdp",text:mx==null?"":mx+"% rain"})])});
+        out.replaceChildren(h("h2",{text:`Next 7 days at ${t[0]}`}),h("div",{class:"nl-rcds"},tiles));
+        // next 72 hours: temperature line over rain-chance bars
+        const tv=hh.map(i=>H.temperature_2m[i]),lo=Math.floor(Math.min(...tv)/10)*10,hi=Math.ceil(Math.max(...tv)/10)*10||lo+10,W2=600,H2=230,L2=34,R2=W2-8,Y=v=>20+(1-(v-lo)/((hi-lo)||10))*110,X2=k=>L2+k/(hh.length-1)*(R2-L2);
+        const g=S_("svg",{viewBox:`0 0 ${W2} ${H2}`,class:"nl-rcsvg",role:"img","aria-label":"Temperature and rain chance, next 72 hours"});
+        for(let v=lo;v<=hi;v+=10)g.append(S_("line",{x1:L2,x2:R2,y1:Y(v),y2:Y(v),stroke:ink,"stroke-opacity":.12}),T_(L2-4,Y(v)+4,v+"°","end",11,ink));
+        hh.forEach((i,k)=>{const p=pop[E.hourly.time.indexOf(H.time[i])]||0;if(p)g.append(S_("rect",{x:X2(k)-2.5,y:195-p*.5,width:5,height:p*.5,rx:2,fill:p>=60?"#1d4fb8":p>=35?"#3a86e0":"#9cc7f2"}));
+          if(H.time[i].endsWith("T00:00")&&k)g.append(S_("line",{x1:X2(k),x2:X2(k),y1:14,y2:196,stroke:ink,"stroke-opacity":.25,"stroke-dasharray":"3 4"}),T_(X2(k)+4,214,new Date(H.time[i]).toLocaleDateString([],{weekday:"short"}),"start",12,ink))});
+        g.append(S_("path",{d:hh.map((i,k)=>(k?"L":"M")+X2(k).toFixed(1)+","+Y(H.temperature_2m[i]).toFixed(1)).join(""),fill:"none",stroke:"#d9662e","stroke-width":3,"stroke-linejoin":"round"}));
+        chart72.replaceChildren(h("h2",{text:"Next 72 hours"}),h("div",{class:"nl-rcbox"},[g]),h("p",{class:"note",text:"Orange line: temperature. Blue bars: chance of rain, from 82 GFS and Euro ensemble runs."}));
+        return}
       out.replaceChildren(h("h2",{text:`${t[0]} · ${t[1]}`}),h("div",{class:"rc-days"},days),h("h3",{text:"Chance of rain, next 72 hours"}),svg,
         h("p",{class:"note",text:"Chance of rain = the share of 82 ensemble runs (GFS and Euro ensembles) with at least .01 in that hour. Times are local to the track."}))}
-    catch(e){out.replaceChildren(h("p",{class:"note",text:"Couldn't load the forecast right now. Try again in a minute."}))}}
+    catch(e){if(nl)chart72.replaceChildren();out.replaceChildren(h("p",{class:"note",text:"Couldn't load the forecast right now. Open-Meteo, the free service it comes from, may be busy; try again in a little while."}))}}
   const hrs=a=>{const r=[];let s=a[0],p=a[0];for(const x of a.slice(1)){if(x===p+1){p=x;continue}r.push([s,p]);s=p=x}r.push([s,p]);const f=x=>`${x%12||12}${x<12?"am":"pm"}`;return r.map(([s2,e])=>s2===e?f(s2):`${f(s2)}–${f((e+1)%24)}`).join(", ")};
   go()};
 
