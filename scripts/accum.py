@@ -57,6 +57,8 @@ def build(S, F, f):
         st = np.stack([np.nan_to_num(m) for m in masks]) * np.array([1.0, 1.02, 1.04, 1.06])[:, None, None]
         cat = np.where(st.max(0) > 0.05, st.argmax(0), 0)
         rec["c"] = cat.astype("uint8")
+    elif masks[1] is not None:                     # only the snow share is there (ensemble mean: the fraction of members with snow)
+        rec["sf"] = np.clip(np.nan_to_num(masks[1]), 0, 1).astype("float16")
     # snow depth (m) for the depth-change map; 6 h high/low (K) for the 24 h high/low maps (or the 2 m temperature)
     for k, src in (("d", "snod"), ("x", "tmax"), ("n", "tmin"), ("t", "t2m")):
         v = get(src)
@@ -178,7 +180,7 @@ def totals(mid, run, hours, f):
         typed = {}
         for key, ci in (("S", 1), ("I", 2), ("Z", 3)):
             v = interval(key)
-            if v is None: v = q * (cat == ci) if cat is not None else z()
+            if v is None: v = q * (cat == ci) if cat is not None else (q * r["sf"].astype("float32") if key == "S" and "sf" in r else z())
             typed[key] = v
         snow = typed["S"]; kr = r["k"].astype("float32") if "k" in r else 10.0
         out["qpf_tot"] += q; out["snow_tot"] += snow; out["snow_kuch"] += snow * kr / 10.0

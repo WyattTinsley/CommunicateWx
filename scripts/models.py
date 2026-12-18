@@ -379,7 +379,7 @@ class GEFSX(GEFS):
     long = True; ensmeteo = False; spread = False; weekly = True
     hours = list(range(24, 841, 24))                         # one map a day
     acc_hours = list(range(0, 841, 6))                       # totals add up every 6-hour bucket
-    acc_need = ["apcp", "crain", "csnow", "cicep", "cfrzr", "t2m"]
+    acc_need = ["apcp", "csnow", "t2m"]                      # csnow alone stays the share of members with snow (no single dominant type)
     params_only = ["snow7d", "qpf7d", "snow_tot", "qpf_tot"]
     regions_only = ["conus", "na"]
     keep_runs = 1                                            # one older run besides the newest (small storage)
