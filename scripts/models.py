@@ -313,6 +313,7 @@ class GEFS:
     """GEFS ensemble mean (and spread) from the 0.5 degree 'a' files, which reach day 16."""
     id, name, res, meteo, spread, ens = "gefs", "GEFS Mean", "0.5°", False, True, True
     acc = True
+    ensmeteo = True                  # the airport meteograms use all 31 members (ens.GEFSMem); the maps stay the mean
     hours = list(range(0, 241, 6)) + list(range(252, 385, 12))
     fields = {"t2m": ":TMP:2 m above ground", "rh2": ":RH:2 m above ground", "msl": ":PRMSL:mean sea level",
               "u10": ":UGRD:10 m above ground", "v10": ":VGRD:10 m above ground", "apcp": ":APCP:surface",
@@ -362,6 +363,11 @@ class GEFS:
                 for k in sp:
                     try: out[k] = cls._get(Hs, k, cls.fields[k[:-2]])
                     except Exception as e: print(f"  [gefs spr f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+        if _ens.AIRPORTS:                                      # every member at the airports, for Member View & Mean
+            try:
+                E = _ens.GEFSMem.load(run, f, ["t2m"])
+                if E and E.get("_ens"): out["_ens"] = E["_ens"]
+            except Exception as e: print(f"  [gefs members f{f:03d}] {type(e).__name__}: {str(e)[:120]}", flush=True)
         return out
 
 class _ECMWFOpen:

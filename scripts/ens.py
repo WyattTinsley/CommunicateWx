@@ -373,6 +373,37 @@ class AIGEFS(_NcepEns):
             out["snow"] = _snow_from_temps(ap, raw["t2m"], raw["t850"])
         return out
 
+class GEFSMem(_NcepEns):
+    """NOAA GEFS members (control + 30), 0.5 degree, from NOAA's open copy on Amazon (no NOMADS rate limit). Used only
+    for the airport meteograms (Member View & Mean, plumes...) of the GEFS model: its maps stay the GEFS mean."""
+    id, name, res = "gefs", "NOAA GEFS", "0.5°"
+    throttle = None; threads = 16; run_step = 6; kinds = ("a",)
+    want = dict(GEPS.want, gust=("a", [":GUST:surface:"]))
+    @classmethod
+    def members(cls, run): return ["c00"] + [f"p{i:02d}" for i in range(1, 31)]
+    @classmethod
+    def url(cls, run, f, m, kind): return f"https://noaa-gefs-pds.s3.amazonaws.com/gefs.{run:%Y%m%d}/{run:%H}/atmos/pgrb2ap5/ge{m}.t{run:%H}z.pgrb2a.0p50.f{f:03d}"
+    @classmethod
+    def tasks(cls, run, f):
+        T = super().tasks(run, f)
+        if T and f > 240 and f % 12 == 0:                     # the maps step 12 hours past day 10: add the 6 hours before from the file in between
+            for m, spec in T.items():
+                u = cls.url(run, f - 6, m, "a"); rows = _idx(u, None); r = _match(rows, [f":APCP:surface:{f - 12}-{f - 6} hour acc"])
+                if r: spec["apcp_b"] = (u, r)
+                r = _match(rows, [f":CSNOW:surface:{f - 12}-{f - 6} hour"])
+                if r: spec["csnow_b"] = (u, r)
+        return T
+    @classmethod
+    def derive(cls, raw, units, f):
+        out = GEPS.derive(raw, units, f); out["gust"] = raw.get("gust")
+        b = raw.get("apcp_b")
+        if b is not None and out.get("apcp") is not None:
+            cs = raw.get("csnow_b")
+            sb = b * np.clip(cs, 0, 1) if cs is not None else (_snow_from_temps(b, raw["t2m"], raw["t850"]) if raw.get("t850") is not None and raw.get("t2m") is not None else None)
+            out["apcp"] = out["apcp"] + b
+            if out.get("snow") is not None and sb is not None: out["snow"] = out["snow"] + sb
+        return out
+
 def _snow_from_temps(apcp, t2m, t850):
     """No precipitation type in the file: call it snow when 850 mb is at or below 0 C and the surface at or below
     1.5 C, with a half share in a narrow band just above that (a simple, common rule of thumb)."""
