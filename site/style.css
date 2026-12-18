@@ -606,3 +606,27 @@ body[data-page=models] main{max-width:1560px}
 .imgview{position:fixed;inset:0;z-index:96;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;gap:8px}
 .imgview img{max-width:100%;max-height:85vh;-webkit-touch-callout:default;user-select:auto}
 .iv-top{display:flex;gap:10px;align-items:center;color:#fff;font-size:14px}
+/* Race Weather: radar, next race, schedule */
+.rc-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:12px 0}
+@media (max-width:760px){.rc-top{grid-template-columns:1fr}}
+.rc-rbox{position:relative;border:1px solid var(--ln);border-radius:12px;overflow:hidden;background:var(--pn)}
+.rc-rh{display:flex;justify-content:space-between;padding:6px 10px;font-size:14px}.rc-rt{color:var(--mut,#8a96a3)}
+.rc-radar{height:240px}
+.rc-rl{position:absolute;right:8px;bottom:8px;z-index:500;background:rgba(10,27,48,.85);color:#fff;padding:3px 8px;border-radius:6px;font-size:13px;text-decoration:none}
+.rc-next{border:1px solid var(--ln);border-radius:12px;padding:10px 14px;background:var(--pn)}
+.rc-next h3{margin:0 0 4px;font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut,#8a96a3)}
+.rc-nn{font:700 22px "Barlow Condensed",sans-serif}.rc-nw{font-size:15px;margin-bottom:6px}
+.rc-fcg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.rc-fcg div{display:flex;flex-direction:column;align-items:flex-start}.rc-fcg b{font:700 22px "Barlow Condensed",sans-serif}.rc-fcg span{font-size:12px;color:var(--mut,#8a96a3)}
+.rc-say{font-weight:600;margin:8px 0 0}
+.rc-sched{margin-top:24px}
+.rc-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:4px}
+.rc-lb{width:100%;display:grid;grid-template-columns:110px 1fr 1fr 70px;gap:8px;align-items:center;text-align:left;background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:7px 10px;color:inherit;font:inherit;cursor:pointer}
+.rc-lb:hover{border-color:#f2a900}.rc-ln{font-weight:600}.rc-lt,.rc-lh{color:var(--mut,#8a96a3);font-size:14px}
+.rc-list li.done{opacity:.5}.rc-list li.nx .rc-lb{border-color:#f2a900;box-shadow:0 0 0 1px #f2a900 inset}
+@media (max-width:640px){.rc-lb{grid-template-columns:80px 1fr 56px}.rc-lt{display:none}.rc-fcg{grid-template-columns:repeat(2,1fr)}}
+/* Meteograms: tall charts (stacked panels, member views) shrink to fit one screen on computers and tablets */
+@media (min-width:761px){.mwrap>svg.mchart,.mwrap .edchart{max-height:calc(100vh - 150px);width:auto;max-width:100%;margin:0 auto}}
+.hero-more{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.hero-more a{color:#fff;text-decoration:none;font-size:14px;padding:5px 12px;border-radius:999px;background:rgba(10,27,48,.55);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(4px)}
+.hero-more a:hover{background:rgba(10,27,48,.8);border-color:#f2a900}

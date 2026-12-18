@@ -417,7 +417,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
         const c=[G.ll[j*G.nx+i],G.ll[j*G.nx+i+1],G.ll[(j+1)*G.nx+i],G.ll[(j+1)*G.nx+i+1]];if(c.some(q=>!q))return toast("No sounding off the map edge.");
         const ax=fx-i,ay=fy-j,uw=c.map(q=>q[0]);if(Math.max(...uw)-Math.min(...uw)>180)return;
         const lerp=k=>(c[0][k]*(1-ax)+c[1][k]*ax)*(1-ay)+(c[2][k]*(1-ax)+c[3][k]*ax)*ay,lat=lerp(1),lon=lerp(0);
-        if(!window.openSounding)await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="tools.js?v="+(window.CWX_V||"");sc.onload=ok;sc.onerror=no;document.head.append(sc)});
+        if(!window.openSounding)await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="tools.js?v="+(((document.querySelector('script[src^="app.js"]')||{}).src||"").split("?v=")[1]||"");sc.onload=ok;sc.onerror=no;document.head.append(sc)});
         window.openSounding(lat,lon,S.m.id,Date.parse(S.m.run+"Z")+S.f*3600e3)}catch(err){toast("Soundings aren't available for this map yet.")}}
     addEventListener("scroll",()=>{tip.hidden=true},{passive:true})}
   const runp=h("div",{class:"runp"}),selbar=h("div",{class:"selbar"});

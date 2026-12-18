@@ -4,7 +4,35 @@
   "items": [
    [
     "new",
-    "Soundings & Cross Sections: tap anywhere for a Skew-T, or draw a line for a cross section, from 6 models."
+    "Click any spot on a model map for a sounding (Skew-T) at that time, like Tropical Tidbits."
+   ],
+   [
+    "new",
+    "Race Weather: live radar at each track, the 2027 Cup schedule, and race-day forecasts."
+   ],
+   [
+    "new",
+    "Right-click a map to copy it, or use Share › Open image to copy on a phone."
+   ],
+   [
+    "new",
+    "Save a GIF of just the hours you want (for example F228 to F384)."
+   ],
+   [
+    "improved",
+    "Dew point and 850 mb temperature maps now match the 2 m temperature look."
+   ],
+   [
+    "improved",
+    "Snowfall amounts printed on more snow maps."
+   ],
+   [
+    "improved",
+    "Meteograms fit on one screen on computers."
+   ],
+   [
+    "new",
+    "16 new Learn guides: vorticity, soundings, severe ingredients, lake-effect snow and more."
    ],
    [
     "new",

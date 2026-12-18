@@ -139,15 +139,66 @@ const TRACKS=[["Daytona International Speedway","Daytona Beach, FL",29.1852,-81.
   ["World Wide Technology Raceway","Madison, IL",38.6512,-90.1360],["Iowa Speedway","Newton, IA",41.6770,-93.0141],["Kansas Speedway","Kansas City, KS",39.1157,-94.8311],["Texas Motor Speedway","Fort Worth, TX",33.0372,-97.2828],
   ["Circuit of the Americas","Austin, TX",30.1328,-97.6411],["Nashville Superspeedway","Lebanon, TN",36.0453,-86.4115],["Homestead-Miami Speedway","Homestead, FL",25.4517,-80.4089],["Phoenix Raceway","Avondale, AZ",33.3747,-112.3112],
   ["Las Vegas Motor Speedway","Las Vegas, NV",36.2719,-115.0103],["Sonoma Raceway","Sonoma, CA",38.1615,-122.4547],["Los Angeles Memorial Coliseum","Los Angeles, CA",34.0141,-118.2879],["Chicago Street Course","Chicago, IL",41.8758,-87.6189],
-  ["North Wilkesboro Speedway","North Wilkesboro, NC",36.1440,-81.0739],["Bowman Gray Stadium","Winston-Salem, NC",36.0849,-80.2348],["Rockingham Speedway","Rockingham, NC",34.9776,-79.6101],["Autódromo Hermanos Rodríguez","Mexico City",19.4042,-99.0907]];
+  ["North Wilkesboro Speedway","North Wilkesboro, NC",36.1440,-81.0739],["Bowman Gray Stadium","Winston-Salem, NC",36.0849,-80.2348],["Rockingham Speedway","Rockingham, NC",34.9776,-79.6101],["Autódromo Hermanos Rodríguez","Mexico City",19.4042,-99.0907],
+  ["Chicagoland Speedway","Joliet, IL",41.4747,-88.0583],["Naval Base Coronado","Coronado, CA",32.6990,-117.2150]];
+// 2027 Cup Series (NASCAR's released schedule). Start times: only the Clash and Daytona 500 are out so far; the rest say "not announced",
+// and race-day forecasts use a usual start (3 p.m. ET day races, 7:30 p.m. ET night races) until NASCAR posts the real ones. [date, ET "HH:MM" or "", night?, race, track]
+const CUP27=[["2027-02-13","20:00",1,"Clash at Daytona (exhibition)","Daytona International Speedway"],["2027-02-18","",1,"Duels at Daytona","Daytona International Speedway"],
+  ["2027-02-21","14:30",0,"Daytona 500","Daytona International Speedway"],["2027-02-28","",0,"Autotrader 400","Atlanta Motor Speedway"],["2027-03-07","",0,"Texas Grand Prix","Circuit of the Americas"],
+  ["2027-03-14","",0,"Straight Talk Wireless 500","Phoenix Raceway"],["2027-03-21","",0,"Pennzoil 400","Las Vegas Motor Speedway"],["2027-04-04","",0,"Goodyear 400","Darlington Raceway"],
+  ["2027-04-11","",0,"Food City 500","Bristol Motor Speedway"],["2027-04-18","",0,"Cook Out 400","Martinsville Speedway"],["2027-04-25","",0,"Jack Link's 500","Talladega Superspeedway"],
+  ["2027-05-02","",0,"Würth 400","Texas Motor Speedway"],["2027-05-09","",0,"AdventHealth 400","Kansas Speedway"],["2027-05-16","",0,"Dover 400","Dover Motor Speedway"],
+  ["2027-05-23","",1,"All-Star Race (exhibition)","North Wilkesboro Speedway"],["2027-05-30","",1,"Coca-Cola 600","Charlotte Motor Speedway"],["2027-06-06","",0,"Cracker Barrel 400","Nashville Superspeedway"],
+  ["2027-06-13","",0,"Pocono 400","Pocono Raceway"],["2027-06-20","",0,"FireKeepers Casino 400","Michigan International Speedway"],["2027-06-27","",0,"Chicagoland 400","Chicagoland Speedway"],
+  ["2027-07-04","",1,"Iowa Corn 350","Iowa Speedway"],["2027-07-11","",0,"Toyota / Save Mart 350","Sonoma Raceway"],["2027-07-18","",0,"Quaker State 400","Atlanta Motor Speedway"],
+  ["2027-07-25","",0,"Brickyard 400","Indianapolis Motor Speedway"],["2027-08-01","",0,"San Diego street race","Naval Base Coronado"],["2027-08-14","",1,"Bristol Night Race","Bristol Motor Speedway"],
+  ["2027-08-22","",0,"Enjoy Illinois 300","World Wide Technology Raceway"],["2027-08-28","",1,"Coke Zero Sugar 400","Daytona International Speedway"],["2027-09-05","",1,"Southern 500","Darlington Raceway"],
+  ["2027-09-11","",1,"Cook Out 400 (Chase)","Richmond Raceway"],["2027-09-19","",0,"Watkins Glen (Chase)","Watkins Glen International"],["2027-09-26","",0,"New Hampshire (Chase)","New Hampshire Motor Speedway"],
+  ["2027-10-03","",0,"Hollywood Casino 400 (Chase)","Kansas Speedway"],["2027-10-10","",1,"South Point 400 (Chase)","Las Vegas Motor Speedway"],["2027-10-17","",0,"Bank of America 400 (Chase)","Charlotte Motor Speedway"],
+  ["2027-10-24","",0,"Phoenix (Chase)","Phoenix Raceway"],["2027-10-31","",0,"YellaWood 500 (Chase)","Talladega Superspeedway"],["2027-11-07","",0,"Xfinity 500 (Chase)","Martinsville Speedway"],
+  ["2027-11-14","",0,"Championship Race","Homestead-Miami Speedway"]];
+// a race's start as a UTC time (ET start; Eastern is UTC-5 until Mar 14, 2027 and after Nov 7, 2027, else UTC-4)
+const raceStart=r=>{const tm=r[1]||(r[2]?"19:30":"15:00"),dst=r[0]>="2027-03-14"&&r[0]<"2027-11-07";return Date.parse(`${r[0]}T${tm}:00${dst?"-04:00":"-05:00"}`)};
 window.racePage=function(){
   let cur=(()=>{try{return localStorage.getItem("cwx.track")||TRACKS[0][0]}catch(e){return TRACKS[0][0]}})();
   const sel=h("select",{"aria-label":"Track"},TRACKS.map(t=>h("option",{value:t[0],text:`${t[0]} (${t[1]})`,selected:t[0]===cur})));
-  const out=h("div",{class:"rc-out"});
-  app.append(h("h1",{text:"Race Weather"}),h("p",{class:"lede tl-lede",text:"Will it rain at the track? The next 7 days at every NASCAR track, hour by hour, with the chance of rain from about 80 ensemble runs and what the main models say."}),
-    h("div",{class:"tl-bar"},[h("label",{class:"selb"},[h("span",{text:"Track"}),sel])]),out,omCredit());
+  const out=h("div",{class:"rc-out"}),top=h("div",{class:"rc-top"}),sched=h("section",{class:"rc-sched"});
+  app.append(h("h1",{text:"Race Weather"}),h("p",{class:"lede tl-lede",text:"Will it rain at the track? Live radar, the race-day forecast and the next 7 days at every NASCAR track, plus the 2027 Cup schedule."}),
+    h("div",{class:"tl-bar"},[h("label",{class:"selb"},[h("span",{text:"Track"}),sel])]),top,out,sched,omCredit());
+  // small live radar (last 50 minutes, IEM NEXRAD mosaic) centred on the track
+  const radEl=h("div",{class:"rc-radar","aria-label":"Live radar near the track"}),radT=h("span",{class:"rc-rt"}),nextEl=h("div",{class:"rc-next"});
+  top.append(h("div",{class:"rc-rbox"},[h("div",{class:"rc-rh"},[h("b",{text:"Live radar"}),radT]),radEl,h("a",{class:"rc-rl",href:"radar.html",text:"Full radar ›"})]),nextEl);
+  let rmap=null,rlay=[],rk=0,rtimer=0;
+  function radar(t){if(!window.L)return;if(!rmap){rmap=L.map(radEl,{zoomControl:false,attributionControl:false,scrollWheelZoom:false});baseMap(rmap);fixSize(rmap,radEl)}
+    rmap.setView([t[2],t[3]],7);if(rmap._pin)rmap._pin.remove();rmap._pin=L.circleMarker([t[2],t[3]],{radius:5,color:"#111",weight:2,fillColor:"#f2a900",fillOpacity:1}).addTo(rmap);
+    if(!rlay.length){const m=[50,40,30,20,10,0];rlay=m.map(x=>L.tileLayer(`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913${x?"-m"+String(x).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/3e5)}`,{opacity:0,zIndex:5}).addTo(rmap));rlay.ago=m;
+      clearInterval(rtimer);rtimer=setInterval(()=>{if(document.hidden)return;rlay.forEach((l,i)=>l.setOpacity(i===rk?.75:0));const a=rlay.ago[rk];radT.textContent=a?`${a} min ago`:"Now";rk=(rk+1)%rlay.length},700)}}
+  function nextRace(t){const now=Date.now(),R=CUP27.filter(r=>r[4]===t[0]&&raceStart(r)>now-4*36e5);
+    if(!R.length){nextEl.replaceChildren(h("h3",{text:"Next race"}),h("p",{class:"note",text:"No Cup race at this track on the 2027 schedule."}));return}
+    const r=R[0],st=raceStart(r),days=Math.ceil((st-now)/864e5),when=new Date(st);
+    const fmt=when.toLocaleString([],{weekday:"long",month:"long",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"America/New_York"})+" ET";
+    const fc=h("div",{class:"rc-fc"},[h("p",{class:"note",text:days>15?`Race-day forecast shows up ${days-15} days from now (about 15 days before the race).`:"Loading the race-day forecast…"})]);
+    nextEl.replaceChildren(h("h3",{text:"Next race"}),h("div",{class:"rc-nn",text:r[3]}),h("div",{class:"rc-nw",text:(r[1]?"":"About ")+fmt}),
+      r[1]?null:h("p",{class:"note",text:"NASCAR hasn't posted this start time yet. The forecast uses a usual start for now."}),fc,R.length>1?h("p",{class:"note",text:`Also here in 2027: ${R.slice(1).map(x=>x[3]+" ("+new Date(x[0]+"T12:00").toLocaleDateString([],{month:"short",day:"numeric"})+")").join(", ")}`}):null);
+    if(days>15)return;
+    const d0=new Date(st-6*36e5).toISOString().slice(0,13)+":00",d1=new Date(st+6*36e5).toISOString().slice(0,13)+":00",q=`latitude=${t[2]}&longitude=${t[3]}&timezone=GMT&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&start_hour=${d0}&end_hour=${d1}`;
+    Promise.all([fetch(`${OM}?${q}&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,precipitation_probability,cloud_cover&models=best_match`).then(x=>x.json()),
+      fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${q}&hourly=precipitation&models=gfs025,ecmwf_ifs025`).then(x=>x.json()).catch(()=>null)]).then(([D,E])=>{
+      const i=D.hourly.time.findIndex(x=>Date.parse(x+"Z")>=st);if(i<0)throw 0;const span=[i,i+1,i+2,i+3].filter(k=>k<D.hourly.time.length);
+      let pop=null;if(E&&E.hourly){const ks=Object.keys(E.hourly).filter(k=>/^precipitation/.test(k));let w=0,n=0;ks.forEach(k=>{const any=span.some(j=>(E.hourly[k][j]||0)>=.01);if(E.hourly[k][i]!=null){n++;if(any)w++}});pop=n?Math.round(w/n*100):null}
+      const T=Math.round(D.hourly.temperature_2m[i]),G=Math.round(Math.max(...span.map(k=>D.hourly.wind_gusts_10m[k]||0))),C=D.hourly.cloud_cover[i];
+      const say=pop==null?"":pop<15?"Dry":pop<35?"Small chance of rain":pop<60?"Rain possible":"Rain likely, delays possible";
+      fc.replaceChildren(h("div",{class:"rc-fcg"},[h("div",{},[h("b",{text:`${T}°`}),h("span",{text:"at the green flag"})]),h("div",{},[h("b",{text:pop==null?"–":pop+"%"}),h("span",{text:"chance of rain during the race"})]),
+        h("div",{},[h("b",{text:`${G} mph`}),h("span",{text:"top gusts"})]),h("div",{},[h("b",{text:C>=70?"Cloudy":C>=35?"Partly cloudy":"Mostly sunny"}),h("span",{text:"sky"})])]),h("p",{class:"rc-say",text:say}))})
+      .catch(()=>fc.replaceChildren(h("p",{class:"note",text:"Couldn't load the race-day forecast right now."})))}
+  // the season list: tap a race to see that track
+  {const now=Date.now(),nx=CUP27.find(r=>raceStart(r)>now-4*36e5);
+    sched.append(h("h2",{text:"2027 Cup Series schedule"}),h("p",{class:"note",text:"Times are Eastern. Tap a race for that track's weather. Start times fill in as NASCAR releases them."}),
+      h("ol",{class:"rc-list"},CUP27.map(r=>h("li",{class:(r===nx?"nx ":"")+(raceStart(r)<now-4*36e5?"done":"")},[h("button",{class:"rc-lb",onclick(){sel.value=r[4];cur=r[4];try{localStorage.setItem("cwx.track",cur)}catch(e){}go();scrollTo({top:0,behavior:"smooth"})}},[
+        h("span",{class:"rc-ld",text:new Date(r[0]+"T12:00").toLocaleDateString([],{weekday:"short",month:"short",day:"numeric"})}),h("span",{class:"rc-ln",text:r[3]}),
+        h("span",{class:"rc-lt",text:r[4]}),h("span",{class:"rc-lh",text:r[1]?new Date(raceStart(r)).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"}):"TBA"})])]))))}
   sel.onchange=()=>{cur=sel.value;try{localStorage.setItem("cwx.track",cur)}catch(e){}go()};
-  async function go(){const t=TRACKS.find(x=>x[0]===cur);out.replaceChildren(h("p",{class:"note",text:"Loading…"}));
+  async function go(){const t=TRACKS.find(x=>x[0]===cur)||TRACKS[0];radar(t);nextRace(t);out.replaceChildren(h("p",{class:"note",text:"Loading…"}));
     try{const base=`latitude=${t[2]}&longitude=${t[3]}&timezone=auto&forecast_days=7&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch`;
       const [E,Dt]=await Promise.all([fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${base}&hourly=precipitation&models=gfs025,ecmwf_ifs025`).then(r=>r.json()),
         fetch(`${OM}?${base}&hourly=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&models=best_match`).then(r=>r.json())]);
@@ -161,7 +212,7 @@ window.racePage=function(){
           h("div",{class:"rc-t",text:`${Math.round(Dt.daily.temperature_2m_max[k])}° / ${Math.round(Dt.daily.temperature_2m_min[k])}°`}),
           h("div",{class:"rc-p",text:`${say}${mx!=null?` · ${mx}%`:""}`}),
           wet.length?h("div",{class:"rc-w",text:`Wettest hours: ${hrs(wet)}`}):null,
-          h("div",{class:"rc-x",text:`Main-model rain: ${(Dt.daily.precipitation_sum[k]||0).toFixed(2)} in`})])});
+          h("div",{class:"rc-x",text:`Model rain total: ${(Dt.daily.precipitation_sum[k]||0).toFixed(2)} in`})])});
       // hourly strip for the next 72 hours
       const now=Date.now(),hh=H.time.map((t2,i)=>i).filter(i=>Date.parse(H.time[i])>=now-36e5).slice(0,72);
       const W=1000,Ht=210,Lf=36,Rt=W-10,X=k=>Lf+k/(hh.length-1)*(Rt-Lf),svg=S_("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart",role:"img","aria-label":"Rain chance by hour"});
