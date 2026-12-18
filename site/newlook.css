@@ -120,9 +120,9 @@ html.nl.phone .nl-rbox .rscope{height:64vh;height:64dvh;min-height:420px;border-
 html.nl.phone .nl-wl{max-height:none}
 
 /* ---------- models: narrow product list, big map, the hour grid as a dark strip under the map ---------- */
-html.nl .modwrap{grid-template-columns:205px minmax(0,1fr);gap:14px}
-html.nl .modwrap>.side.prod{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
-html.nl .modwrap>.side.reg{grid-column:2;grid-row:2;position:static;max-height:none;background:var(--hd);color:#fff;border-radius:var(--r)!important;padding:12px 16px}
+html.nl:not(.phone) .modwrap{grid-template-columns:205px minmax(0,1fr);gap:14px}
+html.nl:not(.phone) .modwrap>.side.prod{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+html.nl:not(.phone) .modwrap>.side.reg{grid-column:2;grid-row:2;position:static;max-height:none;background:var(--hd);color:#fff;border-radius:var(--r)!important;padding:12px 16px}
 html.nl .modwrap .runp{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:0;margin:0;background:none}
 html.nl .modwrap .runp .ftl,html.nl .modwrap .runp .ftv,html.nl .modwrap .runp .prog,html.nl .modwrap .runp .hleg{margin:0;color:#cfdbe8}
 html.nl .modwrap .runp .ftv{color:#fff;font-size:18px}html.nl .modwrap .runp .ftv b{color:var(--acc)}
@@ -236,3 +236,19 @@ html.nl.phone .vbar{top:6px}
 html.nl .tl-bar .seg button{white-space:nowrap;padding:9px 16px;border:0;font:700 15px "Barlow Condensed",sans-serif}
 html.nl .tl-bar .seg button[aria-pressed=true]{background:var(--acc);color:#111}
 html.nl .tl-bar .seg{display:flex;gap:4px;border:0;background:var(--bg);border-radius:999px;padding:4px}
+html.nl :is(.card,.tile,.editorial,.lsec,.dcard,.wk) :is(.card,.trend,.tile,.glance){box-shadow:none}
+/* models on phones: the whole map at full width, compact controls */
+html.nl.phone .mtabwrap .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px}
+html.nl.phone .mtabwrap .tabs button{flex:none;min-height:38px;padding:0 12px;font-size:14px}
+html.nl.phone .pbar{position:static;margin:0 0 8px}
+html.nl.phone .pbar button{min-height:38px;border-radius:999px;border:0;box-shadow:var(--sh);background:var(--pn)}
+html.nl.phone .selbar{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+html.nl.phone .selb{min-width:0}html.nl.phone .selb>span{display:none}
+html.nl.phone .selb select{width:100%;max-width:none;min-height:38px;padding:4px 12px;font-size:14px}
+html.nl.phone .modwrap .vbar{gap:5px;padding:7px 8px;border-radius:22px}
+html.nl.phone .modwrap .vbar button,html.nl.phone .modwrap .vbar select{min-height:36px;padding:0 10px;font-size:14px}
+html.nl.phone .modwrap .vbar :is(.cmpb,[aria-label="First hour"],[aria-label="Last hour"],[aria-label="Playback speed"],.opb),html.nl.phone .modwrap .vbar .nl-tb+.nl-tb,html.nl.phone .modwrap .vbar .nl-sp{display:none!important}
+html.nl.phone .modwrap .vstage{padding:4px;border-radius:18px}
+html.nl.phone .modwrap .vstage>.mapcv{max-width:100%;border-radius:12px}
+html.nl.phone main{overflow-x:hidden}
+html.nl.phone .modwrap>.side.reg.open{background:var(--hd);color:#fff}html.nl.phone .modwrap>.side.reg .pclose{background:#16304f;color:#fff}
