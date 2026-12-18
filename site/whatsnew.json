@@ -3,6 +3,14 @@
   "date": "2026-12-18",
   "items": [
    [
+    "new",
+    "Vorticity maps (500, 700 and 850 mb height & absolute vorticity) for the GFS, Euro, Euro AI, AI GFS, CMC and GEFS."
+   ],
+   [
+    "fix",
+    "Models page: fixed the white panels, the map shows at its real size, and the product lists use standard names without emojis."
+   ],
+   [
     "fix",
     "Models stopped getting stuck overnight (the map server was running out of open files)."
    ],
