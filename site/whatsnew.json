@@ -4,6 +4,30 @@
   "items": [
    [
     "new",
+    "Soundings & Cross Sections: tap anywhere for a Skew-T, or draw a line for a cross section, from 6 models."
+   ],
+   [
+    "new",
+    "Observations: live readings from about 2,500 stations, and observed snowfall maps."
+   ],
+   [
+    "new",
+    "Tropical: hurricane model tracks (spaghetti plots), intensity forecasts and the NHC outlook."
+   ],
+   [
+    "new",
+    "New models: ICON, the Canadian RGEM and the National Blend of Models (NBM)."
+   ],
+   [
+    "new",
+    "Race Weather: rain chances and temperatures for every NASCAR track."
+   ],
+   [
+    "new",
+    "Forecast pages for 725 towns, and shared map links now show the map as the preview."
+   ],
+   [
+    "new",
     "Vorticity maps (500, 700 and 850 mb height & absolute vorticity) for the GFS, Euro, Euro AI, AI GFS, CMC and GEFS."
    ],
    [

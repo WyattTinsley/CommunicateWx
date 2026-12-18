@@ -220,7 +220,7 @@ window.racePage=function(){
           h("div",{class:"rc-t",text:`${Math.round(Dt.daily.temperature_2m_max[k])}° / ${Math.round(Dt.daily.temperature_2m_min[k])}°`}),
           h("div",{class:"rc-p",text:`${say}${mx!=null?` · ${mx}%`:""}`}),
           wet.length?h("div",{class:"rc-w",text:`Wettest hours: ${hrs(wet)}`}):null,
-          h("div",{class:"rc-x",text:`Rain total ${(Dt.daily.precipitation_sum[k]||0).toFixed(2)} in`})])});
+          h("div",{class:"rc-x",text:`Main-model rain: ${(Dt.daily.precipitation_sum[k]||0).toFixed(2)} in`})])});
       // hourly strip for the next 72 hours
       const now=Date.now(),hh=H.time.map((t2,i)=>i).filter(i=>Date.parse(H.time[i])>=now-36e5).slice(0,72);
       const W=1000,Ht=210,Lf=36,Rt=W-10,X=k=>Lf+k/(hh.length-1)*(Rt-Lf),svg=S_("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart",role:"img","aria-label":"Rain chance by hour"});
