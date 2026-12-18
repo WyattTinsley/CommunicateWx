@@ -1290,7 +1290,7 @@ def _land_mask(lon, lat):
             LO, LA = np.meshgrid(np.where(np.asarray(lon) > 180, np.asarray(lon) - 360, lon), lat)
             _LMASK[key] = shapely.contains_xy(land, LO, LA)
     return _LMASK[key]
-def _city_labels(ax, proj, pc, arr, lon, lat, R):
+def _city_labels(ax, proj, pc, arr, lon, lat, R, fmt=None, skip=None):
     """Temperature at each city in view, with the city name under it on zoomed maps (broadcast style)."""
     import matplotlib.patheffects as pe
     x0, x1, y0, y1 = R["ext"]; lon = np.asarray(lon); lat = np.asarray(lat); LOs = np.where(lon > 180, lon - 360, lon)
@@ -1306,14 +1306,14 @@ def _city_labels(ax, proj, pc, arr, lon, lat, R):
     for name, la, lo in cand:
         if not (x0 + .2 < lo < x1 - .2 and y0 + .2 < la < y1 - .2): continue
         i = int(np.abs(lat - la).argmin()); j = int(np.abs(LOs - lo).argmin()); v = arr[i, j]
-        if not np.isfinite(v): continue
+        if not np.isfinite(v) or (skip is not None and v < skip): continue
         px, py = proj.transform_point(lo, la, pc)
         if not (xl[0] < px < xl[1] and yl[0] < py < yl[1]): continue
         qx, qy = toPix((px, py))
         if any((qx - a) ** 2 + ((qy - b) * 1.6) ** 2 < gap ** 2 for a, b in placed): continue
         placed.append((qx, qy))
         ax.plot(px, py, "o", ms=2.6, color="#111", zorder=8)
-        ax.annotate(f"{round(v) + 0:.0f}\u00b0", (px, py), xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=10 if names else 9.5, fontweight="bold", color="#111", zorder=8,
+        ax.annotate(fmt(v) if fmt else f"{round(v) + 0:.0f}\u00b0", (px, py), xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=10 if names else 9.5, fontweight="bold", color="#111", zorder=8,
                     path_effects=[pe.withStroke(linewidth=2.6, foreground=(1, 1, 1, .85))])
         if names or name in keep:
             ax.annotate(name, (px, py), xytext=(0, -3), textcoords="offset points", ha="center", va="top", fontsize=7, color="#333", zorder=8,
@@ -1349,8 +1349,13 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     pc = ccrs.PlateCarree()
     proj = ccrs.LambertConformal(central_longitude=-100, central_latitude=45, standard_parallels=(33, 60)) if R["proj"] == "lcc" else ccrs.NorthPolarStereo(central_longitude=-100)
     fig = plt.figure(figsize=R["size"], dpi=100)
-    fig.patch.set_facecolor("#ffffff")
+    STY = os.environ.get("CWX_STYLE", "")                              # test-only looks (terrain, thin, dark, cities); empty = today's look
+    fig.patch.set_facecolor("#0b121a" if STY == "dark" else "#ffffff")
     ax = fig.add_axes([0.012, 0.115, 0.976, 0.815], projection=proj)
+    if STY == "dark": ax.set_facecolor("#0f1822"); ax.add_feature(cf.LAND, facecolor="#18232f", zorder=0)
+    if STY == "terrain":
+        try: im = ax.stock_img(); im.set_alpha(.55); im.set_zorder(0)
+        except Exception as e: print("terrain", e)
     if R["ext"]: ax.set_extent(R["ext"], pc)
     else:
         ax.set_extent([-180, 180, 18, 90], pc)
@@ -1450,11 +1455,17 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         lines = [(cf.COASTLINE.with_scale(res), 1.0, "#000"), (cf.BORDERS.with_scale(res), 1.2, "#000")]
         if region != "nh":
             lines.append((cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), .8 if big else 1.1, "#1e1e1e"))
+        if STY in ("thin", "terrain", "dark", "cities"):                # lighter outlines, no white halo
+            col = "#c9d6e2" if STY == "dark" else "#46525e"; halo = (0, 0, 0, 0)
+            lines = [(f, lw * .55, col) for f, lw, _ in lines]
         for feat, lw, col in lines:
             ax.add_feature(feat, facecolor="none", edgecolor=halo, linewidth=lw + 1.8, zorder=5)
         for feat, lw, col in lines:
             ax.add_feature(feat, facecolor="none", edgecolor=col, linewidth=lw, zorder=5.2)
-    if label_data is not None and R["ext"] is not None and not bcast:
+    if STY == "cities" and not bcast and not P_.get("ptype") and R["ext"] is not None and arr is not None:
+        u = P_.get("units") or ""
+        _city_labels(ax, proj, pc, np.asarray(arr), plon if False else lon, lat, R, fmt=(lambda v: f'{v:.1f}"') if u == "in" else (lambda v: f"{v:.0f}"), skip=.1 if u == "in" else None)
+    if label_data is not None and R["ext"] is not None and not bcast and STY != "cities":
         import matplotlib.patheffects as pe
         v, vlon, vlat = label_data
         amt = P_.get("labels") == "amt"                                        # amounts (snow): 0.5, 1, 2.5, 12 ... and nothing where it's dry
@@ -1488,7 +1499,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     try:
         if P_.get("ptype"): raise ValueError
         vv = np.asarray(arr, dtype="float64"); vv = vv[np.isfinite(vv)]
-        if vv.size: fig.text(.988, .052, f"Max: {vv.max():.1f} \u2022 Min: {vv.min():.1f}", fontsize=8.5, fontweight="bold", ha="right", va="bottom", color="#111")
+        if vv.size: fig.text(.988, .052, f"Max: {vv.max():.1f} \u2022 Min: {vv.min():.1f}", fontsize=8.5, fontweight="bold", ha="right", va="bottom", color="#e6eef5" if STY == "dark" else "#111")
     except Exception: pass
     # header strip + colour bar
     fig.patches.append(Rectangle((0, .935), 1, .065, transform=fig.transFigure, facecolor="#0a1b30", edgecolor="none", zorder=0))
@@ -1506,6 +1517,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         to_webp(fig, path); plt.close(fig); return
     cax = fig.add_axes([0.08, 0.05, 0.62, 0.02])
     cb = fig.colorbar(cs, cax=cax, orientation="horizontal"); cb.ax.tick_params(labelsize=8, length=2)
+    if STY == "dark": cb.ax.tick_params(colors="#e6eef5"); cb.ax.xaxis.label.set_color("#e6eef5")
     lv_ = P_["levels"]; nl = len(lv_)
     if bcast: cb.set_ticks(list(range(-40, 121, 10)) if bc_scale == "F" else list(range(-40, 41, 5))); cb.outline.set_visible(False)
     elif nl > 40: cb.set_ticks(lv_[::10])
