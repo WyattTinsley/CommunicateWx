@@ -351,7 +351,8 @@ def _rings(g):
     for poly in polys:
         for ring in poly:
             r = _simplify([[round(x, 2), round(y, 2)] for x, y, *_ in ring])
-            if len(r) >= 4: out.append(r)
+            xs, ys = [q[0] for q in r], [q[1] for q in r]
+            if len(r) >= 4 and (max(xs) - min(xs)) + (max(ys) - min(ys)) > 0.1: out.append(r)   # tiny slivers can't change a town's answer
     return out
 def outlook_shapes():
     out = {"at": now.strftime("%Y-%m-%dT%H:%MZ")}
@@ -370,6 +371,7 @@ def outlook_shapes():
                 j = get(f"https://mapservices.weather.noaa.gov/vector/rest/services/outlooks/{svc}/MapServer/{lay}/query?where=1%3D1&outFields=cat,prob,start_date,end_date&maxAllowableOffset=0.05&geometryPrecision=2&f=geojson").json()
                 out[key + var] = [{"k": f["properties"].get("cat"), "p": f["properties"].get("prob"), "s": f["properties"].get("start_date"), "e": f["properties"].get("end_date"), "r": _rings(f["geometry"])} for f in j["features"] if f.get("geometry")]
             except Exception as e: print("cpc", key, var, e)
+    print("outlook shapes by product (KB):", {k: len(json.dumps(v, separators=(",", ":"))) // 1024 for k, v in out.items() if k != "at"})
     (OUT / "ol.json").write_text(json.dumps(out, separators=(",", ":")))
     print("outlook shapes:", (OUT / "ol.json").stat().st_size // 1024, "KB")
 try: outlook_shapes()
