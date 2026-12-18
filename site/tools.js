@@ -178,7 +178,7 @@ window.obsPage=function(){
       const html=`<span style="color:${col(o)}">${t}</span>`+(S.v==="wind"&&o.sknt>=1&&o.drct!=null?`<i style="transform:rotate(${o.drct+180}deg)">↑</i>`:"");
       L.marker([o.lat,o.lon],{icon:L.divIcon({className:"ob-pt",html,iconSize:[44,18],iconAnchor:[22,9]})}).bindTooltip(`${o.id} · ${o.name}<br>${OBS_VARS.find(x=>x[0]===S.v)[1]}: ${t} ${OBS_VARS.find(x=>x[0]===S.v)[2]}<br>${new Date(o.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`).addTo(layer)}
     when.textContent=`Updated ${new Date(d.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`}
-  function show(){vl.hidden=S.tab!=="st";sl.hidden=S.tab!=="snow";mapEl.hidden=S.tab!=="st";snowBox.hidden=S.tab!=="snow";key.hidden=S.tab!=="st";
+  function show(){const vis=(e,on)=>{e.style.display=on?"":"none"};vis(vl,S.tab==="st");vis(sl,S.tab==="snow");vis(mapEl,S.tab==="st");vis(snowBox,S.tab==="snow");vis(key,S.tab==="st");snowBox.hidden=false;
     if(S.tab==="st"){setTimeout(()=>map.invalidateSize(),0);plot();key.textContent=S.v==="wind"?"Wind in knots: speed, G = gust; arrows point where the wind blows.":S.v==="mslp"?"Sea level pressure in millibars (mb).":"Tap a number for the station and time."}
     else snow()}
   function snow(){const now=new Date(),tries=[];for(let k=0;k<6;k++){const t=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),Math.floor(now.getUTCHours()/6)*6)-k*6*36e5);
