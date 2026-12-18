@@ -626,3 +626,18 @@ html.nl .mstage h3{font:700 25px "Barlow Condensed",sans-serif!important;letter-
 html.nl .side{scrollbar-width:thin}
 html.nl .ol-key li{display:block;padding-left:20px;text-indent:-20px}html.nl .ol-key li span{display:inline}
 html.nl .nl-trmap img{max-height:560px;object-fit:contain}
+html.nl.phone .top nav{display:none!important}
+html.nl.phone .dgrid{display:grid!important;grid-template-columns:1fr!important;overflow:visible!important}
+html.nl.phone .dgrid>.dcard{width:auto!important;min-width:0!important}
+html.nl.phone .fc-agree{overflow-x:auto}
+html.nl.phone .mtbl td:first-child{width:auto}
+/* My Forecast on phones: the days as compact rows (tap one for the details), like the phone mockup */
+html.nl.phone .dgrid{gap:8px!important}
+html.nl.phone .dcard{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:10px 14px!important;border-radius:20px!important;cursor:pointer}
+html.nl.phone .dtop,html.nl.phone .dmain{display:contents}
+html.nl.phone .dtop>div{order:1;flex:0 0 74px}html.nl.phone .dtop h3{font-size:17px}html.nl.phone .dsub{display:none}
+html.nl.phone .dico{order:2;font-size:24px}
+html.nl.phone .conf{order:3}
+html.nl.phone .dmain>div{order:4;margin-left:auto}html.nl.phone .dkind{display:none}html.nl.phone .dtemp{font-size:20px}
+html.nl.phone .dcard>p{display:none;order:9;flex:1 0 100%;margin:4px 0 0}
+html.nl.phone .dcard.nl-open>p{display:block}
