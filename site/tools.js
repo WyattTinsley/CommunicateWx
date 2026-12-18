@@ -100,10 +100,11 @@ window.obsPage=function(){
   app.append(h("h1",{text:"Observations"}),h("p",{class:"lede tl-lede",text:"What's happening right now: the latest reading from about 2,500 airport weather stations, and how much snow actually fell."}),
     h("div",{class:"tl-bar"},[h("div",{class:"seg"},tabs),vl,sl,when]),mapEl,key,snowBox,
     h("p",{class:"note"},["Station data: NWS/FAA ASOS and AWOS stations via the ",h("a",{href:"https://mesonet.agron.iastate.edu/",target:"_blank",rel:"noopener",text:"Iowa Environmental Mesonet"}),". \"Today\" runs from local midnight at each station."]));
+  let obCard=null;
   if(typeof NL!=="undefined"&&NL){vl.classList.add("nl-off");const cw=h("div",{class:"nl-obchips",role:"group","aria-label":"What to show"});
     const paint=()=>cw.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.k===S.v)));
     cw.append(...OBS_VARS.map(([k,n])=>h("button",{"data-k":k,text:n,onclick(){vsel.value=k;vsel.onchange();paint()}})));paint();
-    const wrap=h("div",{class:"nl-obwrap"});mapEl.replaceWith(wrap);wrap.append(mapEl,cw);
+    const wrap=h("div",{class:"nl-obwrap"});mapEl.replaceWith(wrap);obCard=h("div",{class:"nl-obcard",hidden:true});wrap.append(mapEl,cw,obCard);
     new MutationObserver(()=>{wrap.style.display=mapEl.style.display}).observe(mapEl,{attributes:true,attributeFilter:["style"]})}
   const map=L.map(mapEl,{zoomSnap:.5,worldCopyJump:true}).setView(S.center,S.zoom);baseMap(map);fixSize(map,mapEl);
   map.on("moveend",()=>{save();plot()});
@@ -122,7 +123,12 @@ window.obsPage=function(){
     for(const o of list){const p=map.latLngToContainerPoint([o.lat,o.lon]);if(taken.some(q=>Math.abs(q.x-p.x)<minPx&&Math.abs(q.y-p.y)<(nl?30:16)))continue;taken.push(p);
       const t=txt(o);if(t==null)continue;
       const html=(nl?`<span class="nlb" style="background:${S.v==="mslp"?"#33475f":col(o)}">${t}</span>`:`<span style="color:${col(o)}">${t}</span>`)+(S.v==="wind"&&o.sknt>=1&&o.drct!=null?`<i style="transform:rotate(${o.drct+180}deg)">↑</i>`:"");
-      L.marker([o.lat,o.lon],{icon:L.divIcon({className:"ob-pt",html,iconSize:nl?[48,24]:[44,18],iconAnchor:nl?[24,12]:[22,9]})}).bindTooltip(`${o.id} · ${o.name}<br>${OBS_VARS.find(x=>x[0]===S.v)[1]}: ${t} ${OBS_VARS.find(x=>x[0]===S.v)[2]}<br>${new Date(o.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`).addTo(layer)}
+      L.marker([o.lat,o.lon],{icon:L.divIcon({className:"ob-pt",html,iconSize:nl?[48,24]:[44,18],iconAnchor:nl?[24,12]:[22,9]})}).bindTooltip(`${o.id} · ${o.name}<br>${OBS_VARS.find(x=>x[0]===S.v)[1]}: ${t} ${OBS_VARS.find(x=>x[0]===S.v)[2]}<br>${new Date(o.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`).on("click",()=>{if(!obCard)return;const V=OBS_VARS.find(x=>x[0]===S.v);
+        obCard.replaceChildren(h("button",{class:"nl-obx","aria-label":"Close",text:"×",onclick(){obCard.hidden=true}}),h("b",{text:o.name}),h("span",{class:"nl-obid",text:o.id}),
+          h("div",{class:"nl-obv"},[h("i",{class:"nl-dot"}),`${V[1]}: ${t} ${V[2]}`]),
+          h("small",{text:[o.tmpf!=null&&S.v!=="tmpf"?`Temp ${Math.round(o.tmpf)}°F`:"",o.dwpf!=null&&S.v!=="dwpf"?`Dew point ${Math.round(o.dwpf)}°F`:"",o.sknt!=null&&S.v!=="wind"?`Wind ${o.sknt<1?"calm":Math.round(o.sknt)+" kt"}`:""].filter(Boolean).join(" · ")}),
+          h("small",{text:"Reported "+new Date(o.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}));
+        obCard.querySelector(".nl-dot").style.background=S.v==="mslp"?"#33475f":col(o);obCard.hidden=false}).addTo(layer)}
     when.textContent=`Updated ${new Date(d.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`}
   function show(){const vis=(e,on)=>{e.style.display=on?"":"none"};vis(vl,S.tab==="st");vis(sl,S.tab==="snow");vis(mapEl,S.tab==="st");vis(snowBox,S.tab==="snow");vis(key,S.tab==="st");snowBox.hidden=false;
     if(S.tab==="st"){setTimeout(()=>map.invalidateSize(),0);plot();key.textContent=S.v==="wind"?"Wind in knots: speed, G = gust; arrows point where the wind blows.":S.v==="mslp"?"Sea level pressure in millibars (mb).":"Tap a number for the station and time."}
