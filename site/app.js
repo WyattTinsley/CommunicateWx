@@ -960,7 +960,7 @@ function nlHome(){
     const sp=sup.querySelector("p");if(sp)sp.textContent="Free with no ads. The map server costs about $20 a month.";
     if(app2){const ah=app2.querySelector("h2"),ap=app2.querySelector("p"),ab=app2.querySelector(".sup-btn");if(ah)ah.textContent="Put it on your home screen";if(ap)ap.textContent="One tap to radar and maps, like an app.";if(ab)ab.textContent="Add it"}}
   const ft=document.querySelector(".homefoot");
-  if(ft){const ps=[...ft.querySelectorAll("p")],links=[...ft.querySelectorAll("p a")].filter(a=>!/weather\.gov|#legal/.test(a.getAttribute("href")));
+  if(ft){const ps=[...ft.querySelectorAll("p")],KEEP=["about.html","learn.html","whatsnew.html","towns.html","gfs-vs-euro.html","snowfall-forecast-maps.html","hrrr-maps.html"],links=[...ft.querySelectorAll("p a")].filter(a=>KEEP.includes(a.getAttribute("href"))).sort((a,b)=>KEEP.indexOf(a.getAttribute("href"))-KEEP.indexOf(b.getAttribute("href")));
     const seen=new Set(),pills=links.filter(a=>{const k=a.getAttribute("href");if(seen.has(k))return false;seen.add(k);return true}).map(a=>h("a",{href:a.getAttribute("href"),text:a.textContent.replace(/\s*→\s*$/,"").replace("About CommunicateWx","About").replace("Learn to read the maps","Learn the maps")}));
     const legal=ps[ps.length-1],intro=ps[0],b=intro.querySelector("b");
     const txt=h("p",{class:"nl-fti"},[b,(" "+intro.childNodes[1]?.textContent||"").replace(/\s+/g," ").trim().replace(/^/," ")]);
