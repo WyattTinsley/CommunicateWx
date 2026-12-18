@@ -332,6 +332,10 @@ try:                                                          # active hurricane
 except Exception as e:
     print("tropics:", e)
     if not (OUT / "tropics.json").exists(): (OUT / "tropics.json").write_text('{"activeStorms":[]}')
+try:                                                          # hurricane model tracks for the Tropical page (NHC ATCF a-decks)
+    import tracks as _tracks
+    print("hurricane tracks:", _tracks.write_all(OUT / "tracks", json.loads((OUT / "tropics.json").read_text())))
+except Exception as e: print("hurricane tracks:", type(e).__name__, str(e)[:120])
 # Watches, warnings and advisories issued by county or zone (winter storms, floods, tornado/severe watches...).
 # IEM's feed has the shapes but is ~4 MB, so it is slimmed here once per build for the radar's alert layer:
 # marine zones dropped, each event's counties merged into one feature, coordinates rounded.
