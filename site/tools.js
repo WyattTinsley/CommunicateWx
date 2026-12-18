@@ -267,7 +267,7 @@ window.tropicalPage=function(){
           T.forEach(p=>{if(p[0]%24===0&&p[0]>0)L.circleMarker([p[1],p[2]],{radius:k==="OFCL"?5:3,color:m[2],weight:1,fillColor:kt(p[3]||0),fillOpacity:1}).bindTooltip(`${m[1]} · +${p[0]} h · ${p[3]??"?"} kt`).addTo(grp)})});
         if(d.best.length){const b=d.best.map(p=>[p[2],p[3]]);L.polyline(b,{color:dark()?"#fff":"#000",weight:3}).addTo(grp);all.push(...b);
           const l=d.best[d.best.length-1];L.circleMarker([l[2],l[3]],{radius:7,color:"#fff",weight:2,fillColor:kt(l[4]||0),fillOpacity:1}).bindTooltip(`Storm at ${l[0].slice(8,10)}Z: ${l[4]} kt`).addTo(grp)}}
-      draw();if(all.length)map.fitBounds(L.latLngBounds(all).pad(.15));
+      draw();const fit=()=>{map.invalidateSize();if(all.length)map.fitBounds(L.latLngBounds(all).pad(.15))};fit();setTimeout(fit,450);
       const items=d.models.filter(m=>d.tracks[m[0]]).filter((m,i,a)=>a.findIndex(x=>x[1]===m[1])===i);
       leg.replaceChildren(h("label",{class:"tp-li"},[h("input",{type:"checkbox",checked:showMem,onchange(){showMem=this.checked;draw()}}),h("i",{style:"background:#8a94a0"}),`GFS ensemble members (${mem.length})`]),
         ...items.map(m=>h("label",{class:"tp-li"+(m[3]==="statistical"?" stat":"")},[h("input",{type:"checkbox",checked:show.has(m[0]),onchange(){this.checked?show.add(m[0]):show.delete(m[0]);draw();inten()}}),h("i",{style:`background:${m[2]}`}),m[1]])),
