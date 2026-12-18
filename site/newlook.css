@@ -805,3 +805,21 @@ html.nl .nl-oblegend i{width:10px;height:10px;border-radius:50%;display:inline-b
 html.nl .nl-obwrap .leaflet-bottom.leaflet-left{display:none}
 html.nl.phone .nl-obtitle .ob-when{margin-left:0;width:100%}
 html.nl.phone .nl-oblegend{border-radius:12px;bottom:10px;left:10px;gap:6px 8px}
+/* phone: Race Weather and Observations like the Final phone mockups */
+html.nl.phone .nl-rctitle h1,html.nl.phone .nl-obtitle h1{display:none}
+html.nl.phone .nl-rctitle{margin-top:0}
+html.nl.phone .rc-out,html.nl.phone .nl-rc72,html.nl.phone .rc-sched{padding:12px 16px}
+html.nl.phone .rc-out>h2,html.nl.phone .nl-rc72>h2,html.nl.phone .rc-sched h2{margin:0;cursor:pointer;font-size:18px}
+html.nl.phone .rc-out>h2::before,html.nl.phone .nl-rc72>h2::before,html.nl.phone .rc-sched h2::before{content:"▸ ";display:inline-block;width:1em}
+html.nl.phone .nl-open>h2::before,html.nl.phone .rc-sched.nl-open h2::before{content:"▾ "}
+html.nl.phone .rc-out:not(.nl-open)>:not(h2),html.nl.phone .nl-rc72:not(.nl-open)>:not(h2),html.nl.phone .rc-sched:not(.nl-open)>:not(.nl-rch),html.nl.phone .rc-sched:not(.nl-open) .nl-rcallb{display:none}
+html.nl.phone .rc-out.nl-open>h2,html.nl.phone .nl-rc72.nl-open>h2,html.nl.phone .rc-sched.nl-open .nl-rch{margin-bottom:10px}
+html.nl.phone .rc-sched .rc-lt{display:none}
+html.nl.phone .rc-sched .rc-lb{grid-template-columns:62px 1fr}
+html.nl.phone .nl-obtitle{margin:0 0 10px}
+html.nl.phone .nl-obseg{width:100%}
+html.nl.phone .nl-obseg button{flex:1}
+html.nl.phone .nl-obtitle .ob-when{order:5}
+html.nl.phone .nl-oblegend{position:static;background:none;box-shadow:none;padding:8px 2px 0;color:var(--ink);border-radius:0}
+html.nl.phone .nl-obwrap{overflow:visible;box-shadow:none;border-radius:0}
+html.nl.phone .nl-obwrap .ob-map{border-radius:20px;box-shadow:var(--sh)}

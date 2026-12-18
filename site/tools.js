@@ -186,7 +186,9 @@ window.racePage=function(){
     const short=n=>n.replace(/ International Speedway| Motor Speedway| Speedway| Raceway| International/,"").replace("Circuit of the Americas","COTA").replace(/ \(Atlanta\)/,"").replace("EchoPark","Atlanta").replace("Homestead-Miami","Homestead");
     const drawPills=()=>pills.replaceChildren(...seen.map(n=>h("button",{text:short(n),"aria-pressed":String(n===cur),onclick(){sel.value=n;cur=n;try{localStorage.setItem("cwx.track",cur)}catch(e){}drawPills();go()}})),h("label",{class:"nl-rcall"},[sel]));
     sel.addEventListener("change",()=>setTimeout(drawPills,0));drawPills();racePage._pills=drawPills;
-    app.append(h("div",{class:"nl-rctitle"},[h("h1",{text:"Race Weather"}),pills]),rhero,top,out,h("div",{class:"nl-rcbot"},[chart72,sched]),omCredit())}
+    app.append(h("div",{class:"nl-rctitle"},[h("h1",{text:"Race Weather"}),pills]),rhero,top,out,h("div",{class:"nl-rcbot"},[chart72,sched]),omCredit());
+    // phone: the three lower cards fold open from their titles (Final phone mockup)
+    [out,chart72,sched].forEach(sec=>sec.addEventListener("click",e=>{if(document.documentElement.classList.contains("phone")&&e.target.closest("h2")&&!e.target.closest("button"))sec.classList.toggle("nl-open")}))}
   else app.append(h("h1",{text:"Race Weather"}),h("p",{class:"lede tl-lede",text:"Will it rain at the track? Live radar, the race-day forecast and the next 7 days at every NASCAR track, plus the 2027 Cup schedule."}),
     h("div",{class:"tl-bar"},[h("label",{class:"selb"},[h("span",{text:"Track"}),sel])]),top,out,sched,omCredit());
   // small live radar (last 50 minutes, IEM NEXRAD mosaic) centred on the track
@@ -221,7 +223,7 @@ window.racePage=function(){
       .catch(()=>fc.replaceChildren(h("p",{class:"note",text:"Couldn't load the race-day forecast right now."})))}
   // the season list: tap a race to see that track
   {const now=Date.now(),nx=CUP27.find(r=>raceStart(r)>now-4*36e5);
-    if(nl){const all=h("button",{class:"linkb nl-rcallb",text:`All ${CUP27.length} races ›`,onclick(){const o=sched.classList.toggle("nl-all");this.textContent=o?"Show fewer ‹":`All ${CUP27.length} races ›`}});
+    if(nl){const all=h("button",{class:"linkb nl-rcallb",text:`All ${CUP27.length} races ›`,onclick(){sched.classList.add("nl-open");const o=sched.classList.toggle("nl-all");this.textContent=o?"Show fewer ‹":`All ${CUP27.length} races ›`}});
       sched.append(h("div",{class:"nl-rch"},[h("h2",{text:"2027 Cup schedule"}),all]))}
     else sched.append(h("h2",{text:"2027 Cup Series schedule"}));
     sched.append(nl?h("p",{class:"note nl-rcsn",text:"Times are Eastern. Tap a race for that track's weather."}):h("p",{class:"note",text:"Times are Eastern. Tap a race for that track's weather. Start times fill in as NASCAR releases them."}),
@@ -258,7 +260,7 @@ window.racePage=function(){
           return h("div",{class:"nl-rcd",title:`${(Dt.daily.precipitation_sum[k]||0).toFixed(2)} in of rain in the models`},[h("span",{class:"nl-rcdn",text:k?new Date(d+"T12:00").toLocaleDateString([],{weekday:"short"}):"Today"}),
             h("span",{class:"nl-rcdi",text:ico(wc,mx)}),h("span",{class:"nl-rcdt"},[h("b",{text:Math.round(Dt.daily.temperature_2m_max[k])+"°"})," ",h("i",{text:Math.round(Dt.daily.temperature_2m_min[k])+"°"})]),
             h("span",{class:"nl-rcdp",text:mx==null?"":mx+"% rain"})])});
-        out.replaceChildren(h("h2",{text:`Next 7 days at ${t[0]}`}),h("div",{class:"nl-rcds"},tiles));
+        out.replaceChildren(h("h2",{text:"Next 7 days at the track"}),h("div",{class:"nl-rcds"},tiles));
         // next 72 hours: temperature line over rain-chance bars
         const tv=hh.map(i=>H.temperature_2m[i]),lo=Math.floor(Math.min(...tv)/10)*10,hi=Math.ceil(Math.max(...tv)/10)*10||lo+10,W2=600,H2=230,L2=34,R2=W2-8,Y=v=>20+(1-(v-lo)/((hi-lo)||10))*110,X2=k=>L2+k/(hh.length-1)*(R2-L2);
         const g=S_("svg",{viewBox:`0 0 ${W2} ${H2}`,class:"nl-rcsvg",role:"img","aria-label":"Temperature and rain chance, next 72 hours"});
