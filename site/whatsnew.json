@@ -1,5 +1,42 @@
 [
  {
+  "date": "2026-12-18",
+  "items": [
+   [
+    "fix",
+    "Models stopped getting stuck overnight (the map server was running out of open files)."
+   ],
+   [
+    "fix",
+    "\"Right now\" conditions and alerts load again. Some browsers were being blocked by weather.gov, so they now come from the Iowa Environmental Mesonet's copy of the same NWS data."
+   ],
+   [
+    "new",
+    "Radar loops are smoother and faster, and Rain / Snow / Ice fills in several times quicker."
+   ],
+   [
+    "new",
+    "GFS ensemble (GEFS) Member View & Mean on Meteograms, plus 10 m wind members for the AI GEFS, GEFS and Canadian ensembles."
+   ],
+   [
+    "new",
+    "Meteograms have a Run menu like the Models page, so you can look at the last few runs."
+   ],
+   [
+    "new",
+    "Snowfall maps now have the amounts written on them."
+   ],
+   [
+    "new",
+    "Models page: Run and Region are dropdowns above the map, and the map is bigger."
+   ],
+   [
+    "new",
+    "Long Range tab on Models: GEFS 35-day 7-day snowfall and precipitation."
+   ]
+  ]
+ },
+ {
   "date": "2026-12-17",
   "items": [
    [

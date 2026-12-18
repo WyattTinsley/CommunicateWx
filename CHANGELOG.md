@@ -3,6 +3,18 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 18, 2026
+
+- **Fixed: models getting stuck overnight.** The always-on server ran out of open files after running for a long time ("Too many open files"), so from about 11:30 PM ET every GFS, AI GFS and CMC map it tried to draw failed and those models stopped moving. The server now raises its open-file limit, closes the town-data files it reads, writes how many files it has open into its status log, and restarts itself cleanly (nothing drawn is lost) before it could ever run out again.
+- **Fixed: CMC maps missing fields.** Six download threads were importing the Herbie library at the same moment, which sometimes broke it ("cannot import name 'Herbie'") and that hour lost its temperature and snow fields. It's now imported once before the threads start.
+- **Fixed: "Right now" conditions and alerts not loading.** weather.gov refuses some browsers outright ("Access Denied"), which is why Home and My Forecast said current conditions weren't available. Current conditions, alerts, the forecaster discussion and the radar's storm warnings and statements now come from the Iowa Environmental Mesonet's copy of the same NWS data first, with weather.gov as the backup.
+- **Smoother, faster radar**: loop frames now switch with a quick fade instead of being taken off and put back on the page (that made phones redraw every frame), and the loop runs at about 8 frames a second at 1× (16 at 2×). Rain / Snow / Ice shows the newest frame first and loads the rest one after another, and asks Environment Canada for far fewer precipitation-type images (one shared image per area and half hour instead of one per tile per frame), so it fills in several times faster.
+- **Ensemble meteograms: GFS ensemble (GEFS) members.** GEFS now has Member View & Mean, plumes, spread and multi-run charts from all 31 members (from NOAA's free copy on Amazon), like the Euro and Canadian ensembles. AI GEFS, GEFS and the Canadian ensemble also get a 10 m wind member view (they don't give gusts).
+- **Meteograms Run menu**: pick the latest run or one of the 3 before it, like the Models page. A note says when a newer run is still coming in.
+- **Snow totals written on the map**: Total Snowfall, Kuchera, 24-hour snow and snow depth change maps now print the amount (0.5, 1, 2.5, 12...) over land where it snows. New runs from now on.
+- **Models page layout**: Run and Region are now two dropdown menus side by side above the map (the long region list is gone), the page uses more of a wide screen, and the map grows to fill the screen height.
+- **Long Range tab (GEFS Extended, 35 days)**: 7-day snowfall, 7-day precipitation and total snow / precipitation out to day 35, one map a day, for CONUS and North America. The ECMWF extended ensemble isn't part of ECMWF's free data (only paid services like WeatherBell have it), so this uses NOAA's GEFS, which runs out to 35 days every day at 00z. One older run is kept (a few MB).
+
 ## December 17, 2026
 
 - **AI GFS (and Euro) US maps come in sooner**: these models release every hour at once, but the server gives the GFS first turn whenever a new GFS hour lands, so the AI GFS's US and North America maps could trail by an hour (16 of 53 at 11:20 AM ET while GitHub had 37 of 53 regional hours). Until the server is within 4 hours of done, GitHub now draws those big maps too, and the site shows whichever copy has more hours.
