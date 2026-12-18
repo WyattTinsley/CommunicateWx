@@ -629,6 +629,8 @@ class GDPS:
     @classmethod
     def load(cls, run, f, need):
         out = {}
+        from herbie import Herbie  # noqa: F401  import once here: six threads importing it at the same time broke it
+                                   # ("cannot import name 'Herbie'", "KeyError: 'default'") and that hour lost those fields
         def get1(k):                                           # one small file per field: fetch them side by side
             for var, lev in cls.fields[k]:
                 try:
