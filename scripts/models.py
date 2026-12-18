@@ -385,13 +385,14 @@ class GEFSX(GEFS):
     keep_runs = 1                                            # one older run besides the newest (small storage)
     @classmethod
     def latest_run(cls, now):
-        t = (now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=4)).replace(hour=0)
-        for k in range(4):
-            cand = t - dt.timedelta(days=k)
+        import requests                                          # the days 17-35 part comes out about a day after the run:
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None).replace(hour=0)     # use the newest 00z run that has day 35
+        for k in range(5):
+            c = t - dt.timedelta(days=k)
             try:
-                if cls.H(cand, 0).grib: return cand
+                if requests.head(f"https://noaa-gefs-pds.s3.amazonaws.com/gefs.{c:%Y%m%d}/00/atmos/pgrb2ap5/geavg.t00z.pgrb2a.0p50.f840", timeout=20).status_code == 200: return c
             except Exception: pass
-        raise RuntimeError("no recent GEFS 00z run found")
+        raise RuntimeError("no recent GEFS 00z run with day 35 found")
     @classmethod
     def load(cls, run, f, need):
         out = GEFS.load.__func__(cls, run, f, need)              # the mean fields; no member points for this one

@@ -30,7 +30,7 @@ FINDERS = {
     "aifsens": lambda: newest(6, 1, lambda t: f"https://storage.googleapis.com/ecmwf-open-data/{t:%Y%m%d}/{t:%H}z/aifs-ens/0p25/enfo/{t:%Y%m%d%H}0000-0h-enfo-pf.index"),
     "geps": lambda: newest(12, 1, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/naefs/prod/cmce.{t:%Y%m%d}/{t:%H}/pgrb2ap5/cmc_gec00.t{t:%H}z.pgrb2a.0p50.f000.idx"),
     "aigefs": lambda: newest(6, 1, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigefs/prod/aigefs.{t:%Y%m%d}/{t:%H}/mem000/model/atmos/grib2/aigefs.t{t:%H}z.pres.f000.grib2.idx"),
-    "gefsx": lambda: newest(24, 4, lambda t: f"https://noaa-gefs-pds.s3.amazonaws.com/gefs.{t:%Y%m%d}/00/atmos/pgrb2ap5/geavg.t00z.pgrb2a.0p50.f000"),
+    "gefsx": lambda: newest(24, 0, lambda t: f"https://noaa-gefs-pds.s3.amazonaws.com/gefs.{t:%Y%m%d}/00/atmos/pgrb2ap5/geavg.t00z.pgrb2a.0p50.f840"),   # day 35 is out about a day later
     "icon": lambda: newest(6, 1, lambda t: f"https://opendata.dwd.de/weather/nwp/v1/m/icon/p/T_2M/r/{t:%Y-%m-%dT%H}%3A00/s/PT000H00M.grib2"),
 }
 
