@@ -15,6 +15,11 @@ WEEK = ("qpf7d", "snow7d")          # 7-day totals, only for the long-range mode
 PUBLIC = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstrip("/")
 
 
+def _key(mid, tag, f):
+    """Storage key of one record. GEFS Extended records changed format (snow share), so they live one folder down."""
+    return f"acc/{mid}/{tag}/" + ("w2/" if mid == "gefsx" else "") + f"{f:03d}.npz"
+
+
 def _dir(mid, tag):
     from pathlib import Path
     d = Path(os.environ.get("CWX_ACC_DIR", "/tmp/cwx-acc")) / mid / tag
@@ -76,7 +81,7 @@ def save(mid, tag, f, rec, upload=True):
     buf = io.BytesIO(); np.savez_compressed(buf, **rec)
     data = buf.getvalue()
     (_dir(mid, tag) / f"{f:03d}.npz").write_bytes(data)
-    if upload: _upload(f"acc/{mid}/{tag}/{f:03d}.npz", data)
+    if upload: _upload(_key(mid, tag, f), data)
 
 
 _s3 = None
@@ -106,7 +111,7 @@ def _fetch(mid, tag, f):
     import requests
     try:
         import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import r2read   # straight from storage (no robot check)
-        b = r2read.get_bytes(f"{os.environ.get('CWX_PREFIX', '')}acc/{mid}/{tag}/{f:03d}.npz")
+        b = r2read.get_bytes(os.environ.get('CWX_PREFIX', '') + _key(mid, tag, f))
         if b and b[:2] == b"PK":
             (_dir(mid, tag) / f"{f:03d}.npz").write_bytes(b); return True
     except Exception: pass
