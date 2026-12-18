@@ -117,9 +117,9 @@ window.obsPage=function(){
     if(k==="wind"||k==="max_gust"){const g=k==="wind"?(o.gust||o.sknt):v;return g>=50?"#a0141c":g>=35?"#ee6a2a":g>=25?"#f2b230":g>=15?"#3a86e0":"#8aa0b3"}
     if(k==="vsby")return v<1?"#d62a22":v<3?"#f2b230":v<5?"#3a86e0":"#8aa0b3";return dark()?"#e6eef5":"#1b2430"}
   async function plot(){if(S.tab!=="st")return;let d;try{d=await data()}catch(e){when.textContent="Couldn't load the observations. Try again in a minute.";return}
-    layer.clearLayers();const nl=typeof NL!=="undefined"&&NL,b=map.getBounds().pad(.05),z=map.getZoom(),minPx=nl?(z>=8?40:46):z>=8?26:z>=6?30:34,taken=[];
-    const list=d.st.filter(o=>b.contains([o.lat,o.lon])&&val(o)!=null&&(!nl||z>=7||o.big)).sort((a,c)=>(c.big||0)-(a.big||0));
-    for(const o of list){const p=map.latLngToContainerPoint([o.lat,o.lon]);if(taken.some(q=>Math.abs(q.x-p.x)<minPx&&Math.abs(q.y-p.y)<(nl?24:16)))continue;taken.push(p);
+    layer.clearLayers();const nl=typeof NL!=="undefined"&&NL,b=map.getBounds().pad(.05),z=map.getZoom(),minPx=nl?(z>=8?44:z>=6?52:60):z>=8?26:z>=6?30:34,taken=[];
+    const list=d.st.filter(o=>b.contains([o.lat,o.lon])&&val(o)!=null&&(!nl||z>=7||o.big||S.v==="pday"||S.v==="snow")).sort((a,c)=>(c.big||0)-(a.big||0));
+    for(const o of list){const p=map.latLngToContainerPoint([o.lat,o.lon]);if(taken.some(q=>Math.abs(q.x-p.x)<minPx&&Math.abs(q.y-p.y)<(nl?30:16)))continue;taken.push(p);
       const t=txt(o);if(t==null)continue;
       const html=(nl?`<span class="nlb" style="background:${S.v==="mslp"?"#33475f":col(o)}">${t}</span>`:`<span style="color:${col(o)}">${t}</span>`)+(S.v==="wind"&&o.sknt>=1&&o.drct!=null?`<i style="transform:rotate(${o.drct+180}deg)">↑</i>`:"");
       L.marker([o.lat,o.lon],{icon:L.divIcon({className:"ob-pt",html,iconSize:nl?[48,24]:[44,18],iconAnchor:nl?[24,12]:[22,9]})}).bindTooltip(`${o.id} · ${o.name}<br>${OBS_VARS.find(x=>x[0]===S.v)[1]}: ${t} ${OBS_VARS.find(x=>x[0]===S.v)[2]}<br>${new Date(o.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`).addTo(layer)}
