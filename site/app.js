@@ -543,6 +543,7 @@ const MGROUPS=[{k:"short",label:"Short-range",soon:[]},{k:"global",label:"Global
 const SHORT_IDS=["hrrr","rrfs","rgem","nbm","nam","nam3k","hrw"];
 const mgroup=m=>m.long||m.id==="gefsx"?"long":m.ens?"ens":(m.short||SHORT_IDS.includes(m.id))?"short":"global";
 function modelTabs(MS,cur,pick,soon=[]){
+  if(typeof NL!=="undefined"&&NL&&D.page==="meteo")return nlModelTabs(MS,cur,pick);
   // Regular models are tabs; each group (AI Single, Ensembles) is a tab that opens a dropdown menu of its models.
   const top=h("div",{class:"tabs"}),menu=h("div",{class:"mmenu",role:"menu",hidden:true}),el=h("div",{class:"mtabwrap"},[top,menu]);
   let openK=null;
@@ -570,6 +571,16 @@ function modelTabs(MS,cur,pick,soon=[]){
         title:g===G.k?G.label+": "+c.name:"Choose a model",onclick(){openK===G.k?close():open(G)}},[g===G.k?G.label+" · "+c.name:G.label,h("span",{class:"car",text:"▾","aria-hidden":"true"})])),
       ...soon.map(n=>h("button",{text:n,disabled:true,title:"Coming soon"})));
     if(!openK)menu.hidden=true}
+  render();return {el,render}}
+// New look: the groups (Short-range, Global, Ensembles, Long Range) as one dark pill bar, and that group's models as buttons beside it
+function nlModelTabs(MS,cur,pick){
+  const seg=h("div",{class:"nl-seg",role:"tablist","aria-label":"Model groups"}),chips=h("div",{class:"nl-chips",role:"group","aria-label":"Models"}),el=h("div",{class:"mtabwrap nl-mt"},[seg,chips]);
+  let showK=null;
+  function render(){const c=cur(),g=mgroup(c);if(!showK)showK=g;
+    seg.replaceChildren(...MGROUPS.filter(G=>MS.some(m=>mgroup(m)===G.k)).map(G=>h("button",{role:"tab","aria-selected":String(showK===G.k),"data-k":G.k,onclick(){showK=G.k;render()}},[G.label])));
+    const gm=MS.filter(m=>mgroup(m)===showK).sort((a,b)=>(!!a.ai)-(!!b.ai)),G=MGROUPS.find(x=>x.k===showK)||{soon:[]};
+    chips.replaceChildren(...gm.map(m=>h("button",{text:m.name,"aria-current":m.id===c.id?"true":false,onclick(){if(m!==cur())pick(m);showK=mgroup(m);render()}})),
+      ...G.soon.filter(n=>!MS.some(m=>m.name===n)).map(n=>h("button",{text:n,disabled:true,title:"Coming soon"})))}
   render();return {el,render}}
 function tabbed(items,sel,pick,big){return h("div",{class:"tabs"+(big?" big":"")},items.map(n=>h("button",{text:n,"aria-current":n===sel?"true":false,onclick(){pick(n)}})))}
 // MJO, the stratosphere and the teleconnection indices (AO, NAO, PNA, AAO, ENSO) all live on one page
@@ -852,6 +863,12 @@ function nlInit(){
     if(pb)sheet.append(h("button",{class:"psu",onclick(){pb.click()}},[h("span",{class:"pti"},[nlSvg("models",20)]),"Desktop view"]));
     sheet.append(h("button",{class:"psu nlcoffee",onclick(){window.open(BMC,"_blank","noopener")}},[h("span",{class:"pti"},[nlSvg("coffee",20)]),"Coffee"]))}
 }
+// New look, Models: "How to read" and "Model update times" become two small buttons next to Play, so the map gets the room
+function nlModels(){const bar=document.querySelector(".modwrap .vbar"),vmid=document.querySelector(".modwrap .vmid"),sw=document.querySelector(".schedwrap");if(!bar||!vmid)return;
+  vmid.classList.add("nl-hidehelp");
+  const hb=h("button",{class:"nl-tb","aria-pressed":"false",onclick(){const on=vmid.classList.toggle("nl-showhelp");hb.setAttribute("aria-pressed",String(on));if(on)document.querySelector(".modwrap .helpbox")?.scrollIntoView({block:"nearest",behavior:"smooth"})}},[nlSvg("about",16),"How to read"]);
+  const sb=sw&&h("button",{class:"nl-tb","aria-pressed":"false",onclick(){const on=sw.classList.toggle("nl-on");sw.open=on;sb.setAttribute("aria-pressed",String(on));if(on)sw.scrollIntoView({block:"nearest",behavior:"smooth"})}},[nlSvg("mjo",16),"Model update times"]);
+  if(sw)vmid.append(sw);bar.append(h("span",{class:"nl-sp"}),hb,sb)}
 async function init(){
   shell();phoneTabs();if(NL)nlInit();applyPhone();unitsWatch();
   if(D.page==="home"){document.getElementById("tick").remove();
@@ -876,6 +893,7 @@ async function init(){
   ({models,mjo,outlooks:window.outlooksPage,enso:groupPage,tele,meteo:window.meteo,radar:window.radar,forecast:window.forecastPage,learn:window.learnPage})[D.page]();
   setTimeout(phoneSides,600);
   if(M.errors&&M.errors.length)console.warn("Build notes:",M.errors);          // for the site owner, not visitors
-  if(D.page==="models"){const z=h("section",{class:"sched",id:"sched"});app.append(h("details",{class:"schedwrap"},[h("summary",{text:"When each model updates"}),z]));schedule()}
+  if(D.page==="models"){const z=h("section",{class:"sched",id:"sched"});app.append(h("details",{class:"schedwrap"},[h("summary",{text:"When each model updates"}),z]));schedule()
+    if(NL)nlModels()}
 }
 init();setInterval(()=>{if(!document.hidden&&D.page!=="models"&&D.page!=="meteo"&&D.page!=="home"&&D.page!=="radar")location.reload()},30*60*1000);

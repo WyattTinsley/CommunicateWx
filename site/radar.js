@@ -110,7 +110,7 @@ function scope(box,sw){
   const op=h("input",{type:"range",min:30,max:100,value:S.op,"aria-label":"Radar opacity",class:"rs-op"});
   const bmsel=h("select",{"aria-label":"Map style"},[["light-roads","Light map + roads"],["light","Light map"],["dark-roads","Dark map + roads"],["dark","Dark map"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===S.bm})));
   const wbtn=h("button",{class:"rs-tool","aria-pressed":String(S.warn),title:"NWS watches, warnings and advisories","aria-label":"Show NWS watches, warnings and advisories",text:"⚠"}),loc=h("button",{class:"rs-tool",title:"Find me and my nearest radar","aria-label":"Find me and my nearest radar",text:"◎"});
-  const key=h("div",{class:"rs-key"}),wlist=h("div",{class:"rs-wlist"});
+  const key=h("div",{class:"rs-key"}),wlist=h("div",{class:"rs-wlist"});let nlList=null;
   box.append(h("div",{class:"rscope"},[mapEl,
     h("div",{class:"rs-top"},[h("div",{class:"rs-id"},[title,when,loadEl]),prodBar,sw]),
     h("div",{class:"rs-tools"},[loc,wbtn]),info,wlist,
@@ -252,7 +252,30 @@ function scope(box,sw){
           return popup(p.event,p.areaDesc,p.ends||p.expires,async()=>p._pid?{headline:"",description:cleanProduct(await iemText(p._pid))}:f,[...(p.parameters&&p.parameters.maxHailSize?[h("div",{text:"Hail up to "+p.parameters.maxHailSize[0]+" in"})]:[]),...(p.parameters&&p.parameters.maxWindGust?[h("div",{text:"Gusts to "+p.parameters.maxWindGust[0]})]:[])])},{maxWidth:340}).addTo(warnLayer)});
       warnLayer.addTo(map)}
     const top=Object.entries(cnt).sort((a,b)=>sigRank(/Watch/.test(a[0])?"x.A":/Advisory/.test(a[0])?"x.Y":"x.W")-sigRank(/Watch/.test(b[0])?"x.A":/Advisory/.test(b[0])?"x.Y":"x.W")||b[1]-a[1]);
-    wlist.hidden=!top.length;wlist.replaceChildren(...top.slice(0,6).map(([e,n])=>h("span",{},[h("i",{style:"background:"+col[e]}),`${n} ${e}`])),...(top.length>6?[h("span",{text:`+${top.length-6} more`})]:[]))}
+    wlist.hidden=!top.length;wlist.replaceChildren(...top.slice(0,6).map(([e,n])=>h("span",{},[h("i",{style:"background:"+col[e]}),`${n} ${e}`])),...(top.length>6?[h("span",{text:`+${top.length-6} more`})]:[]));if(nlList)nlList()}
+  // New look: a full-screen button, and a "Warnings in view" list beside the map
+  if(typeof NL!=="undefined"&&NL){
+    const FSI='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
+    const fsb=h("button",{class:"rs-tool rs-fs",title:"Full screen","aria-label":"Full screen","aria-pressed":"false"});fsb.innerHTML=FSI;
+    const setFs=on=>{document.body.classList.toggle("rsfull",on);fsb.setAttribute("aria-pressed",String(on));fsb.title=on?"Exit full screen":"Full screen";fsb.setAttribute("aria-label",fsb.title);setTimeout(()=>map.invalidateSize(),60)};
+    fsb.onclick=()=>setFs(!document.body.classList.contains("rsfull"));
+    document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.body.classList.contains("rsfull"))setFs(false)});
+    box.querySelector(".rs-tools").append(fsb);
+    const lst=h("div",{class:"nl-wl"}),side=h("aside",{class:"nl-rside"},[h("div",{class:"nl-rcard"},[h("div",{class:"nl-rh"},[h("h2",{text:"Warnings in view"}),h("small",{class:"nl-rn"})]),lst]),
+      h("p",{class:"nl-rsrc",text:"Radar from the NWS NEXRAD network via Iowa Environmental Mesonet. Warnings from the National Weather Service. Tap one to read the statement."})]);
+    box.classList.add("nl-rbox");box.append(side);
+    nlList=()=>{const B=map.getBounds(),items=[];
+      [[warnLayer,0],[zoneLayer,1]].forEach(([grp,z])=>{if(!map.hasLayer(grp))return;grp.eachLayer(g=>{let b;try{b=g.getBounds()}catch(e){return}if(!b.isValid()||!B.intersects(b))return;
+        const f=(g.getLayers&&g.getLayers()[0]||{}).feature;if(!f)return;const p=f.properties;
+        const ev=z?p.e:p.event,c=z?(p.c||"#aaa"):((WARN.find(w=>w[0]===p.event)||[0,"#888"])[1]),until=z?p.x:(p.ends||p.expires),area=z?`${(p.u||[]).length} counties/zones · NWS ${p.wfo}`:p.areaDesc;
+        items.push({ev,c,until,area,g,b,r:z?sigRank(p.ps):-1})})});
+      items.sort((a,b)=>a.r-b.r);
+      side.querySelector(".nl-rn").textContent=items.length?items.length+" active":"";
+      lst.replaceChildren(...(items.length?items.slice(0,8).map(it=>h("button",{class:"nl-w",onclick(){map.fitBounds(it.b,{maxZoom:9});it.g.openPopup(it.b.getCenter())}},[
+          h("span",{class:"nl-wd",style:"background:"+it.c}),h("b",{text:it.ev}),h("small",{text:[it.area,it.until?"until "+fmtT(new Date(it.until)):""].filter(Boolean).join(" · ")}),h("em",{text:"Read the statement ›"})])):
+        [h("p",{class:"nl-wnone",text:S.warn?"No watches or warnings in this part of the map right now.":"Warnings are turned off (the ⚠ button on the map)."})]),
+        ...(items.length>8?[h("small",{class:"nl-wmore",text:`+${items.length-8} more on the map`})]:[]))};
+    map.on("moveend",()=>nlList())}
   wbtn.onclick=()=>{S.warn=!S.warn;wbtn.setAttribute("aria-pressed",String(S.warn));save();warnings()};
   // tap anywhere: where that is relative to the radar
   map.on("click",e=>{if(!single()){info.hidden=true;return}const s=site(),R=3958.8,r=Math.PI/180,la1=s.lat*r,la2=e.latlng.lat*r,dl=(e.latlng.lng-s.lon)*r;

@@ -197,12 +197,24 @@ const GUIDES=[
   ["spread", "Ensemble mean, members and spread", ["The ensemble mean is the average of all the members. It smooths out the noise and is usually the best single guess past day 5, but it can wash out a storm that half the members have in different spots.", "Member view shows each run on its own, so you can see the range of outcomes. Spread maps show where members disagree most, and that's where the forecast is least certain.", "Probability maps answer simple questions like how many members have at least an inch of snow."]],
   ["lake", "Lake-effect snow", ["When very cold air blows over the warmer Great Lakes, the lakes add heat and moisture and narrow bands of heavy snow form downwind.", "A band can drop 2 to 3 inches an hour while a town a few miles away sees sun. Wind direction decides who gets buried, and a small shift moves the band.", "The best setups have a temperature difference of at least 13°C between the lake water and the air at 850 mb, and a long trip across the lake (fetch)."]],
   ["pattern", "Long-range patterns: MJO, ENSO and the NAO", ["Past about 10 days you can't forecast single storms, but large patterns can tilt the odds. El Niño and La Niña (ENSO) are changes in Pacific Ocean temperatures that shift the jet stream for whole seasons.", "The MJO is a slow-moving area of tropical storms that circles the globe in 30 to 60 days. Its position can favor warm or cold patterns in the US a couple of weeks later.", "The NAO and AO describe pressure over the Arctic and North Atlantic. When they go negative, cold air is more likely to drop into the eastern US. The MJO page on this site (mjo.html) tracks all of these."]]];
+// New look: a search box over all the guides, with a few quick picks under it
+function nlLearnSearch(show){
+  const res=h("div",{class:"nl-lres",role:"list"}),inp=h("input",{type:"search",placeholder:"Search the guides: snow ratio, CAPE, ensembles…","aria-label":"Search the guides"});
+  const open=id=>{show("guides");inp.value="";res.replaceChildren();setTimeout(()=>document.getElementById(id)?.scrollIntoView({behavior:"smooth"}),40)};
+  const find=()=>{const q=inp.value.trim().toLowerCase();if(q.length<2){res.replaceChildren();return}
+    const hits=GUIDES.map(([id,t,ps])=>{const tt=t.toLowerCase(),body=ps.join(" ").toLowerCase();return{id,t,sc:(tt.includes(q)?10:0)+(body.split(q).length-1),ps}}).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,6);
+    res.replaceChildren(...(hits.length?hits.map(x=>{const body=x.ps.join(" "),i=body.toLowerCase().indexOf(q),snip=i<0?body.slice(0,110):(i>40?"…":"")+body.slice(Math.max(0,i-40),i+80);
+      return h("button",{role:"listitem",onclick(){open(x.id)}},[h("b",{text:x.t}),h("span",{text:snip+"…"})])}):[h("p",{class:"note",text:"No guide matches that yet. Try a shorter word."})]))};
+  inp.oninput=find;inp.onkeydown=e=>{if(e.key==="Enter"){const b=res.querySelector("button");if(b)b.click()}};
+  const quick=["Snow","Radar","Ensembles","Severe","Models"].map(w=>h("button",{text:w,onclick(){inp.value=w;find();inp.focus()}}));
+  app.append(h("section",{class:"nl-lhero"},[h("h2",{text:"What do you want to understand?"}),h("div",{class:"nl-lsearch"},[inp]),h("div",{class:"nl-lquick"},quick),res]))}
 function learnPage(){
   app.append(h("h1",{text:"Learn"}),glossify(h("p",{class:"lede",text:"Short, plain-English guides to reading weather maps and models, plus hands-on tools. The dotted words anywhere on the site have quick definitions: hover or tap them."})));
   const TABS=[["sim","Rain, snow or ice? Try it","Move two sliders and watch what falls"],["real","Why your town gets what it gets","Real model temperatures for your town"],["guides","Guides","24 short guides: maps, models, snow, severe weather and more"]];
   const bar=h("div",{class:"ltabs",role:"tablist"}),panes={};
   const show=k=>{Object.entries(panes).forEach(([id,el])=>el.hidden=id!==k);bar.querySelectorAll("button").forEach(b=>b.setAttribute("aria-selected",b.dataset.k===k?"true":"false"));history.replaceState(null,"","#"+k)};
   TABS.forEach(([k,t,sub])=>bar.append(h("button",{role:"tab","data-k":k,onclick(){show(k)}},[h("b",{text:t}),h("span",{text:sub})])));
+  if(typeof NL!=="undefined"&&NL)nlLearnSearch(show);
   app.append(bar);
   // ---- simulator
   const out=h("div",{class:"simout"}),fig=h("div",{class:"simfig"});

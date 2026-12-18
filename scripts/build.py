@@ -332,6 +332,32 @@ try:                                                          # active hurricane
 except Exception as e:
     print("tropics:", e)
     if not (OUT / "tropics.json").exists(): (OUT / "tropics.json").write_text('{"activeStorms":[]}')
+# NWS outlooks as small shapes, so the Outlooks page can say what each one means for one town (point-in-polygon in the browser)
+def _rings(g):
+    if not g: return []
+    polys = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"] if g["type"] == "MultiPolygon" else []
+    return [[[round(x, 2), round(y, 2)] for x, y, *_ in ring] for poly in polys for ring in poly]
+def outlook_shapes():
+    out = {"at": now.strftime("%Y-%m-%dT%H:%MZ")}
+    for d in (1, 2, 3):
+        try:
+            j = get(f"https://www.spc.noaa.gov/products/outlook/day{d}otlk_cat.lyr.geojson").json()
+            out[f"spc{d}"] = [{"k": f["properties"].get("LABEL"), "n": f["properties"].get("LABEL2"), "c": f["properties"].get("fill"), "r": _rings(f["geometry"])} for f in j["features"] if f.get("geometry")]
+        except Exception as e: print("spc", d, e)
+        try:
+            j = get(f"https://www.wpc.ncep.noaa.gov/exper/eromap/geojson/Day{d}_Latest.geojson").json()
+            out[f"ero{d}"] = [{"k": f["properties"].get("OUTLOOK"), "r": _rings(f["geometry"])} for f in j["features"] if f.get("geometry") and f["geometry"]["type"] != "Point"]
+        except Exception as e: print("ero", d, e)
+    for svc, key in (("cpc_6_10_day_outlk", "c610"), ("cpc_8_14_day_outlk", "c814")):
+        for lay, var in ((0, "t"), (1, "p")):
+            try:
+                j = get(f"https://mapservices.weather.noaa.gov/vector/rest/services/outlooks/{svc}/MapServer/{lay}/query?where=1%3D1&outFields=cat,prob,start_date,end_date&maxAllowableOffset=0.05&geometryPrecision=2&f=geojson").json()
+                out[key + var] = [{"k": f["properties"].get("cat"), "p": f["properties"].get("prob"), "s": f["properties"].get("start_date"), "e": f["properties"].get("end_date"), "r": _rings(f["geometry"])} for f in j["features"] if f.get("geometry")]
+            except Exception as e: print("cpc", key, var, e)
+    (OUT / "ol.json").write_text(json.dumps(out, separators=(",", ":")))
+    print("outlook shapes:", (OUT / "ol.json").stat().st_size // 1024, "KB")
+try: outlook_shapes()
+except Exception as e: print("outlook shapes:", e)
 try:                                                          # hurricane model tracks for the Tropical page (NHC ATCF a-decks)
     sys.path.insert(0, str(ROOT / "scripts")); import tracks as _tracks
     print("hurricane tracks:", _tracks.write_all(OUT / "tracks", json.loads((OUT / "tropics.json").read_text())))
