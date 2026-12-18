@@ -624,3 +624,5 @@ html.nl .nl-rnow .nl-rwhere{display:block;margin-top:8px;font-size:12px;color:va
 html.nl .modwrap .vbar button.go{background:var(--acc)!important;color:#111;min-width:64px}
 html.nl .mstage h3{font:700 25px "Barlow Condensed",sans-serif!important;letter-spacing:0}
 html.nl .side{scrollbar-width:thin}
+html.nl .ol-key li{display:block;padding-left:20px;text-indent:-20px}html.nl .ol-key li span{display:inline}
+html.nl .nl-trmap img{max-height:560px;object-fit:contain}
