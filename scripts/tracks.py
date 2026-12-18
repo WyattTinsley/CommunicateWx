@@ -44,11 +44,12 @@ def get(url):
     b = r.content
     return gzip.decompress(b).decode("latin-1") if url.endswith(".gz") else b.decode("latin-1")
 
-def storm_json(sid, name="", info=None, base=NHC + "/aid_public", bbase=NHC + "/btk"):
+def storm_json(sid, name="", info=None, base=NHC + "/aid_public", bbase=NHC + "/btk", at=None):
     """sid like 'al092026'. Newest cycle with a GFS or official track, plus the best track."""
     A = parse(get(f"{base}/a{sid}.dat.gz"))
     if not A: return None
     cycles = sorted(A)
+    if at and at in A: cycles = [c for c in cycles if c <= at]
     cyc = next((c for c in reversed(cycles) if any(t in A[c] for t in ("OFCL", "AVNO", "TVCN"))), cycles[-1])
     # late models (GFS, Euro, HAFS) come out a few hours after the cycle: take each one from the newest cycle that has it
     tracks = {}
@@ -58,7 +59,7 @@ def storm_json(sid, name="", info=None, base=NHC + "/aid_public", bbase=NHC + "/
     best = []
     try:
         B = parse(get(f"{bbase}/b{sid}.dat"))
-        best = [[c, *B[c]["BEST"][0][1:]] for c in sorted(B) if "BEST" in B[c]]
+        best = [[c, *B[c]["BEST"][0][1:]] for c in sorted(B) if "BEST" in B[c] and (not at or c <= cyc)]
     except Exception: pass
     return {"id": sid, "name": name, "info": info or {}, "cycle": cyc, "tracks": tracks, "best": best, "models": [list(m) for m in MODELS]}
 
