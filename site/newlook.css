@@ -621,3 +621,6 @@ html.nl .tpick .apsel{max-width:320px}
 html.nl.phone .tpick>.tprow{flex-wrap:wrap!important;margin-left:0}
 html.nl .nl-rbox .rs-wlist{display:none!important}
 html.nl .nl-rnow .nl-rwhere{display:block;margin-top:8px;font-size:12px;color:var(--mute)}
+html.nl .modwrap .vbar button.go{background:var(--acc)!important;color:#111;min-width:64px}
+html.nl .mstage h3{font:700 25px "Barlow Condensed",sans-serif!important;letter-spacing:0}
+html.nl .side{scrollbar-width:thin}

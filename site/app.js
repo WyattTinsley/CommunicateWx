@@ -577,7 +577,7 @@ function nlModelTabs(MS,cur,pick){
   const seg=h("div",{class:"nl-seg",role:"tablist","aria-label":"Model groups"}),chips=h("div",{class:"nl-chips",role:"group","aria-label":"Models"}),el=h("div",{class:"mtabwrap nl-mt"},[seg,chips]);
   let showK=null;
   function render(){const c=cur(),g=mgroup(c);if(!showK)showK=g;
-    seg.replaceChildren(...MGROUPS.filter(G=>MS.some(m=>mgroup(m)===G.k)).map(G=>h("button",{role:"tab","aria-selected":String(showK===G.k),"data-k":G.k,onclick(){showK=G.k;render()}},[G.label])));
+    seg.replaceChildren(...MGROUPS.filter(G=>MS.some(m=>mgroup(m)===G.k)).map(G=>h("button",{role:"tab","aria-selected":String(showK===G.k),"data-k":G.k,onclick(){showK=G.k;render();if(mgroup(cur())!==G.k){const f=MS.filter(m=>mgroup(m)===G.k).sort((a,b)=>(!!a.ai)-(!!b.ai))[0];if(f)pick(f)}}},[G.label])));
     const gm=MS.filter(m=>mgroup(m)===showK).sort((a,b)=>(!!a.ai)-(!!b.ai)),G=MGROUPS.find(x=>x.k===showK)||{soon:[]};
     chips.replaceChildren(...gm.map(m=>h("button",{text:m.name,"aria-current":m.id===c.id?"true":false,onclick(){if(m!==cur())pick(m);showK=mgroup(m);render()}})),
       ...G.soon.filter(n=>!MS.some(m=>m.name===n)).map(n=>h("button",{text:n,disabled:true,title:"Coming soon"})))}
