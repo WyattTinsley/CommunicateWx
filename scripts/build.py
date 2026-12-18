@@ -369,6 +369,23 @@ try:
 except Exception as e:
     print("county/zone alerts:", e)
     if not (OUT / "wawa.json").exists(): (OUT / "wawa.json").write_text('{"type":"FeatureCollection","features":[]}')
+# Live station observations for the Observations page (IEM's ~3 MB feed, slimmed to what the page shows)
+try:
+    import requests
+    r = requests.get("https://mesonet.agron.iastate.edu/api/1/currents.json", params={"networkclass": "ASOS", "country": "US", "minutes": 120}, timeout=60); r.raise_for_status()
+    big = {a.get("id", "")[1:] if len(a.get("id", "")) == 4 and a.get("id", "").startswith("K") else a.get("id") for st_ in AP.values() for a in st_.get("airports", []) if a.get("big")}
+    rows = []
+    for o in r.json().get("data", []):
+        if o.get("lat") is None or o.get("tmpf") is None and o.get("sknt") is None: continue
+        g = lambda k, d=1: (round(o[k], d) if isinstance(o.get(k), (int, float)) else None)
+        rows.append({"id": o["station"], "name": (o.get("name") or "").title(), "lat": round(o["lat"], 3), "lon": round(o["lon"], 3), "t": o.get("utc_valid"),
+                     "tmpf": g("tmpf"), "dwpf": g("dwpf"), "feel": g("feel"), "sknt": g("sknt", 0), "gust": g("gust", 0), "drct": g("drct", 0),
+                     "max_tmpf": g("max_tmpf"), "min_tmpf": g("min_tmpf"), "pday": g("pday", 2), "snow": g("snow"), "max_gust": g("max_gust", 0),
+                     "mslp": g("mslp"), "vsby": g("vsby"), **({"big": 1} if o["station"] in big else {})})
+    rows = [{k: v for k, v in x.items() if v is not None} for x in rows]
+    (OUT / "obs.json").write_text(json.dumps({"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "st": rows}, separators=(",", ":")))
+    print("observations:", len(rows), "stations,", round((OUT / "obs.json").stat().st_size / 1e3), "KB")
+except Exception as e: print("observations:", type(e).__name__, str(e)[:120])
 (OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "ap": AP, "keys": KEYS, "links": CFG["links"], "latest": latest, "errors": errors}, separators=(",", ":")))
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
 
