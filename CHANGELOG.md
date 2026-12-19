@@ -9,6 +9,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 18, 2026
 
+- **Behind the scenes: three free automatic checks on GitHub.** A CodeQL security scan of the site's code (on code changes and every Monday; results under the repo's Security tab), a weekly broken-link check of every page, and a weekly Lighthouse check of speed, accessibility and search-friendliness on Home, My Forecast, Models, Radar and Meteograms. All three passed on their first run.
 - **Fixed: 2 m temperature, dew point and 850 mb temperature maps (and Northern Hemisphere maps) showed a blank zoomed-out globe** after tonight's map-look change: a misplaced line skipped the zoom on those maps. Every frame is being redrawn (map style version 10), which also puts runs already in progress, like the ICON, on the new look.
 - **Model maps draw about twice as fast** (60 s → 28 s for 55 test maps): the terrain picture is fitted to each region once instead of for every map, and maps are saved straight to WebP without a PNG step in between. Also only one H or L per pressure centre on the precipitation type map, and its title no longer mentions the lines that were taken off.
 - **Fixed: ensemble models showed as "coming soon"** on Models and Meteograms after the switch to Cloudflare. Cloudflare was robot-checking the build machines, so builds couldn't read the site's model list and dropped the models they hadn't just built. Builds now keep a copy of that list in map storage and read it from there.
