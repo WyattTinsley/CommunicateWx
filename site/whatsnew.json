@@ -121,6 +121,10 @@
    [
     "improved",
     "Cleaner header icons, and the menu fits on laptop screens."
+   ],
+   [
+    "fixed",
+    "Easier-to-read text on the highlighted next race (Race Weather) and on the My Forecast button."
    ]
   ]
  },
