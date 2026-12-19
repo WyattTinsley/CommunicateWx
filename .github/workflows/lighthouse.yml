@@ -1,0 +1,19 @@
+# Speed, accessibility and search-friendliness scores for the main pages (Google's Lighthouse), weekly and on demand.
+# Runs on a copy of the site served inside GitHub (live weather data isn't loaded), so the scores reflect the
+# pages themselves. Scores and full reports are linked in the run's summary.
+name: Lighthouse page check
+on:
+  schedule: [{ cron: "53 10 * * 1" }]   # Mondays 5:53 AM Eastern
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: treosh/lighthouse-ci-action@v12
+        with:
+          configPath: ./.github/lighthouserc.json
+          uploadArtifacts: true
+          temporaryPublicStorage: true

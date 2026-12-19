@@ -1,0 +1,27 @@
+# Security scan of the site's own code (JavaScript, Python, GitHub workflows). Free for public repos.
+# Findings show under the repo's Security tab > Code scanning.
+name: CodeQL security scan
+on:
+  push:
+    branches: [main]
+    paths: ["site/**/*.js", "scripts/**", "server/**", ".github/workflows/**"]
+  schedule: [{ cron: "17 9 * * 1" }]   # Mondays 4:17 AM Eastern
+  workflow_dispatch:
+concurrency: { group: codeql, cancel-in-progress: true }
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { language: [javascript-typescript, python, actions] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v4
+        with: { languages: "${{ matrix.language }}", build-mode: none }
+      - uses: github/codeql-action/analyze@v4
+        with: { category: "/language:${{ matrix.language }}" }
