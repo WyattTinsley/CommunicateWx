@@ -4,6 +4,26 @@
   "items": [
    [
     "new",
+    "Five new models: UKMO Global (UK Met Office), GFS-Wave (ocean wave height, period and swell), NOAA REFS (a 14-member storm-scale ensemble with ready-made chance maps), CMC REPS (Canada's regional ensemble) and HAFS-A, the hurricane model, which shows up whenever a storm is active."
+   ],
+   [
+    "new",
+    "Model accuracy page: every model's temperature, wind and rain forecasts for about 115 US cities are scored each day against what the airport stations measured. It fills in over the coming week."
+   ],
+   [
+    "new",
+    "Alert notifications: tap Notify me under the alerts on Home or My Forecast to get a notification when the National Weather Service issues a warning or watch for your town while the site or app is open."
+   ],
+   [
+    "new",
+    "Share has post-ready pictures: a square one for posts and a tall one for stories, with the map's name, time and communicatewx.com."
+   ],
+   [
+    "improved",
+    "On Total Snowfall, a Snow ratio menu flips between 10:1 and Kuchera without leaving the map."
+   ],
+   [
+    "new",
     "HRRR and RRFS now have Total Precipitation, Total Snowfall and Wind Gust maps, and the HRRR has Total Freezing Rain."
    ],
    [

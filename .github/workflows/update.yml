@@ -65,14 +65,14 @@ jobs:
       - run: pip install -q -r requirements.txt
       - run: python scripts/shard.py ${{ matrix.model }} ${{ matrix.shard }} ${{ matrix.n }}
         # backstop only: shard.py hands off and stops itself about 2.5 min after SHARD_BUDGET (a stuck download once held a build 80 min)
-        timeout-minutes: ${{ contains(fromJSON('["eps","aifsens","geps","aigefs","gefsx","aigfs"]'), matrix.model) && 14 || 9 }}
+        timeout-minutes: ${{ contains(fromJSON('["eps","aifsens","geps","aigefs","gefsx","aigfs","ukmo","refs","reps"]'), matrix.model) && 14 || 9 }}
         env:
           # Single models stop after 3.5 min so new hours go live about every 5 min (finished hours are cached and the next
           # build carries on). An ensemble hour is 20-50 members from rate-limited servers and can't finish in 3.5 min,
           # so ensembles (every other build, and only until their run is complete) get 7 min.
           # The AI GFS gets 7 min too: NOAA posts its 65 hours within 35 minutes, and at 3.5 min a build the states and
           # regions took until 1 h 45 min after the first hour appeared.
-          SHARD_BUDGET: ${{ contains(fromJSON('["eps","aifsens","geps","aigefs","gefsx","aigfs"]'), matrix.model) && '420' || '210' }}
+          SHARD_BUDGET: ${{ contains(fromJSON('["eps","aifsens","geps","aigefs","gefsx","aigfs","ukmo","refs","reps"]'), matrix.model) && '420' || '210' }}
         continue-on-error: true
       - uses: actions/upload-artifact@v4
         if: always()
