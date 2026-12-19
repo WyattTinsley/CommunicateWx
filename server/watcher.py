@@ -186,7 +186,11 @@ def step(mid, S_all, phase="fast"):
     run = _current_run(mid, st)
     if run is None: return False
     models.use_run(S, run)
-    same = (CACHE / mid / "run.txt").exists() and (CACHE / mid / "run.txt").read_text().startswith(run.isoformat())
+    # Same run AND same map style as what is on disk. Checking only the run meant that after a map-style change
+    # (RENDER_VERSION) the server saw every hour as done and never redrew its run: the Euro and CMC big maps stayed in
+    # the old look (no city amounts on the snow maps) until their next run.
+    rf = CACHE / mid / "run.txt"
+    same = rf.exists() and rf.read_text().strip().split("|")[:2] == models._sig(run, None).split("|")[:2]
     have = done_hours(mid) if same else set()
     if not same: st["full"] = []
     if phase == "fast":
