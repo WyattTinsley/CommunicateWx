@@ -246,10 +246,15 @@ def clim_field(key, valid, like):
     name, level = CLIM_VARS[key]
     da = _clim[name]
     if level is not None: da = da.sel(level=level)
-    da = da.sel(dayofyear=min(valid.timetuple().tm_yday, 366), hour=valid.hour)
-    la = da.latitude.values
-    sub = da.sel(latitude=like.latitude.values, longitude=(like.longitude.values % 360), method="nearest").load()
-    v = np.asarray(sub.values, dtype="float32")
+    # The climatology has 00, 06, 12 and 18 UTC only. A valid time in between (the RGEM's 3-hourly steps: 03, 09, 15,
+    # 21 UTC) used to fail here with a KeyError, and since an hour with any failed map is never marked finished, the
+    # RGEM sat at 15 of 29 hours for good and redrew the other 14 on every build. Blend the two neighbouring times.
+    def at(t):
+        d = da.sel(dayofyear=min(t.timetuple().tm_yday, 366), hour=t.hour)
+        return np.asarray(d.sel(latitude=like.latitude.values, longitude=(like.longitude.values % 360), method="nearest").load().values, dtype="float32")
+    t0 = valid.replace(hour=(valid.hour // 6) * 6, minute=0, second=0, microsecond=0)
+    w = (valid - t0).total_seconds() / 21600.0
+    v = at(t0) if w < 1e-6 else (1 - w) * at(t0) + w * at(t0 + dt.timedelta(hours=6))
     if key == "z500": v = v  # geopotential in m2/s2; the sources below supply geopotential height * g, see Source.fields
     return v
 
@@ -1770,6 +1775,9 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
     todo = [f for f in hrs if not (pdir / f"{f:03d}.npz").exists()]
     print(f"{mid} run {run:%Y-%m-%d %HZ}: {len(hrs) - len(todo)} hours cached, {len(todo)} to render: {todo}", flush=True)
     warm_cartopy(); build_regions()
+    try:                                                       # load Herbie (and let it write its settings file) once, before the workers
+        import herbie  # noqa: F401                            # start: on a fresh machine several workers did it at the same moment and
+    except Exception: pass                                     # one read a half-written file ("KeyError: 'default'", that hour failed)
     notes = []
     if S.meteo or getattr(S, "ensmeteo", False) or getattr(S, "hourly_points", False):
         try: load_airports(); _ens.AIRPORTS = [a for a in AIRPORTS if a["big"]]
