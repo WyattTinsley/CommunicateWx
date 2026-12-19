@@ -1,4 +1,5 @@
 # Weekly check of every link on the site's pages (NOAA, NWS, CPC and the rest move pages often).
+# Pages the build makes (towns.html, forecast-*.html, map-*.html) aren't in the repo, so links to them are skipped.
 # If any link is broken this run fails, and GitHub emails you; the list is in the run's log.
 name: Broken link check
 on:
@@ -18,5 +19,6 @@ jobs:
             --no-progress --max-concurrency 8 --timeout 30 --max-retries 2
             --accept 200..=299,403,429
             --exclude "communicatewx\.com" --exclude "buymeacoffee\.com" --exclude "x\.com" --exclude "twitter\.com" --exclude "instagram\.com"
-            --exclude-path site/data
+            --exclude-path site/data --root-dir ${{ github.workspace }}/site
+            --exclude "towns\.html" --exclude "forecast-[a-z-]+\.html" --exclude "map-[a-z0-9_-]+\.html"
             "site/*.html"
