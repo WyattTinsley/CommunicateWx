@@ -7,7 +7,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 - **Fixed: the RGEM was stuck at 15 of 29 hours.** Its anomaly maps (temperature, 850 mb, 500 mb, pressure) failed at every 3-hourly time between the main ones (03, 09, 15, 21 UTC) because the 30-year averages only come at 00, 06, 12 and 18 UTC. An hour with a failed map is never marked finished, so 14 hours of every RGEM run never showed up and were drawn again on every build. The averages are now blended between the two neighbouring times.
 - Fixed: on a fresh machine several workers could set up the download library at the same moment and one hour would fail ("KeyError: 'default'"). It is set up once before they start.
-- **Privacy Policy: new YouTube section** (required for YouTube upload access). Also added the channel banner images to the repo (`youtube/`).
+- **About: YouTube and TikTok links added** (youtube.com/@CommunicateWx, tiktok.com/@communicateweather).
 - **New page: Christmas forecast maps.** A plain-English guide with one-tap links to the live warm/cold, rain/snow and snow-total maps from the GFS, Euro, AI GFS and Canadian model. Added to the sitemap and linked from the home page footer, so searches for Christmas weather land on the live maps.
 - **About: YouTube link added** (youtube.com/@CommunicateWx). TikTok stays "Coming soon" until the account exists.
 - **AI GFS maps come in sooner.** Measured tonight: NOAA posts the AI GFS over 36 minutes (hour 0 at 3 h 35 min after the run time, hour 384 at 4 h 11 min), but the US and North America maps were not all on the site until 1 h 45 min after the first hour appeared. Two causes, both fixed. The always-on server restarted from the GFS after every new hour, and the GFS trickles in for 90 minutes at the same time, so the AI GFS only got the leftover moments; the server now gives the GFS a turn, then one other model a turn, in rotation. And GitHub's machines drew the AI GFS for only 3.5 minutes per build; it now gets 7, like the ensembles. Expected: the big AI GFS maps follow NOAA by minutes and finish roughly 45 to 60 minutes earlier than before. (There is no faster source: NOAA publishes the operational AI GFS only on NOMADS.)
@@ -27,6 +27,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 - Small ones: the model schedule said the RRFS goes to 84 h (the maps go to 60 h); search in the header works on Observations and Race Weather without a blocked request.
 - Checked this session: every page loaded and clicked through in a test browser on computer and phone sizes, old and new look, °F and metric, with no script errors.
 - **My Forecast: Best days for outdoor plans.** A small Great / OK / Poor grid under the day cards for running, yard work, an outdoor event and stargazing over the next 7 days, worked out from the same highs, rain and snow chances, wind and clouds as the day cards.
+- **New page: Christmas forecast maps.** A plain-English guide with one-tap links to the live warm/cold, rain/snow and snow-total maps from the GFS, Euro, AI GFS and Canadian model. Added to the sitemap and linked from the home page footer, so searches for Christmas weather land on the live maps.
+- **Privacy Policy: new YouTube section** (required for YouTube upload access). Also added the channel banner images to the repo (`youtube/`).
 
 ## December 18, 2026
 
