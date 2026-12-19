@@ -871,3 +871,4 @@ html.nl.phone .nl-trbtns a{text-align:center;justify-content:center}
 html.nl.phone .nl-trhero{padding:20px}
 html.nl:not(.phone) .nl-oldays{display:none}
 html.nl .home .hero::before{display:none}
+html.nl .nl-rcpills,html.nl .nl-oldays,html.nl .otabs{scrollbar-width:none}html.nl .nl-rcpills::-webkit-scrollbar{display:none}
