@@ -66,8 +66,8 @@ def _refc_cmap():
 REFC_CMAP = _refc_cmap()
 CH_SNOW = [(10, "#dbe9fb"), (30, "#8fbaf0"), (50, "#3f7fe0"), (70, "#2a3fb8"), (90, "#6a1fa8"), (100, "#a040c8")]
 CH_RAIN = [(10, "#dff3d6"), (30, "#9ad88a"), (50, "#3fae4a"), (70, "#1f7a3a"), (90, "#f2c230"), (100, "#e07a20")]
-def P(id, group, label, units, need, fill, levels, cmap, contour=None, cont_levels=None, wind=None, anom=None, extend="both", labels=False, ptype=False, na=False):
-    return dict(na=na, ptype=ptype, labels=labels, id=id, group=group, label=label, units=units, need=need, fill=fill, levels=levels, cmap=cmap, contour=contour,
+def P(id, group, label, units, need, fill, levels, cmap, contour=None, cont_levels=None, wind=None, anom=None, extend="both", labels=False, ptype=False, na=False, detail=False):
+    return dict(na=na, ptype=ptype, detail=detail, labels=labels, id=id, group=group, label=label, units=units, need=need, fill=fill, levels=levels, cmap=cmap, contour=contour,
                 cont_levels=cont_levels, wind=wind, anom=anom, extend=extend)
 
 # Precipitation type: rate in inches per hour (6 h average), one colour family per type, in the style of the usual model sites
@@ -79,6 +79,7 @@ PT_RAMPS = {"rain": [(0.003, "#a6eb9a"), (0.03, "#3cbf3c"), (0.075, "#0b7a1e"), 
 def _pastel(r, t=.3):
     from matplotlib.colors import to_rgb, to_hex
     return [(v, to_hex(tuple(c + (1 - c) * t for c in to_rgb(h)))) for v, h in r]
+PT_RAMPS_D = dict(PT_RAMPS)                                # full-strength colours, for the detailed map (ptype_d)
 PT_RAMPS = {k: _pastel(v) for k, v in PT_RAMPS.items()}   # broadcast look: softer precip-type colours
 CITY_AMT = {"snow_tot", "snow_kuch", "snow24", "snow6", "snow7d", "qpf_tot"}   # totals: amount at each city
 # Totals, coloured like the WeatherBell-style accumulation maps: greys for traces, then green, blue, yellow, red, purple
@@ -104,6 +105,8 @@ PARAMS = [
     P("precip1", "Surface · Precipitation", "1 hr Precipitation", "in", ["apcp1"], lambda f: f["apcp1"] / 25.4, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2], ramp(PRECIP, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2]), extend="max"),
     P("precip6", "Surface · Precipitation", "6 hr Precipitation", "in", ["apcp"], lambda f: f["apcp"] / 25.4, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2, 3], ramp(PRECIP, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2, 3]), extend="max"),
     P("ptype", "Surface · Precipitation", "Precipitation Type & Rate", "in/hr", ["apcp", "crain", "csnow", "cicep", "cfrzr", "msl", "z500", "z1000"], None, PT_LV, None, ptype=True, extend="max"),
+    # the same map the way it was drawn before the Dec 18 look: pressure lines, 1000-500 mb thickness, small H/L with the pressure, white background
+    P("ptype_d", "Surface · Precipitation", "Precipitation Type & Rate \u2022 MSLP \u2022 1000\u2013500 mb Thickness", "in/hr", ["apcp", "crain", "csnow", "cicep", "cfrzr", "msl", "z500", "z1000"], None, PT_LV, None, ptype=True, detail=True, extend="max"),
     P("qpf24", "Surface · Precipitation", "24 hr Precipitation", "in", ["qpf24"], lambda f: f["qpf24"] / 25.4, QPF_LV, ListedColormap(QPF_C), extend="max", na=True),
     P("qpf_tot", "Surface · Precipitation", "Total Precipitation", "in", ["qpf_tot"], lambda f: f["qpf_tot"] / 25.4, QPF_LV, ListedColormap(QPF_C), extend="max", na=True),
     P("snow_tot", "Surface · Winter", "Total Snowfall (10:1)", "in", ["snow_tot"], lambda f: f["snow_tot"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True, labels="amt"),
@@ -165,7 +168,7 @@ PARAMS += [
     P("tmin24", "Surface · Temperature", "24 hr Minimum Temperature", "°F", ["tmin24"], lambda f: f["tmin24"], T_LV, ramp(TEMP_F, T_LV), na=True),
 ]
 PBYID.update({p["id"]: p for p in PARAMS})
-POPULAR = {"stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "qpf_tot", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
+POPULAR = {"stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
 
 # ----------------------------------------------------------------------------- regions
 BASE_REGIONS = {
@@ -195,7 +198,7 @@ US_REGIONS = {  # id: (label, [west, east, south, north]) -- East Coast and cent
     "umidwest": ("Upper Midwest", [-98, -84, 41.5, 49.5]),
     "ak": ("Alaska", [-170, -130, 53, 72]), "hi": ("Hawaii", [-161, -154, 18.5, 22.5]),
 }
-REGION_PARAMS = ["ps1", "ps3", "ps6", "pq05", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "wind10", "z500_anom", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot",
+REGION_PARAMS = ["ps1", "ps3", "ps6", "pq05", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "wind10", "z500_anom", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot",
                  "stp", "uh", "wchill", "snod_chg", "vort500"]; REGION_MAXH = 999
 STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10", "qpf_tot", "snow_tot"]; STATE_MAXH = 999
 STATE_SHORT = {}   # (frames now live on R2 in bundles, so states get every product to the end of the run)
@@ -289,7 +292,7 @@ def add_vort(F):
 
 class GFS:
     id, name, res, meteo = "gfs", "GFS", "0.25°", True
-    hours = list(range(0, 241, 6)) + list(range(252, 385, 12))   # 6-hourly to day 10, then 12-hourly to day 16
+    hours = list(range(0, 385, 6))                               # every 6 hours out to day 16
     fields = {"t2m": ":TMP:2 m above ground", "d2m": ":DPT:2 m above ground", "msl": ":PRMSL:mean sea level",
               "u10": ":UGRD:10 m above ground", "v10": ":VGRD:10 m above ground", "gust": ":GUST:surface",
               "apcp": ":APCP:surface", "pwat": ":PWAT:entire atmosphere", "cape": ":CAPE:surface",
@@ -360,7 +363,7 @@ class GEFS:
     id, name, res, meteo, spread, ens = "gefs", "GEFS Mean", "0.5°", False, True, True
     acc = True
     ensmeteo = True                  # the airport meteograms use all 31 members (ens.GEFSMem); the maps stay the mean
-    hours = list(range(0, 241, 6)) + list(range(252, 385, 12))
+    hours = list(range(0, 385, 6))                               # every 6 hours out to day 16
     fields = {"t2m": ":TMP:2 m above ground", "rh2": ":RH:2 m above ground", "msl": ":PRMSL:mean sea level",
               "u10": ":UGRD:10 m above ground", "v10": ":VGRD:10 m above ground", "apcp": ":APCP:surface",
               "pwat": ":PWAT:entire atmosphere", "tcc": ":TCDC:entire atmosphere", "t850": ":TMP:850 mb", "z500": ":HGT:500 mb",
@@ -448,7 +451,7 @@ class _ECMWFOpen:
     meteo = False
     path = ""; res = "0.25°"; run_step = 12; tp_scale = 1000.0   # IFS gives precipitation in metres, AIFS in millimetres
     fields = {}
-    hours = list(range(0, 241, 6)) + list(range(252, 361, 12))
+    hours = list(range(0, 361, 6))                               # every 6 hours out to day 15
     @classmethod
     def stream(cls, run): return "oper"
     @classmethod
@@ -561,7 +564,7 @@ class AIFS(_ECMWFOpen):
     id, name, run_step, path = "aifs", "ECMWF AIFS", 6, "aifs-single"
     tp_scale = 1.0
     derived = ("crain", "csnow", "cicep", "cfrzr")
-    hours = list(range(0, 241, 6)) + list(range(252, 361, 12))
+    hours = list(range(0, 361, 6))
     fields = {"t2m": ("2t", "sfc"), "d2m": ("2d", "sfc"), "msl": ("msl", "sfc"), "u10": ("10u", "sfc"), "v10": ("10v", "sfc"),
               "tcc": ("tcc", "sfc"), "pwat": ("tcw", "sfc"), "t850": ("t", "pl", 850), "z500": ("gh", "pl", 500), "z1000": ("gh", "pl", 1000),
               "u250": ("u", "pl", 250), "v250": ("v", "pl", 250), "apcp": ("tp", "sfc"),
@@ -583,7 +586,7 @@ class AIFS(_ECMWFOpen):
 class AIGFS:
     """NOAA AIGFS (GraphCast-based AI GFS) from NOMADS: read the .idx, fetch only the needed messages by HTTP Range."""
     id, name, res, meteo, ai = "aigfs", "NOAA AIGFS", "0.25°", True, True
-    hours = list(range(0, 241, 6)) + list(range(252, 385, 12))
+    hours = list(range(0, 385, 6))                               # every 6 hours out to day 16
     derived = ("crain", "csnow", "cicep", "cfrzr")
     B = "https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod"
     # key -> (file kind, idx match text)
@@ -792,7 +795,7 @@ class HRRR(_Regridded):
     keep_hours = 12                                              # older runs kept on R2: the last 12 hours of runs, not a count
     @classmethod
     def hours_for(cls, run): return list(HRRR.hours) if run.hour % 6 == 0 else list(range(0, 19))
-    params_only = ["refc", "t2m", "ptype", "precip1", "wind10", "mslp", "cape", "d2m", "shear6", "srh1", "srh3", "stp", "uh", "hail", "wchill"]
+    params_only = ["refc", "t2m", "ptype", "ptype_d", "precip1", "wind10", "mslp", "cape", "d2m", "shear6", "srh1", "srh3", "stp", "uh", "hail", "wchill"]
     regions_only = ["conus"] + [k for k in US_REGIONS if k not in ("ak", "hi")]
     fields = {"t2m": ":TMP:2 m above ground", "d2m": ":DPT:2 m above ground", "msl": ":MSLMA:mean sea level",
               "u10": ":UGRD:10 m above ground", "v10": ":VGRD:10 m above ground", "gust": ":GUST:surface", "cape": ":CAPE:surface",
@@ -1240,7 +1243,7 @@ def color_keys():
     K = {}
     for p in PARAMS:
         try:
-            if p["ptype"]: K[p["id"]] = [x for nm in ("rain", "frzr", "sleet", "snow") for x in bands(ramp(PT_RAMPS[nm], p["levels"]), p["levels"], nm)]
+            if p["ptype"]: K[p["id"]] = [x for nm in ("rain", "frzr", "sleet", "snow") for x in bands(ramp((PT_RAMPS_D if p.get("detail") else PT_RAMPS)[nm], p["levels"]), p["levels"], nm)]
             elif p["levels"] is not None and p["cmap"] is not None: K[p["id"]] = bands(p["cmap"], list(p["levels"]))
         except Exception as e: print("colour key", p["id"], e)
     K["t2m@bc"] = bands(BC_CMAP, BC_LV, even=True); K["d2m@bc"] = K["t2m@bc"]; K["t850@bc"] = bands(BC_CMAP_C, BC_LV_C, even=True)
@@ -1364,7 +1367,8 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         import matplotlib.path as mpath
         th = np.linspace(0, 2 * np.pi, 100); circ = mpath.Path(np.vstack([np.sin(th), np.cos(th)]).T * 0.5 + 0.5)
         ax.set_boundary(circ, transform=ax.transAxes)
-    if P_["id"] not in BC_STYLE:                                          # soft terrain shading under the colours
+    detail = bool(P_.get("detail"))                                       # the detailed precipitation-type map keeps its plain white background
+    if P_["id"] not in BC_STYLE and not detail:                           # soft terrain shading under the colours
         try:
             if R["group"] == "Global & Continental":                          # big maps: shaded relief
                 _r = _RELIEF.get(region)
@@ -1418,20 +1422,39 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         sel = {"rain": cat == 1, "frzr": cat == 2, "sleet": cat == 3, "snow": cat == 4}
         for nm in ("rain", "frzr", "sleet", "snow"):
             z = np.where(sel[nm], np.nan_to_num(pr), 0.0)
-            pcs[nm] = ax.contourf(X, Y, z, levels=P_["levels"], extend="max", antialiased=True, zorder=2, **_bands(ramp(PT_RAMPS[nm], P_["levels"]), P_["levels"]))
+            pcs[nm] = ax.contourf(X, Y, z, levels=P_["levels"], extend="max", antialiased=True, zorder=2, **_bands(ramp((PT_RAMPS_D if detail else PT_RAMPS)[nm], P_["levels"]), P_["levels"]))
         cs = pcs["rain"]
-        wet = np.where(cat > 0, np.nan_to_num(pr), 0.0)
-        try: ax.contour(X, Y, wet, levels=[P_["levels"][0]], colors="#ffffff", linewidths=1.3, zorder=3)   # white edge around the precipitation
-        except Exception: pass
         import matplotlib.patheffects as pe
-        _seen = []
-        for kind, hx, hy, val in hl:                                # pressure centres: big H blue / L red, broadcast style
-            pxy = proj.transform_point(hx, hy, pc)
-            if any(k == kind and abs(pxy[0] - a) < 4e5 and abs(pxy[1] - b) < 4e5 for k, a, b in _seen): continue   # one letter per centre
-            _seen.append((kind, pxy[0], pxy[1]))
-            col = "#1f4fd8" if kind == "H" else "#d81e1e"
-            ax.text(pxy[0], pxy[1], kind, color=col, fontsize=26, fontweight="bold", ha="center", va="center", zorder=7, clip_on=True,
-                    path_effects=[pe.withStroke(linewidth=3, foreground="white")])
+        if detail:                                                  # pressure every 2 mb and dashed 1000-500 mb thickness (blue at and below 540, red above)
+            msl, thick = cont
+            c3 = ax.contour(X, Y, msl, levels=lv(940, 1080, 2), colors="#202020", linewidths=.6, zorder=4)
+            try: ax.clabel(c3, fmt="%d", fontsize=7, inline=True)
+            except Exception: pass
+            for lo_, hi_, col in ((400, 540, "#1f4fd8"), (540.001, 700, "#e0282a")):
+                lvs = sorted({float(x) for x in lv(450, 640, 6) + [540] if lo_ <= x <= hi_})
+                if lvs:
+                    ct = ax.contour(X, Y, thick, levels=lvs, colors=col, linewidths=[1.5 if x == 540 else .85 for x in lvs], linestyles="dashed", zorder=4)
+                    try: ax.clabel(ct, fmt="%d", fontsize=6.5, inline=True)
+                    except Exception: pass
+            for kind, hx, hy, val in hl:                            # pressure centres with their value, H blue / L red
+                pxy = proj.transform_point(hx, hy, pc)
+                col = "#1f4fd8" if kind == "H" else "#d81e1e"
+                ax.text(pxy[0], pxy[1], kind, color=col, fontsize=17, fontweight="bold", ha="center", va="center", zorder=7, clip_on=True,
+                        path_effects=[pe.withStroke(linewidth=2.2, foreground="white")])
+                ax.text(pxy[0], pxy[1], f"\n\n{val:.0f}", color=col, fontsize=7.5, fontweight="bold", ha="center", va="center", zorder=7, clip_on=True,
+                        path_effects=[pe.withStroke(linewidth=1.8, foreground="white")])
+        else:
+            wet = np.where(cat > 0, np.nan_to_num(pr), 0.0)
+            try: ax.contour(X, Y, wet, levels=[P_["levels"][0]], colors="#ffffff", linewidths=1.3, zorder=3)   # white edge around the precipitation
+            except Exception: pass
+            _seen = []
+            for kind, hx, hy, val in hl:                            # pressure centres: big H blue / L red, broadcast style
+                pxy = proj.transform_point(hx, hy, pc)
+                if any(k == kind and abs(pxy[0] - a) < 4e5 and abs(pxy[1] - b) < 4e5 for k, a, b in _seen): continue   # one letter per centre
+                _seen.append((kind, pxy[0], pxy[1]))
+                col = "#1f4fd8" if kind == "H" else "#d81e1e"
+                ax.text(pxy[0], pxy[1], kind, color=col, fontsize=26, fontweight="bold", ha="center", va="center", zorder=7, clip_on=True,
+                        path_effects=[pe.withStroke(linewidth=3, foreground="white")])
     elif bcast:
         if bc_land:
             land = _land_mask(lon, lat)
@@ -1462,6 +1485,11 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         lines = [(cf.COASTLINE.with_scale(res), .55, "#46525e"), (cf.BORDERS.with_scale(res), .66, "#46525e")]   # thin, no halo
         if region != "nh":
             lines.append((cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), .45 if big else .6, "#46525e"))
+        if detail:                                                   # detailed map: the heavier black outlines with a white halo
+            lines = [(cf.COASTLINE.with_scale(res), 1.0, "#000"), (cf.BORDERS.with_scale(res), 1.2, "#000")]
+            if region != "nh": lines.append((cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), .8 if big else 1.1, "#1e1e1e"))
+            for feat, lw, col in lines:
+                ax.add_feature(feat, facecolor="none", edgecolor=(1, 1, 1, .8), linewidth=lw + 1.8, zorder=5)
         for feat, lw, col in lines:
             ax.add_feature(feat, facecolor="none", edgecolor=col, linewidth=lw, zorder=5.2)
     city_amt = P_["id"] in CITY_AMT and R["ext"] is not None and not P_.get("ptype")
@@ -1514,7 +1542,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
             cx = fig.add_axes([0.03 + i * .245, 0.05, 0.22, 0.016])
             cbp = fig.colorbar(pcs[nm], cax=cx, orientation="horizontal"); cbp.set_ticks([0.01, 0.05, 0.1, 0.2, 0.4]); cbp.ax.set_xticklabels([".01", ".05", ".1", ".2", ".4"])
             cbp.ax.tick_params(labelsize=7, length=2); cbp.ax.set_title(lab, fontsize=7.5, pad=2, loc="left")
-        fig.text(.988, .012, "Precipitation rate (in/hr, 6-h average)  \u2022  H/L: high and low pressure", fontsize=7.5, color="#444", ha="right", va="bottom")
+        fig.text(.988, .012, "Precipitation rate (in/hr, 6-h average)  \u2022  " + ("dashed: 1000-500 mb thickness (dam)" if detail else "H/L: high and low pressure"), fontsize=7.5, color="#444", ha="right", va="bottom")
         fig.text(.012, .012, "CommunicateWx", fontsize=7.5, color="#888", va="bottom")
         to_webp(fig, path); plt.close(fig); return
     cax = fig.add_axes([0.08, 0.05, 0.62, 0.02])
@@ -1715,8 +1743,8 @@ def use_run(S, run):
     if hasattr(S, "hours_for") and run is not None: S.hours = S.hours_for(run)
 
 def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
-    use_run(SOURCES[mid], run)
     """Render the given forecast hours for one run (skipping hours already finished in `cache`). Returns notes."""
+    use_run(SOURCES[mid], run)
     from pathlib import Path
     import shutil
     outroot = Path(outroot); cache = Path(cache); S = SOURCES[mid]

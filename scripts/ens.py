@@ -388,24 +388,8 @@ class GEFSMem(_NcepEns):
     @classmethod
     def url(cls, run, f, m, kind): return f"https://noaa-gefs-pds.s3.amazonaws.com/gefs.{run:%Y%m%d}/{run:%H}/atmos/pgrb2ap5/ge{m}.t{run:%H}z.pgrb2a.0p50.f{f:03d}"
     @classmethod
-    def tasks(cls, run, f):
-        T = super().tasks(run, f)
-        if T and f > 240 and f % 12 == 0:                     # the maps step 12 hours past day 10: add the 6 hours before from the file in between
-            for m, spec in T.items():
-                u = cls.url(run, f - 6, m, "a"); rows = _idx(u, None); r = _match(rows, [f":APCP:surface:{f - 12}-{f - 6} hour acc"])
-                if r: spec["apcp_b"] = (u, r)
-                r = _match(rows, [f":CSNOW:surface:{f - 12}-{f - 6} hour"])
-                if r: spec["csnow_b"] = (u, r)
-        return T
-    @classmethod
     def derive(cls, raw, units, f):
-        out = GEPS.derive(raw, units, f); out["gust"] = raw.get("gust")
-        b = raw.get("apcp_b")
-        if b is not None and out.get("apcp") is not None:
-            cs = raw.get("csnow_b")
-            sb = b * np.clip(cs, 0, 1) if cs is not None else (_snow_from_temps(b, raw["t2m"], raw["t850"]) if raw.get("t850") is not None and raw.get("t2m") is not None else None)
-            out["apcp"] = out["apcp"] + b
-            if out.get("snow") is not None and sb is not None: out["snow"] = out["snow"] + sb
+        out = GEPS.derive(raw, units, f); out["gust"] = raw.get("gust")   # (the maps are 6-hourly to the end now, so each hour is its own 6 h bucket)
         return out
 
 def _wind(raw):

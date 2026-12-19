@@ -5,6 +5,13 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 19, 2026
 
+- **Every global model now steps every 6 hours all the way out.** The GFS, GEFS, AI GFS, Euro and Euro AI used to jump to every 12 hours after hour 240 (252, 264, 276...). They now have 246, 252, 258... to the end (384 for the GFS family, 360 for the Euro), like the Canadian and the ensembles already did. New runs from now on; a run already finished keeps its old hours. Snow and rain totals past day 10 on the GEFS are more accurate too (they used to double the last 6 hours to cover each 12 hour gap). The HRRR, RRFS and RGEM keep their hourly and 3 hourly steps.
+- **The detailed precipitation type map is back as its own map.** Precipitation Type & Rate • MSLP • 1000–500 mb Thickness (pressure lines every 2 mb, dashed thickness lines with the 540 line in bold, small H and L with the pressure, stronger colors, white background) sits right under the new TV-style Precipitation Type map on every model that has it, for North America, the US and the US regions. New hours and runs from now on.
+- **Fixed: every open page reloaded itself about every 5 minutes.** The site's version number was the time of the newest map build, so each build told every open page the site had changed. That restarted a loop you were watching, sent the radar back to its start and made browsers download the scripts again. The version is now the time of the last real change to the site, so pages only reload after an actual update. Home refreshes itself when you come back to a tab that has been open a while.
+- **Fixed: "Model run complete" showing early.** The hours of a run are drawn in parallel, so the last hour can land before some in the middle. The run panel now says complete only when every hour is in.
+- **Fixed: the "How to read" box under the Precipitation Type map** still described the pressure and thickness lines that were taken off that map. It now matches the map, and the detailed map has its own.
+- Small ones: the model schedule said the RRFS goes to 84 h (the maps go to 60 h); search in the header works on Observations and Race Weather without a blocked request.
+- Checked this session: every page loaded and clicked through in a test browser on computer and phone sizes, old and new look, °F and metric, with no script errors.
 - **My Forecast: Best days for outdoor plans.** A small Great / OK / Poor grid under the day cards for running, yard work, an outdoor event and stargazing over the next 7 days, worked out from the same highs, rain and snow chances, wind and clouds as the day cards.
 
 ## December 18, 2026

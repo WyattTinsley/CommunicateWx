@@ -432,7 +432,9 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const fmtLocal=ms=>{const d=new Date(ms);return d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}).replace(" ","")+" "+d.toLocaleDateString([],{month:"short",day:"numeric"})};
   function runPanel(){
     const m=S.m,all=(m.all&&m.all.length?m.all:hrs()).slice().sort((a,b)=>a-b),have=new Set(hrs()),r0=Date.parse(m.run+"Z");
-    const lastAll=all[all.length-1],lastHave=Math.max(0,...have),done=have.size>=all.length||lastHave>=lastAll;
+    // complete = every hour of the run is in. Hours are drawn in parallel, so the last one can land before the middle ones:
+    // the last hour alone only counts when the model's own hour count says nothing is missing (some maps have no hour 0).
+    const lastAll=all[all.length-1],lastHave=Math.max(0,...have),whole=!(m.all_n>0&&m.nh>=0)||m.old||m.nh>=m.all_n,done=have.size>=all.length||(lastHave>=lastAll&&whole);
     const rd=new Date(r0),runLab=`${String(rd.getUTCHours()).padStart(2,"0")}Z ${rd.toLocaleString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}`;
     // Run menu: the newest run plus the last few, kept on R2
     const live=m.live||m,rl=t=>{const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10)));return`${t.slice(8,10)}Z ${d.toLocaleString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}`};
@@ -622,7 +624,7 @@ const SCHED=[
   ["NOAA AIGFS","Planned",[0,6,12,18],[4,30],"AI model, out to day 16"],
   ["CMC GDPS","Planned",[0,12],[4,30],"Out to day 10"],
   ["HRRR","Planned",[...Array(24).keys()],[1,0],"Hourly; 00/06/12/18z reach 48 h, others 18 h"],
-  ["RRFS","Planned",[0,6,12,18],[2,0],"Replaces NAM (retired Aug 31, 2026). 3 km, hourly cycles, 84 h at 00/06/12/18z"]];
+  ["RRFS","Planned",[0,6,12,18],[2,0],"Replaces NAM (retired Aug 31, 2026). 3 km; maps out to 60 h from the 00/06/12/18z runs"]];
 function schedule(){
   const z=document.getElementById("sched");if(!z)return;
   const base=new Date();base.setUTCHours(0,0,0,0);
@@ -995,3 +997,5 @@ async function init(){
     if(NL)nlModels()}
 }
 init();setInterval(()=>{if(!document.hidden&&D.page!=="models"&&D.page!=="meteo"&&D.page!=="home"&&D.page!=="radar")location.reload()},30*60*1000);
+// Home: current conditions, alerts and the next 18 hours go stale. Coming back to a Home tab opened over 20 minutes ago reloads it.
+if(D.page==="home"){const t0=Date.now();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-t0>20*60*1000)location.reload()})}

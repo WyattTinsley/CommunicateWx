@@ -13,6 +13,17 @@ CFG = json.loads((ROOT / "config.json").read_text())
 HDR = {"User-Agent": "personal-weather-dashboard (GitHub Actions)"}
 now = dt.datetime.now(dt.timezone.utc)
 stamp = now.strftime("%Y-%m-%d %H:%M UTC")
+# Version of the site's code = the time of the newest commit, not of this build. Open pages reload themselves when this
+# changes (app.js verCheck) and the ?v= on scripts and styles uses it. It used to be the build time, so every build (about
+# every 5 minutes) reloaded every open page and made browsers download the scripts again, though nothing had changed.
+def _code_version():
+    try:
+        import subprocess
+        t = int(subprocess.check_output(["git", "log", "-1", "--format=%ct"], cwd=str(ROOT), text=True, timeout=20).strip())
+        return dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y%m%d%H%M")
+    except Exception as e:
+        print("code version: using the build time (", type(e).__name__, ")"); return now.strftime("%Y%m%d%H%M")
+CODE_V = _code_version()
 panels, errors, latest = [], [], {}
 
 def get(url):
@@ -324,7 +335,7 @@ def models_step():
 for name, fn in [("cpc images", cpc_images), ("mjo composites", mjo_composites), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("gfs strat", gfs_maps), ("model maps", models_step)]:
     safe(name, fn)
 import shutil as _sh; _sh.rmtree(OUT / "ens", ignore_errors=True)   # ensemble JSON lives on R2 only
-(OUT / "live.json").write_text(json.dumps({"generated": stamp, "app": now.strftime("%Y%m%d%H%M"), "v": {m["id"]: m.get("v", "") for m in MODELS}}, separators=(",", ":")))
+(OUT / "live.json").write_text(json.dumps({"generated": stamp, "app": CODE_V, "v": {m["id"]: m.get("v", "") for m in MODELS}}, separators=(",", ":")))
 _shrink(MODELS)
 try:
     sys.path.insert(0, str(ROOT / "scripts")); import models
@@ -532,7 +543,7 @@ print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in e
 
 # Cache-bust the page code so visitors get the new app.js/style.css right after each deploy
 import re as _re
-_v = now.strftime("%Y%m%d%H%M")
+_v = CODE_V
 for _f in (ROOT / "site").glob("*.html"):
     _t = _f.read_text()
     _t2 = _re.sub(r'(src="(?:app|meteo|radar|learn|forecast|tools|outlooks)\.js|href="(?:style|newlook)\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)

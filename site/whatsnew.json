@@ -4,6 +4,18 @@
   "items": [
    [
     "new",
+    "The detailed precipitation type map is back as its own map: pressure lines, the 540 thickness line and stronger colors, right under the TV-style one."
+   ],
+   [
+    "improved",
+    "The GFS, GEFS, AI GFS, Euro and Euro AI now have a map every 6 hours all the way to the end of the run, in place of every 12 hours after hour 240."
+   ],
+   [
+    "fixed",
+    "Pages no longer reload themselves every few minutes, so a loop or the radar isn't interrupted."
+   ],
+   [
+    "new",
     "My Forecast has a new Best days for outdoor plans grid: Great, OK or Poor for running, yard work, outdoor events and stargazing each day this week."
    ]
   ]
