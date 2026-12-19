@@ -14,7 +14,6 @@ const hex2=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
 function tcol(v){if(v==null)return null;const a=TANCH;if(v<=a[0][0])return a[0][1];for(let i=1;i<a.length;i++)if(v<=a[i][0]){const t=(v-a[i-1][0])/(a[i][0]-a[i-1][0]),c0=hex2(a[i-1][1]),c1=hex2(a[i][1]);return"rgb("+c0.map((x,k)=>Math.round(x+(c1[k]-x)*t)).join(",")+")"}return a[a.length-1][1]}
 const bandCol=(v,lv,cs)=>{if(v==null||v<lv[0])return null;let c=cs[0];lv.forEach((t,i)=>{if(v>=t)c=cs[i]});return c};
 const darkCell=c=>{if(!c)return false;const m=c.startsWith("#")?hex2(c):c.match(/\d+/g).map(Number);return(m[0]*.299+m[1]*.587+m[2]*.114)<120};
-const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const ECH=[["Summaries",[["dhl","Daily Maximum/Minimum Temperature","°F"],["ua_500850","500 mb Height & 850 mb Temperature","dam / °C"]]],
   ["Plumes",[["qplume","Total QPF Plume","in"],["splume","Total Snow Plume (10:1)","in"],["pl_t2m","2 m Temperature Plume","°F"]]],
   ["Member View & Mean",[["mv_tmax","Daily High Temp.","°F"],["mv_tmin","Daily Low Temp.","°F"],["mv_t2m","2 m Temperature","°F"],["mv_qpf24","24-Hour QPF","in"],["mv_qpft","Total QPF","in"],
@@ -677,38 +676,6 @@ function meteo(){
     return svg}
   // Member View & Mean for rain and snow: one column per day, one dot per member (not a member-by-time grid),
   // with the middle 80% as a soft bar, the median as a line, and the chance of a meaningful amount on top.
-  function dayDots(cum,hrs,ms,tz,snow,daily,name){
-    const dark=isDark(),C=edPal(dark),dk=x=>new Intl.DateTimeFormat("en-CA",{timeZone:tz}).format(new Date(x)),now=Date.now();
-    const ends={};hrs.forEach((f,j)=>{const t=ms(f);if(f>0)ends[dk(t-3*3600e3)]=j});                // last step of each local day
-    const keys=Object.keys(ends).sort().filter(k=>k>=dk(now)).slice(0,15),start={};keys.forEach((k,i)=>{start[k]=i?ends[keys[i-1]]:hrs.indexOf(0)});
-    const thr=snow?(daily?1:3):(daily?.25:1),unit=snow?"″":" in",dec=snow?1:2,col=snow?C.snow:C.rain;
-    const cols=keys.map(k=>{const j1=ends[k],j0=start[k];const v=cum.map(r=>r[j1]==null?null:daily?(j0<0||r[j0]==null?r[j1]:Math.max(0,r[j1]-r[j0])):r[j1]).filter(x=>x!=null).sort((a,b)=>a-b);
-      const q=p=>v.length?v[Math.min(v.length-1,Math.floor(p*(v.length-1)+.5))]:null;return{k,ms:ms(hrs[j1])-3*3600e3,v,p10:q(.1),p50:q(.5),p90:q(.9),max:v.length?v[v.length-1]:null,ch:v.length?v.filter(x=>x>=thr).length/v.length:0}});
-    const W=1000,L=58,R=20,T=78,ph=300,B=80,Ht=T+ph+B,pw=W-L-R,cw=pw/Math.max(cols.length,1);
-    const top=Math.max(snow?2:.5,...cols.map(c=>c.p90||0))*1.15,Y=v=>T+ph-Math.sqrt(Math.min(v,top)/top)*ph;     // square-root scale: small amounts stay visible
-    const svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart edchart",role:"img"});svg.append(sv("rect",{x:0,y:0,width:W,height:Ht,fill:C.bg}));
-    const ticks=(snow?[0,1,2,4,6,8,12,18,24,36]:[0,.1,.25,.5,1,1.5,2,3,4,6]).filter(t=>t<=top);
-    ticks.forEach(t=>svg.append(sv("line",{x1:L,x2:W-R,y1:Y(t),y2:Y(t),stroke:C.grid}),tk(txt(L-8,Y(t)+4,t+(t?"":""),"end",11,C.mute),snow?"sn":"in")));
-    svg.append(txt(L,T-56,`${daily?"Each day's":"Running total by each day's end,"} ${snow?"snow (10:1)":"rain and melted snow"} from every ${name} member  ·  ${snow?"inches":"inches"}`,"start",12,C.mute));
-    svg.append(txt(L,T-38,`Top row: share of members with at least ${thr}${unit}`,"start",12,C.mute));
-    cols.forEach((c,i)=>{const x=L+cw*i+cw/2,[d,wd]=fmtDay(c.ms,tz);
-      if(i)svg.append(sv("line",{x1:L+cw*i,x2:L+cw*i,y1:T-24,y2:T+ph,stroke:C.grid}));
-      const pc=Math.round(c.ch*100),chip=sv("rect",{x:x-cw*.4,y:T-24,width:cw*.8,height:18,rx:9,fill:pc>=50?col:"none",stroke:pc>=10?col:C.grid,"fill-opacity":pc>=50?.9:0});
-      svg.append(chip,txt(x,T-11,pc+"%","mid",11,pc>=50?(dark?"#151b23":"#fff"):(pc>=10?col:C.mute)));
-      if(c.p10!=null)svg.append(sv("rect",{x:x-cw*.3,y:Y(c.p90),width:cw*.6,height:Math.max(1,Y(c.p10)-Y(c.p90)),rx:4,fill:col,"fill-opacity":.13}));
-      // members as dots, spread sideways where they bunch up
-      const bins={};c.v.forEach(v=>{const b=Math.round(Y(v)/5);const n=bins[b]=(bins[b]||0)+1;const off=((n%2?1:-1)*Math.floor(n/2))*5.2;
-        if(Math.abs(off)<cw*.42)svg.append(sv("circle",{cx:x+off,cy:Y(v),r:2.6,fill:v>=thr?col:C.mute,"fill-opacity":v>=thr?.85:.45}))});
-      if(c.p50!=null)svg.append(sv("line",{x1:x-cw*.34,x2:x+cw*.34,y1:Y(c.p50),y2:Y(c.p50),stroke:C.ink,"stroke-width":2.4}));
-      svg.append(txt(x,T+ph+54,c.p50==null?"–":c.p50<(snow?.05:.005)?"0":c.p50.toFixed(dec).replace(/^0\./,"."),"mid",11,C.ink));
-      svg.append(txt(x,T+ph+20,wd.toUpperCase(),"mid",11,C.ink),txt(x,T+ph+36,d,"mid",10,C.mute))});
-    svg.querySelectorAll("text").forEach(t=>{if(/^\d+%$/.test(t.textContent))t.setAttribute("font-weight","700")});
-    svg.append(sv("line",{x1:W-R-330,x2:W-R-308,y1:Ht-10,y2:Ht-10,stroke:C.ink,"stroke-width":2.4}),txt(W-R-302,Ht-6,"median (number under each day)","start",11,C.mute),
-      sv("rect",{x:W-R-80,y:Ht-16,width:16,height:10,rx:3,fill:col,"fill-opacity":.13}),txt(W-R-60,Ht-6,"middle 80%","start",11,C.mute));
-    hover(svg,cols.map((c,i)=>({x:L+cw*i+cw/2,t:`${fmtDay(c.ms,tz).reverse().join(" ")}: median ${c.p50==null?"–":c.p50.toFixed(dec)}${unit}, middle 80% ${c.p10==null?"–":c.p10.toFixed(dec)}–${c.p90==null?"–":c.p90.toFixed(dec)}${unit}, wettest member ${c.max==null?"–":c.max.toFixed(dec)}${unit}, ${Math.round(c.ch*100)}% of members ≥ ${thr}${unit}`})),L,W-R,T-24,T+ph);
-    const best=cols.reduce((b,c)=>c.ch>(b?b.ch:-1)?c:b,null);
-    const head=!best||best.ch<.1?`Fewer than 1 in 10 ${name} members show ${thr}${unit} of ${snow?"snow":"rain"} on any day`:`${Math.round(best.ch*100)}% of ${name} members show at least ${thr}${unit} of ${snow?"snow":"rain"} ${daily?"on":"by"} ${fmtDay(best.ms,tz)[1]}`;
-    return edShell(head,daily?"One dot per ensemble member for each day":"One dot per member: the running total at the end of each day",[[col,snow?"Snow":"Rain + melted snow"],[C.ink,"Median"]],svg,dark)}
   function matrix(series,hrs,mem,ms,tz,snow,is24){
     const cols=hrs.map((f,j)=>j).filter(j=>series.some(r=>r[j]!=null)&&(is24?hrs[j]>=24:hrs[j]>0));
     const n=mem.length,rh=Math.max(7,Math.min(12,Math.floor(440/n))),W=1000,L=62,R=20,Tp=14,top=rh*n,gap=40,bot=200,Ht=Tp+top+gap+bot+54,pw=W-L-R,cw=pw/cols.length,svg=frame(Ht);

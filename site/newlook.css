@@ -25,7 +25,7 @@ html.nl .lede{font-size:16px}
 /* ---------- cards and panels: rounded, soft shadow, no hard borders ---------- */
 html.nl .card,html.nl .side,html.nl .tile,html.nl .n18in,html.nl .dcard,html.nl .wk,html.nl .trend,html.nl .editorial,html.nl .lsec,html.nl .sim,
 html.nl .help,html.nl .mstage,html.nl .vstage,html.nl .ol-fig,html.nl .ol-key,html.nl .glance,html.nl .sched,html.nl .tpick,html.nl .wlist,
-html.nl .yw-now,html.nl .yw-alerts,html.nl .lm,html.nl .fnote{border:0!important;border-radius:var(--r)!important;box-shadow:var(--sh);background:var(--pn)}
+html.nl .yw-now,html.nl .yw-alerts,html.nl .lm{border:0!important;border-radius:var(--r)!important;box-shadow:var(--sh);background:var(--pn)}
 html.nl .card,html.nl .dcard,html.nl .lsec,html.nl .help,html.nl .ol-key{padding:18px 20px}
 html.nl .side{padding:12px;overflow:hidden}
 html.nl .side h3,html.nl .side h4{text-transform:uppercase;letter-spacing:.05em;font:700 13px "Barlow Condensed",sans-serif;color:var(--mute);padding:8px 8px 4px}

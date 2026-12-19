@@ -264,7 +264,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   async function preload(){const g=++S.gen,H=hrs(),i0=Math.max(H.indexOf(S.f),0),order=[...H.slice(i0),...H.slice(0,i0)];let n=0;
     const q=order.slice();const worker=async()=>{while(q.length&&g===S.gen){const f=q.shift();await fetchFrame(f);n++;if(g===S.gen)status.textContent=n<order.length?`Loading ${n}/${order.length}`:""}};
     await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()])}
-  const mtabs=h("div",{class:"tabs"}),left=h("aside",{class:"side prod"}),right=h("aside",{class:"side reg"}),bar=h("div",{class:"vbar"}),stage=h("div",{class:"stage vstage"}),cap=h("div",{class:"meta"});
+  const left=h("aside",{class:"side prod"}),right=h("aside",{class:"side reg"}),bar=h("div",{class:"vbar"}),stage=h("div",{class:"stage vstage"}),cap=h("div",{class:"meta"});
   // custom slider on pointer events: mouse, touch and pen all drag and click-to-seek the same way
   const fill=h("div",{class:"sf"}),thumb=h("div",{class:"st"}),slider=h("div",{class:"slider",role:"slider",tabindex:"0","aria-label":"Forecast hour"},[h("div",{class:"sr"}),fill,thumb]);
   slider.setIdx=i=>{const n=hrs().length-1,pc=n>0?i/n*100:0;fill.style.width=pc+"%";thumb.style.left=pc+"%"};

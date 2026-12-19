@@ -1,12 +1,8 @@
 
 const WMS="https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows";
-const RIDGE="https://radar.weather.gov/ridge/standard/",GOES="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/";
+const GOES="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/";
 const BANDS=[["GEOCOLOR","GeoColor (true color by day)"],["02","Visible"],["13","Infrared (clean longwave)"],["08","Water Vapor (upper level)"],["AirMass","Air Mass"],["Sandwich","Sandwich (storm tops)"]];
 const SECT=[["CONUS","United States"],["ne","Northeast"],["se","Southeast"],["cgl","Central Great Lakes"],["umv","Upper Mississippi Valley"],["smv","Southern Mississippi Valley"],["sp","Southern Plains"]];
-const ALERT_COL=[[/Tornado Warning/,"#ff0000"],[/Severe Thunderstorm Warning/,"#ffa500"],[/Flash Flood Warning/,"#8b0000"],[/Flood Warning/,"#00ff00"],[/Tornado Watch/,"#ffff00"],[/Severe Thunderstorm Watch/,"#db7093"],
-  [/Blizzard/,"#ff4500"],[/Winter Storm Warning/,"#ff69b4"],[/Ice Storm/,"#8b008b"],[/Winter Storm Watch/,"#4682b4"],[/Winter Weather Advisory/,"#7b68ee"],[/Wind Chill|Extreme Cold|Cold Weather/,"#5f9ea0"],[/Freeze|Frost/,"#6495ed"],
-  [/Heat/,"#c71585"],[/Wind/,"#d2b48c"],[/Fog/,"#708090"],[/Flood/,"#2e8b57"],[/Special Marine|Marine|Gale|Small Craft/,"#d8bfd8"],[/.*/,"#999999"]];
-const acol=e=>ALERT_COL.find(([r])=>r.test(e))[1];
 const reflKey=[[5,"#04e9e7"],[10,"#019ff4"],[15,"#0300f4"],[20,"#02fd02"],[25,"#01c501"],[30,"#008e00"],[35,"#fdf802"],[40,"#e5bc00"],[45,"#fd9500"],[50,"#fd0000"],[55,"#d40000"],[60,"#bc0000"],[65,"#f800fd"],[70,"#9854c6"],[75,"#fdfdfd"]];
 
 
@@ -148,7 +144,6 @@ function scope(box,sw){
   async function products(){try{const j=await fetch(`${IEM}/json/radar.py?operation=products&radar=${S.site}&start=${iso(new Date(Date.now()-36e5))}`).then(r=>r.json());
       avail=(Array.isArray(j)?j:(j.products||[])).map(p=>p.id);if(single()&&!avail.includes(S.prod)&&S.prod!=="N0B"){S.prod=avail.includes("N0U")&&P()[2]==="vel"?"N0U":avail.includes("N0S")&&P()[2]==="vel"?"N0S":"N0B";load()}drawProds()}catch(e){}}
   function drawProds(){prodBar.replaceChildren(...shown().map(([k,n])=>h("button",{text:n,"aria-pressed":String(k===S.prod),onclick(){S.prod=k;save();drawProds();load()}})))}
-  const PTKEY_OLD=[["rgb(205,242,248)","Light snow"],["rgb(120,214,232)","Snow"],["rgb(24,92,160)","Heavy snow"],["rgb(250,205,226)","Light mix"],["rgb(236,140,186)","Mix"],["rgb(150,24,96)","Heavy mix"],["rgb(222,204,246)","Light freezing rain"],["rgb(132,92,210)","Freezing rain"],["rgb(150,226,140)","Light rain"],["rgb(34,150,64)","Rain"],["rgb(246,214,72)","Heavy rain"],["rgb(236,106,44)","Very heavy rain / hail"]];
   function drawKey(){const t=P()[2],v=t==="vel";
     if(t==="ptype"){const bar=(ty,n)=>{const R=PT_RAMP[ty],lo=R[0][0],hi=R[R.length-1][0];return h("span",{class:"ptbar"},[h("b",{text:n}),h("i",{style:`background:linear-gradient(90deg,${R.map(([v,c])=>`rgb(${c.map(Math.round).join(",")}) ${Math.round((v-lo)/(hi-lo)*100)}%`).join(",")})`})])};
       key.replaceChildren(bar(2,"Snow"),bar(3,"Mix"),bar(4,"Ice"),bar(1,"Rain"));return}
