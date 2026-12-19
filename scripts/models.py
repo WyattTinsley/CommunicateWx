@@ -103,7 +103,7 @@ PARAMS = [
     P("refc", "Surface · Precipitation", "Simulated Composite Reflectivity", "dBZ", ["refc"], lambda f: np.where(f["refc"] >= 5, f["refc"], np.nan), REFC_LV, REFC_CMAP, extend="max"),
     P("precip1", "Surface · Precipitation", "1 hr Precipitation", "in", ["apcp1"], lambda f: f["apcp1"] / 25.4, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2], ramp(PRECIP, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2]), extend="max"),
     P("precip6", "Surface · Precipitation", "6 hr Precipitation", "in", ["apcp"], lambda f: f["apcp"] / 25.4, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2, 3], ramp(PRECIP, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2, 3]), extend="max"),
-    P("ptype", "Surface · Precipitation", "Precipitation Type & Rate \u2022 MSLP \u2022 1000\u2013500 mb Thickness", "in/hr", ["apcp", "crain", "csnow", "cicep", "cfrzr", "msl", "z500", "z1000"], None, PT_LV, None, ptype=True, extend="max"),
+    P("ptype", "Surface · Precipitation", "Precipitation Type & Rate", "in/hr", ["apcp", "crain", "csnow", "cicep", "cfrzr", "msl", "z500", "z1000"], None, PT_LV, None, ptype=True, extend="max"),
     P("qpf24", "Surface · Precipitation", "24 hr Precipitation", "in", ["qpf24"], lambda f: f["qpf24"] / 25.4, QPF_LV, ListedColormap(QPF_C), extend="max", na=True),
     P("qpf_tot", "Surface · Precipitation", "Total Precipitation", "in", ["qpf_tot"], lambda f: f["qpf_tot"] / 25.4, QPF_LV, ListedColormap(QPF_C), extend="max", na=True),
     P("snow_tot", "Surface · Winter", "Total Snowfall (10:1)", "in", ["snow_tot"], lambda f: f["snow_tot"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True, labels="amt"),
@@ -1358,7 +1358,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     ax = fig.add_axes([0.012, 0.115, 0.976, 0.815], projection=proj)
     if R["ext"]: ax.set_extent(R["ext"], pc)
     if P_["id"] not in BC_STYLE:                                          # soft terrain shading under the colours
-        try: _im = ax.stock_img(); _im.set_alpha(.55); _im.set_zorder(0)
+        try: _im = ax.stock_img(); _im.set_alpha(.55); _im.set_zorder(0); _im.set_interpolation("bilinear")
         except Exception as e: print("terrain", type(e).__name__)
     else:
         ax.set_extent([-180, 180, 18, 90], pc)
@@ -1413,8 +1413,11 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         try: ax.contour(X, Y, wet, levels=[P_["levels"][0]], colors="#ffffff", linewidths=1.3, zorder=3)   # white edge around the precipitation
         except Exception: pass
         import matplotlib.patheffects as pe
+        _seen = []
         for kind, hx, hy, val in hl:                                # pressure centres: big H blue / L red, broadcast style
             pxy = proj.transform_point(hx, hy, pc)
+            if any(k == kind and abs(pxy[0] - a) < 4e5 and abs(pxy[1] - b) < 4e5 for k, a, b in _seen): continue   # one letter per centre
+            _seen.append((kind, pxy[0], pxy[1]))
             col = "#1f4fd8" if kind == "H" else "#d81e1e"
             ax.text(pxy[0], pxy[1], kind, color=col, fontsize=26, fontweight="bold", ha="center", va="center", zorder=7, clip_on=True,
                     path_effects=[pe.withStroke(linewidth=3, foreground="white")])
@@ -1500,7 +1503,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
             cx = fig.add_axes([0.03 + i * .245, 0.05, 0.22, 0.016])
             cbp = fig.colorbar(pcs[nm], cax=cx, orientation="horizontal"); cbp.set_ticks([0.01, 0.05, 0.1, 0.2, 0.4]); cbp.ax.set_xticklabels([".01", ".05", ".1", ".2", ".4"])
             cbp.ax.tick_params(labelsize=7, length=2); cbp.ax.set_title(lab, fontsize=7.5, pad=2, loc="left")
-        fig.text(.988, .012, "Precipitation rate (in/hr, 6-h average)  \u2022  dashed: 1000-500 mb thickness (dam)", fontsize=7.5, color="#444", ha="right", va="bottom")
+        fig.text(.988, .012, "Precipitation rate (in/hr, 6-h average)  \u2022  H/L: high and low pressure", fontsize=7.5, color="#444", ha="right", va="bottom")
         fig.text(.012, .012, "CommunicateWx", fontsize=7.5, color="#888", va="bottom")
         to_webp(fig, path); plt.close(fig); return
     cax = fig.add_axes([0.08, 0.05, 0.62, 0.02])
