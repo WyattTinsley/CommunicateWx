@@ -81,10 +81,11 @@ def snapshot(mid, tag, folders, states, read=None):
     """One run's forecast at the sample airports, from the airport files already on storage. None if not there."""
     read = read or r2read.get_json
     best = None
+    from concurrent.futures import ThreadPoolExecutor
     for folder in folders:
         hours, run, ap = None, None, {}
-        for st, ids in states.items():
-            J = read(f"{folder}/{st}.json")
+        with ThreadPoolExecutor(8) as pool: got = list(pool.map(lambda st: read(f"{folder}/{st}.json"), list(states)))
+        for (st, ids), J in zip(states.items(), got):
             if not J: continue
             hours = J["hours"] if hours is None or len(J["hours"]) > len(hours) else hours; run = J.get("run", run)
             for icao in ids:

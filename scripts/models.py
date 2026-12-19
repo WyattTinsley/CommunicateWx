@@ -1169,10 +1169,11 @@ def _range_field(url, a, b):
 
 class GFSWave:
     """NOAA GFS-Wave (the WAVEWATCH III wave model run with every GFS), global 0.25 degree grid, from NOAA's open copy
-    on Amazon: wave height, peak period, swell and the 10 m wind over the oceans. No values over land or the Great Lakes."""
+    on Amazon: wave height, peak period, swell and the 10 m wind over the oceans. No values over land; the Great Lakes are
+    only roughly covered at this grid size (NOAA runs a separate, finer wave model for them)."""
     id, name, res, meteo = "gfswave", "GFS-Wave", "0.25°", False
     hours = list(range(0, 121, 3)) + list(range(126, 241, 6))     # every 3 hours to day 5, then every 6 to day 10
-    regions_only = ["na", "conus", "east", "seast", "neast", "newengland", "midatl", "carolinas", "deepsouth", "scentral"]
+    regions_only = ["na", "conus", "east", "seast", "neast", "newengland", "midatl", "carolinas", "deepsouth", "scentral", "glakes"]
     params_only = ["wave_h", "wave_p", "swell_h"]
     B = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
     fields = {"htsgw": ":HTSGW:surface:", "perpw": ":PERPW:surface:", "swell1": ":SWELL:1 in sequence:", "u10": ":UGRD:surface:", "v10": ":VGRD:surface:"}
@@ -1291,6 +1292,7 @@ class UKMO:
     the level wanted is read (HTTP range requests). 00z and 12z run 7 days, 06z and 18z about 3 days."""
     id, name, res, meteo = "ukmo", "UKMO Global", "10 km", True
     run_step = 6; acc = True
+    skip_groups = ("States",)        # North America, the US and the US regions; no per-state zooms (keeps a run quick to draw)
     hours = list(range(0, 169, 6))
     @classmethod
     def hours_for(cls, run): return list(range(0, 169, 6)) if run.hour in (0, 12) else list(range(0, 67, 6))
