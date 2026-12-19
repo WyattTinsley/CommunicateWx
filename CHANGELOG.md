@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 18, 2026
 
+- **Model maps draw about twice as fast** (60 s → 28 s for 55 test maps): the terrain picture is fitted to each region once instead of for every map, and maps are saved straight to WebP without a PNG step in between. Also only one H or L per pressure centre on the precipitation type map, and its title no longer mentions the lines that were taken off.
+- **Fixed: ensemble models showed as "coming soon"** on Models and Meteograms after the switch to Cloudflare. Cloudflare was robot-checking the build machines, so builds couldn't read the site's model list and dropped the models they hadn't just built. Builds now keep a copy of that list in map storage and read it from there.
 - **New model map look** (new runs from tonight on): soft terrain shading under the colors (shaded relief on big maps, land and water on zoomed ones), thinner gray borders with no white halo, the amount at each city on snow and rain total maps (in place of the grid of numbers), and a broadcast-style precipitation type map: softer colors with a white edge and big H and L, without the pressure and thickness lines.
 - Home: the small line on the yellow My Forecast button is darker and easier to read. The site now runs through Cloudflare (pages load from a server near you).
 - Fixed: on Race Weather the highlighted next race in the Cup schedule had white text on a light yellow bar in dark mode. Its text is now dark so it reads.

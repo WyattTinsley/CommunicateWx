@@ -1213,9 +1213,10 @@ def write_meteo(mid, run, outroot, pts_by_hour):
 # ----------------------------------------------------------------------------- rendering
 def to_webp(fig, path):
     from PIL import Image
-    buf = io.BytesIO(); fig.savefig(buf, format="png", dpi=100); buf.seek(0)
+    fig.set_dpi(100); fig.canvas.draw()                        # straight from the drawn pixels (no PNG encode and decode in between: ~10% of each map)
+    im = Image.frombuffer("RGBA", fig.canvas.get_width_height(), fig.canvas.buffer_rgba(), "raw", "RGBA", 0, 1).convert("RGB")
     tmp = f"{path}.part"                                       # write then rename: a frame cut off by the time budget is never half a file
-    Image.open(buf).convert("RGB").save(tmp, "WEBP", quality=72, method=4); os.replace(tmp, path)
+    im.save(tmp, "WEBP", quality=72, method=4); os.replace(tmp, path)
 
 _feat = {}
 def _bands(cmap, levels):
@@ -1348,6 +1349,7 @@ def region_geo(out_dir, step=40):
             plt.close(fig)
         except Exception as e: print("region geo", region, type(e).__name__, str(e)[:80])
 
+_RELIEF = {}
 def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fields_for_clim=None, region_label="", wind_grid=None, label_data=None):
     import cartopy.crs as ccrs, cartopy.feature as cf
     R = REGIONS[region]
@@ -1360,7 +1362,11 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     if P_["id"] not in BC_STYLE:                                          # soft terrain shading under the colours
         try:
             if R["group"] == "Global & Continental":                          # big maps: shaded relief
-                _im = ax.stock_img(); _im.set_alpha(.55); _im.set_zorder(0); _im.set_interpolation("bilinear")
+                _r = _RELIEF.get(region)
+                if _r is None:                                                # reprojecting the relief picture takes ~1 s, so do it once per region
+                    _im = ax.stock_img(); _RELIEF[region] = _r = (_im.get_array(), _im.get_extent(), _im.origin)
+                else: _im = ax.imshow(_r[0], extent=_r[1], origin=_r[2], transform=proj)
+                _im.set_alpha(.55); _im.set_zorder(0); _im.set_interpolation("bilinear")
             else:                                                             # zoomed maps: the relief image is too coarse, so soft land and water
                 ax.set_facecolor("#cfe0ee"); ax.add_feature(cf.LAND.with_scale("50m"), facecolor="#eef0e1", edgecolor="none", zorder=0)
                 ax.add_feature(cf.LAKES.with_scale("50m"), facecolor="#cfe0ee", edgecolor="none", zorder=0)
