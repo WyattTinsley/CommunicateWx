@@ -869,3 +869,4 @@ html.nl.phone .nl-olside>div:not(.nl-open)>:not(h3){display:none}
 html.nl.phone .nl-trbtns{display:grid;gap:8px}
 html.nl.phone .nl-trbtns a{text-align:center;justify-content:center}
 html.nl.phone .nl-trhero{padding:20px}
+html.nl:not(.phone) .nl-oldays{display:none}
