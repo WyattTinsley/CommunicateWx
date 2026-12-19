@@ -25,8 +25,8 @@ jobs:
       matrix: ${{ steps.p.outputs.matrix }}
       runs: ${{ steps.p.outputs.runs }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - run: pip install requests boto3
       - id: p
@@ -50,14 +50,14 @@ jobs:
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       AWS_DEFAULT_REGION: auto
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
-      - uses: actions/cache@v4       # the whole installed Python (cartopy, xarray, eccodes...): restores in seconds instead of a ~25 s install
+      - uses: actions/cache@v6       # the whole installed Python (cartopy, xarray, eccodes...): restores in seconds instead of a ~25 s install
         with:
           path: ${{ env.pythonLocation }}
           key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-v1
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: mcache
           key: mc-${{ matrix.model }}-s${{ matrix.shard }}-${{ github.run_id }}
@@ -74,7 +74,7 @@ jobs:
           # regions took until 1 h 45 min after the first hour appeared.
           SHARD_BUDGET: ${{ contains(fromJSON('["eps","aifsens","geps","aigefs","gefsx","aigfs","ukmo","refs","reps"]'), matrix.model) && '420' || '210' }}
         continue-on-error: true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: shard-${{ matrix.model }}-${{ matrix.shard }}
@@ -96,15 +96,15 @@ jobs:
     env:
       RUNS: ${{ needs.plan.outputs.runs }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
-      - uses: actions/cache@v4       # the whole installed Python (cartopy, xarray, eccodes...): restores in seconds instead of a ~25 s install
+      - uses: actions/cache@v6       # the whole installed Python (cartopy, xarray, eccodes...): restores in seconds instead of a ~25 s install
         with:
           path: ${{ env.pythonLocation }}
           key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-v1
       - run: pip install -q -r requirements.txt
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: shard-*
           merge-multiple: true
@@ -140,10 +140,10 @@ jobs:
         run: |
           cd site && npx -y esbuild@0.24.0 app.js learn.js tools.js meteo.js radar.js forecast.js outlooks.js style.css newlook.css --minify --outdir=.min --log-level=warning \
             && for f in .min/*; do mv "$f" "./$(basename "$f")"; done; rm -rf .min; ls -la *.js style.css | awk '{print $5, $9}'
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with: { path: site }
       - run: sleep 30   # let GitHub finish registering the uploaded site package
-      - uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v5
       - name: Remove replaced runs from R2
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
