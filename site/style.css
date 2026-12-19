@@ -661,3 +661,33 @@ body[data-page=models] main{max-width:1560px}
 .alm-on b{display:inline-flex;align-items:center;gap:6px}
 .alm-lv{font:600 14px Barlow,sans-serif;padding:5px 8px;background:var(--pn);color:var(--ink);border:1px solid var(--ln);border-radius:6px}
 .alm-note{color:var(--mute);font-size:13px;margin:8px 0 0}
+
+/* Model accuracy scorecard (accuracy.html) */
+.acc,.acc-ctl{max-width:1100px;margin:0 auto;padding:0 20px}
+.acc-ctl{display:flex;flex-wrap:wrap;gap:10px 18px;margin-bottom:14px}
+.acc-seg{display:inline-flex;border:1.5px solid var(--ln);border-radius:999px;overflow:hidden;background:var(--pn)}
+.acc-seg button{border:0;background:none;color:var(--ink);padding:8px 16px;font:600 15px Barlow,sans-serif;cursor:pointer}
+.acc-seg button[aria-pressed=true]{background:var(--acc);color:#111}
+.acc-card{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:18px 20px;margin:0 0 16px}
+.acc-card h2{font:700 24px "Barlow Condensed",sans-serif;margin:0 0 4px}
+.acc-card .note{margin:0 0 12px}
+.acc-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin-bottom:4px}
+.acc-h select{font:600 15px Barlow,sans-serif;padding:6px 8px;background:var(--pn);color:var(--ink);border:1px solid var(--ln);border-radius:6px;max-width:100%}
+.acc-t{width:100%;border-collapse:separate;border-spacing:3px;font-size:15px}
+.acc-t th,.acc-t td{padding:8px 10px;text-align:center;border-radius:6px;white-space:nowrap}
+.acc-t thead th{font:600 13px "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
+.acc-t tbody th,.acc-t thead th:first-child{text-align:left}
+.acc-t td{font-variant-numeric:tabular-nums}
+.acc-t td small{color:var(--mute);font-size:11px}
+.acc-best{font-weight:800}.acc-na{color:var(--mute)}.acc-top{color:#e0a000}
+.acc-t td.acc-bias{text-align:left;color:var(--mute);font-size:13px}
+.acc-bar{display:grid;grid-template-columns:minmax(110px,190px) 1fr 64px;align-items:center;gap:10px;margin:6px 0;font-size:15px}
+.acc-bar div{background:rgba(128,128,128,.12);border-radius:6px;height:16px;overflow:hidden}
+.acc-bar i{display:block;height:100%;border-radius:6px}
+.acc-bar b{text-align:right;font-variant-numeric:tabular-nums}
+.acc-key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-bottom:6px}
+.acc-key i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.acc-svg{width:100%;height:auto;color:var(--ink)}
+.acc-how summary{cursor:pointer;font:700 20px "Barlow Condensed",sans-serif}
+.acc-how p{max-width:75ch}
+html.nl .acc-card{border:0;border-radius:var(--r);box-shadow:var(--sh)}

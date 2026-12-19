@@ -1,0 +1,301 @@
+"""Model accuracy scorecard: how close each model's town forecasts came to what the airport stations then measured.
+
+Runs on its own schedule (verify.yml), apart from the map builds. Each time it:
+  1. saves a small copy of every finished model run's forecast for about 115 big-city airports (temperature, wind,
+     6-hour precipitation) to storage:            verif/fc/{model}/{run}.json
+  2. fetches the hourly airport observations (Iowa Environmental Mesonet) for the last few days: verif/obs/{day}.json
+  3. scores every day that is over and not scored yet: verif/agg.json (sums per day, model and days-ahead, kept 60 days)
+  4. writes the page's file:                         verif/score.json
+
+The airport forecasts are the same numbers the Meteograms page shows (nearest model grid point on land), so nothing
+is fetched from the models again. A run's copy is kept 11 days, long enough to score its day-10 forecast.
+"""
+import csv, datetime as dt, io, json, os, sys, time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import r2read
+
+PRE = os.environ.get("VERIF_PREFIX", "verif/")
+SAMPLE = ("KSEA KPDX KGEG KBOI KSFO KSAC KFAT KLAX KSAN KLAS KRNO KPHX KTUS KSLC KDEN KCOS KABQ KELP KBIL KGTF KCYS KBIS KFAR KRAP KFSD "
+          "KOMA KICT KMCI KOKC KTUL KAMA KDFW KAUS KIAH KSAT KMAF KLBB KMSP KDLH KDSM KMKE KGRB KORD KSTL KSGF KLIT KMEM KJAN KMSY KSHV "
+          "KDTW KGRR KMQT KIND KSDF KCVG KCMH KCLE KBNA KTYS KATL KBHM KMOB KTLH KJAX KMCO KTPA KMIA KSAV KCHS KCAE KCLT KRDU KILM KORF "
+          "KRIC KROA KDCA KBWI KPHL KPIT KMDT KCRW KJFK KALB KSYR KBUF KBDL KBOS KPVD KBTV KCON KPWM KCAR KLFI KMSN KFWA KLEX KHSV KGSP "
+          "KAVL KBGR KERI KROC KSBN KPIA KCID KLNK KGJT KFLG KMFR KEUG KBZN KMSO KIDA").split()
+KEEP_FC_DAYS = 11                   # a run's copy is needed until its last scored day (day 10) is over
+KEEP_AGG_DAYS = 60
+MAX_DAY = 10                        # score forecasts up to 10 days ahead
+SKIP = {"gefsx", "nbm"}             # no airport data, or not a model run in the usual sense
+IEM = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
+
+# ----------------------------------------------------------------------------- storage
+_s3 = None
+def put_json(key, obj, cache="public, max-age=300"):
+    """Write JSON to storage (or to VERIF_LOCAL, a folder, for tests)."""
+    global _s3
+    data = json.dumps(obj, separators=(",", ":")).encode()
+    loc = os.environ.get("VERIF_LOCAL")
+    if loc:
+        p = os.path.join(loc, key); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, "wb").write(data); return
+    if _s3 is None: _s3 = r2read._client()
+    if not _s3: raise RuntimeError("no storage keys: cannot write " + key)
+    _s3.put_object(Bucket=os.environ["R2_BUCKET"], Key=key, Body=data, ContentType="application/json", CacheControl=cache)
+
+def get_json(key):
+    loc = os.environ.get("VERIF_LOCAL")
+    if loc:
+        p = os.path.join(loc, key)
+        return json.load(open(p)) if os.path.exists(p) else None
+    return r2read.get_json(key)
+
+def delete(key):
+    loc = os.environ.get("VERIF_LOCAL")
+    if loc:
+        try: os.remove(os.path.join(loc, key))
+        except OSError: pass
+        return
+    try: r2read._client().delete_object(Bucket=os.environ["R2_BUCKET"], Key=key)
+    except Exception as e: print("delete", key, type(e).__name__)
+
+# ----------------------------------------------------------------------------- 1. forecast copies
+def tag_time(tag): return dt.datetime.strptime(tag, "%Y%m%d%H")
+
+def model_entries(read=None):
+    """{model id: {"name", "tags": {tag: [storage folders to try]}, "newest": tag, "done": bool}} from the site's model
+    list and the always-on server's list."""
+    read = read or r2read.get_json
+    out = {}
+    for src, pre in (("site/manifest.json", ""), ("live/models.json", "srv/")):
+        man = read(src) or {}
+        for m in man.get("models", []):
+            mid = m.get("id")
+            if not mid or mid in SKIP or not (m.get("meteo") or m.get("hourly")): continue
+            e = out.setdefault(mid, {"name": m.get("name", mid), "tags": {}, "newest": "", "done": False})
+            tags = [t for t in [m.get("tag")] + list(m.get("mruns") or []) if t]
+            for t in tags: e["tags"].setdefault(t, []).append(f"{pre}meteo/{mid}/{t}")
+            if m.get("tag") and m["tag"] >= e["newest"]:
+                done = bool(m.get("all_n")) and m.get("nh", 0) >= m["all_n"]
+                e["done"] = done if m["tag"] > e["newest"] else (e["done"] or done); e["newest"] = m["tag"]
+    return out
+
+def snapshot(mid, tag, folders, states, read=None):
+    """One run's forecast at the sample airports, from the airport files already on storage. None if not there."""
+    read = read or r2read.get_json
+    best = None
+    for folder in folders:
+        hours, run, ap = None, None, {}
+        for st, ids in states.items():
+            J = read(f"{folder}/{st}.json")
+            if not J: continue
+            hours = J["hours"] if hours is None or len(J["hours"]) > len(hours) else hours; run = J.get("run", run)
+            for icao in ids:
+                A = (J.get("airports") or {}).get(icao)
+                if not A: continue
+                V = A.get("v") or {}; n = len(J["hours"])
+                ap[icao] = {"t": V.get("t2m") or [None] * n, "w": V.get("wind") or [None] * n, "p": V.get("apcp") or [None] * n, "h": J["hours"]}
+        if not ap: continue
+        for a in ap.values():                                   # line every airport up on the longest hour list
+            if a["h"] != hours:
+                pos = {h: i for i, h in enumerate(a["h"])}
+                for k in "twp": a[k] = [a[k][pos[h]] if h in pos else None for h in hours]
+            del a["h"]
+        cand = {"model": mid, "tag": tag, "run": run or tag_time(tag).isoformat(), "hours": hours, "ap": ap}
+        if best is None or len(hours) > len(best["hours"]): best = cand
+    return best
+
+def sample_states(read=None):
+    """{state: [sample airports in it]} from the site's airport list."""
+    read = read or r2read.get_json
+    man = read("site/manifest.json") or {}; want = set(SAMPLE); out, meta = {}, {}
+    for st, s in (man.get("ap") or {}).items():
+        for a in s.get("airports", []):
+            if a["id"] in want:
+                out.setdefault(st, []).append(a["id"]); meta[a["id"]] = {"n": a.get("n", a["id"]), "lat": a.get("lat"), "lon": a.get("lon"), "st": st}
+    return out, meta
+
+def save_forecasts(now, index, read=None):
+    """Copy every finished run that has no copy yet. index: {model: [tags saved]} (updated in place)."""
+    ents = model_entries(read); states, meta = sample_states(read)
+    if not states: print("no airport list in the site's manifest; nothing saved"); return ents, meta
+    for mid, e in ents.items():
+        have = set(index.get(mid, []))
+        for tag in sorted(e["tags"]):
+            if tag in have: continue
+            if mid in ("hrrr", "rrfs") and int(tag[8:]) % 6: continue          # the long (48-60 h) runs only
+            if tag == e["newest"] and not e["done"]: continue                  # still coming in
+            if (now - tag_time(tag)).total_seconds() > KEEP_FC_DAYS * 86400: continue
+            snap = snapshot(mid, tag, e["tags"][tag], states, read)
+            if not snap or len(snap["hours"]) < 4: print(f"  {mid} {tag}: no airport data on storage yet"); continue
+            put_json(f"{PRE}fc/{mid}/{tag}.json", snap, cache="public, max-age=86400")
+            index.setdefault(mid, []).append(tag); print(f"  saved {mid} {tag}: {len(snap['hours'])} hours, {len(snap['ap'])} airports", flush=True)
+    for mid in list(index):                                                    # drop copies too old to be scored again
+        old = [t for t in index[mid] if (now - tag_time(t)).total_seconds() > KEEP_FC_DAYS * 86400]
+        for t in old: delete(f"{PRE}fc/{mid}/{t}.json")
+        index[mid] = sorted(set(index[mid]) - set(old))
+    return ents, meta
+
+# ----------------------------------------------------------------------------- 2. observations
+def fetch_obs(day0, day1, fetch=None):
+    """Hourly airport observations for day0..day1 (UTC dates): {date: {ICAO: {hour: [temp F, wind mph, 1 h precip in]}}}.
+    Routine hourly reports only; each one is filed under the hour it is closest to (a :53 report is the next hour's)."""
+    q = [("data", "tmpf"), ("data", "sknt"), ("data", "p01i"), ("tz", "Etc/UTC"), ("format", "onlycomma"), ("latlon", "no"), ("elev", "no"),
+         ("missing", "M"), ("trace", "0.0001"), ("direct", "no"), ("report_type", "3"),
+         ("year1", day0.year), ("month1", day0.month), ("day1", day0.day)]
+    e = day1 + dt.timedelta(days=1); q += [("year2", e.year), ("month2", e.month), ("day2", e.day)] + [("station", s[1:]) for s in SAMPLE]
+    if fetch: text = fetch(q)
+    else:
+        import requests
+        text = None
+        for k in range(4):
+            try:
+                r = requests.get(IEM, params=q, timeout=180)
+                if r.status_code == 200 and r.text.startswith("station"): text = r.text; break
+                print("  observations: HTTP", r.status_code, r.text[:80].replace("\n", " "))
+            except Exception as ex: print("  observations:", type(ex).__name__)
+            time.sleep(20 + 20 * k)
+        if text is None: return {}
+    out = {}
+    num = lambda x: None if x in ("M", "", None) else float(x)
+    for row in csv.DictReader(io.StringIO(text)):
+        try: t = dt.datetime.strptime(row["valid"], "%Y-%m-%d %H:%M")
+        except Exception: continue
+        hr = (t + dt.timedelta(minutes=30)).replace(minute=0)
+        if abs((t - hr).total_seconds()) > 20 * 60: continue                  # only reports near the top of the hour
+        tm, kt, p = num(row.get("tmpf")), num(row.get("sknt")), num(row.get("p01i"))
+        d = out.setdefault(hr.strftime("%Y%m%d"), {}).setdefault("K" + row["station"], {})
+        d[str(hr.hour)] = [tm, None if kt is None else round(kt * 1.15078, 1), None if p is None else round(p, 3)]
+    return out
+
+# ----------------------------------------------------------------------------- 3. scoring
+def score_day(D, snaps, obs0, obs1):
+    """Sums for the UTC date D. snaps: forecast copies; obs1: observations of D, obs0: of the day before.
+    Returns {model: {"t": {day: [sum |err|, sum err, n]}, "w": {...}, "p": {day: [sum |err|, sum err, n, right]},
+    "town": {ICAO: [sum |err|, n]}}} (town = temperature, 1 to 3 days ahead)."""
+    d0 = dt.datetime.strptime(D, "%Y%m%d"); out = {}
+    add = lambda box, k, vals: box.__setitem__(k, [a + b for a, b in zip(box.get(k, [0] * len(vals)), vals)])
+    for S in snaps:
+        run = dt.datetime.fromisoformat(S["run"]); M = out.setdefault(S["model"], {"t": {}, "w": {}, "p": {}, "town": {}})
+        hrs = S["hours"]; pos = {h: i for i, h in enumerate(hrs)}
+        for i, f in enumerate(hrs):
+            vt = run + dt.timedelta(hours=f)
+            if f < 1 or vt.strftime("%Y%m%d") != D: continue
+            day = (f - 1) // 24 + 1
+            if day > MAX_DAY: continue
+            for icao, A in S["ap"].items():
+                ob = (obs1.get(icao) or {}).get(str(vt.hour))
+                if not ob: continue
+                if A["t"][i] is not None and ob[0] is not None:
+                    e = A["t"][i] - ob[0]
+                    if abs(e) < 60:                                           # a wildly wrong sensor or grid point is not a forecast miss
+                        add(M["t"], str(day), [abs(e), e, 1])
+                        if day <= 3: add(M["town"], icao, [abs(e), 1])
+                if A["w"][i] is not None and ob[1] is not None: add(M["w"], str(day), [abs(A["w"][i] - ob[1]), A["w"][i] - ob[1], 1])
+        # 24 h precipitation ending 12 UTC on D (6-hourly models only: four whole 6 h buckets)
+        fe = int(round((d0 + dt.timedelta(hours=12) - run).total_seconds() / 3600))
+        need = [fe - 18, fe - 12, fe - 6, fe]
+        if fe - 24 >= 0 and all(h in pos for h in need) and (fe - 24 == 0 or fe - 24 in pos) and (fe - 1) // 24 + 1 <= MAX_DAY \
+                and not any(fe - 24 < h < fe and h not in need for h in hrs):
+            day = (fe - 1) // 24 + 1
+            for icao, A in S["ap"].items():
+                fc = [A["p"][pos[h]] for h in need]
+                if any(v is None for v in fc): continue
+                slots = [(obs0.get(icao) or {}).get(str(h)) for h in range(13, 24)] + [(obs1.get(icao) or {}).get(str(h)) for h in range(0, 13)]
+                got = [s[2] for s in slots if s and s[2] is not None]
+                if len(got) < 21: continue                                    # too many hours missing at the station
+                o = sum(got); f_ = sum(fc)
+                add(M["p"], str(day), [abs(f_ - o), f_ - o, 1, int((f_ >= 0.01) == (o >= 0.01))])
+    return {m: v for m, v in out.items() if v["t"] or v["p"]}
+
+def summarize(agg, names, meta, now):
+    """The page's file from the per-day sums."""
+    days = sorted(agg)
+    def window(n):
+        ds = days[-n:]; M = {}
+        for d in ds:
+            for mid, v in agg[d].items():
+                o = M.setdefault(mid, {"t": {}, "w": {}, "p": {}})
+                for k in "twp":
+                    for day, s in v.get(k, {}).items(): o[k][day] = [a + b for a, b in zip(o[k].get(day, [0] * len(s)), s)]
+        res = {}
+        for mid, o in M.items():
+            r = {}
+            for k in "tw": r[k] = {day: [round(s[0] / s[2], 2), round(s[1] / s[2], 2), s[2]] for day, s in o[k].items() if s[2] >= 20}
+            r["p"] = {day: [round(s[0] / s[2], 3), round(s[1] / s[2], 3), s[2], round(100 * s[3] / s[2])] for day, s in o["p"].items() if s[2] >= 20}
+            if r["t"] or r["p"]: res[mid] = r
+        return {"days": len(ds), "from": ds[0] if ds else None, "to": ds[-1] if ds else None, "models": res}
+    towns = {}
+    for d in days[-30:]:
+        for mid, v in agg[d].items():
+            for icao, s in v.get("town", {}).items():
+                t = towns.setdefault(icao, {}).setdefault(mid, [0, 0]); t[0] += s[0]; t[1] += s[1]
+    town_rows = [{"id": i, **{k: meta.get(i, {}).get(k) for k in ("n", "lat", "lon", "st")}, "m": {mid: round(s[0] / s[1], 2) for mid, s in ms.items() if s[1] >= 8}} for i, ms in sorted(towns.items()) if i in meta]
+    trend = {}
+    for d in days[-30:]:
+        for mid, v in agg[d].items():
+            s = [0, 0]
+            for day in ("1", "2", "3"):
+                x = v.get("t", {}).get(day)
+                if x: s[0] += x[0]; s[1] += x[2]
+            if s[1] >= 20: trend.setdefault(mid, []).append([d, round(s[0] / s[1], 2)])
+    return {"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "first": days[0] if days else None, "names": names, "win": {"7": window(7), "30": window(30)},
+            "towns": [t for t in town_rows if t["m"]], "trend": trend, "airports": len(SAMPLE)}
+
+# ----------------------------------------------------------------------------- main
+def main(now=None, read=None, fetch=None):
+    now = now or dt.datetime.utcnow()
+    index = get_json(f"{PRE}index.json") or {}
+    ents, meta = save_forecasts(now, index, read)
+    put_json(f"{PRE}index.json", index)
+    agg = get_json(f"{PRE}agg.json") or {}
+    # observations: the last 3 days are fetched again each time (late reports), and stored per day
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    first = min([today - dt.timedelta(days=2)] + [dt.datetime.strptime(d, "%Y%m%d") for d in _pending(agg, index, today)])
+    first = max(first, today - dt.timedelta(days=KEEP_FC_DAYS))
+    fresh = fetch_obs(first - dt.timedelta(days=1), today, fetch)
+    print("observations:", {d: len(v) for d, v in sorted(fresh.items())})
+    for d, v in fresh.items():
+        if dt.datetime.strptime(d, "%Y%m%d") < today: put_json(f"{PRE}obs/{d}.json", v, cache="public, max-age=86400")
+    obs = lambda d: fresh.get(d) or get_json(f"{PRE}obs/{d}.json") or {}
+    # score every finished day that has forecast copies and observations and is not scored yet (a day is "finished"
+    # two hours after it ends, so the last hourly reports are in)
+    snaps_cache = {}
+    def snaps_for(D):
+        d0 = dt.datetime.strptime(D, "%Y%m%d"); out = []
+        for mid, tags in index.items():
+            for t in tags:
+                r = tag_time(t)
+                if r < d0 + dt.timedelta(days=1) and r > d0 - dt.timedelta(days=MAX_DAY + 1):
+                    k = (mid, t)
+                    if k not in snaps_cache: snaps_cache[k] = get_json(f"{PRE}fc/{mid}/{t}.json")
+                    if snaps_cache[k]: out.append(snaps_cache[k])
+        return out
+    for D in _pending(agg, index, today):
+        if now < dt.datetime.strptime(D, "%Y%m%d") + dt.timedelta(hours=26): continue
+        o1 = obs(D)
+        if len(o1) < int(os.environ.get("VERIF_MIN_ST", "20")): print(f"  {D}: too few stations reporting ({len(o1)}); will try again"); continue
+        o0 = obs((dt.datetime.strptime(D, "%Y%m%d") - dt.timedelta(days=1)).strftime("%Y%m%d"))
+        res = score_day(D, snaps_for(D), o0, o1)
+        if res: agg[D] = res; print(f"  scored {D}:", {m: sum(s[2] for s in v["t"].values()) for m, v in res.items()}, flush=True)
+        elif now > dt.datetime.strptime(D, "%Y%m%d") + dt.timedelta(days=3): agg[D] = {}      # nothing to score it with: stop asking
+    for d in sorted(agg)[:-KEEP_AGG_DAYS]: del agg[d]
+    put_json(f"{PRE}agg.json", agg, cache="no-cache")
+    names = {mid: e["name"] for mid, e in ents.items()}
+    old = get_json(f"{PRE}score.json") or {}
+    names = {**(old.get("names") or {}), **names}
+    score = summarize(agg, names, meta or {t["id"]: t for t in old.get("towns", [])}, now)
+    put_json(f"{PRE}score.json", score)
+    print("score:", {w: {m: sorted(v["t"]) for m, v in s["models"].items()} for w, s in score["win"].items()})
+    return score
+
+def _pending(agg, index, today):
+    """Dates (UTC, before today) that could be scored: from the day of the oldest forecast copy on."""
+    tags = [t for ts in index.values() for t in ts]
+    if not tags: return []
+    d = tag_time(min(tags)).replace(hour=0); out = []
+    while d < today:
+        s = d.strftime("%Y%m%d")
+        if s not in agg: out.append(s)
+        d += dt.timedelta(days=1)
+    return out[-KEEP_FC_DAYS:]
+
+if __name__ == "__main__":
+    main()

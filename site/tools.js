@@ -323,3 +323,64 @@ window.tropicalPage=function(){
       inten()},0);
     return wrap}
 };
+
+// ---- Model accuracy scorecard (accuracy.html). scripts/verify.py scores every model's airport forecasts against the
+// stations' own readings each day and writes verif/score.json to the map storage; this page only displays it.
+window.accuracyPage=async function(){
+  const met=typeof UNITS==="function"&&UNITS()==="metric";
+  const KIND={t:{name:"Temperature",unit:met?"°C":"°F",k:met?5/9:1,dec:1,hi:7,what:"How many degrees the forecast temperature was off, on average, hour by hour."},
+    w:{name:"Wind",unit:met?"km/h":"mph",k:met?1.609:1,dec:1,hi:9,what:"How far off the forecast wind speed was, on average, hour by hour."},
+    p:{name:"Rain & snow",unit:met?"mm":"in",k:met?25.4:1,dec:met?1:2,hi:.35,what:"How far off the 24-hour rain and melted-snow total was, and how often the model was right about wet or dry."}};
+  const S={win:"7",kind:"t"};
+  const box=h("div",{class:"acc nounits"}),ctl=h("div",{class:"acc-ctl"});
+  app.append(h("h1",{text:"Model accuracy"}),h("p",{class:"lede tl-lede",text:"Which model has been closest lately? Every day, each model's forecasts for about 115 US cities are checked against what the airport weather stations then measured. Smaller numbers are better."}),ctl,box);
+  let J=null;
+  try{const r=await fetch("https://maps.communicatewx.com/verif/score.json?t="+Math.floor(Date.now()/6e5));if(r.ok)J=await r.json()}catch(e){}
+  const fmtD=d=>d?new Date(Date.UTC(+d.slice(0,4),+d.slice(4,6)-1,+d.slice(6,8),12)).toLocaleDateString([],{month:"short",day:"numeric"}):"";
+  const empty=t=>box.replaceChildren(h("div",{class:"acc-card"},[h("h2",{text:"The scorecard is just getting started"}),h("p",{text:t}),
+    h("p",{class:"note",text:"Scores need a finished day to compare against. One-day-ahead scores show up first; the 7-day column takes a week to fill in, because a 7-day forecast can't be checked until that day arrives."})]));
+  if(!J||!J.win){empty("No scores have been written yet. Check back tomorrow.");return}
+  try{if(typeof M!=="undefined"&&!M)M=await loadManifest()}catch(e){}
+  const seg=(items,cur,pick)=>h("div",{class:"acc-seg",role:"group"},items.map(([v,t])=>h("button",{text:t,"aria-pressed":String(v===cur),onclick(){pick(v)}})));
+  const tone=(v,hi)=>{const x=Math.max(0,Math.min(1,v/hi));return`hsla(${Math.round(135-135*x)},68%,45%,.24)`};
+  const num=(v,K)=>(v*K.k).toFixed(K.dec);
+  const order=W=>Object.keys(W.models).map(id=>{const t=W.models[id][S.kind]||{};let a=0,n=0;for(const d of["1","2","3"])if(t[d]){a+=t[d][0]*t[d][2];n+=t[d][2]}return{id,s:n?a/n:1e9,n}}).filter(x=>x.n).sort((a,b)=>a.s-b.s);
+  const PAL=["#2a78d6","#e0402a","#1a9a55","#8a46d6","#e08a1a","#1aa6a6","#c4307a","#6b7b8c","#7a5a2a","#3a3fb8"];
+  function table(W){const K=KIND[S.kind],rows=order(W),days=[...new Set(rows.flatMap(r=>Object.keys(W.models[r.id][S.kind])))].map(Number).sort((a,b)=>a-b);
+    if(!rows.length)return h("p",{class:"note",text:`No ${K.name.toLowerCase()} scores for this period yet.`});
+    const best={};days.forEach(d=>{best[d]=Math.min(...rows.map(r=>(W.models[r.id][S.kind][d]||[1e9])[0]))});
+    const head=h("tr",{},[h("th",{text:"Model"}),...days.map(d=>h("th",{text:d===1?"1 day ahead":d+" days"})),S.kind==="t"?h("th",{text:"Tends to run"}):null]);
+    const body=rows.map((r,i)=>{const t=W.models[r.id][S.kind];let b=0,n=0;for(const d of["1","2","3"])if(t[d]){b+=t[d][1]*t[d][2];n+=t[d][2]}b=n?b/n:0;
+      return h("tr",{},[h("th",{},[i===0?h("span",{class:"acc-top",title:"Closest over days 1 to 3",text:"★ "}):null,J.names[r.id]||r.id]),
+        ...days.map(d=>{const c=t[d];if(!c)return h("td",{class:"acc-na",text:"–"});
+          const td=h("td",{class:c[0]===best[d]?"acc-best":"",title:`${c[2].toLocaleString()} checks`+(S.kind==="p"?`, right about wet or dry ${c[3]}% of the time`:"")},[num(c[0],K),S.kind==="p"?h("small",{text:` ${c[3]}%`}):null]);td.style.background=tone(c[0],K.hi*(S.kind==="p"?1:Math.min(1.6,.6+d*.12)));return td}),
+        S.kind==="t"?h("td",{class:"acc-bias",text:Math.abs(b)<.3?"about right":`${num(Math.abs(b),K)}${K.unit} too ${b>0?"warm":"cold"}`}):null])});
+    return h("div",{class:"tw"},[h("table",{class:"acc-t"},[h("thead",{},[head]),h("tbody",{},body)])])}
+  function near(){const T=J.towns||[];if(!T.length)return null;const me=typeof myTown==="function"?myTown():null;
+    let best=null,bd=1e9;if(me&&me.lat!=null)T.forEach(t=>{if(t.lat==null)return;const d=(t.lat-me.lat)**2+((t.lon-me.lon)*Math.cos(me.lat*Math.PI/180))**2;if(d<bd){bd=d;best=t}});
+    const pick=h("select",{"aria-label":"City",onchange(){draw(T.find(t=>t.id===pick.value))}},T.slice().sort((a,b)=>(a.n||"").localeCompare(b.n||"")).map(t=>h("option",{value:t.id,text:`${t.n||t.id} (${t.st||""})`})));
+    const list=h("div",{class:"acc-bars"}),K=KIND.t;
+    function draw(t){if(!t)return;pick.value=t.id;const rows=Object.entries(t.m).sort((a,b)=>a[1]-b[1]),mx=Math.max(...rows.map(r=>r[1]),.1);
+      list.replaceChildren(...rows.map(([id,v],i)=>{const bar=h("i");bar.style.width=Math.max(4,v/mx*100)+"%";bar.style.background=tone(v,K.hi);
+        return h("div",{class:"acc-bar"},[h("span",{text:(i===0?"★ ":"")+(J.names[id]||id)}),h("div",{},[bar]),h("b",{text:num(v,K)+K.unit})])}))}
+    draw(best&&bd<30?best:T.find(t=>t.id==="KDCA")||T[0]);
+    return h("div",{class:"acc-card"},[h("div",{class:"acc-h"},[h("h2",{text:"Closest for a city near you"}),pick]),h("p",{class:"note",text:"Average temperature miss 1 to 3 days ahead at that city's airport over the last 30 days. Shorter bars are better."}),list])}
+  function trend(){const T=J.trend||{},ids=Object.keys(T).filter(id=>T[id].length>=3);if(!ids.length)return null;const K=KIND.t;
+    const days=[...new Set(ids.flatMap(id=>T[id].map(x=>x[0])))].sort(),mx=Math.max(...ids.flatMap(id=>T[id].map(x=>x[1])))*K.k*1.1,W=1000,Ht=300,L=48,R=14,Tp=14,B=34;
+    const X=d=>L+(days.length>1?days.indexOf(d)/(days.length-1):.5)*(W-L-R),Y=v=>Tp+(Ht-Tp-B)*(1-v*K.k/mx),svg=S_("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"acc-svg",role:"img","aria-label":"Daily temperature miss by model"});
+    for(let g=0;g<=4;g++){const v=mx*g/4,y=Tp+(Ht-Tp-B)*(1-g/4);svg.append(S_("line",{x1:L,x2:W-R,y1:y,y2:y,stroke:"currentColor","stroke-opacity":.15}),T_(L-6,y+4,v.toFixed(1)+"°","end",12))}
+    days.forEach((d,i)=>{if(i%Math.ceil(days.length/8)===0)svg.append(T_(X(d),Ht-10,fmtD(d),"mid",12))});
+    ids.forEach((id,i)=>svg.append(S_("path",{d:T[id].map((x,k)=>(k?"L":"M")+X(x[0]).toFixed(1)+","+Y(x[1]).toFixed(1)).join(" "),fill:"none",stroke:PAL[i%PAL.length],"stroke-width":2.4,"stroke-linejoin":"round"})));
+    const key=h("div",{class:"acc-key"},ids.map((id,i)=>{const sw=h("i");sw.style.background=PAL[i%PAL.length];return h("span",{},[sw,J.names[id]||id])}));
+    return h("div",{class:"acc-card"},[h("h2",{text:"Day by day"}),h("p",{class:"note",text:"Average temperature miss 1 to 3 days ahead, for each day that was checked. Lines that sit lower were closer."}),key,svg])}
+  function draw(){const W=J.win[S.win]||{models:{}},K=KIND[S.kind];
+    ctl.replaceChildren(seg(Object.entries(KIND).map(([k,v])=>[k,v.name]),S.kind,v=>{S.kind=v;draw()}),seg([["7","Last 7 days"],["30","Last 30 days"]],S.win,v=>{S.win=v;draw()}));
+    if(!Object.keys(W.models).length){empty(J.first?`Forecasts have been collected since ${fmtD(J.first)}. The first scores appear once a full day has been checked.`:"Forecasts are being collected now. The first scores appear tomorrow.");return}
+    box.replaceChildren(h("div",{class:"acc-card"},[h("h2",{text:`${K.name}: average miss (${K.unit})`}),h("p",{class:"note",text:`${K.what} ${W.days<+S.win?`Based on the ${W.days} day${W.days===1?"":"s"} checked so far (${fmtD(W.from)} to ${fmtD(W.to)}).`:`${fmtD(W.from)} to ${fmtD(W.to)}.`} ★ marks the closest model 1 to 3 days ahead; the best score in each column is bold.`}),table(W)]),
+      near(),trend(),
+      h("details",{class:"acc-card acc-how"},[h("summary",{text:"How this is scored"}),
+        h("p",{text:`Each finished model run's forecast is saved for ${J.airports||115} big-city airports across the US, using the same numbers the Meteograms page shows (the nearest model grid point on land). When the hour arrives, the forecast is compared with the airport station's own hourly report. "1 day ahead" means the forecast was made 1 to 24 hours before; "2 days" 25 to 48 hours, and so on.`}),
+        h("p",{text:"Rain and snow compare the 24 hours ending at 7 AM Eastern (12Z), melted, for the models that forecast in 6-hour steps. The percentage is how often the model was right about wet (at least 0.01 in) or dry."}),
+        h("p",{text:"A model's grid point is not the airport itself, so a small miss is built in, more in the mountains and on the coast. Short stretches can flatter or punish a model: a quiet week is easy, a big front is hard. The 30-day view is the fairer one. Short-range models (HRRR, RRFS) only forecast 2 to 3 days, and a few days of scores is too little to call a winner."}),
+        h("p",{class:"note"},["Observations: ",h("a",{href:"https://mesonet.agron.iastate.edu/",rel:"noopener",target:"_blank",text:"Iowa Environmental Mesonet"})," (NWS and FAA airport stations). Updated ",new Date(J.at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}),"."])]))}
+  draw()};

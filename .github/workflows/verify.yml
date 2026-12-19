@@ -1,0 +1,26 @@
+name: Model accuracy scorecard
+# Scores each model's airport forecasts against the stations' own readings (scripts/verify.py) and writes
+# verif/score.json to the map storage for accuracy.html. Light work: no model data is downloaded, only the airport
+# files the builds already made and one request for the observations.
+on:
+  schedule:
+    - cron: "19 2,5,8,11,14,17,20,23 * * *"
+  workflow_dispatch:
+concurrency: { group: verify, cancel-in-progress: false }
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+      R2_BUCKET: wyattsweather
+      R2_PUBLIC_URL: https://maps.communicatewx.com
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install boto3 requests
+      - run: python scripts/verify.py
