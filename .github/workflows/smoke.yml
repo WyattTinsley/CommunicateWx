@@ -22,7 +22,9 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11", cache: pip }
       - run: pip install -r requirements.txt
-      - run: python scripts/smoke.py ${{ inputs.model }} ${{ inputs.hour }} 2>&1 | tee smoke.txt
+      - run: |
+          SMOKE_PROCS=1 MODEL_REGIONS=conus,midatl,s_va python -m cProfile -o prof.out scripts/smoke.py ${{ inputs.model }} ${{ inputs.hour }} > smoke.txt 2>&1 || true
+          python -c "import pstats;p=pstats.Stats('prof.out');p.sort_stats('cumtime').print_stats(45);p.sort_stats('tottime').print_stats(30)"
       - name: Put samples on R2 (smoke/ folder only)
         if: always()
         run: |

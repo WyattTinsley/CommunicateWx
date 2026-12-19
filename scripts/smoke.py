@@ -20,5 +20,5 @@ if F and "t2m" in F:
     plt.figure(figsize=(12, 6)); plt.imshow(F["t2m"].values, origin="lower", cmap="turbo"); plt.colorbar()
     plt.savefig(ROOT / "site" / "data" / "models" / mid / "raw" / "t2m.png", dpi=70)
     v = F["t2m"].values; print("t2m stats", float(np.nanmin(v)), float(np.nanmax(v)), "rowdiff", float(np.nanmean(np.abs(np.diff(v, axis=0)))), "coldiff", float(np.nanmean(np.abs(np.diff(v, axis=1)))), flush=True)
-notes = models.render_hours(mid, ROOT / "site" / "data" / "models", run, [f], ROOT / "mcache", procs=2)
+notes = models.render_hours(mid, ROOT / "site" / "data" / "models", run, [f], ROOT / "mcache", procs=int(os.environ.get("SMOKE_PROCS", "2")))
 print("notes:", notes, flush=True)
