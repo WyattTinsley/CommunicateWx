@@ -4,6 +4,14 @@
   "items": [
    [
     "new",
+    "Observations has a new Observed rain tab: how much rain actually fell in the last 24, 48 or 72 hours."
+   ],
+   [
+    "new",
+    "Models: see every Euro ensemble run's snow total at once with the new Every member snow maps (Ensemble · Members)."
+   ],
+   [
+    "new",
     "My Forecast has a new Best days for outdoor plans grid: Great, OK or Poor for running, yard work, outdoor events and stargazing each day this week."
    ]
   ]

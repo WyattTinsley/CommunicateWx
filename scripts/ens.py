@@ -143,12 +143,19 @@ def _airport_ix(G):
 # Chance maps: (field, member running total in mm of water, threshold in mm). Snow at 10:1, so 1 inch of snow = 2.54 mm of water.
 PROB = [("ps1", "sft", 2.54), ("ps3", "sft", 7.62), ("ps6", "sft", 15.24), ("pq05", "tpt", 12.7), ("pq1", "tpt", 25.4)]
 
+MEM_EVERY = 24                                                         # hours between "every member" snow panels
+def _mem_box(G):
+    """Row and column slices of the common grid that cover the CONUS map (with room for the Lambert corners)."""
+    return (slice(int(np.searchsorted(G.lat, 12)), int(np.searchsorted(G.lat, 62))),
+            slice(int(np.searchsorted(G.lon, 222)), int(np.searchsorted(G.lon, 304))))
+
 def _load(cls, run, f, need):
     import xarray as xr
     T = cls.tasks(run, f)
     if not T: return None
     grids, acc, sq, n, G = {}, {}, {}, {}, None
     cnt, ncnt = {}, {}
+    mem_sn = {}                                                        # "every member" snow panels: each member's total snow, once a day
     pts = {k: {} for k in PT_VARS}
     throttle = cls.throttle and _Throttle(cls.throttle, getattr(cls, "procs", None))
     with ThreadPoolExecutor(cls.threads) as pool:
@@ -166,6 +173,8 @@ def _load(cls, run, f, need):
                 if v is None: continue
                 if pk not in cnt: cnt[pk] = np.zeros(v.shape, "float32"); ncnt[pk] = 0
                 cnt[pk] += (v >= thr); ncnt[pk] += 1
+            if f and f % MEM_EVERY == 0 and std.get("sft") is not None and G is not None:
+                iy, ix = _mem_box(G); mem_sn[m] = std["sft"][iy, ix].astype("float32")
             for k, v in std.items():
                 if v is None or k in ("tpt", "sft"): continue
                 v = v.astype("float64")
@@ -184,6 +193,10 @@ def _load(cls, run, f, need):
         out[k + "_s"] = xr.DataArray(np.sqrt(var).astype("float32"), coords=coords, dims=("latitude", "longitude"))
     for pk in cnt:
         if ncnt[pk] >= 10: out[pk] = xr.DataArray(cnt[pk] / ncnt[pk], coords=coords, dims=("latitude", "longitude"))
+    if len(mem_sn) >= 10:
+        ms = sorted(mem_sn, key=cls.order); iy, ix = _mem_box(G)
+        out["snow_mem"] = xr.DataArray(np.stack([mem_sn[m] for m in ms]), coords={"member": [str(m) for m in ms], "latitude": G.lat[iy], "longitude": G.lon[ix]},
+                                       dims=("member", "latitude", "longitude"))
     mem = sorted({m for k in pts for m in pts[k]}, key=cls.order)
     if AIRPORTS and mem:
         e = {"_members": np.array([str(m) for m in mem])}
