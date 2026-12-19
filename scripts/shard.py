@@ -39,7 +39,9 @@ live = live_hours()
 # Self-heal: an hour that is finished here but not live, and whose frames were already pruned, can never be shipped.
 # (This happens when an older build overwrites the live index.) Forget it so it is drawn again now.
 cdir = ROOT / "mcache" / mid
-if live is not None and (cdir / "run.txt").exists():
+# (Only when the cache is for THIS run: on the first build of a new run it still holds the old run's markers, which are
+# thrown away a moment later anyway, and this used to print "redrawing ... lost from the live index" for every one.)
+if live is not None and (cdir / "run.txt").exists() and (cdir / "run.txt").read_text().strip().split("|")[0] == run.isoformat():
     for f in mine:
         if f in live or not (cdir / "done" / f"{f:03d}.json").exists(): continue
         if not any((ROOT / "mcache" / "frames" / mid).glob(f"*/*/{f:03d}.webp")):
