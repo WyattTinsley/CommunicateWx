@@ -1372,6 +1372,7 @@ class UKMO:
         if need & {"u10", "v10"}: need |= {"wspd", "wdir"}
         if need & {"u250", "v250"}: need |= {"w250", "d250"}
         wet = bool(need & {"apcp", "snowb", "crain", "csnow", "cicep", "cfrzr"}) and f >= 6
+        if wet: need |= {"t850"}
         surf = [k for k in sorted(need) if k in cls.fields and cls.fields[k][1] is None and k != "t2m"]
         upper = {}
         for k in sorted(need):
@@ -1380,7 +1381,12 @@ class UKMO:
         with ThreadPoolExecutor(8) as pool:
             fs = {k: pool.submit(cls.whole, run, f, cls.fields[k][0]) for k in surf}
             fu = {name: pool.submit(cls.levels, run, f, name, [cls.fields[k][1] for k in ks]) for name, ks in upper.items()}
-            fp = {n: pool.submit(cls.bucket, run, f, n) for n in ("precipitation_accumulation", "rainfall_accumulation")} if wet else {}
+            fp = pool.submit(cls.bucket, run, f, "precipitation_accumulation") if wet else None
+            # rain or snow: the model's own rain and snow rates (from its cloud physics and its showers) at the end of the
+            # 6 hours and at the middle. (The "rainfall accumulation" file leaves out shower rain, so total minus that
+            # file called every thunderstorm snow.)
+            RATES = ("snowfall_rate", "snowfall_rate_from_convection", "rainfall_rate", "rainfall_rate_from_convection")
+            fr_ = {(h, n): pool.submit(cls.whole, run, h, n) for h in ([f, f - 3] if f <= 144 else [f]) for n in RATES} if wet else {}
             for k, fut in fs.items():
                 da = fut.result()
                 if da is not None: out[k] = da
@@ -1388,7 +1394,8 @@ class UKMO:
                 got = fut.result()
                 for k in upper[name]:
                     if cls.fields[k][1] in got: out[k] = got[cls.fields[k][1]]
-            pr = fp["precipitation_accumulation"].result() if wet else None; rn = fp["rainfall_accumulation"].result() if wet else None
+            pr = fp.result() if wet else None
+            rates = {k: v.result() for k, v in fr_.items()}
         if "tcc" in out and float(out["tcc"].max()) <= 1.01: out["tcc"] = out["tcc"] * 100
         for sp, di, u, v in (("wspd", "wdir", "u10", "v10"), ("w250", "d250", "u250", "v250")):
             if sp in out and di in out:
@@ -1397,9 +1404,14 @@ class UKMO:
         if pr is not None:
             p_mm = np.clip(pr.values, 0, None) * 1000.0
             out["apcp"] = pr.copy(data=p_mm.astype("float32"))
-            if rn is not None:                                                  # snow (melted) = everything that fell minus the rain
-                snow = np.clip(p_mm - np.clip(rn.values, 0, None) * 1000.0, 0, None); out["snowb"] = pr.copy(data=snow.astype("float32"))
-                frac = np.where(p_mm > 0.05, snow / np.maximum(p_mm, 1e-6), 0.0); t = t2.values; wet_ = p_mm > 0.05
+            sn = sum(np.clip(v.values, 0, None) for (h, n), v in rates.items() if v is not None and n.startswith("snow"))
+            rn = sum(np.clip(v.values, 0, None) for (h, n), v in rates.items() if v is not None and n.startswith("rain"))
+            if any(v is not None for (h, n), v in rates.items() if h == f):
+                t = t2.values; tot = sn + rn
+                cold = (t <= 274.65) & ((out["t850"].values <= 273.15) if "t850" in out else True)     # nothing falling at those two moments: go by temperature
+                frac = np.where(tot > 2e-9, sn / np.maximum(tot, 1e-12), cold.astype("float32"))    # (2e-9 m/s is about 0.007 mm an hour)
+                wet_ = p_mm > 0.05
+                out["snowb"] = pr.copy(data=(p_mm * frac).astype("float32"))    # melted snow in these 6 hours
                 fl = {"csnow": wet_ & (frac >= .7), "cicep": wet_ & (frac >= .3) & (frac < .7), "cfrzr": wet_ & (frac < .3) & (t <= 273.15)}
                 fl["crain"] = wet_ & (frac < .3) & ~fl["cfrzr"]
                 for key, m in fl.items(): out[key] = pr.copy(data=m.astype("float32"))
