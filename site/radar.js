@@ -140,7 +140,7 @@ function scope(box,sw){
   const P=()=>PRODS.find(p=>p[0]===S.prod)||PRODS[0],single=()=>!["MOSAIC","HRRR","PTYPE"].includes(S.prod);
   const site=()=>S.sites.find(s=>s.id===S.site)||{id:S.site,name:"",lat:37.2,lon:-77};
   const icao=s=>s.id.length>3?s.id:((s.lat>50||s.lon<-140)?"P":(s.lat<20&&s.lon>-70)?"T":"K")+s.id;   // KAKQ, PAHG, TJUA
-  const fmtT=d=>d.toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"});
+  const fmtT=d=>d.toLocaleString([],d-Date.now()>5*864e5?{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}:{weekday:"short",hour:"numeric",minute:"2-digit"});   // a week-long river flood warning shows its date too
   const ago=d=>{const m=Math.round((Date.now()-d)/6e4);return m<1?"just now":m<60?m+" min ago":Math.floor(m/60)+" h "+m%60+" min ago"};
   let avail=null;   // products this radar has right now (IEM); null = not known yet, show the basics
   const shown=()=>{const ok=k=>["MOSAIC","HRRR","PTYPE","N0B"].includes(k)||(avail?avail.includes(k):["N0U","N0S"].includes(k));
