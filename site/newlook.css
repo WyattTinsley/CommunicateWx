@@ -58,7 +58,7 @@ html.nl details>summary{cursor:pointer}
 html.nl .home .hero{max-width:1460px;width:calc(100% - 40px);margin:16px auto 0;border-radius:32px;overflow:hidden}
 html.nl .hero-big a{border-radius:24px!important}
 html.nl .hero-big a:first-child{background:var(--acc)!important;color:#111!important}
-html.nl .hero-big a:first-child span{color:#2b2b2b!important}
+html.nl .hero-big a:first-child span{color:#1a1a1a!important;opacity:1;font-weight:500;background:none}
 html.nl .hero-more a{border-radius:999px!important}
 html.nl .n18c{border-radius:999px;padding:10px 0}
 html.nl .lm img{border-radius:18px}

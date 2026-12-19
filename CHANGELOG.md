@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 18, 2026
 
+- Home: the small line on the yellow My Forecast button is darker and easier to read. The site now runs through Cloudflare (pages load from a server near you).
 - Fixed: on Race Weather the highlighted next race in the Cup schedule had white text on a light yellow bar in dark mode. Its text is now dark so it reads.
 - Home: the satellite picture in the top card is no longer dimmed by the old dark shading (it was very dark on phones). NWS Outlooks: the day buttons only show on phones.
 - **The new look is live for everyone.** It's now the default on every page (each page loads newlook.css right away, so there's no flash of the old look). Anyone can go back with communicatewx.com/?look=old, and ?look=new undoes that. Last fixes before release: on phones, Radar has its loop, speed and opacity as a row under the map; Models groups sit in one dark bar with the map above the controls; Learn topics are two short cards across; NWS Outlooks show one map at a time with day buttons and fold the color key and Good to know; Tropical buttons go full width. Two build errors fixed: the map color keys (what makes pointing at a map show "about 34°") weren't being saved because of a missing import, and the GEFS ensemble airport points crashed on hours without member data.
