@@ -76,6 +76,11 @@ PT_RAMPS = {"rain": [(0.003, "#a6eb9a"), (0.03, "#3cbf3c"), (0.075, "#0b7a1e"), 
             "snow": [(0.003, "#c4e6ff"), (0.02, "#76b8f5"), (0.05, "#2d7be0"), (0.1, "#1a46b8"), (0.2, "#1a2280"), (0.5, "#7a2ab0")],
             "sleet": [(0.003, "#e6d0ff"), (0.03, "#b78af0"), (0.1, "#8a46d6"), (0.5, "#4a1090")],
             "frzr": [(0.003, "#ffc4dc"), (0.03, "#ff74aa"), (0.1, "#e0206e"), (0.5, "#8a0038")]}
+def _pastel(r, t=.3):
+    from matplotlib.colors import to_rgb, to_hex
+    return [(v, to_hex(tuple(c + (1 - c) * t for c in to_rgb(h)))) for v, h in r]
+PT_RAMPS = {k: _pastel(v) for k, v in PT_RAMPS.items()}   # broadcast look: softer precip-type colours
+CITY_AMT = {"snow_tot", "snow_kuch", "snow24", "snow6", "snow7d", "qpf_tot"}   # totals: amount at each city
 # Totals, coloured like the WeatherBell-style accumulation maps: greys for traces, then green, blue, yellow, red, purple
 QPF_LV = [0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20]
 QPF_C = ["#e6e6e6", "#bdbdbd", "#b6eea4", "#7ed67a", "#4ec24e", "#2a9e3a", "#11802c", "#86d6f2", "#5aaee8", "#3a86e0", "#2a5ec8", "#1c3c9e",
@@ -1290,7 +1295,7 @@ def _land_mask(lon, lat):
             LO, LA = np.meshgrid(np.where(np.asarray(lon) > 180, np.asarray(lon) - 360, lon), lat)
             _LMASK[key] = shapely.contains_xy(land, LO, LA)
     return _LMASK[key]
-def _city_labels(ax, proj, pc, arr, lon, lat, R):
+def _city_labels(ax, proj, pc, arr, lon, lat, R, fmt=None, skip=None):
     """Temperature at each city in view, with the city name under it on zoomed maps (broadcast style)."""
     import matplotlib.patheffects as pe
     x0, x1, y0, y1 = R["ext"]; lon = np.asarray(lon); lat = np.asarray(lat); LOs = np.where(lon > 180, lon - 360, lon)
@@ -1306,14 +1311,14 @@ def _city_labels(ax, proj, pc, arr, lon, lat, R):
     for name, la, lo in cand:
         if not (x0 + .2 < lo < x1 - .2 and y0 + .2 < la < y1 - .2): continue
         i = int(np.abs(lat - la).argmin()); j = int(np.abs(LOs - lo).argmin()); v = arr[i, j]
-        if not np.isfinite(v): continue
+        if not np.isfinite(v) or (skip is not None and v < skip): continue
         px, py = proj.transform_point(lo, la, pc)
         if not (xl[0] < px < xl[1] and yl[0] < py < yl[1]): continue
         qx, qy = toPix((px, py))
         if any((qx - a) ** 2 + ((qy - b) * 1.6) ** 2 < gap ** 2 for a, b in placed): continue
         placed.append((qx, qy))
         ax.plot(px, py, "o", ms=2.6, color="#111", zorder=8)
-        ax.annotate(f"{round(v) + 0:.0f}\u00b0", (px, py), xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=10 if names else 9.5, fontweight="bold", color="#111", zorder=8,
+        ax.annotate(fmt(v) if fmt else f"{round(v) + 0:.0f}\u00b0", (px, py), xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=10 if names else 9.5, fontweight="bold", color="#111", zorder=8,
                     path_effects=[pe.withStroke(linewidth=2.6, foreground=(1, 1, 1, .85))])
         if names or name in keep:
             ax.annotate(name, (px, py), xytext=(0, -3), textcoords="offset points", ha="center", va="top", fontsize=7, color="#333", zorder=8,
@@ -1352,6 +1357,9 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     fig.patch.set_facecolor("#ffffff")
     ax = fig.add_axes([0.012, 0.115, 0.976, 0.815], projection=proj)
     if R["ext"]: ax.set_extent(R["ext"], pc)
+    if P_["id"] not in BC_STYLE:                                          # soft terrain shading under the colours
+        try: _im = ax.stock_img(); _im.set_alpha(.55); _im.set_zorder(0)
+        except Exception as e: print("terrain", type(e).__name__)
     else:
         ax.set_extent([-180, 180, 18, 90], pc)
         import matplotlib.path as mpath
@@ -1401,24 +1409,15 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
             z = np.where(sel[nm], np.nan_to_num(pr), 0.0)
             pcs[nm] = ax.contourf(X, Y, z, levels=P_["levels"], extend="max", antialiased=True, zorder=2, **_bands(ramp(PT_RAMPS[nm], P_["levels"]), P_["levels"]))
         cs = pcs["rain"]
-        msl, thick = cont
-        c3 = ax.contour(X, Y, msl, levels=lv(940, 1080, 2), colors="#202020", linewidths=.6, zorder=4)
-        try: ax.clabel(c3, fmt="%d", fontsize=7, inline=True)
+        wet = np.where(cat > 0, np.nan_to_num(pr), 0.0)
+        try: ax.contour(X, Y, wet, levels=[P_["levels"][0]], colors="#ffffff", linewidths=1.3, zorder=3)   # white edge around the precipitation
         except Exception: pass
-        for lo_, hi_, col in ((400, 540, "#1f4fd8"), (540.001, 700, "#e0282a")):
-            lvs = sorted({float(x) for x in lv(450, 640, 6) + [540] if lo_ <= x <= hi_})
-            if lvs:
-                ct = ax.contour(X, Y, thick, levels=lvs, colors=col, linewidths=[1.5 if x == 540 else .85 for x in lvs], linestyles="dashed", zorder=4)
-                try: ax.clabel(ct, fmt="%d", fontsize=6.5, inline=True)
-                except Exception: pass
         import matplotlib.patheffects as pe
-        for kind, hx, hy, val in hl:                                # pressure centres, H blue / L red as on the usual sites
+        for kind, hx, hy, val in hl:                                # pressure centres: big H blue / L red, broadcast style
             pxy = proj.transform_point(hx, hy, pc)
             col = "#1f4fd8" if kind == "H" else "#d81e1e"
-            ax.text(pxy[0], pxy[1], kind, color=col, fontsize=17, fontweight="bold", ha="center", va="center", zorder=7, clip_on=True,
-                    path_effects=[pe.withStroke(linewidth=2.2, foreground="white")])
-            ax.text(pxy[0], pxy[1], f"\n\n{val:.0f}", color=col, fontsize=7.5, fontweight="bold", ha="center", va="center", zorder=7, clip_on=True,
-                    path_effects=[pe.withStroke(linewidth=1.8, foreground="white")])
+            ax.text(pxy[0], pxy[1], kind, color=col, fontsize=26, fontweight="bold", ha="center", va="center", zorder=7, clip_on=True,
+                    path_effects=[pe.withStroke(linewidth=3, foreground="white")])
     elif bcast:
         if bc_land:
             land = _land_mask(lon, lat)
@@ -1446,15 +1445,15 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     else:
         # Outlines go on top of the colors (zorder 5) so coastlines, borders and state lines stay visible under rain,
         # snow and ice; a bit heavier and darker than before so the US stands out.
-        halo = (1, 1, 1, .8)
-        lines = [(cf.COASTLINE.with_scale(res), 1.0, "#000"), (cf.BORDERS.with_scale(res), 1.2, "#000")]
+        lines = [(cf.COASTLINE.with_scale(res), .55, "#46525e"), (cf.BORDERS.with_scale(res), .66, "#46525e")]   # thin, no halo
         if region != "nh":
-            lines.append((cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), .8 if big else 1.1, "#1e1e1e"))
-        for feat, lw, col in lines:
-            ax.add_feature(feat, facecolor="none", edgecolor=halo, linewidth=lw + 1.8, zorder=5)
+            lines.append((cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), .45 if big else .6, "#46525e"))
         for feat, lw, col in lines:
             ax.add_feature(feat, facecolor="none", edgecolor=col, linewidth=lw, zorder=5.2)
-    if label_data is not None and R["ext"] is not None and not bcast:
+    city_amt = P_["id"] in CITY_AMT and R["ext"] is not None and not P_.get("ptype")
+    if city_amt:
+        _city_labels(ax, proj, pc, np.asarray(arr, dtype="float64"), lon, lat, R, fmt=lambda v: f'{v:.1f}"' if v < 10 else f'{v:.0f}"', skip=.1)
+    if label_data is not None and R["ext"] is not None and not bcast and not city_amt:
         import matplotlib.patheffects as pe
         v, vlon, vlat = label_data
         amt = P_.get("labels") == "amt"                                        # amounts (snow): 0.5, 1, 2.5, 12 ... and nothing where it's dry
