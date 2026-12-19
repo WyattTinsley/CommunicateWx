@@ -9,6 +9,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 18, 2026
 
+- **Fixed: 2 m temperature, dew point and 850 mb temperature maps (and Northern Hemisphere maps) showed a blank zoomed-out globe** after tonight's map-look change: a misplaced line skipped the zoom on those maps. Every frame is being redrawn (map style version 10), which also puts runs already in progress, like the ICON, on the new look.
 - **Model maps draw about twice as fast** (60 s → 28 s for 55 test maps): the terrain picture is fitted to each region once instead of for every map, and maps are saved straight to WebP without a PNG step in between. Also only one H or L per pressure centre on the precipitation type map, and its title no longer mentions the lines that were taken off.
 - **Fixed: ensemble models showed as "coming soon"** on Models and Meteograms after the switch to Cloudflare. Cloudflare was robot-checking the build machines, so builds couldn't read the site's model list and dropped the models they hadn't just built. Builds now keep a copy of that list in map storage and read it from there.
 - **New model map look** (new runs from tonight on): soft terrain shading under the colors (shaded relief on big maps, land and water on zoomed ones), thinner gray borders with no white halo, the amount at each city on snow and rain total maps (in place of the grid of numbers), and a broadcast-style precipitation type map: softer colors with a white edge and big H and L, without the pressure and thickness lines.
