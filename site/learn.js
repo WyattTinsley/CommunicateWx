@@ -151,15 +151,8 @@ function helpCard(pid,simpleName){
 function chartHelp(ch){const k=/^dmr_/.test(ch)?"dmr":/^mv_/.test(ch)?"mvgrid":ch==="spread_tx"?"dhl":/^spread/.test(ch)?"spread":/^mr_/.test(ch)?"mr":ch;const t=MHELP[k];if(!t)return null;
   return glossify(h("details",{class:"help",open:isSimple()},[h("summary",{text:"How to read this chart"}),h("p",{text:t}),h("a",{href:LEARN_URL(/plume|mv|spread|mr|dhl|ua_|pl_/.test(k)?"ensembles":"meteograms"),text:"Learn more →"})]))}
 
-// ---------------------------------------------------------------- forecaster's notes (site/notes.md)
-async function loadNotes(){try{const r=await fetch("notes.md?t="+Date.now(),{cache:"no-store"});if(!r.ok)return[];return parseNotes(await r.text())}catch(e){return[]}}
-function parseNotes(md){const out=[];let cur=null;
-  md.split(/\r?\n/).forEach(l=>{const m=l.match(/^##\s+(.*)$/);if(m){cur={title:m[1].trim(),body:[]};out.push(cur)}else if(cur)cur.body.push(l)});
-  out.forEach(n=>{const [date,...rest]=n.title.split(/\s+[—-]\s+/);n.date=rest.length?date:"";n.head=rest.length?rest.join(" — "):n.title;n.paras=n.body.join("\n").trim().split(/\n\s*\n/).filter(Boolean)});return out}
 function inlineMd(s){const frag=document.createDocumentFragment();const rx=/\*\*(.+?)\*\*|\[(.+?)\]\((https?:\/\/[^\s)]+|[\w./#-]+)\)/g;let i=0,m;
   while((m=rx.exec(s))){frag.append(s.slice(i,m.index));frag.append(m[1]?h("b",{text:m[1]}):h("a",{href:m[3],text:m[2]}));i=m.index+m[0].length}frag.append(s.slice(i));return frag}
-function noteEl(n,full=true){const ps=full?n.paras:n.paras.slice(0,1);
-  return h("article",{class:"fnote"},[h("div",{class:"fdate",text:n.date}),h("h3",{text:n.head}),...ps.map(p=>h("p",{},[inlineMd(p.replace(/\n/g," "))]))])}
 
 // ---------------------------------------------------------------- precipitation type rules (shared by the simulator and real profiles)
 // warm: warmest temperature aloft (°F); sfc: temperature at the ground (°F); deep: is the cold layer near the ground deep (thousands of feet)?

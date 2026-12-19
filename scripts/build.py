@@ -90,28 +90,6 @@ def mjo_composites():
         safe(f"MJO {var.lower()} composites", one)
 
 # 2) Index time series drawn from raw CPC text files
-def index_charts():
-    import matplotlib.dates as mdates
-    for ix in CFG["indices"]:
-        def one(ix=ix):
-            df = pd.read_csv(io.StringIO(get(ix["url"]).text), sep=r"\s+", header=None,
-                             names=["y","m","d","v"]).tail(120)
-            df["t"] = pd.to_datetime(dict(year=df.y, month=df.m, day=df.d))
-            latest[ix["id"]] = {"v": round(float(df.v.iloc[-1]), 2), "d": str(df.t.iloc[-1].date())}
-            nm = ix["id"].upper()
-            fig, ax = plt.subplots(figsize=(9, 4.2), dpi=130)
-            ax.plot(df.t, df.v, color="#1f4fd8", lw=2.4, label="Analyzed")
-            ax.axhline(0, color="k", lw=2)
-            lim = max(3.0, float(df.v.abs().max()) + .5); ax.set_ylim(-lim, lim)
-            ax.xaxis.set_major_locator(mdates.DayLocator(interval=10))
-            ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda x, _: mdates.num2date(x).strftime("%d%b").upper()))
-            ax.grid(True, color="#999", alpha=.5, lw=.6)
-            ax.set_title(f"{nm} Index: Analyzed, last 120 days  (to {df.t.iloc[-1].strftime('%d %b %Y')})", loc="left", fontsize=14, fontweight="bold")
-            ax.text(1, 1.02, "CommunicateWx", transform=ax.transAxes, ha="right", fontsize=8)
-            ax.legend(loc="upper left"); fig.tight_layout()
-            f = f'idx_{ix["id"]}.png'; fig.savefig(IMG / f); plt.close(fig)
-            add("Teleconnections", f"{nm} index: observed daily", [{"label": "", "img": f"data/img/{f}"}], ix["url"])
-        safe(ix["id"], one)
 
 def oni_chart():
     def one():
@@ -127,10 +105,6 @@ def oni_chart():
     safe("oni", one)
 
 # 3) GFS maps rendered from NOAA open data (AWS), subset by GRIB index via Herbie
-PRODUCTS = [
-    ("Models", "GFS 500 mb height (dam) & 850 mb temp (°C)", None),
-    ("Stratosphere", "GFS 10 mb height (dam): polar vortex", None),
-]
 def gfs_maps():
     import cartopy.crs as ccrs, cartopy.feature as cf
     from herbie import Herbie

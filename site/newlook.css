@@ -25,7 +25,7 @@ html.nl .lede{font-size:16px}
 /* ---------- cards and panels: rounded, soft shadow, no hard borders ---------- */
 html.nl .card,html.nl .side,html.nl .tile,html.nl .n18in,html.nl .dcard,html.nl .wk,html.nl .trend,html.nl .editorial,html.nl .lsec,html.nl .sim,
 html.nl .help,html.nl .mstage,html.nl .vstage,html.nl .ol-fig,html.nl .ol-key,html.nl .glance,html.nl .sched,html.nl .tpick,html.nl .wlist,
-html.nl .yw-now,html.nl .yw-alerts,html.nl .lm,html.nl .fnote{border:0!important;border-radius:var(--r)!important;box-shadow:var(--sh);background:var(--pn)}
+html.nl .yw-now,html.nl .yw-alerts,html.nl .lm{border:0!important;border-radius:var(--r)!important;box-shadow:var(--sh);background:var(--pn)}
 html.nl .card,html.nl .dcard,html.nl .lsec,html.nl .help,html.nl .ol-key{padding:18px 20px}
 html.nl .side{padding:12px;overflow:hidden}
 html.nl .side h3,html.nl .side h4{text-transform:uppercase;letter-spacing:.05em;font:700 13px "Barlow Condensed",sans-serif;color:var(--mute);padding:8px 8px 4px}
@@ -274,7 +274,7 @@ html.nl.phone .nl-rbox .rscope{height:72dvh}
 html.nl .top{width:calc(100% - 24px);max-width:1680px;padding:14px 18px 14px;gap:12px 10px;margin-top:12px}
 html.nl .top .brand{margin-right:0;font-size:26px;flex:none}
 html.nl .top>:is(.themeb,.supb){display:none!important}
-html.nl:not(.phone) .top .phoneb{display:none!important}
+@media(min-width:761px){html.nl:not(.phone) .top .phoneb{display:none!important}}
 html.nl .nl-search{flex:1 1 240px;max-width:520px;margin:0 auto 0 24px;position:relative;display:flex;align-items:center;gap:8px;background:#16304f;border-radius:999px;padding:0 16px;height:42px;color:#9fb3c8}
 html.nl .nl-search input{flex:1;min-width:0;border:0;background:none;color:#fff;font:500 15px Barlow,sans-serif;outline:none;height:100%}
 html.nl .nl-search input::placeholder{color:#9fb3c8}

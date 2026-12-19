@@ -24,6 +24,14 @@
    ],
    [
     "new",
+    "My Forecast: a full page for the next 48 hours. Tap the hourly graph or All 48 hours, then tap any hour for the details."
+   ],
+   [
+    "fixed",
+    "Phones: the model list scrolls properly, the pull-up menus no longer drag the page, and Desktop view has a Back to phone view button."
+   ],
+   [
+    "new",
     "HRRR and RRFS now have Total Precipitation, Total Snowfall and Wind Gust maps, and the HRRR has Total Freezing Rain."
    ],
    [

@@ -2282,9 +2282,3 @@ def assemble(mid, outroot, run, cache, hrs):
         except Exception as e: notes.append(f"ensemble points: {type(e).__name__}: {str(e)[:100]}"); traceback.print_exc()
     return entry, notes
 
-def render_model(mid, outroot, now, hours=None, only=None, procs=None, cache=None, run=None):
-    """Single-machine path: render everything, then assemble."""
-    S = SOURCES[mid]; run = run or S.latest_run(now); hrs = hours or S.hours
-    notes = render_hours(mid, outroot, run, hrs, cache, only=only, procs=procs)
-    entry, n2 = assemble(mid, outroot, run, cache, hrs)
-    return entry, notes + n2
