@@ -1,7 +1,9 @@
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import r2read as _r2   # straight from storage: the public addresses robot-check GitHub's machines
 import requests, time, json
 T = {"t": time.time()}
-P = requests.get("https://communicatewx.com/data/manifest.json", params=T, timeout=60).json()
-try: S = requests.get("https://maps.communicatewx.com/live/models.json", params=T, timeout=30).json().get("models", [])
+P = (_r2.live_manifest() or {"models": []})
+try: S = (_r2.get_json("live/models.json") or {}).get("models", [])
 except Exception: S = []
 tot = 0
 for e in P["models"] + S:

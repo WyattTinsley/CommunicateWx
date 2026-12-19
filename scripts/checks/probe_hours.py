@@ -1,7 +1,9 @@
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import r2read as _r2   # straight from storage: the public addresses robot-check GitHub's machines
 # Which forecast hours of each model are live on the site, and which are missing.
 import requests, time, sys
 sys.path.insert(0, "scripts")
-man = requests.get("https://communicatewx.com/data/manifest.json", params={"t": time.time()}, timeout=30).json()
+man = (_r2.live_manifest() or {"models": []})
 import importlib; models = importlib.import_module("models")
 for m in man.get("models", []):
     S = models.SOURCES.get(m["id"]); want = getattr(S, "hours", None) if S else None

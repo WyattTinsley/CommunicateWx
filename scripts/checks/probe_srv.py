@@ -1,3 +1,5 @@
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import r2read as _r2   # straight from storage: the public addresses robot-check GitHub's machines
 import requests, json, time, datetime as dt
 B = "https://maps.communicatewx.com"
 r = requests.get(f"{B}/live/live.json", params={"t": time.time()}, timeout=30); print("live.json", r.status_code, r.text[:300])
@@ -15,5 +17,5 @@ for e in M["models"]:
     except Exception: lm = "?"
     print(e["id"], tag, e["nh"], "/", e["all_n"], "index modified", lm)
 # Pages manifest for comparison
-P = requests.get("https://communicatewx.com/data/manifest.json", params={"t": time.time()}, timeout=30).json()
+P = (_r2.live_manifest() or {"models": []})
 for m in P["models"]: print("pages:", m["id"], m.get("tag"), m.get("nh"), "/", m.get("all_n"), m.get("src"))

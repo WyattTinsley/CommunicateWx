@@ -1,10 +1,12 @@
 """Which models look stuck: for each model on the live site, its run, how many hours are live, how old the run is,
 and the server/storage copies. Also prints the server status and the last plan/shard notes."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import r2read as _r2   # straight from storage: the public addresses robot-check GitHub's machines
 import os, sys, json, time, datetime as dt
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import requests, r2read
 
-man = requests.get("https://communicatewx.com/data/manifest.json", params={"t": time.time()}, timeout=30).json()
+man = (_r2.live_manifest() or {"models": []})
 now = dt.datetime.now(dt.timezone.utc)
 print("manifest built", man.get("built") or man.get("at") or man.get("updated"))
 for m in man.get("models", []):

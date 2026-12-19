@@ -23,7 +23,27 @@ def _code_version():
         return dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y%m%d%H%M")
     except Exception as e:
         print("code version: using the build time (", type(e).__name__, ")"); return now.strftime("%Y%m%d%H%M")
-CODE_V = _code_version()
+def _code_hash():
+    """Fingerprint of the pages, scripts and styles as they are in the repo (before this build adds ?v= or generated pages)."""
+    try:
+        import subprocess, hashlib
+        names = [n for n in subprocess.check_output(["git", "ls-files", "site"], cwd=str(ROOT), text=True, timeout=20).split("\n") if n.endswith((".js", ".css", ".html"))]
+        h = hashlib.md5()
+        for n in sorted(names):
+            h.update(n.encode()); h.update(subprocess.check_output(["git", "show", "HEAD:" + n], cwd=str(ROOT), timeout=20))
+        return h.hexdigest()[:12] if names else ""
+    except Exception as e:
+        print("code fingerprint unavailable:", type(e).__name__); return ""
+# A commit that does not touch the pages (a check script, the notes, the map-drawing code) keeps the version the site
+# already has, so it does not reload anyone's page: the fingerprint and its version ride along in the manifest ("code").
+CODE_H = _code_hash(); CODE_V = _code_version()
+try:
+    if CODE_H:
+        import re; sys.path.insert(0, str(ROOT / "scripts")); import r2read as _r2
+        _pc = ((_r2.live_manifest() or {}).get("code") or [None, None])
+        if _pc[0] == CODE_H and re.fullmatch(r"\d{12}", str(_pc[1] or "")) and str(_pc[1]) <= CODE_V: CODE_V = str(_pc[1])
+except Exception as e: print("code version: previous one unreadable (", type(e).__name__, ")")
+print("site code version", CODE_V, CODE_H)
 panels, errors, latest = [], [], {}
 
 def get(url):
@@ -535,7 +555,7 @@ try:
         except Exception as e: print("share preview", m.get("id"), type(e).__name__, str(e)[:100])
     (OUT / "og.json").write_text(json.dumps(made)); print("share previews:", len(made))
 except Exception as e: print("share previews:", type(e).__name__, str(e)[:120])
-(OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "ap": AP, "keys": KEYS, "links": CFG["links"], "latest": latest, "errors": errors}, separators=(",", ":")))
+(OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "ap": AP, "keys": KEYS, "links": CFG["links"], "latest": latest, "errors": errors, "code": [CODE_H, CODE_V]}, separators=(",", ":")))
 try:                                                          # a copy in storage, which the next build reads (the website robot-checks GitHub)
     (ROOT / "packs" / "site").mkdir(parents=True, exist_ok=True); _sh.copyfile(OUT / "manifest.json", ROOT / "packs" / "site" / "manifest.json")
 except Exception as e: print("manifest copy:", e)

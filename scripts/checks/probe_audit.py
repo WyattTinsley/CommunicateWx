@@ -1,11 +1,13 @@
 """What every model shows on the site: newest run, hours per map for the big maps, regions and states, from GitHub and the server."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import r2read as _r2   # straight from storage: the public addresses robot-check GitHub's machines
 import requests, time, json, datetime as dt, collections
 T = {"t": time.time()}
-P = requests.get("https://communicatewx.com/data/manifest.json", params=T, timeout=60).json()
-try: S = requests.get("https://maps.communicatewx.com/live/models.json", params=T, timeout=30).json().get("models", [])
+P = (_r2.live_manifest() or {"models": []})
+try: S = (_r2.get_json("live/models.json") or {}).get("models", [])
 except Exception as e: S = []; print("no server models.json", e)
 try:
-    st = requests.get("https://maps.communicatewx.com/live/status.json", params=T, timeout=30).json()
+    st = (_r2.get_json("live/status.json") or {})
     print("server started", st["started"], "at", st["at"]); [print("  LOG", l[:220]) for l in st["log"][-40:]]
 except Exception as e: print("no status", e)
 now = dt.datetime.utcnow()

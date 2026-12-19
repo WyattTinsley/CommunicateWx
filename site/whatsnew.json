@@ -4,6 +4,14 @@
   "items": [
    [
     "new",
+    "HRRR and RRFS now have Total Precipitation, Total Snowfall and Wind Gust maps, and the HRRR has Total Freezing Rain."
+   ],
+   [
+    "improved",
+    "AI GFS maps for the US and North America arrive sooner after NOAA posts each hour."
+   ],
+   [
+    "new",
     "The detailed precipitation type map is back as its own map: pressure lines, the 540 thickness line and stronger colors, right under the TV-style one."
    ],
    [

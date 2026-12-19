@@ -1,7 +1,9 @@
 """Which models have total-snow / total-precip maps live (and for which hours)?"""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import r2read as _r2   # straight from storage: the public addresses robot-check GitHub's machines
 import os, sys, json, requests, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-man = requests.get("https://communicatewx.com/data/manifest.json", params={"t": time.time()}, timeout=30).json()
+man = (_r2.live_manifest() or {"models": []})
 for m in man["models"]:
     P = {p["id"]: p for p in m.get("params", [])}
     for pid in ("snow_tot", "snow_kuch", "qpf_tot", "qpf24", "snow24"):
