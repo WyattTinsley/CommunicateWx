@@ -117,6 +117,8 @@ PARAMS = [
     *[P(pid, "Ensemble · Probabilities", lab, "%", [pid], (lambda k: lambda f: f[k] * 100)(pid), lv(10, 100, 10), ramp(rp, lv(10, 100, 10)), extend="max")
       for pid, lab, rp in (("ps1", 'Probability of Snowfall ≥ 1" (Total, 10:1)', CH_SNOW), ("ps3", 'Probability of Snowfall ≥ 3" (Total, 10:1)', CH_SNOW), ("ps6", 'Probability of Snowfall ≥ 6" (Total, 10:1)', CH_SNOW),
                            ("pq05", 'Probability of Precipitation ≥ 0.5" (Total)', CH_RAIN), ("pq1", 'Probability of Precipitation ≥ 1" (Total)', CH_RAIN))],
+    dict(P("snow_mem", "Ensemble · Members", "Total Snowfall, Every Member (10:1)", "in", ["snow_mem"], lambda f: f["snow_mem"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True),
+         members=True, only=["conus"]),
     P("t2m_spread", "Ensemble · Spread", "2 m Temperature Spread", "°F", ["t2m_s"], lambda f: f["t2m_s"] * 1.8, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
     P("mslp_spread", "Ensemble · Spread", "Mean Sea Level Pressure Spread", "hPa", ["msl_s"], lambda f: f["msl_s"] / 100, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
     P("z500_spread", "Ensemble · Spread", "500 mb Height Spread", "dam", ["z500_s"], lambda f: f["z500_s"] / 10, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
@@ -1527,6 +1529,45 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     fig.text(.012, .012, "CommunicateWx", fontsize=7.5, color="#888", va="bottom")
     to_webp(fig, path); plt.close(fig)
 
+def draw_members(P_, region, da, title_l, title_r, path):
+    """One small map per ensemble member (Tropical Tidbits / Pivotal style "postage stamps"), same colours as the total snow map."""
+    import cartopy.crs as ccrs, cartopy.feature as cf
+    R = REGIONS[region]; pc = ccrs.PlateCarree()
+    proj = ccrs.LambertConformal(central_longitude=-100, central_latitude=45, standard_parallels=(33, 60))
+    names = [str(m) for m in da["member"].values]
+    vals, lon, lat = da.values, da.longitude.values, da.latitude.values
+    vals = P_["fill"]({P_["need"][0]: vals}); lon = np.where(lon > 180, lon - 360, lon)
+    n = len(names); cols = 8 if n > 32 else 6 if n > 20 else 5; rows = int(np.ceil(n / cols))
+    pw, ph = 1.5, 1.0                                                    # inches per panel (CONUS shape)
+    W, H = cols * pw + .2, rows * ph + 1.25
+    fig = plt.figure(figsize=(W, H), dpi=110); fig.patch.set_facecolor("#ffffff")
+    top = 1 - .5 / H; bot = .78 / H; gh = (top - bot) / rows; gw = (1 - .2 / W) / cols
+    states = cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "110m", facecolor="none")
+    cs = None
+    for i, nm in enumerate(names):
+        r_, c_ = divmod(i, cols)
+        ax = fig.add_axes([.1 / W + c_ * gw, top - (r_ + 1) * gh, gw * .98, gh * .9], projection=proj)
+        ax.set_extent(R["ext"], pc); ax.set_facecolor("#ffffff")
+        v = np.where(vals[i] >= P_["levels"][0], vals[i], np.nan)
+        if np.isfinite(v).any():
+            cs = ax.contourf(lon, lat, v, levels=P_["levels"], extend=P_["extend"], antialiased=True, transform=pc, **_bands(P_["cmap"], P_["levels"]))
+        ax.add_feature(cf.COASTLINE.with_scale("110m"), linewidth=.35, edgecolor="#555")
+        ax.add_feature(cf.BORDERS.with_scale("110m"), linewidth=.35, edgecolor="#555")
+        ax.add_feature(states, linewidth=.2, edgecolor="#888")
+        ax.spines["geo"].set_linewidth(.4); ax.spines["geo"].set_edgecolor("#9fb3c8")
+        lab = ("Control" if nm in ("0", "c00", "000") else f"#{nm.lstrip('p0') or '0'}")
+        ax.text(.02, .04, lab, transform=ax.transAxes, fontsize=6, fontweight="bold", color="#0a1b30", va="bottom")
+    fig.patches.append(Rectangle((0, 1 - .42 / H), 1, .42 / H, transform=fig.transFigure, facecolor="#0a1b30", edgecolor="none", zorder=0))
+    fs = min(10.5, W * 72 * .97 / (0.64 * (len(title_l) + len(title_r) + 3)))
+    fig.text(.008, 1 - .21 / H, title_l, color="#ffffff", fontsize=fs, fontweight="bold", va="center")
+    fig.text(.992, 1 - .21 / H, title_r, color="#f2a900", fontsize=fs, fontweight="bold", va="center", ha="right")
+    if cs is not None:
+        cax = fig.add_axes([.06, .36 / H, .46, .12 / H]); cb = fig.colorbar(cs, cax=cax, orientation="horizontal")
+        cb.set_ticks([1, 2, 4, 6, 10, 14, 18, 24, 32, 40, 60]); cb.ax.tick_params(labelsize=7, length=2); cb.set_label("in", fontsize=7, labelpad=1)
+    fig.text(.992, .5 / H, f"Each small map is one of the {n} ensemble runs. Where most agree, confidence is higher.", fontsize=7.5, color="#333", ha="right", va="center")
+    fig.text(.992, .2 / H, "communicatewx.com", fontsize=8.5, fontweight="bold", color="#2563b0", ha="right", va="center")
+    to_webp(fig, path); plt.close(fig)
+
 def window(da, region):
     """Cut a DataArray to the region window, add a cyclic column where needed; returns (values, lon, lat) with lat ascending."""
     R = REGIONS[region]
@@ -1621,6 +1662,7 @@ def work(args):
                 if R["group"] in getattr(S, "skip_groups", ()): continue
                 if getattr(S, "regions_only", None) and region not in S.regions_only: continue
                 if p.get("na") and R["ext"] is None: continue          # totals only cover North America
+                if p.get("only") and region not in p["only"]: continue
                 try:
                     d = outroot / mid / region / p["id"]; d.mkdir(parents=True, exist_ok=True)
                     # Already drawn by an earlier build of this same run and style (the folder is wiped when either changes):
@@ -1628,6 +1670,8 @@ def work(args):
                     # instead of starting from scratch every time and never finishing.
                     fo = d / f"{f:03d}.webp"
                     if fo.exists() and fo.stat().st_size > 0: done.append((p["id"], region)); continue
+                    if p.get("members"):
+                        draw_members(p, region, F[p["need"][0]], f"{tl} \u2022 {p['label']}", tr, fo); done.append((p["id"], region)); continue
                     arrs = {k: window(F[k], region) for k in p["need"]}
                     lon, lat = arrs[p["need"][0]][1], arrs[p["need"][0]][2]
                     A = {k: v[0] for k, v in arrs.items()}; st = 1
@@ -1700,6 +1744,7 @@ def model_params(S):
     """Parameters whose input fields this source can supply."""
     keys = set(S.fields) | set(getattr(S, "derived", ())) | {"d2m"} | (set(_acc.KEYS) if getattr(S, "acc", False) else set()) | (set(_acc.WEEK) if getattr(S, "weekly", False) else set()) | ({k + "_s" for k in ("t2m", "msl", "z500", "t850")} if getattr(S, "spread", False) else set())
     keys |= {f"vort{l}" for l in VORT_LEVELS if f"u{l}" in keys and f"v{l}" in keys and f"z{l}" in keys}
+    if "ps6" in keys: keys.add("snow_mem")                     # ensembles with member snow totals also get the "every member" panels
     if "snod" not in S.fields: keys.discard("snod_chg")
     if "tmax" not in S.fields: keys -= {"tmax24", "tmin24"}
     only = getattr(S, "params_only", None)

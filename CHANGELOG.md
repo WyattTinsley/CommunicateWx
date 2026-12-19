@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 19, 2026
 
+- **Observations: new Observed rain tab.** A map of how much rain (and melted snow) actually fell in the last 24, 48 or 72 hours, from NOAA's MRMS radar and rain gauge analysis (map tiles from the Iowa Environmental Mesonet). Zoom in to your town; updated hourly.
+- **Models: "Every member" snow maps for the Euro ensembles.** A new Ensemble · Members map for ECMWF EPS and the AIFS ensemble: one small CONUS total snowfall map for each of the ~50 runs, side by side, once a day (every 24 hours), like Tropical Tidbits and Pivotal. It carries communicatewx.com in the corner. New runs only.
 - **My Forecast: Best days for outdoor plans.** A small Great / OK / Poor grid under the day cards for running, yard work, an outdoor event and stargazing over the next 7 days, worked out from the same highs, rain and snow chances, wind and clouds as the day cards.
 
 ## December 18, 2026

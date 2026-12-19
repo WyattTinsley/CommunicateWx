@@ -89,18 +89,20 @@ const TCOL=[[-20,"#b9a2e8"],[0,"#6c4bc4"],[10,"#3a5fd0"],[20,"#2d8fe0"],[32,"#4f
 const tcolO=v=>{let c=TCOL[0][1];for(const [t,cc] of TCOL)if(v>=t)c=cc;return c};
 window.obsPage=function(){
   const st=(()=>{try{return JSON.parse(localStorage.getItem("cwx.obs")||"{}")}catch(e){return{}}})();
-  const S={tab:st.tab||"st",v:st.v||"tmpf",sn:st.sn||"24h",center:st.center||[38.5,-92],zoom:st.zoom||5};
-  const save=()=>{try{const c=map.getCenter();localStorage.setItem("cwx.obs",JSON.stringify({tab:S.tab,v:S.v,sn:S.sn,center:[c.lat,c.lng],zoom:map.getZoom()}))}catch(e){}};
+  const S={tab:st.tab||"st",v:st.v||"tmpf",sn:st.sn||"24h",rn:st.rn||"24h",center:st.center||[38.5,-92],zoom:st.zoom||5};
+  const save=()=>{try{const c=map.getCenter();localStorage.setItem("cwx.obs",JSON.stringify({tab:S.tab,v:S.v,sn:S.sn,rn:S.rn,center:[c.lat,c.lng],zoom:map.getZoom()}))}catch(e){}};
   const mapEl=h("div",{class:"ob-map"}),when=h("span",{class:"ob-when"}),key=h("div",{class:"ob-key"});
   const vsel=h("select",{"aria-label":"What to show"},OBS_VARS.map(([k,n])=>h("option",{value:k,text:n,selected:k===S.v})));
   const ssel=h("select",{"aria-label":"Snowfall period"},[["24h","Last 24 hours"],["48h","Last 48 hours"],["72h","Last 72 hours"],["season","Season to date"]].map(([k,n])=>h("option",{value:k,text:n,selected:k===S.sn})));
-  const tabs=[["st","Station observations"],["snow","Observed snowfall"]].map(([k,t])=>h("button",{text:t,"aria-pressed":String(S.tab===k),onclick(){S.tab=k;tabs.forEach(b=>b.setAttribute("aria-pressed",String(b===this)));save();show()}}));
-  const vl=h("label",{class:"selb"},[h("span",{text:"Show"}),vsel]),sl=h("label",{class:"selb"},[h("span",{text:"Period"}),ssel]);
+  const rsel=h("select",{"aria-label":"Rain period"},[["24h","Last 24 hours"],["48h","Last 48 hours"],["72h","Last 72 hours"]].map(([k,n])=>h("option",{value:k,text:n,selected:k===S.rn})));
+  const tabs=[["st","Station observations"],["rain","Observed rain"],["snow","Observed snowfall"]].map(([k,t])=>h("button",{text:t,"aria-pressed":String(S.tab===k),onclick(){S.tab=k;tabs.forEach(b=>b.setAttribute("aria-pressed",String(b===this)));save();show()}}));
+  const vl=h("label",{class:"selb"},[h("span",{text:"Show"}),vsel]),sl=h("label",{class:"selb"},[h("span",{text:"Period"}),ssel]),rl=h("label",{class:"selb"},[h("span",{text:"Period"}),rsel]);
   const snowImg=h("img",{class:"ob-snow",alt:"NOHRSC observed snowfall analysis"}),snowBox=h("div",{class:"ob-snowbox",hidden:true},[snowImg,h("p",{class:"note"},["Observed snowfall from the ",h("a",{href:"https://www.nohrsc.noaa.gov/snowfall/",target:"_blank",rel:"noopener",text:"National Gridded Snowfall Analysis (NOAA NOHRSC)"}),", built from snow reports, radar and models. Updated every 6 hours."])]);
+  const rainNote=h("p",{class:"note",hidden:true},["Observed rain from NOAA's ",h("a",{href:"https://www.nssl.noaa.gov/projects/mrms/",target:"_blank",rel:"noopener",text:"Multi-Radar Multi-Sensor (MRMS)"})," analysis: radar estimates corrected with rain gauges. Snow is counted as melted water. Grey areas are outside radar coverage."]);
   app.append(h("h1",{text:"Observations"}),h("p",{class:"lede tl-lede",text:"What's happening right now: the latest reading from about 2,500 airport weather stations, and how much snow actually fell."}),
-    h("div",{class:"tl-bar"},[h("div",{class:"seg"},tabs),vl,sl,when]),mapEl,key,snowBox,
+    h("div",{class:"tl-bar"},[h("div",{class:"seg"},tabs),vl,sl,rl,when]),mapEl,key,rainNote,snowBox,
     h("p",{class:"note"},["Station data: NWS/FAA ASOS and AWOS stations via the ",h("a",{href:"https://mesonet.agron.iastate.edu/",target:"_blank",rel:"noopener",text:"Iowa Environmental Mesonet"}),". \"Today\" runs from local midnight at each station."]));
-  let obCard=null;
+  let obCard=null,rainChips=null;
   if(typeof NL!=="undefined"&&NL){vl.classList.add("nl-off");const cw=h("div",{class:"nl-obchips",role:"group","aria-label":"What to show"});
     const paint=()=>cw.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.k===S.v)));
     const SH={pday:"Precipitation",snow:"Snowfall reports",max_gust:"Peak gust",mslp:"Pressure"};cw.append(...OBS_VARS.map(([k,n])=>h("button",{"data-k":k,text:SH[k]||n,onclick(){vsel.value=k;vsel.onchange();paint()}})));paint();
@@ -108,11 +110,17 @@ window.obsPage=function(){
     new MutationObserver(()=>{wrap.style.display=mapEl.style.display}).observe(mapEl,{attributes:true,attributeFilter:["style"]});
     // Final mockup: title row with the two tabs and the updated note; no lede; legend sits on the map
     const lede=app.querySelector(".tl-lede"),bar=tabs[0].closest(".tl-bar");if(lede)lede.remove();
-    tabs[0].textContent="Station readings";key.classList.add("nl-oblegend");wrap.append(key);
-    app.querySelector("h1").replaceWith(h("div",{class:"nl-obtitle"},[h("h1",{text:"Observations"}),h("div",{class:"seg nl-obseg"},tabs),sl,when]));if(bar)bar.remove()}
+    tabs[0].textContent="Station readings";rainChips=cw;key.classList.add("nl-oblegend");wrap.append(key);
+    app.querySelector("h1").replaceWith(h("div",{class:"nl-obtitle"},[h("h1",{text:"Observations"}),h("div",{class:"seg nl-obseg"},tabs),sl,rl,when]));if(bar)bar.remove()}
   const map=L.map(mapEl,{zoomSnap:.5,worldCopyJump:true}).setView(S.center,S.zoom);baseMap(map);fixSize(map,mapEl);
   map.on("moveend",()=>{save();plot()});
-  const layer=L.layerGroup().addTo(map);let D=null;
+  const layer=L.layerGroup().addTo(map);let D=null,rainLayer=null;
+  // Observed rain: NOAA MRMS radar + gauge estimates, as map tiles from the Iowa Environmental Mesonet (clear where no rain fell)
+  const RAINKEY=[[.04,"#0018ff","0.05"],[.36,"#00fef0","0.35"],[.77,"#06fe00","0.75"],[1.8,"#feea00","1.75"],[3.7,"#fe0000","3.75"],[5,"#fe007e","5"],[8,"#fe00fe","8+"]];
+  function rain(){if(rainLayer)map.removeLayer(rainLayer);if(S.tab!=="rain"){rainLayer=null;return}
+    rainLayer=L.tileLayer(`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/q2-p${S.rn}-900913/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/6e5)}`,{opacity:.8,maxNativeZoom:10,attribution:"NOAA MRMS via IEM"}).addTo(map);
+    key.replaceChildren(h("b",{text:"Inches"}),...RAINKEY.map(([v,c,t])=>{const i=h("i");i.style.background=c;return h("span",{},[i,t])}));
+    when.textContent=`Rain and melted snow, last ${S.rn.replace("h"," hours")} · updated hourly`}
   async function data(){if(D&&Date.now()-D.t<5*6e4)return D;const j=await fetch("data/obs.json?t="+Math.floor(Date.now()/3e5)).then(r=>{if(!r.ok)throw 0;return r.json()});D={...j,t:Date.now()};return D}
   function val(o){const k=S.v;if(k==="wind")return o.sknt;if(k==="mslp")return o.mslp;return o[k]}
   function txt(o){const k=S.v,v=val(o);if(v==null)return null;if(k==="wind")return(o.sknt<1?"calm":`${Math.round(o.sknt)}`+(o.gust?`G${Math.round(o.gust)}`:""));
@@ -136,16 +144,19 @@ window.obsPage=function(){
     when.textContent=(nl&&z<7?"Biggest cities shown · zoom in for all ~2,500 stations · updated ":"Updated ")+new Date(d.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
     if(nl&&["tmpf","dwpf","feel","max_tmpf","min_tmpf"].includes(S.v)){const L2=[[0,"under 15°"],[10,"15–24°"],[20,"25–31°"],[32,"32–39°"],[40,"40–49°"],[50,"50–59°"],[60,"60–69°"],[70,"70°+"]];
       key.replaceChildren(...L2.map(([v,t])=>{const i=h("i");i.style.background=tcolO(v===0?5:v);return h("span",{},[i,t])}))}}
-  function show(){const vis=(e,on)=>{e.style.display=on?"":"none"};vis(vl,S.tab==="st");vis(sl,S.tab==="snow");vis(mapEl,S.tab==="st");vis(snowBox,S.tab==="snow");vis(key,S.tab==="st");snowBox.hidden=false;
+  function show(){const vis=(e,on)=>{e.style.display=on?"":"none"},mp=S.tab!=="snow";vis(vl,S.tab==="st");vis(sl,S.tab==="snow");vis(rl,S.tab==="rain");vis(mapEl,mp);vis(snowBox,S.tab==="snow");vis(key,mp);snowBox.hidden=false;
+    if(rainChips)vis(rainChips,S.tab==="st");if(obCard&&S.tab!=="st")obCard.hidden=true;
+    if(S.tab!=="st")layer.clearLayers();rain();
+    if(S.tab==="rain"){setTimeout(()=>map.invalidateSize(),0);rainNote.hidden=false}else rainNote.hidden=true;
     if(S.tab==="st"){setTimeout(()=>map.invalidateSize(),0);plot();key.textContent=S.v==="wind"?"Wind in knots: speed, G = gust; arrows point where the wind blows.":S.v==="mslp"?"Sea level pressure in millibars (mb).":"Tap a number for the station and time."}
-    else snow()}
+    else if(S.tab==="snow")snow()}
   function snow(){const now=new Date(),tries=[];for(let k=0;k<6;k++){const t=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),Math.floor(now.getUTCHours()/6)*6)-k*6*36e5);
       const ym=t.toISOString().slice(0,7).replace("-",""),stamp=t.toISOString().slice(0,13).replace(/[-T]/g,"");
       tries.push(`https://www.nohrsc.noaa.gov/snowfall/data/${ym}/sfav2_CONUS_${S.sn==="season"?"2025093012_to_"+stamp:S.sn+"_"+stamp}.png`)}
     let k=0;snowImg.onerror=()=>{k++;if(k<tries.length)snowImg.src=tries[k];else snowBox.querySelector(".note").prepend(h("b",{text:"The latest snowfall map isn't available right now. "}))};
     if(S.sn==="season"){const y=now.getUTCMonth()>=9?now.getUTCFullYear():now.getUTCFullYear()-1;tries.forEach((u,i)=>tries[i]=u.replace(/\d{10}_to_/,`${y}093012_to_`))}
     snowImg.src=tries[0]}
-  vsel.onchange=()=>{S.v=vsel.value;save();show()};ssel.onchange=()=>{S.sn=ssel.value;save();snow()};
+  vsel.onchange=()=>{S.v=vsel.value;save();show()};ssel.onchange=()=>{S.sn=ssel.value;save();snow()};rsel.onchange=()=>{S.rn=rsel.value;save();rain()};
   show();setInterval(()=>{if(!document.hidden&&S.tab==="st"){D=null;plot()}},5*6e4)};
 
 // ------------------------------------------------------------------ Race Weather: NASCAR tracks
