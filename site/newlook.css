@@ -274,7 +274,7 @@ html.nl.phone .nl-rbox .rscope{height:72dvh}
 html.nl .top{width:calc(100% - 24px);max-width:1680px;padding:14px 18px 14px;gap:12px 10px;margin-top:12px}
 html.nl .top .brand{margin-right:0;font-size:26px;flex:none}
 html.nl .top>:is(.themeb,.supb){display:none!important}
-html.nl:not(.phone) .top .phoneb{display:none!important}
+@media(min-width:761px){html.nl:not(.phone) .top .phoneb{display:none!important}}
 html.nl .nl-search{flex:1 1 240px;max-width:520px;margin:0 auto 0 24px;position:relative;display:flex;align-items:center;gap:8px;background:#16304f;border-radius:999px;padding:0 16px;height:42px;color:#9fb3c8}
 html.nl .nl-search input{flex:1;min-width:0;border:0;background:none;color:#fff;font:500 15px Barlow,sans-serif;outline:none;height:100%}
 html.nl .nl-search input::placeholder{color:#9fb3c8}

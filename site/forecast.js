@@ -17,9 +17,16 @@ async function forecastPage(){
   const eurl=(m,tag,p)=>`${m.base}/ens/${m.id}/${tag}/${p}?v=${encodeURIComponent(tag===m.ensmeteo.tag?(m.v||tag):tag)}`;
   const J=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
   const eidx={};const ensIndex=m=>eidx[m.id]||(eidx[m.id]=J(eurl(m,m.ensmeteo.tag,"index.json")).catch(()=>null));
-  let goHourly=(()=>{try{return new URLSearchParams(location.hash.slice(1)).get("go")==="hourly"}catch(e){return false}})();
+  // "All 48 hours" is its own page view: forecast.html#ap=XXXX&go=hourly (Home's "Hour by hour" link opens it too)
+  const wantHourly=()=>{try{return new URLSearchParams(location.hash.slice(1)).get("go")==="hourly"}catch(e){return false}};
+  let LAST=null,hvPushed=false;
+  const openHourly=()=>{hvPushed=true;location.hash="ap="+ap+"&go=hourly"};
+  function route(){const pg=app.querySelector(".hvpage");
+    if(wantHourly()&&LAST&&LAST.rows){pg?.remove();app.append(hourlyPage(LAST.rows,LAST.a,LAST.tz));app.classList.add("hv-on");scrollTo(0,0);return}
+    if(pg){pg.remove();app.classList.remove("hv-on");document.getElementById("hourly")?.scrollIntoView({block:"start"})}}
+  addEventListener("hashchange",route);
   async function run(){
-    try{if(!TOWN||ap!==TAP)localStorage.setItem("meteoAirport",ap)}catch(e){}if(!TOWN||ap!==TAP)history.replaceState(null,"","#ap="+ap);
+    try{if(!TOWN||ap!==TAP)localStorage.setItem("meteoAirport",ap)}catch(e){}if(!TOWN||ap!==TAP)history.replaceState(null,"","#ap="+ap+(wantHourly()?"&go=hourly":""));
     const a=all.find(x=>x.id===ap);box.replaceChildren(h("p",{class:"note",text:"Gathering every model for "+a.n+"…"}));
     // deterministic models
     const dets=(await Promise.all(DET.map(m=>J(`${m.mbase||"data/meteo/"+m.id}/${a.st}.json?t=${encodeURIComponent(m.v||"")}`).then(D=>({m,D,A:D.airports[ap]})).catch(()=>null)))).filter(x=>x&&x.A);
@@ -37,7 +44,7 @@ async function forecastPage(){
     const HM=(M.models||[]).filter(m=>m.hourly&&m.hourly.length);
     const hrly=(await Promise.all(HM.map(m=>J(`${m.mbase||"data/meteo/"+m.id}/${a.st}.json?t=${encodeURIComponent(m.v||"")}`).then(X=>({m,X,A:X.airports[ap]})).catch(()=>null)))).filter(x=>x&&x.A);
     box.replaceChildren(...build(a,dets,ens,tz,hrly));glossify(box);
-    if(goHourly){goHourly=false;const el=document.getElementById("hourly");if(el)el.scrollIntoView({behavior:"smooth"})}}
+    LAST={rows:box.querySelector("#hourly")?._rows,a,tz};route()}
   // local day key and label
   const dayKey=(ms,tz)=>new Intl.DateTimeFormat("en-CA",{timeZone:tz}).format(new Date(ms));
   const dayLab=(ms,tz)=>new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"long",month:"short",day:"numeric"}).format(new Date(ms));
@@ -129,8 +136,47 @@ async function forecastPage(){
         h("span",{class:"hr-w",text:r.W==null?"":r.W<1?"Calm":`${dir(r.wd)} ${Math.round(r.W)} mph`})]);
       list.append(row,det);if(i>=12)det.classList.add("hr-more")});
     const sec=h("section",{class:"wk hourly",id:"hourly"},[h("h2",{text:"Hourly"}),h("p",{class:"note",text:"Hour by hour from the newest model that covers each hour. The chance of precipitation comes from about 150 ensemble runs (and the HRRR and RRFS for the first 18 hours). Tap an hour for more."}),graph,list]);
-    if(rows.length>12){const more=h("button",{class:"hr-toggle",text:`Show all ${rows.length} hours`,onclick(){const open=sec.classList.toggle("hr-all");more.textContent=open?"Show fewer hours":`Show all ${rows.length} hours`}});sec.append(more)}
+    sec._rows=rows;
+    if(typeof NL!=="undefined"&&NL){sec.append(h("button",{class:"hv-open",text:`All ${rows.length} hours →`,onclick:openHourly}));graph.addEventListener("click",openHourly)}
+    else if(rows.length>12){const more=h("button",{class:"hr-toggle",text:`Show all ${rows.length} hours`,onclick(){const open=sec.classList.toggle("hr-all");more.textContent=open?"Show fewer hours":`Show all ${rows.length} hours`}});sec.append(more)}
     return sec}
+  // ---- All 48 hours page (Final phone mockup): back button, graph card, day buttons, one card per hour (tap for details)
+  function hourlyPage(rows,a,tz){
+    const local=(t,o)=>new Intl.DateTimeFormat("en-US",{timeZone:tz,...o}).format(new Date(t));
+    const dir=d=>d==null?"":["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(d/22.5)%16];
+    const ns="http://www.w3.org/2000/svg",el=(n,at,txt)=>{const e=document.createElementNS(ns,n);for(const k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;return e};
+    // graph: temperature line over chance bars, dashed line at each midnight, coldest and warmest hour circled
+    const n=rows.length,x0=16,x1=326,X=i=>x0+i*(x1-x0)/Math.max(1,n-1),ts=rows.map(r=>r.T),lo=Math.min(...ts)-3,hi=Math.max(...ts)+3,Y=t=>118-(t-lo)/Math.max(1,hi-lo)*86,B=122;
+    const g=el("svg",{viewBox:"0 0 342 150",role:"img","aria-label":`Temperature and chance of rain or snow, next ${n} hours`});
+    g.append(el("rect",{width:342,height:150,rx:14,fill:"var(--bg)"}));
+    rows.forEach((r,i)=>{if(i>0&&+local(r.t,{hour:"numeric",hourCycle:"h23"})===0){g.append(el("line",{x1:X(i),x2:X(i),y1:12,y2:B,stroke:"#b7c6d4","stroke-dasharray":"3 3"}));g.append(el("text",{x:X(i)+4,y:22,"font-size":10.5,"font-weight":700,fill:"currentColor",opacity:.8},local(r.t,{weekday:"short"})))}
+      const p=r.ch;g.append(el("rect",{x:X(i)-2.5,y:B-p*.6,width:5,height:Math.max(1.5,p*.6),rx:2,fill:"#6fa8e6","fill-opacity":p>=30?.9:.45}))});
+    g.append(el("path",{d:rows.map((r,i)=>(i?"L":"M")+X(i).toFixed(1)+","+Y(r.T).toFixed(1)).join(" "),fill:"none",stroke:"#e0662b","stroke-width":2.6,"stroke-linejoin":"round","stroke-linecap":"round"}));
+    const mi=ts.indexOf(Math.min(...ts)),ma=ts.lastIndexOf(Math.max(...ts));
+    [[mi,"#2d7fd3"],[ma,"#e0662b"]].forEach(([i,c])=>{g.append(el("circle",{cx:X(i),cy:Y(ts[i]),r:11,fill:"var(--pn)",stroke:c,"stroke-width":1.6}));g.append(el("text",{x:X(i),y:Y(ts[i])+3.5,"font-size":9.5,"font-weight":700,"text-anchor":"middle",fill:c},Math.round(ts[i])+"°"))});
+    [0,12,24,36,n-1].filter((i,k,A)=>i<n&&A.indexOf(i)===k).forEach(i=>g.append(el("text",{x:X(i),y:140,"font-size":10,fill:"currentColor",opacity:.65,"text-anchor":"middle"},local(rows[i].t,{hour:"numeric"}).replace(" ","").replace("AM","a").replace("PM","p"))));
+    // hour cards, with a small label where each day starts
+    const list=h("div",{class:"hv-list"}),dayEls=[];let last="";
+    rows.forEach((r,i)=>{const dk=local(r.t,{weekday:"long"});
+      if(dk!==last){last=dk;const d=h("div",{class:"hv-day",text:local(r.t,{weekday:"long",month:"short",day:"numeric"})});dayEls.push([dk,d]);list.append(d)}
+      const w=r.W==null?"":r.W<1?"Calm":`${dir(r.wd)} ${Math.round(r.W)} mph`,pc=r.ch<5?"<5%":r.ch+"%";
+      const row=h("button",{class:"hv-row",type:"button","aria-expanded":i===0?"true":"false",onclick(){row.setAttribute("aria-expanded",row.getAttribute("aria-expanded")==="true"?"false":"true")}},[
+        h("div",{class:"hv-top"},[h("b",{text:local(r.t,{hour:"numeric"})}),h("span",{class:"hv-ic","aria-hidden":"true",text:r.icon}),h("span",{class:"hv-sky",text:[r.cond,w].filter(Boolean).join(" · ")}),
+          h("span",{class:"hv-t",text:Math.round(r.T)+"°"}),h("span",{class:"hv-p"+(r.ch>=50?" hi":""),text:pc})]),
+        h("div",{class:"hv-det"},[["Feels",r.feels==null?"–":Math.round(r.feels)+"°"],["Gusts",r.G==null?"–":Math.round(r.G)+" mph"],["Clouds",r.C==null?"–":Math.round(r.C)+"%"],
+          ["Dew pt",r.Td==null?"–":Math.round(r.Td)+"°"],["Humid",r.RH==null?"–":r.RH+"%"],["Precip",r.P==null?"–":(r.P<.005?"0":r.P.toFixed(2))+" in"]].map(([k,v])=>h("span",{},[k+" ",h("b",{text:v})]))),
+        h("span",{class:"hv-src",text:`From the ${r.src} · tap again to close`})]);
+      list.append(row)});
+    const days=h("div",{class:"hv-days",role:"group","aria-label":"Jump to a day"});
+    const pick=k=>days.querySelectorAll("button").forEach((b,j)=>b.setAttribute("aria-pressed",String(j===k)));
+    dayEls.forEach(([dk,d],k)=>days.append(h("button",{type:"button","aria-pressed":String(k===0),text:k===0?"Today":dk,onclick(){pick(k);d.scrollIntoView({behavior:"smooth",block:"start"})}})));
+    const back=h("button",{class:"hv-back",type:"button","aria-label":"Back to My Forecast",onclick(){if(hvPushed){hvPushed=false;history.back()}else location.hash="ap="+ap}});
+    back.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+    return h("div",{class:"hvpage"},[
+      h("div",{class:"hv-head"},[back,h("div",{},[h("b",{text:`Next ${n} hours`}),h("small",{text:a.n})])]),
+      h("section",{class:"hv-graph"},[h("div",{class:"hv-leg"},[h("span",{},[h("i"),"Temperature"]),h("span",{},[h("i",{class:"b"}),"Rain/snow chance"])]),g]),
+      days,list,
+      h("p",{class:"hv-hint",text:"Tap an hour for gusts, clouds, dew point, humidity and amount. Swipe the day buttons to jump ahead."})])}
   // ---- Best days for outdoor plans: a quick Great / OK / Poor grid from the same daily numbers as the day cards
   // (median high, chance of rain or snow, average cloud, typical peak wind). Simple rules, explained under the grid.
   function outdoorBox(days){

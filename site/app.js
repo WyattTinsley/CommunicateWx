@@ -56,7 +56,12 @@ const PHONE_MQ=matchMedia("(max-width: 760px)");
 const phoneSetting=()=>{try{return localStorage.getItem("cwxPhone")||"auto"}catch(e){return"auto"}};
 const isPhone=()=>{const v=phoneSetting();return v==="on"||(v==="auto"&&PHONE_MQ.matches)};
 function applyPhone(){const on=isPhone();document.documentElement.classList.toggle("phone",on);
-  shortLabels()}
+  shortLabels();backToPhone()}
+// Someone who picked Desktop view on a phone-size screen gets a small pill at the bottom to go back (the More menu
+// that holds the switch only exists in phone view, so without this there was no way back)
+function backToPhone(){let b=document.querySelector(".backphone");const want=!isPhone()&&PHONE_MQ.matches;
+  if(!want){b?.remove();return}if(b||!document.body)return;
+  try{document.body.append(h("button",{class:"backphone",type:"button",onclick(){try{localStorage.removeItem("cwxPhone")}catch(e){}applyPhone();phoneSides()}},["📱 Back to phone view"]))}catch(e){}}   // (h isn't defined yet on the very first call; init() calls this again)
 // header buttons: full words on wide screens, icons when space is tight, so every menu tab (About included) stays visible
 function shortLabels(){const on=isPhone(),tight=on||innerWidth<1500,t=document.querySelector(".themeb"),pb=document.querySelector(".phoneb");
   if(t)iconLab(t,tight,NL?"theme":"◐","Theme","Light / dark");const cb=document.querySelector(".supb");if(cb)iconLab(cb,tight,"cup","Coffee","Buy me a coffee");if(pb)iconLab(pb,tight,on?"desk":"phone",on?"Desktop":"Phone","Phone view")}
@@ -554,18 +559,24 @@ function modelTabs(MS,cur,pick,soon=[]){
   const top=h("div",{class:"tabs"}),menu=h("div",{class:"mmenu",role:"menu",hidden:true}),el=h("div",{class:"mtabwrap"},[top,menu]);
   let openK=null;
   const close=()=>{if(!openK)return;const k=openK;openK=null;menu.hidden=true;render();top.querySelector(`[data-k="${k}"]`)?.focus()};
-  document.addEventListener("pointerdown",e=>{if(openK&&!el.contains(e.target))close()});
+  document.addEventListener("pointerdown",e=>{if(openK&&!el.contains(e.target)&&!menu.contains(e.target))close()});
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&openK){e.preventDefault();close()}});
-  window.addEventListener("resize",()=>{if(openK)close()});top.addEventListener("scroll",()=>{if(openK)close()});
+  // phones fire resize when the address bar slides; only a real width change closes the menu
+    let lastW=innerWidth;window.addEventListener("resize",()=>{if(innerWidth===lastW)return;lastW=innerWidth;if(openK)close()});top.addEventListener("scroll",()=>{if(openK&&!menu.classList.contains("msheet"))close()});
+    const scrim=h("div",{class:"mscrim",hidden:true,onclick(){close()}});
+    new MutationObserver(()=>{scrim.hidden=menu.hidden||!menu.classList.contains("msheet")}).observe(menu,{attributes:true,attributeFilter:["hidden","class"]});
   const btn=(m,c)=>h("button",{text:m.name,"aria-current":c&&m.id===c.id?"true":false,onclick(){pick(m)}});
   function open(G){
     const c=cur();openK=G.k;
     const gm=MS.filter(m=>mgroup(m)===G.k).sort((a,b)=>(!!a.ai)-(!!b.ai));   // physics models first, then AI
     menu.replaceChildren(h("div",{class:"mmh",text:G.label}),...gm.flatMap((m,i)=>[...(m.ai&&!(gm[i-1]||{}).ai&&i>0?[h("div",{class:"mmh",text:"AI models"})]:[]),h("button",{role:"menuitemradio","aria-checked":m.id===c.id?"true":"false",text:m.name,onclick(){openK=null;menu.hidden=true;if(m!==cur())pick(m);render()}})]),
       ...G.soon.filter(n=>!MS.some(m=>m.name===n)).map(n=>h("button",{role:"menuitem",disabled:true,text:n+" · coming soon"})));
+    if(typeof isPhone==="function"&&isPhone()){menu.classList.add("msheet");menu.style.left=menu.style.top="";if(menu.parentElement!==document.body)document.body.append(scrim,menu);
+      menu.append(h("button",{class:"msdone",text:"Done",onclick(){close()}}));menu.hidden=false;render();menu.scrollTop=0}
+    else{menu.classList.remove("msheet");if(menu.parentElement!==el)el.append(menu);
     menu.hidden=false;render();
     const b=top.querySelector(`[data-k="${G.k}"]`),wr=el.getBoundingClientRect(),br=b.getBoundingClientRect();
-    menu.style.left=Math.max(0,Math.min(br.left-wr.left,wr.width-menu.offsetWidth))+"px";menu.style.top=(br.bottom-wr.top+2)+"px";
+    menu.style.left=Math.max(0,Math.min(br.left-wr.left,wr.width-menu.offsetWidth))+"px";menu.style.top=(br.bottom-wr.top+2)+"px"}
     (menu.querySelector('[aria-checked="true"]')||menu.querySelector("button:not(:disabled)"))?.focus();
   }
   menu.addEventListener("keydown",e=>{const bs=[...menu.querySelectorAll("button:not(:disabled)")],i=bs.indexOf(document.activeElement);
