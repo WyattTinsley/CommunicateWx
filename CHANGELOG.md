@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 19, 2026
 
+- **Fixed: the RGEM was stuck at 15 of 29 hours.** Its anomaly maps (temperature, 850 mb, 500 mb, pressure) failed at every 3-hourly time between the main ones (03, 09, 15, 21 UTC) because the 30-year averages only come at 00, 06, 12 and 18 UTC. An hour with a failed map is never marked finished, so 14 hours of every RGEM run never showed up and were drawn again on every build. The averages are now blended between the two neighbouring times.
+- Fixed: on a fresh machine several workers could set up the download library at the same moment and one hour would fail ("KeyError: 'default'"). It is set up once before they start.
 - **Privacy Policy: new YouTube section** (required for YouTube upload access). Also added the channel banner images to the repo (`youtube/`).
 - **New page: Christmas forecast maps.** A plain-English guide with one-tap links to the live warm/cold, rain/snow and snow-total maps from the GFS, Euro, AI GFS and Canadian model. Added to the sitemap and linked from the home page footer, so searches for Christmas weather land on the live maps.
 - **About: YouTube link added** (youtube.com/@CommunicateWx). TikTok stays "Coming soon" until the account exists.
