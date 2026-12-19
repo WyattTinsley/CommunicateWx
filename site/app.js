@@ -181,6 +181,7 @@ function creditBar(c,W,y,bh,left){c.save();c.fillStyle="#0b0f17";c.fillRect(0,y,
   c.font=`600 ${fs}px system-ui,sans-serif`;c.textAlign="left";c.fillStyle="#cfd6e4";let t=left;const room=W-bw-30;
   while(t.length>4&&c.measureText(t).width>room)t=t.slice(0,-2);if(t!==left)t=t.replace(/.$/,"…");c.fillText(t,10,y+bh/2);c.restore()}
 window.creditBar=creditBar;
+const SNOW_RATIO=[["snow_tot","10:1 ratio"],["snow_kuch","Kuchera ratio"]];
 function models(){
   const MS=M.models||[];
   const soon=["HRRR","RRFS"].filter(n=>!MS.some(x=>x.name.includes(n)));
@@ -284,6 +285,37 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       await navigator.clipboard.write([new ClipboardItem({"image/png":mapPng()})]);toast("Map copied. Paste it anywhere.")}
     catch(e){try{saveBlob(await mapPng(),mapName());toast("This browser can't copy images, so it was saved instead")}catch(_){toast("Couldn't copy the map")}}}});
   const saveb=h("button",{class:"mi",text:"Download image",title:"Download this map as a PNG",async onclick(){stop();try{saveBlob(await mapPng(),mapName())}catch(e){toast("Couldn't save the map")}}});
+  // Post-ready pictures: the map on a branded card sized for social apps. Square (1080 x 1080) suits Instagram, Facebook
+  // and X posts; tall (1080 x 1920) suits stories, Reels and TikTok. The title, valid time and site address are drawn big
+  // enough to read on a phone, so a shared map always says what it is and where it came from.
+  function socialPng(tall){return new Promise((ok,no)=>{if(!cv.width)return no(new Error("no map"));
+    const W=1080,H=tall?1920:1080,o=document.createElement("canvas");o.width=W;o.height=H;const c=o.getContext("2d"),F='"Barlow Condensed",Barlow,system-ui,sans-serif';
+    const p=cur(),rg=S.m.regions.find(r=>r.id===S.r),vt=new Date(Date.parse(S.m.run+"Z")+S.f*3600e3);
+    const fit=(t,max,size,wt)=>{let fs=size;do{c.font=`${wt} ${fs}px ${F}`;if(c.measureText(t).width<=max)break;fs-=2}while(fs>18);return fs};
+    c.fillStyle="#0a1b30";c.fillRect(0,0,W,H);
+    const headH=tall?430:226,footH=tall?300:106,avail=H-headH-footH,sc=Math.min(W/cv.width,avail/cv.height),mw=Math.round(cv.width*sc),mh=Math.round(cv.height*sc),mx=Math.round((W-mw)/2),my=headH+Math.round((avail-mh)/2);
+    c.fillStyle="#06101f";c.fillRect(0,headH,W,avail);c.imageSmoothingQuality="high";c.drawImage(cv,mx,my,mw,mh);
+    // brand row: the three-arc mark and the name
+    const by=tall?120:58;c.save();c.translate(40,by-30);c.scale(1.9,1.9);c.strokeStyle="#f2a900";c.lineWidth=2.6;c.lineCap="round";
+    for(const d of["M3 22c6-12 20-12 26 0","M8 24c4-7 12-7 16 0","M13 26c2-3 4-3 6 0"])c.stroke(new Path2D(d));c.restore();
+    c.textBaseline="middle";c.textAlign="left";c.fillStyle="#ffffff";c.font=`700 ${tall?52:44}px ${F}`;c.fillText("CommunicateWx",112,by);
+    c.textAlign="right";c.fillStyle="#9fb0c6";c.font=`600 ${tall?30:26}px ${F}`;c.fillText(`${S.m.name} · ${S.m.init} run`,W-40,by);
+    const title=p?(p.label||p.name||S.p):S.p,when=vt.toLocaleString([],{weekday:"long",month:"short",day:"numeric",hour:"numeric",timeZoneName:"short"});
+    c.textAlign="left";c.fillStyle="#ffffff";fit(title,W-80,tall?76:58,700);c.fillText(title,40,tall?250:128);
+    c.fillStyle="#f2b230";fit(when,W-80,tall?50:36,700);c.fillText(when,40,tall?335:182);
+    if(tall){c.fillStyle="#cfd6e4";c.font=`600 34px ${F}`;c.fillText(`${rg?rg.label:""} · forecast hour ${S.f}`,40,395)}
+    // footer: where to get the map
+    const fy=H-footH/2;c.fillStyle="#f2b230";c.textAlign="right";c.font=`700 ${tall?64:44}px ${F}`;c.fillText("communicatewx.com",W-40,tall?fy+20:fy);
+    c.textAlign="left";c.fillStyle="#cfd6e4";c.font=`600 ${tall?36:26}px ${F}`;
+    if(tall){c.fillText("Free weather model maps, radar",40,fy-70);c.fillText("and forecasts for your town",40,fy-24)}else c.fillText(`${rg?rg.label+" · ":""}free model maps`,40,fy);
+    o.toBlob(b=>b?ok(b):no(new Error("no image")),"image/png")})}
+  async function socialSave(tall){stop();try{const b=await socialPng(tall),n=mapName().replace(/\.png$/,tall?"-story.png":"-post.png");
+      // on a phone, hand the picture to the share sheet so it can go straight into an app; elsewhere save it
+      if(matchMedia("(pointer:coarse)").matches&&navigator.canShare){const f=new File([b],n,{type:"image/png"});if(navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e&&e.name==="AbortError")return}}}
+      saveBlob(b,n);toast(tall?"Saved a story-size picture (1080 × 1920) for Instagram, Facebook or TikTok stories":"Saved a square picture (1080 × 1080) ready to post")}
+    catch(e){toast("Couldn't make the picture")}}
+  const postb=h("button",{class:"mi",text:"Post picture (square)",title:"A square, branded picture of this map, sized for Instagram, Facebook and X posts",onclick(){socialSave(false)}});
+  const storyb=h("button",{class:"mi",text:"Story picture (tall)",title:"A tall 9:16 picture of this map for stories, Reels and TikTok",onclick(){socialSave(true)}});
   // Link that opens exactly this map: model, region, field, hour and run (older runs too)
   // popular US maps have a share page whose link preview shows the map itself (built each run: data/og.json)
   let OG=[];fetch("data/og.json?t="+Math.floor(Date.now()/36e5)).then(r=>r.ok?r.json():[]).then(x=>{OG=x||[]}).catch(()=>{});
@@ -294,7 +326,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const nshb=navigator.share?h("button",{class:"mi",text:"Share…",title:"Open your device's share sheet",async onclick(){shareMenu.hidden=true;stop();
     const p=cur();try{let files;try{const f=new File([await mapPng()],mapName(),{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]}))files=[f]}catch(_){}
       await navigator.share({title:`${S.m.name} ${p?p.label||p.name:""}`,text:`${S.m.name} · ${hrLabel(S.f)} · CommunicateWx`,url:shareURL(),...(files?{files}:{})})}catch(e){}}}):null;
-  const shareMenu=h("div",{class:"smenu",hidden:true,role:"menu"},[nshb,linkb,copyb,saveb].filter(Boolean));
+  const shareMenu=h("div",{class:"smenu",hidden:true,role:"menu"},[nshb,linkb,copyb,saveb,postb,storyb].filter(Boolean));
   const shareb=h("button",{class:"shareb",text:"Share ▾","aria-haspopup":"menu",title:"Share or save this map",onclick(e){e.stopPropagation();gifFill();shareMenu.hidden=!shareMenu.hidden}});
   // Right-click the map (desktop): Copy image / Download / Copy link right where you clicked. Shift+right-click still gives the browser's menu.
   const ctxm=h("div",{class:"smenu ctxm",hidden:true,role:"menu"});document.body.append(ctxm);
@@ -450,7 +482,12 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
         if(!regOK(id,cur())){const a=S.m.params.find(p=>regOK(id,p)&&p.id==="t2m")||S.m.params.find(p=>regOK(id,p));if(a)S.p=a.id}setView();side()}},
       [...new Set(S.m.regions.map(r=>r.group))].map(g=>{const rs=S.m.regions.filter(r=>r.group===g&&(r.id===S.r||S.m.params.some(p=>regOK(r.id,p))));
         return rs.length?h("optgroup",{label:g},rs.map(r=>h("option",{value:r.id,text:r.label,selected:r.id===S.r}))):null}).filter(Boolean));
-    selbar.replaceChildren(h("label",{class:"selb"},[h("span",{text:"Run"}),sel]),h("label",{class:"selb"},[h("span",{text:"Region"}),rsel]));
+    // Snow ratio: the 10:1 and Kuchera snowfall maps are the same forecast with a different snow-to-liquid ratio, so on
+    // either one a small menu flips to the other (same run, region and hour) without hunting through the product list.
+    const rt=SNOW_RATIO.filter(([id])=>S.m.params.some(p=>p.id===id&&(p.regions[S.r]||[]).length));
+    const ratio=rt.length>1&&rt.some(([id])=>id===S.p)?h("label",{class:"selb ratiob",title:"10:1 counts every inch of water as 10 inches of snow. Kuchera changes the ratio with the temperature above the ground: more in cold, fluffy snow, less in wet snow."},[h("span",{text:"Snow ratio"}),
+      h("select",{class:"ratiosel","aria-label":"Snow ratio",onchange(e){const id=e.target.value;if(id===S.p)return;stop();S.p=id;try{localStorage.setItem("cwx.slr",id)}catch(_){}setView();side()}},rt.map(([id,t])=>h("option",{value:id,text:t,selected:id===S.p})))]):null;
+    selbar.replaceChildren(h("label",{class:"selb"},[h("span",{text:"Run"}),sel]),h("label",{class:"selb"},[h("span",{text:"Region"}),rsel]),ratio);
     runp.replaceChildren(h("div",{class:"ftl",text:"Forecast time (local):"}),h("div",{class:"ftv"},[h("b",{text:`(+${S.f} hr) `}),fmtLocal(r0+S.f*3600e3)]),
       h("div",{class:"prog"+(done?" done":""),text:done?`Model run complete: ${lastHave}/${lastAll}`:`Model run in progress: ${lastHave}/${lastAll}`}),
       h("div",{class:"hleg"},[h("span",{class:"ld",text:"Loaded"}),h("span",{class:"nl",text:"Not Loaded"}),h("span",{class:"un",text:"Unavailable"})]),grid,
@@ -750,11 +787,54 @@ async function iemAlerts(a){   // active watches/warnings/advisories for the air
   const act=(cz.data||[]).filter(e=>ugc.has(e.ugc)&&Date.parse(e.utc_expire)>now).filter(e=>{const k=e.wfo+e.ph_sig+e.eventid;if(seen.has(k))return false;seen.add(k);return true});
   return Promise.all(act.map(async e=>{const s=(st.data||[]).find(x=>x.wfo===e.wfo&&x.eventid===e.eventid&&x.phenomena===e.phenomena&&x.significance===e.significance);
     let text="";if(s&&s.last_product_id)try{text=cleanProduct(await iemText(s.last_product_id))}catch(_){}
-    return{event:e.event_label||e.ph_sig,ends:e.utc_expire,headline:"",description:text,senderName:e.wfo}}))
+    return{event:e.event_label||e.ph_sig,ends:e.utc_expire,headline:"",description:text,senderName:e.wfo,key:[e.wfo,e.ph_sig,+e.eventid].join(".")}}))
     .then(L=>L.sort((x,y)=>ALERT_RANK(y.event)-ALERT_RANK(x.event)))}
 async function nwsAlerts(lat,lon,a){if(a)try{return await iemAlerts(a)}catch(e){}
   const j=await nwsJ(`/alerts/active?status=actual&point=${lat.toFixed(4)},${lon.toFixed(4)}`);
-  return (j.features||[]).map(f=>f.properties).sort((a,b)=>ALERT_RANK(b.event)-ALERT_RANK(a.event))}
+  return (j.features||[]).map(f=>{const p=f.properties,m=/\/O\.\w+\.(\w{4})\.(\w\w)\.(\w)\.(\d{4})\./.exec(((p.parameters||{}).VTEC||[])[0]||"");
+    return m?{...p,key:[m[1].slice(1),m[2]+"."+m[3],+m[4]].join(".")}:p}).sort((a,b)=>ALERT_RANK(b.event)-ALERT_RANK(a.event))}
+// ---- "Notify me": a notification on this device when the National Weather Service issues an alert for your town.
+// It runs in the browser: while any CommunicateWx page is open (or the home screen app is running) the alerts are checked
+// every few minutes, and anything new pops up as a system notification. There is no server that could push to a closed
+// phone, so the box says so plainly and points people to their phone's own emergency alerts for warnings.
+const ALM={get(){try{return JSON.parse(localStorage.getItem("cwx.alertme")||"null")||{}}catch(e){return{}}},
+  set(v){try{localStorage.setItem("cwx.alertme",JSON.stringify(v))}catch(e){}
+    // a copy the offline helper (sw.js) can read: it cannot see localStorage
+    try{if(window.caches)caches.open("cwx-set").then(c=>c.put("alertme.json",new Response(JSON.stringify(v),{headers:{"content-type":"application/json"}}))).catch(()=>{})}catch(e){}}};
+const ALM_LV=[[3,"Warnings only"],[2,"Warnings and watches"],[1,"Everything, advisories too"]];
+const almKey=a=>a.key||((a.event||"")+"|"+(a.ends||a.expires||""));
+const almOK=()=>"Notification"in window&&Notification.permission==="granted";
+async function almNotify(title,body,tag,url){try{const o={body,tag,icon:"icon-192.png",badge:"icon-192.png",data:{url}};
+    const reg=navigator.serviceWorker?await Promise.race([navigator.serviceWorker.getRegistration(),new Promise(r=>setTimeout(r,1500))]):null;
+    if(reg&&reg.showNotification)await reg.showNotification(title,o);else{const n=new Notification(title,o);n.onclick=()=>{window.focus();location.href=url}}}catch(e){}}
+async function almCheck(first){const s=ALM.get();if(!s.on||!s.ap||!almOK())return null;
+  const now=Date.now();if(!first){try{if(now-(+localStorage.getItem("cwx.alertme.t")||0)<150e3)return null;localStorage.setItem("cwx.alertme.t",String(now))}catch(e){}}   // several tabs open: one check, not one each
+  let L;try{L=await nwsAlerts(s.ap.lat,s.ap.lon,s.ap)}catch(e){return null}
+  const seen=s.seen||{},lv=+s.lvl||2,fresh=[];
+  for(const a of L){if(ALERT_RANK(a.event)<lv)continue;const k=almKey(a);if(!seen[k])fresh.push(a);seen[k]=Date.parse(a.ends||a.expires)||now+864e5}
+  for(const k in seen)if(seen[k]<now-36e5)delete seen[k];
+  const z=ALM.get();if(!z.on)return L;z.seen=seen;ALM.set(z);
+  if(!first)for(const a of fresh.slice(0,3)){const end=a.ends||a.expires;
+    almNotify(`${a.event} · ${s.ap.n}`,(end?`Until ${new Date(end).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}. `:"")+"From the National Weather Service. Tap for the details.","cwx-"+almKey(a),`forecast.html#ap=${s.ap.id}`)}
+  return L}
+function almBox(a){const box=h("div",{class:"almbox"});if(!a||a.lat==null)return box;
+  const bell=()=>{const sp=h("span",{class:"alm-i"});sp.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21a2 2 0 0 0 4 0"/></svg>';return sp};
+  const note=t=>h("p",{class:"alm-note",text:t});
+  const start=async()=>{ALM.set({on:true,lvl:+(ALM.get().lvl)||2,ap:{id:a.id,n:a.n,lat:a.lat,lon:a.lon},seen:{}});draw();
+    const L=await almCheck(true),act=[...new Set((L||[]).filter(x=>ALERT_RANK(x.event)>=1).map(x=>x.event))];
+    almNotify(`Alerts are on for ${a.n}`,act.length?`In effect now: ${act.join(", ")}.`:"No alerts right now. A notification like this one shows up when the National Weather Service issues one.","cwx-on",`forecast.html#ap=${a.id}`);
+    try{const r=await navigator.serviceWorker.ready;if("periodicSync"in r&&(await navigator.permissions.query({name:"periodic-background-sync"})).state==="granted")await r.periodicSync.register("cwx-alerts",{minInterval:30*60*1000})}catch(e){}};
+  function draw(msg){const s=ALM.get();
+    if(!("Notification"in window)){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+      box.replaceChildren(note(ios?"Want a notification when an alert is issued? On iPhone or iPad, add CommunicateWx to your Home Screen first (Share, then Add to Home Screen) and open it from there.":"This browser can't show notifications."));return}
+    if(s.on&&s.ap&&almOK()){const lv=h("select",{class:"alm-lv","aria-label":"Which alerts to notify me about",onchange(){const z=ALM.get();z.lvl=+lv.value;z.seen={};ALM.set(z);almCheck(true)}},ALM_LV.map(([v,t])=>h("option",{value:v,text:t,selected:v===(+s.lvl||2)})));
+      box.replaceChildren(h("div",{class:"alm-on"},[h("b",{},[bell(),`Notifications on for ${s.ap.n}`]),lv,
+          s.ap.id!==a.id?h("button",{class:"linkb",text:`Switch to ${a.n}`,onclick:start}):null,h("button",{class:"linkb",text:"Turn off",onclick(){const z=ALM.get();z.on=false;ALM.set(z);draw()}})]),
+        note("Notifications arrive while CommunicateWx is open in a tab or running as the home screen app. A closed browser can't be woken up, so keep your phone's own emergency alerts on for warnings."));return}
+    box.replaceChildren(h("button",{class:"alm-btn",async onclick(){let p="denied";try{p=await Notification.requestPermission()}catch(e){}
+        if(p!=="granted"){draw("Notifications are blocked for this site. Allow them in your browser's site settings (the icon next to the address), then tap again.");return}start()}},[bell(),`Notify me about alerts for ${a.n}`]),msg?note(msg):null)}
+  draw();return box}
+function almWatch(){if(!ALM.get().on)return;almCheck();setInterval(()=>almCheck(),3*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)almCheck()})}
 function alertList(list,town){if(!list.length)return h("p",{class:"al-none"+(NL?" al-ok":""),text:`No active alerts for ${town}.`});
   const fmt=d=>d?new Date(d).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"}):"";
   return h("div",{class:"al-list"},list.map(a=>h("details",{class:"al al"+ALERT_RANK(a.event)},[h("summary",{},[h("b",{text:a.event}),h("span",{text:(a.ends||a.expires)?" until "+fmt(a.ends||a.expires):""})]),
@@ -786,7 +866,7 @@ async function yourWeather(){const a=myTown(),now=document.getElementById("ywNow
   tw.textContent=a.n+" · change town →";tw.href="forecast.html#ap="+a.id;
   now.replaceChildren(h("h3",{text:"Right now"}),h("p",{class:"al-none loadmsg",text:"Loading…"}));al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none loadmsg",text:"Loading…"}));
   nwsObs(a).then(o=>now.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,a.n))).catch(()=>now.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
-  if(a.lat!=null)nwsAlerts(a.lat,a.lon,a).then(L=>al.replaceChildren(h("h3",{text:"Alerts"}),alertList(L,a.n))).catch(()=>al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
+  if(a.lat!=null)nwsAlerts(a.lat,a.lon,a).then(L=>al.replaceChildren(h("h3",{text:"Alerts"}),alertList(L,a.n),almBox(a))).catch(()=>al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
 // ---- Home: a strip of the newest model maps, each opening on the Models page
 // ---- First visit: tours show only during a visitor's first visit; when they come back another day, they are gone
 const FIRST=(()=>{try{if(!localStorage.getItem("cwx.v1")){localStorage.setItem("cwx.v1",String(Date.now()));sessionStorage.setItem("cwx.first","1")}return sessionStorage.getItem("cwx.first")==="1"}catch(e){return false}})();
@@ -972,7 +1052,7 @@ function nlHome(){
     const txt=h("p",{class:"nl-fti"},[b,(" "+intro.childNodes[1]?.textContent||"").replace(/\s+/g," ").trim().replace(/^/," ")]);
     ft.replaceChildren(ft.querySelector(".photo"),h("div",{},[txt,h("div",{class:"nl-ftl"},pills),legal]))}}
 async function init(){
-  shell();legalFoot();phoneTabs();if(NL)nlInit();applyPhone();unitsWatch();
+  shell();legalFoot();phoneTabs();if(NL)nlInit();applyPhone();unitsWatch();almWatch();
   if(D.page==="home"){document.getElementById("tick").remove();
     if(NL)nlHome();
     homeNew();

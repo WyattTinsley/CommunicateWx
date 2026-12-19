@@ -650,3 +650,14 @@ body[data-page=models] main{max-width:1560px}
 .odsr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .sitelegal{max-width:1200px;margin:28px auto 0;padding:14px 20px 26px;font-size:12px;line-height:1.6;color:var(--mute);text-align:center}.sitelegal a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .legalpg{max-width:820px}.legalpg h2{font:700 24px "Barlow Condensed",sans-serif;margin:26px 0 6px;letter-spacing:.02em}.legalpg p,.legalpg li{font-size:16px;line-height:1.65;color:inherit}.legalpg ul{padding-left:22px;margin:6px 0}.legalpg .note{font-size:13px;color:var(--mute);margin:0 0 6px}.phone .sitelegal{padding-bottom:90px}
+
+/* "Notify me about alerts" box under the alert list (Home and My Forecast) */
+.almbox{margin-top:12px;padding-top:12px;border-top:1px solid var(--ln)}
+.almbox:empty{display:none}
+.alm-btn{display:inline-flex;align-items:center;gap:8px;background:var(--pn);color:var(--ink);border:1.5px solid var(--ln);border-radius:999px;padding:8px 16px;font:600 15px Barlow,sans-serif;cursor:pointer}
+.alm-btn:hover{border-color:var(--acc)}
+.alm-i{display:inline-flex;vertical-align:-3px;margin-right:2px}
+.alm-on{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.alm-on b{display:inline-flex;align-items:center;gap:6px}
+.alm-lv{font:600 14px Barlow,sans-serif;padding:5px 8px;background:var(--pn);color:var(--ink);border:1px solid var(--ln);border-radius:6px}
+.alm-note{color:var(--mute);font-size:13px;margin:8px 0 0}
