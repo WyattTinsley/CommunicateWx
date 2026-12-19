@@ -1213,9 +1213,10 @@ def write_meteo(mid, run, outroot, pts_by_hour):
 # ----------------------------------------------------------------------------- rendering
 def to_webp(fig, path):
     from PIL import Image
-    buf = io.BytesIO(); fig.savefig(buf, format="png", dpi=100); buf.seek(0)
+    fig.set_dpi(100); fig.canvas.draw()                        # straight from the drawn pixels (no PNG encode and decode in between: ~10% of each map)
+    im = Image.frombuffer("RGBA", fig.canvas.get_width_height(), fig.canvas.buffer_rgba(), "raw", "RGBA", 0, 1).convert("RGB")
     tmp = f"{path}.part"                                       # write then rename: a frame cut off by the time budget is never half a file
-    Image.open(buf).convert("RGB").save(tmp, "WEBP", quality=72, method=4); os.replace(tmp, path)
+    im.save(tmp, "WEBP", quality=72, method=4); os.replace(tmp, path)
 
 _feat = {}
 def _bands(cmap, levels):
