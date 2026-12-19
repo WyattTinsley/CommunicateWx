@@ -77,6 +77,7 @@ function phoneTabs(){
   if(document.querySelector(".ptabs"))return;
   const main=["home","forecast","radar","models"],more=NAV.filter(([k])=>!main.includes(k));
   const sheet=h("div",{class:"psheet",hidden:true},[...more.map(([k,u,t])=>h("a",{href:u,"aria-current":k===D.page?"page":false},[h("span",{class:"pti",text:NAV_ICON[k]||"•"}),t])),
+    h("a",{href:"accuracy.html",class:"psa","aria-current":D.page==="accuracy"?"page":false},[h("span",{class:"pti",text:NAV_ICON.accuracy}),"Model accuracy"]),
     h("a",{href:"whatsnew.html",class:"psu","aria-current":D.page==="whatsnew"?"page":false},[h("span",{class:"pti",text:"★"}),"What's new"]),
     h("button",{class:"psu",onclick(){try{localStorage.setItem("cwx.units",UNITS()==="metric"?"us":"metric")}catch(e){}location.reload()}},[h("span",{class:"pti",text:"°"}),UNITS()==="metric"?"Units: metric (tap for °F)":"Units: °F, inches (tap for metric)"])]);
   const moreB=h("button",{class:"ptab"+(more.some(([k])=>k===D.page)?" on":""),"aria-expanded":"false",onclick(){sheet.hidden=!sheet.hidden;moreB.setAttribute("aria-expanded",String(!sheet.hidden))}},[h("span",{class:"pti",text:"☰"}),h("span",{text:"More"})]);
@@ -97,7 +98,7 @@ function phoneSides(){
   const host=document.querySelector(".vwrap,.mwrap2,.mgrid")||sides[0].parentElement;host.parentElement.insertBefore(bar,host);document.body.append(scrim);
   sides.forEach(el=>{if(el._pc)return;el._pc=1;el.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&!b.matches(".gh,.pclose,.linkb,[aria-expanded]")&&el.classList.contains("open"))setTimeout(()=>{el.classList.remove("open");const sc=document.querySelector(".pscrim");if(sc)sc.hidden=true},150)})});
 }
-const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast"],["radar","radar.html","Radar"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["accuracy","accuracy.html","Accuracy"],["obs","obs.html","Observations"],["learn","learn.html","Learn"],["outlooks","outlooks.html","NWS Outlooks"],["tropical","tropical.html","Tropical"],["race","race.html","Race Weather"],["about","about.html","About"]];
+const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast"],["radar","radar.html","Radar"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["obs","obs.html","Observations"],["learn","learn.html","Learn"],["outlooks","outlooks.html","NWS Outlooks"],["tropical","tropical.html","Tropical"],["race","race.html","Race Weather"],["about","about.html","About"]];
 // (style goes through the CSS object model: the pages' security policy blocks style="..." attributes)
 const h=(t,a={},k=[])=>{const e=document.createElement(t);for(const n in a){if(n==="class")e.className=a[n];else if(n==="text")e.textContent=a[n];else if(n==="style")e.style.cssText=a[n];else if(n.startsWith("on"))e[n]=a[n];else if(a[n]!==false)e.setAttribute(n,a[n]===true?"":a[n])}[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
 const D=document.body.dataset,app=document.getElementById("app");
@@ -305,9 +306,9 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     c.fillStyle="#f2b230";fit(when,W-80,tall?50:36,700);c.fillText(when,40,tall?335:182);
     if(tall){c.fillStyle="#cfd6e4";c.font=`600 34px ${F}`;c.fillText(`${rg?rg.label:""} · forecast hour ${S.f}`,40,395)}
     // footer: where to get the map
-    const fy=H-footH/2;c.fillStyle="#f2b230";c.textAlign="right";c.font=`700 ${tall?64:44}px ${F}`;c.fillText("communicatewx.com",W-40,tall?fy+20:fy);
+    const fy=H-footH/2;c.fillStyle="#f2b230";c.textAlign="right";c.font=`700 ${tall?64:44}px ${F}`;c.fillText("communicatewx.com",W-40,tall?fy+80:fy);
     c.textAlign="left";c.fillStyle="#cfd6e4";c.font=`600 ${tall?36:26}px ${F}`;
-    if(tall){c.fillText("Free weather model maps, radar",40,fy-70);c.fillText("and forecasts for your town",40,fy-24)}else c.fillText(`${rg?rg.label+" · ":""}free model maps`,40,fy);
+    if(tall){c.fillText("Free weather model maps, radar",40,fy-64);c.fillText("and forecasts for your town",40,fy-18)}else c.fillText(`${rg?rg.label+" · ":""}free model maps`,40,fy);
     o.toBlob(b=>b?ok(b):no(new Error("no image")),"image/png")})}
   async function socialSave(tall){stop();try{const b=await socialPng(tall),n=mapName().replace(/\.png$/,tall?"-story.png":"-post.png");
       // on a phone, hand the picture to the share sheet so it can go straight into an app; elsewhere save it
@@ -520,7 +521,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const p=cur(),H=hrs(),f=S.f;slider.setIdx(H.indexOf(f));hsel.value=f;slider.setAttribute("aria-valuetext","Hour "+f);runPanel();
     lab.textContent=`Init: ${S.m.init}   Hour: ${f} / ${H[H.length-1]}`;
     const vt=new Date(Date.parse(S.m.run+"Z")+f*3600e3),rg=S.m.regions.find(r=>r.id===S.r);
-    cap.replaceChildren(h("span",{text:`${S.m.name} ${S.m.res} · ${p.label} · ${rg.label}`}),h("span",{text:"Valid "+vt.toUTCString().slice(0,-7)+"Z"}),h("a",{href:srcUrl(S.m.id),target:"_blank",rel:"noopener",text:"Data source"}));
+    cap.replaceChildren(h("span",{text:`${S.m.name} ${S.m.res} · ${p.label} · ${rg.label}`}),h("span",{text:"Valid "+vt.toUTCString().slice(0,-7)+"Z"}),h("a",{href:srcUrl(S.m.id),target:"_blank",rel:"noopener",text:"Data source"}),h("a",{href:"accuracy.html",text:"Which model has been closest lately?"}));
     if(S.cmp!=null)renderB(f);
     if(S.trend)renderTrend(f);
     if(!show(f)){await fetchFrame(f);if(S.f===f)show(f)}
@@ -950,7 +951,7 @@ function nlSvg(k,s=18){const sp=h("span",{class:"nli"});sp.innerHTML=`<svg width
 // New look header: search box for towns, maps and pages
 async function nlSearchIndex(){if(nlSearchIndex.c)return nlSearchIndex.c;const out=[];
   NAV.forEach(([k,u,t])=>out.push({t,u,k:"Page"}));
-  [["What's new","whatsnew.html"],["MJO & Stratosphere","mjo.html"],["ENSO: El Niño & La Niña","enso.html"],["Town forecasts","towns.html"],["Terms of Use","terms.html"],["Privacy Policy","privacy.html"]].forEach(([t,u])=>out.push({t,u,k:"Page"}));
+  [["Model accuracy scorecard","accuracy.html"],["What's new","whatsnew.html"],["MJO & Stratosphere","mjo.html"],["ENSO: El Niño & La Niña","enso.html"],["Town forecasts","towns.html"],["Terms of Use","terms.html"],["Privacy Policy","privacy.html"]].forEach(([t,u])=>out.push({t,u,k:"Page"}));
   try{const m=M||await loadManifest();M=M||m;
     const g=(m.models||[]).find(x=>x.id==="gfs")||(m.models||[])[0];
     if(g)(g.params||[]).forEach(p=>out.push({t:(p.label||p.name||p.id),u:`models.html#${g.id}/conus/${p.id}`,k:"Map"}));
@@ -982,7 +983,7 @@ function nlInit(){
   if(tabs&&top){top.after(tabs);tabs.after(sheet);
     tabs.querySelectorAll(".ptab").forEach(t=>{const p=t.querySelector(".pti");if(!p)return;const k=t.tagName==="A"?keyOf(t.getAttribute("href")):"more";p.replaceChildren(nlSvg(k,22))});
     const mb=tabs.querySelector("button.ptab");if(mb)mb.addEventListener("click",()=>{const o=!sheet.hidden;mb.classList.toggle("open",o);mb.querySelector(".pti").replaceChildren(nlSvg(o?"close":"more",22));mb.lastChild.textContent=o?"Close":"More"});
-    sheet.querySelectorAll("a,button").forEach(a=>{const p=a.querySelector(".pti");if(!p)return;const k=a.classList.contains("psu")?(a.tagName==="A"?"whatsnew":"units"):keyOf(a.getAttribute("href"));p.replaceChildren(nlSvg(k,20));
+    sheet.querySelectorAll("a,button").forEach(a=>{const p=a.querySelector(".pti");if(!p)return;const k=a.classList.contains("psa")?"accuracy":a.classList.contains("psu")?(a.tagName==="A"?"whatsnew":"units"):keyOf(a.getAttribute("href"));p.replaceChildren(nlSvg(k,20));
       if(k==="units"&&a.lastChild&&a.lastChild.nodeType===3){a.title=a.lastChild.textContent;a.lastChild.textContent=UNITS()==="metric"?"Units: metric":"Units: °F"}});
     const mode=document.querySelector(".top .modeb"),pb=document.querySelector(".top .phoneb");
     if(mode)sheet.append(h("button",{class:"psu",onclick(){mode.click();sheet.hidden=true}},[h("span",{class:"pti"},[nlSvg("learn",20)]),mode.textContent.trim()||"Simple view"]));
