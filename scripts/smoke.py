@@ -24,3 +24,16 @@ if F and "t2m" in F:
     v = F["t2m"].values; print("t2m stats", float(np.nanmin(v)), float(np.nanmax(v)), "rowdiff", float(np.nanmean(np.abs(np.diff(v, axis=0)))), "coldiff", float(np.nanmean(np.abs(np.diff(v, axis=1)))), flush=True)
 notes = models.render_hours(mid, ROOT / "site" / "data" / "models", run, [f], ROOT / "mcache", procs=2)
 print("notes:", notes, flush=True)
+# A contact sheet of the drawn maps printed into the log as text (SMOKE_SHEET = which maps, e.g. "conus/t2m,midatl/ptype"),
+# for checking a new model's maps from a place that can read the build log but not the storage.
+if os.environ.get("SMOKE_SHEET"):
+    import base64, io
+    from PIL import Image
+    root = ROOT / "site" / "data" / "models" / mid; want = [x for x in os.environ["SMOKE_SHEET"].split(",") if x]
+    files = [p for w in want for p in sorted(root.glob(f"{w}/{f:03d}.webp"))][:9]
+    if files:
+        ims = [Image.open(p).convert("RGB") for p in files]; w = 620; ims = [i.resize((w, int(i.height * w / i.width))) for i in ims]
+        cols = min(3, len(ims)); rows = -(-len(ims) // cols); h = max(i.height for i in ims); sheet = Image.new("RGB", (w * cols, h * rows), "white")
+        for k, i in enumerate(ims): sheet.paste(i, ((k % cols) * w, (k // cols) * h))
+        b = io.BytesIO(); sheet.save(b, "JPEG", quality=50); s = base64.b64encode(b.getvalue()).decode()
+        print("-----SHEET-BEGIN", [str(p.relative_to(root)) for p in files]); [print(s[i:i + 200]) for i in range(0, len(s), 200)]; print("-----SHEET-END", flush=True)

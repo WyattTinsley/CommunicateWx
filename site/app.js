@@ -199,7 +199,7 @@ function models(){
   const fix=()=>{
     const has=r=>S.m.regions.some(x=>x.id===r)&&S.m.params.some(p=>regOK(r,p)&&(p.regions[r]||[]).length);   // region with at least one map hour
     if(!has(S.r))S.r=has("conus")?"conus":(S.m.regions.find(x=>has(x.id))||S.m.regions[0]).id;
-    if(!cur()||!regOK(S.r,cur()))S.p=(S.m.params.find(p=>p.id==="t2m"&&regOK(S.r,p))||S.m.params.find(p=>regOK(S.r,p))||S.m.params[0]).id;
+    if(!cur()||!regOK(S.r,cur()))S.p=(["t2m","tcwind","wave_h"].map(id=>S.m.params.find(p=>p.id===id&&regOK(S.r,p))).find(Boolean)||S.m.params.find(p=>regOK(S.r,p))||S.m.params[0]).id;   // each kind of model opens on its main map
     // Simple view offers the everyday maps, but a link to a specific map (shared, or from the guide pages) opens that map
     if(typeof isSimple==="function"&&isSimple()&&!SIMPLE_MAPS.some(x=>x[0]===S.p)&&!(S.p===hp[2]&&cur())){const e=SIMPLE_MAPS.map(x=>S.m.params.find(p=>p.id===x[0]&&regOK(S.r,p))).find(Boolean);if(e)S.p=e.id}};
   fix();
