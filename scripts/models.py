@@ -1358,7 +1358,12 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     ax = fig.add_axes([0.012, 0.115, 0.976, 0.815], projection=proj)
     if R["ext"]: ax.set_extent(R["ext"], pc)
     if P_["id"] not in BC_STYLE:                                          # soft terrain shading under the colours
-        try: _im = ax.stock_img(); _im.set_alpha(.55); _im.set_zorder(0); _im.set_interpolation("bilinear")
+        try:
+            if R["group"] == "Global & Continental":                          # big maps: shaded relief
+                _im = ax.stock_img(); _im.set_alpha(.55); _im.set_zorder(0); _im.set_interpolation("bilinear")
+            else:                                                             # zoomed maps: the relief image is too coarse, so soft land and water
+                ax.set_facecolor("#cfe0ee"); ax.add_feature(cf.LAND.with_scale("50m"), facecolor="#eef0e1", edgecolor="none", zorder=0)
+                ax.add_feature(cf.LAKES.with_scale("50m"), facecolor="#cfe0ee", edgecolor="none", zorder=0)
         except Exception as e: print("terrain", type(e).__name__)
     else:
         ax.set_extent([-180, 180, 18, 90], pc)
