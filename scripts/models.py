@@ -1359,6 +1359,11 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     fig.patch.set_facecolor("#ffffff")
     ax = fig.add_axes([0.012, 0.115, 0.976, 0.815], projection=proj)
     if R["ext"]: ax.set_extent(R["ext"], pc)
+    else:
+        ax.set_extent([-180, 180, 18, 90], pc)
+        import matplotlib.path as mpath
+        th = np.linspace(0, 2 * np.pi, 100); circ = mpath.Path(np.vstack([np.sin(th), np.cos(th)]).T * 0.5 + 0.5)
+        ax.set_boundary(circ, transform=ax.transAxes)
     if P_["id"] not in BC_STYLE:                                          # soft terrain shading under the colours
         try:
             if R["group"] == "Global & Continental":                          # big maps: shaded relief
@@ -1371,11 +1376,6 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
                 ax.set_facecolor("#cfe0ee"); ax.add_feature(cf.LAND.with_scale("50m"), facecolor="#eef0e1", edgecolor="none", zorder=0)
                 ax.add_feature(cf.LAKES.with_scale("50m"), facecolor="#cfe0ee", edgecolor="none", zorder=0)
         except Exception as e: print("terrain", type(e).__name__)
-    else:
-        ax.set_extent([-180, 180, 18, 90], pc)
-        import matplotlib.path as mpath
-        th = np.linspace(0, 2 * np.pi, 100); circ = mpath.Path(np.vstack([np.sin(th), np.cos(th)]).T * 0.5 + 0.5)
-        ax.set_boundary(circ, transform=ax.transAxes)
     # Zoomed-in maps of a coarse grid (a 0.25° global model over one region) look blocky: color edges follow the
     # grid boxes. Resample to a finer grid first (straight-line between grid points), so edges come out smooth.
     k = int(np.clip(round(240 / max(len(lat), len(lon), 1)), 1, 4)) if R["ext"] else 1
@@ -1694,7 +1694,7 @@ def warm_cartopy():
     for nm in ("land", "lakes"): shp.natural_earth(resolution="50m", category="physical", name=nm)
     _land()                                                    # build once before the workers fork
 
-RENDER_VERSION = 9   # bump when map styling changes so cached frames are redrawn
+RENDER_VERSION = 10   # bump when map styling changes so cached frames are redrawn
 
 def model_params(S):
     """Parameters whose input fields this source can supply."""
