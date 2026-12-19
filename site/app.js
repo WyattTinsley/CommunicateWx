@@ -227,7 +227,8 @@ function models(){
   const SRC_URL={gfs:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gefs:"https://registry.opendata.aws/noaa-gefs/",hrrr:"https://registry.opendata.aws/noaa-hrrr-pds/",rrfs:"https://nomads.ncep.noaa.gov/",
   aigfs:"https://nomads.ncep.noaa.gov/",aigefs:"https://nomads.ncep.noaa.gov/",gefsx:"https://registry.opendata.aws/noaa-gefs/",icon:"https://opendata.dwd.de/weather/nwp/",rgem:"https://dd.weather.gc.ca/",nbm:"https://registry.opendata.aws/noaa-nbm/",ifs:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifs:"https://www.ecmwf.int/en/forecasts/datasets/open-data",
   eps:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifsens:"https://www.ecmwf.int/en/forecasts/datasets/open-data",gdps:"https://eccc-msc.github.io/open-data/msc-data/nwp_gdps/readme_gdps_en/",
-  geps:"https://eccc-msc.github.io/open-data/msc-data/nwp_geps/readme_geps_en/"};
+  geps:"https://eccc-msc.github.io/open-data/msc-data/nwp_geps/readme_geps_en/",reps:"https://eccc-msc.github.io/open-data/msc-data/nwp_reps/readme_reps_en/",
+  ukmo:"https://registry.opendata.aws/met-office-global-deterministic/",gfswave:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",refs:"https://nomads.ncep.noaa.gov/",hafs:"https://registry.opendata.aws/noaa-nws-hafs-pds/"};
 const srcUrl=id=>SRC_URL[id]||"https://registry.opendata.aws/noaa-gfs-bdp-pds/";
 function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const pr=fetch(`${m.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(m.v)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(X=>{X.ki=new Map(X.keys.map((k,i)=>[k,i]));X.cum={};return X});hidx.set(k,pr);pr.catch(()=>hidx.delete(k))}return hidx.get(k)}
   async function hpBlob(f,m=S.m){const X=await hpIndex(m),e=X.h[String(f)];if(!e)return null;const i=X.ki.get(S.r+"/"+S.p),L=e[1];if(i==null||i>=L.length||!L[i])return null;
@@ -584,7 +585,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
 // (AI Single, Ensembles) that opens a second row with that group's models.
 // Three dropdowns: short-range (hours to 2–3 days), global (out to 1–2 weeks, AI models at the end) and ensembles.
 const MGROUPS=[{k:"short",label:"Short-range",soon:[]},{k:"global",label:"Global",soon:[]},{k:"ens",label:"Ensembles",soon:["ECMWF EPS","ECMWF AIFS Ens","CMC GEPS","NOAA AIGEFS"]},{k:"long",label:"Long Range",soon:[]}];
-const SHORT_IDS=["hrrr","rrfs","rgem","nbm","nam","nam3k","hrw"];
+const SHORT_IDS=["hrrr","rrfs","rgem","nbm","nam","nam3k","hrw","hafs"];
 const mgroup=m=>m.long||m.id==="gefsx"?"long":m.ens?"ens":(m.short||SHORT_IDS.includes(m.id))?"short":"global";
 function modelTabs(MS,cur,pick,soon=[]){
   if(typeof NL!=="undefined"&&NL&&D.page==="meteo")return nlModelTabs(MS,cur,pick);
@@ -665,12 +666,16 @@ const SCHED=[
   ["NOAA AIGFS","Planned",[0,6,12,18],[4,30],"AI model, out to day 16"],
   ["CMC GDPS","Planned",[0,12],[4,30],"Out to day 10"],
   ["HRRR","Planned",[...Array(24).keys()],[1,0],"Hourly; 00/06/12/18z reach 48 h, others 18 h"],
-  ["RRFS","Planned",[0,6,12,18],[2,0],"Replaces NAM (retired Aug 31, 2026). 3 km; maps out to 60 h from the 00/06/12/18z runs"]];
+  ["RRFS","Planned",[0,6,12,18],[2,0],"Replaces NAM (retired Aug 31, 2026). 3 km; maps out to 60 h from the 00/06/12/18z runs"],
+  ["NOAA REFS","Planned",[0,6,12,18],[2,30],"14-member 3 km ensemble (replaced the HREF), out to 60 h"],
+  ["UKMO Global","Planned",[0,6,12,18],[6,0],"00z and 12z reach day 7; 06z and 18z reach 66 h"],
+  ["CMC REPS","Planned",[0,6,12,18],[4,0],"21-member regional ensemble, out to 72 h"],
+  ["GFS-Wave","Planned",[0,6,12,18],[4,0],"Ocean waves, out to day 10"]];
 function schedule(){
   const z=document.getElementById("sched");if(!z)return;
   const base=new Date();base.setUTCHours(0,0,0,0);
   const loc=(hh,[dh,dm])=>{const d=new Date(base.getTime()+((hh+dh)*60+dm)*60000);return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})};
-  const IDS={"GFS":"gfs","GEFS":"gefs","ECMWF IFS":"ifs","ECMWF AIFS":"aifs","NOAA AIGFS":"aigfs","CMC GDPS":"gdps","HRRR":"hrrr","RRFS":"rrfs"},live=new Set(((M&&M.models)||[]).map(m=>m.id));
+  const IDS={"GFS":"gfs","GEFS":"gefs","ECMWF IFS":"ifs","ECMWF AIFS":"aifs","NOAA AIGFS":"aigfs","CMC GDPS":"gdps","HRRR":"hrrr","RRFS":"rrfs","NOAA REFS":"refs","UKMO Global":"ukmo","CMC REPS":"reps","GFS-Wave":"gfswave"},live=new Set(((M&&M.models)||[]).map(m=>m.id));
   const rows=SCHED.map(([n,st0,runs,dl,note])=>{const st=live.has(IDS[n])?"Live":st0;
     const many=runs.length>6,tz=Intl.DateTimeFormat([],{timeZoneName:"short"}).formatToParts(base).find(x=>x.type==="timeZoneName").value;
     return h("tr",{},[h("th",{text:n}),h("td",{},[h("span",{class:"chip "+(st==="Live"?"live":""),text:st})]),

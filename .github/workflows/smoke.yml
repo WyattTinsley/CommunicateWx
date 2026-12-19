@@ -32,3 +32,6 @@ jobs:
           aws s3 sync site/data/models/${{ inputs.model }} s3://$R2_BUCKET/smoke/${{ inputs.model }} --endpoint-url "$R2_ENDPOINT" --only-show-errors --content-type image/webp --cache-control "no-cache" || true
           aws s3 cp site/data/models/${{ inputs.model }}/raw/t2m.png s3://$R2_BUCKET/smoke/${{ inputs.model }}/raw/t2m.png --endpoint-url "$R2_ENDPOINT" --content-type image/png --only-show-errors || true
           cd site/data/models/${{ inputs.model }} 2>/dev/null && find . -name "*.webp" | sort | head -60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "smoke-${{ inputs.model }}", path: "site/data/models/${{ inputs.model }}/", if-no-files-found: ignore, retention-days: 2 }

@@ -20,7 +20,9 @@ const omCredit=()=>h("p",{class:"note"},["Model data from ",h("a",{href:"https:/
 const OM_FOR={gfs:["gfs_global","GFS"],gefs:["gfs_global","GFS"],gefsx:["gfs_global","GFS"],aigfs:["gfs_global","GFS","The AI GFS's upper-air profiles aren't served, so this is the GFS."],
   ifs:["ecmwf_ifs025","ECMWF IFS"],eps:["ecmwf_ifs025","ECMWF IFS"],aifs:["ecmwf_aifs025_single","ECMWF AIFS"],aifsens:["ecmwf_aifs025_single","ECMWF AIFS"],
   gdps:["gem_global","CMC GDPS"],geps:["gem_global","CMC GDPS"],rgem:["gem_regional","CMC RGEM"],icon:["icon_global","ICON"],hrrr:["ncep_hrrr_conus","HRRR"],
-  rrfs:["ncep_hrrr_conus","HRRR","RRFS profiles aren't served, so this is the HRRR, the closest model."],nbm:["gfs_global","GFS","The National Blend has no upper-air data, so this is the GFS."],aigefs:["gfs_global","GFS"]};
+  rrfs:["ncep_hrrr_conus","HRRR","RRFS profiles aren't served, so this is the HRRR, the closest model."],nbm:["gfs_global","GFS","The National Blend has no upper-air data, so this is the GFS."],aigefs:["gfs_global","GFS"],
+  ukmo:["gfs_global","GFS","The UKMO's upper-air profiles aren't served, so this is the GFS."],gfswave:["gfs_global","GFS"],hafs:["gfs_global","GFS","The hurricane model's profiles aren't served, so this is the GFS."],
+  refs:["ncep_hrrr_conus","HRRR","REFS profiles aren't served, so this is the HRRR, the closest model."],reps:["gem_regional","CMC RGEM","REPS member profiles aren't served, so this is the RGEM, the model the ensemble is built on."]};
   // ---- Skew-T log-P
 function skewTView(H,i,j,mname,pt){
     const W=760,Ht=640,Lf=48,Rt=W-70,T0=34,B0=Ht-34,P0=1050,P1=100,y=p=>T0+(Math.log(p)-Math.log(P1))/(Math.log(P0)-Math.log(P1))*(B0-T0);
