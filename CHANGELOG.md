@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 18, 2026
 
+- **New model map look** (new runs from tonight on): soft terrain shading under the colors (shaded relief on big maps, land and water on zoomed ones), thinner gray borders with no white halo, the amount at each city on snow and rain total maps (in place of the grid of numbers), and a broadcast-style precipitation type map: softer colors with a white edge and big H and L, without the pressure and thickness lines.
 - Home: the small line on the yellow My Forecast button is darker and easier to read. The site now runs through Cloudflare (pages load from a server near you).
 - Fixed: on Race Weather the highlighted next race in the Cup schedule had white text on a light yellow bar in dark mode. Its text is now dark so it reads.
 - Home: the satellite picture in the top card is no longer dimmed by the old dark shading (it was very dark on phones). NWS Outlooks: the day buttons only show on phones.
