@@ -65,12 +65,14 @@ jobs:
       - run: pip install -q -r requirements.txt
       - run: python scripts/shard.py ${{ matrix.model }} ${{ matrix.shard }} ${{ matrix.n }}
         # backstop only: shard.py hands off and stops itself about 2.5 min after SHARD_BUDGET (a stuck download once held a build 80 min)
-        timeout-minutes: ${{ contains(fromJSON('["eps","aifsens","geps","aigefs","gefsx"]'), matrix.model) && 14 || 9 }}
+        timeout-minutes: ${{ contains(fromJSON('["eps","aifsens","geps","aigefs","gefsx","aigfs"]'), matrix.model) && 14 || 9 }}
         env:
           # Single models stop after 3.5 min so new hours go live about every 5 min (finished hours are cached and the next
           # build carries on). An ensemble hour is 20-50 members from rate-limited servers and can't finish in 3.5 min,
           # so ensembles (every other build, and only until their run is complete) get 7 min.
-          SHARD_BUDGET: ${{ contains(fromJSON('["eps","aifsens","geps","aigefs","gefsx"]'), matrix.model) && '420' || '210' }}
+          # The AI GFS gets 7 min too: NOAA posts its 65 hours within 35 minutes, and at 3.5 min a build the states and
+          # regions took until 1 h 45 min after the first hour appeared.
+          SHARD_BUDGET: ${{ contains(fromJSON('["eps","aifsens","geps","aigefs","gefsx","aigfs"]'), matrix.model) && '420' || '210' }}
         continue-on-error: true
       - uses: actions/upload-artifact@v4
         if: always()
@@ -127,8 +129,11 @@ jobs:
         run: |
           if [ -d packs ]; then
             echo "$(find packs -name '*.pk' | wc -l) bundles, $(du -sh packs | cut -f1)"
-            aws s3 cp packs s3://$R2_BUCKET --recursive --exclude "*.json" --endpoint-url "$R2_ENDPOINT" --only-show-errors --content-type application/octet-stream --cache-control "public, max-age=31536000, immutable"
-            aws s3 cp packs s3://$R2_BUCKET --recursive --exclude "*" --include "*.json" --endpoint-url "$R2_ENDPOINT" --only-show-errors --content-type application/json --cache-control "public, max-age=86400"
+            # R2 now and then answers "ServiceUnavailable: reduce your concurrent request rate"; one such answer used to fail
+            # the whole build (nothing deployed until the next one). Try up to 3 times; bundles first, their indexes last.
+            up() { for k in 1 2 3; do "$@" && return 0; echo "upload attempt $k failed; trying again in 20 s"; sleep 20; done; return 1; }
+            up aws s3 cp packs s3://$R2_BUCKET --recursive --exclude "*.json" --endpoint-url "$R2_ENDPOINT" --only-show-errors --content-type application/octet-stream --cache-control "public, max-age=31536000, immutable"
+            up aws s3 cp packs s3://$R2_BUCKET --recursive --exclude "*" --include "*.json" --endpoint-url "$R2_ENDPOINT" --only-show-errors --content-type application/json --cache-control "public, max-age=86400"
           fi
       - name: Minify scripts and styles (smaller downloads; the repo keeps the readable copies)
         continue-on-error: true

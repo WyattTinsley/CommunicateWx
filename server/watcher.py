@@ -13,6 +13,8 @@ import datetime as dt, hashlib, json, os, pathlib, shutil, sys, time, traceback
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import socket; socket.setdefaulttimeout(45)        # a download that stops answering (dd.weather.gc.ca does) must fail, not hang
+os.environ.setdefault("HOUR_TIMEOUT", "300")          # give up on a stuck hour after 5 min, not 15: twice a CMC run one stuck hour held every model up for 16 min
 import models, pack          # noqa: E402
 
 # In priority order: the main loop always serves GFS, then the Euro, first; CMC and the AI GFS get the time in between
@@ -118,7 +120,9 @@ def publish(mid, run, st):
     if entry.get("meteo") and md.exists():
         last = st.get("meteo_n", 0) if st.get("tag") == tag else -99
         if len(hrs) - last >= 4 or len(hrs) >= len(S.hours) or last < 0:
-            for f in md.glob("*.json"): put(f"{DP}meteo/{mid}/{tag}/{f.name}", f, "application/json", "public, max-age=60")
+            from concurrent.futures import ThreadPoolExecutor      # ~50 small files: one at a time took about 25 s, during which no map was drawn
+            with ThreadPoolExecutor(8) as ex:
+                list(ex.map(lambda f: put(f"{DP}meteo/{mid}/{tag}/{f.name}", f, "application/json", "public, max-age=60"), sorted(md.glob("*.json"))))
             st["meteo_n"] = len(hrs)
         entry["mbase"] = f"{BASE}/{PREFIX}{DP}meteo/{mid}/{tag}"
     elif st.get("entry", {}).get("mbase") and st.get("tag") == tag:
@@ -224,6 +228,9 @@ def restart(why):
     except Exception: pass
     os._exit(3)
 _S_ALL = None
+_RR = 0                                                # whose turn it is among the models after the first
+_IDLE = {}                                             # model -> when its last turn found nothing new
+IDLE_WAIT = 45                                         # seconds before a model that had nothing new is asked again (the old loop waited 60)
 
 STARTED = dt.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
 def main():
@@ -252,11 +259,24 @@ def main():
         t0 = time.time(); changed = False
         nf = open_files()
         if nf > 0 and nf > 0.6 * file_limit(): restart("too many files left open")
-        for mid in MODELS:                                     # new hours, big maps only; models in priority order (GFS first):
-            try: changed = step(mid, S_all, "fast")            # after any new hours go live, start over from the top, so the
-            except Exception: log(f"{mid}: error"); traceback.print_exc()   # model people watch most never waits behind the rest
+        # New hours, big maps only. The first model (GFS) gets a turn every pass; then ONE of the other models gets a
+        # turn, taking it in rotation. The loop used to start over from the GFS after every new hour, and the GFS
+        # trickles in for 90 minutes, so the AI GFS (which trickles in over the same 35 minutes: f000 at +3h35,
+        # f384 at +4h11) only got the scraps and finished its big maps 90 minutes after NOAA had posted them; a model
+        # further down the list (the CMC) could wait behind all the others the same way.
+        global _RR
+        order = [MODELS[0]] + [MODELS[1:][(_RR + k) % len(MODELS[1:])] for k in range(len(MODELS) - 1)] if len(MODELS) > 1 else list(MODELS)
+        for n_, mid in enumerate(order):
+            if time.time() - _IDLE.get(mid, 0) < IDLE_WAIT: continue   # it had nothing new a moment ago: don't spend a turn asking again yet
+            did = False
+            try: did = step(mid, S_all, "fast")
+            except Exception: log(f"{mid}: error"); traceback.print_exc()
             save_state(S_all)
-            if changed: break
+            changed = changed or bool(did)
+            if did: _IDLE.pop(mid, None)
+            else: _IDLE[mid] = time.time()
+            if did and n_ > 0:                                 # one of the others had its turn: next pass starts with the one after it
+                _RR = (MODELS[1:].index(mid) + 1) % len(MODELS[1:]); break
         if not changed and FULL:                               # nothing new waiting: fill in regions and states (off by default:
                                                                # GitHub's parallel machines draw those much faster)
             for mid in MODELS:

@@ -84,6 +84,8 @@ for m in list(runs):
 # and GitHub's parallel machines draw only the state and regional close-ups, which take the server's 2 CPUs hours.
 FAST = "na,conus"          # the hemisphere maps go to GitHub too: the server spends its 2 CPUs on the maps people open first
 skip = {}
+# (Measured Dec 19: the AI GFS is not all at once. f000 is posted 3 h 35 min after the run time and f384 36 minutes
+# later, about one 6 h step every 35 seconds. The rule below still fits: it arrives far faster than the server draws.)
 # Except: the AI GFS and the regular Euro release every hour at once, and the server gives the GFS first turn whenever a
 # new GFS hour lands (it trickles in about one a minute), so for those two the server can sit an hour behind on the big
 # maps. Until the server is within 4 hours of done, GitHub draws their big maps too (the site shows whichever copy has
