@@ -35,6 +35,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - Wyatt's browser pane for live checks (ask first if heavy; it uses a lot of usage).
 
 ## Open to-do list
+- **Dec 19 (3:45 am)**: phone fixes + All 48 hours page (forecast.js hourlyPage, view at forecast.html#ap=XXXX&go=hourly, mockup FinalPhoneHourly/MidHourly in the design artifact). Model group menu is a bottom sheet on phones (`.mmenu.msheet`, appended to body). Desktop view on phone-size screens shows `.backphone` pill + header Phone button. Unused code removed (see CHANGELOG). Old look retired the same night (Wyatt's call): NL is always true in app.js; a few `const nl=true` flags remain in tools.js/outlooks.js/learn.js, harmless. Check all of this on a real iPhone.
 - **Dec 19 (early morning, "make them all")**: five models and the features below were added in one go. Things a new chat should know:
   - **New models** (scripts/models.py unless noted; all ride with the ensemble builds: `ENS` in plan.py):
     `ukmo` (class UKMO; Met Office open data on S3, NetCDF: surface fields = whole small files, pressure-level files = one level read by range requests with fsspec + h5netcdf; 6-hourly; rain/snow from the model's rain and snow RATES at the end and middle of each 6 h, because `rainfall_accumulation` leaves out convective rain; totals through accum.py with the new `snowb` bucket; no state zooms; licence CC BY-SA 4.0, credited on About),

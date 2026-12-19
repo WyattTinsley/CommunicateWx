@@ -64,7 +64,7 @@ const OTABS_ALL=[
   ["long","Long range",{lede:"The slow patterns that steer the weather weeks ahead."}]];
 function outlooksPage(){
   const OTABS=OTABS_ALL.filter(t=>t[0]!=="tropics");        // the tropics have their own tab now (Tropical, coming soon)
-  const nl=typeof NL!=="undefined"&&NL;if(nl)OTABS.push(["town","Your town",{}]);
+  const nl=true;if(nl)OTABS.push(["town","Your town",{}]);
   let tab=(location.hash.slice(1))||"severe";if(tab==="tropics"){location.replace("tropical.html");return}if(!OTABS.some(t=>t[0]===tab))tab="severe";
   const bust="?t="+Math.floor(Date.now()/9e5),box=h("div"),tabs=h("div",{class:"tabs otabs",role:"tablist"});
   if(nl)box.addEventListener("click",e=>{const t=e.target.closest(".nl-olside h3");if(t&&document.documentElement.classList.contains("phone"))t.parentElement.classList.toggle("nl-open")});

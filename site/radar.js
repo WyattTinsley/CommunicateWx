@@ -249,7 +249,7 @@ function scope(box,sw){
     const top=Object.entries(cnt).sort((a,b)=>sigRank(/Watch/.test(a[0])?"x.A":/Advisory/.test(a[0])?"x.Y":"x.W")-sigRank(/Watch/.test(b[0])?"x.A":/Advisory/.test(b[0])?"x.Y":"x.W")||b[1]-a[1]);
     wlist.hidden=!top.length;wlist.replaceChildren(...top.slice(0,6).map(([e,n])=>h("span",{},[h("i",{style:"background:"+col[e]}),`${n} ${e}`])),...(top.length>6?[h("span",{text:`+${top.length-6} more`})]:[]));if(nlList)nlList()}
   // New look: a full-screen button, and a "Warnings in view" list beside the map
-  if(typeof NL!=="undefined"&&NL){
+  {
     const FSI='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
     const fsb=h("button",{class:"rs-tool rs-fs",title:"Full screen","aria-label":"Full screen","aria-pressed":"false"});fsb.innerHTML=FSI;
     const setFs=on=>{document.body.classList.toggle("rsfull",on);fsb.setAttribute("aria-pressed",String(on));fsb.title=on?"Exit full screen":"Full screen";fsb.setAttribute("aria-label",fsb.title);setTimeout(()=>map.invalidateSize(),60)};

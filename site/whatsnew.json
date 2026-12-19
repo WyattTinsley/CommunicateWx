@@ -3,6 +3,10 @@
   "date": "2026-12-19",
   "items": [
    [
+    "improved",
+    "The old look is gone: everyone gets the new look now, and pages load a little less code."
+   ],
+   [
     "new",
     "Five new models: UKMO Global (UK Met Office), GFS-Wave (ocean wave height, period and swell), NOAA REFS (a 14-member storm-scale ensemble with ready-made chance maps), CMC REPS (Canada's regional ensemble) and HAFS-A, the hurricane model, which shows up whenever a storm is active."
    ],
@@ -74,10 +78,6 @@
    [
     "new",
     "On phones: big round buttons for Home, Forecast, Radar and Models, with everything else under More."
-   ],
-   [
-    "improved",
-    "Want the old look back for now? Add ?look=old to the address (communicatewx.com/?look=old). ?look=new switches back."
    ],
    [
     "fixed",

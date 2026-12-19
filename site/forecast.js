@@ -13,7 +13,7 @@ async function forecastPage(){
   const loadState=st=>fetch(`${DET[0].mbase||"data/meteo/"+DET[0].id}/${st}.json?t=${encodeURIComponent(DET[0].v||"")}`).then(r=>r.json()).then(X=>X.airports);
   const TP=townPicker(all,ap,id=>{ap=id;run()},loadState,true);
   app.append(TP.el,box);
-  if(typeof NL!=="undefined"&&NL){const pv=TP.el.querySelector(".privacy");if(pv)pv.textContent="🔒 Your ZIP code never leaves your device. Only the airport you pick is remembered, on this device."}
+  {const pv=TP.el.querySelector(".privacy");if(pv)pv.textContent="🔒 Your ZIP code never leaves your device. Only the airport you pick is remembered, on this device."}
   const eurl=(m,tag,p)=>`${m.base}/ens/${m.id}/${tag}/${p}?v=${encodeURIComponent(tag===m.ensmeteo.tag?(m.v||tag):tag)}`;
   const J=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
   const eidx={};const ensIndex=m=>eidx[m.id]||(eidx[m.id]=J(eurl(m,m.ensmeteo.tag,"index.json")).catch(()=>null));
@@ -89,19 +89,10 @@ async function forecastPage(){
       const icon=wet?(tyIcon[ty]||"🌧️"):C==null?"":C<15?(day?"☀️":"🌙"):C<40?(day?"🌤️":"🌙"):C<70?"⛅":C<90?"🌥️":"☁️";
       rows.push({t,T,Td,W,G,C,P,wd,ch,RH,feels,cond:cond[0].toUpperCase()+cond.slice(1),icon,src:`${s.name} ${s.init||""}`.trim()})}
     if(rows.length<6)return null;
-    // little graph: temperature line over chance-of-precipitation bars
-    const Wd=960,Ht=150,L=34,Rt=10,Tp=16,Bt=24,pw=Wd-L-Rt,ph=Ht-Tp-Bt,X=i=>L+pw*(i+.5)/rows.length;
-    const ts=rows.map(r=>r.T),lo=Math.floor(Math.min(...ts)/5)*5-2,hi=Math.ceil(Math.max(...ts)/5)*5+2,Y=v=>Tp+(hi-v)/(hi-lo)*ph;
+    const ts=rows.map(r=>r.T);
     const ns="http://www.w3.org/2000/svg",el=(n,a,txt)=>{const e=document.createElementNS(ns,n);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e};
-    const svg=el("svg",{viewBox:`0 0 ${Wd} ${Ht}`,class:"hr-graph",role:"img","aria-label":"Temperature and chance of precipitation for the next 48 hours"});
-    rows.forEach((r,i)=>{if(r.ch>=10){const bh=ph*r.ch/100;svg.append(el("rect",{x:X(i)-pw/rows.length*.35,y:Tp+ph-bh,width:pw/rows.length*.7,height:bh,fill:"#4f9fd6",opacity:.35}))}
-      if(i%6===0){svg.append(el("line",{x1:X(i),x2:X(i),y1:Tp,y2:Tp+ph,stroke:"currentColor",opacity:.12}));svg.append(el("text",{x:X(i),y:Ht-6,"text-anchor":"middle","font-size":12,fill:"currentColor",opacity:.7},local(r.t,{hour:"numeric"}).replace(" ","").toLowerCase()))}});
-    svg.append(el("path",{d:rows.map((r,i)=>(i?"L":"M")+X(i).toFixed(1)+","+Y(r.T).toFixed(1)).join(" "),fill:"none",stroke:"#e0572f","stroke-width":2.6}));
-    [Math.round(Math.max(...ts)),Math.round(Math.min(...ts))].forEach(v=>{const i=rows.findIndex(r=>Math.round(r.T)===v);if(i>=0)svg.append(el("text",{x:X(i),y:Y(rows[i].T)-6,"text-anchor":"middle","font-size":13,"font-weight":700,fill:"#e0572f"},v+"°"))});
-    svg.append(el("text",{x:L,y:11,"font-size":11,fill:"currentColor",opacity:.7},"Temperature · bars: chance of rain or snow"));
     // New look: the bigger graph from the Final mockup (shaded temperature line, bubbles every 6 hours, rounded chance bars, day lines)
-    let graph=svg;
-    if(typeof NL!=="undefined"&&NL){
+    let graph;{
       const W2=1000,H2=230,L2=40,R2=16,T2=30,B2=28,pw2=W2-L2-R2,ph2=H2-T2-B2,n=rows.length,X2=i=>L2+pw2*(i+.5)/n,bw=Math.max(4,pw2/n*.62);
       let lo2=Math.floor((Math.min(...ts)-3)/10)*10,hi2=Math.ceil((Math.max(...ts)+3)/10)*10;if(hi2-lo2<20)hi2=lo2+20;
       const Y2=v=>T2+(hi2-v)/(hi2-lo2)*ph2*.78,base=T2+ph2;
@@ -137,8 +128,7 @@ async function forecastPage(){
       list.append(row,det);if(i>=12)det.classList.add("hr-more")});
     const sec=h("section",{class:"wk hourly",id:"hourly"},[h("h2",{text:"Hourly"}),h("p",{class:"note",text:"Hour by hour from the newest model that covers each hour. The chance of precipitation comes from about 150 ensemble runs (and the HRRR and RRFS for the first 18 hours). Tap an hour for more."}),graph,list]);
     sec._rows=rows;
-    if(typeof NL!=="undefined"&&NL){sec.append(h("button",{class:"hv-open",text:`All ${rows.length} hours →`,onclick:openHourly}));graph.addEventListener("click",openHourly)}
-    else if(rows.length>12){const more=h("button",{class:"hr-toggle",text:`Show all ${rows.length} hours`,onclick(){const open=sec.classList.toggle("hr-all");more.textContent=open?"Show fewer hours":`Show all ${rows.length} hours`}});sec.append(more)}
+    sec.append(h("button",{class:"hv-open",text:`All ${rows.length} hours →`,onclick:openHourly}));graph.addEventListener("click",openHourly);
     return sec}
   // ---- All 48 hours page (Final phone mockup): back button, graph card, day buttons, one card per hour (tap for details)
   function hourlyPage(rows,a,tz){
@@ -262,7 +252,7 @@ async function forecastPage(){
     const tbl=h("table",{class:"mtbl"},[h("thead",{},h("tr",{},["Model","Week precip (in)","Week snow (in, 10:1)","Warmest high","Coldest low"].map(t=>h("th",{text:t})))),
       h("tbody",{},dets.map(({m},j)=>{const r=wk.map(x=>x.det.find(z=>z.m===m.name)).filter(Boolean);if(!r.length)return null;
         return h("tr",{},[h("td",{text:m.name}),h("td",{text:r2(r.reduce((s,z)=>s+z.q,0))}),h("td",{text:r[0].s==null?"–":r1(r.reduce((s,z)=>s+(z.s||0),0))}),h("td",{text:Math.round(Math.max(...r.map(z=>z.hi)))+"°"}),h("td",{text:Math.round(Math.min(...r.map(z=>z.lo)))+"°"})])}))]);
-    if(typeof NL!=="undefined"&&NL)tbl.querySelectorAll("tbody td:not(:first-child)").forEach(td=>td.replaceChildren(h("span",{text:td.textContent})));
+    tbl.querySelectorAll("tbody td:not(:first-child)").forEach(td=>td.replaceChildren(h("span",{text:td.textContent})));
     const ensNote=ens.length?`Chances and ranges come from ${ens.map(e=>`${e.m.name} (${e.m.ensmeteo.n} runs, ${e.name}${e.miles>5?`, ${Math.round(e.miles)} mi away`:""})`).join(", ")}.`:"No ensemble data near this town yet, so chances and ranges come from the deterministic models only.";
     // Heads-up banner: snow or ice in the next three days when most ensemble runs (or most models) agree
     const alerts=[];days.slice(0,3).forEach((d,di)=>{const x=D[d.key];if(!x)return;const nm=di===0?"today":di===1?"tomorrow":d.full.split(",")[0];

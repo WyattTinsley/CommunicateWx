@@ -103,7 +103,7 @@ window.obsPage=function(){
     h("div",{class:"tl-bar"},[h("div",{class:"seg"},tabs),vl,sl,when]),mapEl,key,snowBox,
     h("p",{class:"note"},["Station data: NWS/FAA ASOS and AWOS stations via the ",h("a",{href:"https://mesonet.agron.iastate.edu/",target:"_blank",rel:"noopener",text:"Iowa Environmental Mesonet"}),". \"Today\" runs from local midnight at each station."]));
   let obCard=null;
-  if(typeof NL!=="undefined"&&NL){vl.classList.add("nl-off");const cw=h("div",{class:"nl-obchips",role:"group","aria-label":"What to show"});
+  {vl.classList.add("nl-off");const cw=h("div",{class:"nl-obchips",role:"group","aria-label":"What to show"});
     const paint=()=>cw.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.k===S.v)));
     const SH={pday:"Precipitation",snow:"Snowfall reports",max_gust:"Peak gust",mslp:"Pressure"};cw.append(...OBS_VARS.map(([k,n])=>h("button",{"data-k":k,text:SH[k]||n,onclick(){vsel.value=k;vsel.onchange();paint()}})));paint();
     const wrap=h("div",{class:"nl-obwrap"});mapEl.replaceWith(wrap);obCard=h("div",{class:"nl-obcard",hidden:true});wrap.append(mapEl,cw,obCard);
@@ -124,7 +124,7 @@ window.obsPage=function(){
     if(k==="wind"||k==="max_gust"){const g=k==="wind"?(o.gust||o.sknt):v;return g>=50?"#a0141c":g>=35?"#ee6a2a":g>=25?"#f2b230":g>=15?"#3a86e0":"#8aa0b3"}
     if(k==="vsby")return v<1?"#d62a22":v<3?"#f2b230":v<5?"#3a86e0":"#8aa0b3";return dark()?"#e6eef5":"#1b2430"}
   async function plot(){if(S.tab!=="st")return;let d;try{d=await data()}catch(e){when.textContent="Couldn't load the observations. Try again in a minute.";return}
-    layer.clearLayers();const nl=typeof NL!=="undefined"&&NL,b=map.getBounds().pad(.05),z=map.getZoom(),minPx=nl?(z>=8?44:z>=7?56:z>=6?72:88):z>=8?26:z>=6?30:34,taken=[];
+    layer.clearLayers();const nl=true,b=map.getBounds().pad(.05),z=map.getZoom(),minPx=nl?(z>=8?44:z>=7?56:z>=6?72:88):z>=8?26:z>=6?30:34,taken=[];
     const list=d.st.filter(o=>b.contains([o.lat,o.lon])&&val(o)!=null&&(!nl||z>=7||o.big||S.v==="pday"||S.v==="snow")).sort((a,c)=>(c.big||0)-(a.big||0));
     for(const o of list){const p=map.latLngToContainerPoint([o.lat,o.lon]);if(taken.some(q=>Math.abs(q.x-p.x)<minPx&&Math.abs(q.y-p.y)<(nl?(z>=7?30:44):16)))continue;taken.push(p);
       const t=txt(o);if(t==null)continue;
@@ -182,7 +182,7 @@ window.racePage=function(){
   let cur=(()=>{try{return localStorage.getItem("cwx.track")||TRACKS[0][0]}catch(e){return TRACKS[0][0]}})();
   const sel=h("select",{"aria-label":"Track"},TRACKS.map(t=>h("option",{value:t[0],text:`${t[0]} (${t[1]})`,selected:t[0]===cur})));
   const out=h("div",{class:"rc-out"}),top=h("div",{class:"rc-top"}),sched=h("section",{class:"rc-sched"});
-  const nl=typeof NL!=="undefined"&&NL,chart72=h("section",{class:"nl-rc72"}),rhero=h("section",{class:"nl-rchero"}),pills=h("div",{class:"nl-rcpills"});
+  const nl=true,chart72=h("section",{class:"nl-rc72"}),rhero=h("section",{class:"nl-rchero"}),pills=h("div",{class:"nl-rcpills"});
   if(nl){// Final mockup: track pills in the title row, a dark next-race card with a countdown, then cards
     const now0=Date.now(),seen=[];CUP27.filter(r=>raceStart(r)>now0-4*36e5).forEach(r=>{if(!seen.includes(r[4])&&seen.length<8)seen.push(r[4])});
     const short=n=>n.replace(/ International Speedway| Motor Speedway| Speedway| Raceway| International/,"").replace("Circuit of the Americas","COTA").replace(/ \(Atlanta\)/,"").replace("EchoPark","Atlanta").replace("Homestead-Miami","Homestead");
@@ -195,7 +195,7 @@ window.racePage=function(){
     h("div",{class:"tl-bar"},[h("label",{class:"selb"},[h("span",{text:"Track"}),sel])]),top,out,sched,omCredit());
   // small live radar (last 50 minutes, IEM NEXRAD mosaic) centred on the track
   const radEl=h("div",{class:"rc-radar","aria-label":"Live radar near the track"}),radT=h("span",{class:"rc-rt"}),nextEl=h("div",{class:"rc-next"});
-  top.append(h("div",{class:"rc-rbox"},[h("div",{class:"rc-rh"},[h("b",{text:typeof NL!=="undefined"&&NL?"Live radar around the track":"Live radar"}),radT]),radEl,h("a",{class:"rc-rl",href:"radar.html",text:"Full radar ›"})]),nextEl);
+  top.append(h("div",{class:"rc-rbox"},[h("div",{class:"rc-rh"},[h("b",{text:"Live radar around the track"}),radT]),radEl,h("a",{class:"rc-rl",href:"radar.html",text:"Full radar ›"})]),nextEl);
   let rmap=null,rlay=[],rk=0,rtimer=0;
   function radar(t){if(!window.L)return;if(!rmap){rmap=L.map(radEl,{zoomControl:false,attributionControl:false,scrollWheelZoom:false});baseMap(rmap);fixSize(rmap,radEl)}
     rmap.setView([t[2],t[3]],7);if(rmap._pin)rmap._pin.remove();rmap._pin=L.circleMarker([t[2],t[3]],{radius:5,color:"#111",weight:2,fillColor:"#f2a900",fillOpacity:1}).addTo(rmap);

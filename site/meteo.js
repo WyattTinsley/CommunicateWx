@@ -575,7 +575,7 @@ function meteo(){
     const mean=cols.map((x,k)=>avg(g.vals.map(r=>r[k]))),ci=mem.findIndex(isCtl);
     // fit the whole grid and its chart on one screen: rows shrink with the window (numbers hide when rows get too thin to read)
     const avail=Math.max(440,innerHeight-(document.documentElement.classList.contains("phone")?170:250)),SH=avail<700?110:150,HD=40,MG=8,SG=30,B=26;
-    const rh=Math.max(typeof NL!=="undefined"&&NL?11:6,Math.min(15,Math.floor((avail-HD-MG-SG-SH-B-15)/n))),cw=g.daily?58:(dec===2?34:30),MR=15,top=HD+MR+MG,gh=n*rh,Ht=top+gh+SG+SH+B,W=Math.max(nc*cw,600);
+    const rh=Math.max(11,Math.min(15,Math.floor((avail-HD-MG-SG-SH-B-15)/n))),cw=g.daily?58:(dec===2?34:30),MR=15,top=HD+MR+MG,gh=n*rh,Ht=top+gh+SG+SH+B,W=Math.max(nc*cw,600);
     // left column: row labels
     const LW=58,left=sv("svg",{viewBox:`0 0 ${LW} ${Ht}`,width:LW,height:Ht,class:"mgleft"});left.append(sv("rect",{x:0,y:0,width:LW,height:Ht,fill:C.bg}));
     const lt=(y,t,b,col)=>{const e=txt(LW-8,y,t,"end",11,col||C.ink);if(b)e.setAttribute("font-weight","700");left.append(e)};
@@ -776,7 +776,7 @@ function meteo(){
     setTimeout(()=>{const c=right.querySelector('[aria-current="true"]');c&&c.scrollIntoView({block:"nearest"})},0)}
   const MT=modelTabs(MM,()=>S.base,m=>{if(m===S.base)return;S.base=m;S.run=null;MT.render();go()},[]);
   app.append(h("h1",{text:"Meteograms"}),MT.el,h("div",{class:"vwrap"},[left,stage,right]));
-  if(typeof NL!=="undefined"&&NL){
+  {
     // Final mockup: title row with the airport and run as pills; the airport list opens under its pill
     const apBtn=h("button",{class:"nl-apbtn","aria-expanded":"false",onclick(e){e.stopPropagation();const o=!right.classList.contains("nl-open");right.classList.toggle("nl-open",o);apBtn.setAttribute("aria-expanded",String(o));if(o)setTimeout(()=>right.querySelector("input")?.focus(),30)}}),runSlot=h("div",{class:"nl-runslot"});
     const apWrap=h("div",{class:"nl-apwrap"},[apBtn,right]),h1=app.querySelector("main h1, #app>h1")||app.querySelector("h1"),row=h("div",{class:"nl-mtitle nl-meteotitle"});

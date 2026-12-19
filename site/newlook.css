@@ -34,7 +34,7 @@ html.nl .side button[aria-current],html.nl .side .pi[aria-current]{background:va
 html.nl .tile{border-left:0!important;padding:16px 18px}
 
 /* ---------- buttons: pills everywhere ---------- */
-html.nl .btn,html.nl .btn2,html.nl .linkb,html.nl .go,html.nl .vbar button,html.nl .rbtn,html.nl .pbar button,html.nl .cmpb{border-radius:999px!important}
+html.nl .btn,html.nl .btn2,html.nl .linkb,html.nl .go,html.nl .vbar button,html.nl .pbar button,html.nl .cmpb{border-radius:999px!important}
 html.nl .btn{padding:11px 20px;font-weight:700}
 html.nl select,html.nl input[type=text],html.nl input[type=search],html.nl input[type=number]{border-radius:999px;padding-left:14px;padding-right:14px}
 html.nl .tabs{border:0;gap:6px;flex-wrap:wrap;margin-bottom:14px;overflow:visible}
@@ -60,7 +60,7 @@ html.nl .hero-big a{border-radius:24px!important}
 html.nl .hero-big a:first-child{background:var(--acc)!important;color:#111!important}
 html.nl .hero-big a:first-child span{color:#1a1a1a!important;opacity:1;font-weight:500;background:none}
 html.nl .hero-more a{border-radius:999px!important}
-html.nl .n18c{border-radius:999px;padding:10px 0}
+
 html.nl .lm img{border-radius:18px}
 html.nl .support .sup-in,html.nl .homefoot{border-radius:var(--r)}
 
@@ -355,7 +355,7 @@ html.nl .hr-ch{justify-self:start;background:#dce9f8;color:#2563b0;border-radius
 html.nl .hr-ch.hi{background:#2f7fd8;color:#fff}
 html.nl .hr-w{text-align:right;color:var(--mute)}
 html.nl .hr-det{background:var(--bg);border-radius:18px;padding:8px 16px}
-html.nl .hr-toggle{background:var(--hd);color:#fff;border:0;border-radius:999px;padding:10px 18px;font:700 14px Barlow,sans-serif;margin-top:12px;cursor:pointer}
+
 /* day cards */
 html.nl .dgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 html.nl .dcard{padding:16px 16px!important}

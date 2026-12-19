@@ -233,7 +233,7 @@ function learnPage(){
   const bar=h("div",{class:"ltabs",role:"tablist"}),panes={};
   const show=k=>{Object.entries(panes).forEach(([id,el])=>el.hidden=id!==k);bar.querySelectorAll("button").forEach(b=>b.setAttribute("aria-selected",b.dataset.k===k?"true":"false"));history.replaceState(null,"","#"+k)};
   TABS.forEach(([k,t,sub])=>bar.append(h("button",{role:"tab","data-k":k,onclick(){show(k)}},[h("b",{text:t}),h("span",{text:sub})])));
-  const nl=typeof NL!=="undefined"&&NL;
+  const nl=true;
   if(nl){app.replaceChildren();nlLearnHome(k=>{show(k);bar.hidden=false})}
   app.append(bar);
   // ---- simulator
