@@ -1348,6 +1348,7 @@ def region_geo(out_dir, step=40):
             plt.close(fig)
         except Exception as e: print("region geo", region, type(e).__name__, str(e)[:80])
 
+_RELIEF = {}
 def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fields_for_clim=None, region_label="", wind_grid=None, label_data=None):
     import cartopy.crs as ccrs, cartopy.feature as cf
     R = REGIONS[region]
@@ -1360,7 +1361,11 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     if P_["id"] not in BC_STYLE:                                          # soft terrain shading under the colours
         try:
             if R["group"] == "Global & Continental":                          # big maps: shaded relief
-                _im = ax.stock_img(); _im.set_alpha(.55); _im.set_zorder(0); _im.set_interpolation("bilinear")
+                _r = _RELIEF.get(region)
+                if _r is None:                                                # reprojecting the relief picture takes ~1 s, so do it once per region
+                    _im = ax.stock_img(); _RELIEF[region] = _r = (_im.get_array(), _im.get_extent(), _im.origin)
+                else: _im = ax.imshow(_r[0], extent=_r[1], origin=_r[2], transform=proj)
+                _im.set_alpha(.55); _im.set_zorder(0); _im.set_interpolation("bilinear")
             else:                                                             # zoomed maps: the relief image is too coarse, so soft land and water
                 ax.set_facecolor("#cfe0ee"); ax.add_feature(cf.LAND.with_scale("50m"), facecolor="#eef0e1", edgecolor="none", zorder=0)
                 ax.add_feature(cf.LAKES.with_scale("50m"), facecolor="#cfe0ee", edgecolor="none", zorder=0)
