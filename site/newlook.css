@@ -781,7 +781,8 @@ html.nl .rc-sched li.done,html.nl .rc-sched:not(.nl-all) li.nl-far{display:none}
 html.nl .rc-sched .rc-lb{grid-template-columns:70px 1fr 1fr;border:0;background:var(--bg)}
 html.nl .rc-sched .rc-lh{display:none}
 html.nl .rc-sched .rc-lt{text-align:right;color:var(--mute)}
-html.nl .rc-sched li.nx .rc-lb{background:#fdf1cf;outline:0}
+html.nl .rc-sched li.nx .rc-lb{background:#fdf1cf;outline:0;color:#1b1f24}
+html.nl .rc-sched li.nx .rc-lt{color:#5a6573}
 html.nl.dark .rc-sched li.nx .rc-lb{background:#3a3220}
 html.nl.phone .nl-rcbot{grid-template-columns:1fr}
 html.nl.phone .nl-rcds{grid-template-columns:repeat(7,minmax(74px,1fr));overflow-x:auto}
