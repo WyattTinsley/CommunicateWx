@@ -14,3 +14,6 @@ fsspec
 scipy
 timezonefinder
 boto3
+h5netcdf
+h5py
+aiohttp

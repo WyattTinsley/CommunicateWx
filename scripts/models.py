@@ -167,8 +167,34 @@ PARAMS += [
     P("tmax24", "Surface · Temperature", "24 hr Maximum Temperature", "°F", ["tmax24"], lambda f: f["tmax24"], T_LV, ramp(TEMP_F, T_LV), na=True),
     P("tmin24", "Surface · Temperature", "24 hr Minimum Temperature", "°F", ["tmin24"], lambda f: f["tmin24"], T_LV, ramp(TEMP_F, T_LV), na=True),
 ]
+# ---- Waves (GFS-Wave), short-range ensemble chances (REFS) and the hurricane model's wind map (HAFS)
+WAVE_LV = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 25, 30, 35, 40, 50]
+WAVE_C = [(1, "#e3f1fa"), (2, "#a9d6f2"), (4, "#4fa3e0"), (6, "#3fbf7a"), (9, "#f2e04a"), (12, "#f2a03a"), (16, "#e0402a"), (20, "#a0141c"), (30, "#c46bd0"), (50, "#f2e8ff")]
+WPER_LV = lv(2, 24, 1)
+WPER_C = [(2, "#f5f7fa"), (5, "#b9e0f2"), (8, "#4fc3a0"), (11, "#b6d94a"), (14, "#f2c230"), (17, "#ee6a2a"), (20, "#c4161c"), (24, "#7a1b8a")]
+CH_SEV = [(10, "#fde8d8"), (30, "#f7b27a"), (50, "#ee6a2a"), (70, "#d62a22"), (90, "#a0146e"), (100, "#6a1b9a")]
+CH_LTG = [(10, "#fff7c2"), (30, "#ffe04a"), (50, "#f7a12b"), (70, "#e8501e"), (90, "#b0186e"), (100, "#6a1b9a")]
+CH_WIND = [(10, "#e3f4e8"), (30, "#8fd6b0"), (50, "#2aa89a"), (70, "#2d78d0"), (90, "#5a3fc4"), (100, "#c46bd0")]
+CH_COLD = [(10, "#eaf3fb"), (30, "#b6d6f2"), (50, "#6fa8e6"), (70, "#3a6fd0"), (90, "#3a3fb0"), (100, "#6a2ab0")]
+# 10 m wind in knots, one colour per band: below tropical-storm force, tropical storm (34-63 kt), then hurricane categories 1 to 5
+TC_LV = [15, 20, 25, 30, 34, 40, 50, 64, 83, 96, 113, 137, 160]
+TC_C = ["#d6ecf7", "#a9d6ee", "#8fd0b0", "#5bb85b", "#f2e04a", "#f2c230", "#f29a3a", "#ee6a2a", "#d62a22", "#a0141c", "#c4307a", "#8a2ab0"]
+_PR_LV = lv(10, 100, 10)
+PARAMS += [
+    P("wave_h", "Marine · Waves", "Significant Wave Height • 10 m Wind", "ft", ["htsgw", "u10", "v10"], lambda f: f["htsgw"] * 3.28084, WAVE_LV, ramp(WAVE_C, WAVE_LV), wind=("u10", "v10"), extend="max"),
+    P("wave_p", "Marine · Waves", "Peak Wave Period", "s", ["perpw"], lambda f: f["perpw"], WPER_LV, ramp(WPER_C, WPER_LV), extend="max"),
+    P("swell_h", "Marine · Waves", "Primary Swell Height", "ft", ["swell1"], lambda f: f["swell1"] * 3.28084, WAVE_LV, ramp(WAVE_C, WAVE_LV), extend="max"),
+    P("tcwind", "Tropical · Storm", "10 m Wind • Sea Level Pressure", "kt", ["u10", "v10", "msl"], lambda f: np.hypot(f["u10"], f["v10"]) * 1.94384, TC_LV, ListedColormap(TC_C),
+      contour=lambda f: f["msl"] / 100, cont_levels=lv(880, 1040, 4), wind=("u10", "v10"), extend="max"),
+    *[P(pid, "Ensemble · Probabilities", lab, "%", [pid], (lambda k: lambda f: f[k] * 100)(pid), _PR_LV, ramp(rp, _PR_LV), extend="max")
+      for pid, lab, rp in (("pr_refc40", "Probability of Reflectivity ≥ 40 dBZ (Heavy Rain or Storms)", CH_SEV), ("pr_uh75", "Probability of Rotating Storms (Updraft Helicity ≥ 75)", CH_SEV),
+                           ("pr_ltng", "Probability of Lightning", CH_LTG), ("pr_wind35", "Probability of 10 m Wind ≥ 35 mph", CH_WIND),
+                           ("pr_q6", 'Probability of Precipitation ≥ 0.5" in 6 hr', CH_RAIN), ("pr_q24", 'Probability of Precipitation ≥ 1" in 24 hr', CH_RAIN),
+                           ("pr_s6", 'Probability of Snowfall ≥ 1" in 6 hr', CH_SNOW), ("pr_s24", 'Probability of Snowfall ≥ 3" in 24 hr', CH_SNOW),
+                           ("pr_s24b", 'Probability of Snowfall ≥ 6" in 24 hr', CH_SNOW), ("pr_frz", "Probability of Freezing (2 m Temperature ≤ 32°F)", CH_COLD))],
+]
 PBYID.update({p["id"]: p for p in PARAMS})
-POPULAR = {"stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
+POPULAR = {"wave_h", "tcwind", "pr_refc40", "pr_s24", "stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
 
 # ----------------------------------------------------------------------------- regions
 BASE_REGIONS = {
@@ -199,7 +225,7 @@ US_REGIONS = {  # id: (label, [west, east, south, north]) -- East Coast and cent
     "ak": ("Alaska", [-170, -130, 53, 72]), "hi": ("Hawaii", [-161, -154, 18.5, 22.5]),
 }
 REGION_PARAMS = ["ps1", "ps3", "ps6", "pq05", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "wind10", "z500_anom", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot",
-                 "stp", "uh", "wchill", "snod_chg", "vort500"]; REGION_MAXH = 999
+                 "stp", "uh", "wchill", "snod_chg", "vort500", "wave_h", "wave_p", "swell_h", "pr_refc40", "pr_uh75", "pr_wind35", "pr_q24", "pr_s24"]; REGION_MAXH = 999
 STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10", "qpf_tot", "snow_tot"]; STATE_MAXH = 999
 STATE_SHORT = {}   # (frames now live on R2 in bundles, so states get every product to the end of the run)
 STATE_OVERRIDE = {"ak": [-170, -130, 53, 72], "hi": [-161, -154, 18.5, 22.5]}
@@ -1124,13 +1150,367 @@ class ICON:
         cf["crain"] = wet & (fr < .3) & ~cf["cfrzr"]
         for k, m in cf.items(): out[k] = out["t2m"].copy(data=m.astype("float32"))
 
+def acc_words(a, b):
+    """How wgrib2 words an accumulation from hour a to hour b in an .idx: '18-24 hour', but '0-1 day' / '1-2 day'
+    when both ends are whole days."""
+    return f"{a // 24}-{b // 24} day" if a % 24 == 0 and b % 24 == 0 else f"{a}-{b} hour"
+
+def _range_field(url, a, b):
+    """One GRIB message fetched by byte range and decoded (any grid)."""
+    import requests, tempfile, xarray as xr
+    resp = requests.get(url, headers={"Range": f"bytes={a}-{b}" if b is not None else f"bytes={a}-"}, timeout=120); resp.raise_for_status()
+    with tempfile.NamedTemporaryFile(suffix=".grib2", delete=False) as fh: fh.write(resp.content); fn = fh.name
+    try:
+        ds = xr.open_dataset(fn, engine="cfgrib", backend_kwargs={"indexpath": ""})
+        da = ds[list(ds.data_vars)[0]].load().squeeze(drop=True); ds.close(); return da
+    finally:
+        try: os.remove(fn)
+        except Exception: pass
+
+class GFSWave:
+    """NOAA GFS-Wave (the WAVEWATCH III wave model run with every GFS), global 0.25 degree grid, from NOAA's open copy
+    on Amazon: wave height, peak period, swell and the 10 m wind over the oceans. No values over land or the Great Lakes."""
+    id, name, res, meteo = "gfswave", "GFS-Wave", "0.25°", False
+    hours = list(range(0, 121, 3)) + list(range(126, 241, 6))     # every 3 hours to day 5, then every 6 to day 10
+    regions_only = ["na", "conus", "east", "seast", "neast", "newengland", "midatl", "carolinas", "deepsouth", "scentral"]
+    params_only = ["wave_h", "wave_p", "swell_h"]
+    B = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
+    fields = {"htsgw": ":HTSGW:surface:", "perpw": ":PERPW:surface:", "swell1": ":SWELL:1 in sequence:", "u10": ":UGRD:surface:", "v10": ":VGRD:surface:"}
+    @classmethod
+    def url(cls, run, f, kind=None): return f"{cls.B}/gfs.{run:%Y%m%d}/{run:%H}/wave/gridded/gfswave.t{run:%H}z.global.0p25.f{f:03d}.grib2"
+    @classmethod
+    def latest_run(cls, now):
+        import requests
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=3)
+        t = t.replace(hour=(t.hour // 6) * 6)
+        for k in range(8):
+            c = t - dt.timedelta(hours=6 * k)
+            if requests.head(cls.url(c, 0) + ".idx", timeout=30).status_code == 200: return c
+        raise RuntimeError("no recent GFS-Wave run found")
+    idx = AIGFS.__dict__["idx"]
+    @classmethod
+    def load(cls, run, f, need):
+        rows = cls.idx(run, f, None)
+        if not rows: return None
+        def get1(k):
+            hit = next(((a, b) for a, b, txt in rows if cls.fields[k] in txt), None)
+            if not hit: return k, None
+            for attempt in (1, 2):
+                try: return k, _ECMWFOpen.norm(_range_field(cls.url(run, f), *hit))
+                except Exception as e:
+                    if attempt == 2: print(f"  [gfswave f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+            return k, None
+        from concurrent.futures import ThreadPoolExecutor
+        out = {}
+        with ThreadPoolExecutor(5) as pool:
+            for k, da in pool.map(get1, [k for k in sorted(set(need)) if k in cls.fields]):
+                if da is not None: out[k] = da
+        return out or None
+
+class REFS(_Regridded):
+    """NOAA REFS (Rapid Refresh Ensemble Forecast System: 14 runs of the 3 km RRFS; it replaced the HREF), from NOMADS.
+    The ensemble's own summary files are used: the mean, the "probability-matched mean" for radar and rain (keeps the
+    sharp cores an ordinary average smears out), the spread, and NOAA's ready-made chance maps."""
+    id, name, res, meteo, ens = "refs", "NOAA REFS", "3 km", False, True
+    hours = list(range(1, 19)) + list(range(21, 61, 3))        # hourly to 18 h, then every 3 h to 60 h (there is no hour 0)
+    run_step = 6; short = True; spread = True
+    regions_only = HRRR.regions_only
+    derived = ("z1000",)
+    params_only = ["refc", "precip1", "ptype", "ptype_d", "t2m", "d2m", "wind10", "mslp", "cape", "pwat", "cloud", "srh3", "uh", "wchill", "t2m_spread", "mslp_spread",
+                   "pr_refc40", "pr_uh75", "pr_ltng", "pr_wind35", "pr_q6", "pr_q24", "pr_s6", "pr_s24", "pr_s24b", "pr_frz"]
+    B = "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod"
+    # key -> (file kind, [texts that must all be in the .idx line]); {w1} {w6} {w24} = the 1, 6 and 24 hour windows ending at this hour
+    fields = {"t2m": ("mean", [":TMP:2 m above ground:"]), "d2m": ("mean", [":DPT:2 m above ground:"]), "msl": ("mean", [":MSLET:mean sea level:"]),
+              "u10": ("mean", [":UGRD:10 m above ground:"]), "v10": ("mean", [":VGRD:10 m above ground:"]), "cape": ("mean", [":CAPE:surface:"]),
+              "pwat": ("mean", [":PWAT:entire atmosphere"]), "tcc": ("mean", [":TCDC:entire atmosphere"]), "z500": ("mean", [":HGT:500 mb:"]),
+              "hlcy3": ("mean", [":HLCY:3000-0 m above ground:"]),
+              "crain": ("mean", [":CRAIN:surface:"]), "csnow": ("mean", [":CSNOW:surface:"]), "cicep": ("mean", [":CICEP:surface:"]), "cfrzr": ("mean", [":CFRZR:surface:"]),
+              "apcp": ("mean", [":APCP:surface:{w1} acc fcst:"]), "apcp1": ("pmmn", [":APCP:surface:{w1} acc fcst:"]),
+              "refc": ("pmmn", [":REFC:entire atmosphere"]), "uh": ("pmmn", [":MXUPHL:5000-2000 m above ground:"]),
+              "pr_refc40": ("prob", [":REFC:entire atmosphere", ":prob >40:"]), "pr_uh75": ("prob", [":MXUPHL:5000-2000 m above ground:", ":prob >75:"]),
+              "pr_ltng": ("prob", [":LTNG:", ":prob >0.08:"]), "pr_wind35": ("prob", [":WIND:10 m above ground:", ":prob >15.4:"]),
+              "pr_frz": ("prob", [":TMP:2 m above ground:", ":prob <273.15:"]),
+              "pr_q6": ("prob", [":APCP:surface:{w6} acc fcst:", ":prob >12.7:"]), "pr_q24": ("prob", [":APCP:surface:{w24} acc fcst:", ":prob >25.4:"]),
+              "pr_s6": ("prob", [":ASNOW:surface:{w6} acc fcst:", ":prob >0.025:"]), "pr_s24": ("prob", [":ASNOW:surface:{w24} acc fcst:", ":prob >0.076:"]),
+              "pr_s24b": ("prob", [":ASNOW:surface:{w24} acc fcst:", ":prob >0.152:"])}
+    @classmethod
+    def url(cls, run, f, kind): return f"{cls.B}/refs.{run:%Y%m%d}/{run:%H}/ensprod/refs.t{run:%H}z.{kind}.f{f:02d}.conus.grib2"
+    @classmethod
+    def latest_run(cls, now):
+        import requests
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=2); t = t.replace(hour=(t.hour // 6) * 6)
+        for k in range(5):
+            c = t - dt.timedelta(hours=6 * k)
+            if requests.head(cls.url(c, 1, "mean") + ".idx", timeout=30).status_code == 200: return c
+        raise RuntimeError("no recent REFS run found")
+    idx = AIGFS.__dict__["idx"]
+    @classmethod
+    def load(cls, run, f, need):
+        words = {"w1": acc_words(f - 1, f), "w6": acc_words(f - 6, f) if f >= 6 else None, "w24": acc_words(f - 24, f) if f >= 24 else None}
+        want = {}
+        for k in set(need):
+            base = k[:-2] if k.endswith("_s") else k
+            spec = cls.fields.get(base)
+            if not spec: continue
+            kind, pats = ("sprd", spec[1]) if k.endswith("_s") else spec
+            if any("{" + w + "}" in p_ and words[w] is None for p_ in pats for w in words): continue       # this window does not exist yet (hour 3 has no 6 h total)
+            want[k] = (kind, [p_.format(**{w: v or "" for w, v in words.items()}) for p_ in pats])
+        if any(k in need for k in ("z1000",)): want.setdefault("msl", cls.fields["msl"]); want.setdefault("t2m", cls.fields["t2m"])
+        rows = {kind: cls.idx(run, f, kind) for kind in sorted({v[0] for v in want.values()} | {"mean"})}
+        if not rows.get("mean"): return None
+        def get1(k):
+            kind, pats = want[k]
+            hit = next(((a, b) for a, b, txt in rows.get(kind) or [] if all(p_ in txt for p_ in pats)), None)
+            if not hit: return k, None
+            for attempt in (1, 2):
+                try: return k, _range_field(cls.url(run, f, kind), *hit)
+                except Exception as e:
+                    if attempt == 2: print(f"  [refs f{f:02d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+            return k, None
+        from concurrent.futures import ThreadPoolExecutor
+        raw = {}
+        with ThreadPoolExecutor(6) as pool:
+            for k, da in pool.map(get1, sorted(want)):
+                if da is not None: raw[k] = da
+        out = {k: cls.regrid(da) for k, da in raw.items()}                     # regridding shares one cached index, so it runs after the threads
+        for k in [k for k in out if k.startswith("pr_")]:                      # NOAA's chance fields come in percent
+            if float(np.nanmax(out[k].values)) > 1.01: out[k] = out[k] / 100.0
+        if all(k in out for k in ("crain", "csnow", "cicep", "cfrzr")):        # share of members with each type -> the most common type
+            st = np.stack([np.nan_to_num(out[k].values) for k in ("crain", "csnow", "cicep", "cfrzr")]); mx = st.max(0)
+            if float(mx.max()) > 1.01: st = st / 100.0; mx = mx / 100.0
+            top = st.argmax(0)
+            for i, k in enumerate(("crain", "csnow", "cicep", "cfrzr")): out[k] = out[k].copy(data=((top == i) & (mx >= 0.25)).astype("float32"))
+        if "apcp" in out: out["apcp"] = out["apcp"] * 6.0                      # the type-and-rate map reads apcp as a 6 h total; this keeps its in/hr scale right
+        if "msl" in out and "t2m" in out:                                      # no 1000 mb height in the files: the usual estimate from sea-level pressure and temperature
+            out["z1000"] = out["msl"].copy(data=(29.27 * out["t2m"].values * np.log(np.clip(out["msl"].values, 8e4, 1.1e5) / 1e5)).astype("float32"))
+        return out
+
+class UKMO:
+    """UK Met Office global model (Unified Model, about 10 km), from the Met Office's open data on Amazon (CC BY-SA 4.0).
+    One NetCDF file per field and time: surface fields are small whole files, upper-air files hold every level, so only
+    the level wanted is read (HTTP range requests). 00z and 12z run 7 days, 06z and 18z about 3 days."""
+    id, name, res, meteo = "ukmo", "UKMO Global", "10 km", True
+    run_step = 6; acc = True
+    hours = list(range(0, 169, 6))
+    @classmethod
+    def hours_for(cls, run): return list(range(0, 169, 6)) if run.hour in (0, 12) else list(range(0, 67, 6))
+    derived = ("crain", "csnow", "cicep", "cfrzr", "u10", "v10", "u250", "v250", "apcp", "snowb")
+    acc_need = ["apcp", "snowb", "crain", "csnow", "cicep", "cfrzr", "t2m", "t850"]
+    B = "https://met-office-atmospheric-model-data.s3.amazonaws.com/global-deterministic-10km"
+    # key -> (file name, pressure level in Pa or None)
+    fields = {"t2m": ("temperature_at_screen_level", None), "d2m": ("temperature_of_dew_point_at_screen_level", None), "msl": ("pressure_at_mean_sea_level", None),
+              "gust": ("wind_gust_at_10m", None), "tcc": ("cloud_amount_of_total_cloud", None), "cape": ("CAPE_surface", None),
+              "wspd": ("wind_speed_at_10m", None), "wdir": ("wind_direction_at_10m", None),
+              "z500": ("geopotential_height_on_pressure_levels", 50000), "z1000": ("geopotential_height_on_pressure_levels", 100000),
+              "t850": ("temperature_on_pressure_levels", 85000), "w250": ("wind_speed_on_pressure_levels", 25000), "d250": ("wind_direction_on_pressure_levels", 25000)}
+    @classmethod
+    def url(cls, run, f, name):
+        v = run + dt.timedelta(hours=f)
+        return f"{cls.B}/{run:%Y%m%dT%H%M}Z/{v:%Y%m%dT%H%M}Z-PT{f:04d}H00M-{name}.nc"
+    @classmethod
+    def latest_run(cls, now):
+        import requests
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=5); t = t.replace(hour=(t.hour // 6) * 6)
+        for k in range(6):
+            c = t - dt.timedelta(hours=6 * k)
+            if requests.head(cls.url(c, 0, "temperature_at_screen_level"), timeout=30).status_code == 200: return c
+        raise RuntimeError("no recent UKMO run found")
+    @staticmethod
+    def _var(ds):
+        return next(v for v in ds.data_vars if ds[v].dims[-2:] == ("latitude", "longitude") and v != "flag")
+    @classmethod
+    def whole(cls, run, f, name):
+        """A surface field: the whole (small) file. None when it is not published yet."""
+        import requests, io, xarray as xr
+        for attempt in (1, 2, 3):
+            try:
+                r = requests.get(cls.url(run, f, name), timeout=(20, 120))
+                if r.status_code in (403, 404): return None
+                r.raise_for_status()
+                with xr.open_dataset(io.BytesIO(r.content), engine="h5netcdf") as ds:
+                    return _ECMWFOpen.norm(ds[cls._var(ds)].load().astype("float32"))
+            except Exception as e:
+                if attempt == 3: print(f"  [ukmo f{f:03d}] {name}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+                else: time.sleep(2)
+        return None
+    @classmethod
+    def levels(cls, run, f, name, levs):
+        """Chosen pressure levels (Pa) of an upper-air file, read by range requests: {level: field}."""
+        import fsspec, xarray as xr
+        for attempt in (1, 2):
+            try:
+                with fsspec.open(cls.url(run, f, name), block_size=1 << 20).open() as fh:
+                    with xr.open_dataset(fh, engine="h5netcdf") as ds:
+                        da = ds[cls._var(ds)]
+                        return {lv_: _ECMWFOpen.norm(da.sel(pressure=lv_).load().astype("float32")) for lv_ in levs}
+            except FileNotFoundError: return {}
+            except Exception as e:
+                if attempt == 2: print(f"  [ukmo f{f:03d}] {name}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+        return {}
+    @classmethod
+    def bucket(cls, run, f, name):
+        """The 6 hours ending at f of an accumulation (metres of water): hourly files to hour 54, 3-hourly to 144, then 6-hourly."""
+        if f <= 54: parts = [(h, "PT01H") for h in range(f - 5, f + 1)]
+        elif f <= 144: parts = [(f - 3, "PT03H" if f - 3 > 54 else None), (f, "PT03H")]
+        else: parts = [(f, "PT06H")]
+        if any(k is None for _, k in parts):                                    # hour 57 = hours 52-54 (hourly) + 55-57 (3-hourly): only for steps not on the 6 h grid
+            return None
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(6) as pool: got = list(pool.map(lambda x: cls.whole(run, x[0], f"{name}-{x[1]}"), parts))
+        if any(g is None for g in got): return None
+        tot = got[0]
+        for g in got[1:]: tot = tot + g.values
+        return tot
+    @classmethod
+    def load(cls, run, f, need):
+        need = set(need)
+        t2 = cls.whole(run, f, "temperature_at_screen_level")
+        if t2 is None: return None
+        out = {"t2m": t2}
+        if need & {"u10", "v10"}: need |= {"wspd", "wdir"}
+        if need & {"u250", "v250"}: need |= {"w250", "d250"}
+        wet = bool(need & {"apcp", "snowb", "crain", "csnow", "cicep", "cfrzr"}) and f >= 6
+        surf = [k for k in sorted(need) if k in cls.fields and cls.fields[k][1] is None and k != "t2m"]
+        upper = {}
+        for k in sorted(need):
+            if k in cls.fields and cls.fields[k][1] is not None: upper.setdefault(cls.fields[k][0], []).append(k)
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(8) as pool:
+            fs = {k: pool.submit(cls.whole, run, f, cls.fields[k][0]) for k in surf}
+            fu = {name: pool.submit(cls.levels, run, f, name, [cls.fields[k][1] for k in ks]) for name, ks in upper.items()}
+            fp = {n: pool.submit(cls.bucket, run, f, n) for n in ("precipitation_accumulation", "rainfall_accumulation")} if wet else {}
+            for k, fut in fs.items():
+                da = fut.result()
+                if da is not None: out[k] = da
+            for name, fut in fu.items():
+                got = fut.result()
+                for k in upper[name]:
+                    if cls.fields[k][1] in got: out[k] = got[cls.fields[k][1]]
+            pr = fp["precipitation_accumulation"].result() if wet else None; rn = fp["rainfall_accumulation"].result() if wet else None
+        if "tcc" in out and float(out["tcc"].max()) <= 1.01: out["tcc"] = out["tcc"] * 100
+        for sp, di, u, v in (("wspd", "wdir", "u10", "v10"), ("w250", "d250", "u250", "v250")):
+            if sp in out and di in out:
+                d = np.radians(out[di].values); w = out[sp].values
+                out[u] = out[sp].copy(data=(-w * np.sin(d)).astype("float32")); out[v] = out[sp].copy(data=(-w * np.cos(d)).astype("float32"))
+        if pr is not None:
+            p_mm = np.clip(pr.values, 0, None) * 1000.0
+            out["apcp"] = pr.copy(data=p_mm.astype("float32"))
+            if rn is not None:                                                  # snow (melted) = everything that fell minus the rain
+                snow = np.clip(p_mm - np.clip(rn.values, 0, None) * 1000.0, 0, None); out["snowb"] = pr.copy(data=snow.astype("float32"))
+                frac = np.where(p_mm > 0.05, snow / np.maximum(p_mm, 1e-6), 0.0); t = t2.values; wet_ = p_mm > 0.05
+                fl = {"csnow": wet_ & (frac >= .7), "cicep": wet_ & (frac >= .3) & (frac < .7), "cfrzr": wet_ & (frac < .3) & (t <= 273.15)}
+                fl["crain"] = wet_ & (frac < .3) & ~fl["cfrzr"]
+                for key, m in fl.items(): out[key] = pr.copy(data=m.astype("float32"))
+        return out
+
+class HAFS:
+    """NOAA HAFS-A, the hurricane model: a 2 km grid that moves with each tropical storm or hurricane anywhere in the
+    world, every 3 hours out to 126 hours, from NOAA's open copy on Amazon. It only runs while a storm is active, and
+    every storm gets its own map view that follows it (the region list of this model changes from run to run)."""
+    id, name, res, meteo = "hafs", "HAFS-A Hurricane", "2 km", False
+    hours = list(range(0, 127, 3)); run_step = 6; short = True; tropical = True
+    expire_hours = 18                                           # no newer run this long after the last one: the storm is over, the model leaves the site
+    params_only = ["tcwind", "gust", "refc", "mslp", "qpf_tot", "pwat"]
+    regions_only = []                                           # filled per run by add_regions
+    HALF = (7.0, 4.5)                                           # half width and height of a storm view in degrees (the grid is 20 x 16 degrees)
+    B = "https://noaa-nws-hafs-pds.s3.amazonaws.com"
+    fields = {"u10": ":UGRD:10 m above ground:", "v10": ":VGRD:10 m above ground:", "msl": ":PRMSL:mean sea level:", "gust": ":GUST:10 m above ground:",
+              "refc": ":REFC:entire atmosphere", "pwat": ":PWAT:entire atmosphere", "qpf_tot": ":APCP:surface:{w} acc fcst:"}
+    _st = {}
+    @classmethod
+    def url(cls, run, f, sid): return f"{cls.B}/hfsa/{run:%Y%m%d}/{run:%H}/{sid}.{run:%Y%m%d%H}.hfsa.storm.atm.f{f:03d}.grb2"
+    @classmethod
+    def cycle_storms(cls, run):
+        """Storm ids ('05s', '14l') that have files in this run's folder (the listing comes 1000 names at a time)."""
+        import requests, re
+        ids, tok = set(), None
+        for _ in range(8):
+            r = requests.get(f"{cls.B}/", params={"list-type": "2", "prefix": f"hfsa/{run:%Y%m%d}/{run:%H}/", "max-keys": "1000", **({"continuation-token": tok} if tok else {})}, timeout=30)
+            if r.status_code != 200: break
+            ids |= set(re.findall(r"/(\d\d[a-z])\.\d{10}\.hfsa\.storm\.atm\.f000\.grb2\.idx<", r.text))
+            m = re.search(r"<NextContinuationToken>([^<]+)<", r.text)
+            if not m: break
+            tok = m.group(1)
+        return sorted(ids)
+    @classmethod
+    def latest_run(cls, now):
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=3); t = t.replace(hour=(t.hour // 6) * 6)
+        for k in range(3):                                      # only a recent run counts: an old one means no storm is active
+            c = t - dt.timedelta(hours=6 * k)
+            try:
+                if cls.cycle_storms(c): return c
+            except Exception: pass
+        raise RuntimeError("no active HAFS run (no tropical storm right now)")
+    @classmethod
+    def storms(cls, run):
+        """[{"id", "name", "track": {hour: (lat, lon, pressure mb, wind kt)}}] for this run (cached)."""
+        import requests, re
+        if run in cls._st: return cls._st[run]
+        out = []
+        for sid in cls.cycle_storms(run):
+            base = f"{cls.B}/hfsa/{run:%Y%m%d}/{run:%H}/{sid}.{run:%Y%m%d%H}.hfsa"; name, track = "", {}
+            try:
+                t = requests.get(base + ".storm_info", timeout=30).text.strip().split()[0]
+                name = re.sub(r"\d\d[a-z]$", "", t, flags=re.I).strip().title()
+            except Exception: pass
+            try:
+                for m in re.finditer(r"HOUR:\s*([\d.]+)\s+LONG:\s*(-?[\d.]+)\s+LAT:\s*(-?[\d.]+)\s+MIN PRESS \(hPa\):\s*([\d.]+)\s+MAX SURF WIND \(KNOTS\):\s*([\d.]+)", requests.get(base + ".grib.stats.short", timeout=30).text):
+                    h_, lo, la, pr, w = (float(x) for x in m.groups()); track[int(round(h_))] = (la, ((lo + 180) % 360) - 180, pr, w)
+            except Exception: pass
+            if name.lower() in ("", "invest", "nameless") or re.fullmatch(r"(invest)?\d+[a-z]?", name, re.I): name = ""
+            out.append({"id": sid, "name": name, "track": track})
+        cls._st = {run: out}
+        return out
+    @classmethod
+    def label(cls, st):
+        basin = {"l": "Atlantic", "e": "East Pacific", "c": "Central Pacific", "w": "West Pacific", "a": "Arabian Sea", "b": "Bay of Bengal", "s": "South Indian Ocean", "p": "South Pacific", "q": "South Atlantic"}.get(st["id"][-1], "")
+        return f"{st['name'] or 'Storm'} ({st['id'].upper()})" + (f", {basin}" if basin else "")
+    @classmethod
+    def add_regions(cls, run):
+        ids = []
+        for st in cls.storms(run):
+            rid = "tc" + st["id"]; la, lo = (st["track"].get(0) or (15.0, -60.0))[:2]; hx, hy = cls.HALF
+            REGIONS[rid] = dict(label=cls.label(st), group="Storms", ext=[lo - hx, lo + hx, la - hy, la + hy], proj="pc", clon=lo, size=(9, 6.9), params=None, maxh=999)
+            ids.append(rid)
+        cls.regions_only = ids
+    idx = AIGFS.__dict__["idx"]
+    @classmethod
+    def load(cls, run, f, need):
+        from concurrent.futures import ThreadPoolExecutor
+        out = {}
+        for st in cls.storms(run):
+            rid = "tc" + st["id"]; rows = cls.idx(run, f, st["id"])
+            if not rows or rid not in REGIONS: continue
+            def get1(k):
+                pat = cls.fields[k].format(w=acc_words(0, f))
+                hit = next(((a, b) for a, b, txt in rows if pat in txt), None)
+                if not hit or (k == "qpf_tot" and f < 1): return k, None
+                for attempt in (1, 2):
+                    try: return k, _ECMWFOpen.norm(_range_field(cls.url(run, f, st["id"]), *hit))
+                    except Exception as e:
+                        if attempt == 2: print(f"  [hafs {st['id']} f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+                return k, None
+            with ThreadPoolExecutor(6) as pool: got = {k: da for k, da in pool.map(get1, [k for k in sorted(set(need)) if k in cls.fields]) if da is not None}
+            if "msl" not in got and "u10" not in got: continue
+            ref = next(iter(got.values())); la = float(ref.latitude.values.mean()); lo = ((float(ref.longitude.values.mean()) + 180) % 360) - 180
+            hx, hy = cls.HALF; R = REGIONS[rid]                # the grid follows the storm: centre this hour's map on it
+            R["ext"] = [lo - hx, lo + hx, la - hy, la + hy]; R["clon"] = lo
+            tk = st["track"].get(f)
+            R["label_f"] = f"{st['name'] or 'Storm'} ({st['id'].upper()})" + (f"  \u2022  {tk[3]:.0f} kt, {tk[2]:.0f} mb" if tk else "")
+            for k, da in got.items():
+                d = da.assign_coords(longitude=(((da.longitude + 180) % 360) - 180 if lo < 0 else da.longitude)).sortby("longitude")
+                out.setdefault(k, ByRegion())[rid] = d
+        return out or None
+
 for _S in (GEFS, IFS, AIFS, GDPS): _S.meteo = True        # every model gets airport meteograms
 AIFS.ai = True
 
-SOURCES = {"hrrr": HRRR, "rrfs": RRFS, "rgem": RGEM, "nbm": NBM, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "gefsx": GEFSX, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON}
+SOURCES = {"hrrr": HRRR, "rrfs": RRFS, "rgem": RGEM, "nbm": NBM, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "gefsx": GEFSX, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON,
+           "ukmo": UKMO, "gfswave": GFSWave, "refs": REFS, "hafs": HAFS}
 import ens as _ens
 import accum as _acc
 SOURCES.update(_ens.SOURCES)
+_ens.REPS.regions_only = ["na", "conus"] + list(US_REGIONS)        # its area is North America
 
 # ----------------------------------------------------------------------------- airports / meteograms
 AIRPORTS = None            # list of dicts, filled by load_airports()
@@ -1355,9 +1735,9 @@ def region_geo(out_dir, step=40):
     pc = ccrs.PlateCarree()
     for region, R in REGIONS.items():
         try:
-            proj = ccrs.LambertConformal(central_longitude=-100, central_latitude=45, standard_parallels=(33, 60)) if R["proj"] == "lcc" else ccrs.NorthPolarStereo(central_longitude=-100)
+            proj = _proj(R)
             fig = plt.figure(figsize=R["size"], dpi=100); ax = fig.add_axes([0.012, 0.115, 0.976, 0.815], projection=proj)
-            if R["ext"]: ax.set_extent(R["ext"], pc)
+            if R["ext"]: _set_extent(ax, R, proj, pc)
             else: ax.set_extent([-180, 180, 18, 90], pc)
             fig.canvas.draw(); W, H = fig.canvas.get_width_height()
             xs = list(range(0, W + 1, step)); ys = list(range(0, H + 1, step))
@@ -1370,16 +1750,39 @@ def region_geo(out_dir, step=40):
             plt.close(fig)
         except Exception as e: print("region geo", region, type(e).__name__, str(e)[:80])
 
+def _proj(R):
+    """Map projection of a region: Lambert for North America, polar for the hemisphere map, and a plain
+    latitude/longitude map centred on the storm for the hurricane model's storm views (they can be anywhere on Earth)."""
+    import cartopy.crs as ccrs
+    if R["proj"] == "lcc": return ccrs.LambertConformal(central_longitude=-100, central_latitude=45, standard_parallels=(33, 60))
+    if R["proj"] == "pc": return ccrs.PlateCarree(central_longitude=R.get("clon", 0.0))
+    return ccrs.NorthPolarStereo(central_longitude=-100)
+
+def _set_extent(ax, R, proj, pc):
+    if R["proj"] == "pc":                                             # in the map's own coordinates, so a box across the date line works
+        x0, x1, y0, y1 = R["ext"]; c = R.get("clon", 0.0); ax.set_extent([x0 - c, x1 - c, y0, y1], crs=proj)
+    else: ax.set_extent(R["ext"], pc)
+
+class ByRegion(dict):
+    """Fields that exist once per map region instead of on one common grid: {region id: field}. The hurricane model
+    has a separate storm-centred grid for every storm."""
+
+def extra_regions(S, run):
+    """Regions a model adds for one run (the hurricane model: one storm-centred view per active storm)."""
+    if hasattr(S, "add_regions"):
+        try: S.add_regions(run)
+        except Exception as e: print(f"{S.id}: storm regions: {type(e).__name__}: {str(e)[:100]}", flush=True)
+
 _RELIEF = {}
 def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fields_for_clim=None, region_label="", wind_grid=None, label_data=None):
     import cartopy.crs as ccrs, cartopy.feature as cf
     R = REGIONS[region]
     pc = ccrs.PlateCarree()
-    proj = ccrs.LambertConformal(central_longitude=-100, central_latitude=45, standard_parallels=(33, 60)) if R["proj"] == "lcc" else ccrs.NorthPolarStereo(central_longitude=-100)
+    proj = _proj(R)
     fig = plt.figure(figsize=R["size"], dpi=100)
     fig.patch.set_facecolor("#ffffff")
     ax = fig.add_axes([0.012, 0.115, 0.976, 0.815], projection=proj)
-    if R["ext"]: ax.set_extent(R["ext"], pc)
+    if R["ext"]: _set_extent(ax, R, proj, pc)
     else:
         ax.set_extent([-180, 180, 18, 90], pc)
         import matplotlib.path as mpath
@@ -1576,6 +1979,8 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
 def window(da, region):
     """Cut a DataArray to the region window, add a cyclic column where needed; returns (values, lon, lat) with lat ascending."""
     R = REGIONS[region]
+    if isinstance(da, ByRegion): da = da[region]
+    if R["proj"] == "pc": return da.values, da.longitude.values, da.latitude.values     # a storm view: the storm-centred grid as it is
     if R["ext"] is None:
         d = da.sortby("latitude").sel(latitude=slice(15, 90)).isel(latitude=slice(None, None, 2), longitude=slice(None, None, 2))
         v = d.values; lon = d.longitude.values
@@ -1667,6 +2072,8 @@ def work(args):
                 if R["group"] in getattr(S, "skip_groups", ()): continue
                 if getattr(S, "regions_only", None) and region not in S.regions_only: continue
                 if p.get("na") and R["ext"] is None: continue          # totals only cover North America
+                if (R["proj"] == "pc") != any(isinstance(F[k], ByRegion) for k in p["need"]): continue       # storm views take storm grids, and only those
+                if any(isinstance(F[k], ByRegion) and region not in F[k] for k in p["need"]): continue    # this storm's file is not out for this hour
                 try:
                     d = outroot / mid / region / p["id"]; d.mkdir(parents=True, exist_ok=True)
                     # Already drawn by an earlier build of this same run and style (the folder is wiped when either changes):
@@ -1696,14 +2103,14 @@ def work(args):
                     plon, plat = lon, lat; arr0 = arr
                     if p["ptype"]:
                         arr, plon, plat, cont = ptype_fields(A, lon, lat, R)
-                    elif R["ext"] is not None and len(lon) < 160:
+                    elif R["ext"] is not None and len(lon) < 160 and np.isfinite(arr).all():   # (fields with gaps, like waves with no values over land, are upsampled gap-safe in draw_map)
                         k = max(2, 200 // len(lon))
                         arr, plon, plat = smooth(arr, lon, lat, k)
                         if cont is not None: cont = smooth(cont, lon, lat, k)[0]
                     if os.environ.get("MODEL_TRACE"):
                         a0 = arr[0] if isinstance(arr, tuple) else arr
                         print(f"  [trace f{f:03d}] {p['id']}/{region} shape={np.shape(a0)} min={np.nanmin(a0):.3g} max={np.nanmax(a0):.3g} nan={int(np.isnan(a0).sum())}", flush=True)
-                    draw_map(p, region, arr, cont, wind, plon, plat, f"{tl} \u2022 {p['label']}" + (f" ({p['units']})" if p['units'] else ""), tr, d / f"{f:03d}.webp", region_label=R["label"], wind_grid=(lon, lat), label_data=((arr0, lon, lat) if p["labels"] else None))
+                    draw_map(p, region, arr, cont, wind, plon, plat, f"{tl} \u2022 {p['label']}" + (f" ({p['units']})" if p['units'] else ""), tr, d / f"{f:03d}.webp", region_label=R.get("label_f") or R["label"], wind_grid=(lon, lat), label_data=((arr0, lon, lat) if p["labels"] else None))
                     done.append((p["id"], region))
                 except Exception as e:
                     notes.append(f"f{f:03d} {p['id']}/{region}: {type(e).__name__}: {str(e)[:100]}")
@@ -1749,7 +2156,7 @@ def model_params(S):
     if "snod" not in S.fields: keys.discard("snod_chg")
     if "tmax" not in S.fields: keys -= {"tmax24", "tmin24"}
     only = getattr(S, "params_only", None)
-    return [p for p in PARAMS if all(k in keys for k in p["need"]) and (only is None or p["id"] in only)]
+    return [p for p in PARAMS if all(k in keys for k in p["need"]) and (only is None or p["id"] in only) and (p["id"] != "tcwind" or getattr(S, "tropical", False))]
 
 def _sig(run, ids):
     # run + map style only: adding a new map (like vorticity) must not throw away the hours already drawn for this run;
@@ -1774,7 +2181,7 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
     pdir.mkdir(parents=True, exist_ok=True)
     todo = [f for f in hrs if not (pdir / f"{f:03d}.npz").exists()]
     print(f"{mid} run {run:%Y-%m-%d %HZ}: {len(hrs) - len(todo)} hours cached, {len(todo)} to render: {todo}", flush=True)
-    warm_cartopy(); build_regions()
+    warm_cartopy(); build_regions(); extra_regions(S, run)
     try:                                                       # load Herbie (and let it write its settings file) once, before the workers
         import herbie  # noqa: F401                            # start: on a fresh machine several workers did it at the same moment and
     except Exception: pass                                     # one read a half-written file ("KeyError: 'default'", that hour failed)
@@ -1822,7 +2229,7 @@ def assemble(mid, outroot, run, cache, hrs):
     from pathlib import Path
     outroot = Path(outroot); cache = Path(cache); S = SOURCES[mid]
     notes = []
-    build_regions()
+    build_regions(); extra_regions(S, run)
     if S.meteo or getattr(S, "ensmeteo", False) or getattr(S, "hourly_points", False):
         try: load_airports(); _ens.AIRPORTS = [a for a in AIRPORTS if a["big"]]
         except Exception as e: notes.append(f"airports: {type(e).__name__}: {str(e)[:100]}")

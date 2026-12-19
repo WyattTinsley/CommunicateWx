@@ -1,6 +1,6 @@
 """Smoke test: python scripts/smoke.py MODEL [HOUR]. Loads one hour, reports what loaded, renders sample maps into site/data/models."""
 import datetime as dt, os, sys, pathlib
-os.environ.setdefault("MODEL_REGIONS", "conus,na,midatl")
+if len(sys.argv) > 1 and sys.argv[1] != "hafs": os.environ.setdefault("MODEL_REGIONS", "conus,na,midatl")     # (the hurricane model has only its own storm views)
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import numpy as np
 import models
@@ -8,11 +8,13 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 mid = sys.argv[1]; f = int(sys.argv[2]) if len(sys.argv) > 2 else 24
 S = models.SOURCES[mid]
 now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
-run = S.latest_run(now); print("run", run, flush=True)
+run = dt.datetime.fromisoformat(os.environ["SMOKE_RUN"]) if os.environ.get("SMOKE_RUN") else S.latest_run(now); print("run", run, flush=True)   # SMOKE_RUN: test an older run
+models.use_run(S, run)
 ps = models.model_params(S)
 need = sorted({k for p in ps for k in p["need"]})
+models.build_regions(); models.extra_regions(S, run)
 F = S.load(run, f, need)
-print("loaded:", {k: (tuple(v.shape), round(float(v.mean()), 2)) for k, v in (F or {}).items()}, flush=True)
+print("loaded:", {k: ({r: tuple(x.shape) for r, x in v.items()} if isinstance(v, models.ByRegion) else (tuple(v.shape), round(float(np.nanmean(v.values)), 3)) if hasattr(v, "shape") else type(v).__name__) for k, v in (F or {}).items()}, flush=True)
 print("missing:", [k for k in need if not F or k not in F], flush=True)
 if F and "t2m" in F:
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt

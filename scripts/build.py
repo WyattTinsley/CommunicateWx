@@ -343,6 +343,11 @@ def models_step():
             if live.get(mid): MODELS.append(live[mid])
     for mid, old in live.items():                            # a model this build could not find a run for stays as it was
         if mid not in runs and (old.get("pack") or old.get("hp")) and mid in models.SOURCES:
+            ex = getattr(models.SOURCES[mid], "expire_hours", None)          # the hurricane model: no new run for this long means the storm is over
+            try: age = (dt.datetime.utcnow() - dt.datetime.fromisoformat(old["run"])).total_seconds() / 3600 if ex else 0
+            except Exception: age = 0
+            if ex and age > ex:
+                print(f"{mid}: last run was {age:.0f} h ago and there is no newer one; taking it off the site"); DELETE.append(f"h/{mid}/"); continue
             print(f"{mid}: no run found this time; keeping live entry")
             if (old.get("meteo") or old.get("hourly")) and old.get("m_n", 0) >= old.get("nh", 1) and not str(old.get("mbase", "")).startswith("http") and old.get("tag"):
                 old["mbase"] = f"{(os.environ.get('R2_PUBLIC_URL') or 'https://maps.communicatewx.com').rstrip('/')}/meteo/{mid}/{old['tag']}"

@@ -144,37 +144,47 @@ def _airport_ix(G):
 PROB = [("ps1", "sft", 2.54), ("ps3", "sft", 7.62), ("ps6", "sft", 15.24), ("pq05", "tpt", 12.7), ("pq1", "tpt", 25.4)]
 
 def _load(cls, run, f, need):
-    import xarray as xr
     T = cls.tasks(run, f)
     if not T: return None
-    grids, acc, sq, n, G = {}, {}, {}, {}, None
+    def items():
+        """Each member as it finishes downloading: (member, its fields as standard keys, its grid)."""
+        grids, G = {}, None
+        throttle = cls.throttle and _Throttle(cls.throttle, getattr(cls, "procs", None))
+        with ThreadPoolExecutor(cls.threads) as pool:
+            futs = {pool.submit(_fetch_member, spec, throttle): m for m, spec in T.items()}
+            for fu in as_completed(futs):
+                m = futs[fu]; got = fu.result()
+                if not got: continue
+                raw, units = {}, {}
+                for k, b in got.items():
+                    try: raw[k], units[k], G = decode(b, grids)
+                    except Exception as e: print(f"  [{cls.id} f{f:03d} {m}] decode {k}: {type(e).__name__}: {str(e)[:80]}", flush=True)
+                yield m, cls.derive(raw, units, f), G
+    return _fold(cls, f, items())
+
+def _fold(cls, f, items):
+    """Fold the members into the ensemble mean, spread and chance maps and sample every member at the airports.
+    items: (member, {standard key: array}, grid with .lat and .lon) one member at a time, so no member is kept."""
+    import xarray as xr
+    acc, sq, n, G = {}, {}, {}, None
     cnt, ncnt = {}, {}
     pts = {k: {} for k in PT_VARS}
-    throttle = cls.throttle and _Throttle(cls.throttle, getattr(cls, "procs", None))
-    with ThreadPoolExecutor(cls.threads) as pool:
-        futs = {pool.submit(_fetch_member, spec, throttle): m for m, spec in T.items()}
-        for fu in as_completed(futs):
-            m = futs[fu]; got = fu.result()
-            if not got: continue
-            raw, units = {}, {}
-            for k, b in got.items():
-                try: raw[k], units[k], G = decode(b, grids)
-                except Exception as e: print(f"  [{cls.id} f{f:03d} {m}] decode {k}: {type(e).__name__}: {str(e)[:80]}", flush=True)
-            std = cls.derive(raw, units, f)
-            for pk, k, thr in PROB:                                    # chance maps: count members at or above each threshold
-                v = std.get(k)
-                if v is None: continue
-                if pk not in cnt: cnt[pk] = np.zeros(v.shape, "float32"); ncnt[pk] = 0
-                cnt[pk] += (v >= thr); ncnt[pk] += 1
-            for k, v in std.items():
-                if v is None or k in ("tpt", "sft"): continue
-                v = v.astype("float64")
-                if k not in acc: acc[k] = np.zeros_like(v); sq[k] = np.zeros_like(v); n[k] = 0
-                acc[k] += v; sq[k] += v * v; n[k] += 1
-            if AIRPORTS and G is not None:
-                iy, ix = _airport_ix(G)
-                for k in PT_VARS:
-                    if std.get(k) is not None: pts[k][m] = std[k][iy, ix].astype("float32")
+    for m, std, g in items:
+        if g is not None: G = g
+        for pk, k, thr in PROB:                                    # chance maps: count members at or above each threshold
+            v = std.get(k)
+            if v is None: continue
+            if pk not in cnt: cnt[pk] = np.zeros(v.shape, "float32"); ncnt[pk] = 0
+            cnt[pk] += (v >= thr); ncnt[pk] += 1
+        for k, v in std.items():
+            if v is None or k in ("tpt", "sft"): continue
+            v = v.astype("float64")
+            if k not in acc: acc[k] = np.zeros_like(v); sq[k] = np.zeros_like(v); n[k] = 0
+            acc[k] += v; sq[k] += v * v; n[k] += 1
+        if AIRPORTS and G is not None:
+            iy, ix = _airport_ix(G)
+            for k in PT_VARS:
+                if std.get(k) is not None: pts[k][m] = std[k][iy, ix].astype("float32")
     if not acc or G is None: return None
     coords = {"latitude": G.lat, "longitude": G.lon}
     out = {}
@@ -404,7 +414,106 @@ def _snow_from_temps(apcp, t2m, t850):
     frac = np.where((t8 <= 0) & (t2 <= 1.5), 1.0, np.where((t8 <= 1) & (t2 <= 3), 0.5, 0.0))
     return apcp * frac
 
-SOURCES = {"eps": EPS, "aifsens": AIFSEns, "geps": GEPS, "aigefs": AIGEFS}
+# ---- Environment Canada's regional ensemble: one file per field and hour that holds every member
+class REPS(_Ens):
+    """Canadian REPS (Regional Ensemble Prediction System): control + 20 members of the 10 km regional model over North
+    America, to 72 hours, four runs a day. Each file holds all 21 members of one field on the model's rotated grid;
+    every member is put on a regular 0.1 degree latitude/longitude grid (nearest point) like the RGEM maps."""
+    id, name, res = "reps", "CMC REPS", "10 km"
+    hours = list(range(0, 73, 6)); run_step = 6; short = True
+    HOSTS = ("https://hpfx.collab.science.gc.ca", "https://dd.weather.gc.ca")     # the same files on two servers; the first is the quick one
+    GRID = (18.0, 72.0, 190.0, 320.0, .1)
+    want = {"t2m": "TMP_AGL-2m", "msl": "PRMSL_MSL", "z500": "HGT_ISBL-0500", "t850": "TMP_ISBL-0850", "tcc": "TCDC_SFC", "wind": "WIND_AGL-10m", "tp": "APCP_SFC", "sf": "ASNOW_SFC"}
+    fields = {k: 1 for k in ("t2m", "msl", "z500", "t850", "tcc", "apcp", "snow", "ps1", "ps3", "ps6", "pq05", "pq1")}
+    _ix = None
+    @classmethod
+    def url(cls, run, f, var, host=None):
+        return f"{host or cls.HOSTS[0]}/{run:%Y%m%d}/WXO-DD/ensemble/reps/10km/grib2/{run:%H}/{f:03d}/{run:%Y%m%d}T{run:%H}Z_MSC_REPS_{var}_RLatLon0.09x0.09_PT{f:03d}H.grib2"
+    @classmethod
+    def latest_run(cls, now):
+        import requests
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=3)
+        t = t.replace(hour=(t.hour // 6) * 6)
+        for k in range(6):
+            c = t - dt.timedelta(hours=6 * k)
+            for host in cls.HOSTS:
+                try:
+                    if requests.head(cls.url(c, 0, "TMP_AGL-2m", host), timeout=(10, 20)).status_code == 200: return c
+                except Exception: pass
+        raise RuntimeError("no recent REPS run found")
+    @classmethod
+    def fetch(cls, run, f, var):
+        """One field's file (all members), from whichever server answers. None when it is not there."""
+        import requests
+        for host in cls.HOSTS:
+            for attempt in (1, 2):
+                try:
+                    r = requests.get(cls.url(run, f, var, host), timeout=(10, 90))
+                    if r.status_code == 200 and r.content[:4] == b"GRIB": return r.content
+                    if r.status_code in (403, 404): break
+                except Exception: time.sleep(2)
+        return None
+    @classmethod
+    def members_of(cls, data):
+        """{member: values on the regular grid} from one multi-member file."""
+        import eccodes as ec
+        out = {}; pos = 0
+        while True:
+            i = data.find(b"GRIB", pos)
+            if i < 0: break
+            n = int.from_bytes(data[i + 8:i + 16], "big")
+            if n <= 0: break
+            h = ec.codes_new_from_message(data[i:i + n]); pos = i + n
+            try:
+                m = int(ec.codes_get(h, "perturbationNumber")); v = ec.codes_get_values(h).astype("float32")
+                if cls._ix is None or cls._ix[0] != v.size:
+                    from scipy.spatial import cKDTree
+                    la0, la1, lo0, lo1, d = cls.GRID
+                    sl = np.asarray(ec.codes_get_array(h, "latitudes"), "float64"); so = np.asarray(ec.codes_get_array(h, "longitudes"), "float64") % 360
+                    lat = np.arange(la0, la1 + d / 2, d); lon = np.arange(lo0, lo1 + d / 2, d)
+                    xyz = lambda a, o: np.stack([np.cos(np.radians(a)) * np.cos(np.radians(o)), np.cos(np.radians(a)) * np.sin(np.radians(o)), np.sin(np.radians(a))], -1)
+                    LO, LA = np.meshgrid(lon, lat)
+                    dist, idx = cKDTree(xyz(sl, so)).query(xyz(LA.ravel(), LO.ravel()), k=1, workers=-1)
+                    cls._ix = (v.size, idx.reshape(LA.shape), (dist > 2 * np.sin(np.radians(.12) / 2)).reshape(LA.shape), lat, lon)   # more than ~13 km from any model point: outside its area
+                _, idx, far, lat, lon = cls._ix
+                g = v[idx]; g[far] = np.nan
+                out["c00" if m == 0 else f"p{m:02d}"] = g
+            finally: ec.codes_release(h)
+        return out
+    @classmethod
+    def load(cls, run, f, need):
+        jobs = [(k, f, v) for k, v in cls.want.items()] + ([(k + "_prev", f - 6, cls.want[k]) for k in ("tp", "sf")] if f >= 12 else [])
+        with ThreadPoolExecutor(5) as pool: got = dict(zip([j[0] for j in jobs], pool.map(lambda j: cls.fetch(run, j[1], j[2]), jobs)))
+        if not got.get("t2m"): return None
+        per = {}
+        for k, data in got.items():
+            if not data: continue
+            try:
+                for m, v in cls.members_of(data).items(): per.setdefault(m, {})[k] = v
+            except Exception as e: print(f"  [reps f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+            got[k] = None
+        if not per or cls._ix is None: return None
+        class G: lat = cls._ix[3]; lon = cls._ix[4]
+        def items():
+            for m in sorted(per):
+                raw = per.pop(m); yield m, cls.derive(raw, {}, f), G
+        return _fold(cls, f, items())
+    @classmethod
+    def derive(cls, raw, units, f):
+        out = {k: raw.get(k) for k in ("t2m", "z500", "t850", "wind")}
+        msl = raw.get("msl")
+        if msl is not None: out["msl"] = msl * 100.0 if np.nanmean(msl) < 2000 else msl
+        if raw.get("tcc") is not None: out["tcc"] = raw["tcc"] * (100.0 if np.nanmax(raw["tcc"]) <= 1.01 else 1.0)
+        zero = None if raw.get("t2m") is None else np.where(np.isfinite(raw["t2m"]), 0.0, np.nan).astype("float32")
+        for tot, six, key in (("tpt", "apcp", "tp"), ("sft", "snow", "sf")):       # the files hold each member's running total (mm of water) since the start
+            cur = raw.get(key) if f else zero
+            if cur is None: continue
+            out[tot] = cur
+            prev = zero if f <= 6 else raw.get(key + "_prev")
+            if prev is not None: out[six] = np.clip(cur - prev, 0, None)
+        return out
+
+SOURCES = {"eps": EPS, "aifsens": AIFSEns, "geps": GEPS, "aigefs": AIGEFS, "reps": REPS}
 
 # ----------------------------------------------------------------------------- meteogram output (per state, per variable)
 def write_points(mid, run, outdir, pbh, airports):

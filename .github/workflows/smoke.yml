@@ -4,6 +4,7 @@ on:
     inputs:
       model: { description: "model id", required: true }
       hour: { description: "forecast hour", default: "24" }
+      run: { description: "run time to test (ISO, e.g. 2026-12-16T18:00); empty = newest", default: "" }
 env:
   R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
   R2_BUCKET: wyattsweather
@@ -17,6 +18,7 @@ jobs:
       AWS_DEFAULT_REGION: auto
       WATCHDOG: "150"
       MODEL_TRACE: "1"
+      SMOKE_RUN: ${{ inputs.run }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
