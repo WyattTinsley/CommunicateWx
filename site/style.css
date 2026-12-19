@@ -638,3 +638,13 @@ body[data-page=models] main{max-width:1560px}
 .loadmsg::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--acc);vertical-align:middle;animation:ldp 1s ease-in-out infinite}
 @keyframes ldp{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.loadmsg::before{animation:none}}
+/* My Forecast: Best days for outdoor plans */
+.fc-plans h3{margin:0 0 10px}
+.odwrap{overflow-x:auto}
+.odp{width:100%;border-collapse:separate;border-spacing:4px;table-layout:fixed;min-width:420px}
+.odp th{font-size:13px;font-weight:600;color:var(--mute);text-align:center;padding:2px}
+.odp thead th:first-child{width:110px}.odp tbody th{text-align:left;color:var(--ink)}
+.odp td{text-align:center;font-size:12px;font-weight:600;padding:7px 2px;border-radius:8px}
+.odp .od2{background:#cdeed8;color:#14532d}.odp .od1{background:#fdf0c8;color:#5c4600}.odp .od0{background:#fde2d6;color:#8a2e0b}.odp .odn{color:var(--mute)}
+[data-theme=dark] .odp .od2{background:#123b25;color:#bfeccc}[data-theme=dark] .odp .od1{background:#3a3115;color:#fde7a6}[data-theme=dark] .odp .od0{background:#4a2216;color:#ffc9b3}
+.odsr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

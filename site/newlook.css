@@ -873,3 +873,7 @@ html.nl.phone .nl-trhero{padding:20px}
 html.nl:not(.phone) .nl-oldays{display:none}
 html.nl .home .hero::before{display:none}
 html.nl .nl-rcpills,html.nl .nl-oldays,html.nl .otabs{scrollbar-width:none}html.nl .nl-rcpills::-webkit-scrollbar{display:none}
+html.nl .fc-plans{border:0;border-radius:var(--r);box-shadow:var(--sh)}
+html.nl .fc-plans h3{font:700 30px "Barlow Condensed",sans-serif}
+html.nl .odp td{border-radius:10px}
+html.nl.phone .odp{min-width:0;border-spacing:3px}html.nl.phone .odp thead th:first-child{width:78px}html.nl.phone .odp tbody th{font-size:13px;line-height:1.15}html.nl.phone .odp td{font-size:11px;padding:7px 0}html.nl.phone .odp thead th{font-size:11px}

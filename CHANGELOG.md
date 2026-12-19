@@ -3,6 +3,10 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 19, 2026
+
+- **My Forecast: Best days for outdoor plans.** A small Great / OK / Poor grid under the day cards for running, yard work, an outdoor event and stargazing over the next 7 days, worked out from the same highs, rain and snow chances, wind and clouds as the day cards.
+
 ## December 18, 2026
 
 - **Model maps draw about twice as fast** (60 s → 28 s for 55 test maps): the terrain picture is fitted to each region once instead of for every map, and maps are saved straight to WebP without a PNG step in between. Also only one H or L per pressure centre on the precipitation type map, and its title no longer mentions the lines that were taken off.
