@@ -153,6 +153,9 @@ function shell(){
   const tb=h("button",{class:"themeb",text:"Light / dark","aria-label":"Switch light or dark theme",onclick(){const d=document.documentElement.dataset,dark=d.theme?d.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;d.theme=dark?"light":"dark";try{localStorage.setItem("theme",d.theme)}catch(e){}}});
   document.body.prepend(h("header",{class:"top"},[h("a",{class:"brand",href:"index.html"},[mark,"CommunicateWx"]),h("nav",{},NAV.map(([k,u,t])=>h("a",{href:u,text:t,"aria-current":k===D.page||(k==="outlooks"&&["mjo","enso","tele"].includes(D.page))?"page":false}))),typeof modeToggle==="function"?modeToggle():null,phoneToggle(),unitToggle(),tb,coffeeBtn()]),h("div",{class:"tick",id:"tick"}));
 }
+// A thin legal strip at the bottom of every page except Home (Home has its own footer) and the about/terms/privacy pages' own text
+function legalFoot(){if(D.page==="home"||document.querySelector(".sitelegal"))return;
+  document.body.append(h("footer",{class:"sitelegal"},[h("span",{text:"© 2026 CommunicateWx · Not an official forecast: for warnings, see the "}),h("a",{href:"https://www.weather.gov/",rel:"noopener",text:"National Weather Service"}),h("span",{text:" · "}),h("a",{href:"terms.html",text:"Terms"}),h("span",{text:" · "}),h("a",{href:"privacy.html",text:"Privacy"}),h("span",{text:" · "}),h("a",{href:"about.html#legal",text:"Data credits"})]))}
 function ticker(){
   const t=document.getElementById("tick");if(!M){t.textContent="Waiting for first data build";return}
   const L=M.latest||{};
@@ -867,7 +870,7 @@ function nlSvg(k,s=18){const sp=h("span",{class:"nli"});sp.innerHTML=`<svg width
 // New look header: search box for towns, maps and pages
 async function nlSearchIndex(){if(nlSearchIndex.c)return nlSearchIndex.c;const out=[];
   NAV.forEach(([k,u,t])=>out.push({t,u,k:"Page"}));
-  [["What's new","whatsnew.html"],["MJO & Stratosphere","mjo.html"],["ENSO: El Niño & La Niña","enso.html"],["Town forecasts","towns.html"]].forEach(([t,u])=>out.push({t,u,k:"Page"}));
+  [["What's new","whatsnew.html"],["MJO & Stratosphere","mjo.html"],["ENSO: El Niño & La Niña","enso.html"],["Town forecasts","towns.html"],["Terms of Use","terms.html"],["Privacy Policy","privacy.html"]].forEach(([t,u])=>out.push({t,u,k:"Page"}));
   try{const m=M||await loadManifest();M=M||m;
     const g=(m.models||[]).find(x=>x.id==="gfs")||(m.models||[])[0];
     if(g)(g.params||[]).forEach(p=>out.push({t:(p.label||p.name||p.id),u:`models.html#${g.id}/conus/${p.id}`,k:"Map"}));
@@ -969,7 +972,7 @@ function nlHome(){
     const txt=h("p",{class:"nl-fti"},[b,(" "+intro.childNodes[1]?.textContent||"").replace(/\s+/g," ").trim().replace(/^/," ")]);
     ft.replaceChildren(ft.querySelector(".photo"),h("div",{},[txt,h("div",{class:"nl-ftl"},pills),legal]))}}
 async function init(){
-  shell();phoneTabs();if(NL)nlInit();applyPhone();unitsWatch();
+  shell();legalFoot();phoneTabs();if(NL)nlInit();applyPhone();unitsWatch();
   if(D.page==="home"){document.getElementById("tick").remove();
     if(NL)nlHome();
     homeNew();

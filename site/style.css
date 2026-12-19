@@ -648,3 +648,5 @@ body[data-page=models] main{max-width:1560px}
 .odp .od2{background:#cdeed8;color:#14532d}.odp .od1{background:#fdf0c8;color:#5c4600}.odp .od0{background:#fde2d6;color:#8a2e0b}.odp .odn{color:var(--mute)}
 [data-theme=dark] .odp .od2{background:#123b25;color:#bfeccc}[data-theme=dark] .odp .od1{background:#3a3115;color:#fde7a6}[data-theme=dark] .odp .od0{background:#4a2216;color:#ffc9b3}
 .odsr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sitelegal{max-width:1200px;margin:28px auto 0;padding:14px 20px 26px;font-size:12px;line-height:1.6;color:var(--mute);text-align:center}.sitelegal a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.legalpg{max-width:820px}.legalpg h2{font:700 24px "Barlow Condensed",sans-serif;margin:26px 0 6px;letter-spacing:.02em}.legalpg p,.legalpg li{font-size:16px;line-height:1.65;color:inherit}.legalpg ul{padding-left:22px;margin:6px 0}.legalpg .note{font-size:13px;color:var(--mute);margin:0 0 6px}.phone .sitelegal{padding-bottom:90px}
