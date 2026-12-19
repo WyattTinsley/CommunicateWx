@@ -53,3 +53,23 @@ def get_json(url_or_key):
     if b is None: return None
     try: return json.loads(b)
     except Exception: return None
+
+
+def live_manifest():
+    """The site's current model list. communicatewx.com now sits behind Cloudflare, which robot-checks GitHub's machines,
+    so read the copy each build saves to storage (site/manifest.json) first; then a recovery file; then the website."""
+    m = get_json("site/manifest.json")
+    if m and m.get("models"): return m
+    f = os.environ.get("LIVE_MANIFEST_FILE")
+    if f and os.path.exists(f):
+        try:
+            m = json.load(open(f))
+            if m.get("models"): print("live manifest: from recovery file", f, flush=True); return m
+        except Exception as e: print("live manifest file:", e, flush=True)
+    import requests
+    try:
+        r = requests.get(os.environ.get("LIVE_MANIFEST", "https://communicatewx.com/data/manifest.json"), params={"t": time.time()}, timeout=30)
+        if r.ok and "json" in r.headers.get("content-type", ""): return r.json()
+        print("live manifest: website answered", r.status_code, flush=True)
+    except Exception as e: print("live manifest:", type(e).__name__, e, flush=True)
+    return None

@@ -245,8 +245,9 @@ def models_step():
     base = (os.environ.get("R2_PUBLIC_URL") or "").rstrip("/")
     live = {}
     try:                                                     # what the site is showing right now
-        r = requests.get(os.environ.get("LIVE_MANIFEST", "https://communicatewx.com/data/manifest.json"), params={"t": stamp}, timeout=30)
-        if r.ok: LM = r.json(); live = {m["id"]: m for m in LM.get("models", [])}; AP.update(LM.get("ap") or {})
+        import r2read; LM = r2read.live_manifest()
+        if LM: live = {m["id"]: m for m in LM.get("models", [])}; AP.update(LM.get("ap") or {})
+        else: errors.append("could not read the live model list")
     except Exception as e: print("live manifest:", e)
     def one_model(mid, iso):
         S = models.SOURCES[mid]; run = dt.datetime.fromisoformat(iso); tag = f"{run:%Y%m%d%H}"; models.use_run(S, run)
@@ -524,6 +525,9 @@ try:
     (OUT / "og.json").write_text(json.dumps(made)); print("share previews:", len(made))
 except Exception as e: print("share previews:", type(e).__name__, str(e)[:120])
 (OUT / "manifest.json").write_text(json.dumps({"generated": stamp, "panels": panels, "models": MODELS, "ap": AP, "keys": KEYS, "links": CFG["links"], "latest": latest, "errors": errors}, separators=(",", ":")))
+try:                                                          # a copy in storage, which the next build reads (the website robot-checks GitHub)
+    (ROOT / "packs" / "site").mkdir(parents=True, exist_ok=True); _sh.copyfile(OUT / "manifest.json", ROOT / "packs" / "site" / "manifest.json")
+except Exception as e: print("manifest copy:", e)
 print(f"{len(panels)} panels, {len(errors)} errors"); [print(" -", e) for e in errors]
 
 # Cache-bust the page code so visitors get the new app.js/style.css right after each deploy

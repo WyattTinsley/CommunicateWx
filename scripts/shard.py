@@ -19,7 +19,8 @@ def live_hours():
     """Hours of this run that are already published (None if that cannot be told)."""
     import requests
     try:
-        man = requests.get("https://communicatewx.com/data/manifest.json", params={"t": dt.datetime.utcnow().isoformat()}, timeout=20).json()
+        import r2read; man = r2read.live_manifest()
+        if not man: return None
         m = next((x for x in man.get("models", []) if x["id"] == mid), None)
         if m and m.get("hp") and m.get("tag") != tag: return set()
         import r2read                       # straight from storage (the public address now robot-checks GitHub's machines)

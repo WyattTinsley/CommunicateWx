@@ -10,6 +10,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 env:
@@ -106,6 +107,13 @@ jobs:
           pattern: shard-*
           merge-multiple: true
           path: mcache
+      - name: One-time recovery of the model list (from an earlier published copy of the site)
+        if: hashFiles('.recover_manifest') != ''
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          id=$(cat .recover_manifest); mkdir -p /tmp/rec && cd /tmp/rec
+          gh api repos/${{ github.repository }}/actions/artifacts/$id/zip > p.zip && unzip -oq p.zip && tar -xf artifact.tar --wildcards '*data/manifest.json' \
+            && echo "LIVE_MANIFEST_FILE=$(find /tmp/rec -name manifest.json | head -1)" >> $GITHUB_ENV || echo "recovery failed"
       - run: python scripts/build.py
         env:   # reads published hour indexes straight from storage (the public address robot-checks GitHub)
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}

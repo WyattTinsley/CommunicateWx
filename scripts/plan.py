@@ -67,7 +67,8 @@ gh = {}                                               # how far GitHub's own cop
 found = bool(runs)
 GHE = {}
 try:
-    GHE = {e["id"]: e for e in requests.get("https://communicatewx.com/data/manifest.json", params={"t": now.isoformat()}, timeout=15).json().get("models", [])}
+    import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import r2read
+    GHE = {e["id"]: e for e in (r2read.live_manifest() or {}).get("models", [])}
     gh = {k: (e.get("tag"), e.get("nh", 0)) for k, e in GHE.items()}
 except Exception: pass
 # A model whose newest run is already fully on the site (every hour, current map style) needs no machines this time.
