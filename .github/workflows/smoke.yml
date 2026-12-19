@@ -23,8 +23,9 @@ jobs:
         with: { python-version: "3.11", cache: pip }
       - run: pip install -r requirements.txt
       - run: |
-          SMOKE_PROCS=1 MODEL_REGIONS=conus,midatl,s_va python -m cProfile -o prof.out scripts/smoke.py ${{ inputs.model }} ${{ inputs.hour }} > smoke.txt 2>&1 || true
-          python -c "import pstats;p=pstats.Stats('prof.out');p.sort_stats('cumtime').print_stats(45);p.sort_stats('tottime').print_stats(30)"
+          PROFILE=1 SMOKE_PROCS=1 MODEL_REGIONS=conus,midatl,s_va python scripts/smoke.py ${{ inputs.model }} ${{ inputs.hour }} > smoke.txt 2>&1 || true
+          cat /tmp/prof_*.txt; echo
+          python -c "import pstats,glob;p=pstats.Stats(*glob.glob('/tmp/prof_*.out'));p.sort_stats('cumtime').print_stats(60);p.sort_stats('tottime').print_stats(25)"
       - name: Put samples on R2 (smoke/ folder only)
         if: always()
         run: |
