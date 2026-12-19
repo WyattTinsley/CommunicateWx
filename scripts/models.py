@@ -795,7 +795,8 @@ class HRRR(_Regridded):
     keep_hours = 12                                              # older runs kept on R2: the last 12 hours of runs, not a count
     @classmethod
     def hours_for(cls, run): return list(HRRR.hours) if run.hour % 6 == 0 else list(range(0, 19))
-    params_only = ["refc", "t2m", "ptype", "ptype_d", "precip1", "wind10", "mslp", "cape", "d2m", "shear6", "srh1", "srh3", "stp", "uh", "hail", "wchill"]
+    params_only = ["refc", "t2m", "ptype", "ptype_d", "precip1", "wind10", "gust", "mslp", "cape", "d2m", "shear6", "srh1", "srh3", "stp", "uh", "hail", "wchill",
+                   "qpf_tot", "snow_tot", "frzr_tot"]             # run totals straight from the model's own running totals (no adding up here)
     regions_only = ["conus"] + [k for k in US_REGIONS if k not in ("ak", "hi")]
     fields = {"t2m": ":TMP:2 m above ground", "d2m": ":DPT:2 m above ground", "msl": ":MSLMA:mean sea level",
               "u10": ":UGRD:10 m above ground", "v10": ":VGRD:10 m above ground", "gust": ":GUST:surface", "cape": ":CAPE:surface",
@@ -804,7 +805,12 @@ class HRRR(_Regridded):
               "crain": ":CRAIN:surface", "csnow": ":CSNOW:surface", "cicep": ":CICEP:surface", "cfrzr": ":CFRZR:surface",
               "hlcy1": ":HLCY:1000-0 m above ground", "hlcy3": ":HLCY:3000-0 m above ground",
               "ushr6": ":VUCSH:0-6000 m above ground", "vshr6": ":VVCSH:0-6000 m above ground",
-              "uh": ":MXUPHL:5000-2000 m above ground", "hail": ":HAIL:surface"}
+              "uh": ":MXUPHL:5000-2000 m above ground", "hail": ":HAIL:surface",
+              "qpf_tot": "APCP", "snow_tot": "WEASD", "frzr_tot": "FRZR"}      # running totals since the start of the run (mm of water)
+    @staticmethod
+    def acc_label(f):
+        """How wgrib2 words "from the start to hour f" in the .idx: '0-30 hour acc', but '0-1 day acc' at 24 and '0-2 day acc' at 48."""
+        return f"0-{f // 24} day acc" if f % 24 == 0 else f"0-{f} hour acc"
     @staticmethod
     def H(run, f):
         from herbie import Herbie
@@ -829,6 +835,9 @@ class HRRR(_Regridded):
             if k in ("apcp", "apcp1"):
                 if f < 1: continue
                 q = f":APCP:surface:{f - 1}-{f} hour acc"                    # the 1 h bucket
+            if k in ("qpf_tot", "snow_tot", "frzr_tot"):
+                if f < 1: continue
+                q = f":{q}:surface:{cls.acc_label(f)}"                       # total since the start of the run
             for attempt in (1, 2):
                 try:
                     ds = H.xarray(q, remove_grib=False)
@@ -854,6 +863,7 @@ class RRFS(_Regridded):
               "cape": ("2dfld", ":CAPE:surface:"), "pwat": ("2dfld", ":PWAT:entire atmosphere"), "tcc": ("2dfld", ":TCDC:entire atmosphere (considered as a single layer):"),
               "refc": ("2dfld", ":REFC:entire atmosphere"), "crain": ("2dfld", ":CRAIN:surface:"), "csnow": ("2dfld", ":CSNOW:surface:"),
               "cicep": ("2dfld", ":CICEP:surface:"), "cfrzr": ("2dfld", ":CFRZR:surface:"), "apcp": ("2dfld", None), "apcp1": ("2dfld", None),
+              "qpf_tot": ("2dfld", "APCP"), "snow_tot": ("2dfld", "TSNOWP"),     # running totals since the start of the run (the RRFS files carry no freezing-rain total)
               "z500": ("prslev", ":HGT:500 mb:"), "z1000": ("prslev", ":HGT:1000 mb:"), "t850": ("prslev", ":TMP:850 mb:")}
     @classmethod
     def url(cls, run, f, kind): return f"{cls.B}/rrfs.{run:%Y%m%d}/{run:%H}/rrfs.t{run:%H}z.{kind}.3km.f{f:03d}.conus.grib2"
@@ -879,6 +889,9 @@ class RRFS(_Regridded):
             if k in ("apcp", "apcp1"):
                 if f < 1: continue
                 m = f":APCP:surface:{f - 1}-{f} hour acc"
+            if k in ("qpf_tot", "snow_tot"):
+                if f < 1: continue
+                m = f":{m}:surface:{HRRR.acc_label(f)}"
             for a, b, txt in rows[kind]:
                 if m in txt:
                     try:
