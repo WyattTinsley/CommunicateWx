@@ -51,13 +51,17 @@ function meteo(){
   function viewOf(b,run){const cur=tagOf(b);if(!run||run===cur)return b;
     if(isEns(b))return{...b,ensmeteo:{...b.ensmeteo,tag:run},v:run,_old:run};
     return{...b,mbase:b.mbase?b.mbase.replace(/\d{10}\/?$/,run):`${b.base}/meteo/${b.id}/${run}`,v:run,_old:run}}
+  // a run still coming in would show a one-day week ("41° / 41°, 0.00 in"): open on the last complete run instead
+  const autoRun=b=>{if(isEns(b)||b.nh==null||!b.all_n||b.nh>=b.all_n)return null;const cur=tagOf(b);return runsOf(b).find(t=>t<cur)||null};
+  const startRun=b=>{S.run=autoRun(b);S.auto=!!S.run};
   function runBox(){const b=S.base,cur=tagOf(b),L=runsOf(b);
     const sel=h("select",{class:"mrun","aria-label":"Model run"},L.map(t=>h("option",{value:t,text:runName(t)+(t===cur?" run · latest":" run"),selected:t===(S.run||cur)})));
-    sel.onchange=()=>{S.run=sel.value===cur?null:sel.value;go()};
+    sel.onchange=()=>{S.run=sel.value===cur?null:sel.value;S.auto=false;go()};
     const msg=[],newest=b.tag||"";
     if(newest&&cur&&newest>cur)msg.push(`The ${runName(newest)} run is coming in (${b.nh||0} of ${b.all_n||"?"} hours of maps so far). Its town data shows up here when it's ready.`);
     else if(b.nh!=null&&b.all_n&&b.nh<b.all_n)msg.push(`The ${runName(cur)} run is still coming in: ${b.nh} of ${b.all_n} hours so far. Later days fill in as they arrive.`);
-    if(S.run)msg.push(`You're looking at an older run. Compare it with the latest to see how the forecast changed.`);
+    if(S.run&&S.auto)msg.length=0,msg.push(`Showing the last complete run (${runName(S.run)}). The ${runName(cur)} run is still coming in, ${b.nh} of ${b.all_n} hours so far; pick it in the Run menu to see it anyway.`);
+    else if(S.run)msg.push(`You're looking at an older run. Compare it with the latest to see how the forecast changed.`);
     return h("div",{class:"mrunbox"},[h("label",{class:"mrunl"},["Run ",sel]),...msg.map(t=>h("p",{class:"mrunmsg",text:t})),...(["ifs","eps"].includes(b.id)&&typeof euroNote==="function"?[euroNote()]:[])])}
   const fmtDay=(ms,tz)=>{const p=new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"short",day:"numeric",month:"short"}).formatToParts(new Date(ms));const g=t=>p.find(x=>x.type===t).value;return[g("day")+" "+g("month"),g("weekday")]};
   const loc=(ms,tz,o)=>new Intl.DateTimeFormat("en-US",{timeZone:tz,...o}).formatToParts(new Date(ms)).reduce((a,x)=>(a[x.type]=x.value,a),{});
@@ -771,10 +775,10 @@ function meteo(){
     else{idx=detIdx;all=detAll;if(!all.some(a=>a.id===S.ap))S.ap=(all.find(a=>a.id==="KLFI")||all[0]).id;if(!CHARTS.some(c=>c[0]===S.ch))S.ch="glance"}
     const a=find(S.ap);if(a)S.open[a.st]=true}
   async function go(){S.m=viewOf(S.base,S.run);
-    try{await prep()}catch(e){if(S.run){S.run=null;S.m=S.base;await prep()}else throw e}history.replaceState(null,"","#"+[S.m.id,S.ap,S.ch].join("/"));sides();
-    Promise.resolve(draw()).catch(e=>{if(S.run)stage.replaceChildren(h("p",{class:"note",text:`The ${runName(S.run)} run's town data isn't available anymore. Pick another run.`}));else throw e}).then(()=>{if(typeof chartHelp!=="function")return;const c=chartHelp(S.ch);if(c)stage.append(c);stage.querySelectorAll(".note").forEach(n=>glossify(n))});
+    try{await prep()}catch(e){if(S.run){S.run=null;S.auto=false;S.m=S.base;await prep()}else throw e}history.replaceState(null,"","#"+[S.m.id,S.ap,S.ch].join("/"));sides();
+    Promise.resolve(draw()).catch(e=>{if(S.run&&S.auto){S.run=null;S.auto=false;return go()}if(S.run)stage.replaceChildren(h("p",{class:"note",text:`The ${runName(S.run)} run's town data isn't available anymore. Pick another run.`}));else throw e}).then(()=>{if(typeof chartHelp!=="function")return;const c=chartHelp(S.ch);if(c)stage.append(c);stage.querySelectorAll(".note").forEach(n=>glossify(n))});
     setTimeout(()=>{const c=right.querySelector('[aria-current="true"]');c&&c.scrollIntoView({block:"nearest"})},0)}
-  const MT=modelTabs(MM,()=>S.base,m=>{if(m===S.base)return;S.base=m;S.run=null;MT.render();go()},[]);
+  const MT=modelTabs(MM,()=>S.base,m=>{if(m===S.base)return;S.base=m;startRun(m);MT.render();go()},[]);
   app.append(h("h1",{text:"Meteograms"}),MT.el,h("div",{class:"vwrap"},[left,stage,right]));
   {
     // Final mockup: title row with the airport and run as pills; the airport list opens under its pill
@@ -784,6 +788,6 @@ function meteo(){
     document.addEventListener("pointerdown",e=>{if(!apWrap.contains(e.target)){right.classList.remove("nl-open");apBtn.setAttribute("aria-expanded","false")}});
     right.addEventListener("click",e=>{if(e.target.closest(".pi")){right.classList.remove("nl-open");apBtn.setAttribute("aria-expanded","false")}});
     nlSync=()=>{const a=find(S.ap);apBtn.textContent=a?`${a.n} (${a.id}) ▾`:"Pick an airport ▾";const rl=left.querySelector(".mrunl");if(rl)runSlot.replaceChildren(rl)}}
-  go();
-  window.onhashchange=()=>{const q=decodeURIComponent(location.hash.slice(1)).split("/");const m=MM.find(x=>x.id===q[0])||S.base;if(m!==S.base||q[1]!==S.ap||q[2]!==S.ch){if(m!==S.base){S.base=m;S.run=null}if(q[1])S.ap=q[1];if(q[2])S.ch=q[2];MT.render();go()}};
+  startRun(S.base);go();
+  window.onhashchange=()=>{const q=decodeURIComponent(location.hash.slice(1)).split("/");const m=MM.find(x=>x.id===q[0])||S.base;if(m!==S.base||q[1]!==S.ap||q[2]!==S.ch){if(m!==S.base){S.base=m;startRun(m)}if(q[1])S.ap=q[1];if(q[2])S.ch=q[2];MT.render();go()}};
 }

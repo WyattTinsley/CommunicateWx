@@ -96,7 +96,7 @@ function radar(){
 function scope(box,sw){
   if(_rmap){_rmap.remove();_rmap=null}
   let st={};try{st=JSON.parse(localStorage.getItem("radarScope")||"{}")}catch(e){}
-  const S={site:st.site||"AKQ",prod:st.prod||"N0B",op:st.op||85,bm:st.bm||"light-roads",warn:st.warn!==false,n:st.n||12,speed:st.speed||1,frames:[],i:0,playing:true,sites:[],center:st.center,zoom:st.zoom};
+  const S={site:st.site||"AKQ",prod:/ptype/.test(location.hash)?"PTYPE":st.prod||"N0B",op:st.op||85,bm:st.bm||"light-roads",warn:st.warn!==false,n:st.n||12,speed:st.speed||1,frames:[],i:0,playing:true,sites:[],center:st.center,zoom:st.zoom};
   const save=()=>{try{const c=map.getCenter();localStorage.setItem("radarScope",JSON.stringify({site:S.site,prod:S.prod,op:S.op,bm:S.bm,warn:S.warn,n:S.n,speed:S.speed,center:[c.lat,c.lng],zoom:map.getZoom()}))}catch(e){}};
   const mapEl=h("div",{class:"rsmap"}),title=h("div",{class:"rs-site"}),when=h("div",{class:"rs-when"}),loadEl=h("span",{class:"rs-load"}),info=h("div",{class:"rs-info",hidden:true});
   const prodBar=h("div",{class:"rs-prods",role:"group","aria-label":"Radar product"});
@@ -112,6 +112,15 @@ function scope(box,sw){
     h("div",{class:"rs-tools"},[loc,wbtn]),info,wlist,
     h("div",{class:"rs-bottom"},[play,h("div",{class:"rs-tl"},[ticks,scrub]),h("div",{class:"rs-opts"},[bmsel,nsel,spd,h("label",{class:"rs-opl"},["Opacity",op])]),key])]));
   const map=_rmap=L.map(mapEl,{zoomSnap:.25,zoomControl:false,fadeAnimation:false,attributionControl:true,worldCopyJump:true,minZoom:3,maxZoom:13}).setView(S.center||[37.2,-77],S.zoom||7);
+  // The scroll wheel scrolls the page until the map is clicked (or Ctrl/⌘ is held, or the radar is full screen),
+  // so scrolling past the radar no longer zooms it out to the whole country.
+  {map.scrollWheelZoom.disable();let armed=false,hintT=0;const hint=h("div",{class:"rs-wheelhint",hidden:true,text:"Click the map, or hold Ctrl while scrolling, to zoom"});mapEl.append(hint);
+    const on=()=>{armed=true;map.scrollWheelZoom.enable()},off=()=>{if(document.body.classList.contains("rsfull"))return;armed=false;map.scrollWheelZoom.disable()};
+    mapEl.addEventListener("pointerdown",on);mapEl.addEventListener("mouseleave",off);
+    mapEl.addEventListener("wheel",e=>{if(armed||document.body.classList.contains("rsfull"))return;
+      if(e.ctrlKey||e.metaKey){e.preventDefault();map.setZoomAround(map.mouseEventToContainerPoint(e),map.getZoom()+(e.deltaY<0?.5:-.5));return}
+      hint.hidden=false;clearTimeout(hintT);hintT=setTimeout(()=>hint.hidden=true,1400)},{passive:false});
+    let wasFull=false;new MutationObserver(()=>{const f=document.body.classList.contains("rsfull");if(f===wasFull)return;wasFull=f;if(f)on();else off()}).observe(document.body,{attributes:true,attributeFilter:["class"]})}
   L.control.zoom({position:"bottomright"}).addTo(map);
   // Esri's dark gray canvas: free, no key (CARTO's dark tiles started asking for one)
   const ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
@@ -149,7 +158,10 @@ function scope(box,sw){
     if(t==="ptype"){const bar=(ty,n)=>{const R=PT_RAMP[ty],lo=R[0][0],hi=R[R.length-1][0];return h("span",{class:"ptbar"},[h("b",{text:n}),h("i",{style:`background:linear-gradient(90deg,${R.map(([v,c])=>`rgb(${c.map(Math.round).join(",")}) ${Math.round((v-lo)/(hi-lo)*100)}%`).join(",")})`})])};
       key.replaceChildren(bar(2,"Snow"),bar(3,"Mix"),bar(4,"Ice"),bar(1,"Rain"));return}
     if(t==="cc"||t==="zdr"){key.replaceChildren(h("span",{text:t==="cc"?"CC 0.2–1.0":"ZDR dB"}),h("em",{text:t==="cc"?"low values inside a hook echo can mean tornado debris":"big positive values: large drops; near 0: hail or snow"}));return}
-    key.replaceChildren(h("span",{text:v?"kt":"dBZ"}),...(v?velKey:reflKey).map(([x,c])=>h("i",{style:`background:${c}`,title:x+(v?" kt":" dBZ"),text:v?(x%20?"":String(Math.abs(x))):(x%10?"":String(x))})),...(v?[h("em",{text:"green toward · red away"})]:[]))}
+    key.replaceChildren(h("span",{text:v?"kt":"dBZ"}),...(v?velKey:reflKey).map(([x,c])=>h("i",{style:`background:${c}`,title:x+(v?" kt":" dBZ"),text:v?(x%20?"":String(Math.abs(x))):(x%10?"":String(x))})),...(v?[h("em",{text:"green toward · red away"})]:[]));
+    // words under the reflectivity colours: roughly light rain from 20 dBZ, moderate 30, heavy 45, hail possible 60+
+    if(!v){const lab=h("div",{class:"rkeyw"},[["Light",20],["Moderate",30],["Heavy",45],["Hail possible",60]].map(([w,x])=>{const i=reflKey.findIndex(([y])=>y>=x);return h("span",{class:"rkw",text:w,"data-x":i<0?reflKey.length-1:i})}));
+      key.append(lab);requestAnimationFrame(()=>{const cells=key.querySelectorAll("i"),kr=key.getBoundingClientRect();lab.querySelectorAll(".rkw").forEach(sp=>{const c=cells[+sp.dataset.x];if(c){sp.style.left=(c.getBoundingClientRect().left-kr.left)+"px"}})})}}
   function head(){const s=site();if(single()){title.replaceChildren(h("b",{text:icao(s)}),h("span",{text:" "+(s.name||"")}))}else title.replaceChildren(h("b",{text:S.prod==="HRRR"?"Future radar":"United States"}),h("span",{text:S.prod==="HRRR"?" HRRR model forecast":S.prod==="PTYPE"?" rain, snow and ice":" NEXRAD mosaic"}))}
   // Frames swap by opacity only (each frame is its own GPU layer, so a swap costs nothing and the loop can run fast and
   // smooth); the old frame fades out over a few hundredths of a second. While you pan or zoom, frames not on screen are
@@ -275,7 +287,7 @@ function scope(box,sw){
     const nowC=h("div",{class:"nl-rcard nl-rnow"},[h("h2",{text:"Right now near you"}),h("p",{class:"nl-wnone",text:"Loading…"})]);side.prepend(nowC);
     (async()=>{try{const a=typeof myTown==="function"?myTown():null;if(!a){nowC.querySelector("p").textContent="Pick your town on My Forecast to see it here.";return}
       const o=await nwsObs(a),F=c=>c==null?null:Math.round(c*9/5+32),t=F(o.temperature.value),w=o.windSpeed.value==null?null:Math.round(o.windSpeed.value/1.609),d=o.windDirection.value,tx=(o.textDescription||"").toLowerCase();
-      const ic=/snow|flurr/.test(tx)?"🌨️":/thunder/.test(tx)?"⛈️":/rain|drizzle|shower/.test(tx)?"🌧️":/fog|mist|haze/.test(tx)?"🌫️":/overcast|cloudy/.test(tx)?(/partly|mostly clear/.test(tx)?"⛅":"☁️"):"☀️";
+      const ic=/snow|flurr/.test(tx)?"🌨️":/thunder/.test(tx)?"⛈️":/rain|drizzle|shower/.test(tx)?"🌧️":/fog|mist|haze/.test(tx)?"🌫️":/overcast|cloudy/.test(tx)?(/partly|mostly clear/.test(tx)?"⛅":"☁️"):(a.lat!=null&&typeof sunUp==="function"&&!sunUp(a.lat,a.lon)?"🌙":"☀️");
       nowC.replaceChildren(h("h2",{text:"Right now near you"}),h("div",{class:"nl-rnowb"},[h("span",{class:"nl-rnowi",text:ic}),h("b",{text:t==null?"–":t+"°"}),h("div",{},[h("span",{text:o.textDescription||""}),h("span",{text:w==null?"":w<1?"Calm":`${d==null?"":["N","NE","E","SE","S","SW","W","NW"][Math.round(d/45)%8]+" "}${w} mph`})])]),
         h("small",{class:"nl-rwhere",text:a.n}))}catch(e){nowC.querySelector("p").textContent="Current conditions aren't available right now."}})();
     nlList=()=>{const B=map.getBounds(),items=[];

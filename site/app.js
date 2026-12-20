@@ -102,6 +102,9 @@ function phoneSides(){
   const host=document.querySelector(".vwrap,.mwrap2,.mgrid")||sides[0].parentElement;host.parentElement.insertBefore(bar,host);document.body.append(scrim);
   sides.forEach(el=>{if(el._pc)return;el._pc=1;el.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&!b.matches(".gh,.pclose,.linkb,[aria-expanded]")&&el.classList.contains("open"))setTimeout(()=>{el.classList.remove("open");const sc=document.querySelector(".pscrim");if(sc)sc.hidden=true},150)})});
 }
+// Hurricane season: May 15 to Nov 30 (east Pacific starts May 15). Off season the Tropical page leaves the top menu
+// (still in the phone More sheet, the search and the Models page Tropical group).
+const offSeason=(d=new Date())=>{const m=d.getMonth(),day=d.getDate();return m===11||m<4||(m===4&&day<15)};
 const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast"],["radar","radar.html","Radar"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["obs","obs.html","Observations"],["learn","learn.html","Learn"],["outlooks","outlooks.html","NWS Outlooks"],["tropical","tropical.html","Tropical"],["race","race.html","Race Weather"],["about","about.html","About"]];
 // (style goes through the CSS object model: the pages' security policy blocks style="..." attributes)
 const h=(t,a={},k=[])=>{const e=document.createElement(t);for(const n in a){if(n==="class")e.className=a[n];else if(n==="text")e.textContent=a[n];else if(n==="style")e.style.cssText=a[n];else if(n.startsWith("on"))e[n]=a[n];else if(a[n]!==false)e.setAttribute(n,a[n]===true?"":a[n])}[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
@@ -159,7 +162,7 @@ function coffeeBtn(){const b=h("button",{type:"button",class:"supb","aria-label"
 function shell(){
   const mark=h("span");mark.innerHTML='<svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="#f2a900" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 22c6-12 20-12 26 0"/><path d="M8 24c4-7 12-7 16 0"/><path d="M13 26c2-3 4-3 6 0"/></svg>';
   const tb=h("button",{class:"themeb",text:"Light / dark","aria-label":"Switch light or dark theme",onclick(){const d=document.documentElement.dataset,dark=d.theme?d.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;d.theme=dark?"light":"dark";try{localStorage.setItem("theme",d.theme)}catch(e){}}});
-  document.body.prepend(h("header",{class:"top"},[h("a",{class:"brand",href:"index.html"},[mark,"CommunicateWx"]),h("nav",{},NAV.map(([k,u,t])=>h("a",{href:u,text:t,"aria-current":k===D.page||(k==="outlooks"&&["mjo","enso","tele"].includes(D.page))?"page":false}))),typeof modeToggle==="function"?modeToggle():null,phoneToggle(),unitToggle(),tb,coffeeBtn()]),h("div",{class:"tick",id:"tick"}));
+  document.body.prepend(h("header",{class:"top"},[h("a",{class:"brand",href:"index.html"},[mark,"CommunicateWx"]),h("nav",{},NAV.filter(([k])=>k!=="tropical"||!offSeason()||D.page==="tropical").map(([k,u,t])=>h("a",{href:u,text:t,"aria-current":k===D.page||(k==="outlooks"&&["mjo","enso","tele"].includes(D.page))?"page":false}))),typeof modeToggle==="function"?modeToggle():null,phoneToggle(),unitToggle(),tb,coffeeBtn()]),h("div",{class:"tick",id:"tick"}));
 }
 // A thin legal strip at the bottom of every page except Home (Home has its own footer) and the about/terms/privacy pages' own text
 function legalFoot(){if(D.page==="home"||document.querySelector(".sitelegal"))return;
@@ -263,13 +266,13 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     cx.putImageData(d,0,y0)}
   const raw=document.createElement("canvas"),rctx=raw.getContext("2d",{willReadFrequently:true});
   function show(f){const im=ready(f);if(!im)return false;if(cv.width!==im.naturalWidth||cv.height!==im.naturalHeight){cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.style.setProperty("--ar",(im.naturalWidth/im.naturalHeight).toFixed(4))}else ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0);
-    if(raw.width!==cv.width||raw.height!==cv.height){raw.width=cv.width;raw.height=cv.height}rctx.drawImage(im,0,0);fade(cv,ctx);drawn=url(f);return true}
+    if(raw.width!==cv.width||raw.height!==cv.height){raw.width=cv.width;raw.height=cv.height}rctx.drawImage(im,0,0);fade(cv,ctx);drawn=url(f);stage.classList.remove("ldg");return true}
   // safety net: if the map on screen isn't the one selected (a refresh or a slow first load got in the way), draw it again
   setInterval(()=>{if(document.hidden||S.playing||!cv.isConnected||drawn===url(S.f))return;if(!show(S.f))fetchFrame(S.f).then(()=>show(S.f))},2000);
   async function preload(){const g=++S.gen,H=hrs(),i0=Math.max(H.indexOf(S.f),0),order=[...H.slice(i0),...H.slice(0,i0)];let n=0;
     const q=order.slice();const worker=async()=>{while(q.length&&g===S.gen){const f=q.shift();await fetchFrame(f);n++;if(g===S.gen)status.textContent=n<order.length?`Loading ${n}/${order.length}`:""}};
     await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()])}
-  const left=h("aside",{class:"side prod"}),right=h("aside",{class:"side reg"}),bar=h("div",{class:"vbar"}),stage=h("div",{class:"stage vstage"}),cap=h("div",{class:"meta"});
+  const left=h("aside",{class:"side prod"}),right=h("aside",{class:"side reg"}),bar=h("div",{class:"vbar"}),stage=h("div",{class:"stage vstage ldg"}),cap=h("div",{class:"meta"});
   // custom slider on pointer events: mouse, touch and pen all drag and click-to-seek the same way
   const fill=h("div",{class:"sf"}),thumb=h("div",{class:"st"}),slider=h("div",{class:"slider",role:"slider",tabindex:"0","aria-label":"Forecast hour"},[h("div",{class:"sr"}),fill,thumb]);
   slider.setIdx=i=>{const n=hrs().length-1,pc=n>0?i/n*100:0;fill.style.width=pc+"%";thumb.style.left=pc+"%"};
@@ -281,6 +284,9 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   slider.addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();e.stopPropagation();stop();step(e.key==="ArrowRight"?1:-1)}});
   const lab=h("span",{class:"hr"}),play=h("button",{class:"go",text:"Play"});
   const hsel=h("select",{class:"hsel","aria-label":"Forecast hour",onchange(){stop();S.f=+hsel.value;render()}});
+  // hour menus lead with your local time; Expert view adds the forecast hour and Z time forecasters use
+  const locLabel=f=>new Date(Date.parse(S.m.run+"Z")+f*3600e3).toLocaleString([],{weekday:"short",hour:"numeric"}),
+    hourOpt=f=>isSimple()?`${locLabel(f)} (+${f} h)`:`${locLabel(f)} · ${hrLabel(f)}`;
   const hrLabel=f=>{const d=new Date(Date.parse(S.m.run+"Z")+f*3600e3);return "F"+String(f).padStart(3,"0")+" · "+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getUTCDay()]+" "+String(d.getUTCHours()).padStart(2,"0")+"Z"};
   // Copy / save the map exactly as shown, with a small credit line so it can be pasted into a post or chat
   function mapPng(){return new Promise((ok,no)=>{const pad=26,o=document.createElement("canvas");o.width=cv.width;o.height=cv.height+pad;const c=o.getContext("2d");
@@ -411,7 +417,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     cmpSel.replaceChildren(...opts.map(m=>h("option",{value:m.id,text:m.name,selected:m.id===S.cmp})));
     cmpWrap.className="cmpw "+(S.cmode==="swipe"?"swp":"side");paneA.replaceChildren(labA,cv);paneB.style.clipPath=S.cmode==="swipe"?`inset(0 0 0 ${swipe.value}%)`:"";
     cmpWrap.replaceChildren(paneA,paneB,...(S.cmode==="swipe"?[swipe]:[]));stage.replaceChildren(cmpBar,cmpWrap,msgB,cap,helpBox)}
-  async function renderB(f){const B=MS.find(m=>m.id===S.cmp);labA.textContent=`${S.m.name} · Init ${S.m.init}`;if(!B){msgB.textContent=opts0()?"":"No other model has this map for this region.";return}
+  async function renderB(f){stage.classList.remove("ldg");const B=MS.find(m=>m.id===S.cmp);labA.textContent=`${S.m.name} · Init ${S.m.init}`;if(!B){msgB.textContent=opts0()?"":"No other model has this map for this region.";return}
     const vt=Date.parse(S.m.run+"Z")+f*3600e3,fB=Math.round((vt-Date.parse(B.run+"Z"))/3600e3),pB=B.params.find(p=>p.id===S.p),HB=pB&&pB.regions[S.r]||[];
     labB.textContent=`${B.name} · Init ${B.init} · F${pad(fB)}`;
     if(!HB.includes(fB)){ctx2.clearRect(0,0,cv2.width,cv2.height);msgB.textContent=`${B.name} has no map for this exact time (its run started at a different hour or hasn't reached it yet). Step to another hour.`;return}
@@ -426,7 +432,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const trBar=h("div",{class:"cmpbar"},[h("span",{text:"Same time, last few runs (oldest first)"}),trModeSel,h("a",{href:"learn.html#models",text:"Why forecasts change →"})]);
   function trLoopStop(){clearInterval(trTimer);trTimer=0}
   function drawOn(c,im){if(c.width!==im.naturalWidth||c.height!==im.naturalHeight){c.width=im.naturalWidth;c.height=im.naturalHeight}const x=c.getContext("2d",{willReadFrequently:true});x.clearRect(0,0,c.width,c.height);x.drawImage(im,0,0);fade(c,x)}
-  async function renderTrend(f){const live=S.m.live||S.m,vt=Date.parse(S.m.run+"Z")+f*3600e3,gen=++trGen;
+  async function renderTrend(f){stage.classList.remove("ldg");const live=S.m.live||S.m,vt=Date.parse(S.m.run+"Z")+f*3600e3,gen=++trGen;
     const tags=[...new Set([live.tag,...(live.prev||[]).map(p=>p.tag),...((live.alt&&live.alt.prev)||[]).map(p=>p.tag)].filter(Boolean))].sort().reverse().slice(0,live.id==="hrrr"?6:5).reverse();
     const ents=await Promise.all(tags.map(t=>t===live.tag?Promise.resolve(live):runEntry(live,t).catch(()=>null)));if(gen!==trGen)return;
     const items=ents.map((e,i)=>{if(!e)return{tag:tags[i],miss:"not saved"};const fr=Math.round((vt-Date.parse(e.run+"Z"))/3600e3),p=e.params.find(q=>q.id===S.p),H=p&&p.regions[S.r]||[];
@@ -473,7 +479,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
         window.openSounding(lat,lon,S.m.id,Date.parse(S.m.run+"Z")+S.f*3600e3)}catch(err){toast("Soundings aren't available for this map yet.")}}
     addEventListener("scroll",()=>{tip.hidden=true},{passive:true})}
   const runp=h("div",{class:"runp"}),selbar=h("div",{class:"selbar"});
-  const fmtLocal=ms=>{const d=new Date(ms);return d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}).replace(" ","")+" "+d.toLocaleDateString([],{month:"short",day:"numeric"})};
+  const fmtLocal=ms=>{const d=new Date(ms);return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+" "+d.toLocaleDateString([],{month:"short",day:"numeric"})};
   function runPanel(){
     const m=S.m,all=(m.all&&m.all.length?m.all:hrs()).slice().sort((a,b)=>a-b),have=new Set(hrs()),r0=Date.parse(m.run+"Z");
     // complete = every hour of the run is in. Hours are drawn in parallel, so the last one can land before the middle ones:
@@ -484,7 +490,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const live=m.live||m,rl=t=>{const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10)));return`${t.slice(8,10)}Z ${d.toLocaleString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}`};
     const tags=[...new Set([live.tag,...(live.prev||[]).map(p=>p.tag),...((live.alt&&live.alt.prev)||[]).map(p=>p.tag)].filter(Boolean))].sort().reverse();
     const sel=h("select",{class:"runsel","aria-label":"Run time",title:"Pick an older run to compare",onchange(){openRun(live,sel.value)}},
-      tags.map((t,i)=>h("option",{value:t,text:rl(t)+" run"+(live.id==="hrrr"&&+t.slice(8,10)%6===0?" · 48 h":"")+(i===0?" · latest":""),selected:t===(m.tag||tagOf(m))})));
+      tags.map((t,i)=>h("option",{value:t,text:isPhone()?rl(t)+(i===0?" · new":""):rl(t)+" run"+(live.id==="hrrr"&&+t.slice(8,10)%6===0?" · 48 h":"")+(i===0?" · latest":""),selected:t===(m.tag||tagOf(m))})));
     const grid=h("div",{class:"hgrid",role:"group","aria-label":"Forecast hours"},all.map(f=>{const ok=have.has(f),ld=!!ready(f);
       return h("button",{"data-f":f,class:ok?(ld?"ld":"nl"):"un",disabled:!ok,"aria-current":f===S.f?"true":false,title:ok?fmtLocal(r0+f*3600e3):"Not out yet",text:pad(f),onclick(){stop();S.f=f;render()}})}));
     const rsel=h("select",{class:"regsel","aria-label":"Region",title:"Pick the area of the map",onchange(){const id=rsel.value;stop();S.r=id;
@@ -521,7 +527,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   function markHour(f){const b=runp.querySelector(`[data-f="${f}"]`);if(b&&b.className==="nl")b.className="ld"}
   function setView(){ // new product or region: restart the frame cache
     S.gen++;cache.clear();const H=hrs();if(!H.includes(S.f))S.f=H.reduce((a,b)=>Math.abs(b-S.f)<Math.abs(a-S.f)?b:a,H[0]);
-    hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hrLabel(f)})));
+    hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hourOpt(f)})));
     if(typeof helpCard==="function"){const sn=(typeof SIMPLE_MAPS!=="undefined"&&isSimple())?(SIMPLE_MAPS.find(x=>x[0]===S.p)||[])[1]:null;helpBox.replaceChildren(helpCard(S.p,sn))}
     if(S.cmp!=null)layout();render();preload();history.replaceState(null,"","#"+[S.m.id,S.r,S.p].join("/"));favState();
   }
@@ -529,7 +535,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const p=cur(),H=hrs(),f=S.f;slider.setIdx(H.indexOf(f));hsel.value=f;slider.setAttribute("aria-valuetext","Hour "+f);runPanel();
     lab.textContent=`Init: ${S.m.init}   Hour: ${f} / ${H[H.length-1]}`;
     const vt=new Date(Date.parse(S.m.run+"Z")+f*3600e3),rg=S.m.regions.find(r=>r.id===S.r);
-    cap.replaceChildren(h("span",{text:`${S.m.name} ${S.m.res} · ${p.label} · ${rg.label}`}),h("span",{text:"Valid "+vt.toUTCString().slice(0,-7)+"Z"}),h("a",{href:srcUrl(S.m.id),target:"_blank",rel:"noopener",text:"Data source"}),h("a",{href:"accuracy.html",text:"Which model has been closest lately?"}));
+    cap.replaceChildren(h("span",{text:`${S.m.name} ${S.m.res} · ${p.label} · ${rg.label}`}),h("span",{text:"Valid "+vt.toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"})+(isSimple()?"":" ("+vt.toUTCString().slice(17,22)+"Z)")}),h("a",{href:srcUrl(S.m.id),target:"_blank",rel:"noopener",text:"Data source"}),h("a",{href:"accuracy.html",text:"Which model has been closest lately?"}));
     if(S.cmp!=null)renderB(f);
     if(S.trend)renderTrend(f);
     if(!show(f)){await fetchFrame(f);if(S.f===f)show(f)}
@@ -557,13 +563,16 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   // One-time tips for first visitors (dismissed for good on this device)
   let tipEl=null;try{if(!localStorage.getItem("cwx.tips1")&&(FIRST||!localStorage.getItem("cwx.tipsSeen"))){localStorage.setItem("cwx.tipsSeen","1");const ph=isPhone();
     const li=(b,t)=>h("li",{},[h("b",{text:b}),t]);
-    tipEl=h("div",{class:"tips",role:"note"},[h("div",{class:"tips-h",text:"New here? A quick tour"}),h("ul",{},[
+    const tipList=h("ul",{hidden:true},[
       li(ph?"Maps ▴ ":"Left column: ","pick what to show, such as temperature, snow or radar."),
       li("Run and Region ","menus above the map pick an older run or another area. "+(ph?"Hours ▴ ":"The right column ")+"shows which forecast hours are loaded."),
       li("▶ Play ","animates the forecast. "+(ph?"Swipe the slider":"Use the ← → keys")+" to step hour by hour."),
       li("Share ▾ ","copies the image or a link to this exact map."),
-      li("☆ ","pins the map to Your maps on the Home page.")]),
+      li("☆ ","pins the map to Your maps on the Home page.")]);
+    const tipT=h("button",{class:"tips-h tips-open","aria-expanded":"false",text:"New here? Quick tips ▾",onclick(){const o=tipList.hidden;tipList.hidden=!o;tipT.setAttribute("aria-expanded",String(o));tipT.textContent=o?"New here? Quick tips ▴":"New here? Quick tips ▾"}});
+    tipEl=h("div",{class:"tips tips-mini",role:"note"},[tipT,tipList,
       h("button",{class:"tips-x",text:"Got it",onclick(){try{localStorage.setItem("cwx.tips1","1")}catch(e){}tipEl.remove()}})])}}catch(e){}
+  setTimeout(()=>stage.classList.remove("ldg"),20000);
   app.append(h("h1",{text:"Models"}),mtabs2,h("div",{class:"vwrap modwrap"},[left,h("div",{class:"vmid"},[tipEl,selbar,bar,stage]),right]));
   document.onkeydown=e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
   side();setView();
@@ -581,7 +590,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     if(S.m.old){runPanel();return}                                  // looking at an older run: leave it alone
     if(tagOf(S.m)!==oldTag){S.f=nowF(S.m);side();setView();toast(`${S.m.name} ${S.m.init} run is coming in`);return}
     const H=hrs(),add=H.filter(f=>!before.includes(f));
-    hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hrLabel(f)})));render();
+    hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hourOpt(f)})));render();
     if(add.length){add.forEach(f=>fetchFrame(f));toast(`New ${S.m.name} hours: F${pad(add[0])}${add.length>1?"–F"+pad(add[add.length-1]):""}`)}
   }
   const tst=h("div",{class:"toast",role:"status"});document.body.append(tst);
@@ -717,10 +726,41 @@ async function next18(){
     say=`${started?`${k[0].toUpperCase()+k.slice(1)} now`:`${k[0].toUpperCase()+k.slice(1)} starting around ${hr(first.ms)}`}${last.ms<rows[rows.length-1].ms-3600e3?`, ending around ${hr(last.ms+3600e3)}`:", lasting through the next 18 hours"}. About ${tot<.05?"a trace to .05":tot.toFixed(2)} in${kinds.length>1?` (${kinds.join(", then ")})`:""}.`}
   const col=r=>{const k=kind(r);return k==="snow"?"#6c8ff0":k==="sleet"?"#9b6be0":k==="freezing rain"?"#e0407c":k?"#2fa35a":"transparent"};
   {const nowH=rows[0];const bub=rows.filter((r,i)=>i%2===0).slice(0,10).map((r,i)=>{const k=kind(r);
-      return h("div",{class:"nl-n18b"+(k?" wet":"")},[h("span",{class:"nl-n18h",text:i===0?"Now":new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric"}).format(new Date(r.ms))}),h("b",{text:Math.round(r.t)+"°"}),
-        h("small",{style:k?"color:"+col(r):"",text:k?(r.p>=.01?r.p.toFixed(2)+" in":k.replace("freezing rain","ice")):(r.c!=null&&r.c>70?"cloudy":r.c!=null&&r.c<30?"clear":"dry")})])});
-    box.replaceChildren(h("div",{class:"n18in nl-n18"},[h("div",{class:"n18top"},[h("h3",{text:"Next 18 hours"}),h("a",{class:"n18more",href:`forecast.html#ap=${a.id}&go=hourly`,text:"Hour by hour →"})]),
+      return h("div",{class:"nl-n18b"+(k?" wet":"")},[h("span",{class:"nl-n18h",text:new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric"}).format(new Date(r.ms))}),h("b",{text:Math.round(r.t)+"°"}),
+        h("small",{style:k?"color:"+col(r):"",text:k?(r.p>=.01?r.p.toFixed(2)+" in":k.replace("freezing rain","ice")):(r.c==null?"":r.c>70?"cloudy":r.c<30?"clear":"some clouds")})])});
+    box.replaceChildren(h("div",{class:"n18in nl-n18"},[h("div",{class:"n18top"},[h("h3",{},["Next 18 hours",h("small",{class:"n18src",text:` · ${m.name} model forecast`})]),h("a",{class:"n18more",href:`forecast.html#ap=${a.id}&go=hourly`,text:"Hour by hour →"})]),
       h("div",{class:"nl-n18row"},bub),h("p",{class:"n18say",text:say})]));box.hidden=false;}}
+// ---- Home: one headline sentence for your town's week, written from the deterministic models (median of the models
+// that reach the end of the week), e.g. "Rain Wednesday into Thursday, about 1.10 in, with highs in the 60s. Christmas Day: cooler, around 51°."
+async function homeHeadline(){
+  const box=document.getElementById("yourwx"),a=myTown();if(!box||!a||!M)return;
+  const DET=(M.models||[]).filter(m=>m.meteo&&m.meteo.length&&!m.ens),now=Date.now(),end=now+7*864e5;
+  const runs=(await Promise.all(DET.map(m=>fetch(`${m.mbase||"data/meteo/"+m.id}/${a.st}.json?t=${encodeURIComponent(m.v||"")}`).then(r=>r.ok?r.json():null).catch(()=>null))))
+    .filter(X=>X&&X.airports&&X.airports[a.id]&&Date.parse(X.run+"Z")+Math.max(...X.hours)*36e5>=end-6*36e5);
+  if(runs.length<2)return;
+  const tz=runs[0].airports[a.id].tz,dk=ms=>new Intl.DateTimeFormat("en-CA",{timeZone:tz}).format(new Date(ms)),days={};
+  for(let k=0;k<7;k++){const ms=now+k*864e5;days[dk(ms)]={ms,hi:[],q:[],s:[]}}
+  runs.forEach(X=>{const V=X.airports[a.id].v,r0=Date.parse(X.run+"Z"),per={};X.hours.forEach((f,i)=>{const ms=r0+f*36e5;if(ms<=now||ms>end)return;const k=dk(ms),kp=dk(ms-3*36e5),o=per[k]||(per[k]={hi:-99,q:0,s:0}),p=per[kp]||(per[kp]={hi:-99,q:0,s:0});
+      if(V.t2m&&V.t2m[i]!=null)o.hi=Math.max(o.hi,V.tmax&&V.tmax[i]!=null?Math.max(V.tmax[i],V.t2m[i]):V.t2m[i]);
+      if(f>0&&V.apcp&&V.apcp[i]!=null){const g=i>0?(f-X.hours[i-1])/6:1;p.q+=V.apcp[i]*g;if(V.sn6&&V.sn6[i]!=null)p.s+=V.sn6[i]*g}});
+    Object.entries(per).forEach(([k,o])=>{if(days[k]){if(o.hi>-99)days[k].hi.push(o.hi);days[k].q.push(o.q);days[k].s.push(o.s)}})});
+  const med=v=>{const s=v.slice().sort((x,y)=>x-y);return s.length?s[(s.length-1)>>1]*.5+s[s.length>>1]*.5:null};
+  const L=Object.entries(days).map(([k,d],i)=>({k,i,hi:med(d.hi),q:med(d.q)||0,s:med(d.s)||0,ms:d.ms})).filter(d=>d.hi!=null);if(L.length<4)return;
+  const HOL={"12-24":"Christmas Eve","12-25":"Christmas Day","12-31":"New Year's Eve","01-01":"New Year's Day","07-04":"the Fourth of July","11-26":"Thanksgiving"};
+  const name=d=>HOL[d.k.slice(5)]||(d.i===0?"today":d.i===1?"tomorrow":new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"long"}).format(new Date(d.ms)));
+  const cap=t=>t[0].toUpperCase()+t.slice(1),tens=t=>t>=100?"near 100":`in the ${Math.floor(t/10)*10}s`;
+  const bits=[],inSpan=new Set();
+  const wet=L.findIndex(d=>d.q>=.25||d.s>=1);
+  if(wet>=0){let j=wet;while(j+1<L.length&&(L[j+1].q>=.1||L[j+1].s>=.5))j++;const span=L.slice(wet,j+1);span.forEach(d=>inSpan.add(d.k));const q=span.reduce((x,d)=>x+d.q,0),sn=span.reduce((x,d)=>x+d.s,0),his=span.map(d=>d.hi);
+    const kind=sn>=1&&sn>=q*5?"Snow":sn>=1?"Rain and snow":"Rain";
+    bits.push(`${kind} ${name(L[wet])}${j>wet?` into ${name(L[j])}`:""}: about ${kind==="Snow"?Math.round(sn)+" in of snow":q.toFixed(2)+" in"}${kind==="Rain and snow"?` (${Math.round(sn)} in of snow possible)`:""}, with highs ${tens(Math.round(Math.max(...his)))}.`)}
+  else bits.push(`Dry for the week ahead, highs from ${Math.round(Math.min(...L.map(d=>d.hi)))}° to ${Math.round(Math.max(...L.map(d=>d.hi)))}°.`);
+  const hol=L.find(d=>HOL[d.k.slice(5)]&&!inSpan.has(d.k));
+  const hot=L.reduce((x,d)=>d.hi>x.hi?d:x),cold=L.reduce((x,d)=>d.hi<x.hi?d:x);
+  if(hol)bits.push(`${cap(name(hol))}: ${hol.hi<hot.hi-6?"cooler, ":hol.hi>cold.hi+6?"milder, ":""}around ${Math.round(hol.hi)}°${hol.q>=.1?" with some rain or snow":""}.`);
+  else if(hot.hi-cold.hi>=12)bits.push(`${cap(name(hot))} is the warmest day at ${Math.round(hot.hi)}°; ${name(cold)} the coolest at ${Math.round(cold.hi)}°.`);
+  const old=box.querySelector(".nl-headline");if(old)old.remove();
+  box.prepend(h("a",{class:"nl-headline",href:"forecast.html#ap="+a.id},[h("small",{text:a.n+" · the week ahead"}),h("b",{text:bits.join(" ")}),h("span",{class:"nl-hlsrc",text:`Middle of ${runs.length} models · full forecast →`})]))}
 // ---- Home: what changed for your town since the previous ensemble run (written from the numbers, every run)
 async function whatChanged(){
   const box=document.getElementById("changed");if(!box||!M)return;
@@ -732,11 +772,11 @@ async function whatChanged(){
     const X=await J(`${m.base}/ens/${m.id}/${t1}/index.json`);let best=null,bd=1e9,bst=null;
     X.states.forEach(s=>s.airports.forEach(e=>{const d=(e.lat-me.lat)**2+((e.lon-me.lon)*Math.cos(me.lat*Math.PI/180))**2;if(d<bd){bd=d;best=e;bst=s.st}}));if(!best||bd>1.2)continue;
     const [C,P]=await Promise.all([J(`${m.base}/ens/${m.id}/${t1}/${bst}/mean.json`),J(`${m.base}/ens/${m.id}/${t0}/${bst}/mean.json`)]);
-    const r0=t=>Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10)),a=Date.now(),b=a+7*864e5;
+    const r0=t=>Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10)),a=Date.now(),b=Math.min(a+7*864e5,r0(t1)+Math.max(...C.hours)*3600e3),nd=Math.round((b-a)/864e5);if(nd<1)continue;
     const agg=(X,t,v,avg)=>{const A=X.ap[best.id]&&X.ap[best.id][v];if(!A)return null;let s=0,n=0;X.hours.forEach((f,i)=>{const ms=r0(t)+f*3600e3;if(ms>a&&ms<=b&&A[i]!=null){s+=A[i];n++}});return n?(avg?s/n:s):null};
     const dq=(agg(C,t1,"apcp")??0)-(agg(P,t0,"apcp")??0),ds=(agg(C,t1,"snow")??0)-(agg(P,t0,"snow")??0),tc=agg(C,t1,"t2m",1),tp=agg(P,t0,"t2m",1),dt_=tc!=null&&tp!=null?tc-tp:0;
     const bits=[];if(Math.abs(dq)>=.1)bits.push(`${dq>0?"wetter":"drier"} (${dq>0?"+":"−"}${Math.abs(dq).toFixed(2)} in)`);if(Math.abs(ds)>=.5)bits.push(`${ds>0?"snowier":"less snowy"} (${ds>0?"+":"−"}${Math.abs(ds).toFixed(1)} in)`);if(Math.abs(dt_)>=1.5)bits.push(`${Math.abs(dt_).toFixed(0)}° ${dt_>0?"warmer":"colder"} on average`);
-    const fr=t=>t.slice(8,10)+"z";lines.push(`${m.name} (${fr(t0)} → ${fr(t1)} run): `+(bits.length?"the next 7 days turned "+bits.join(", ")+".":"little change for the next 7 days."))}catch(e){}}
+    const fr=t=>t.slice(8,10)+"z";lines.push(`${m.name} (${fr(t0)} → ${fr(t1)} run): `+(bits.length?`the next ${nd} days turned `+bits.join(", ")+".":`little change for the next ${nd} days.`))}catch(e){}}
   if(!lines.length)return;
   {const ic=h("span",{class:"nl-chi"});ic.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg>';
     box.replaceChildren(h("div",{class:"nl-chg"},[ic,h("div",{},[h("b",{text:"What changed since the last run"}),...lines.map(t=>h("span",{text:t}))]),h("a",{href:`forecast.html#ap=${me.id}`,text:"Compare runs"})]));box.hidden=false;}}
@@ -918,8 +958,9 @@ const euroNote=()=>h("details",{class:"eunote"},[h("summary",{text:"ⓘ Why is t
 async function homeNew(){const box=document.getElementById("notes");if(!box)return;
   try{const L=await fetch("whatsnew.json?t="+Math.floor(Date.now()/600000)).then(r=>r.json()),items=L.flatMap(d=>d.items.map(x=>({d:d.date,k:x[0],t:x[1]}))).slice(0,6);
     if(!items.length){box.remove();return}
-    const TAG={new:"New",improved:"Improved",fixed:"Fixed",fix:"Fixed"};
-    box.append(h("ul",{class:"hn-list"},items.map(x=>h("li",{},[h("span",{class:"hn-tag hn-"+(x.k==="fix"?"fixed":x.k),text:TAG[x.k]||"New"}),h("span",{text:x.t})]))),
+    box.querySelectorAll(".hn-static").forEach(e=>e.remove());   // the copy build.py writes into the page for search engines and link previews
+    const TAG={new:"New",improved:"Improved",fixed:"Fixed",fix:"Fixed"},dl=d=>new Date(d+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"});
+    box.append(h("ul",{class:"hn-list"},items.map(x=>h("li",{},[h("span",{class:"hn-tag hn-"+(x.k==="fix"?"fixed":x.k),text:TAG[x.k]||"New"}),h("span",{class:"hn-t",text:x.t}),h("time",{class:"hn-d",datetime:x.d,text:dl(x.d)})]))),
       h("a",{class:"hn-more",href:"whatsnew.html",text:"Every update →"}))}
   catch(e){box.remove()}}
 async function whatsNew(){const box=document.getElementById("wnList");if(!box)return;
@@ -941,6 +982,8 @@ function yourMaps(){const box=document.getElementById("favs"),row=document.getEl
     const del=h("button",{class:"fvx",text:"✕","aria-label":"Remove from Your maps",title:"Remove",onclick(e){e.preventDefault();saveFavs(favs().filter(y=>y.k!==x.k));yourMaps()}});
     const card=h("a",{class:"lm",href:`models.html#${x.m}/${x.r}/${x.p}`},[del,img,h("b",{text:`${m.name} ${p.label||p.name||x.p}`}),h("span",{text:`${reg?reg.label:x.r} · ${m.init||""} · ${vt}`})]);cards.push(card);
     hpThumb(m,x.r,x.p,f).then(u=>{if(u)img.src=u}).catch(()=>{})}
+  // nothing pinned yet: no empty box, just a one-line hint under Latest model maps
+  if(!cards.length){box.hidden=true;const lt=document.querySelector("#latest .yw-top");if(lt&&!lt.querySelector(".nl-pinhint"))lt.after(h("p",{class:"nl-pinhint",text:"Tip: tap ☆ on any map on the Models page to pin it to the top of this page."}));return}
   cards.push(h("a",{class:"lm nl-pin",href:"models.html"},[h("span",{class:"nl-pinp",text:"+"}),h("span",{text:"Star a map on the Models page to pin it here"})]));row.replaceChildren(...cards);box.hidden=false}
 async function latestMaps(){const box=document.getElementById("latest"),row=document.getElementById("lmRow");if(!box||!M)return;
   const pick=[["hrrr","refc",3,"HRRR future radar"],["gfs","t2m",24,"GFS temperature, this time tomorrow"],["ifs","qpf_tot",1e4,"Euro total precipitation"],["gfs","snow_tot",1e4,"GFS total snowfall"]];
@@ -995,7 +1038,7 @@ function nlInit(){
     if(brand){brand.after(nlSearch());
       const tb=top.querySelector(".themeb");
       top.append(h("button",{class:"nl-themeb","aria-label":"Switch light or dark theme",title:"Light / dark",onclick(){tb&&tb.click()}},[nlSvg("moon",18)]),
-        h("button",{class:"nl-coffee",onclick(){window.open(BMC,"_blank","noopener")}},["Buy me a coffee"]))}}
+        h("button",{class:"nl-coffee","aria-label":"Buy me a coffee",title:"Buy me a coffee",onclick(){window.open(BMC,"_blank","noopener")}},[h("span",{class:"bmc-i","aria-hidden":"true",text:"☕"}),h("span",{class:"bmc-t",text:"Buy me a coffee"})]))}}
   document.querySelectorAll(".top nav a").forEach(a=>a.prepend(nlSvg(keyOf(a.getAttribute("href")))));
   const tabs=document.querySelector(".ptabs"),sheet=document.querySelector(".psheet"),top=document.querySelector(".top");
   if(tabs&&top){top.after(tabs);tabs.after(sheet);
@@ -1004,15 +1047,15 @@ function nlInit(){
     sheet.querySelectorAll("a,button").forEach(a=>{const p=a.querySelector(".pti");if(!p)return;const k=a.classList.contains("psa")?"accuracy":a.classList.contains("psu")?(a.tagName==="A"?"whatsnew":"units"):keyOf(a.getAttribute("href"));p.replaceChildren(nlSvg(k,20));
       if(k==="units"&&a.lastChild&&a.lastChild.nodeType===3){a.title=a.lastChild.textContent;a.lastChild.textContent=UNITS()==="metric"?"Units: metric":"Units: °F"}});
     const mode=document.querySelector(".top .modeb"),pb=document.querySelector(".top .phoneb");
-    if(mode)sheet.append(h("button",{class:"psu",onclick(){mode.click();sheet.hidden=true}},[h("span",{class:"pti"},[nlSvg("learn",20)]),mode.textContent.trim()||"Simple view"]));
+    if(mode)sheet.append(h("button",{class:"psu",onclick(){mode.click();sheet.hidden=true}},[h("span",{class:"pti"},[nlSvg("learn",20)]),isSimple()?"Switch to Expert view":"Switch to Simple view"]));
     if(pb)sheet.append(h("button",{class:"psu",onclick(){pb.click()}},[h("span",{class:"pti"},[nlSvg("models",20)]),"Desktop view"]));
     sheet.append(h("button",{class:"psu nlcoffee",onclick(){window.open(BMC,"_blank","noopener")}},[h("span",{class:"pti"},[nlSvg("coffee",20)]),"Coffee"]))}
 }
 // New look, Models: "How to read" and "Model update times" become two small buttons next to Play, so the map gets the room
 function nlModels(){const bar=document.querySelector(".modwrap .vbar"),vmid=document.querySelector(".modwrap .vmid"),sw=document.querySelector(".schedwrap");if(!bar||!vmid)return;
   vmid.classList.add("nl-hidehelp");
-  const hb=h("button",{class:"nl-tb","aria-pressed":"false",onclick(){const on=vmid.classList.toggle("nl-showhelp");hb.setAttribute("aria-pressed",String(on));if(on)document.querySelector(".modwrap .helpbox")?.scrollIntoView({block:"nearest",behavior:"smooth"})}},[nlSvg("about",16),"How to read"]);
-  const sb=sw&&h("button",{class:"nl-tb","aria-pressed":"false",onclick(){const on=sw.classList.toggle("nl-on");sw.open=on;sb.setAttribute("aria-pressed",String(on));if(on)sw.scrollIntoView({block:"nearest",behavior:"smooth"})}},[nlSvg("mjo",16),"Model update times"]);
+  const hb=h("button",{class:"nl-tb","aria-pressed":"false",onclick(){const on=vmid.classList.toggle("nl-showhelp");hb.setAttribute("aria-pressed",String(on));if(on)document.querySelector(".modwrap .helpbox")?.scrollIntoView({block:"nearest",behavior:"smooth"})}},[nlSvg("about",16),h("span",{class:"nl-tbl",text:"How to read"})]);hb.title="How to read this map";
+  const sb=sw&&h("button",{class:"nl-tb","aria-pressed":"false",onclick(){const on=sw.classList.toggle("nl-on");sw.open=on;sb.setAttribute("aria-pressed",String(on));if(on)sw.scrollIntoView({block:"nearest",behavior:"smooth"})}},[nlSvg("mjo",16),h("span",{class:"nl-tbl",text:"Model update times"})]);if(sb)sb.title="Model update times";
   if(sw)vmid.append(sw);bar.append(h("span",{class:"nl-sp"}),hb,sb);
   // title row from the Final mockup: Models, the model groups, then Run and Region on the right
   const h1=document.querySelector("main>h1"),mt=document.querySelector(".mtabwrap"),sel=document.querySelector(".modwrap .selbar");
@@ -1021,7 +1064,7 @@ function nlModels(){const bar=document.querySelector(".modwrap .vbar"),vmid=docu
 function nlTropical(){
   const ics="data:text/calendar;charset=utf-8,"+encodeURIComponent("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//CommunicateWx//EN\r\nBEGIN:VEVENT\r\nUID:tropical-2027@communicatewx.com\r\nDTSTAMP:20261218T000000Z\r\nDTSTART;VALUE=DATE:20270501\r\nDTEND;VALUE=DATE:20270502\r\nSUMMARY:CommunicateWx Tropical page launches\r\nDESCRIPTION:Hurricane season starts June 1. https://communicatewx.com/tropical.html\r\nURL:https://communicatewx.com/tropical.html\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
   const B={atl:["Atlantic","two_atl_7d0.png"],epac:["East Pacific","two_pac_7d0.png"],cpac:["Central Pacific","two_cpac_7d0.png"]};let cur="atl";
-  const img=h("img",{alt:"National Hurricane Center 7-day tropical weather outlook",loading:"lazy"}),cap=h("p",{class:"nl-trcap"});
+  const img=h("img",{alt:"National Hurricane Center 7-day tropical weather outlook",onload(){this.parentElement.classList.remove("nl-trmiss")},onerror(){this.parentElement.classList.add("nl-trmiss")}}),cap=h("p",{class:"nl-trcap"});
   const tabs=h("div",{class:"nl-trtabs",role:"tablist"});
   const show=()=>{tabs.replaceChildren(...Object.entries(B).map(([k,[n]])=>h("button",{role:"tab","aria-selected":String(k===cur),text:n,onclick(){cur=k;show()}})));
     img.src="https://www.nhc.noaa.gov/xgtwo/"+B[cur][1]+"?t="+Math.floor(Date.now()/9e5);cap.textContent=`Live from the National Hurricane Center: where storms could form in the ${B[cur][0]} over the next 7 days.`};
@@ -1039,7 +1082,7 @@ function nlTropical(){
     h("div",{class:"nl-trhead"},[h("h2",{text:"Right now in the tropics"}),tabs]),
     h("div",{class:"nl-trgrid"},[h("figure",{class:"nl-trmap"},[h("a",{href:"https://www.nhc.noaa.gov/gtwo.php",target:"_blank",rel:"noopener"},[img]),cap]),
       h("aside",{class:"nl-trside"},[h("div",{class:"nl-trcard"},[h("h3",{text:"Active storms"}),storms]),
-        h("div",{class:"nl-trcard"},[h("h3",{text:"Coming in May"}),h("ul",{},["Every active storm with its cone","Hurricane model tracks (spaghetti plots)","Ensemble tracks and intensity","What it means for your town"].map(t=>h("li",{text:t})))])])]))}
+        h("div",{class:"nl-trcard"},[h("h3",{text:"Coming in May"}),h("ul",{},["Every active storm with its cone","Hurricane model tracks (spaghetti plots)","Ensemble tracks and intensity","What it means for your town"].map(t=>h("li",{text:t}))),h("p",{class:"nl-trnow"},["Already here: the HAFS hurricane model's maps, under ",h("a",{href:"models.html",text:"Models → Tropical"}),", whenever a storm is active."])])])]))}
 // New look, About (Final mockup AboutB): same words, rearranged into cards; the legal text folds into sections
 function nlAbout(){
   const q=c=>document.querySelector(c),secs=[...document.querySelectorAll("main .ab-sec")],by=t=>secs.find(x=>(x.querySelector("h2")||{}).textContent===t);
@@ -1077,8 +1120,13 @@ async function init(){
     homeNew();
     photoFallback(".homefoot .photo");
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
-    if(sky){const upd=()=>{sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
-      cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000)}try{M=await loadManifest()}catch(e){}yourWeather();next18();whatChanged();yourMaps();latestMaps();if(firstOnce("cwx.tourHome"))setTimeout(homeTour,1500);return}
+    if(sky){let looping=false;const upd=()=>{if(looping)return;sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
+      cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000);
+      // the last hour as a loop, on request (NOAA's loop is about 8 MB, too much to load for everyone)
+      const pb=h("button",{class:"nl-satplay",type:"button",text:"▶ Play the last hour",onclick(){if(looping){looping=false;pb.textContent="▶ Play the last hour";upd();return}
+        looping=true;pb.textContent="Loading the loop…";const im=new Image();im.onload=()=>{if(!looping)return;sky.src=im.src;pb.textContent="■ Stop";cap.textContent="The last hour from GOES-19, 12 pictures 5 minutes apart"};
+        im.onerror=()=>{looping=false;pb.textContent="Loop not available right now"};im.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/GOES19-CONUS-GEOCOLOR-625x375.gif?t="+Math.floor(Date.now()/300000)}});
+      (sky.closest("figure")||sky.parentElement).append(pb)}try{M=await loadManifest()}catch(e){}yourWeather();homeHeadline().catch(()=>{});next18();whatChanged();yourMaps();latestMaps();if(firstOnce("cwx.tourHome")){const hero=document.querySelector(".home .hero")||app,b=h("button",{class:"nl-tourbtn",text:"New here? Take the 1-minute tour",onclick(){b.remove();homeTour()}});hero.append(b)}return}
   if(D.page==="towns"){document.getElementById("tick")?.remove();return}
   if(D.page==="tropical"){document.getElementById("tick")?.remove();nlTropical();return}
   if(["obs","race","accuracy"].includes(D.page)){document.getElementById("tick")?.remove();({obs:window.obsPage,race:window.racePage,accuracy:window.accuracyPage})[D.page]();return}

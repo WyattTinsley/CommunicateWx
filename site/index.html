@@ -35,12 +35,18 @@
 <section class="yourwx" id="yourwx" aria-labelledby="yw-h">
   <div class="yw-top"><h2 id="yw-h">Your weather</h2><a id="ywTown" href="forecast.html">Pick your town →</a></div>
   <div class="yw-grid">
-    <div class="yw-now" id="ywNow"></div>
+    <div class="yw-now" id="ywNow"><p class="al-none">Pick your town (any US city, town or ZIP code) to see what it's doing right now, official alerts, and the next 18 hours from the HRRR model. Your 7-day forecast compares the GFS, Euro, Canadian, UK Met Office, AI models and ensembles.</p></div>
     <div class="yw-alerts" id="ywAlerts"></div>
   </div>
   <div id="next18" hidden></div>
   <div id="changed" hidden></div>
 </section>
+
+<nav class="nl-try" aria-label="Try these">
+  <a href="radar.html#ptype"><b>Rain, snow or ice?</b><span>Live radar coloured by what's falling</span></a>
+  <a href="forecast.html#plans"><b>Best days for outdoor plans</b><span>Running, yard work, events and stargazing, rated for your week</span></a>
+  <a href="accuracy.html"><b>Which model has been right?</b><span>Every model scored against real airport readings</span></a>
+</nav>
 
 <section class="latest" id="favs" aria-labelledby="fv-h" hidden>
   <div class="yw-top"><h2 id="fv-h">Your maps</h2><a href="models.html">Add more →</a></div>
@@ -54,6 +60,7 @@
 
 <section class="notes" id="notes" aria-labelledby="n-h">
   <h2 id="n-h">What's new</h2>
+  <!--WN--><p class="hn-static"><a href="whatsnew.html">Every update to the site →</a></p><!--/WN-->
 </section>
 
 <section class="support">

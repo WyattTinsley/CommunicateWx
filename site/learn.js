@@ -294,6 +294,10 @@ async function realProfile(box){
 
 // ---------------------------------------------------------------- town picker: ZIP code, or state then airport
 // all: [{id,n,st,sn,lat?,lon?}]; loadState(st) -> {ID:{lat,lon}} for finding the nearest airport when the index has no coordinates
+// Is the sun up at this spot and time? (solar elevation above -0.83°, i.e. between sunrise and sunset; good to a minute or two)
+function sunUp(lat,lon,ms=Date.now()){const r=Math.PI/180,d=ms/864e5-10957.5,g=(357.529+.98560028*d)*r,q=280.459+.98564736*d,L=(q+1.915*Math.sin(g)+.02*Math.sin(2*g))*r,e=(23.439-3.6e-7*d)*r;
+  const dec=Math.asin(Math.sin(e)*Math.sin(L)),ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),gmst=(18.697374558+24.06570982441908*d)%24,ha=(gmst*15+lon)*r-ra;
+  return Math.asin(Math.sin(lat*r)*Math.sin(dec)+Math.cos(lat*r)*Math.cos(dec)*Math.cos(ha))/r>-.83}
 let ZIPS=null,PLACES=null;
 // ---- Your place: a real city/town (or your GPS spot) on top of the airport whose model data feeds it.
 // Saved on this device only: localStorage "cwx.place" = {n:"Hampton",st:"VA",lat,lon,ap:"KLFI"}. The place applies only
@@ -318,7 +322,13 @@ function townPicker(all,cur,onPick,loadState,withGeo){
   const go=h("button",{class:"btn2",text:"Go",onclick:search});
   const ss=h("select",{"aria-label":"State"},byState.map(([st,nm])=>h("option",{value:st,text:nm})));
   const as=h("select",{"aria-label":"Airport","class":"apsel"});
-  const fill=st=>{as.replaceChildren(...all.filter(a=>a.st===st).sort((a,b)=>(b.big?1:0)-(a.big?1:0)||a.n.localeCompare(b.n)).map(a=>h("option",{value:a.id,text:`${a.n} (${a.id})`})))};
+  // airports listed by the town they serve ("Hampton · Langley AFB"), in two labelled groups; town names fill in once the town list is loaded
+  let PL=null;const townOf=a=>{if(!PL||a.lat==null)return null;let best=null,bd=1e9;for(const r of PL){if(r[1]!==a.st)continue;const d=(r[2]/100-a.lat)**2+((r[3]/100-a.lon)*Math.cos(a.lat*Math.PI/180))**2;if(d<bd){bd=d;best=r[0]}}return bd<.06?best:null};
+  const optText=a=>{const t=townOf(a);return t&&!a.n.toLowerCase().includes(t.toLowerCase())?`${t} · ${a.n} (${a.id})`:`${a.n} (${a.id})`};
+  const fill=st=>{const L=all.filter(a=>a.st===st).map(a=>({a,t:optText(a)})).sort((x,y)=>x.t.localeCompare(y.t)),big=L.filter(x=>x.a.big),small=L.filter(x=>!x.a.big),cur=as.value;
+    const opt=x=>h("option",{value:x.a.id,text:x.t});
+    as.replaceChildren(...(big.length&&small.length?[h("optgroup",{label:"Main airports"},big.map(opt)),h("optgroup",{label:"Smaller airfields"},small.map(opt))]:L.map(opt)));if(cur&&L.some(x=>x.a.id===cur))as.value=cur};
+  setTimeout(()=>loadPlaces().then(P=>{PL=P;fill(ss.value)}).catch(()=>{}),1500);
   const sync=id=>{const a=all.find(x=>x.id===id);if(!a)return;ss.value=a.st;fill(a.st);as.value=id};
   ss.onchange=()=>{PLACE.clear();fill(ss.value);onPick(as.value)};as.onchange=()=>{PLACE.clear();onPick(as.value)};
   // nearest airport with model data to a point
@@ -365,7 +375,9 @@ function townPicker(all,cur,onPick,loadState,withGeo){
     h("div",{class:"tprow"},[h("label",{class:"tplab",text:"Or pick an airport"}),ss,as])]),sync}}
 
 // ---------------------------------------------------------------- shared header pieces (called from app.js shell())
-function modeToggle(){return h("button",{class:"modeb",title:"Simple view lists the most-used products; Expert view lists every product",text:isSimple()?"Simple view":"Expert view","aria-label":"Switch between simple and expert view",onclick(){setMode(isSimple()?"expert":"simple")}})}
+// a two-way switch: both words show, the one in use is lit, so it's clear which view you're in
+function modeToggle(){const sim=isSimple();return h("button",{class:"modeb",role:"switch","aria-checked":String(!sim),title:"Simple view lists the most-used maps; Expert view lists every map and adds forecaster details (Z times, forecast hours)","aria-label":"Expert view",onclick(){setMode(sim?"expert":"simple")}},
+  [h("span",{class:sim?"on":"",text:"Simple"}),h("span",{class:sim?"":"on",text:"Expert"})])}
 
 // Glossary bubble: one floating box, placed under (or above) the word and always kept inside the screen,
 // so on a phone a definition near the right edge never runs off the side.

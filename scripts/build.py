@@ -495,6 +495,19 @@ try:
     (OUT / "towns.json").write_text(json.dumps([[s_, a["city"], a["st"], a["id"]] for s_, a in towns], separators=(",", ":")))
     print("town pages:", len(towns))
 except Exception as e: print("town pages:", type(e).__name__, str(e)[:150]); traceback.print_exc()
+# Home without JavaScript (search engines, link previews): the newest What's new items written into index.html
+try:
+    import html as _hh, re as _re
+    _ix = ROOT / "site" / "index.html"
+    _wn = json.loads((ROOT / "site" / "whatsnew.json").read_text())
+    _it = [(d["date"], k, t) for d in _wn for k, t in d["items"]][:6]
+    _li = "".join(f'<li><span class="hn-tag hn-{k if k != "fix" else "fixed"}">{ {"new": "New", "improved": "Improved"}.get(k, "Fixed")}</span><span class="hn-t">{_hh.escape(t)}</span><time class="hn-d" datetime="{d}">{_hh.escape(d)}</time></li>' for d, k, t in _it)
+    _new = f'<!--WN--><ul class="hn-list hn-static">{_li}</ul><p class="hn-static"><a href="whatsnew.html">Every update to the site →</a></p><!--/WN-->'
+    _src = _ix.read_text()
+    if "<!--WN-->" in _src: _ix.write_text(_re.sub(r"<!--WN-->.*?<!--/WN-->", lambda _m: _new, _src, flags=_re.S))
+except Exception as _e:
+    print("home what's new:", _e)
+
 # Share previews: a small page per popular map (map-gfs-snow_tot.html) whose preview image is that map's latest
 # CONUS frame, so a shared link shows the map on X, Facebook, iMessage... The page sends visitors on to the Models page.
 try:

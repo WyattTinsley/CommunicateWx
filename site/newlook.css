@@ -886,3 +886,75 @@ html.nl.phone .tpick input.cityin{width:100%}html.nl.phone .tpsrch{flex:1 1 100%
 .tpsug-o[aria-selected=true],.tpsug-o:hover{background:var(--bg)}
 .tpsug-none{padding:10px 16px;color:var(--mute);font-size:14px}
 html.nl .fc-head .fc-src{margin:2px 0 6px;color:var(--mute)}
+/* "Do the models agree?": rows that don't cover the whole week */
+.mtbl tr.part td{opacity:.5}.mtbl td small{display:block;font-weight:500;font-size:11.5px;color:var(--mute)}
+.n18src{font:500 13px Barlow,sans-serif;color:var(--mute);letter-spacing:0}
+.dtemp .dlo{font-size:12px;font-weight:500;color:var(--mute);margin-left:4px}
+.rs-wheelhint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:900;background:rgba(10,20,32,.85);color:#fff;padding:10px 16px;border-radius:12px;font:600 14px Barlow,sans-serif;pointer-events:none}
+/* outlook maps: a grey box while loading, and a plain message (with the link) if the source doesn't answer */
+.ol-fig>a{display:block;min-height:140px;background:var(--bg);border-radius:12px}
+.ol-miss>a{display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;color:var(--mute);text-decoration:none;font-size:14px}
+.ol-miss>a::after{content:"This map didn't load. Tap to open it on the agency's site ↗"}
+.ol-miss figcaption::after{content:none}
+.nl-trmap>a{display:block;min-height:220px;background:var(--bg);border-radius:14px}
+.nl-trmap>a.nl-trmiss{display:flex;align-items:center;justify-content:center;color:var(--mute);text-decoration:none;padding:20px;text-align:center}
+.nl-trmap>a.nl-trmiss img{display:none}.nl-trmap>a.nl-trmiss::after{content:"The hurricane center's map didn't load. Tap to open it on nhc.noaa.gov ↗"}
+/* Models first-visit tips: one slim line, opens on tap, so the map stays near the top */
+.tips.tips-mini{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:6px 12px}
+.tips-mini .tips-open{background:none;border:0;padding:0;margin:0;cursor:pointer;color:var(--ink);font:700 16px "Barlow Condensed",sans-serif}
+.tips-mini ul{flex:1 0 100%;margin:4px 0}.tips-mini .tips-x{margin:0 0 0 auto;padding:4px 12px}
+/* Home: the tour waits for a tap */
+.nl-tourbtn{position:absolute;right:18px;bottom:18px;z-index:5;background:var(--acc,#f2a900);color:#111;border:0;border-radius:999px;padding:10px 18px;font:700 15px Barlow,sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+html.nl .home .hero{position:relative}
+/* Models: a spinner until the first map is drawn (it used to be an empty white box) */
+.vstage.ldg{position:relative;min-height:300px}
+.vstage.ldg .mapcv{visibility:hidden}
+.vstage.ldg::before{content:"";position:absolute;left:50%;top:150px;width:38px;height:38px;margin:-19px 0 0 -19px;border:4px solid var(--ln);border-top-color:var(--acc,#f2a900);border-radius:50%;animation:cwxspin .8s linear infinite;z-index:2}
+.vstage.ldg::after{content:"Loading the map…";position:absolute;left:0;right:0;top:186px;text-align:center;color:var(--mute);font-size:14px}
+@keyframes cwxspin{to{transform:rotate(360deg)}}
+/* What's new on Home: rounded boxes (not pills) so three-line items read well, with the date */
+html.nl .hn-list li{border-radius:14px;align-items:flex-start}
+.hn-list .hn-t{flex:1}.hn-list .hn-d{flex:none;font-size:12px;color:var(--mute);white-space:nowrap;padding-top:2px}
+/* radar colour key: bigger cells, with words under them */
+html.nl .nl-rbelow .rs-key{position:relative;padding:8px 16px 26px;border-radius:18px}
+html.nl .nl-rbelow .rs-key i{width:24px;height:14px;line-height:14px;font-size:10px}
+.rkeyw{position:absolute;left:0;right:0;bottom:6px;height:14px}
+.rkw{position:absolute;font-size:11.5px;font-weight:600;color:#cfdbe8;white-space:nowrap}
+/* Simple / Expert switch */
+.top .modeb{display:inline-flex;gap:2px;padding:3px!important}
+.top .modeb span{padding:5px 10px;border-radius:999px;color:#9fb3c8}
+.top .modeb span.on{background:#fff;color:#0b1b30;font-weight:700}
+/* Home headline: the week in one sentence */
+.nl-headline{display:block;background:var(--hd,#0b1b30);color:#fff;border-radius:var(--r,22px);padding:18px 24px;margin:0 0 16px;text-decoration:none}
+.nl-headline small{display:block;color:#9fb3c8;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px}
+.nl-headline b{display:block;font:700 26px/1.2 "Barlow Condensed",sans-serif}
+.nl-headline .nl-hlsrc{display:block;margin-top:6px;color:#f2c14b;font-size:14px;font-weight:600}
+/* "Do the models agree?" dot strip */
+.agstrip{width:100%;height:auto;display:block}
+.agstrip .ag-lab{font:700 13px Barlow,sans-serif;fill:var(--ink)}.agstrip .ag-ax{font:12px Barlow,sans-serif;fill:var(--mute)}
+.agstrip .ag-day{font:700 13px Barlow,sans-serif;fill:var(--ink)}.agstrip .ag-grid{stroke:var(--ln);stroke-width:1}
+.agstrip .ag-rng{stroke:var(--mute);stroke-width:10;stroke-linecap:round;opacity:.18}
+.ag-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin:0 0 6px}.ag-leg span{display:inline-flex;align-items:center;gap:5px}
+.ag-dot{display:inline-block;width:10px;height:10px;border-radius:50%}
+.ag-num{margin-top:8px}.ag-num summary{cursor:pointer;font-weight:700;padding:6px 0}
+.nl-pinhint{margin:-4px 0 10px;color:var(--mute);font-size:14px}
+.nl-hsat{position:relative}.nl-satplay{position:absolute;left:12px;top:12px;z-index:3;background:rgba(8,18,30,.8);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:7px 14px;font:700 13.5px Barlow,sans-serif;cursor:pointer}
+/* My Forecast: 7 day cards in a 4-wide grid left a gap; Today takes two slots so the rows come out even */
+html.nl:not(.phone) .dgrid>.dcard:first-child{grid-column:span 2}
+/* Home next 18 hours: however many chips there are, they fill the row */
+@media(min-width:1101px){html.nl:not(.phone) .nl-n18row{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}}
+/* Home: the most distinctive tools, one tap away */
+.nl-try{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 26px}
+.nl-try a{display:block;background:var(--pn);border-radius:var(--r,22px);box-shadow:var(--sh);padding:16px 20px;text-decoration:none;color:var(--ink)}
+.nl-try b{display:block;font:700 20px "Barlow Condensed",sans-serif;margin-bottom:2px}.nl-try span{color:var(--mute);font-size:14px}
+html.nl.phone .nl-try{grid-template-columns:1fr;gap:8px}
+/* radar: the site name and the map-style menu wrap instead of overlapping; light maps get a light background past the tiles */
+html.nl .rscope .rs-top{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}
+html.nl .rscope .rs-id{max-width:min(360px,100%)}html.nl .rscope .rs-site{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rscope.rs-light .rsmap{background:#dfe6ec}
+/* narrower desktops (about 1024-1250 px): header in two rows, not three, and the map controls in fewer rows */
+@media(max-width:1250px){html.nl:not(.phone) .nl-search{flex-basis:160px;max-width:300px;margin-left:14px}
+  html.nl:not(.phone) .nl-coffee{padding-left:14px;padding-right:14px}
+  html.nl:not(.phone) .modwrap .nl-tb .nl-tbl{display:none}html.nl:not(.phone) .modwrap .nl-tb{padding:8px 10px}}
+html.nl .nl-coffee .bmc-i{display:none}
+@media(max-width:1250px){html.nl:not(.phone) .nl-coffee .bmc-t{display:none}html.nl:not(.phone) .nl-coffee .bmc-i{display:inline;font-size:18px}html.nl:not(.phone) .nl-coffee{padding:0 12px}}

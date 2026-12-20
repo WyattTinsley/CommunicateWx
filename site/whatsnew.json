@@ -3,6 +3,26 @@
   "date": "2026-12-20",
   "items": [
    [
+    "improved",
+    "When a model's newest run is still coming in, My Forecast and Meteograms use its last complete run instead of showing a half-empty week."
+   ],
+   [
+    "new",
+    "\"Do the models agree?\" is now a dot chart: one dot per model, each day, so you can see the spread at a glance."
+   ],
+   [
+    "new",
+    "Home starts with one sentence about your week ahead, and the satellite picture can play the last hour."
+   ],
+   [
+    "improved",
+    "Radar no longer zooms out when you scroll past it (click the map first), and the colour key says light, moderate, heavy and hail."
+   ],
+   [
+    "improved",
+    "Night lows are labelled as night lows, icons follow real sunrise and sunset, and the Models page shows times in your time zone first."
+   ],
+   [
     "new",
     "Pick your actual town on My Forecast: type a city like Hampton, VA (or a ZIP code) and the forecast and alerts are for that town. The search at the top finds towns too."
    ],
