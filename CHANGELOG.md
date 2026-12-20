@@ -3,6 +3,13 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 20, 2026
+
+- **Models page groups.** UKMO Global moved to Short-range and GFS-Wave to Long Range. New **Tropical** group next to Global for the HAFS-A hurricane model; it is always shown, and says "No storms active right now" when HAFS has no run.
+- **Pick a real city.** My Forecast (and Outlooks) now take a city or town name ("Hampton, VA") or a ZIP code, with suggestions as you type. The page is titled with the town, alerts come from weather.gov for the town's own spot, and the model numbers still come from the nearest airport with model data (named under the title). The header search finds cities and ZIP codes too. The town list is `site/places.json` (~30,000 places), made from zips.json by `scripts/make_places.py`; nothing typed leaves the device.
+- **Phone dark mode fix.** With a phone in dark mode (and no light/dark choice saved on the site), "Do the models agree?" showed white numbers on light bubbles. The site now follows the phone's setting for every dark-mode style, so that table and the other coloured boxes read right.
+- **Radar dots on phones.** Each NEXRAD site dot now has a larger invisible tap area (about a fingertip) and slightly bigger dots on touch screens, so tapping a radar switches to it instead of missing.
+
 ## December 19, 2026
 
 - **Old look retired.** Everyone gets the new look; ?look=old does nothing now and the saved "old" choice is cleared on the next visit. Removed the old-look code paths: the old Next 18 hours row, old What changed box, old Right now card, old Your maps ending, the old small hourly graph and "Show all hours" toggle on My Forecast, and the NL checks across forecast/learn/meteo/outlooks/radar/tools. Plus the CSS only those used (old Next 18 hours cells, old What changed list, old radar control bar). The What's new note about ?look=old was taken out. Every page opened clean at phone and laptop size after.

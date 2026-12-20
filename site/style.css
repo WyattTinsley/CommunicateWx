@@ -145,6 +145,7 @@ body[data-page=home] main{max-width:none;padding:0}
 .tabs .ensb .car{display:inline-block;margin-left:6px;font-size:.8em;transition:transform .15s}.tabs .ensb[aria-expanded=true] .car{transform:rotate(180deg)}
 .mmenu{position:absolute;z-index:40;min-width:200px;background:var(--pn);border:1px solid var(--ln);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.28);padding:4px 0}
 .mmenu .mmh{padding:6px 14px 4px;font:600 12px Barlow,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.mmenu .mmempty{margin:0;padding:8px 14px 12px;max-width:280px;font-size:14px;line-height:1.4;color:var(--mute);white-space:normal}
 .mmenu button{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;padding:8px 14px;font:600 16px "Barlow Condensed",sans-serif;color:var(--ink);cursor:pointer}
 .mmenu button:hover:not(:disabled),.mmenu button:focus-visible{background:color-mix(in srgb,var(--acc) 14%,transparent);outline:none}
 .mmenu button[aria-checked=true]{border-left-color:var(--acc);color:var(--acc)}.mmenu button:disabled{color:var(--mute);opacity:.6;cursor:default}

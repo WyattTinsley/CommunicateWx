@@ -877,3 +877,12 @@ html.nl .fc-plans{border:0;border-radius:var(--r);box-shadow:var(--sh)}
 html.nl .fc-plans h3{font:700 30px "Barlow Condensed",sans-serif}
 html.nl .odp td{border-radius:10px}
 html.nl.phone .odp{min-width:0;border-spacing:3px}html.nl.phone .odp thead th:first-child{width:78px}html.nl.phone .odp tbody th{font-size:13px;line-height:1.15}html.nl.phone .odp td{font-size:11px;padding:7px 0}html.nl.phone .odp thead th{font-size:11px}
+/* town search (My Forecast, Outlooks): type a city, pick from the list */
+.tpsrch{position:relative;display:inline-block}
+html.nl .tpick input.cityin,.tpick input.cityin{width:230px;letter-spacing:normal}
+html.nl.phone .tpick input.cityin{width:100%}html.nl.phone .tpsrch{flex:1 1 100%!important;display:block}
+.tpsug{position:absolute;left:0;top:calc(100% + 4px);min-width:100%;width:max-content;max-width:min(340px,90vw);max-height:320px;overflow:auto;background:var(--pn);color:var(--ink);border:1px solid var(--ln);border-radius:14px;box-shadow:0 10px 28px rgba(10,27,48,.18);z-index:60;padding:4px 0}
+.tpsug-o{padding:10px 16px;cursor:pointer;font-size:15px}.tpsug-o span{color:var(--mute)}
+.tpsug-o[aria-selected=true],.tpsug-o:hover{background:var(--bg)}
+.tpsug-none{padding:10px 16px;color:var(--mute);font-size:14px}
+html.nl .fc-head .fc-src{margin:2px 0 6px;color:var(--mute)}

@@ -133,6 +133,7 @@ function scope(box,sw){
   let layers=[],timer=null,ring=null,siteLayer=L.layerGroup().addTo(map),warnLayer=L.layerGroup({pane:"warn"}),zoneLayer=L.layerGroup({pane:"zones"}),me=null;
   // Warning shapes on one canvas each instead of hundreds of SVG paths: SVG redraws every county outline on every pan and zoom.
   const zoneR=L.canvas({pane:"zones",padding:.3}),warnR=L.canvas({pane:"warn",padding:.3});
+  const TOUCH=matchMedia("(pointer:coarse)").matches||"ontouchstart" in window;
   const P=()=>PRODS.find(p=>p[0]===S.prod)||PRODS[0],single=()=>!["MOSAIC","HRRR","PTYPE"].includes(S.prod);
   const site=()=>S.sites.find(s=>s.id===S.site)||{id:S.site,name:"",lat:37.2,lon:-77};
   const icao=s=>s.id.length>3?s.id:((s.lat>50||s.lon<-140)?"P":(s.lat<20&&s.lon>-70)?"T":"K")+s.id;   // KAKQ, PAHG, TJUA
@@ -207,9 +208,14 @@ function scope(box,sw){
     drawRing()}
   function drawRing(){if(ring){map.removeLayer(ring);ring=null}if(!single())return;const s=site();ring=L.circle([s.lat,s.lon],{radius:230e3,color:"#ffffff",weight:1,opacity:.25,fill:false,dashArray:"4 6",interactive:false}).addTo(map)}
   function pick(id,fly){S.site=id;save();drawSites();if(!single()){S.prod="N0B";drawProds()}avail=null;products();load();const s=site();if(fly)map.flyTo([s.lat,s.lon],Math.max(map.getZoom(),7.5),{duration:.8})}
-  function drawSites(){siteLayer.clearLayers();S.sites.forEach(s=>{const on=s.id===S.site;
-    const m=L.circleMarker([s.lat,s.lon],{pane:"sites",radius:on?7:4.5,color:on?"#f2b230":"#cfd8e3",weight:on?3:1.5,fillColor:on?"#f2b230":"#1b2633",fillOpacity:1});
-    m.bindTooltip(`${icao(s)} · ${s.name}`,{direction:"top",offset:[0,-6]});m.on("click",e=>{L.DomEvent.stop(e);pick(s.id,false)});siteLayer.addLayer(m)})}
+  // the dots are ~10 px and a fingertip ~40, so each dot gets an invisible, larger ring that also takes the tap
+  // (phones could only pick a radar by a near-perfect tap). Rings go in first so every dot sits on top of them.
+  function drawSites(){siteLayer.clearLayers();const go=s=>e=>{L.DomEvent.stop(e);pick(s.id,false)},dots={};
+    S.sites.forEach(s=>{const hit=L.circleMarker([s.lat,s.lon],{pane:"sites",radius:TOUCH?20:10,stroke:false,fill:true,fillOpacity:0,bubblingMouseEvents:false});
+      hit.on("click",go(s));hit.on("mouseover",()=>dots[s.id]?.openTooltip());hit.on("mouseout",()=>dots[s.id]?.closeTooltip());siteLayer.addLayer(hit)});
+    S.sites.forEach(s=>{const on=s.id===S.site;
+      const m=L.circleMarker([s.lat,s.lon],{pane:"sites",radius:on?(TOUCH?8:7):(TOUCH?5.5:4.5),color:on?"#f2b230":"#cfd8e3",weight:on?3:1.5,fillColor:on?"#f2b230":"#1b2633",fillOpacity:1,bubblingMouseEvents:false});
+      m.bindTooltip(`${icao(s)} · ${s.name}`,{direction:"top",offset:[0,-6]});m.on("click",go(s));dots[s.id]=m;siteLayer.addLayer(m)})}
   async function sites(){try{const j=await fetch(`${IEM}/json/radar.py?operation=available&start=${iso(new Date())}`).then(r=>r.json());
       S.sites=(j.radars||[]).filter(r=>r.type==="NEXRAD").map(r=>({id:r.id,name:r.name,lat:r.lat,lon:r.lon}));drawSites();head();drawRing()}catch(e){}}
   // NWS alerts: live storm-based warnings (tornado, severe thunderstorm, flash flood...) on top, and underneath every

@@ -294,36 +294,75 @@ async function realProfile(box){
 
 // ---------------------------------------------------------------- town picker: ZIP code, or state then airport
 // all: [{id,n,st,sn,lat?,lon?}]; loadState(st) -> {ID:{lat,lon}} for finding the nearest airport when the index has no coordinates
-let ZIPS=null;
+let ZIPS=null,PLACES=null;
+// ---- Your place: a real city/town (or your GPS spot) on top of the airport whose model data feeds it.
+// Saved on this device only: localStorage "cwx.place" = {n:"Hampton",st:"VA",lat,lon,ap:"KLFI"}. The place applies only
+// while its airport is the picked one, so choosing an airport from the list goes back to plain airport names.
+const PLACE={get(){try{return JSON.parse(localStorage.getItem("cwx.place")||"null")}catch(e){return null}},
+  set(p){try{localStorage.setItem("cwx.place",JSON.stringify(p))}catch(e){}},clear(){try{localStorage.removeItem("cwx.place")}catch(e){}}};
+// the airport, dressed as the place: name "Hampton, VA", the place's own lat/lon (alerts, NWS forecast, nearest ensemble point)
+function withPlace(a){const p=PLACE.get();if(!a||!p||p.ap!==a.id)return a;return{...a,n:`${p.n}, ${p.st}`,lat:p.lat,lon:p.lon,place:p,apn:a.n}}
+const loadPlaces=()=>PLACES||(PLACES=fetch("places.json").then(r=>{if(!r.ok)throw 0;return r.json()}).catch(e=>{PLACES=null;throw e}));
+const ST_NAMES={AL:"alabama",AK:"alaska",AZ:"arizona",AR:"arkansas",CA:"california",CO:"colorado",CT:"connecticut",DE:"delaware",DC:"district of columbia",FL:"florida",GA:"georgia",HI:"hawaii",ID:"idaho",IL:"illinois",IN:"indiana",IA:"iowa",KS:"kansas",KY:"kentucky",LA:"louisiana",ME:"maine",MD:"maryland",MA:"massachusetts",MI:"michigan",MN:"minnesota",MS:"mississippi",MO:"missouri",MT:"montana",NE:"nebraska",NV:"nevada",NH:"new hampshire",NJ:"new jersey",NM:"new mexico",NY:"new york",NC:"north carolina",ND:"north dakota",OH:"ohio",OK:"oklahoma",OR:"oregon",PA:"pennsylvania",RI:"rhode island",SC:"south carolina",SD:"south dakota",TN:"tennessee",TX:"texas",UT:"utah",VT:"vermont",VA:"virginia",WA:"washington",WV:"west virginia",WI:"wisconsin",WY:"wyoming",PR:"puerto rico",GU:"guam",VI:"virgin islands"};
+// "hampton va", "Hampton, Virginia", "newport n" → best matches, biggest places first
+function placeMatches(P,q){q=q.toLowerCase().replace(/[.]/g,"").replace(/\s+/g," ").trim();if(q.length<2)return[];
+  let name=q,st=null;const m=q.match(/^(.*?)[ ,]+([a-z ]+)$/);
+  if(m){const t=m[2].trim(),code=Object.keys(ST_NAMES).find(k=>k.toLowerCase()===t||ST_NAMES[k]===t);if(code&&m[1].trim()){name=m[1].replace(/,$/,"").trim();st=code}}
+  const out=[];for(const r of P){if(st&&r[1]!==st)continue;const n=r[0].toLowerCase();if(n.startsWith(name)){out.push(r);if(out.length>=40)break}}
+  return out.sort((a,b)=>(a[0].toLowerCase()===name?0:1)-(b[0].toLowerCase()===name?0:1)||b[4]-a[4]).slice(0,8)}
 function townPicker(all,cur,onPick,loadState,withGeo){
   const byState=[...new Map(all.map(a=>[a.st,a.sn])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
-  const zin=h("input",{type:"text",inputmode:"numeric",maxlength:5,pattern:"[0-9]{5}",placeholder:"ZIP code",class:"zipin","aria-label":"ZIP code"});
+  const zin=h("input",{type:"search",inputmode:"search",autocomplete:"off",spellcheck:"false",placeholder:"City, town or ZIP",class:"zipin cityin","aria-label":"City, town or ZIP code",role:"combobox","aria-expanded":"false","aria-controls":"tpsug","aria-autocomplete":"list"});
+  const sug=h("div",{class:"tpsug",id:"tpsug",role:"listbox",hidden:true}),wrap=h("span",{class:"tpsrch"},[zin,sug]);
   const zmsg=h("div",{class:"zmsg"});
-  const go=h("button",{class:"btn2",text:"Go",onclick:zip});zin.onkeydown=e=>{if(e.key==="Enter")zip()};
+  const go=h("button",{class:"btn2",text:"Go",onclick:search});
   const ss=h("select",{"aria-label":"State"},byState.map(([st,nm])=>h("option",{value:st,text:nm})));
   const as=h("select",{"aria-label":"Airport","class":"apsel"});
   const fill=st=>{as.replaceChildren(...all.filter(a=>a.st===st).sort((a,b)=>(b.big?1:0)-(a.big?1:0)||a.n.localeCompare(b.n)).map(a=>h("option",{value:a.id,text:`${a.n} (${a.id})`})))};
   const sync=id=>{const a=all.find(x=>x.id===id);if(!a)return;ss.value=a.st;fill(a.st);as.value=id};
-  ss.onchange=()=>{fill(ss.value);onPick(as.value)};as.onchange=()=>onPick(as.value);
-  async function zip(){const z=zin.value.trim();if(!/^\d{5}$/.test(z)){zmsg.textContent="Enter a 5-digit ZIP code.";return}
-    zmsg.textContent="Looking it up on your device…";
-    try{ZIPS=ZIPS||await fetch("zips.json").then(r=>r.json())}catch(e){zmsg.textContent="Couldn't load the ZIP list. Pick your state and airport below instead.";return}
-    const Z=ZIPS[z];if(!Z){zmsg.textContent="That ZIP code isn't in our list. Pick your state and airport below instead.";return}
-    const la=Z[0]/100,lo=Z[1]/100;let best=null,bd=1e9;
-    const cand=all.filter(a=>a.lat!=null);
-    const consider=(id,a)=>{const d=(a.lat-la)**2+((a.lon-lo)*Math.cos(la*Math.PI/180))**2;if(d<bd){bd=d;best=id}};
-    if(cand.length)cand.forEach(a=>consider(a.id,a));
-    else if(loadState){try{const A=await loadState(Z[3]);Object.entries(A||{}).forEach(([id,a])=>consider(id,a))}catch(e){}}
-    if(!best){zmsg.textContent="Couldn't find a nearby airport. Pick from the list below.";return}
-    const a=all.find(x=>x.id===best),mi=Math.sqrt(bd)*69;
-    zmsg.textContent=`${Z[2]}, ${Z[3]} → nearest forecast point: ${a?a.n:best} (${Math.round(mi)} mi away).`;zin.value="";sync(best);onPick(best)}
+  ss.onchange=()=>{PLACE.clear();fill(ss.value);onPick(as.value)};as.onchange=()=>{PLACE.clear();onPick(as.value)};
+  // nearest airport with model data to a point
+  async function nearest(la,lo,st){let best=null,bd=1e9;const consider=(id,a)=>{const d=(a.lat-la)**2+((a.lon-lo)*Math.cos(la*Math.PI/180))**2;if(d<bd){bd=d;best=id}};
+    const cand=all.filter(a=>a.lat!=null);if(cand.length)cand.forEach(a=>consider(a.id,a));
+    else if(loadState&&st){try{const A=await loadState(st);Object.entries(A||{}).forEach(([id,a])=>consider(id,a))}catch(e){}}
+    return best?{id:best,mi:Math.sqrt(bd)*69}:null}
+  async function usePlace(n,st,la,lo){const b=await nearest(la,lo,st);if(!b){zmsg.textContent="Couldn't find a nearby forecast point. Pick from the list instead.";return}
+    const a=all.find(x=>x.id===b.id);PLACE.set({n,st,lat:+la.toFixed(3),lon:+lo.toFixed(3),ap:b.id});
+    zmsg.textContent=`${n}, ${st}. Model numbers come from the nearest airport with model data: ${a?a.n:b.id} (${b.id}, ${Math.round(b.mi)} mi away).`;
+    zin.value="";hideSug();sync(b.id);onPick(b.id)}
+  let opts=[],act=-1;
+  const hideSug=()=>{sug.hidden=true;zin.setAttribute("aria-expanded","false");act=-1};
+  const mark=()=>[...sug.children].forEach((c,i)=>c.setAttribute("aria-selected",String(i===act)));
+  async function suggest(){const q=zin.value.trim();if(/^\d+$/.test(q)||q.length<2){hideSug();return}
+    let P;try{P=await loadPlaces()}catch(e){return}if(zin.value.trim()!==q)return;
+    opts=placeMatches(P,q);act=-1;
+    if(!opts.length){sug.replaceChildren(h("div",{class:"tpsug-none",text:"No town by that name. Try a ZIP code."}))}
+    else sug.replaceChildren(...opts.map((r,i)=>h("div",{class:"tpsug-o",role:"option","aria-selected":"false",
+      onpointerdown(e){e.preventDefault()},onclick(){usePlace(r[0],r[1],r[2]/100,r[3]/100)}},[h("b",{text:r[0]}),h("span",{text:", "+r[1]})])));
+    sug.hidden=false;zin.setAttribute("aria-expanded","true")}
+  let tmo;zin.oninput=()=>{clearTimeout(tmo);tmo=setTimeout(suggest,120)};
+  zin.onfocus=()=>{loadPlaces().catch(()=>{})};zin.onblur=()=>setTimeout(hideSug,150);
+  zin.onkeydown=e=>{if(e.key==="ArrowDown"||e.key==="ArrowUp"){if(sug.hidden||!opts.length)return;e.preventDefault();act=(act+(e.key==="ArrowDown"?1:-1)+opts.length)%opts.length;mark()}
+    else if(e.key==="Escape")hideSug();else if(e.key==="Enter"){e.preventDefault();if(act>=0&&opts[act]){const r=opts[act];usePlace(r[0],r[1],r[2]/100,r[3]/100)}else search()}};
+  async function search(){const q=zin.value.trim();
+    if(/^\d{5}$/.test(q)){zmsg.textContent="Looking it up on your device…";
+      try{ZIPS=ZIPS||await fetch("zips.json").then(r=>r.json())}catch(e){zmsg.textContent="Couldn't load the ZIP list. Pick your state and airport below instead.";return}
+      const Z=ZIPS[q];if(!Z){zmsg.textContent="That ZIP code isn't in our list. Try your town's name.";return}
+      return usePlace(Z[2],Z[3],Z[0]/100,Z[1]/100)}
+    if(q.length<2){zmsg.textContent="Type your city or town (like Hampton, VA) or a 5-digit ZIP code.";return}
+    let P;try{P=await loadPlaces()}catch(e){zmsg.textContent="Couldn't load the town list. Pick your state and airport below instead.";return}
+    const r=placeMatches(P,q)[0];if(!r){zmsg.textContent="No town by that name. Check the spelling or try a ZIP code.";return}
+    usePlace(r[0],r[1],r[2]/100,r[3]/100)}
+  // GPS: your exact spot, named after the closest town in the list
   const geo=withGeo?h("button",{class:"btn2",text:"Use my location",onclick(){if(!navigator.geolocation)return;geo.textContent="Finding you…";
-    navigator.geolocation.getCurrentPosition(p=>{geo.textContent="Use my location";const la=p.coords.latitude,lo=p.coords.longitude;let best=null,bd=1e9;all.filter(a=>a.lat!=null).forEach(a=>{const d=(a.lat-la)**2+((a.lon-lo)*Math.cos(la*Math.PI/180))**2;if(d<bd){bd=d;best=a.id}});
-      if(best){sync(best);onPick(best)}else zmsg.textContent="Location lookup needs the next data update; type your ZIP code instead."},()=>{geo.textContent="Location blocked"},{timeout:10000})}}):null;
+    navigator.geolocation.getCurrentPosition(async p=>{geo.textContent="Use my location";const la=p.coords.latitude,lo=p.coords.longitude;
+      let n="My location",st="";try{const P=await loadPlaces();let bd=1e9;P.forEach(r=>{const d=(r[2]/100-la)**2+((r[3]/100-lo)*Math.cos(la*Math.PI/180))**2;if(d<bd){bd=d;n=r[0];st=r[1]}})}catch(e){}
+      usePlace(n,st,la,lo)},()=>{geo.textContent="Location blocked"},{timeout:10000})}}):null;
   sync(cur);
-  return{el:h("div",{class:"tpick"},[h("div",{class:"tprow"},[h("label",{class:"tplab",text:"Your ZIP code"}),zin,go,geo]),zmsg,
-    h("p",{class:"privacy",text:"🔒 Your ZIP code never leaves your device. The site downloads the full ZIP list once and finds your nearest forecast point right in your browser. We don't store, send or track it. Only the airport you pick is remembered, on this device, so the page opens there next time."}),
-    h("div",{class:"tprow"},[h("label",{class:"tplab",text:"Or choose"}),ss,as])]),sync}}
+  {const p=PLACE.get();if(p&&p.ap===cur){const a=all.find(x=>x.id===cur);if(a)zmsg.textContent=`${p.n}, ${p.st}. Model numbers come from ${a.n} (${a.id}), the nearest airport with model data.`}}
+  return{el:h("div",{class:"tpick"},[h("div",{class:"tprow"},[h("label",{class:"tplab",text:"Your town"}),wrap,go,geo]),zmsg,
+    h("p",{class:"privacy",text:"🔒 What you type never leaves your device. The site downloads the town and ZIP lists once and finds your spot right in your browser. We don't store, send or track it. Only the town you pick is remembered, on this device, so the page opens there next time."}),
+    h("div",{class:"tprow"},[h("label",{class:"tplab",text:"Or pick an airport"}),ss,as])]),sync}}
 
 // ---------------------------------------------------------------- shared header pieces (called from app.js shell())
 function modeToggle(){return h("button",{class:"modeb",title:"Simple view lists the most-used products; Expert view lists every product",text:isSimple()?"Simple view":"Expert view","aria-label":"Switch between simple and expert view",onclick(){setMode(isSimple()?"expert":"simple")}})}

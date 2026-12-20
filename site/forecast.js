@@ -13,7 +13,7 @@ async function forecastPage(){
   const loadState=st=>fetch(`${DET[0].mbase||"data/meteo/"+DET[0].id}/${st}.json?t=${encodeURIComponent(DET[0].v||"")}`).then(r=>r.json()).then(X=>X.airports);
   const TP=townPicker(all,ap,id=>{ap=id;run()},loadState,true);
   app.append(TP.el,box);
-  {const pv=TP.el.querySelector(".privacy");if(pv)pv.textContent="🔒 Your ZIP code never leaves your device. Only the airport you pick is remembered, on this device."}
+  {const pv=TP.el.querySelector(".privacy");if(pv)pv.textContent="🔒 What you type never leaves your device. Only the town you pick is remembered, on this device."}
   const eurl=(m,tag,p)=>`${m.base}/ens/${m.id}/${tag}/${p}?v=${encodeURIComponent(tag===m.ensmeteo.tag?(m.v||tag):tag)}`;
   const J=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
   const eidx={};const ensIndex=m=>eidx[m.id]||(eidx[m.id]=J(eurl(m,m.ensmeteo.tag,"index.json")).catch(()=>null));
@@ -27,11 +27,11 @@ async function forecastPage(){
   addEventListener("hashchange",route);
   async function run(){
     try{if(!TOWN||ap!==TAP)localStorage.setItem("meteoAirport",ap)}catch(e){}if(!TOWN||ap!==TAP)history.replaceState(null,"","#ap="+ap+(wantHourly()?"&go=hourly":""));
-    const a=all.find(x=>x.id===ap);box.replaceChildren(h("p",{class:"note",text:"Gathering every model for "+a.n+"…"}));
+    const a0=all.find(x=>x.id===ap),a=TOWN&&ap===TAP?a0:withPlace(a0);box.replaceChildren(h("p",{class:"note",text:"Gathering every model for "+a.n+"…"}));
     // deterministic models
     const dets=(await Promise.all(DET.map(m=>J(`${m.mbase||"data/meteo/"+m.id}/${a.st}.json?t=${encodeURIComponent(m.v||"")}`).then(D=>({m,D,A:D.airports[ap]})).catch(()=>null)))).filter(x=>x&&x.A);
     if(!dets.length){box.replaceChildren(h("p",{class:"note",text:"No model data for this town yet."}));return}
-    const A0=dets[0].A,tz=A0.tz,lat=A0.lat,lon=A0.lon;
+    const A0=dets[0].A,tz=A0.tz,lat=a.place?a.lat:A0.lat,lon=a.place?a.lon:A0.lon;
     // ensembles: nearest airport in each ensemble's list (ensembles cover the bigger airports)
     const ens=[];
     await Promise.all(ENS.map(async m=>{const X=await ensIndex(m);if(!X)return;let best=null,bd=1e9,bst=null;
@@ -246,6 +246,7 @@ async function forecastPage(){
       const arrow=(a,b,thr,up,dn)=>a==null||b==null?"":a-b>thr?` (↑ ${up})`:b-a>thr?` (↓ ${dn})`:" (about the same)";
       trend.push(h("li",{},[h("b",{text:e.m.name+": "}),`week rain ${r2(q0)} to ${r2(q1)} in${arrow(q1,q0,.1,"wetter","drier")}`,s1!=null&&(s1>.2||s0>.2)?`; snow ${r1(s0)} to ${r1(s1)} in${arrow(s1,s0,.5,"snowier","less snow")}`:"",t1v!=null?`; temperatures ${t1v>t0v?"+":""}${(t1v-t0v).toFixed(1)}°F on average${arrow(t1v,t0v,1.5,"warmer","colder")}`:""]))});
     const head=h("section",{class:"wk fc-head"},[h("h2",{text:`${a.n} · next 7 days`}),
+      a.place?h("p",{class:"note fc-src",text:`Model numbers from the nearest airport with model data, ${a.apn} (${a.id}). Alerts are for ${a.n} itself.`}):null,
       h("p",{class:"wkline",text:`About ${r2(wq)} in of rain and melted snow is the middle of the model range for the week${ws>=.5?`, with around ${r1(ws)} in of snow`:""}.`}),
       trend.length?h("div",{},[h("h4",{text:"Trend since the previous ensemble run"}),h("ul",{class:"trend"},trend),h("p",{class:"note",text:"Each line compares the older run with the newest one. A steady trend over several runs matters more than one jump."})]):null]);
     // model agreement table
@@ -265,7 +266,7 @@ async function forecastPage(){
       h("ul",{},alerts.map(a=>h("li",{text:a.t}))),h("p",{class:"note",text:"This is a model outlook, not an official warning. Official National Weather Service alerts are shown above."})]):null;
     // official National Weather Service: what it's doing at the airport right now, and any watches or warnings for the town
     const nowB=h("div",{class:"yw-now"},[h("h3",{text:"Right now"}),h("p",{class:"al-none loadmsg",text:"Loading…"})]),alB=h("div",{class:"yw-alerts"},[h("h3",{text:"Official alerts"}),h("p",{class:"al-none loadmsg",text:"Loading…"})]);
-    const apo=(M&&M.ap?Object.values(M.ap).flatMap(s=>s.airports):[]).find(x=>x.id===ap);
+    const apo0=(M&&M.ap?Object.values(M.ap).flatMap(s=>s.airports):[]).find(x=>x.id===ap),apo=apo0&&a.place?{...apo0,n:a.n,lat:a.lat,lon:a.lon,place:a.place}:apo0;
     if(apo&&typeof nwsObs==="function"){nwsObs(apo).then(o=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,apo.n))).catch(()=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
       nwsAlerts(apo.lat,apo.lon,apo).then(L=>alB.replaceChildren(h("h3",{text:"Official alerts"}),alertList(L,apo.n),typeof almBox==="function"?almBox(apo):null)).catch(()=>alB.replaceChildren(h("h3",{text:"Official alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
     const nws=apo?h("div",{class:"fc-nwswrap"},[h("div",{class:"yw-grid fc-nws yourwx"},[nowB,alB]),typeof afdBox==="function"?afdBox(apo):null]):null;

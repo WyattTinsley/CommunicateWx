@@ -106,7 +106,10 @@ const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast
 // (style goes through the CSS object model: the pages' security policy blocks style="..." attributes)
 const h=(t,a={},k=[])=>{const e=document.createElement(t);for(const n in a){if(n==="class")e.className=a[n];else if(n==="text")e.textContent=a[n];else if(n==="style")e.style.cssText=a[n];else if(n.startsWith("on"))e[n]=a[n];else if(a[n]!==false)e.setAttribute(n,a[n]===true?"":a[n])}[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
 const D=document.body.dataset,app=document.getElementById("app");
-try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}
+// no saved choice: follow the phone/computer setting, so every [data-theme=dark] rule also applies in system dark mode
+// (before, a phone in dark mode got white text on the light pastel pills, e.g. "Do the models agree?")
+try{const t=localStorage.getItem("theme"),mq=matchMedia("(prefers-color-scheme:dark)"),sys=()=>{try{if(!localStorage.getItem("theme"))document.documentElement.dataset.theme=mq.matches?"dark":"light"}catch(e){}};
+  if(t)document.documentElement.dataset.theme=t;else sys();mq.addEventListener&&mq.addEventListener("change",sys)}catch(e){}
 let M,T="";
 const src=f=>f+"?t="+encodeURIComponent(T);
 const fmt=v=>(v>0?"+":"")+v.toFixed(2);
@@ -588,9 +591,9 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
 // Model tabs shared by the Models and Meteograms pages: regular models, then one button per group
 // (AI Single, Ensembles) that opens a second row with that group's models.
 // Three dropdowns: short-range (hours to 2–3 days), global (out to 1–2 weeks, AI models at the end) and ensembles.
-const MGROUPS=[{k:"short",label:"Short-range",soon:[]},{k:"global",label:"Global",soon:[]},{k:"ens",label:"Ensembles",soon:["ECMWF EPS","ECMWF AIFS Ens","CMC GEPS","NOAA AIGEFS"]},{k:"long",label:"Long Range",soon:[]}];
-const SHORT_IDS=["hrrr","rrfs","rgem","nbm","nam","nam3k","hrw","hafs"];
-const mgroup=m=>m.long||m.id==="gefsx"?"long":m.ens?"ens":(m.short||SHORT_IDS.includes(m.id))?"short":"global";
+const MGROUPS=[{k:"short",label:"Short-range",soon:[]},{k:"global",label:"Global",soon:[]},{k:"trop",label:"Tropical",soon:[],always:true,empty:"No storms active right now. The HAFS hurricane model shows up here when one forms."},{k:"ens",label:"Ensembles",soon:["ECMWF EPS","ECMWF AIFS Ens","CMC GEPS","NOAA AIGEFS"]},{k:"long",label:"Long Range",soon:[]}];
+const SHORT_IDS=["hrrr","rrfs","rgem","nbm","nam","nam3k","hrw","ukmo"],TROP_IDS=["hafs"],LONG_IDS=["gefsx","gfswave"];
+const mgroup=m=>m.long||LONG_IDS.includes(m.id)?"long":(m.tropical||TROP_IDS.includes(m.id))?"trop":m.ens?"ens":(m.short||SHORT_IDS.includes(m.id))?"short":"global";
 function modelTabs(MS,cur,pick,soon=[]){
   if(D.page==="meteo")return nlModelTabs(MS,cur,pick);
   // Regular models are tabs; each group (AI Single, Ensembles) is a tab that opens a dropdown menu of its models.
@@ -608,7 +611,8 @@ function modelTabs(MS,cur,pick,soon=[]){
     const c=cur();openK=G.k;
     const gm=MS.filter(m=>mgroup(m)===G.k).sort((a,b)=>(!!a.ai)-(!!b.ai));   // physics models first, then AI
     menu.replaceChildren(h("div",{class:"mmh",text:G.label}),...gm.flatMap((m,i)=>[...(m.ai&&!(gm[i-1]||{}).ai&&i>0?[h("div",{class:"mmh",text:"AI models"})]:[]),h("button",{role:"menuitemradio","aria-checked":m.id===c.id?"true":"false",text:m.name,onclick(){openK=null;menu.hidden=true;if(m!==cur())pick(m);render()}})]),
-      ...G.soon.filter(n=>!MS.some(m=>m.name===n)).map(n=>h("button",{role:"menuitem",disabled:true,text:n+" · coming soon"})));
+      ...G.soon.filter(n=>!MS.some(m=>m.name===n)).map(n=>h("button",{role:"menuitem",disabled:true,text:n+" · coming soon"})),
+      ...(!gm.length&&G.empty?[h("p",{class:"mmempty",text:G.empty})]:[]));
     if(typeof isPhone==="function"&&isPhone()){menu.classList.add("msheet");menu.style.left=menu.style.top="";if(menu.parentElement!==document.body)document.body.append(scrim,menu);
       menu.append(h("button",{class:"msdone",text:"Done",onclick(){close()}}));menu.hidden=false;render();menu.scrollTop=0}
     else{menu.classList.remove("msheet");if(menu.parentElement!==el)el.append(menu);
@@ -622,7 +626,7 @@ function modelTabs(MS,cur,pick,soon=[]){
     else if(e.key==="Tab")close()});
   function render(){const c=cur(),g=mgroup(c);
     top.replaceChildren(...MS.filter(m=>!mgroup(m)).map(m=>btn(m,c)),
-      ...MGROUPS.filter(G=>MS.some(m=>mgroup(m)===G.k)).map(G=>h("button",{class:"ensb","data-k":G.k,"aria-haspopup":"menu","aria-expanded":openK===G.k?"true":"false","aria-current":g===G.k?"true":false,
+      ...MGROUPS.filter(G=>G.always||MS.some(m=>mgroup(m)===G.k)).map(G=>h("button",{class:"ensb","data-k":G.k,"aria-haspopup":"menu","aria-expanded":openK===G.k?"true":"false","aria-current":g===G.k?"true":false,
         title:g===G.k?G.label+": "+c.name:"Choose a model",onclick(){openK===G.k?close():open(G)}},[g===G.k?G.label+" · "+c.name:G.label,h("span",{class:"car",text:"▾","aria-hidden":"true"})])),
       ...soon.map(n=>h("button",{text:n,disabled:true,title:"Coming soon"})));
     if(!openK)menu.hidden=true}
@@ -738,7 +742,8 @@ async function whatChanged(){
     box.replaceChildren(h("div",{class:"nl-chg"},[ic,h("div",{},[h("b",{text:"What changed since the last run"}),...lines.map(t=>h("span",{text:t}))]),h("a",{href:`forecast.html#ap=${me.id}`,text:"Compare runs"})]));box.hidden=false;}}
 // ---- Your town: the saved airport (My Forecast / Meteograms), else Langley
 function myTown(){let id="";try{id=localStorage.getItem("meteoAirport")||""}catch(e){}
-  const A=M&&M.ap?Object.entries(M.ap).flatMap(([st,s])=>s.airports.map(a=>({...a,st}))):[];return A.find(a=>a.id===id)||A.find(a=>a.id==="KLFI")||A[0]||null}
+  const A=M&&M.ap?Object.entries(M.ap).flatMap(([st,s])=>s.airports.map(a=>({...a,st}))):[];const a=A.find(a=>a.id===id)||A.find(a=>a.id==="KLFI")||A[0]||null;
+  return typeof withPlace==="function"?withPlace(a):a}
 // ---- National Weather Service: active alerts for a point, and the latest observation at (or near) an airport
 const NWS="https://api.weather.gov",nwsJ=u=>fetch(NWS+u,{headers:{Accept:"application/geo+json"},signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
 // weather.gov refuses some browsers outright (Akamai "Access Denied"), so the Iowa Environmental Mesonet (IEM), which
@@ -796,7 +801,10 @@ async function iemAlerts(a){   // active watches/warnings/advisories for the air
     let text="";if(s&&s.last_product_id)try{text=cleanProduct(await iemText(s.last_product_id))}catch(_){}
     return{event:e.event_label||e.ph_sig,ends:e.utc_expire,headline:"",description:text,senderName:e.wfo,key:[e.wfo,e.ph_sig,+e.eventid].join(".")}}))
     .then(L=>L.sort((x,y)=>ALERT_RANK(y.event)-ALERT_RANK(x.event)))}
-async function nwsAlerts(lat,lon,a){if(a)try{return await iemAlerts(a)}catch(e){}
+async function nwsAlerts(lat,lon,a){if(a&&!a.place)try{return await iemAlerts(a)}catch(e){}
+  if(a&&a.place)try{return await nwsPointAlerts(lat,lon)}catch(e){return iemAlerts(a)}
+  return nwsPointAlerts(lat,lon)}
+async function nwsPointAlerts(lat,lon){
   const j=await nwsJ(`/alerts/active?status=actual&point=${lat.toFixed(4)},${lon.toFixed(4)}`);
   return (j.features||[]).map(f=>{const p=f.properties,m=/\/O\.\w+\.(\w{4})\.(\w\w)\.(\w)\.(\d{4})\./.exec(((p.parameters||{}).VTEC||[])[0]||"");
     return m?{...p,key:[m[1].slice(1),m[2]+"."+m[3],+m[4]].join(".")}:p}).sort((a,b)=>ALERT_RANK(b.event)-ALERT_RANK(a.event))}
@@ -827,7 +835,7 @@ async function almCheck(first){const s=ALM.get();if(!s.on||!s.ap||!almOK())retur
 function almBox(a){const box=h("div",{class:"almbox"});if(!a||a.lat==null)return box;
   const bell=()=>{const sp=h("span",{class:"alm-i"});sp.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21a2 2 0 0 0 4 0"/></svg>';return sp};
   const note=t=>h("p",{class:"alm-note",text:t});
-  const start=async()=>{ALM.set({on:true,lvl:+(ALM.get().lvl)||2,ap:{id:a.id,n:a.n,lat:a.lat,lon:a.lon},seen:{}});draw();
+  const start=async()=>{ALM.set({on:true,lvl:+(ALM.get().lvl)||2,ap:{id:a.id,n:a.n,lat:a.lat,lon:a.lon,place:a.place?1:0},seen:{}});draw();
     const L=await almCheck(true),act=[...new Set((L||[]).filter(x=>ALERT_RANK(x.event)>=1).map(x=>x.event))];
     almNotify(`Alerts are on for ${a.n}`,act.length?`In effect now: ${act.join(", ")}.`:"No alerts right now. A notification like this one shows up when the National Weather Service issues one.","cwx-on",`forecast.html#ap=${a.id}`);
     try{const r=await navigator.serviceWorker.ready;if("periodicSync"in r&&(await navigator.permissions.query({name:"periodic-background-sync"})).state==="granted")await r.periodicSync.register("cwx-alerts",{minInterval:30*60*1000})}catch(e){}};
@@ -961,16 +969,24 @@ async function nlSearchIndex(){if(nlSearchIndex.c)return nlSearchIndex.c;const o
     if(mm)mm.meteo.forEach(st=>st.airports.forEach(a=>out.push({t:`${a.n} (${a.id})`,u:`forecast.html#ap=${a.id}`,k:"Town · "+st.st,s:st.name})))}catch(e){}
   return nlSearchIndex.c=out}
 function nlSearch(){
-  const inp=h("input",{type:"search",placeholder:"Search a town or map","aria-label":"Search a town or map",autocomplete:"off"}),res=h("div",{class:"nl-sres",role:"listbox",hidden:true});
+  const inp=h("input",{type:"search",placeholder:"Search a city, ZIP or map","aria-label":"Search a city, ZIP code or map",autocomplete:"off"}),res=h("div",{class:"nl-sres",role:"listbox",hidden:true});
   let hits=[];
-  const go=x=>{if(x)location.href=x.u};
+  const go=x=>{if(!x)return;if(x.place){const [n,st,la,lo]=x.place,lat=la/100,lon=lo/100,A=M&&M.ap?Object.values(M.ap).flatMap(v=>v.airports).filter(a=>a.lat!=null):[];
+      let best=null,bd=1e9;A.forEach(a=>{const d=(a.lat-lat)**2+((a.lon-lon)*Math.cos(lat*Math.PI/180))**2;if(d<bd){bd=d;best=a}});
+      if(best){PLACE.set({n,st,lat,lon,ap:best.id});try{localStorage.setItem("meteoAirport",best.id)}catch(e){}location.href="forecast.html#ap="+best.id;return}}
+    location.href=x.u};
   const run=async()=>{const q=inp.value.trim().toLowerCase();if(q.length<2){res.hidden=true;return}
     const all=await nlSearchIndex(),w=q.split(/\s+/);
     hits=all.filter(x=>{const tt=(x.t+" "+(x.s||"")).toLowerCase();return w.every(z=>tt.includes(z))})
       .sort((a,b)=>(a.k==="Page"?0:a.k==="Map"?1:2)-(b.k==="Page"?0:b.k==="Map"?1:2)||(a.t.toLowerCase().startsWith(q)?0:1)-(b.t.toLowerCase().startsWith(q)?0:1)).slice(0,8);
-    res.replaceChildren(...(hits.length?hits.map(x=>h("a",{href:x.u,role:"option"},[h("b",{text:x.t}),h("span",{text:x.k})])):[h("p",{text:/^\d{5}$/.test(q)?"For a ZIP code, use My Forecast.":"Nothing found. Try a town, an airport code or a map name."})]));res.hidden=false};
+    // real cities and towns (and ZIP codes): the place is saved, and My Forecast opens on its nearest airport's models
+    try{let C=[];if(/^\d{5}$/.test(q)){ZIPS=ZIPS||await fetch("zips.json").then(r=>r.json());const Z=ZIPS[q];if(Z)C=[[Z[2],Z[3],Z[0],Z[1]]]}
+      else if(typeof placeMatches==="function"&&!/\d/.test(q)&&q.length>=3)C=placeMatches(await loadPlaces(),q).slice(0,4);
+      if(inp.value.trim().toLowerCase()!==q)return;
+      const city=C.map(r=>({t:`${r[0]}, ${r[1]}`,u:"forecast.html",k:"City",place:r}));hits=[...hits.filter(x=>x.k==="Page"),...city,...hits.filter(x=>x.k!=="Page")].slice(0,8)}catch(e){}
+    res.replaceChildren(...(hits.length?hits.map(x=>h("a",{href:x.u,role:"option",onclick(e){if(x.place){e.preventDefault();go(x)}}},[h("b",{text:x.t}),h("span",{text:x.k})])):[h("p",{text:"Nothing found. Try a town, a ZIP code or a map name."})]));res.hidden=false};
   inp.addEventListener("input",run);inp.addEventListener("focus",()=>{nlSearchIndex();if(inp.value)run()});
-  inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();if(/^\d{5}$/.test(inp.value.trim()))location.href="forecast.html";else go(hits[0])}if(e.key==="Escape"){res.hidden=true;inp.blur()}});
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();go(hits[0])}if(e.key==="Escape"){res.hidden=true;inp.blur()}});
   document.addEventListener("pointerdown",e=>{if(!box.contains(e.target))res.hidden=true});
   const box=h("div",{class:"nl-search"},[nlSvg("search",16),inp,res]);return box}
 function nlInit(){

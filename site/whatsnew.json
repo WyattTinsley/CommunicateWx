@@ -1,5 +1,26 @@
 [
  {
+  "date": "2026-12-20",
+  "items": [
+   [
+    "new",
+    "Pick your actual town on My Forecast: type a city like Hampton, VA (or a ZIP code) and the forecast and alerts are for that town. The search at the top finds towns too."
+   ],
+   [
+    "new",
+    "A Tropical group on the Models page for the HAFS hurricane model. UKMO Global now sits with the short-range models and GFS-Wave with Long Range."
+   ],
+   [
+    "fixed",
+    "Phones in dark mode: the numbers in \"Do the models agree?\" were white on light bubbles and couldn't be read."
+   ],
+   [
+    "fixed",
+    "Radar on phones: tapping a radar site dot now switches to that radar."
+   ]
+  ]
+ },
+ {
   "date": "2026-12-19",
   "items": [
    [

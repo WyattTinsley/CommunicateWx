@@ -116,8 +116,8 @@ async function olTown(box,goTab){
   const TP=townPicker(all,ap,id=>{ap=id;try{localStorage.setItem("meteoAirport",id)}catch(e){}pick.hidden=true;run()},loadState,true);pick.append(TP.el);
   box.replaceChildren(head,pick,cards,foot);
   let OL=null;
-  async function run(){const a=all.find(x=>x.id===ap);
-    head.replaceChildren(h("div",{},[h("span",{class:"nl-tk",text:"Outlooks for"}),h("b",{text:a.n+", "+a.st})]),h("button",{class:"nl-chg",text:"Change town",onclick(){pick.hidden=!pick.hidden}}));
+  async function run(){const a=withPlace(all.find(x=>x.id===ap));
+    head.replaceChildren(h("div",{},[h("span",{class:"nl-tk",text:"Outlooks for"}),h("b",{text:a.place?a.n:a.n+", "+a.st})]),h("button",{class:"nl-chg",text:"Change town",onclick(){pick.hidden=!pick.hidden}}));
     cards.replaceChildren(h("p",{class:"note",text:"Checking every outlook for "+a.n+"…"}));
     let lat=a.lat,lon=a.lon;if(lat==null){try{const X=await loadState(a.st),p=X[ap];lat=p.lat;lon=p.lon}catch(e){}}
     try{OL=OL||await fetch("data/ol.json?t="+Math.floor(Date.now()/9e5)).then(r=>{if(!r.ok)throw 0;return r.json()})}catch(e){OL=null}
