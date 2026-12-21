@@ -141,11 +141,11 @@ window.obsPage=function(){
   function show(){const vis=(e,on)=>{e.style.display=on?"":"none"};vis(vl,S.tab==="st");vis(sl,S.tab==="snow");vis(mapEl,S.tab==="st");vis(snowBox,S.tab==="snow");vis(key,S.tab==="st");snowBox.hidden=false;
     if(S.tab==="st"){setTimeout(()=>map.invalidateSize(),0);plot();key.textContent=S.v==="wind"?"Wind in knots: speed, G = gust; arrows point where the wind blows.":S.v==="mslp"?"Sea level pressure in millibars (mb).":"Tap a number for the station and time."}
     else snow()}
-  function snow(){const now=new Date(),tries=[];for(let k=0;k<6;k++){const t=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),Math.floor(now.getUTCHours()/6)*6)-k*6*36e5);
+  function snow(){const now=new Date(),tries=[],per=S.sn==="48h"?"48h":S.sn==="72h"?"72h":S.sn==="season"?"season":"24h";for(let k=0;k<6;k++){const t=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),Math.floor(now.getUTCHours()/6)*6)-k*6*36e5);
       const ym=t.toISOString().slice(0,7).replace("-",""),stamp=t.toISOString().slice(0,13).replace(/[-T]/g,"");
-      tries.push(`https://www.nohrsc.noaa.gov/snowfall/data/${ym}/sfav2_CONUS_${S.sn==="season"?"2025093012_to_"+stamp:S.sn+"_"+stamp}.png`)}
+      tries.push(`https://www.nohrsc.noaa.gov/snowfall/data/${ym}/sfav2_CONUS_${per==="season"?"2025093012_to_"+stamp:per+"_"+stamp}.png`)}
     let k=0;snowImg.onerror=()=>{k++;if(k<tries.length)snowImg.src=tries[k];else snowBox.querySelector(".note").prepend(h("b",{text:"The latest snowfall map isn't available right now. "}))};
-    if(S.sn==="season"){const y=now.getUTCMonth()>=9?now.getUTCFullYear():now.getUTCFullYear()-1;tries.forEach((u,i)=>tries[i]=u.replace(/\d{10}_to_/,`${y}093012_to_`))}
+    if(per==="season"){const y=now.getUTCMonth()>=9?now.getUTCFullYear():now.getUTCFullYear()-1;tries.forEach((u,i)=>tries[i]=u.replace(/\d{10}_to_/,`${y}093012_to_`))}
     snowImg.src=tries[0]}
   vsel.onchange=()=>{S.v=vsel.value;save();show()};ssel.onchange=()=>{S.sn=ssel.value;save();snow()};
   show();setInterval(()=>{if(!document.hidden&&S.tab==="st"){D=null;plot()}},5*6e4)};

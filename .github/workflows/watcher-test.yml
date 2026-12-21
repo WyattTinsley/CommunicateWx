@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
     inputs:
       models: { description: "models", default: "gfs" }
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest

@@ -77,15 +77,15 @@ def mjo_composites():
     for var, title in (("Temperature", "Temperature by MJO phase"), ("Precipitation", "Precipitation by MJO phase")):
         def one(var=var, title=title):
             frames = []
-            for ssn in order:
-                i = MJO_SEASONS.index(ssn)
+            for sea in order:
+                i = MJO_SEASONS.index(sea)
                 try:
-                    r = get(f"{base}/{var}/{ssn}/combined_image.png")
-                    f = f"mjoc_{var[0].lower()}_{ssn}.png"; (IMG / f).write_bytes(r.content)
-                    lab = f"{ssn}: {_MON[i]}–{_MON[(i + 2) % 12]}" + ("  (this season)" if ssn == order[0] else "")
+                    r = get(f"{base}/{var}/{sea}/combined_image.png")
+                    f = f"mjoc_{var[0].lower()}_{sea}.png"; (IMG / f).write_bytes(r.content)
+                    lab = f"{sea}: {_MON[i]}–{_MON[(i + 2) % 12]}" + ("  (this season)" if sea == order[0] else "")
                     frames.append({"label": lab, "img": f"data/img/{f}"})
                 except Exception as e:
-                    print(f"MJO composite {var} {ssn}: {e}")
+                    print(f"MJO composite {var} {sea}: {e}")
             if frames: add("Tropics", title, frames, f"{base}/{var}/", "Phase Composites")
         safe(f"MJO {var.lower()} composites", one)
 
