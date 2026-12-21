@@ -337,10 +337,11 @@ window.accuracyPage=async function(){
   const box=h("div",{class:"acc nounits"}),ctl=h("div",{class:"acc-ctl"});
   app.append(h("h1",{text:"Model accuracy"}),h("p",{class:"lede tl-lede",text:"Which model has been closest lately? Every day, each model's forecasts for about 115 US cities are checked against what the airport weather stations then measured. Smaller numbers are better."}),ctl,box);
   let J=null;
-  try{const r=await fetch("https://maps.communicatewx.com/verif/score.json?t="+Math.floor(Date.now()/6e5));if(r.ok)J=await r.json()}catch(e){}
+  let fetched=false;try{const r=await fetch("https://maps.communicatewx.com/verif/score.json?t="+Math.floor(Date.now()/6e5));fetched=r.ok||r.status===404;if(r.ok)J=await r.json()}catch(e){}
   const fmtD=d=>d?new Date(Date.UTC(+d.slice(0,4),+d.slice(4,6)-1,+d.slice(6,8),12)).toLocaleDateString([],{month:"short",day:"numeric"}):"";
   const empty=t=>box.replaceChildren(h("div",{class:"acc-card"},[h("h2",{text:"The scorecard is just getting started"}),h("p",{text:t}),
     h("p",{class:"note",text:"Scores need a finished day to compare against. One-day-ahead scores show up first; the 7-day column takes a week to fill in, because a 7-day forecast can't be checked until that day arrives."})]));
+  if(!J&&!fetched){box.replaceChildren(h("div",{class:"acc-card"},[h("h2",{text:"Couldn't load the scorecard"}),h("p",{text:"The map server didn't answer. Try again in a minute."})]));return}
   if(!J||!J.win){empty("No scores have been written yet. Check back tomorrow.");return}
   try{if(typeof M!=="undefined"&&!M)M=await loadManifest()}catch(e){}
   const seg=(items,cur,pick)=>h("div",{class:"acc-seg",role:"group"},items.map(([v,t])=>h("button",{text:t,"aria-pressed":String(v===cur),onclick(){pick(v)}})));

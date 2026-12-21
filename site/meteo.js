@@ -779,8 +779,9 @@ function meteo(){
     else{idx=detIdx;all=detAll;if(!all.some(a=>a.id===S.ap))S.ap=(all.find(a=>a.id==="KLFI")||all[0]).id;if(!CHARTS.some(c=>c[0]===S.ch))S.ch="glance"}
     const a=find(S.ap);if(a)S.open[a.st]=true}
   async function go(){S.m=viewOf(S.base,S.run);
-    try{await prep()}catch(e){if(S.run){S.run=null;S.auto=false;S.m=S.base;await prep()}else throw e}history.replaceState(null,"","#"+[S.m.id,S.ap,S.ch].join("/"));sides();
-    Promise.resolve(draw()).catch(e=>{if(S.run&&S.auto){S.run=null;S.auto=false;return go()}if(S.run)stage.replaceChildren(h("p",{class:"note",text:`The ${runName(S.run)} run's town data isn't available anymore. Pick another run.`}));else throw e}).then(()=>{if(typeof chartHelp!=="function")return;const c=chartHelp(S.ch);if(c)stage.append(c);stage.querySelectorAll(".note").forEach(n=>glossify(n))});
+    const fail=()=>stage.replaceChildren(h("p",{class:"note",text:"Couldn't load the meteogram data right now. The map server may be busy or updating; try again in a minute."}));
+    try{try{await prep()}catch(e){if(S.run){S.run=null;S.auto=false;S.m=S.base;await prep()}else throw e}}catch(e){console.warn("meteograms:",e);fail();return}history.replaceState(null,"","#"+[S.m.id,S.ap,S.ch].join("/"));sides();
+    Promise.resolve(draw()).catch(e=>{if(S.run&&S.auto){S.run=null;S.auto=false;return go()}if(S.run)stage.replaceChildren(h("p",{class:"note",text:`The ${runName(S.run)} run's town data isn't available anymore. Pick another run.`}));else{console.warn("meteograms:",e);fail()}}).then(()=>{if(typeof chartHelp!=="function")return;const c=chartHelp(S.ch);if(c)stage.append(c);stage.querySelectorAll(".note").forEach(n=>glossify(n))});
     setTimeout(()=>{const c=right.querySelector('[aria-current="true"]');c&&c.scrollIntoView({block:"nearest"})},0)}
   const MT=modelTabs(MM,()=>S.base,m=>{if(m===S.base)return;S.base=m;startRun(m);MT.render();go()},[]);
   app.append(h("h1",{text:"Meteograms"}),MT.el,h("div",{class:"vwrap"},[left,stage,right]));
