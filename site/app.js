@@ -213,7 +213,7 @@ function models(){
     // Simple view offers the everyday maps, but a link to a specific map (shared, or from the guide pages) opens that map
     if(typeof isSimple==="function"&&isSimple()&&!SIMPLE_MAPS.some(x=>x[0]===S.p)&&!(S.p===hp[2]&&cur())){const e=SIMPLE_MAPS.map(x=>S.m.params.find(p=>p.id===x[0]&&regOK(S.r,p))).find(Boolean);if(e)S.p=e.id}};
   fix();
-  const pad=n=>String(n).padStart(3,"0"),srcFor=m=>m.alt&&m.src&&m.src[S.r+"/"+S.p]?m.alt:m,url=(f,m=S.m)=>m.hp?`hp:${srcFor(m).base}/${m.id}/${m.tag}/${m.sig||""}/${S.r}/${S.p}/${pad(f)}`:`${m.base?m.base+"/":"data/models/"}${m.id}/${S.r}/${S.p}/${pad(f)}.webp?r=${encodeURIComponent(m.v||m.run)}`;
+  const pad=n=>String(n).padStart(3,"0"),srcFor=(m,pp=S.p)=>m.alt&&m.src&&m.src[S.r+"/"+pp]?m.alt:m,url=(f,m=S.m,pp=S.p)=>m.hp?`hp:${srcFor(m,pp).base}/${m.id}/${m.tag}/${m.sig||""}/${S.r}/${pp}/${pad(f)}`:`${m.base?m.base+"/":"data/models/"}${m.id}/${S.r}/${pp}/${pad(f)}.webp?r=${encodeURIComponent(m.v||m.run)}`;
   const tagOf=m=>m.tag||(m.run||"").replace(/[-:T]/g,"").slice(0,10);
   const hrs=()=>cur().regions[S.r]||[];
   // ---- frame cache + canvas: every frame is decoded before it is shown, so stepping and playing never flicker
@@ -222,13 +222,13 @@ function models(){
   // Bundled maps: one .pk file per model/region/product holds every hour. Read its index once (small Range
   // request), then each hour's bytes with another Range request. If Range is refused, fetch the file once.
   const packs=new Map();
-  function packIdx(m=S.m){const pu=`${m.base}/${m.id}/${S.r}/${S.p}.pk?v=${encodeURIComponent(m.v||m.run)}`;if(packs.has(pu))return packs.get(pu);
+  function packIdx(m=S.m,pp=S.p){const pu=`${m.base}/${m.id}/${S.r}/${pp}.pk?v=${encodeURIComponent(m.v||m.run)}`;if(packs.has(pu))return packs.get(pu);
     const pr=(async()=>{const r=await fetch(pu);if(!r.ok)throw new Error(r.status);const b=new Uint8Array(await r.arrayBuffer()),dv=new DataView(b.buffer);
       if(String.fromCharCode(...b.slice(0,4))!=="WWP1")throw new Error("bad bundle");const n=dv.getUint16(4,true),idx=new Map();
       for(let i=0;i<n;i++){const o=6+10*i;idx.set(dv.getUint16(o,true),[dv.getUint32(o+2,true),dv.getUint32(o+6,true)])}
       return {pu,idx,whole:r.status===200?b:null}})();
     packs.set(pu,pr);pr.catch(()=>packs.delete(pu));return pr}
-  async function packBlob(f,m=S.m){const P=await packIdx(m),e=P.idx.get(f);if(!e)return null;const [o,l]=e;
+  async function packBlob(f,m=S.m,pp=S.p){const P=await packIdx(m,pp),e=P.idx.get(f);if(!e)return null;const [o,l]=e;
     if(!P.whole){try{const r=await fetch(P.pu,{headers:{Range:`bytes=${o}-${o+l-1}`}});if(r.status===206)return new Blob([await r.arrayBuffer()],{type:"image/webp"});
         if(r.ok)P.whole=new Uint8Array(await r.arrayBuffer())}catch(err){P.whole=P.whole||new Uint8Array(await (await fetch(P.pu)).arrayBuffer())}}
     return new Blob([P.whole.subarray(o,o+l)],{type:"image/webp"})}
@@ -241,17 +241,17 @@ function models(){
   ukmo:"https://registry.opendata.aws/met-office-global-deterministic/",gfswave:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",refs:"https://nomads.ncep.noaa.gov/",hafs:"https://registry.opendata.aws/noaa-nws-hafs-pds/"};
 const srcUrl=id=>SRC_URL[id]||"https://registry.opendata.aws/noaa-gfs-bdp-pds/";
 function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const pr=fetch(`${m.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(m.v)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(X=>{X.ki=new Map(X.keys.map((k,i)=>[k,i]));X.cum={};return X});hidx.set(k,pr);pr.catch(()=>hidx.delete(k))}return hidx.get(k)}
-  async function hpBlob(f,m=S.m){const X=await hpIndex(m),e=X.h[String(f)];if(!e)return null;const i=X.ki.get(S.r+"/"+S.p),L=e[1];if(i==null||i>=L.length||!L[i])return null;
+  async function hpBlob(f,m=S.m,pp=S.p){const r0=S.r,X=await hpIndex(m),e=X.h[String(f)];if(!e)return null;const i=X.ki.get(r0+"/"+pp),L=e[1];if(i==null||i>=L.length||!L[i])return null;
     let c=X.cum[f];if(!c){c=[0];for(const n of L)c.push(c[c.length-1]+n);X.cum[f]=c}
     const o=c[i],l=L[i],u=`${m.base}/h/${m.id}/${m.tag}/${e[0]}.pk`,r=await fetch(u,{headers:{Range:`bytes=${o}-${o+l-1}`}});
     if(r.status===206)return new Blob([await r.arrayBuffer()],{type:"image/webp"});
     if(r.ok){const b=new Uint8Array(await r.arrayBuffer());return new Blob([b.subarray(o,o+l)],{type:"image/webp"})}return null}
-  function fetchFrame(f,m=S.m){const key=url(f,m);if(cache.has(key))return cache.get(key);
+  function fetchFrame(f,m=S.m,pp=S.p){const key=url(f,m,pp);if(cache.has(key))return cache.get(key);
     const im=new Image();im.decoding="async";const pr=new Promise(res=>{im.onload=()=>{(im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>res(im))};im.onerror=()=>res(null)});
-    if(m.hp)hpBlob(f,srcFor(m)).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());
-    else if(m.pack)packBlob(f,m).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());else im.src=key;
+    if(m.hp)hpBlob(f,srcFor(m,pp),pp).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());
+    else if(m.pack)packBlob(f,m,pp).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());else im.src=key;
     function res0(){im.onerror()}
-    cache.set(key,pr);pr.then(v=>{if(v){cache.set(key+"#",v);if(m===S.m)markHour(f)}});return pr}
+    cache.set(key,pr);pr.then(v=>{if(v){cache.set(key+"#",v);if(m===S.m&&pp===S.p)markHour(f)}});return pr}
   const ready=f=>cache.get(url(f)+"#");
   let drawn="";
   // Color strength: maps are drawn on white, so fading the colors toward white is the same as lowering their opacity.
@@ -446,6 +446,27 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       trLoopStop();step();trTimer=setInterval(step,1100)}}
   let trGen=0;
   bar.prepend(trendb);bar.prepend(cmpb);stage.append(cv,cap,helpBox);
+  // ---- Member snowfall (ensembles): the grid of every member (click one) and each member's own map, with ‹ › to step through them
+  const memBar=h("div",{class:"membar",hidden:true}),memSide=h("div",{class:"memside",hidden:true}),memImg=h("img",{alt:"Every member's snowfall. Click one to open it."}),memHi=h("div",{class:"memhi"});
+  memSide.append(h("div",{class:"memt",text:"All members (click one)"}),h("div",{class:"memwrap"},[memImg,memHi]));
+  stage.insertBefore(memBar,cv);cv.after(memSide);
+  const memBase=()=>{const p=cur();return !p?null:p.mem?p:p.memof?S.m.params.find(q=>q.id===p.memof&&q.mem)||null:null};
+  const memLab=nm=>/^(0|c00|000)$/.test(nm)?"Control":"#"+(String(nm).replace(/^p?0*/,"")||"0");
+  const memGo=pid=>{if(!S.m.params.some(q=>q.id===pid&&regOK(S.r,q))){toast("That member's map isn't ready yet");return}stop();S.p=pid;setView();side()};
+  const memPick=(B,x,y)=>{const g=B.grid,c=Math.floor((x-g.x0)/g.gw),r=Math.floor((y-g.y0)/g.gh);if(c<0||c>=g.cols||r<0||r>=g.rows)return null;const i=r*g.cols+c;return i<B.mem.length?B.mem[i]:null};
+  function memUI(){const B=memBase(),p=cur(),one=!!(B&&p.memof);stage.classList.toggle("memmode",one);stage.classList.toggle("memgrid",!!(B&&!one));memBar.hidden=!B;memSide.hidden=!one;
+    if(!B)return;
+    const i=one?B.mem.indexOf(p.id.slice(B.id.length+1)):-1,pidOf=k=>k>=0&&k<B.mem.length?B.id+"_"+B.mem[k]:null;
+    const btn=(t,pid,ttl)=>h("button",{text:t,title:ttl,disabled:!pid,onclick(){if(pid)memGo(pid)}});
+    memBar.replaceChildren(...(one?[btn("‹ "+(i>0?memLab(B.mem[i-1]):""),pidOf(i-1),"Previous member"),h("b",{text:(i>=0?(memLab(B.mem[i])==="Control"?"Control run":"Member "+memLab(B.mem[i]).slice(1)):"")+` · ${B.mem.length} in all`}),
+        btn((i<B.mem.length-1?memLab(B.mem[i+1]):"")+" ›",pidOf(i+1),"Next member"),btn("▦ All members",B.id,"Back to the grid of every member")]
+      :[h("b",{text:`${B.mem.length} members`}),h("span",{text:"Click any small map to open that member big, then step through them with ‹ ›."})]));
+    if(one){memImg.removeAttribute("src");memHi.hidden=true;fetchFrame(S.f,S.m,B.id).then(im=>{if(!im||cur()!==p)return;memImg.src=im.src;const g=B.grid;if(i<0)return;const c=i%g.cols,r=Math.floor(i/g.cols);
+      Object.assign(memHi.style,{left:(g.x0+c*g.gw)*100+"%",top:(g.y0+r*g.gh)*100+"%",width:g.gw*100+"%",height:g.gh*100+"%"});memHi.hidden=false})}}
+  memImg.addEventListener("click",e=>{const B=memBase();if(!B)return;const r=memImg.getBoundingClientRect(),nm=memPick(B,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);if(nm)memGo(B.id+"_"+nm)});
+  {let md=null;cv.addEventListener("pointerdown",e=>{md=[e.clientX,e.clientY]});
+   cv.addEventListener("pointerup",e=>{const p=cur();if(!p||!p.mem)return;e.stopImmediatePropagation();const tap=md&&Math.hypot(e.clientX-md[0],e.clientY-md[1])<6;md=null;if(!tap)return;   // the member grid: a click opens that member (no sounding)
+     const r=cv.getBoundingClientRect(),nm=memPick(p,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);if(nm)memGo(p.id+"_"+nm)})}
   // swipe left/right on the map to step through hours
   {let x0=null,acc=0;cv.style.touchAction="pan-y";cv.addEventListener("pointerdown",e=>{x0=e.clientX;acc=0;cv.setPointerCapture(e.pointerId);stop()});
   cv.addEventListener("pointermove",e=>{if(x0===null)return;const n=Math.trunc((e.clientX-x0)/28);if(n!==acc){step(n-acc);acc=n}});
@@ -528,7 +549,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   function setView(){ // new product or region: restart the frame cache
     S.gen++;cache.clear();const H=hrs();if(!H.includes(S.f))S.f=H.reduce((a,b)=>Math.abs(b-S.f)<Math.abs(a-S.f)?b:a,H[0]);
     hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hourOpt(f)})));
-    if(typeof helpCard==="function"){const sn=(typeof SIMPLE_MAPS!=="undefined"&&isSimple())?(SIMPLE_MAPS.find(x=>x[0]===S.p)||[])[1]:null;helpBox.replaceChildren(helpCard(S.p,sn))}
+    if(typeof helpCard==="function"){const sn=(typeof SIMPLE_MAPS!=="undefined"&&isSimple())?(SIMPLE_MAPS.find(x=>x[0]===S.p)||[])[1]:null;helpBox.replaceChildren(helpCard((cur()&&cur().memof)||S.p,sn))}
     if(S.cmp!=null)layout();render();preload();history.replaceState(null,"","#"+[S.m.id,S.r,S.p].join("/"));favState();
   }
   async function render(){
@@ -538,11 +559,12 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     cap.replaceChildren(h("span",{text:`${S.m.name} ${S.m.res} · ${p.label} · ${rg.label}`}),h("span",{text:"Valid "+vt.toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"})+(isSimple()?"":" ("+vt.toUTCString().slice(17,22)+"Z)")}),h("a",{href:srcUrl(S.m.id),target:"_blank",rel:"noopener",text:"Data source"}),h("a",{href:"accuracy.html",text:"Which model has been closest lately?"}));
     if(S.cmp!=null)renderB(f);
     if(S.trend)renderTrend(f);
+    memUI();
     if(!show(f)){await fetchFrame(f);if(S.f===f)show(f)}
   }
   function side(){
     const filt=h("div",{class:"seg"},[["All",false],["Popular",true]].map(([t,v])=>h("button",{text:t,"aria-current":S.pop===v?"true":false,onclick(){S.pop=v;side()}})));
-    const avail=S.m.params.filter(p=>regOK(S.r,p)),groups=[...new Set(avail.map(p=>p.group))];
+    const avail=S.m.params.filter(p=>regOK(S.r,p)&&!p.memof),selP=(cur()&&cur().memof)||S.p,groups=[...new Set(avail.map(p=>p.group))];
     const easy=typeof isSimple==="function"&&isSimple()?SIMPLE_MAPS.map(([id,nm])=>[avail.find(p=>p.id===id),nm]).filter(x=>x[0]):[];
     if(easy.length&&cur()&&!easy.some(([p])=>p.id===S.p))easy.push([cur(),cur().label]);       // the map a link opened stays in the list
     if(easy.length)left.replaceChildren(h("h3",{text:"Main products"}),...easy.map(([p,nm])=>h("button",{class:"pi",text:nm,"aria-current":p.id===S.p?"true":false,onclick(){stop();S.p=p.id;setView();side()}})),
@@ -550,9 +572,9 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     else{const secs=typeof sectionOf==="function"?[...new Map(groups.map(g=>{const x=sectionOf(g);return[x[0],x]})).values()].sort((a,b)=>{const i=x=>{const k=SECTIONS.findIndex(y=>y[0]===x[0]);return k<0?99:k};return i(a)-i(b)}):groups.map(g=>[g,"",[g]]);
       left.replaceChildren(h("h3",{text:"Product Selection"}),filt,...secs.map(([name,ico,gs])=>{
         const inside=gs.filter(g=>groups.includes(g)),ps=avail.filter(p=>inside.includes(p.group)&&(!S.pop||p.popular));if(!ps.length)return null;
-        const op=S.open[name]!==undefined?S.open[name]:ps.some(p=>p.id===S.p);
+        const op=S.open[name]!==undefined?S.open[name]:ps.some(p=>p.id===selP);
         const items=inside.flatMap(g=>{const q=ps.filter(p=>p.group===g);if(!q.length)return[];const sh=inside.length>1&&typeof SUBHEAD!=="undefined"?SUBHEAD[g]:null;
-          return[sh?h("div",{class:"psub",text:sh}):null,...q.map(p=>h("button",{class:"pi",text:p.label+" ("+p.units+")","aria-current":p.id===S.p?"true":false,onclick(){stop();S.p=p.id;setView();side()}}))]});
+          return[sh?h("div",{class:"psub",text:sh}):null,...q.map(p=>h("button",{class:"pi",text:p.label+" ("+p.units+")","aria-current":p.id===selP?"true":false,onclick(){stop();S.p=p.id;setView();side()}}))]});
         return h("div",{class:"grp"},[h("button",{class:"gh sec","aria-expanded":op?"true":"false",onclick(){S.open[name]=!op;side()}},[ico?h("span",{class:"sico","aria-hidden":"true",text:ico}):null,h("span",{text:name}),h("span",{class:"scount",text:String(ps.length)}),h("span",{class:"chev",text:op?"▾":"▸"})]),...(op?items:[])]);
       }))}
     right.replaceChildren(runp);   // the Run and Region menus sit above the map (selbar), so the map gets the room

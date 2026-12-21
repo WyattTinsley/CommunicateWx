@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 21, 2026
 
+- **Ensemble member snowfall maps.** Models › Ensemble › Members › "Total Snowfall, Every Member" shows a grid of every member's total snow (10:1) once a day for the ECMWF EPS, AIFS Ens, GEFS, CMC GEPS, NOAA AIGEFS and CMC REPS (CONUS). Click any small map to open that member full size, step through members with ‹ ›, and the grid stays beside the map with the member you're on outlined. GEFS, GEPS and AIGEFS give only 6-hour snow, so each member's buckets are kept (R2 memsnow/{model}/{run}/) and added up.
 - **Models page uses the full screen width on desktop.** The product list sits at the far left with smaller, tighter bubbles (one line per section), the forecast-hour bubbles on the right are smaller, and the map gets the freed space. Phones are unchanged.
 - **Every desktop page now uses the full screen width.** The header, Home, Radar, My Forecast, Accuracy, Learn and the other pages stretch edge to edge instead of stopping at 1500 px. Meteograms gets the same tighter parameter list as Models, so the ensemble member charts show all 15 days without scrolling sideways. Long reading text (About, Terms, guides) keeps a comfortable line length.
 
