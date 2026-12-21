@@ -3,6 +3,10 @@
   "date": "2026-12-21",
   "items": [
    [
+    "new",
+    "The About page now links our Facebook Page."
+   ],
+   [
     "fixed",
     "Behind-the-scenes security tightening on Radar, Observations, Race Weather and map share links. Nothing looks different."
    ],
