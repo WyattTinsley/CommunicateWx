@@ -3,6 +3,8 @@ on: workflow_dispatch
 env:
   R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
   R2_BUCKET: wyattsweather
+permissions:
+  contents: read
 jobs:
   clean:
     runs-on: ubuntu-latest

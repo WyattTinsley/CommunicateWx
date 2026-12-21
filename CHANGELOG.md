@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 21, 2026
 
+- **Security clean-up (GitHub code scanning, 19 warnings).** Radar satellite and Observations snowfall pick image addresses only from their own fixed lists, the map share pages re-encode the link's #hash before forwarding, and the Leaflet map library on Radar, Observations and Race Weather is checked against a fingerprint so a tampered copy from the CDN won't run. Six GitHub workflows now ask only for read access to the repo. The two "sensitive data" warnings in the build script were false alarms (a variable named `ssn`, short for season), renamed. No visible change and no keys were exposed.
 - **Models page uses the full screen width on desktop.** The product list sits at the far left with smaller, tighter bubbles (one line per section), the forecast-hour bubbles on the right are smaller, and the map gets the freed space. Phones are unchanged.
 - **Every desktop page now uses the full screen width.** The header, Home, Radar, My Forecast, Accuracy, Learn and the other pages stretch edge to edge instead of stopping at 1500 px. Meteograms gets the same tighter parameter list as Models, so the ensemble member charts show all 15 days without scrolling sideways. Long reading text (About, Terms, guides) keeps a comfortable line length.
 

@@ -323,7 +323,8 @@ function satellite(box){
   const bsel=h("select",{"aria-label":"Satellite channel"},BANDS.map(([k,n])=>h("option",{value:k,text:n}))),ssel=h("select",{"aria-label":"Sector"},SECT.map(([k,n])=>h("option",{value:k,text:n})));
   const img=h("img",{class:"rimg sat",alt:"GOES-19 loop"}),hi=h("a",{target:"_blank",rel:"noopener",text:"Latest full-resolution image ↗"}),note=h("span");
   const bust=()=>"?t="+Math.floor(Date.now()/300000);
-  const set=()=>{band=bsel.value;sect=ssel.value;const c=sect==="CONUS";
+  const set=()=>{band=(BANDS.find(b=>b[0]===bsel.value)||BANDS[0])[0];sect=(SECT.find(s=>s[0]===ssel.value)||SECT[0])[0];   // only known channel/sector names go into image addresses
+    const c=sect==="CONUS";
     img.src=c?`${GOES}CONUS/${band}/GOES19-CONUS-${band}-625x375.gif${bust()}`:`${GOES}SECTOR/${sect}/${band}/GOES19-${sect.toUpperCase()}-${band}-600x600.gif${bust()}`;
     hi.href=c?`${GOES}CONUS/${band}/1250x750.jpg`:`${GOES}SECTOR/${sect}/${band}/1200x1200.jpg`;
     note.textContent=BANDS.find(b=>b[0]===band)[1]+" · "+SECT.find(s=>s[0]===sect)[1]};
