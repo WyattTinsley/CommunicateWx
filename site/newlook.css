@@ -994,3 +994,8 @@ html.nl:not(.phone) .top{width:calc(100% - 24px);max-width:none}
 html.nl:not(.phone) .tick,html.nl:not(.phone) .home .hero{max-width:none;width:calc(100% - 24px)}
 html.nl:not(.phone) :is(.nl-lhero,.nl-town,.nl-townpick,.nl-olcards){max-width:none}
 html.nl:not(.phone) :is(.acc,.acc-ctl,.tpick,.lsec,.ltabs,.next18,.yourwx,.latest,.home .notes,.homefoot,.schedwrap,.support,.sched,.hero-in){max-width:none}
+html.nl:not(.phone) body[data-page=meteo] .side.prod .grp{margin:0 0 4px}
+html.nl:not(.phone) body[data-page=meteo] .side.prod .gh.sec{width:100%;border-radius:12px;margin:0;padding:8px 12px!important;font:600 15px/1.25 Barlow,sans-serif!important;gap:6px;text-align:left}
+html.nl:not(.phone) body[data-page=meteo] .side.prod .gh.sec .scount{font-size:11px;padding:0 5px}
+html.nl:not(.phone) body[data-page=meteo] .side.prod .gh.sec .chev{font-size:10px}
+html.nl:not(.phone) body[data-page=meteo] .side.prod .grp>.pi{margin:3px 0 0 8px;width:calc(100% - 8px)}
