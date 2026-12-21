@@ -7,6 +7,10 @@
     "Behind-the-scenes security tightening on Radar, Observations, Race Weather and map share links. Nothing looks different."
    ],
    [
+    "new",
+    "Every ensemble member's snowfall: Models › Ensemble › Members shows all members side by side. Click one to open it big and step through them."
+   ],
+   [
     "improved",
     "Every page now uses the whole screen on desktop. On Meteograms, the ensemble member charts fit all 15 days without scrolling."
    ],

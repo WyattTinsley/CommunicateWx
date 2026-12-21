@@ -120,6 +120,8 @@ PARAMS = [
     *[P(pid, "Ensemble · Probabilities", lab, "%", [pid], (lambda k: lambda f: f[k] * 100)(pid), lv(10, 100, 10), ramp(rp, lv(10, 100, 10)), extend="max")
       for pid, lab, rp in (("ps1", 'Probability of Snowfall ≥ 1" (Total, 10:1)', CH_SNOW), ("ps3", 'Probability of Snowfall ≥ 3" (Total, 10:1)', CH_SNOW), ("ps6", 'Probability of Snowfall ≥ 6" (Total, 10:1)', CH_SNOW),
                            ("pq05", 'Probability of Precipitation ≥ 0.5" (Total)', CH_RAIN), ("pq1", 'Probability of Precipitation ≥ 1" (Total)', CH_RAIN))],
+    dict(P("snow_mem", "Ensemble · Members", "Total Snowfall, Every Member (10:1)", "in", ["snow_mem"], lambda f: f["snow_mem"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True),
+         members=True, only=["conus"]),
     P("t2m_spread", "Ensemble · Spread", "2 m Temperature Spread", "°F", ["t2m_s"], lambda f: f["t2m_s"] * 1.8, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
     P("mslp_spread", "Ensemble · Spread", "Mean Sea Level Pressure Spread", "hPa", ["msl_s"], lambda f: f["msl_s"] / 100, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
     P("z500_spread", "Ensemble · Spread", "500 mb Height Spread", "dam", ["z500_s"], lambda f: f["z500_s"] / 10, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
@@ -447,6 +449,7 @@ class GEFS:
             try:
                 E = _ens.GEFSMem.load(run, f, ["t2m"])
                 if E and E.get("_ens"): out["_ens"] = E["_ens"]
+                if E and E.get("snow_mem") is not None: out["snow_mem"] = E["snow_mem"]     # member snowfall maps
             except Exception as e: print(f"  [gefs members f{f:03d}] {type(e).__name__}: {str(e)[:120]}", flush=True)
         return out
 
@@ -1990,6 +1993,59 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     fig.text(.012, .012, "CommunicateWx", fontsize=7.5, color="#888", va="bottom")
     to_webp(fig, path); plt.close(fig)
 
+def mem_label(nm):
+    """Member name as people read it: the control run, or its number."""
+    nm = str(nm)
+    if nm in ("0", "c00", "000"): return "Control"
+    return "#" + (nm.lstrip("p0") or "0")
+
+def mem_layout(n):
+    """Where each small map sits on the member grid image, as fractions of the image (x from the left, y from the top).
+    The Models page uses this to tell which member was clicked; draw_members draws to the same numbers."""
+    cols = 8 if n > 32 else 6 if n > 20 else 5; rows = int(np.ceil(n / cols)); pw, ph = 1.5, 1.0
+    W, H = cols * pw + .2, rows * ph + 1.25
+    top, bot = 1 - .5 / H, .78 / H
+    return dict(cols=cols, rows=rows, W=W, H=H, gw=(1 - .2 / W) / cols, gh=(top - bot) / rows, x0=.1 / W, y0=.5 / H)
+
+def draw_members(P_, region, da, title_l, title_r, path):
+    """One small map per ensemble member ("postage stamps"), same colours as the total snow map. A member with no data
+    keeps its spot (left blank) so the grid lines up with mem_layout for every hour."""
+    import cartopy.crs as ccrs, cartopy.feature as cf
+    R = REGIONS[region]; pc = ccrs.PlateCarree()
+    proj = ccrs.LambertConformal(central_longitude=-100, central_latitude=45, standard_parallels=(33, 60))
+    names = [str(m) for m in da["member"].values]
+    lon, lat = da.longitude.values, da.latitude.values
+    vals = P_["fill"]({P_["need"][0]: da.values}); lon = np.where(lon > 180, lon - 360, lon)
+    L = mem_layout(len(names)); W, H, gw, gh = L["W"], L["H"], L["gw"], L["gh"]
+    fig = plt.figure(figsize=(W, H), dpi=100); fig.patch.set_facecolor("#ffffff")
+    top = 1 - L["y0"]
+    states = cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "110m", facecolor="none")
+    cs = None
+    for i, nm in enumerate(names):
+        r_, c_ = divmod(i, L["cols"])
+        ax = fig.add_axes([L["x0"] + c_ * gw, top - (r_ + 1) * gh + .1 * gh, gw * .98, gh * .9], projection=proj)
+        ax.set_extent(R["ext"], pc); ax.set_facecolor("#ffffff")
+        ok = np.isfinite(vals[i]).any()
+        if ok:
+            v = np.where(vals[i] >= P_["levels"][0], vals[i], np.nan)
+            if np.isfinite(v).any():
+                cs = ax.contourf(lon, lat, v, levels=P_["levels"], extend=P_["extend"], antialiased=True, transform=pc, **_bands(P_["cmap"], P_["levels"]))
+        ax.add_feature(cf.COASTLINE.with_scale("110m"), linewidth=.35, edgecolor="#555")
+        ax.add_feature(cf.BORDERS.with_scale("110m"), linewidth=.35, edgecolor="#555")
+        ax.add_feature(states, linewidth=.2, edgecolor="#888")
+        ax.spines["geo"].set_linewidth(.4); ax.spines["geo"].set_edgecolor("#9fb3c8")
+        ax.text(.02, .04, mem_label(nm) + ("" if ok else "  (no data)"), transform=ax.transAxes, fontsize=6, fontweight="bold", color="#0a1b30", va="bottom")
+    fig.patches.append(Rectangle((0, 1 - .42 / H), 1, .42 / H, transform=fig.transFigure, facecolor="#0a1b30", edgecolor="none", zorder=0))
+    fs = min(10.5, W * 72 * .97 / (0.64 * (len(title_l) + len(title_r) + 3)))
+    fig.text(.008, 1 - .21 / H, title_l, color="#ffffff", fontsize=fs, fontweight="bold", va="center")
+    fig.text(.992, 1 - .21 / H, title_r, color="#f2a900", fontsize=fs, fontweight="bold", va="center", ha="right")
+    if cs is not None:
+        cax = fig.add_axes([.06, .36 / H, .46, .12 / H]); cb = fig.colorbar(cs, cax=cax, orientation="horizontal")
+        cb.set_ticks([1, 2, 4, 6, 10, 14, 18, 24, 32, 40, 60]); cb.ax.tick_params(labelsize=7, length=2); cb.set_label("in", fontsize=7, labelpad=1)
+    fig.text(.992, .5 / H, f"Each small map is one of the {len(names)} ensemble runs. Click one to open it big.", fontsize=7.5, color="#333", ha="right", va="center")
+    fig.text(.992, .2 / H, "communicatewx.com", fontsize=8.5, fontweight="bold", color="#2563b0", ha="right", va="center")
+    to_webp(fig, path); plt.close(fig)
+
 def window(da, region):
     """Cut a DataArray to the region window, add a cyclic column where needed; returns (values, lon, lat) with lat ascending."""
     R = REGIONS[region]
@@ -2076,6 +2132,38 @@ def work(args):
         tl = f"{S.name} {S.res} Init {run:%HZ %d %b %Y}"
         import xarray as xr
         clims = {}
+        def render(p, Fx, fo, title, region, R):
+            """Draw one map of product p from the fields Fx into the file fo."""
+            arrs = {k: window(Fx[k], region) for k in p["need"]}
+            lon, lat = arrs[p["need"][0]][1], arrs[p["need"][0]][2]
+            A = {k: v[0] for k, v in arrs.items()}; st = 1
+            if len(lon) > 1100:                                   # very fine grids (HRRR) on wide maps: every 2nd point is plenty
+                st = int(np.ceil(len(lon) / 1100)); A = {k: v[::st, ::st] for k, v in A.items()}; lon, lat = lon[::st], lat[::st]
+            if p["anom"]:
+                key, fn = p["anom"]
+                base = Fx[key]
+                if key not in clims:
+                    cl = clim_field(key, valid, base)
+                    if key == "z500": cl = cl / 9.80665
+                    clims[key] = xr.DataArray(cl, coords={"latitude": base.latitude.values, "longitude": base.longitude.values}, dims=("latitude", "longitude"))
+                arr = fn(A, window(clims[key], region)[0][::st, ::st])   # thinned the same way as the model grid
+            elif p["ptype"]:
+                arr = None
+            else:
+                arr = p["fill"](A)
+            cont = p["contour"](A) if p["contour"] else None
+            wind = (A[p["wind"][0]], A[p["wind"][1]]) if p["wind"] else None
+            plon, plat = lon, lat; arr0 = arr
+            if p["ptype"]:
+                arr, plon, plat, cont = ptype_fields(A, lon, lat, R)
+            elif R["ext"] is not None and len(lon) < 160 and np.isfinite(arr).all():   # (fields with gaps, like waves with no values over land, are upsampled gap-safe in draw_map)
+                k = max(2, 200 // len(lon))
+                arr, plon, plat = smooth(arr, lon, lat, k)
+                if cont is not None: cont = smooth(cont, lon, lat, k)[0]
+            if os.environ.get("MODEL_TRACE"):
+                a0 = arr[0] if isinstance(arr, tuple) else arr
+                print(f"  [trace f{f:03d}] {p['id']}/{region} shape={np.shape(a0)} min={np.nanmin(a0):.3g} max={np.nanmax(a0):.3g} nan={int(np.isnan(a0).sum())}", flush=True)
+            draw_map(p, region, arr, cont, wind, plon, plat, title, tr, fo, region_label=R.get("label_f") or R["label"], wind_grid=(lon, lat), label_data=((arr0, lon, lat) if p["labels"] else None))
         for p in ps:
             if any(k not in F for k in p["need"]): continue
             for region, R in REGIONS.items():
@@ -2086,6 +2174,7 @@ def work(args):
                 if R["group"] in getattr(S, "skip_groups", ()): continue
                 if getattr(S, "regions_only", None) and region not in S.regions_only: continue
                 if p.get("na") and R["ext"] is None: continue          # totals only cover North America
+                if p.get("only") and region not in p["only"]: continue
                 if (R["proj"] == "pc") != any(isinstance(F[k], ByRegion) for k in p["need"]): continue       # storm views take storm grids, and only those
                 if any(isinstance(F[k], ByRegion) and region not in F[k] for k in p["need"]): continue    # this storm's file is not out for this hour
                 try:
@@ -2094,37 +2183,24 @@ def work(args):
                     # keep it. An hour too big for one build's time budget then finishes over two or three builds
                     # instead of starting from scratch every time and never finishing.
                     fo = d / f"{f:03d}.webp"
+                    if p.get("members"):                                  # member snowfall: the grid of every member, then each member's own map
+                        da = F[p["need"][0]]
+                        if not (fo.exists() and fo.stat().st_size > 0): draw_members(p, region, da, f"{tl} \u2022 {p['label']}", tr, fo)
+                        done.append((p["id"], region))
+                        for i, nm in enumerate(da["member"].values):
+                            one = da.isel(member=i, drop=True)
+                            if not np.isfinite(one.values).any(): continue
+                            pid = f"{p['id']}_{nm}"; dm = outroot / mid / region / pid; dm.mkdir(parents=True, exist_ok=True); fm = dm / f"{f:03d}.webp"
+                            try:
+                                if not (fm.exists() and fm.stat().st_size > 0):
+                                    lab = mem_label(nm); lab = "Control" if lab == "Control" else "Member " + lab.lstrip("#")
+                                    render(p, {p["need"][0]: one}, fm, f"{tl} \u2022 Total Snowfall (10:1), {lab} (in)", region, R)
+                                done.append((pid, region))
+                            except Exception as e:
+                                notes.append(f"f{f:03d} {pid}/{region}: {type(e).__name__}: {str(e)[:100]}")
+                        continue
                     if fo.exists() and fo.stat().st_size > 0: done.append((p["id"], region)); continue
-                    arrs = {k: window(F[k], region) for k in p["need"]}
-                    lon, lat = arrs[p["need"][0]][1], arrs[p["need"][0]][2]
-                    A = {k: v[0] for k, v in arrs.items()}; st = 1
-                    if len(lon) > 1100:                                   # very fine grids (HRRR) on wide maps: every 2nd point is plenty
-                        st = int(np.ceil(len(lon) / 1100)); A = {k: v[::st, ::st] for k, v in A.items()}; lon, lat = lon[::st], lat[::st]
-                    if p["anom"]:
-                        key, fn = p["anom"]
-                        base = F[key]
-                        if key not in clims:
-                            cl = clim_field(key, valid, base)
-                            if key == "z500": cl = cl / 9.80665
-                            clims[key] = xr.DataArray(cl, coords={"latitude": base.latitude.values, "longitude": base.longitude.values}, dims=("latitude", "longitude"))
-                        arr = fn(A, window(clims[key], region)[0][::st, ::st])   # thinned the same way as the model grid
-                    elif p["ptype"]:
-                        arr = None
-                    else:
-                        arr = p["fill"](A)
-                    cont = p["contour"](A) if p["contour"] else None
-                    wind = (A[p["wind"][0]], A[p["wind"][1]]) if p["wind"] else None
-                    plon, plat = lon, lat; arr0 = arr
-                    if p["ptype"]:
-                        arr, plon, plat, cont = ptype_fields(A, lon, lat, R)
-                    elif R["ext"] is not None and len(lon) < 160 and np.isfinite(arr).all():   # (fields with gaps, like waves with no values over land, are upsampled gap-safe in draw_map)
-                        k = max(2, 200 // len(lon))
-                        arr, plon, plat = smooth(arr, lon, lat, k)
-                        if cont is not None: cont = smooth(cont, lon, lat, k)[0]
-                    if os.environ.get("MODEL_TRACE"):
-                        a0 = arr[0] if isinstance(arr, tuple) else arr
-                        print(f"  [trace f{f:03d}] {p['id']}/{region} shape={np.shape(a0)} min={np.nanmin(a0):.3g} max={np.nanmax(a0):.3g} nan={int(np.isnan(a0).sum())}", flush=True)
-                    draw_map(p, region, arr, cont, wind, plon, plat, f"{tl} \u2022 {p['label']}" + (f" ({p['units']})" if p['units'] else ""), tr, d / f"{f:03d}.webp", region_label=R.get("label_f") or R["label"], wind_grid=(lon, lat), label_data=((arr0, lon, lat) if p["labels"] else None))
+                    render(p, F, fo, f"{tl} \u2022 {p['label']}" + (f" ({p['units']})" if p['units'] else ""), region, R)
                     done.append((p["id"], region))
                 except Exception as e:
                     notes.append(f"f{f:03d} {p['id']}/{region}: {type(e).__name__}: {str(e)[:100]}")
@@ -2163,10 +2239,13 @@ def warm_cartopy():
 
 RENDER_VERSION = 10   # bump when map styling changes so cached frames are redrawn
 
+MEM_SNOW = {"eps", "aifsens", "geps", "aigefs", "gefs", "reps"}
+
 def model_params(S):
     """Parameters whose input fields this source can supply."""
     keys = set(S.fields) | set(getattr(S, "derived", ())) | {"d2m"} | (set(_acc.KEYS) if getattr(S, "acc", False) else set()) | (set(_acc.WEEK) if getattr(S, "weekly", False) else set()) | ({k + "_s" for k in ("t2m", "msl", "z500", "t850")} if getattr(S, "spread", False) else set())
     keys |= {f"vort{l}" for l in VORT_LEVELS if f"u{l}" in keys and f"v{l}" in keys and f"z{l}" in keys}
+    if S.id in MEM_SNOW: keys.add("snow_mem")                  # ensembles whose member snow totals are kept: member snowfall maps
     if "snod" not in S.fields: keys.discard("snod_chg")
     if "tmax" not in S.fields: keys -= {"tmax24", "tmin24"}
     only = getattr(S, "params_only", None)
@@ -2264,11 +2343,26 @@ def assemble(mid, outroot, run, cache, hrs):
             except Exception as e:                                  # a damaged marker: that hour is left out (and drawn again), not the whole model
                 notes.append(f"F{f:03d} done marker damaged ({type(e).__name__}); skipped"); fn.unlink(missing_ok=True); continue
             for pid, reg in rows: have.setdefault(pid, {}).setdefault(reg, []).append(f)
-    params = []
+    params, mlist = [], []
     for p in PARAMS:
         rr = {reg: sorted(h) for reg, h in have.get(p["id"], {}).items() if reg in REGIONS}
         if not rr: continue
-        params.append({"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "regions": rr})
+        e = {"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "regions": rr}
+        if p.get("members"):                                          # member snowfall: who is where on the grid, and each member's own map
+            try:
+                src = _ens.GEFSMem if mid == "gefs" else S
+                names = [str(x) for x in src.mem_names(run)]
+                if names:
+                    e["mem"] = names; e["grid"] = {k: (round(v, 6) if isinstance(v, float) else v) for k, v in mem_layout(len(names)).items() if k not in ("W", "H")}
+                    for nm in names:
+                        mr = {reg: sorted(h) for reg, h in have.get(f"{p['id']}_{nm}", {}).items() if reg in REGIONS}
+                        if mr:
+                            lab = mem_label(nm)
+                            mlist.append({"id": f"{p['id']}_{nm}", "group": p["group"], "label": "Total Snowfall (10:1), " + ("Control" if lab == "Control" else "Member " + lab.lstrip("#")),
+                                          "units": p["units"], "popular": False, "memof": p["id"], "regions": mr})
+            except Exception as ex: notes.append(f"member list: {type(ex).__name__}: {str(ex)[:100]}")
+        params.append(e)
+    params += mlist
     entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), "init": f"{run:%HZ %m/%d}", "ens": bool(getattr(S, "ens", False)), "ai": bool(getattr(S, "ai", False)), "long": bool(getattr(S, "long", False)), "sig": f"v{RENDER_VERSION}-" + "-".join(sorted(REGIONS))[:0] + str(len(REGIONS)),
              "regions": [{"id": k, "label": v["label"], "group": v["group"]} for k, v in REGIONS.items()], "params": params}
     if S.meteo:
