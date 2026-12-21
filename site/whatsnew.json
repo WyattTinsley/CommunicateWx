@@ -12,6 +12,10 @@
    ],
    [
     "improved",
+    "Pages load faster and no longer jump around while they load. The Home satellite picture is about a third of the size on most screens."
+   ],
+   [
+    "improved",
     "Every page now uses the whole screen on desktop. On Meteograms, the ensemble member charts fit all 15 days without scrolling."
    ],
    [

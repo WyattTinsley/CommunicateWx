@@ -995,6 +995,9 @@ html.nl:not(.phone) .tick,html.nl:not(.phone) .home .hero{max-width:none;width:c
 html.nl:not(.phone) :is(.nl-lhero,.nl-town,.nl-townpick,.nl-olcards){max-width:none}
 html.nl:not(.phone) :is(.acc,.acc-ctl,.tpick,.lsec,.ltabs,.next18,.yourwx,.latest,.home .notes,.homefoot,.schedwrap,.support,.sched,.hero-in){max-width:none}
 
+/* Dec 21 2026: darker blue on small text so it passes the readability (contrast) check */
+html.nl .nl-n18b small,html.nl:not([data-theme=dark]) .n18more{color:#1c64b4}html.nl[data-theme=dark] .nl-n18b small{color:#5aa3ee}
+html.nl .hn-improved{background:#1f69b8}
 /* ===== Ensemble member snowfall (Models › Ensemble › Members) ===== */
 html.nl .membar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;font-size:14px}
 html.nl .membar[hidden],html.nl .memside[hidden]{display:none}
