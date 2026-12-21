@@ -143,6 +143,83 @@ def _airport_ix(G):
 # Chance maps: (field, member running total in mm of water, threshold in mm). Snow at 10:1, so 1 inch of snow = 2.54 mm of water.
 PROB = [("ps1", "sft", 2.54), ("ps3", "sft", 7.62), ("ps6", "sft", 15.24), ("pq05", "tpt", 12.7), ("pq1", "tpt", 25.4)]
 
+# ---- Member snowfall maps: each member's total snow (10:1) once a day, over the CONUS map only.
+# ECMWF and REPS give each member's running total ("sft"). GEFS, GEPS and AIGEFS only give 6-hour buckets ("snow"), so every
+# hour's buckets are kept (locally and on R2, like accum.py) and the total for hour F is the sum of the buckets up to F.
+# Shards draw hours in parallel, so a bucket another shard has not finished yet is fetched here (snow fields only).
+MEM_EVERY, MEM_STEP = 24, 6
+
+def _mem_box(G):
+    """Row and column slices of the common grid (lat ascending, lon 0-360) that cover the CONUS map, Lambert corners included."""
+    return (slice(int(np.searchsorted(G.lat, 12)), int(np.searchsorted(G.lat, 62))),
+            slice(int(np.searchsorted(G.lon, 222)), int(np.searchsorted(G.lon, 304))))
+
+def _mem_key(mid, tag, f): return f"memsnow/{mid}/{tag}/{f:03d}.npz"
+
+def _mem_file(mid, tag, f):
+    from pathlib import Path
+    d = Path(os.environ.get("CWX_ACC_DIR", "/tmp/cwx-acc")) / "memsnow" / mid / tag; d.mkdir(parents=True, exist_ok=True)
+    return d / f"{f:03d}.npz"
+
+def _mem_save(mid, tag, f, B):
+    import io
+    names = sorted(B); buf = io.BytesIO()
+    np.savez_compressed(buf, names=np.array(names), v=np.stack([B[k] for k in names]).astype("float16"))
+    data = buf.getvalue(); _mem_file(mid, tag, f).write_bytes(data)
+    try:
+        import accum; accum._upload(_mem_key(mid, tag, f), data)
+    except Exception as e: print(f"  [{mid} f{f:03d}] member snow upload: {type(e).__name__}: {str(e)[:80]}", flush=True)
+
+def _mem_read(mid, tag, f):
+    p = _mem_file(mid, tag, f)
+    if not p.exists():
+        try:
+            import r2read
+            b = r2read.get_bytes(os.environ.get("CWX_PREFIX", "") + _mem_key(mid, tag, f))
+            if not (b and b[:2] == b"PK"): return None
+            p.write_bytes(b)
+        except Exception: return None
+    try:
+        with np.load(p) as z: return {str(k): z["v"][i].astype("float32") for i, k in enumerate(z["names"])}
+    except Exception: p.unlink(missing_ok=True); return None
+
+def _mem_bucket(cls, run, f):
+    """One hour's 6-hour snow for every member (CONUS box), fetched with only the fields snow needs. Saved for reuse."""
+    T = cls.tasks(run, f)
+    if not T: return None
+    keep = ("apcp", "csnow", "t2m", "t850")
+    T = {m: {k: v for k, v in spec.items() if k in keep} for m, spec in T.items()}
+    throttle = cls.throttle and _Throttle(cls.throttle, getattr(cls, "procs", None))
+    grids, B = {}, {}
+    with ThreadPoolExecutor(cls.threads) as pool:
+        futs = {pool.submit(_fetch_member, spec, throttle): m for m, spec in T.items()}
+        for fu in as_completed(futs):
+            m = futs[fu]; raw, units, G = {}, {}, None
+            for k, b in (fu.result() or {}).items():
+                try: raw[k], units[k], G = decode(b, grids)
+                except Exception: pass
+            sn = cls.derive(raw, units, f).get("snow") if raw else None
+            if sn is not None and G is not None:
+                iy, ix = _mem_box(G); B[str(m)] = np.clip(np.nan_to_num(sn[iy, ix]), 0, None).astype("float32")
+    if len(B) < 10: return None
+    _mem_save(cls.id, f"{run:%Y%m%d%H}", f, B)
+    return B
+
+def _mem_totals(cls, run, f, cur):
+    """Each member's total snow (mm of water) at hour f: this hour's bucket plus every earlier one. {} when a bucket is missing."""
+    tag = f"{run:%Y%m%d%H}"; tot = {k: v.astype("float32").copy() for k, v in cur.items()}
+    for h in range(MEM_STEP, f, MEM_STEP):
+        B = _mem_read(cls.id, tag, h)
+        if B is None:
+            try: B = _mem_bucket(cls, run, h)
+            except Exception as e: print(f"  [{cls.id} f{f:03d}] member snow bucket f{h:03d}: {type(e).__name__}: {str(e)[:80]}", flush=True); B = None
+        if B is None:
+            print(f"  [{cls.id} f{f:03d}] member snow: hour {h} missing, no member maps this hour", flush=True); return {}
+        for k in list(tot):
+            if k in B and B[k].shape == tot[k].shape: tot[k] += B[k]
+            else: tot.pop(k)                                     # a member missing one bucket has no true total
+    return tot
+
 def _load(cls, run, f, need):
     T = cls.tasks(run, f)
     if not T: return None
@@ -160,17 +237,26 @@ def _load(cls, run, f, need):
                     try: raw[k], units[k], G = decode(b, grids)
                     except Exception as e: print(f"  [{cls.id} f{f:03d} {m}] decode {k}: {type(e).__name__}: {str(e)[:80]}", flush=True)
                 yield m, cls.derive(raw, units, f), G
-    return _fold(cls, f, items())
+    return _fold(cls, f, items(), run)
 
-def _fold(cls, f, items):
+def _fold(cls, f, items, run=None):
     """Fold the members into the ensemble mean, spread and chance maps and sample every member at the airports.
     items: (member, {standard key: array}, grid with .lat and .lon) one member at a time, so no member is kept."""
     import xarray as xr
     acc, sq, n, G = {}, {}, {}, None
     cnt, ncnt = {}, {}
     pts = {k: {} for k in PT_VARS}
+    mem_on = run is not None and f > 0 and getattr(cls, "mem_snow", True)
+    want_tot = mem_on and f % MEM_EVERY == 0
+    memtot, membk = {}, {}                                         # member snow maps: running totals / this hour's 6 h buckets
     for m, std, g in items:
         if g is not None: G = g
+        if mem_on and G is not None:
+            iy, ix = _mem_box(G)
+            if std.get("sft") is not None:
+                if want_tot: memtot[str(m)] = np.clip(np.nan_to_num(std["sft"][iy, ix]), 0, None).astype("float32")
+            elif std.get("snow") is not None:
+                membk[str(m)] = np.clip(np.nan_to_num(std["snow"][iy, ix]), 0, None).astype("float32")
         for pk, k, thr in PROB:                                    # chance maps: count members at or above each threshold
             v = std.get(k)
             if v is None: continue
@@ -194,6 +280,16 @@ def _fold(cls, f, items):
         out[k + "_s"] = xr.DataArray(np.sqrt(var).astype("float32"), coords=coords, dims=("latitude", "longitude"))
     for pk in cnt:
         if ncnt[pk] >= 10: out[pk] = xr.DataArray(cnt[pk] / ncnt[pk], coords=coords, dims=("latitude", "longitude"))
+    if len(membk) >= 10:
+        try:
+            _mem_save(cls.id, f"{run:%Y%m%d%H}", f, membk)
+            if want_tot: memtot = _mem_totals(cls, run, f, membk)
+        except Exception as e: print(f"  [{cls.id} f{f:03d}] member snow: {type(e).__name__}: {str(e)[:100]}", flush=True)
+    if want_tot and len(memtot) >= 10:
+        names = [str(x) for x in cls.mem_names(run)] or sorted(memtot, key=cls.order)
+        shp = next(iter(memtot.values())).shape; iy, ix = _mem_box(G)
+        out["snow_mem"] = xr.DataArray(np.stack([memtot.get(k, np.full(shp, np.nan, "float32")) for k in names]),
+                                       coords={"member": names, "latitude": G.lat[iy], "longitude": G.lon[ix]}, dims=("member", "latitude", "longitude"))
     mem = sorted({m for k in pts for m in pts[k]}, key=cls.order)
     if AIRPORTS and mem:
         e = {"_members": np.array([str(m) for m in mem])}
@@ -204,6 +300,7 @@ def _fold(cls, f, items):
     return out
 
 _Ens.load = classmethod(_load)
+_Ens.mem_names = classmethod(lambda cls, run: cls.members(run))   # every member, in map order (the member grid keeps a spot for each)
 _Ens.order = staticmethod(lambda m: (0 if str(m) in ("0", "c00", "000") else 1, str(m).zfill(3)))
 
 # ---- ECMWF open data (index files in JSON lines, one index per step)
@@ -280,6 +377,8 @@ class EPS(_ECMWFEns):
             "z500": ("gh", "pl", "500"), "t850": ("t", "pl", "850"), "tp": ("tp", "sfc", None), "sf": ("sf", "sfc", None),
             "gust": ("10fg", "sfc", None), "cape": ("mucape", "sfc", None), "tmax": ("mx2t3", "sfc", None), "tmin": ("mn2t3", "sfc", None)}
     fields = {k: 1 for k in ("t2m", "msl", "tcc", "pwat", "z500", "t850", "apcp", "snow", "ps1", "ps3", "ps6", "pq05", "pq1")}
+    @classmethod
+    def mem_names(cls, run): return list(range(1, 51))
 
 class AIFSEns(_ECMWFEns):
     """ECMWF AIFS ensemble (AI): control + 50 members, 0.25 degree, to day 15."""
@@ -288,6 +387,8 @@ class AIFSEns(_ECMWFEns):
     want = {"t2m": ("2t", "sfc", None), "msl": ("msl", "sfc", None), "tcc": ("tcc", "sfc", None), "pwat": ("tcw", "sfc", None),
             "t850": ("t", "pl", "850"), "z500": ("z", "pl", "500"), "tp": ("tp", "sfc", None), "sf": ("sf", "sfc", None)}
     fields = {k: 1 for k in ("t2m", "msl", "tcc", "pwat", "t850", "apcp", "snow", "ps1", "ps3", "ps6", "pq05", "pq1")}
+    @classmethod
+    def mem_names(cls, run): return list(range(0, 51))
 
 # ---- NCEP-style files with wgrib2 .idx (one file per member per hour)
 N_COM = "https://nomads.ncep.noaa.gov/pub/data/nccf/com"
@@ -497,7 +598,9 @@ class REPS(_Ens):
         def items():
             for m in sorted(per):
                 raw = per.pop(m); yield m, cls.derive(raw, {}, f), G
-        return _fold(cls, f, items())
+        return _fold(cls, f, items(), run)
+    @classmethod
+    def mem_names(cls, run): return ["c00"] + [f"p{i:02d}" for i in range(1, 21)]
     @classmethod
     def derive(cls, raw, units, f):
         out = {k: raw.get(k) for k in ("t2m", "z500", "t850", "wind")}

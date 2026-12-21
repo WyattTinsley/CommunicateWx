@@ -994,6 +994,24 @@ html.nl:not(.phone) .top{width:calc(100% - 24px);max-width:none}
 html.nl:not(.phone) .tick,html.nl:not(.phone) .home .hero{max-width:none;width:calc(100% - 24px)}
 html.nl:not(.phone) :is(.nl-lhero,.nl-town,.nl-townpick,.nl-olcards){max-width:none}
 html.nl:not(.phone) :is(.acc,.acc-ctl,.tpick,.lsec,.ltabs,.next18,.yourwx,.latest,.home .notes,.homefoot,.schedwrap,.support,.sched,.hero-in){max-width:none}
+
+/* ===== Ensemble member snowfall (Models › Ensemble › Members) ===== */
+html.nl .membar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;font-size:14px}
+html.nl .membar[hidden],html.nl .memside[hidden]{display:none}
+html.nl .membar b{font-weight:700;margin:0 4px}
+html.nl .membar span{color:var(--mute)}
+html.nl .membar button{border:0;border-radius:999px;padding:6px 14px;background:var(--bg);color:var(--ink);font:700 14px Barlow,sans-serif;cursor:pointer}
+html.nl .membar button:disabled{opacity:.4;cursor:default}
+html.nl .vstage.memgrid>.mapcv{cursor:pointer}
+html.nl:not(.phone) .vstage.memmode{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,32%);gap:10px;align-items:start}
+html.nl:not(.phone) .vstage.memmode>:not(.mapcv):not(.memside){grid-column:1/-1}
+html.nl:not(.phone) .vstage.memmode>.mapcv{grid-column:1}
+html.nl .memside{background:var(--pn);border-radius:14px;padding:8px}
+html.nl .memt{font:700 13px Barlow,sans-serif;color:var(--mute);margin:0 0 6px}
+html.nl .memwrap{position:relative;line-height:0}
+html.nl .memwrap img{width:100%;height:auto;border-radius:6px;cursor:pointer;background:#fff;min-height:120px}
+html.nl .memhi{position:absolute;border:3px solid var(--acc);border-radius:4px;box-shadow:0 0 0 2px rgba(242,169,0,.35);pointer-events:none}
+html.nl.phone .memside{margin-top:8px}
 html.nl:not(.phone) body[data-page=meteo] .side.prod .grp{margin:0 0 4px}
 html.nl:not(.phone) body[data-page=meteo] .side.prod .gh.sec{width:100%;border-radius:12px;margin:0;padding:8px 12px!important;font:600 15px/1.25 Barlow,sans-serif!important;gap:6px;text-align:left}
 html.nl:not(.phone) body[data-page=meteo] .side.prod .gh.sec .scount{font-size:11px;padding:0 5px}
