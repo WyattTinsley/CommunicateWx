@@ -266,7 +266,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     cx.putImageData(d,0,y0)}
   const raw=document.createElement("canvas"),rctx=raw.getContext("2d",{willReadFrequently:true});
   function show(f){const im=ready(f);if(!im)return false;if(cv.width!==im.naturalWidth||cv.height!==im.naturalHeight){cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.style.setProperty("--ar",(im.naturalWidth/im.naturalHeight).toFixed(4))}else ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0);
-    if(raw.width!==cv.width||raw.height!==cv.height){raw.width=cv.width;raw.height=cv.height}rctx.drawImage(im,0,0);fade(cv,ctx);drawn=url(f);stage.classList.remove("ldg");return true}
+    if(raw.width!==cv.width||raw.height!==cv.height){raw.width=cv.width;raw.height=cv.height}rctx.drawImage(im,0,0);fade(cv,ctx);drawn=url(f);stage.classList.remove("ldg","miss");return true}
   // safety net: if the map on screen isn't the one selected (a refresh or a slow first load got in the way), draw it again
   setInterval(()=>{if(document.hidden||S.playing||!cv.isConnected||drawn===url(S.f))return;if(!show(S.f))fetchFrame(S.f).then(()=>show(S.f))},2000);
   async function preload(){const g=++S.gen,H=hrs(),i0=Math.max(H.indexOf(S.f),0),order=[...H.slice(i0),...H.slice(0,i0)];let n=0;
@@ -594,7 +594,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const tipT=h("button",{class:"tips-h tips-open","aria-expanded":"false",text:"New here? Quick tips ▾",onclick(){const o=tipList.hidden;tipList.hidden=!o;tipT.setAttribute("aria-expanded",String(o));tipT.textContent=o?"New here? Quick tips ▴":"New here? Quick tips ▾"}});
     tipEl=h("div",{class:"tips tips-mini",role:"note"},[tipT,tipList,
       h("button",{class:"tips-x",text:"Got it",onclick(){try{localStorage.setItem("cwx.tips1","1")}catch(e){}tipEl.remove()}})])}}catch(e){}
-  setTimeout(()=>stage.classList.remove("ldg"),20000);
+  setTimeout(()=>{if(stage.classList.contains("ldg")&&!drawn)stage.classList.add("miss");stage.classList.remove("ldg")},20000);   // nothing after 20 s: say so instead of an empty box
   app.append(h("h1",{text:"Models"}),mtabs2,h("div",{class:"vwrap modwrap"},[left,h("div",{class:"vmid"},[tipEl,selbar,bar,stage]),right]));
   document.onkeydown=e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
   side();setView();
@@ -1027,7 +1027,7 @@ function nlSvg(k,s=18){const sp=h("span",{class:"nli"});sp.innerHTML=`<svg width
 // New look header: search box for towns, maps and pages
 async function nlSearchIndex(){if(nlSearchIndex.c)return nlSearchIndex.c;const out=[];
   NAV.forEach(([k,u,t])=>out.push({t,u,k:"Page"}));
-  [["Model accuracy scorecard","accuracy.html"],["What's new","whatsnew.html"],["MJO & Stratosphere","mjo.html"],["ENSO: El Niño & La Niña","enso.html"],["Town forecasts","towns.html"],["Terms of Use","terms.html"],["Privacy Policy","privacy.html"]].forEach(([t,u])=>out.push({t,u,k:"Page"}));
+  [["Model accuracy scorecard","accuracy.html"],["What's new","whatsnew.html"],["MJO & Teleconnections","mjo.html"],["ENSO: El Niño & La Niña","mjo.html#ENSO"],["Town forecasts","towns.html"],["Terms of Use","terms.html"],["Privacy Policy","privacy.html"]].forEach(([t,u])=>out.push({t,u,k:"Page"}));
   try{const m=M||await loadManifest();M=M||m;
     const g=(m.models||[]).find(x=>x.id==="gfs")||(m.models||[])[0];
     if(g)(g.params||[]).forEach(p=>out.push({t:(p.label||p.name||p.id),u:`models.html#${g.id}/conus/${p.id}`,k:"Map"}));

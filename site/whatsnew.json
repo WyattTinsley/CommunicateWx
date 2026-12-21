@@ -3,6 +3,10 @@
   "date": "2026-12-21",
   "items": [
    [
+    "fixed",
+    "Bug sweep: Race Weather, Radar and Home fit phones better, and Meteograms, Models and Model accuracy now say so when the map server doesn't answer instead of showing a blank box or a spinner."
+   ],
+   [
     "new",
     "The About page now links our Facebook Page."
    ],
