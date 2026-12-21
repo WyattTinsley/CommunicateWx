@@ -755,7 +755,11 @@ function meteo(){
     ov.addEventListener("pointerleave",()=>{ln.setAttribute("visibility","hidden");tip.style.display="none"})}
   function sides(){
     const easy=typeof isSimple==="function"&&isSimple(),ev=isEns(S.m)&&S.m.ensmeteo.vars,keep=c=>(!ev||!EFLAT.some(x=>x[0]===c[0])||ev.includes(EVAR(c[0])))&&(!easy||SIMPLE_CHARTS.includes(c[0])||c[0]===S.ch);
-    const plist=G=>G.flatMap(([g,cs])=>{const k=cs.filter(keep);return k.length?[h("div",{class:"pgh",text:g}),...k.map(c=>h("button",{class:"pi",text:c[1],"aria-current":c[0]===S.ch?"true":false,onclick(){S.ch=c[0];go()}}))]:[]});
+    // each group is a drop-down like the Models page; the one holding the chart on screen starts open
+    const gop=S.gopen||(S.gopen={});
+    const plist=G=>G.flatMap(([g,cs])=>{const k=cs.filter(keep);if(!k.length)return[];const op=gop[g]!==undefined?gop[g]:k.some(c=>c[0]===S.ch);
+      return[h("div",{class:"grp"},[h("button",{class:"gh sec","aria-expanded":op?"true":"false",onclick(){gop[g]=!op;sides()}},[h("span",{text:g}),h("span",{class:"scount",text:String(k.length)}),h("span",{class:"chev",text:op?"▾":"▸"})]),
+        ...(op?k.map(c=>h("button",{class:"pi",text:c[1],"aria-current":c[0]===S.ch?"true":false,onclick(){S.ch=c[0];go()}})):[])])]});
     const more=easy?h("p",{class:"simple-more"},["Simple view shows the most-used charts. ",h("button",{class:"linkb",text:"Show all charts (Expert view)",onclick(){setMode("expert")}})]):null;
     if(isEns(S.m))left.replaceChildren(h("h3",{text:"Parameter Selection"}),h("h4",{text:S.m.name+" · "+(S.m.ensmeteo.n||"")+" members"}),runBox(),...plist(ECH),...(more?[more]:[]));
     else left.replaceChildren(h("h3",{text:"Parameter Selection"}),h("h4",{text:S.m.name+" · Global"}),runBox(),...plist(CGROUPS),...(more?[more]:[]));
