@@ -3,6 +3,10 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 21, 2026
+
+- **Models page uses the full screen width on desktop.** The product list sits at the far left with smaller, tighter bubbles (one line per section), the forecast-hour bubbles on the right are smaller, and the map gets the freed space. Phones are unchanged.
+
 ## December 20, 2026
 
 - **Partial runs no longer read as full weeks.** My Forecast uses a model's last complete run while its newest one is still coming in (the row shows the run time, e.g. "GFS (18Z run)"); a model that still doesn't reach the end of the week (REPS, a 66-hour UKMO run) is greyed, labelled "through Tue 7 PM" and left out of the week numbers. A model's day only counts when the run reaches the end of that day. Meteograms open on the last complete run with a note, and the newest run is one pick away in the Run menu. The ensemble trend box says "3-day rain" for short ensembles, and Home and My Forecast list the same ensembles in the same order.

@@ -958,3 +958,23 @@ html.nl .rscope .rs-id{max-width:min(360px,100%)}html.nl .rscope .rs-site{white-
   html.nl:not(.phone) .modwrap .nl-tb .nl-tbl{display:none}html.nl:not(.phone) .modwrap .nl-tb{padding:8px 10px}}
 html.nl .nl-coffee .bmc-i{display:none}
 @media(max-width:1250px){html.nl:not(.phone) .nl-coffee .bmc-t{display:none}html.nl:not(.phone) .nl-coffee .bmc-i{display:inline;font-size:18px}html.nl:not(.phone) .nl-coffee{padding:0 12px}}
+
+/* ===== Models: full-width desktop layout (Dec 21 2026 mock "models-page-wide-bubbles") ===== */
+html.nl:not(.phone) body[data-page=models] main{max-width:none;padding:14px 12px 30px}
+html.nl:not(.phone) .modwrap{grid-template-columns:240px minmax(0,1fr) 196px;gap:10px}
+html.nl:not(.phone) .modwrap>.side.prod{padding:8px 6px}
+html.nl:not(.phone) .modwrap>.side.prod h3{padding:4px 6px 4px}
+html.nl:not(.phone) .modwrap>.side.prod .seg button{padding:5px 14px;font-size:13.5px}
+html.nl:not(.phone) .modwrap>.side.prod .grp{margin:0 0 4px}
+html.nl:not(.phone) .modwrap>.side.prod .gh.sec{border-radius:12px;margin:0;padding:7px 10px!important;font:600 13.5px/1.25 Barlow,sans-serif!important;gap:6px}
+html.nl:not(.phone) .modwrap>.side.prod .gh.sec .scount{font-size:11px;padding:0 5px}
+html.nl:not(.phone) .modwrap>.side.prod .gh.sec .chev{font-size:10px}
+html.nl:not(.phone) .modwrap>.side.prod .pi{border-radius:10px;margin:3px 0 0 8px;width:calc(100% - 8px);padding:5px 10px!important;font:500 13px/1.25 Barlow,sans-serif}
+html.nl:not(.phone) .modwrap>.side.prod .pi[aria-current]{font-weight:700}
+html.nl:not(.phone) .modwrap>.side.prod .psub{padding:6px 8px 0 14px;font-size:10.5px}
+html.nl:not(.phone) .modwrap>.side.reg{padding:10px 10px}
+html.nl:not(.phone) .modwrap .runp .ftv{font-size:16px}
+html.nl:not(.phone) .modwrap .runp .hgrid{gap:4px}
+html.nl:not(.phone) .modwrap .runp .hgrid button{height:22px;font-size:12px!important}
+html.nl:not(.phone) .modwrap .vstage>.mapcv{max-width:min(100%,calc((100vh - 250px) * var(--ar,1.45)))}
+html.nl:not(.phone) .modwrap .runp .prog{font-size:12px;white-space:nowrap;padding:3px 10px}
