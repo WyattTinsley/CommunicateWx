@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
     inputs:
       script: { description: 'check script in scripts/checks/', default: probe_audit.py }
+permissions:
+  contents: read
 jobs:
   probe:
     runs-on: ubuntu-latest

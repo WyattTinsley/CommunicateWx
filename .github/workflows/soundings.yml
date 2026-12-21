@@ -4,6 +4,8 @@ on:
     - cron: "47 3,9,15,21 * * *"     # about 3 h 47 min after each GFS run starts: hour 120 is out by then
   workflow_dispatch:
 concurrency: { group: soundings, cancel-in-progress: false }
+permissions:
+  contents: read
 jobs:
   sound:
     runs-on: ubuntu-latest
