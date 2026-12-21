@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 21, 2026
 
+- **Faster, steadier page loads (from Google PageSpeed).** Pages no longer jump around while loading: the browser now waits for the header and layout to be built before showing the page, and Home holds a spot for the "week ahead" headline while it loads (layout shift in testing: phone 0.38 to 0.03, desktop 0.22 to 0.02). The Home satellite picture loads the 625 px version from NOAA on normal screens (240 KB instead of 713 KB, sharp 1250 px still used on high-res screens) and is no longer downloaded twice. Small blue text in the next-18-hours strip and the "Improved" tags is a darker blue so it's easier to read.
 - **Models page uses the full screen width on desktop.** The product list sits at the far left with smaller, tighter bubbles (one line per section), the forecast-hour bubbles on the right are smaller, and the map gets the freed space. Phones are unchanged.
 - **Every desktop page now uses the full screen width.** The header, Home, Radar, My Forecast, Accuracy, Learn and the other pages stretch edge to edge instead of stopping at 1500 px. Meteograms gets the same tighter parameter list as Models, so the ensemble member charts show all 15 days without scrolling sideways. Long reading text (About, Terms, guides) keeps a comfortable line length.
 

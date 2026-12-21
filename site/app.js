@@ -760,6 +760,7 @@ async function homeHeadline(){
   if(hol)bits.push(`${cap(name(hol))}: ${hol.hi<hot.hi-6?"cooler, ":hol.hi>cold.hi+6?"milder, ":""}around ${Math.round(hol.hi)}°${hol.q>=.1?" with some rain or snow":""}.`);
   else if(hot.hi-cold.hi>=12)bits.push(`${cap(name(hot))} is the warmest day at ${Math.round(hot.hi)}°; ${name(cold)} the coolest at ${Math.round(cold.hi)}°.`);
   const old=box.querySelector(".nl-headline");if(old)old.remove();
+  box.querySelector(".nl-hlwait")?.remove();
   box.prepend(h("a",{class:"nl-headline",href:"forecast.html#ap="+a.id},[h("small",{text:a.n+" · the week ahead"}),h("b",{text:bits.join(" ")}),h("span",{class:"nl-hlsrc",text:`Middle of ${runs.length} models · full forecast →`})]))}
 // ---- Home: what changed for your town since the previous ensemble run (written from the numbers, every run)
 async function whatChanged(){
@@ -1120,13 +1121,15 @@ async function init(){
     homeNew();
     photoFallback(".homefoot .photo");
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
-    if(sky){let looping=false;const upd=()=>{if(looping)return;sky.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg?t="+Math.floor(Date.now()/600000);
-      cap.textContent="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes"};upd();setInterval(()=>{if(!document.hidden)upd()},600000);
+    if(sky){let looping=false;const G="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/",upd=()=>{if(looping)return;const q="?t="+Math.floor(Date.now()/600000);   // the page already loads the newest picture (NOAA sends no-cache), so only refresh from the next 10 min on
+      sky.srcset=`${G}625x375.jpg${q} 625w, ${G}1250x750.jpg${q} 1250w`;sky.src=G+"625x375.jpg"+q;cap.textContent=CAP},CAP="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes";cap.textContent=CAP;setInterval(()=>{if(!document.hidden)upd()},600000);
       // the last hour as a loop, on request (NOAA's loop is about 8 MB, too much to load for everyone)
       const pb=h("button",{class:"nl-satplay",type:"button",text:"▶ Play the last hour",onclick(){if(looping){looping=false;pb.textContent="▶ Play the last hour";upd();return}
-        looping=true;pb.textContent="Loading the loop…";const im=new Image();im.onload=()=>{if(!looping)return;sky.src=im.src;pb.textContent="■ Stop";cap.textContent="The last hour from GOES-19, 12 pictures 5 minutes apart"};
+        looping=true;pb.textContent="Loading the loop…";const im=new Image();im.onload=()=>{if(!looping)return;sky.removeAttribute("srcset");sky.src=im.src;pb.textContent="■ Stop";cap.textContent="The last hour from GOES-19, 12 pictures 5 minutes apart"};
         im.onerror=()=>{looping=false;pb.textContent="Loop not available right now"};im.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/GOES19-CONUS-GEOCOLOR-625x375.gif?t="+Math.floor(Date.now()/300000)}});
-      (sky.closest("figure")||sky.parentElement).append(pb)}try{M=await loadManifest()}catch(e){}yourWeather();homeHeadline().catch(()=>{});next18();whatChanged();yourMaps();latestMaps();if(firstOnce("cwx.tourHome")){const hero=document.querySelector(".home .hero")||app,b=h("button",{class:"nl-tourbtn",text:"New here? Take the 1-minute tour",onclick(){b.remove();homeTour()}});hero.append(b)}return}
+      (sky.closest("figure")||sky.parentElement).append(pb)}{const yw=document.getElementById("yourwx");   // hold the headline's space while it loads (it needs the manifest), so the page doesn't jump down when it arrives
+      if(yw)yw.prepend(h("div",{class:"nl-headline nl-hlwait","aria-hidden":"true"},[h("small",{text:"The week ahead"}),h("b",{text:"Checking every model…"}),h("span",{class:"nl-hlsrc",text:"\u00a0"})]))}
+    try{M=await loadManifest()}catch(e){}yourWeather();homeHeadline().catch(()=>{}).finally(()=>document.querySelector(".nl-hlwait")?.remove());next18();whatChanged();yourMaps();latestMaps();if(firstOnce("cwx.tourHome")){const hero=document.querySelector(".home .hero")||app,b=h("button",{class:"nl-tourbtn",text:"New here? Take the 1-minute tour",onclick(){b.remove();homeTour()}});hero.append(b)}return}
   if(D.page==="towns"){document.getElementById("tick")?.remove();return}
   if(D.page==="tropical"){document.getElementById("tick")?.remove();nlTropical();return}
   if(["obs","race","accuracy"].includes(D.page)){document.getElementById("tick")?.remove();({obs:window.obsPage,race:window.racePage,accuracy:window.accuracyPage})[D.page]();return}

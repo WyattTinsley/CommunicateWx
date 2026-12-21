@@ -14,11 +14,12 @@
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="CommunicateWx: Weather you can actually understand.">
 <meta name="twitter:card" content="summary_large_image">
 <!-- Cloudflare Web Analytics --><script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "a2f5c33cd68d4f8496d407dfa640a5ee"}'></script><!-- End Cloudflare Web Analytics -->
+<link rel="expect" href="#cwx-built" blocking="render">
 </head>
 <body data-page="home">
 <main id="app" class="home">
 <section class="hero" aria-labelledby="hero-h">
-  <img class="hero-sky" id="heroSky" alt="Live GOES-19 satellite view of the United States" src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg" width="1250" height="750" decoding="async" fetchpriority="high">
+  <img class="hero-sky" id="heroSky" alt="Live GOES-19 satellite view of the United States" src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/625x375.jpg" srcset="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/625x375.jpg 625w, https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg 1250w" sizes="(max-width: 760px) 92vw, 45vw" width="1250" height="750" decoding="async" fetchpriority="high">
   <div class="hero-in">
     <h1 id="hero-h">Weather you can actually understand.</h1>
     <p class="hero-sub">The same radar, satellite and computer models forecasters use, explained in plain English. Free, no ads. <span class="beta">Beta: new features land often.</span></p>
@@ -85,4 +86,4 @@
   <p class="legal">© 2026 CommunicateWx · Not an official forecast: for warnings, see the <a href="https://www.weather.gov/" rel="noopener">National Weather Service</a>. <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="about.html#legal">Data credits</a></p>
 </footer>
 </main>
-<script src="learn.js"></script><script src="app.js"></script></body></html>
+<script src="learn.js"></script><script src="app.js"></script><i id="cwx-built" hidden></i></body></html>
