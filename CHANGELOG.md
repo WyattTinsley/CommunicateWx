@@ -68,6 +68,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 - Checked this session: every page loaded and clicked through in a test browser on computer and phone sizes, old and new look, °F and metric, with no script errors.
 - **My Forecast: Best days for outdoor plans.** A small Great / OK / Poor grid under the day cards for running, yard work, an outdoor event and stargazing over the next 7 days, worked out from the same highs, rain and snow chances, wind and clouds as the day cards.
 - **New page: Christmas forecast maps.** A plain-English guide with one-tap links to the live warm/cold, rain/snow and snow-total maps from the GFS, Euro, AI GFS and Canadian model. Added to the sitemap and linked from the home page footer, so searches for Christmas weather land on the live maps.
+- **Privacy Policy: new YouTube section** (required for YouTube upload access). Also added the channel banner images to the repo (`youtube/`).
 
 ## December 18, 2026
 
