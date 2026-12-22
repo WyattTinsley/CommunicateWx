@@ -152,7 +152,7 @@ function scope(box,sw){
   const shown=()=>{const ok=k=>["MOSAIC","HRRR","PTYPE","N0B"].includes(k)||(avail?avail.includes(k):["N0U","N0S"].includes(k));
     const L2=PRODS.filter(p=>ok(p[0]));return L2.filter((p,i)=>!(p[0]==="N0G"&&L2.some(q=>q[0]==="N0U")))};   // one "Velocity" button
   async function products(){try{const j=await fetch(`${IEM}/json/radar.py?operation=products&radar=${S.site}&start=${iso(new Date(Date.now()-36e5))}`).then(r=>r.json());
-      avail=(Array.isArray(j)?j:(j.products||[])).map(p=>p.id);if(single()&&!avail.includes(S.prod)&&S.prod!=="N0B"){S.prod=avail.includes("N0U")&&P()[2]==="vel"?"N0U":avail.includes("N0S")&&P()[2]==="vel"?"N0S":"N0B";load()}drawProds()}catch(e){}}
+      if(_rmap!==map)return;avail=(Array.isArray(j)?j:(j.products||[])).map(p=>p.id);if(single()&&!avail.includes(S.prod)&&S.prod!=="N0B"){S.prod=avail.includes("N0U")&&P()[2]==="vel"?"N0U":avail.includes("N0S")&&P()[2]==="vel"?"N0S":"N0B";load()}drawProds()}catch(e){}}
   function drawProds(){prodBar.replaceChildren(...shown().map(([k,n])=>h("button",{text:n,"aria-pressed":String(k===S.prod),onclick(){S.prod=k;save();drawProds();load()}})))}
   function drawKey(){const t=P()[2],v=t==="vel";
     if(t==="ptype"){const bar=(ty,n)=>{const R=PT_RAMP[ty],lo=R[0][0],hi=R[R.length-1][0];return h("span",{class:"ptbar"},[h("b",{text:n}),h("i",{style:`background:linear-gradient(90deg,${R.map(([v,c])=>`rgb(${c.map(Math.round).join(",")}) ${Math.round((v-lo)/(hi-lo)*100)}%`).join(",")})`})])};
@@ -161,13 +161,14 @@ function scope(box,sw){
     key.replaceChildren(h("span",{text:v?"kt":"dBZ"}),...(v?velKey:reflKey).map(([x,c])=>h("i",{style:`background:${c}`,title:x+(v?" kt":" dBZ"),text:v?(x%20?"":String(Math.abs(x))):(x%10?"":String(x))})),...(v?[h("em",{text:"green toward · red away"})]:[]));
     // words under the reflectivity colours: roughly light rain from 20 dBZ, moderate 30, heavy 45, hail possible 60+
     if(!v){const lab=h("div",{class:"rkeyw"},[["Light",20],["Moderate",30],["Heavy",45],["Hail possible",60]].map(([w,x])=>{const i=reflKey.findIndex(([y])=>y>=x);return h("span",{class:"rkw",text:w,"data-x":i<0?reflKey.length-1:i})}));
-      key.append(lab);requestAnimationFrame(()=>{const cells=key.querySelectorAll("i"),kr=key.getBoundingClientRect();lab.querySelectorAll(".rkw").forEach(sp=>{const c=cells[+sp.dataset.x];if(c){sp.style.left=Math.max(0,Math.min(c.getBoundingClientRect().left-kr.left,kr.width-sp.offsetWidth))+"px"}})})}}
+      key.append(lab);requestAnimationFrame(()=>{const cells=key.querySelectorAll("i"),kr=key.getBoundingClientRect();lab.querySelectorAll(".rkw").forEach(sp=>{const c=cells[+sp.dataset.x];if(c){sp.style.left=Math.max(0,Math.min(c.getBoundingClientRect().left-kr.left,kr.width-sp.offsetWidth-14))+"px"}})})}}
   function head(){const s=site();if(single()){title.replaceChildren(h("b",{text:icao(s)}),h("span",{text:" "+(s.name||"")}))}else title.replaceChildren(h("b",{text:S.prod==="HRRR"?"Future radar":"United States"}),h("span",{text:S.prod==="HRRR"?" HRRR model forecast":S.prod==="PTYPE"?" rain, snow and ice":" NEXRAD mosaic"}))}
   // Frames swap by opacity only (each frame is its own GPU layer, so a swap costs nothing and the loop can run fast and
   // smooth); the old frame fades out over a few hundredths of a second. While you pan or zoom, frames not on screen are
   // taken off the page so the map moves one layer instead of 12.
   function show(k){S.i=k;scrub.value=k;layers.forEach((l,j)=>{const on=j===k;l.setOpacity(on?S.op/100:0);const c=l.getContainer&&l.getContainer();
       if(c){c.style.display=on||!moving?"":"none";c.style.transition=on?"none":"opacity 90ms linear";c.style.willChange="opacity"}});const f=S.frames[k];if(!f)return;
+    if(layers.length&&layers.every(l=>l._bad)){loadEl.textContent="";when.textContent="Radar isn't loading right now. A blank map doesn't mean clear skies.";return}
     const nr=layers.filter(l=>l._ok).length;loadEl.textContent=nr<layers.length?`Loading ${nr}/${layers.length}`:"";
     [...ticks.children].forEach((t,j)=>t.classList.toggle("on",j===k));
     when.textContent=S.prod==="HRRR"?`${f.label} · ${fmtT(f.t)}`:`${fmtT(f.t)} · ${ago(f.t)}`+(k===S.frames.length-1&&S.prod!=="HRRR"?" · latest":"")}
@@ -200,14 +201,15 @@ function scope(box,sw){
       if(sc.length)return sc.map(s=>({url:`${TILEC}ridge::${S.site}-${S.prod}-${stamp(s.ts)}/{z}/{x}/{y}.png`,t:new Date(s.ts)}))}catch(e){}
     return [{url:`${TILE}ridge::${S.site}-${S.prod}-0/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/12e4)}`,t:new Date(),latestOnly:true}]}
   async function load(keep){
-    const g=++gen;head();drawKey();const fr=await frameList();if(g!==gen)return;
+    const g=++gen;head();drawKey();const fr=await frameList();if(g!==gen||_rmap!==map)return;
     const K=f=>f.key||f.url;
     if(keep&&fr.length&&S.frames.length&&K(fr[fr.length-1])===K(S.frames[S.frames.length-1]))return;     // nothing new
     const old=layers,byUrl=new Map(old.map(l=>[l._key||l._url,l]));S.frames=fr;
     layers=fr.map(f=>{if(byUrl.has(K(f))){const l=byUrl.get(K(f));byUrl.delete(K(f));return l}   // already downloaded: keep it
       const o={opacity:0,zIndex:300,maxZoom:13,maxNativeZoom:S.prod==="HRRR"||S.prod==="MOSAIC"?8:11,className:"rs-radar",keepBuffer:1,updateWhenZooming:false};
       const l=f.wms?new PtypeLayer({...o,maxNativeZoom:7,refl:f.refl,time:f.time,attribution:'Radar: NWS NEXRAD via IEM · Precipitation type: <a href="https://eccc-msc.github.io/open-data/">Environment and Climate Change Canada</a> (Open Government Licence – Canada)'}):L.tileLayer(f.url,o);l._key=K(f);
-      l.on("loading",()=>{l._ok=false});l.on("load",()=>{l._ok=true;if(!S.playing)show(S.i);if(l._next){const n=l._next;l._next=null;n.addTo(map)}});
+      l.on("loading",()=>{l._ok=false;l._got=l._err=0});l.on("tileload",()=>{l._got=(l._got||0)+1});l.on("tileerror",()=>{l._err=(l._err||0)+1});
+      l.on("load",()=>{l._ok=true;l._bad=!!l._err&&!l._got;if(!S.playing)show(S.i);if(l._next){const n=l._next;l._next=null;n.addTo(map)}});
       return f.wms?l:l.addTo(map)});
     // Rain / Snow / Ice: the newest frame loads first and shows right away, then each older one in turn (all 12 at once
     // made every frame wait on the others)
@@ -216,7 +218,7 @@ function scope(box,sw){
     setTimeout(()=>byUrl.forEach(l=>map.removeLayer(l)),900);
     scrub.max=Math.max(0,fr.length-1);ticks.replaceChildren(...fr.map(()=>h("i")));
     show(S.prod==="HRRR"?0:fr.length-1);setPlay(fr.length>1&&S.playing);
-    if(fr.length===1&&fr[0].latestOnly)when.textContent="Latest scan · this product has no loop here";
+    if(fr.length===1&&fr[0].latestOnly&&!layers[0]._bad)when.textContent="Latest scan · this product has no loop here";
     drawRing()}
   function drawRing(){if(ring){map.removeLayer(ring);ring=null}if(!single())return;const s=site();ring=L.circle([s.lat,s.lon],{radius:230e3,color:"#ffffff",weight:1,opacity:.25,fill:false,dashArray:"4 6",interactive:false}).addTo(map)}
   function pick(id,fly){S.site=id;save();drawSites();if(!single()){S.prod="N0B";drawProds()}avail=null;products();load();const s=site();if(fly)map.flyTo([s.lat,s.lon],Math.max(map.getZoom(),7.5),{duration:.8})}
@@ -229,7 +231,7 @@ function scope(box,sw){
       const m=L.circleMarker([s.lat,s.lon],{pane:"sites",radius:on?(TOUCH?8:7):(TOUCH?5.5:4.5),color:on?"#f2b230":"#cfd8e3",weight:on?3:1.5,fillColor:on?"#f2b230":"#1b2633",fillOpacity:1,bubblingMouseEvents:false});
       m.bindTooltip(`${icao(s)} · ${s.name}`,{direction:"top",offset:[0,-6]});m.on("click",go(s));dots[s.id]=m;siteLayer.addLayer(m)})}
   async function sites(){try{const j=await fetch(`${IEM}/json/radar.py?operation=available&start=${iso(new Date())}`).then(r=>r.json());
-      S.sites=(j.radars||[]).filter(r=>r.type==="NEXRAD").map(r=>({id:r.id,name:r.name,lat:r.lat,lon:r.lon}));drawSites();head();drawRing()}catch(e){}}
+      if(_rmap!==map)return;S.sites=(j.radars||[]).filter(r=>r.type==="NEXRAD").map(r=>({id:r.id,name:r.name,lat:r.lat,lon:r.lon}));drawSites();head();drawRing()}catch(e){}}
   // NWS alerts: live storm-based warnings (tornado, severe thunderstorm, flash flood...) on top, and underneath every
   // watch, warning and advisory issued by county or zone (winter storms, floods, tornado/severe watches), which the
   // site's build slims into data/wawa.json. Tapping any of them shows the NWS statement itself.
@@ -241,14 +243,19 @@ function scope(box,sw){
   function popup(title,area,until,find,extra=[]){const txt=h("div",{class:"rs-txt",hidden:true});
     const more=h("button",{class:"rs-more",text:"Read the statement",onclick(){txt.hidden=!txt.hidden;more.textContent=txt.hidden?"Read the statement":"Hide";if(!txt.hidden&&!txt.childNodes.length)alertText(txt,find)}});
     return h("div",{class:"rs-pop"},[h("b",{text:title}),area&&h("div",{class:"rs-area",text:area}),until&&h("small",{text:"Until "+fmtT(new Date(until))}),...extra,more,txt].filter(Boolean))}
+  // What could be checked: a feed that failed must never read as "no warnings". null = still checking.
+  let wst=null;
   async function warnings(){if(!S.warn){map.removeLayer(warnLayer);map.removeLayer(zoneLayer);wlist.hidden=true;return}
     const cnt={},col={},put=(e,c)=>{cnt[e]=(cnt[e]||0)+1;col[e]=c};
     const [sb,wz]=await Promise.all([
       // storm-based warnings: IEM's live copy first (weather.gov refuses some browsers), weather.gov as the backup
       fetch(IEM+"/geojson/sbw.geojson?t="+Math.floor(Date.now()/60000)).then(r=>{if(!r.ok)throw 0;return r.json()}).then(g=>({features:(g.features||[]).filter(f=>f.geometry&&Date.parse(f.properties.expire_utc||f.properties.expire)>Date.now()&&WARN.some(w=>w[0]===f.properties.ps)).map(f=>{const p=f.properties;
         return{type:"Feature",geometry:f.geometry,properties:{event:p.ps,areaDesc:"NWS "+p.wfo,ends:p.expire_utc||p.expire,_pid:p.product_id,parameters:{...(p.hailtag?{maxHailSize:[p.hailtag]}:{}),...(p.windtag?{maxWindGust:[p.windtag+" mph"]}:{})}}}})}))
-        .catch(()=>fetch("https://api.weather.gov/alerts/active?status=actual&event="+encodeURIComponent(WARN.map(w=>w[0]).join(",")),{headers:{Accept:"application/geo+json"}}).then(r=>r.json())).catch(()=>null),
-      fetch("data/wawa.json?t="+Math.floor(Date.now()/600000)).then(r=>r.json()).catch(()=>null)]);
+        .catch(()=>fetch("https://api.weather.gov/alerts/active?status=actual&event="+encodeURIComponent(WARN.map(w=>w[0]).join(",")),{headers:{Accept:"application/geo+json"}}).then(r=>{if(!r.ok)throw 0;return r.json()})).catch(()=>null),
+      fetch("data/wawa.json?t="+Math.floor(Date.now()/600000)).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>j.t&&!j.down?j:null).catch(()=>null)]);
+    if(_rmap!==map)return;
+    const wt=wz?Date.parse(wz.t.replace(" UTC","Z").replace(" ","T")):0;wst={ok:!!(sb&&wz),old:wt&&Date.now()-wt>90*6e4?wt:0};
+    if(wz)wz.features=(wz.features||[]).filter(f=>!(Date.parse(f.properties.x)<Date.now()));
     if(wz){zoneLayer.clearLayers();
       (wz.features||[]).slice().sort((a,b)=>sigRank(b.properties.ps)-sigRank(a.properties.ps)).forEach(f=>{const p=f.properties,sig=(p.ps||"").split(".")[1],c=p.c||"#aaa";put(p.e,c);
         L.geoJSON(f,{pane:"zones",renderer:zoneR,smoothFactor:1.5,style:{color:c,weight:sig==="A"?2.4:1.4,dashArray:sig==="A"?"6 5":null,fillColor:c,fillOpacity:sig==="W"?.16:sig==="Y"?.08:0,opacity:.9}})
@@ -293,13 +300,15 @@ function scope(box,sw){
     nlList=()=>{const B=map.getBounds(),items=[];
       [[warnLayer,0],[zoneLayer,1]].forEach(([grp,z])=>{if(!map.hasLayer(grp))return;grp.eachLayer(g=>{let b;try{b=g.getBounds()}catch(e){return}if(!b.isValid()||!B.intersects(b))return;
         const f=(g.getLayers&&g.getLayers()[0]||{}).feature;if(!f)return;const p=f.properties;
-        const ev=z?p.e:p.event,c=z?(p.c||"#aaa"):((WARN.find(w=>w[0]===p.event)||[0,"#888"])[1]),until=z?p.x:(p.ends||p.expires),area=z?`${(p.u||[]).length} counties/zones · NWS ${p.wfo}`:p.areaDesc;
+        const ev=z?p.e:p.event,c=z?(p.c||"#aaa"):((WARN.find(w=>w[0]===p.event)||[0,"#888"])[1]),until=z?p.x:(p.ends||p.expires),area=z?`${(p.u||[]).length} ${(p.u||[]).length===1?"county or zone":"counties/zones"} · NWS ${p.wfo}`:p.areaDesc;
         items.push({ev,c,until,area,g,b,r:z?sigRank(p.ps):-1})})});
       items.sort((a,b)=>a.r-b.r);
       side.querySelector(".nl-rn").textContent=items.length?items.length+" active":"";
-      lst.replaceChildren(...(items.length?items.slice(0,8).map(it=>h("button",{class:"nl-w",style:"--wc:"+it.c,onclick(){map.fitBounds(it.b,{maxZoom:9});it.g.openPopup(it.b.getCenter())}},[
+      const wgov=t=>h("p",{class:"nl-wnone nl-wdown"},[t+" ",h("a",{href:"https://www.weather.gov/",target:"_blank",rel:"noopener",text:"Check weather.gov"})]);
+      const wnote=!S.warn||!wst?null:!wst.ok?wgov("Some or all warnings can't be checked right now, so this list may be missing some."):wst.old?wgov(`County and zone alerts are from ${fmtT(new Date(wst.old))}. Newer ones may be missing.`):null;
+      lst.replaceChildren(...(wnote?[wnote]:[]),...(items.length?items.slice(0,8).map(it=>h("button",{class:"nl-w",style:"--wc:"+it.c,onclick(){map.fitBounds(it.b,{maxZoom:9});it.g.openPopup(it.b.getCenter())}},[
           h("span",{class:"nl-wd",style:"background:"+it.c}),h("b",{text:it.ev}),h("small",{text:[it.area,it.until&&Date.parse(it.until)>Date.now()?"until "+fmtT(new Date(it.until)):""].filter(Boolean).join(" · ")}),h("em",{text:"Read the statement ›"})])):
-        [h("p",{class:"nl-wnone",text:S.warn?"No watches or warnings in this part of the map right now.":"Warnings are turned off (the ⚠ button on the map)."})]),
+        wnote?[]:[h("p",{class:"nl-wnone",text:S.warn?(wst?"No watches or warnings in this part of the map right now.":"Checking for warnings…"):"Warnings are turned off (the ⚠ button on the map)."})]),
         ...(items.length>8?[h("small",{class:"nl-wmore",text:`+${items.length-8} more on the map`})]:[]))};
     map.on("moveend",()=>nlList())}
   wbtn.onclick=()=>{S.warn=!S.warn;wbtn.setAttribute("aria-pressed",String(S.warn));save();warnings()};

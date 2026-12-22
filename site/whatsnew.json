@@ -4,6 +4,14 @@
   "items": [
    [
     "fixed",
+    "When a radar, station or warnings feed is down, Radar, Race Weather and Observations now say so. Radar no longer shows \"no warnings\" when it couldn't check."
+   ],
+   [
+    "fixed",
+    "Models and Meteograms on tablets: the map or chart uses the full width again instead of a thin column."
+   ],
+   [
+    "fixed",
     "Bug sweep: Race Weather, Radar and Home fit phones better, and Meteograms, Models and Model accuracy now say so when the map server doesn't answer instead of showing a blank box or a spinner."
    ],
    [

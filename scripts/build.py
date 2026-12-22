@@ -396,6 +396,19 @@ except Exception as e: print("hurricane tracks:", type(e).__name__, str(e)[:120]
 # Watches, warnings and advisories issued by county or zone (winter storms, floods, tornado/severe watches...).
 # IEM's feed has the shapes but is ~4 MB, so it is slimmed here once per build for the radar's alert layer:
 # marine zones dropped, each event's counties merged into one feature, coordinates rounded.
+def keep_feed(name, txt=None, hours=6):
+    """Station and alert feeds from IEM: save each good copy to storage, and when IEM is down reuse the last one if it is
+    recent. Pages show its time. Returns True if a saved copy was used."""
+    if txt is not None:
+        (ROOT / "packs" / "site").mkdir(parents=True, exist_ok=True); (ROOT / "packs" / "site" / name).write_text(txt); return False
+    try:
+        sys.path.insert(0, str(ROOT / "scripts")); import r2read
+        j = r2read.get_json(f"site/{name}") or {}; s = j.get("t") or j.get("at") or ""
+        at = dt.datetime.strptime(s[:16].replace("T", " "), "%Y-%m-%d %H:%M")
+        if (now.replace(tzinfo=None) - at).total_seconds() < hours * 3600:
+            (OUT / name).write_text(json.dumps(j, separators=(",", ":"))); print(f"{name}: IEM is down, using the copy from {s}"); return True
+    except Exception as e: print(f"{name}: no saved copy:", type(e).__name__, str(e)[:100])
+    return False
 MARINE = {"SC", "GL", "SE", "SR", "HF", "MH", "UP", "BW", "SI", "LO", "MF", "MS", "RB", "SW"}
 try:
     import requests
@@ -425,11 +438,11 @@ try:
         for e, polys in raw: e["geometry"]["coordinates"].extend(q for q in rnd(polys, d, tol) if q)
         txt = json.dumps({"type": "FeatureCollection", "t": stamp, "features": list(ev.values())}, separators=(",", ":"))
         if len(txt) < 6e5: break
-    (OUT / "wawa.json").write_text(txt)
+    (OUT / "wawa.json").write_text(txt); keep_feed("wawa.json", txt)
     print("alerts by county/zone:", len(ev), "events,", round((OUT / "wawa.json").stat().st_size / 1e6, 2), "MB")
 except Exception as e:
     print("county/zone alerts:", e)
-    if not (OUT / "wawa.json").exists(): (OUT / "wawa.json").write_text('{"type":"FeatureCollection","features":[]}')
+    if not keep_feed("wawa.json"): (OUT / "wawa.json").write_text('{"type":"FeatureCollection","down":1,"features":[]}')   # "down": the radar says it can't check, not "no warnings"
 # Live station observations for the Observations page (IEM's ~3 MB feed, slimmed to what the page shows)
 try:
     import requests
@@ -444,9 +457,11 @@ try:
                      "max_tmpf": g("max_tmpf"), "min_tmpf": g("min_tmpf"), "pday": g("pday", 2), "snow": g("snow"), "max_gust": g("max_gust", 0),
                      "mslp": g("mslp"), "vsby": g("vsby"), **({"big": 1} if o["station"] in big else {})})
     rows = [{k: v for k, v in x.items() if v is not None} for x in rows]
-    (OUT / "obs.json").write_text(json.dumps({"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "st": rows}, separators=(",", ":")))
+    if not rows: raise ValueError("no stations in the feed")
+    txt = json.dumps({"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "st": rows}, separators=(",", ":"))
+    (OUT / "obs.json").write_text(txt); keep_feed("obs.json", txt)
     print("observations:", len(rows), "stations,", round((OUT / "obs.json").stat().st_size / 1e3), "KB")
-except Exception as e: print("observations:", type(e).__name__, str(e)[:120])
+except Exception as e: print("observations:", type(e).__name__, str(e)[:120]); keep_feed("obs.json")
 # Map geometry for click-for-a-sounding on the Models page (data/geo/{region}.json)
 try:
     sys.path.insert(0, str(ROOT / "scripts")); import models
@@ -486,6 +501,8 @@ try:
     gt = (ROOT / "site" / "tropical.html").read_text().split("</head>")[0] + "</head>"
     gt = gt.replace("<title>Tropical | CommunicateWx</title>", "<title>Town Forecasts: Every State | CommunicateWx</title>").replace("https://communicatewx.com/tropical.html", "https://communicatewx.com/towns.html")
     gt = _re.sub(r'<meta name="description" content="[^"]*">', '<meta name="description" content="Free 7-day weather forecasts with rain and snow chances for towns in every US state, built from every major weather model.">', gt)
+    gt = _re.sub(r'<meta property="og:title" content="[^"]*">', '<meta property="og:title" content="Town Forecasts: Every State | CommunicateWx">', gt)
+    gt = _re.sub(r'<meta property="og:description" content="[^"]*">', '<meta property="og:description" content="Free 7-day weather forecasts with rain and snow chances for towns in every US state, built from every major weather model.">', gt)
     gt = gt.replace('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>', "")
     bys = {}
     for s_, a in towns: bys.setdefault(a["st"], []).append((s_, a["city"]))
@@ -539,6 +556,7 @@ try:
                 pg = head.replace("<title>Tropical | CommunicateWx</title>", f"<title>{_h.escape(t)} | CommunicateWx</title>")
                 pg = re.sub(r'<meta property="og:title" content="[^"]*">', f'<meta property="og:title" content="{_h.escape(t)}">', pg)
                 pg = re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{_h.escape(m["name"] + " " + lab)} for the US, hour {h_}. Free model maps on CommunicateWx.">', pg)
+                pg = re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{_h.escape(m["name"] + " " + lab)} for the US. Free model maps on CommunicateWx.">', pg)
                 pg = pg.replace("https://communicatewx.com/og-image.png", f"https://communicatewx.com/og/{m['id']}-{pid}.webp?v={m['tag']}{h_}")
                 pg = re.sub(r'<meta property="og:image:(width|height)" content="\d+">', "", pg).replace("https://communicatewx.com/tropical.html", f"https://communicatewx.com/map-{m['id']}-{pid}.html")
                 pg = pg.replace('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>', "")

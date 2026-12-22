@@ -342,7 +342,8 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const p=cur();try{let files;try{const f=new File([await mapPng()],mapName(),{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]}))files=[f]}catch(_){}
       await navigator.share({title:`${S.m.name} ${p?p.label||p.name:""}`,text:`${S.m.name} · ${hrLabel(S.f)} · CommunicateWx`,url:shareURL(),...(files?{files}:{})})}catch(e){}}}):null;
   const shareMenu=h("div",{class:"smenu",hidden:true,role:"menu"},[nshb,linkb,copyb,saveb,postb,storyb].filter(Boolean));
-  const shareb=h("button",{class:"shareb",text:"Share ▾","aria-haspopup":"menu",title:"Share or save this map",onclick(e){e.stopPropagation();gifFill();shareMenu.hidden=!shareMenu.hidden}});
+  const keepIn=m=>{m.style.marginLeft="";if(m.hidden)return;const x=m.getBoundingClientRect().right-document.documentElement.clientWidth+8;if(x>0)m.style.marginLeft=-x+"px"};   // a menu near the right edge slides back onto the screen
+  const shareb=h("button",{class:"shareb",text:"Share ▾","aria-haspopup":"menu",title:"Share or save this map",onclick(e){e.stopPropagation();gifFill();shareMenu.hidden=!shareMenu.hidden;keepIn(shareMenu)}});
   // Right-click the map (desktop): Copy image / Download / Copy link right where you clicked. Shift+right-click still gives the browser's menu.
   const ctxm=h("div",{class:"smenu ctxm",hidden:true,role:"menu"});document.body.append(ctxm);
   cv.addEventListener("contextmenu",e=>{if(e.shiftKey||matchMedia("(pointer:coarse)").matches)return;e.preventDefault();
@@ -359,7 +360,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       try{localStorage.setItem("cwx.op."+opKey(),String(opIn.value/100))}catch(e){}opSync();drawn="";show(S.f);if(S.cmp!=null)renderB(S.f)}});
   const opReset=h("button",{class:"mi",text:"Reset",onclick(){try{localStorage.removeItem("cwx.op."+opKey())}catch(e){}opSync();drawn="";show(S.f);if(S.cmp!=null)renderB(S.f)}});
   const opMenu=h("div",{class:"smenu opmenu",hidden:true},[h("div",{class:"op-h"},[opLab]),opIn,h("div",{class:"op-ends"},[h("span",{text:"Lighter"}),h("span",{text:"Stronger"})]),opReset]);
-  const opb=h("button",{class:"opb",text:"◐","aria-haspopup":"true",title:"Map color strength (lighter shows the borders and towns underneath better)","aria-label":"Map color strength",onclick(e){e.stopPropagation();opSync();opMenu.hidden=!opMenu.hidden;shareMenu.hidden=true}});
+  const opb=h("button",{class:"opb",text:"◐","aria-haspopup":"true",title:"Map color strength (lighter shows the borders and towns underneath better)","aria-label":"Map color strength",onclick(e){e.stopPropagation();opSync();opMenu.hidden=!opMenu.hidden;shareMenu.hidden=true;keepIn(opMenu)}});
   function opSync(){const v=Math.round(opGet()*100);opIn.value=v;opLab.textContent=(opKey()==="precip"?"Precipitation colors: ":"Map colors: ")+v+"%"}
   document.addEventListener("click",e=>{if(!opMenu.hidden&&!opMenu.contains(e.target)&&e.target!==opb)opMenu.hidden=true});
   const opWrap=h("span",{class:"swrap"},[opb,opMenu]);
@@ -751,7 +752,7 @@ async function next18(){
       return h("div",{class:"nl-n18b"+(k?" wet":"")},[h("span",{class:"nl-n18h",text:new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric"}).format(new Date(r.ms))}),h("b",{text:Math.round(r.t)+"°"}),
         h("small",{style:k?"color:"+col(r):"",text:k?(r.p>=.01?r.p.toFixed(2)+" in":k.replace("freezing rain","ice")):(r.c==null?"":r.c>70?"cloudy":r.c<30?"clear":"some clouds")})])});
     box.replaceChildren(h("div",{class:"n18in nl-n18"},[h("div",{class:"n18top"},[h("h3",{},["Next 18 hours",h("small",{class:"n18src",text:` · ${m.name} model forecast`})]),h("a",{class:"n18more",href:`forecast.html#ap=${a.id}&go=hourly`,text:"Hour by hour →"})]),
-      h("div",{class:"nl-n18row"},bub),h("p",{class:"n18say",text:say})]));box.hidden=false;}}
+      h("div",{class:"nl-n18row",tabindex:"0",role:"region","aria-label":"Next 18 hours, hour by hour"},bub),h("p",{class:"n18say",text:say})]));box.hidden=false;}}
 // ---- Home: one headline sentence for your town's week, written from the deterministic models (median of the models
 // that reach the end of the week), e.g. "Rain Wednesday into Thursday, about 1.10 in, with highs in the 60s. Christmas Day: cooler, around 51°."
 async function homeHeadline(){
@@ -858,8 +859,9 @@ function afdBox(apo){const body=h("div",{class:"afd-body"},[h("p",{class:"al-non
 async function iemAlerts(a){   // active watches/warnings/advisories for the airport's county and forecast zone
   const{meta}=await iemSt(a),ugc=new Set([meta.ugc_zone,meta.ugc_county].filter(Boolean));if(!ugc.size)throw 0;
   const [cz,st]=await Promise.all([iemJ("/api/1/vtec/county_zone.json"),iemJ("/api/1/vtec/events_status.json").catch(()=>({data:[]}))]);
+  if(!Array.isArray(cz.data))throw 0;      // an odd answer must not read as "no alerts"
   const now=Date.now(),seen=new Set();
-  const act=(cz.data||[]).filter(e=>ugc.has(e.ugc)&&Date.parse(e.utc_expire)>now).filter(e=>{const k=e.wfo+e.ph_sig+e.eventid;if(seen.has(k))return false;seen.add(k);return true});
+  const act=cz.data.filter(e=>ugc.has(e.ugc)&&Date.parse(e.utc_expire)>now).filter(e=>{const k=e.wfo+e.ph_sig+e.eventid;if(seen.has(k))return false;seen.add(k);return true});
   return Promise.all(act.map(async e=>{const s=(st.data||[]).find(x=>x.wfo===e.wfo&&x.eventid===e.eventid&&x.phenomena===e.phenomena&&x.significance===e.significance);
     let text="";if(s&&s.last_product_id)try{text=cleanProduct(await iemText(s.last_product_id))}catch(_){}
     return{event:e.event_label||e.ph_sig,ends:e.utc_expire,headline:"",description:text,senderName:e.wfo,key:[e.wfo,e.ph_sig,+e.eventid].join(".")}}))

@@ -135,7 +135,8 @@ window.obsPage=function(){
           h("small",{text:[o.tmpf!=null&&S.v!=="tmpf"?`Temp ${Math.round(o.tmpf)}°F`:"",o.dwpf!=null&&S.v!=="dwpf"?`Dew point ${Math.round(o.dwpf)}°F`:"",o.sknt!=null&&S.v!=="wind"?`Wind ${o.sknt<1?"calm":Math.round(o.sknt)+" kt"}`:""].filter(Boolean).join(" · ")}),
           h("small",{text:"Reported "+new Date(o.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}));
         obCard.querySelector(".nl-dot").style.background=S.v==="mslp"?"#33475f":col(o);obCard.hidden=false}).addTo(layer)}
-    when.textContent=(nl&&z<7?"Biggest cities shown · zoom in for all ~2,500 stations · updated ":"Updated ")+new Date(d.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+    const old=Date.now()-Date.parse(d.at)>90*6e4;
+    when.textContent=old?`These readings are from ${new Date(d.at).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}. The station feed isn't answering right now.`:(nl&&z<7?"Biggest cities shown · zoom in for all ~2,500 stations · updated ":"Updated ")+new Date(d.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
     if(nl&&["tmpf","dwpf","feel","max_tmpf","min_tmpf"].includes(S.v)){const L2=[[0,"under 15°"],[10,"15–24°"],[20,"25–31°"],[32,"32–39°"],[40,"40–49°"],[50,"50–59°"],[60,"60–69°"],[70,"70°+"]];
       key.replaceChildren(...L2.map(([v,t])=>{const i=h("i");i.style.background=tcolO(v===0?5:v);return h("span",{},[i,t])}))}}
   function show(){const vis=(e,on)=>{e.style.display=on?"":"none"};vis(vl,S.tab==="st");vis(sl,S.tab==="snow");vis(mapEl,S.tab==="st");vis(snowBox,S.tab==="snow");vis(key,S.tab==="st");snowBox.hidden=false;
@@ -194,13 +195,13 @@ window.racePage=function(){
   else app.append(h("h1",{text:"Race Weather"}),h("p",{class:"lede tl-lede",text:"Will it rain at the track? Live radar, the race-day forecast and the next 7 days at every NASCAR track, plus the 2027 Cup schedule."}),
     h("div",{class:"tl-bar"},[h("label",{class:"selb"},[h("span",{text:"Track"}),sel])]),top,out,sched,omCredit());
   // small live radar (last 50 minutes, IEM NEXRAD mosaic) centred on the track
-  const radEl=h("div",{class:"rc-radar","aria-label":"Live radar near the track"}),radT=h("span",{class:"rc-rt"}),nextEl=h("div",{class:"rc-next"});
+  const radEl=h("div",{class:"rc-radar",role:"region","aria-label":"Live radar near the track"}),radT=h("span",{class:"rc-rt"}),nextEl=h("div",{class:"rc-next"});
   top.append(h("div",{class:"rc-rbox"},[h("div",{class:"rc-rh"},[h("b",{text:"Live radar around the track"}),radT]),radEl,h("a",{class:"rc-rl",href:"radar.html",text:"Full radar ›"})]),nextEl);
-  let rmap=null,rlay=[],rk=0,rtimer=0;
+  let rmap=null,rlay=[],rk=0,rtimer=0,rgot=false,rdone=false;
   function radar(t){if(!window.L)return;if(!rmap){rmap=L.map(radEl,{zoomControl:false,attributionControl:false,scrollWheelZoom:false});baseMap(rmap);fixSize(rmap,radEl)}
     rmap.setView([t[2],t[3]],7);if(rmap._pin)rmap._pin.remove();rmap._pin=L.circleMarker([t[2],t[3]],{radius:5,color:"#111",weight:2,fillColor:"#f2a900",fillOpacity:1}).addTo(rmap);
-    if(!rlay.length){const m=[50,40,30,20,10,0];rlay=m.map(x=>L.tileLayer(`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913${x?"-m"+String(x).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/3e5)}`,{opacity:0,zIndex:5}).addTo(rmap));rlay.ago=m;
-      clearInterval(rtimer);rtimer=setInterval(()=>{if(document.hidden)return;rlay.forEach((l,i)=>l.setOpacity(i===rk?.75:0));const a=rlay.ago[rk];radT.textContent=a?`${a} min ago`:"Now";rk=(rk+1)%rlay.length},700)}}
+    if(!rlay.length){const m=[50,40,30,20,10,0];rlay=m.map(x=>L.tileLayer(`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913${x?"-m"+String(x).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/3e5)}`,{opacity:0,zIndex:5}).on("tileload",()=>{rgot=true}).on("load",()=>{rdone=true}).addTo(rmap));rlay.ago=m;
+      clearInterval(rtimer);rtimer=setInterval(()=>{if(document.hidden)return;rlay.forEach((l,i)=>l.setOpacity(i===rk?.75:0));const a=rlay.ago[rk];radT.textContent=rdone&&!rgot?"Radar isn't loading right now":a?`${a} min ago`:"Now";rk=(rk+1)%rlay.length},700)}}
   function nextRace(t){const now=Date.now(),R=CUP27.filter(r=>r[4]===t[0]&&raceStart(r)>now-4*36e5);
     if(!R.length){if(nl)rhero.replaceChildren(h("div",{},[h("span",{class:"nl-rck",text:"Next race · NASCAR Cup"}),h("h2",{text:t[0]}),h("p",{text:"No Cup race at this track on the 2027 schedule."})]));
       nextEl.replaceChildren(h("h3",{text:nl?"Race-day forecast":"Next race"}),h("p",{class:"note",text:"No Cup race at this track on the 2027 schedule."}));return}
