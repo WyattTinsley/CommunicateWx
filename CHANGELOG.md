@@ -3,6 +3,10 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 22, 2026
+
+- **Hidden test copy of the site at communicatewx.com/test/.** Each build also publishes the site from one test branch there (scripts/test_copy.py, the "Test copy" step in update.yml), so big edits can be tried on real data before they go live. It isn't linked, search engines are told to skip it, and it keeps its own saved settings. If the step fails the live site still publishes.
+
 ## December 21, 2026
 
 - **Second site sweep (clicking through the pages on phone, tablet and desktop, light and dark).** Found while the Iowa Environmental Mesonet (IEM: radar, station and alert feeds) was down:
