@@ -713,6 +713,7 @@ html.nl .homefoot>div{flex:1;display:grid;gap:10px}
 html.nl .homefoot .nl-fti{color:#cfdbe8}html.nl .homefoot .nl-fti b{color:#fff}
 html.nl .nl-ftl{display:flex;flex-wrap:wrap;gap:8px}
 html.nl .nl-ftl a{background:#16304f;color:#fff;border-radius:999px;padding:6px 14px;text-decoration:none;font-size:13.5px}
+html.nl .homefoot .soc{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;color:#cfdbe8}html.nl .homefoot .soc b{color:#fff}html.nl .homefoot .soc a{background:#f2a900;color:#0a1b30;font-weight:700;border-radius:999px;padding:6px 14px;text-decoration:none;font-size:13.5px}
 html.nl .homefoot .legal{font-size:12px;color:#9fb3c8}html.nl .homefoot .legal a{color:#cfdbe8}
 @media(max-width:1100px){html.nl .nl-n18row{grid-template-columns:repeat(5,minmax(0,1fr))}html.nl .home .lm-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 html.nl.phone .home .hero{grid-template-columns:1fr;padding:26px 22px!important;gap:20px}

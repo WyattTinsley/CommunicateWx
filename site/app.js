@@ -1137,7 +1137,7 @@ function nlHome(){
     const seen=new Set(),pills=links.filter(a=>{const k=a.getAttribute("href");if(seen.has(k))return false;seen.add(k);return true}).map(a=>h("a",{href:a.getAttribute("href"),text:a.textContent.replace(/\s*→\s*$/,"").replace("About CommunicateWx","About").replace("Learn to read the maps","Learn the maps")}));
     const legal=ps[ps.length-1],intro=ps[0],b=intro.querySelector("b");
     const txt=h("p",{class:"nl-fti"},[b,(" "+intro.childNodes[1]?.textContent||"").replace(/\s+/g," ").trim().replace(/^/," ")]);
-    ft.replaceChildren(ft.querySelector(".photo"),h("div",{},[txt,h("div",{class:"nl-ftl"},pills),legal]))}}
+    ft.replaceChildren(ft.querySelector(".photo"),h("div",{},[txt,h("div",{class:"nl-ftl"},pills),ft.querySelector(".soc"),legal].filter(Boolean)))}}
 async function init(){
   shell();legalFoot();phoneTabs();nlInit();applyPhone();unitsWatch();almWatch();
   if(D.page==="home"){document.getElementById("tick").remove();
