@@ -5,6 +5,16 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 22, 2026
 
+- **Site audit fixes and layout plan (on the test copy first; not on the live site until this is merged).**
+  - **One forecast everywhere.** Home's sentence, the My Forecast cards and the hourly list now come from the same daily numbers (`FC` in app.js), so they can't disagree. A week with a likely light snow or rain day is no longer called dry.
+  - **One saved town.** Home, My Forecast, Radar and Outlooks share it, and nothing pretends you live near Langley if you haven't picked one (Meteograms and the sounding tool still open on it, by name).
+  - **Towns with no model point nearby** (Hawaii, Puerto Rico and others over 60 miles from one) say so and show the current reading, the official alerts and a weather.gov link, not a far-off city's forecast.
+  - **Radar:** Future shows only hours still ahead, with real times, the run it came from and its own rain, snow, freezing rain and sleet key, and hides today's warnings. The dBZ key matches the colors on the map. Warnings are grouped, worst first. One play bar, Satellite as a map layer, very weak echoes hidden (Expert can show them), and velocity products only in Expert.
+  - **Satellite** shows NOAA's full-size pictures with its own play bar, and adds Alaska, Hawaii and the West.
+  - **Phone menu** opens and stays open when you tap the icon. Desktop has five main links and a More menu. Selected buttons are orange everywhere.
+  - **Models in Simple view** drops the hour grid, so the map is bigger. The model schedule is made from the model list, and unknown ready times say "Varies by run".
+  - **Search** finds models by nickname (Euro, GFS), Learn guides, alerts and satellite. Business-only ZIP codes are gone and shortened town names are spelled out.
+  - Home is shorter: your weather is on top once you pick a town, and What's new is one line. My Forecast folds the model details away. New "page not found" page. Observations can't reopen zoomed out to the whole world.
 - **Hidden test copy of the site at communicatewx.com/test/.** Each build also publishes the site from one test branch there (scripts/test_copy.py, the "Test copy" step in update.yml), so big edits can be tried on real data before they go live. It isn't linked, search engines are told to skip it, and it keeps its own saved settings. If the step fails the live site still publishes.
 
 ## December 21, 2026

@@ -1037,3 +1037,104 @@ html.nl .nl-mtitle .selb select{min-width:0;max-width:100%}
   html.nl:not(.phone) .modwrap>.side.reg{grid-column:1;grid-row:auto;position:static;max-height:300px}}
 /* Radar on phones: the play bar sits above the map credits instead of over them */
 html.nl.phone .rscope .rs-bottom{bottom:36px}
+
+/* ===== Site audit, Dec 2026 ===== */
+/* Selected is orange in every row of buttons, in light and dark; nothing else in those rows is orange */
+html.nl :is(.tabs,.ltabs,.otabs,.nl-chips,.nl-obchips,.nl-trtabs,.nl-obseg,.nl-rcpills,.nl-oldays,.hv-days,.rmode,.rs-prods,.nl-seg,.seg) :is(button,a):is([aria-pressed=true],[aria-selected=true],[aria-current=true],[aria-current=page]),
+html.nl .vbar :is(.cmpb,.nl-tb)[aria-pressed=true]{background:var(--acc)!important;border-color:var(--acc)!important;color:#111!important}
+html.nl .modwrap .vbar :is(.play,.go,button[aria-label=Play],button[aria-label=Pause]){background:#1f66b3!important;color:#fff!important}
+html.nl .tpick .tprow:first-child button:nth-of-type(2){border-color:var(--ln)}
+/* Header: five links and More */
+html.nl .top nav{justify-content:flex-start}
+html.nl .top nav>a{flex:0 1 auto;padding:9px 18px}
+.tmorew{position:relative;display:flex}
+html.nl .top .tmore{border-radius:999px;background:var(--pill);color:#fff;border:0;padding:9px 18px;min-height:0;font:600 16px/1 "Barlow Condensed",sans-serif;display:flex;align-items:center;gap:7px;white-space:nowrap}
+html.nl .top .tmore.on{background:var(--acc);color:#111}
+.tmenu{position:absolute;left:0;top:calc(100% + 8px);z-index:1200;background:var(--pn);border-radius:20px;box-shadow:0 12px 34px rgba(0,0,0,.3);padding:8px;min-width:220px;display:grid;gap:2px}
+.tmenu[hidden]{display:none}
+html.nl .top nav .tmenu a{background:none;color:var(--ink);justify-content:flex-start;padding:11px 14px;font-size:16px;border-radius:14px;display:flex}
+html.nl .top nav .tmenu a .nli{display:inline-flex}
+html.nl .top nav .tmenu a:hover,html.nl .top nav .tmenu a:focus-visible{background:var(--bg)}
+html.nl .top nav .tmenu a[aria-current]{background:var(--acc);color:#111}
+/* Home */
+html.nl .home.nl-hastown .hero{margin-top:26px!important}
+html.nl .home.nl-hastown .hero h1{font-size:clamp(30px,3vw,44px)}
+html.nl.phone .home .hero h1{font-size:30px;margin-bottom:8px}
+html.nl.phone .home .hero-big{display:none!important}
+html.nl.phone .home .hero{padding:18px 18px!important;gap:14px}
+html.nl.phone .home .hero-sub{font-size:15px}
+.nl-ask .yw-grid{grid-template-columns:1fr!important}
+.nl-ask .tpick{border:0!important;box-shadow:none!important;padding:0!important;margin:10px 0 0!important;background:none!important}
+.nl-ask .tpick>.tprow:last-child,.nl-ask .tpick>.privacy{display:none!important}
+html.nl .home .yw-top{gap:10px}
+.nl-btnpair{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+html.nl .home .lm img{object-fit:cover;object-position:50% 40%;aspect-ratio:16/10}
+/* My Forecast */
+.fc-town{display:flex;align-items:center;gap:12px;margin:0 0 14px;flex-wrap:wrap}
+.fc-town[hidden]{display:none}
+.fc-town b{font:700 28px/1.1 "Barlow Condensed",sans-serif}
+html.nl .fc-town .nl-chg{background:var(--pn);color:var(--ink);border:1.5px solid var(--ln);border-radius:999px;padding:8px 16px;font:700 14.5px Barlow,sans-serif;cursor:pointer}
+html.nl .tpick[hidden]{display:none!important}
+html.nl .fc-head{display:block}
+html.nl .fc-head>.wkline{color:#fff;font:700 24px/1.25 "Barlow Condensed",sans-serif;margin:4px 0 0}
+html.nl .fc-head .fc-src{color:#c6d5e4;margin:8px 0 0}
+html.nl .fc-trend h3{font:700 24px "Barlow Condensed",sans-serif;margin:0 0 10px}
+html.nl .fc-trend .trend{background:none!important;box-shadow:none!important;padding:0;margin:0;list-style:none;display:grid;gap:6px}
+html.nl .fcast .fc-nws{margin:0 0 14px}
+.fc-more{margin:0 0 14px}
+html.nl .fc-more>summary{background:var(--pn);border-radius:var(--r);box-shadow:var(--sh);padding:18px 24px;cursor:pointer;display:grid;gap:2px;list-style:none;position:relative}
+.fc-more>summary::-webkit-details-marker{display:none}
+.fc-more>summary::after{content:"▾";position:absolute;right:22px;top:50%;transform:translateY(-50%);font-size:20px;color:var(--mute)}
+.fc-more[open]>summary::after{content:"▴"}
+.fc-more>summary b{font:700 24px "Barlow Condensed",sans-serif}
+.fc-more>summary span{color:var(--mute);font-size:14px;padding-right:30px}
+.fc-more[open]>summary{margin-bottom:14px}
+html.nl.phone main>h1:has(~.fc-town){font-size:30px;margin:4px 0 8px}
+html.nl.phone .fc-lede{display:none}
+html.nl.phone .fc-town{margin-bottom:10px}html.nl.phone .fc-town b{font-size:24px}
+html.nl.phone .fc-head{padding:16px 18px!important}html.nl.phone .fc-head>h2{font-size:20px;color:#9fb3c8}html.nl.phone .fc-head>.wkline{font-size:20px}
+.nomodel h2{margin:0 0 6px}
+/* Radar */
+.rs-ib{position:absolute;right:12px;bottom:76px;z-index:900;width:26px;height:26px;border-radius:50%;border:0;background:rgba(10,20,34,.9);color:#fff;font:italic 700 15px Georgia,serif;cursor:pointer}
+.rsmap .leaflet-control-attribution{display:none}
+.rsmap.rs-cr .leaflet-control-attribution{display:block;position:absolute;right:44px;bottom:70px;width:min(360px,70vw);padding:8px 12px;border-radius:12px;line-height:1.4;background:rgba(10,20,34,.94);color:#cfdbe8;font-size:11.5px;white-space:normal}
+.rsmap .leaflet-bottom.leaflet-right{bottom:0}
+.nl-wg{display:grid;gap:5px}
+.nl-w2{display:grid;text-align:left;border:0;cursor:pointer;margin-left:14px;border-radius:14px;padding:8px 12px;font:600 14px Barlow,sans-serif;color:var(--ink);background:color-mix(in srgb,var(--wc,#888) 11%,var(--pn))}
+.nl-w2 small{color:var(--mute);font-weight:500}
+html.nl .rs-key a{color:#9bd8f5}
+.nl-rbelow .rs-key .ptbar{margin-right:10px}
+/* Satellite */
+.satcv{display:block;width:100%;height:auto;max-height:calc(100dvh - 250px);object-fit:contain;background:#0a1b30;border-radius:18px;aspect-ratio:5/3}
+.satsel{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}.satsel label{display:grid;gap:3px;font-size:13px;font-weight:600;color:var(--mute);min-width:0}
+.satsel select,.satbar select{font:600 15px Barlow,sans-serif;border-radius:999px;border:1.5px solid var(--ln);padding:8px 14px;background:var(--pn);color:var(--ink);max-width:100%}
+.satbar{display:flex;align-items:center;gap:12px;margin:12px 0 6px;flex-wrap:wrap;background:var(--hd);color:#fff;border-radius:26px;padding:8px 14px 8px 8px}
+.satbar .rs-tl{flex:1 1 160px}.satbar select{background:#16304f;color:#fff;border:0}.sat-when{font-size:14px}
+/* 404 */
+html.nl.phone body[data-nf] .nl-search{display:flex!important}
+/* thumbnails show the map itself: the picture's own title strip and color bar fall outside the frame */
+.lmi{display:block;overflow:hidden;border-radius:18px;margin-bottom:6px;aspect-ratio:16/9;background:#dce9f8}
+html.nl .home .lm .lmi{padding:0}
+html.nl .home .lm .lmi img{width:100%;height:100%;aspect-ratio:auto;object-fit:cover;object-position:50% 42%;transform:scale(1.1);border-radius:0;margin:0}
+/* What's new: one line and a link */
+html.nl .home .notes{display:flex;align-items:center;gap:8px 16px;padding:12px 22px!important}
+html.nl .home .notes h2{font-size:20px;margin:0;white-space:nowrap}
+html.nl .home .notes ul{flex:1;min-width:0;margin:0;display:block}
+html.nl .home .notes li{background:none;padding:0;max-width:none;display:flex;gap:10px;align-items:center}
+html.nl .home .notes .hn-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+html.nl .home .notes .hn-d{display:none}
+html.nl .home .notes .hn-more{margin:0;background:none!important;color:var(--blue)!important;padding:0!important;white-space:nowrap}
+html.nl.phone .home .notes{flex-wrap:wrap}html.nl.phone .home .notes ul{order:3;flex:1 0 100%}html.nl.phone .home .notes .hn-more{margin-left:auto}
+html.nl.phone .rscope .rs-bottom{flex-wrap:nowrap;right:58px;border-radius:999px;padding:6px 16px 6px 6px}
+html.nl.phone .rs-bottom .rs-tl{flex:1;min-width:0;width:auto}
+html.nl.phone .rs-ib{bottom:20px}
+html.nl.phone .rs-key i{width:16px}html.nl.phone .rs-key{padding:8px 12px}
+html.nl.phone .nl-rbelow .rs-key{padding:8px 12px 24px;border-radius:16px}html.nl.phone .rkw{font-size:11px}
+.tips ul[hidden]{display:none}
+.mrunbox:empty{display:none}
+html.nl .modwrap .side.reg:has(>.runp[hidden]){display:none}
+html.nl:not(.phone) .modwrap:has(.runp[hidden]){grid-template-columns:300px minmax(0,1fr)}
+@media(max-width:1100px){html.nl:not(.phone) .modwrap:has(.runp[hidden]){grid-template-columns:210px minmax(0,1fr)}}
+.pbar:has(+.modwrap .runp[hidden]) button:nth-child(2){display:none}
+html.nl.phone body[data-page=models] .mtabwrap .tabs{margin-bottom:0!important}
+@media(max-width:900px){html.nl:not(.phone) .nl-search{flex-basis:90px;min-width:0;margin-left:8px}}

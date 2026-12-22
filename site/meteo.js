@@ -27,7 +27,7 @@ const EVAR=c=>/gust/.test(c)?"gust":/mv_wind/.test(c)?"wind":/cape/.test(c)?"cap
 const isEns=m=>!!m.ensmeteo&&(m.id==="gefs"||!(m.meteo&&m.meteo.length));   // GEFS: its members (Member View & Mean) over the mean-only charts
 function meteo(){
   const MM=(M.models||[]).filter(m=>(m.meteo&&m.meteo.length)||m.ensmeteo).map(m=>m.id==="gefs"&&m.ensmeteo?{...m,name:"NOAA GEFS"}:m),hp0=decodeURIComponent(location.hash.slice(1)).split("/");
-  const DET=MM.find(m=>!isEns(m));
+  const DET=MM.find(m=>m.id==="gfs"&&!isEns(m))||MM.find(m=>!isEns(m));       // opens on the GFS, not whichever model happens to be listed first
   const MD=MM.find(m=>m.id===hp0[0])||DET||MM[0];
   if(!MD){app.append(h("h1",{text:"Meteograms"}),h("p",{class:"note",text:"No airport data in the latest build yet."}));return}
   const ixOf=st=>st.flatMap(s=>s.airports.map(a=>({...a,st:s.st})));
