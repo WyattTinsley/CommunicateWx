@@ -289,11 +289,14 @@ html.nl .top .nl-themeb{width:42px;height:42px;padding:0;display:grid;place-item
 html.nl .top .unitb{width:42px;height:42px;padding:0;border-radius:50%}
 html.nl .top .nl-coffee{background:var(--acc);color:#111;font:700 15px Barlow,sans-serif;padding:0 20px;height:42px}
 html.nl .top .nl-coffee:hover{background:#ffbf1f}
-html.nl .top nav{flex:1 0 100%;display:flex;flex-wrap:nowrap;gap:6px;justify-content:space-between;overflow:visible}
+/* until the web font arrives (or if it can't), the tabs use Arial squeezed to the same width, so the bar doesn't jump or run off the page */
+@font-face{font-family:"Tab Fallback";src:local("Arial"),local("Liberation Sans"),local("Roboto");size-adjust:78%;ascent-override:100%;descent-override:22%}
+html.nl .top nav a{font-family:"Barlow Condensed","Tab Fallback",sans-serif}
+html.nl .top nav{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;overflow:visible}
 html.nl .top nav a{flex:1 1 auto;justify-content:center;white-space:nowrap;font-size:16px;padding:9px 12px;gap:7px}
-@media(max-width:1380px){html.nl .top nav a{font-size:14.5px;padding:8px 8px;gap:5px}}
-@media(max-width:1200px){html.nl .top nav a .nli{display:none}html.nl .top nav{gap:4px}}
-@media(max-width:1000px){html.nl .top nav{flex-wrap:wrap;justify-content:center}html.nl .top nav a{flex:0 1 auto}html.nl .top .nl-coffee{padding:0 14px}}
+@media(max-width:1420px){html.nl .top nav a{font-size:14.5px;padding:8px 8px;gap:5px}}
+@media(max-width:1240px){html.nl .top nav a .nli{display:none}html.nl .top nav{gap:4px}}
+@media(max-width:1000px){html.nl .top nav a{flex:1 1 15%}html.nl .top .nl-coffee{padding:0 14px}}
 html.nl.phone .nl-search,html.nl.phone .top .nl-coffee,html.nl.phone .top .unitb{display:none!important}
 html.nl.phone .top .nl-themeb{margin-left:auto;width:40px;height:40px}
 
@@ -1044,18 +1047,6 @@ html.nl :is(.tabs,.ltabs,.otabs,.nl-chips,.nl-obchips,.nl-trtabs,.nl-obseg,.nl-r
 html.nl .vbar :is(.cmpb,.nl-tb)[aria-pressed=true]{background:var(--acc)!important;border-color:var(--acc)!important;color:#111!important}
 html.nl .modwrap .vbar :is(.play,.go,button[aria-label=Play],button[aria-label=Pause]){background:#1f66b3!important;color:#fff!important}
 html.nl .tpick .tprow:first-child button:nth-of-type(2){border-color:var(--ln)}
-/* Header: five links and More */
-html.nl .top nav{justify-content:flex-start}
-html.nl .top nav>a{flex:0 1 auto;padding:9px 18px}
-.tmorew{position:relative;display:flex}
-html.nl .top .tmore{border-radius:999px;background:var(--pill);color:#fff;border:0;padding:9px 18px;min-height:0;font:600 16px/1 "Barlow Condensed",sans-serif;display:flex;align-items:center;gap:7px;white-space:nowrap}
-html.nl .top .tmore.on{background:var(--acc);color:#111}
-.tmenu{position:absolute;left:0;top:calc(100% + 8px);z-index:1200;background:var(--pn);border-radius:20px;box-shadow:0 12px 34px rgba(0,0,0,.3);padding:8px;min-width:220px;display:grid;gap:2px}
-.tmenu[hidden]{display:none}
-html.nl .top nav .tmenu a{background:none;color:var(--ink);justify-content:flex-start;padding:11px 14px;font-size:16px;border-radius:14px;display:flex}
-html.nl .top nav .tmenu a .nli{display:inline-flex}
-html.nl .top nav .tmenu a:hover,html.nl .top nav .tmenu a:focus-visible{background:var(--bg)}
-html.nl .top nav .tmenu a[aria-current]{background:var(--acc);color:#111}
 /* Home */
 html.nl .home.nl-hastown .hero{margin-top:26px!important}
 html.nl .home.nl-hastown .hero h1{font-size:clamp(30px,3vw,44px)}

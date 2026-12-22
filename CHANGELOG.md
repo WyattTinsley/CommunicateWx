@@ -11,7 +11,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
   - **Towns with no model point nearby** (Hawaii, Puerto Rico and others over 60 miles from one) say so and show the current reading, the official alerts and a weather.gov link, not a far-off city's forecast.
   - **Radar:** Future shows only hours still ahead, with real times, the run it came from and its own rain, snow, freezing rain and sleet key, and hides today's warnings. The dBZ key matches the colors on the map. Warnings are grouped, worst first. One play bar, Satellite as a map layer, very weak echoes hidden (Expert can show them), and velocity products only in Expert.
   - **Satellite** shows NOAA's full-size pictures with its own play bar, and adds Alaska, Hawaii and the West.
-  - **Phone menu** opens and stays open when you tap the icon. Desktop has five main links and a More menu. Selected buttons are orange everywhere.
+  - **Phone menu** opens and stays open when you tap the icon. On desktop and tablet every page has its own tab, all year, with Tropical and Model Accuracy added. Selected buttons are orange everywhere.
   - **Models in Simple view** drops the hour grid, so the map is bigger. The model schedule is made from the model list, and unknown ready times say "Varies by run".
   - **Search** finds models by nickname (Euro, GFS), Learn guides, alerts and satellite. Business-only ZIP codes are gone and shortened town names are spelled out.
   - Home is shorter: your weather is on top once you pick a town, and What's new is one line. My Forecast folds the model details away. New "page not found" page. Observations can't reopen zoomed out to the whole world.

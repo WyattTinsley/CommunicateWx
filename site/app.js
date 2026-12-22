@@ -104,9 +104,6 @@ function phoneSides(){
   const host=document.querySelector(".vwrap,.mwrap2,.mgrid")||sides[0].parentElement;host.parentElement.insertBefore(bar,host);document.body.append(scrim);
   sides.forEach(el=>{if(el._pc)return;el._pc=1;el.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&!b.matches(".gh,.pclose,.linkb,[aria-expanded]")&&el.classList.contains("open"))setTimeout(()=>{el.classList.remove("open");const sc=document.querySelector(".pscrim");if(sc)sc.hidden=true},150)})});
 }
-// Hurricane season: May 15 to Nov 30 (east Pacific starts May 15). Off season the Tropical page leaves the top menu
-// (still in the phone More sheet, the search and the Models page Tropical group).
-const offSeason=(d=new Date())=>{const m=d.getMonth(),day=d.getDate();return m===11||m<4||(m===4&&day<15)};
 const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast"],["radar","radar.html","Radar"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["obs","obs.html","Observations"],["learn","learn.html","Learn"],["outlooks","outlooks.html","NWS Outlooks"],["tropical","tropical.html","Tropical"],["race","race.html","Race Weather"],["about","about.html","About"]];
 // (style goes through the CSS object model: the pages' security policy blocks style="..." attributes)
 const h=(t,a={},k=[])=>{const e=document.createElement(t);for(const n in a){if(n==="class")e.className=a[n];else if(n==="text")e.textContent=a[n];else if(n==="style")e.style.cssText=a[n];else if(n.startsWith("on"))e[n]=a[n];else if(a[n]!==false)e.setAttribute(n,a[n]===true?"":a[n])}[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
@@ -161,17 +158,10 @@ const BMC="https://buymeacoffee.com/communicat0";
 // A button (not a link to buymeacoffee.com) with a plain class name: ad blockers hide links to that site and "bmc" classes.
 function coffeeBtn(){const b=h("button",{type:"button",class:"supb","aria-label":"Buy me a coffee (opens Buy Me a Coffee)",title:"Help keep the maps running",onclick(){window.open(BMC,"_blank","noopener")}});
   iconLab(b,isPhone()||innerWidth<1500,"cup","Coffee","Buy me a coffee");return b}
-// Desktop header: the five pages people use most, and everything else under More (the same split as the phone tabs)
-const NAV_TOP=["home","forecast","radar","models","outlooks"],NAV_MORE=["meteo","obs","learn","race","accuracy","tropical","about"];
+// Desktop and tablet header: every page has its own tab, all year (Model Accuracy sits just before About)
 function topNav(){
-  const item=k=>k==="accuracy"?["accuracy","accuracy.html","Model accuracy"]:NAV.find(n=>n[0]===k),here=k=>k===D.page||(k==="outlooks"&&["mjo","enso","tele"].includes(D.page));
-  const link=([k,u,t])=>h("a",{href:u,text:t,"aria-current":here(k)?"page":false}),inMore=NAV_MORE.find(here);
-  const menu=h("div",{class:"tmenu",id:"tmenu",hidden:true},NAV_MORE.map(item).map(link)),btn=h("button",{class:"tmore"+(inMore?" on":""),type:"button","aria-expanded":"false","aria-controls":"tmenu",onclick(){set(menu.hidden)}},[inMore?"More: "+item(inMore)[2]:"More",h("span",{class:"car","aria-hidden":"true",text:"▾"})]);
-  const wrap=h("div",{class:"tmorew"},[btn,menu]),set=o=>{menu.hidden=!o;btn.setAttribute("aria-expanded",String(o))};
-  document.addEventListener("click",e=>{if(!menu.hidden&&!e.composedPath().includes(wrap))set(false)});
-  wrap.addEventListener("keydown",e=>{if(e.key==="Escape"&&!menu.hidden){set(false);btn.focus()}});
-  wrap.addEventListener("focusout",e=>{if(e.relatedTarget&&!wrap.contains(e.relatedTarget))set(false)});
-  return h("nav",{"aria-label":"Main"},[...NAV_TOP.map(item).map(link),wrap])}
+  const tabs=NAV.flatMap(n=>n[0]==="about"?[["accuracy","accuracy.html","Model Accuracy"],n]:[n]);
+  return h("nav",{"aria-label":"Main"},tabs.map(([k,u,t])=>h("a",{href:u,text:t,"aria-current":k===D.page||(k==="outlooks"&&["mjo","enso","tele"].includes(D.page))?"page":false})))}
 function shell(){
   const mark=h("span");mark.innerHTML='<svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="#f2a900" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 22c6-12 20-12 26 0"/><path d="M8 24c4-7 12-7 16 0"/><path d="M13 26c2-3 4-3 6 0"/></svg>';
   const tb=h("button",{class:"themeb",text:"Light / dark","aria-label":"Switch light or dark theme",onclick(){const d=document.documentElement.dataset,dark=d.theme?d.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;d.theme=dark?"light":"dark";try{localStorage.setItem("theme",d.theme)}catch(e){}}});
