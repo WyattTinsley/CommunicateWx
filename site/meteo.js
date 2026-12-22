@@ -411,7 +411,7 @@ function meteo(){
       const p=by[kp];if(p&&f>0&&V.apcp&&V.apcp[i]!=null){const g=i>0?(f-hrs[i-1])/6:1;p.q+=V.apcp[i]*g;if(V.sn6&&V.sn6[i]!=null)p.s+=V.sn6[i]*g;if(fall[i])p.ty[fall[i]]=(p.ty[fall[i]]||0)+V.apcp[i]}});
     Object.values(by).sort((a,b)=>a.k.localeCompare(b.k)).slice(0,7).forEach(o=>{if(o.hi>-999)days.push(o)});
     const blue=dark?"#7fb8ff":"#2d7fd3",sunc=dark?"#f2cf63":"#e0a400",grey=dark?"#8aa0b3":"#566879";
-    const cards=h("div",{class:"gcards"},days.map((o,di)=>{const cl=o.c.length?o.c.reduce((a,b)=>a+b,0)/o.c.length:50,top=Object.entries(o.ty).sort((a,b)=>b[1]-a[1])[0];
+    const cards=h("div",{class:"gcards",tabindex:"0",role:"region","aria-label":"Daily forecast cards"},days.map((o,di)=>{const cl=o.c.length?o.c.reduce((a,b)=>a+b,0)/o.c.length:50,top=Object.entries(o.ty).sort((a,b)=>b[1]-a[1])[0];
       let ic="pcloud",kind="Partly cloudy",col=grey;
       if(o.q>=.02&&top){const k=top[0];[ic,kind,col]=k==="snow"?["snow",o.s>=1?`Snow, ${fmt(o.s,1)} in`:"Light snow",blue]:k==="ice"?["ice","Ice possible","#e0206e"]:k==="mix"?["snow","Rain and snow",blue]:["rain",o.q>=.25?"Rain":"Showers",blue]}
       else if(cl<30)[ic,kind,col]=["sun","Sunny",sunc];else if(cl>70)[ic,kind,col]=["cloud","Cloudy",grey];
