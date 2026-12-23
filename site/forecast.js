@@ -3,22 +3,29 @@
    the range and the confidence; the last two ensemble runs give the trend. */
 async function forecastPage(){
   const DET=(M.models||[]).filter(m=>m.meteo&&m.meteo.length),ENS=(M.models||[]).filter(m=>m.ensmeteo&&m.base);
-  // runs: last valid time of a meteogram file, the newest run's tag, the older complete run (if the newest is still coming in)
-  const covEnd=X=>Date.parse(X.run+"Z")+Math.max(...X.hours)*3600e3;
-  const prevRun=m=>m.nh!=null&&m.all_n&&m.nh<m.all_n?(m.mruns||[]).find(t=>t<(m.tag||"")):null;
-  const runBase=(m,t)=>/\d{10}\/?$/.test(m.mbase||"")?m.mbase.replace(/\d{10}\/?$/,t):`${m.base}/meteo/${m.id}/${t}`;
+  const covEnd=FC.covEnd;
   let wantPlans=/plans/.test(location.hash);   // Home's "Best days for outdoor plans" link
   const TOWN=document.body.dataset.town,TAP=document.body.dataset.ap;   // town landing pages (forecast-richmond-va.html): their own airport and heading
   if(TOWN)app.append(h("h1",{text:`${TOWN} Weather Forecast`}),glossify(h("p",{class:"lede",text:`The next 7 days for ${TOWN} from every major weather model: chance of rain or snow, how much, temperatures hour by hour, and how confident the models are. Updated every few hours, free and without ads.`})));
-  else app.append(h("h1",{text:"My Forecast"}),glossify(h("p",{class:"lede",text:"A plain-English week for your town, built from every model on the site. The ensembles tell us the chance and the range, and how confident to be in each day."})));
+  else app.append(h("h1",{text:"My Forecast"}),glossify(h("p",{class:"lede fc-lede",text:"A plain-English week for your town, built from every model on the site. The ensembles tell us the chance and the range, and how confident to be in each day."})));
   if(!DET.length){app.append(h("p",{class:"note",text:"No model point data in this build yet."}));return}
   const all=DET[0].meteo.flatMap(s=>s.airports.map(a=>({...a,st:s.st,sn:s.name})));
-  let ap=(()=>{try{return new URLSearchParams(location.hash.slice(1)).get("ap")||TAP||localStorage.getItem("meteoAirport")}catch(e){return null}})()||"KLFI";if(!all.some(a=>a.id===ap))ap=all[0].id;
+  let ap=(()=>{try{return new URLSearchParams(location.hash.slice(1)).get("ap")||TAP||savedAp()}catch(e){return""}})();if(!all.some(a=>a.id===ap))ap=all.some(a=>a.id===TAP)?TAP:"";
   const box=h("div",{class:"fcast"});
   const loadState=st=>fetch(`${DET[0].mbase||"data/meteo/"+DET[0].id}/${st}.json?t=${encodeURIComponent(DET[0].v||"")}`).then(r=>r.json()).then(X=>X.airports);
-  const TP=townPicker(all,ap,id=>{ap=id;run()},loadState,true);
-  app.append(TP.el,box);
+  // The town picker is one line ("Hampton, VA · Change town") once a town is known, and open when there isn't one yet
+  const pickAt=o=>{TP.el.hidden=!o;chg.textContent=o?"Close":"Change town";chg.setAttribute("aria-expanded",String(o));if(o)TP.el.querySelector("input")?.focus({preventScroll:true})};
+  const TP=townPicker(all,ap,id=>{ap=id;pickAt(false);run()},loadState,true,p=>{ap="";history.replaceState(null,"",location.pathname);pickAt(false);none(p)});
+  const chg=h("button",{class:"nl-chg",type:"button","aria-expanded":"false",onclick(){pickAt(TP.el.hidden)}}),tline=h("b"),town=h("div",{class:"fc-town"},[tline,chg]);
+  app.append(town,TP.el,box);
   {const pv=TP.el.querySelector(".privacy");if(pv)pv.textContent="🔒 What you type never leaves your device. Only the town you pick is remembered, on this device."}
+  // a town with no model point nearby: say so, and still show the weather service's own reports for it
+  function none(p){const a={id:"",n:`${p.n}, ${p.st}`,st:p.st,lat:p.lat,lon:p.lon,place:p};town.hidden=false;tline.textContent=a.n;box.replaceChildren(noModelNote(p),officialBox(a))}
+  function officialBox(apo){
+    const nowB=h("div",{class:"yw-now"},[h("h3",{text:"Right now"}),h("p",{class:"al-none loadmsg",text:"Loading…"})]),alB=h("div",{class:"yw-alerts"},[h("h3",{text:"Official alerts"}),h("p",{class:"al-none loadmsg",text:"Loading…"})]);
+    nwsObs(apo).then(o=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,apo.n))).catch(()=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
+    nwsAlerts(apo.lat,apo.lon,apo).then(L=>alB.replaceChildren(h("h3",{text:"Official alerts"}),alertList(L,apo.n),typeof almBox==="function"?almBox(apo):null)).catch(()=>alB.replaceChildren(h("h3",{text:"Official alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})));
+    return h("div",{class:"yw-grid fc-nws yourwx"},[nowB,alB])}
   const eurl=(m,tag,p)=>`${m.base}/ens/${m.id}/${tag}/${p}?v=${encodeURIComponent(tag===m.ensmeteo.tag?(m.v||tag):tag)}`;
   const J=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
   const eidx={};const ensIndex=m=>eidx[m.id]||(eidx[m.id]=J(eurl(m,m.ensmeteo.tag,"index.json")).catch(()=>null));
@@ -31,15 +38,9 @@ async function forecastPage(){
     if(pg){pg.remove();app.classList.remove("hv-on");document.getElementById("hourly")?.scrollIntoView({block:"start"})}}
   addEventListener("hashchange",route);
   async function run(){
-    try{if(!TOWN||ap!==TAP)localStorage.setItem("meteoAirport",ap)}catch(e){}if(!TOWN||ap!==TAP)history.replaceState(null,"","#ap="+ap+(wantHourly()?"&go=hourly":""));
-    const a0=all.find(x=>x.id===ap),a=TOWN&&ap===TAP?a0:withPlace(a0);box.replaceChildren(h("p",{class:"note",text:"Gathering every model for "+a.n+"…"}));
-    // deterministic models
-    const dets=(await Promise.all(DET.map(async m=>{
-      const cur=await J(`${m.mbase||"data/meteo/"+m.id}/${a.st}.json?t=${encodeURIComponent(m.v||"")}`).then(D=>({m,D,A:D.airports[ap]})).catch(()=>null);
-      // a run still coming in (Models page "102 of 384 hours") doesn't reach the end of the week yet: use the last complete run
-      const pv=prevRun(m);if(!pv||(cur&&cur.A&&covEnd(cur.D)>=Date.now()+7*864e5))return cur;
-      const old=await J(`${runBase(m,pv)}/${a.st}.json`).then(D=>({m,D,A:D.airports[ap],older:pv,newer:m.tag})).catch(()=>null);
-      return old&&old.A&&(!cur||!cur.A||covEnd(old.D)>covEnd(cur.D))?old:cur}))).filter(x=>x&&x.A);
+    if(!ap)return;try{if(!TOWN||ap!==TAP)localStorage.setItem("meteoAirport",ap)}catch(e){}if(!TOWN||ap!==TAP)history.replaceState(null,"","#ap="+ap+(wantHourly()?"&go=hourly":""));
+    const a0=all.find(x=>x.id===ap),a=TOWN&&ap===TAP?a0:withPlace(a0);town.hidden=false;tline.textContent=a.n;box.replaceChildren(h("p",{class:"note",text:"Gathering every model for "+a.n+"…"}));
+    const mine=ap,{dets,hrly}=await FC.load(a);if(mine!==ap)return;
     if(!dets.length){box.replaceChildren(h("p",{class:"note",text:"No model data for this town yet."}));return}
     const A0=dets[0].A,tz=A0.tz,lat=a.place?a.lat:A0.lat,lon=a.place?a.lon:A0.lon;
     // ensembles: nearest airport in each ensemble's list (ensembles cover the bigger airports)
@@ -51,29 +52,20 @@ async function forecastPage(){
       let prev=null;const pt=(E.runs||[])[1];if(pt){const [P0,P1]=await Promise.all([J(eurl(m,E.tag,`${bst}/mean.json`)).catch(()=>null),J(eurl(m,pt,`${bst}/mean.json`)).catch(()=>null)]);if(P0&&P1&&P0.ap[best.id]&&P1.ap[best.id])prev={cur:P0,old:P1,id:best.id,tag:E.tag,pt}}
       ens.push({m,q,s,t,id:best.id,name:best.n,prev,miles:Math.sqrt(bd)*69})}));
     ens.sort((x,y)=>ENS.indexOf(x.m)-ENS.indexOf(y.m));
-    // hour-by-hour short-range models (HRRR, RRFS): CONUS airports only
-    const HM=(M.models||[]).filter(m=>m.hourly&&m.hourly.length);
-    const hrly=(await Promise.all(HM.map(m=>J(`${m.mbase||"data/meteo/"+m.id}/${a.st}.json?t=${encodeURIComponent(m.v||"")}`).then(X=>({m,X,A:X.airports[ap]})).catch(()=>null)))).filter(x=>x&&x.A);
+    if(mine!==ap)return;
     box.replaceChildren(...build(a,dets,ens,tz,hrly));glossify(box);
     LAST={rows:box.querySelector("#hourly")?._rows,a,tz};route();
     if(wantPlans){wantPlans=false;setTimeout(()=>box.querySelector("#plans")?.scrollIntoView({block:"start"}),60)}}
   // local day key and label
-  const dayKey=(ms,tz)=>new Intl.DateTimeFormat("en-CA",{timeZone:tz}).format(new Date(ms));
-  const dayLab=(ms,tz)=>new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"long",month:"short",day:"numeric"}).format(new Date(ms));
-  const pct=(a,q)=>{const s=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y);if(!s.length)return null;const i=(s.length-1)*q,lo=Math.floor(i);return s[lo]+(s[Math.min(lo+1,s.length-1)]-s[lo])*(i-lo)};
-  const med=a=>pct(a,.5);
+  const dayKey=FC.dayKey;
+  const pct=FC.pct,med=FC.med;
   const r2=v=>v==null?"–":v<.005?"0":v.toFixed(2),r1=v=>v==null?"–":v<.05?"0":v<10?v.toFixed(1):Math.round(v)+"";
   // ---- Hourly forecast, Weather Channel style: the next 48 hours from the freshest model that covers each hour
   // (newest HRRR, then RRFS, then the global models), with the chance of precipitation from the ensembles,
   // blended with the short-range models for the first 18 hours.
   function hourlyBox(dets,ens,tz,hrly){
     const now=Date.now(),H0=Math.ceil(now/36e5)*36e5,N=48;
-    const series=src=>{const X=src.X||src.D,A=src.A,r0=Date.parse(X.run+"Z");return{name:src.m.name,init:src.m.init,r0,hrs:X.hours.map(f=>r0+f*36e5),v:A.v,step:X.hours.length>1?Math.min(...X.hours.slice(1).map((f,i)=>f-X.hours[i])):6}};
-    const srcs=[...hrly.slice().sort((x,y)=>(x.m.id==="hrrr"?0:1)-(y.m.id==="hrrr"?0:1)||Date.parse(y.X.run)-Date.parse(x.X.run)).map(series),...dets.map(d=>series({m:d.m,X:d.D,A:d.A}))];
-    // a value at time t: exact hour, or straight-line between the two nearest hours of that model (no more than 6 h apart)
-    const at=(s,k,t)=>{const a=s.v[k];if(!a)return null;const i=s.hrs.findIndex(x=>x>=t);if(i<0)return null;if(s.hrs[i]===t)return a[i];if(i===0)return null;
-      const t0=s.hrs[i-1],t1=s.hrs[i];if(t1-t0>6*36e5||a[i-1]==null||a[i]==null)return null;return a[i-1]+(a[i]-a[i-1])*(t-t0)/(t1-t0)};
-    const covers=(s,t)=>s.hrs.length&&t>=s.hrs[0]&&t<=s.hrs[s.hrs.length-1];
+    const F=FC.hours(dets,hrly),fine=F.fine,at=F.at,covers=(s,t)=>s.hrs.length&&t>=s.hrs[0]&&t<=s.hrs[s.hrs.length-1];
     // precipitation in the hour ending at t (in): 1 h value where the model has it, else its 3/6 h bucket spread evenly
     const precip=(s,t)=>{const i=s.hrs.findIndex(x=>x>=t);if(i<0)return null;
       if(s.v.p1&&s.hrs[i]===t&&s.v.p1[i]!=null&&(i===0||s.hrs[i]-s.hrs[i-1]<=36e5))return s.v.p1[i];
@@ -82,24 +74,26 @@ async function forecastPage(){
     const ensChance=t=>{const v=[];ens.forEach(e=>{if(!e.q||!e.q.ap[e.id])return;const tg=e.m.ensmeteo.tag,r0=Date.UTC(+tg.slice(0,4),+tg.slice(4,6)-1,+tg.slice(6,8),+tg.slice(8,10));
       const i=e.q.hours.findIndex(f=>r0+f*36e5>=t);if(i<=0)return;const rows=e.q.ap[e.id].map(r=>r[i]).filter(x=>x!=null);if(rows.length)v.push(rows.filter(x=>x/e.q.scale>=.01).length/rows.length)});
       return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
-    const shortWet=t=>{const ss=srcs.filter(s=>s.step<=1&&covers(s,t));if(!ss.length)return null;
+    const shortWet=t=>{const ss=fine.filter(s=>covers(s,t));if(!ss.length)return null;
       return ss.filter(s=>[t-36e5,t,t+36e5].some(x=>(precip(s,x)||0)>=.005)).length/ss.length};
     const tyName=["rain","snow","sleet","freezing rain"],tyIcon=["🌧️","🌨️","🧊","🧊"];
     const local=(t,o)=>new Intl.DateTimeFormat("en-US",{timeZone:tz,...o}).format(new Date(t));
     const A0=(dets[0]||{}).A||{},isDay=t=>A0.lat!=null?sunUp(A0.lat,A0.lon,+t):(()=>{const hr=+local(t,{hour:"numeric",hour12:false})%24;return hr>=7&&hr<17})();
     const dir=d=>d==null?"":["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(d/22.5)%16];
     const rows=[];
-    for(let k=0;k<N;k++){const t=H0+k*36e5,s=srcs.find(x=>covers(x,t)&&at(x,"t2m",t)!=null);if(!s)continue;
-      const T=at(s,"t2m",t),Td=at(s,"d2m",t),W=at(s,"wind",t),G=at(s,"gust",t),C=at(s,"tcc",t),P=precip(s,t),wd=(()=>{const i=s.hrs.findIndex(x=>x>=t);return s.v.wdir&&i>=0?s.v.wdir[i]:null})();
-      const ty=(()=>{if(!s.v.ty)return T!=null&&T<=33?1:0;const i=s.hrs.findIndex(x=>x>=t);const v=i>=0?s.v.ty[i]:null;return v==null?(T!=null&&T<=33?1:0):v})();
+    for(let k=0;k<N;k++){const t=H0+k*36e5,s=F.src(t),V=v=>F.val(v,t);
+      // past the hourly models' reach, every number is the middle of all the global models (the same ones the day cards use)
+      const T=V("t2m");if(T==null)continue;
+      const Td=V("d2m"),W=V("wind"),G=V("gust"),C=V("tcc"),P=s?precip(s,t):med(F.glob.map(g=>precip(g,t))),ws=s||F.glob[0],wd=(()=>{const i=ws.hrs.findIndex(x=>x>=t);return ws.v.wdir&&i>=0?ws.v.wdir[i]:null})();
+      const ty=(()=>{if(!s||!s.v.ty)return T!=null&&T<=33?1:0;const i=s.hrs.findIndex(x=>x>=t);const v=i>=0?s.v.ty[i]:null;return v==null?(T!=null&&T<=33?1:0):v})();
       const ec=ensChance(t),sw=k<18?shortWet(t):null;let ch=ec!=null&&sw!=null?(ec+sw)/2:ec!=null?ec:sw!=null?sw:((P||0)>=.01?.7:0);
       if((P||0)>=.02)ch=Math.max(ch,.6);ch=Math.round(ch*20)*5;
       const RH=T!=null&&Td!=null?Math.round(100*Math.exp(17.625*((Td-32)/1.8)/(243.04+(Td-32)/1.8))/Math.exp(17.625*((T-32)/1.8)/(243.04+(T-32)/1.8))):null;
       const feels=T==null?null:T<=50&&W>3?35.74+.6215*T-35.75*W**.16+.4275*T*W**.16:T>=80&&RH!=null?(-42.379+2.04901523*T+10.14333127*RH-.22475541*T*RH-.00683783*T*T-.05481717*RH*RH+.00122874*T*T*RH+.00085282*T*RH*RH-.00000199*T*T*RH*RH):T;
-      const wet=(P||0)>=.01&&ch>=40,day=isDay(t);
-      const cond=wet?`${P>=.3?"Heavy":P<.1?"Light":""} ${tyName[ty]||"rain"}`.trim():C==null?"—":C<15?(day?"Sunny":"Clear"):C<40?(day?"Mostly sunny":"Mostly clear"):C<70?"Partly cloudy":C<90?"Mostly cloudy":"Cloudy";
+      const sure=(P||0)>=.01&&ch>=40,wet=sure||ch>=50,day=isDay(t);   // the words follow the chance and the amount together: never "Clear" next to 100%
+      const cond=wet?`${P>=.3?"Heavy":(P||0)<.1?"Light":""} ${tyName[ty]||"rain"}${!sure&&ch<70?" possible":""}`.trim():C==null?"—":C<15?(day?"Sunny":"Clear"):C<40?(day?"Mostly sunny":"Mostly clear"):C<70?"Partly cloudy":C<90?"Mostly cloudy":"Cloudy";
       const icon=wet?(tyIcon[ty]||"🌧️"):C==null?"":C<15?(day?"☀️":"🌙"):C<40?(day?"🌤️":"🌙"):C<70?"⛅":C<90?"🌥️":"☁️";
-      rows.push({t,T,Td,W,G,C,P,wd,ch,RH,feels,cond:cond[0].toUpperCase()+cond.slice(1),icon,src:`${s.name} ${s.init||""}`.trim()})}
+      rows.push({t,T,Td,W,G,C,P,wd,ch,RH,feels,cond:cond[0].toUpperCase()+cond.slice(1),icon,src:s?`${s.name} ${s.init||""}`.trim():`the middle of ${F.glob.length} models`})}
     if(rows.length<6)return null;
     const ts=rows.map(r=>r.T);
     const ns="http://www.w3.org/2000/svg",el=(n,a,txt)=>{const e=document.createElementNS(ns,n);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e};
@@ -167,7 +161,7 @@ async function forecastPage(){
           h("span",{class:"hv-t",text:Math.round(r.T)+"°"}),h("span",{class:"hv-p"+(r.ch>=50?" hi":""),text:pc})]),
         h("div",{class:"hv-det"},[["Feels",r.feels==null?"–":Math.round(r.feels)+"°"],["Gusts",r.G==null?"–":Math.round(r.G)+" mph"],["Clouds",r.C==null?"–":Math.round(r.C)+"%"],
           ["Dew pt",r.Td==null?"–":Math.round(r.Td)+"°"],["Humid",r.RH==null?"–":r.RH+"%"],["Precip",r.P==null?"–":(r.P<.005?"0":r.P.toFixed(2))+" in"]].map(([k,v])=>h("span",{},[k+" ",h("b",{text:v})]))),
-        h("span",{class:"hv-src",text:`From the ${r.src} · tap again to close`})]);
+        h("span",{class:"hv-src",text:`From ${/^the /.test(r.src)?"":"the "}${r.src} · tap again to close`})]);
       list.append(row)});
     const days=h("div",{class:"hv-days",role:"group","aria-label":"Jump to a day"});
     const pick=k=>days.querySelectorAll("button").forEach((b,j)=>b.setAttribute("aria-pressed",String(j===k)));
@@ -195,22 +189,8 @@ async function forecastPage(){
     return h("section",{class:"wk fc-plans",id:"plans"},[h("h3",{text:"Best days for outdoor plans"}),h("div",{class:"odwrap"},tb),
       h("p",{class:"note",text:"A quick guide from the same numbers as the day cards: the high, the chance of rain or snow, wind and clouds. Great means mild, dry and fairly calm. Stargazing uses the day's average cloud cover."})])}
   function build(a,dets,ens,tz,hrly){
-    const now=Date.now(),days=[];for(let k=0;k<8;k++){const ms=now+k*864e5;days.push({key:dayKey(ms,tz),ms,label:k===0?"Today":k===1?"Tomorrow":dayLab(ms,tz).split(",")[0],full:dayLab(ms,tz)})}
-    const D=Object.fromEntries(days.map(d=>[d.key,{...d,det:[],eq:[],es:[],et:[]}]));
-    // deterministic: highs/lows, precipitation, snow, cloud for each local day
-    dets.forEach(({m,D:X,A})=>{const V=A.v,r0=Date.parse(X.run+"Z"),per={},endK=dayKey(covEnd(X),tz);
-      X.hours.forEach((f,i)=>{const ms=r0+f*3600e3;if(ms<=now)return;                 // only what is still ahead: today's card starts now, not at the model run
-        const kt=dayKey(ms,tz),kp=dayKey(ms-3*3600e3,tz),o=per[kt]||(per[kt]={hi:[],lo:[],q:0,s:0,z:0,c:[],w:[],n:0}),p=per[kp]||(per[kp]={hi:[],lo:[],q:0,s:0,z:0,c:[],w:[],n:0});
-        const whole=dayKey(ms-6*3600e3+1,tz)===kt&&ms-6*3600e3>=now;                    // 6 h max/min only when the whole window is in this day and still ahead
-        if(V.t2m&&V.t2m[i]!=null){const hr=+new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric",hourCycle:"h23"}).format(new Date(ms));
-          if(hr>=9&&hr<=18)o.hi.push(whole&&V.tmax&&V.tmax[i]!=null?Math.max(V.tmax[i],V.t2m[i]):V.t2m[i]);else o.hi.push(V.t2m[i]);
-          // the low belongs to the night that follows the day: 6 pm → 9 am next morning
-          if(hr>=18||hr<=9){const nk=hr<=9?dayKey(ms-12*36e5,tz):kt,n=per[nk]||(per[nk]={hi:[],lo:[],q:0,s:0,z:0,c:[],w:[],n:0});n.lo.push(V.tmin&&V.tmin[i]!=null&&hr<=9?Math.min(V.tmin[i],V.t2m[i]):V.t2m[i])}}
-        if(V.tcc&&V.tcc[i]!=null)o.c.push(V.tcc[i]);
-        if(V.wind&&V.wind[i]!=null)o.w.push(V.wind[i]);
-        if(f>0&&V.apcp&&V.apcp[i]!=null){const g=i>0?(f-X.hours[i-1])/6:1;p.q+=V.apcp[i]*g;p.n++;if(V.sn6&&V.sn6[i]!=null)p.s+=V.sn6[i]*g}
-        if(f>0&&V.zr&&V.zr[i]!=null&&i>0&&V.zr[i-1]!=null)p.z+=Math.max(0,V.zr[i]-V.zr[i-1])});
-      Object.entries(per).forEach(([k,o])=>{if(D[k]&&o.hi.length>=2)D[k].det.push({m:m.name,hi:Math.max(...o.hi),lo:o.lo.length?Math.min(...o.lo):null,q:o.q,s:V.sn6?o.s:null,z:o.z,c:o.c.length?o.c.reduce((x,y)=>x+y,0)/o.c.length:null,w:o.w.length?Math.max(...o.w):null,full:o.n>=3&&endK>k})})});
+    // the daily numbers are the shared ones (FC in app.js), so Home and this page can't disagree
+    const now=Date.now(),days=FC.days(dets,hrly,tz),D=Object.fromEntries(days.map(d=>[d.key,d]));
     // ensembles: per member daily totals and highs
     ens.forEach(e=>{const run0=(()=>{const t=e.m.ensmeteo.tag;return Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10))})();
       const acc=(X,mul)=>{if(!X||!X.ap[e.id])return null;const out={};X.ap[e.id].forEach((row,mi)=>{row.forEach((v,i)=>{const f=X.hours[i];if(!f||v==null||run0+f*3600e3<=now)return;const k=dayKey(run0+(f-3)*3600e3,tz);if(!D[k])return;((out[k]=out[k]||{})[mi]=((out[k]||{})[mi]||0)+v/X.scale)})});return out};
@@ -220,18 +200,18 @@ async function forecastPage(){
         Object.entries(per).forEach(([k,o])=>D[k].et.push(...Object.values(o)))}});
     // turn each day into words
     const outdoor=[];
-    const cards=days.map((d,di)=>{const x=D[d.key],dd=x.det.filter(z=>z.full||di===0);if(!dd.length)return null;
-      const hi=med(dd.map(z=>z.hi)),lo=med(dd.map(z=>z.lo).filter(v=>v!=null)),hiR=[Math.min(...dd.map(z=>z.hi)),Math.max(...dd.map(z=>z.hi))];
-      const q=med(dd.map(z=>z.q)),sv=dd.filter(z=>z.s!=null),sn=sv.length?med(sv.map(z=>z.s)):null,zr=med(dd.map(z=>z.z||0)),cl=med(dd.map(z=>z.c).filter(v=>v!=null));
+    const cards=days.map((d,di)=>{const x=d,dd=d.use;if(!dd.length)return null;
+      const hi=d.hi,lo=d.lo,hiR=[Math.min(...dd.map(z=>z.hi)),Math.max(...dd.map(z=>z.hi))];
+      const q=d.q,sv=dd.filter(z=>z.s!=null),sn=d.sn,zr=med(dd.map(z=>z.z||0)),cl=med(dd.map(z=>z.c).filter(v=>v!=null));
       const ne=x.eq.length,chance=ne?x.eq.filter(v=>v>=.01).length/ne:(dd.filter(z=>z.q>=.01).length/dd.length),
         q10=ne?pct(x.eq,.1):Math.min(...dd.map(z=>z.q)),q90=ne?pct(x.eq,.9):Math.max(...dd.map(z=>z.q)),q50=ne?pct(x.eq,.5):q;
       const ns=x.es.length;
       const s1=ns?x.es.filter(v=>v>=1).length/ns:(sv.length?sv.filter(z=>z.s>=1).length/sv.length:0),s10=ns?pct(x.es,.1):null,s50=ns?pct(x.es,.5):sn,s90=ns?pct(x.es,.9):(sv.length?Math.max(...sv.map(z=>z.s)):null);
       const tSpread=x.et.length?pct(x.et,.9)-pct(x.et,.1):(hiR[1]-hiR[0]);
       // what kind of day
-      const snowy=(s50!=null&&s50>=.5)||(sn!=null&&sn>=.5)||s1>=.3,icy=zr>=.05,wet=chance>=.3&&(q50>=.01||q>=.01);
+      const cold=hi<=34,snowy=(s50!=null&&s50>=.5)||(sn!=null&&sn>=.5)||s1>=.3,icy=zr>=.05,wet=chance>=.3;                 // icon and words come from the same chance and amount
       let icon="☀️",kind="Mostly sunny";if(cl!=null&&cl>70)[icon,kind]=["☁️","Cloudy"];else if(cl!=null&&cl>35)[icon,kind]=["⛅","Partly cloudy"];
-      if(wet){if(icy)[icon,kind]=["🧊","Ice possible"];else if(snowy&&q>0&&sn!=null&&sn/10>=q*.6)[icon,kind]=["❄️","Snow"];else if(snowy)[icon,kind]=["🌨️","Rain and snow"];else[icon,kind]=[chance>=.7?"🌧️":"🌦️",chance>=.7?"Rain":"Showers possible"]}
+      if(wet){if(icy)[icon,kind]=["🧊","Ice possible"];else if(snowy&&q>0&&sn!=null&&sn/10>=q*.6)[icon,kind]=["❄️",chance>=.7?"Snow":"Snow possible"];else if(snowy)[icon,kind]=["🌨️",chance>=.7?"Rain and snow":"Rain or snow possible"];else if(cold)[icon,kind]=["🌨️",chance>=.7?"Light snow":"Light snow possible"];else[icon,kind]=chance>=.7?["🌧️",Math.max(q,q50)>=.1?"Rain":"Light rain"]:["🌦️","Showers possible"]}
       // confidence
       let sc=0;sc+=tSpread>12?2:tSpread>6?1:0;sc+=chance>.3&&chance<.7?2:chance>.15&&chance<.85?1:0;if(q90-q10>1)sc+=1;if(s90!=null&&s10!=null&&s90-s10>4)sc+=1;if(di>=5)sc=Math.max(sc,2);
       const conf=sc<=1?"High":sc<=2?"Medium":"Low";
@@ -269,10 +249,11 @@ async function forecastPage(){
       const q1=tot(cur,e.prev.tag,"apcp"),q0=tot(old,e.prev.pt,"apcp"),s1=tot(cur,e.prev.tag,"snow"),s0=tot(old,e.prev.pt,"snow"),t1v=avgT(cur,e.prev.tag),t0v=avgT(old,e.prev.pt);
       const arrow=(a,b,thr,up,dn)=>a==null||b==null?"":a-b>thr?` (↑ ${up})`:b-a>thr?` (↓ ${dn})`:" (about the same)";
       trend.push(h("li",{},[h("b",{text:e.m.name+": "}),`${span} rain ${r2(q0)} to ${r2(q1)} in${arrow(q1,q0,.1,"wetter","drier")}`,s1!=null&&(s1>.2||s0>.2)?`; snow ${r1(s0)} to ${r1(s1)} in${arrow(s1,s0,.5,"snowier","less snow")}`:"",t1v!=null?`; temperatures ${t1v>t0v?"+":"−"}${Math.abs(t1v-t0v).toFixed(1)}°F on average${arrow(t1v,t0v,1.5,"warmer","colder")}`:""]))});
-    const head=h("section",{class:"wk fc-head"},[h("h2",{text:`${a.n} · next 7 days`}),
-      a.place?h("p",{class:"note fc-src",text:`Model numbers from the nearest airport with model data, ${a.apn} (${a.id}). Alerts are for ${a.n} itself.`}):null,
-      h("p",{class:"wkline",text:`About ${r2(wq)} in of rain and melted snow is the middle of the model range for the week${ws>=.5?`, with around ${r1(ws)} in of snow`:""}.`}),
-      trend.length?h("div",{},[h("h4",{text:"Trend since the previous ensemble run"}),h("ul",{class:"trend"},trend),h("p",{class:"note",text:"Each line compares the older run with the newest one. A steady trend over several runs matters more than one jump."})]):null]);
+    const say=FC.sentence(days,tz);
+    const head=h("section",{class:"wk fc-head"},[h("h2",{text:"The next 7 days"}),
+      h("p",{class:"wkline",text:say||`About ${r2(wq)} in of rain and melted snow this week${ws>=.5?`, with around ${r1(ws)} in of snow`:""}.`}),
+      a.place?h("p",{class:"note fc-src",text:`Model numbers from the nearest airport with model data, ${a.apn} (${a.id}). Alerts are for ${a.n} itself.`}):null]);
+    const trendEl=trend.length?h("section",{class:"wk fc-trend"},[h("h3",{text:"Trend since the previous ensemble run"}),h("ul",{class:"trend"},trend),h("p",{class:"note",text:"Each line compares the older run with the newest one. A steady trend over several runs matters more than one jump."})]):null;
     // model agreement table
     const tbl=h("table",{class:"mtbl"},[h("thead",{},h("tr",{},["Model","Week precip (in)","Week snow (in, 10:1)","Warmest high","Coldest low"].map(t=>h("th",{text:t})))),
       h("tbody",{},dets.slice().sort((x,y)=>whole.includes(y.m.name)-whole.includes(x.m.name)).map(({m,D:X,older}) =>{const r=wk.map(x=>x.det.find(z=>z.m===m.name)).filter(Boolean);if(!r.length)return null;
@@ -311,18 +292,19 @@ async function forecastPage(){
     const banner=alerts.length?h("div",{class:"wxalert "+(alerts.some(a=>a.lvl==="ice")?"hi":"")},[h("b",{text:alerts.some(a=>a.lvl==="ice")?"🧊 Winter weather heads-up":"❄️ Snow heads-up"}),
       h("ul",{},alerts.map(a=>h("li",{text:a.t}))),h("p",{class:"note",text:"This is a model outlook, not an official warning. Official National Weather Service alerts are shown above."})]):null;
     // official National Weather Service: what it's doing at the airport right now, and any watches or warnings for the town
-    const nowB=h("div",{class:"yw-now"},[h("h3",{text:"Right now"}),h("p",{class:"al-none loadmsg",text:"Loading…"})]),alB=h("div",{class:"yw-alerts"},[h("h3",{text:"Official alerts"}),h("p",{class:"al-none loadmsg",text:"Loading…"})]);
     const apo0=(M&&M.ap?Object.values(M.ap).flatMap(s=>s.airports):[]).find(x=>x.id===ap),apo=apo0&&a.place?{...apo0,n:a.n,lat:a.lat,lon:a.lon,place:a.place}:apo0;
-    if(apo&&typeof nwsObs==="function"){nwsObs(apo).then(o=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,apo.n))).catch(()=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
-      nwsAlerts(apo.lat,apo.lon,apo).then(L=>alB.replaceChildren(h("h3",{text:"Official alerts"}),alertList(L,apo.n),typeof almBox==="function"?almBox(apo):null)).catch(()=>alB.replaceChildren(h("h3",{text:"Official alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
-    const nws=apo?h("div",{class:"fc-nwswrap"},[h("div",{class:"yw-grid fc-nws yourwx"},[nowB,alB]),typeof afdBox==="function"?afdBox(apo):null]):null;
+    const nws=apo?officialBox(apo):null,afd=apo&&typeof afdBox==="function"?h("div",{class:"fc-nwswrap"},[afdBox(apo)]):null;
     let hourly=null;try{hourly=hourlyBox(dets,ens,tz,hrly||[])}catch(e){console.warn("hourly forecast:",e)}
     const dg=h("div",{class:"dgrid"},cards.filter(Boolean).slice(0,7));dg.addEventListener("click",e=>{const c=e.target.closest(".dcard");if(c&&document.documentElement.classList.contains("phone"))c.classList.toggle("nl-open")});
     let plans=null;try{plans=outdoorBox(outdoor.slice(0,7))}catch(e){console.warn("outdoor plans:",e)}
-    return[head,nws,hourly,banner,dg,plans,h("section",{class:"wk fc-agree"},[h("h3",{text:"Do the models agree?"}),strip,strip?h("details",{class:"ag-num"},[h("summary",{text:"Model by model numbers for the week"}),tbl]):tbl,
+    return[head,nws,banner,dg,hourly,plans,
+      h("details",{class:"fc-more"},[h("summary",{},[h("b",{text:"The models behind it"}),h("span",{text:"How they compare, what changed since the last run, and where the numbers come from"})]),h("section",{class:"wk fc-agree"},[h("h3",{text:"Do the models agree?"}),strip,strip?h("details",{class:"ag-num"},[h("summary",{text:"Model by model numbers for the week"}),tbl]):tbl,
       dets.some(d=>!whole.includes(d.m.name))?h("p",{class:"note",text:"Greyed rows don't reach the end of the week (a run still coming in, or a model that only runs a few days), so their totals are short and they're left out of the week numbers."}):null,
-      dets.some(d=>d.older)?h("p",{class:"note",text:"A run time next to a model means its newest run is still coming in, so this uses its last complete run."}):null,h("p",{class:"note",text:"Highs and lows use the model values every 6 hours (and the 6-hour max/min where a model gives them), so true extremes can be a degree or two beyond these."})]),
-      h("p",{class:"note",text:ensNote+" Values are for the nearest model grid point, not a station observation."}),
+      dets.some(d=>d.older)?h("p",{class:"note",text:"A run time next to a model means its newest run is still coming in, so this uses its last complete run."}):null,h("p",{class:"note",text:"The day cards take highs and lows from the hourly models (HRRR, RRFS) while those reach. The rows here use each model's own 6-hour values, so true extremes can be a degree or two beyond these."})]),trendEl,
+      h("p",{class:"note",text:ensNote+" Values are for the nearest model grid point, not a station observation."})]),afd,
       h("p",{class:"fc-links"},[h("a",{href:`meteograms.html#${dets[0].m.id}/${ap}/mmq`,text:"See the hour-by-hour meteograms →"}),"  ",h("a",{href:"learn.html#ensembles",text:"How confidence works →"}),"  ",h("a",{href:"accuracy.html",text:"Which model has been closest lately? →"})])]}
-  run();
+  addEventListener("hashchange",()=>{if(/change/.test(location.hash))pickAt(true)});
+  const p0=noPlace(),ask=/change/.test(location.hash);
+  if(!ap){if(p0&&!TOWN){pickAt(ask);none(p0)}else{town.hidden=true;box.replaceChildren(h("p",{class:"note",text:"Pick your town above to see its week."}))}return}
+  pickAt(ask);run();
 }

@@ -9,6 +9,26 @@
    [
     "new",
     "Follow CommunicateWx on Facebook, YouTube and TikTok: links are now at the bottom of the Home page."
+   ],
+   [
+    "fixed",
+    "One forecast everywhere: Home, the day cards and the hourly list now use the same numbers, and your saved town follows you from page to page."
+   ],
+   [
+    "fixed",
+    "Future radar shows only the hours ahead, with real times and its own rain, snow, freezing rain and sleet key. Radar warnings are listed worst first."
+   ],
+   [
+    "fixed",
+    "Towns with no model forecast nearby, such as Honolulu, now say so instead of showing a far-off city's forecast."
+   ],
+   [
+    "improved",
+    "Satellite pictures are full size with a play bar, and include Alaska, Hawaii and the West."
+   ],
+   [
+    "improved",
+    "Tropical has its own tab at the top, Model accuracy opens from a button on the Models page, Models has a bigger map in Simple view, and search finds models, guides, alerts and satellite."
    ]
   ]
  },

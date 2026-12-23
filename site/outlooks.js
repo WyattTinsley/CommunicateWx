@@ -110,13 +110,15 @@ async function olTown(box,goTab){
   const DET=((typeof M!=="undefined"&&M.models)||[]).filter(m=>m.meteo&&m.meteo.length);
   if(!DET.length){box.replaceChildren(h("p",{class:"note",text:"Town data isn't loaded yet. Try again in a minute."}));return}
   const all=DET[0].meteo.flatMap(s=>s.airports.map(a=>({...a,st:s.st,sn:s.name})));
-  let ap=(()=>{try{return localStorage.getItem("meteoAirport")}catch(e){return null}})()||"KLFI";if(!all.some(a=>a.id===ap))ap=all[0].id;
+  let ap=savedAp();if(!all.some(a=>a.id===ap))ap="";
   const loadState=st=>fetch(`${DET[0].mbase||"data/meteo/"+DET[0].id}/${st}.json?t=${encodeURIComponent(DET[0].v||"")}`).then(r=>r.json()).then(X=>X.airports);
   const head=h("div",{class:"nl-town"}),pick=h("div",{class:"nl-townpick",hidden:true}),cards=h("div",{class:"nl-olcards"}),foot=h("p",{class:"note"});
   const TP=townPicker(all,ap,id=>{ap=id;try{localStorage.setItem("meteoAirport",id)}catch(e){}pick.hidden=true;run()},loadState,true);pick.append(TP.el);
   box.replaceChildren(head,pick,cards,foot);
   let OL=null;
-  async function run(){const a=withPlace(all.find(x=>x.id===ap));
+  async function run(){
+    if(!ap){pick.hidden=false;head.replaceChildren(h("div",{},[h("span",{class:"nl-tk",text:"Outlooks for your town"}),h("b",{text:"Pick your town"})]));cards.replaceChildren(h("p",{class:"note",text:"Pick your town above to see what every outlook says for it."}));return}
+    const a=withPlace(all.find(x=>x.id===ap));
     head.replaceChildren(h("div",{},[h("span",{class:"nl-tk",text:"Outlooks for"}),h("b",{text:a.place?a.n:a.n+", "+a.st})]),h("button",{class:"nl-chg",text:"Change town",onclick(){pick.hidden=!pick.hidden}}));
     cards.replaceChildren(h("p",{class:"note",text:"Checking every outlook for "+a.n+"…"}));
     let lat=a.lat,lon=a.lon;if(lat==null){try{const X=await loadState(a.st),p=X[ap];lat=p.lat;lon=p.lon}catch(e){}}
