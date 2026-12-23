@@ -17,6 +17,10 @@
    [
     "improved",
     "GFS maps come out sooner after NOAA posts each hour, and stepping through ensemble members is quicker and smoother."
+   ],
+   [
+    "fixed",
+    "Phones: the airport list on Meteograms can be tapped again, and its Done button is readable in dark mode."
    ]
   ]
  },

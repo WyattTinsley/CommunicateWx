@@ -1190,3 +1190,9 @@ html.phone .tr-active{margin-left:0}html.phone .tr-ban{padding:18px;gap:14px 26p
 html.phone .tr-card{padding:14px;border-radius:22px}html.phone .tr-map{flex:none;height:62vh;min-height:360px}html.phone .tr-map.sm{height:330px;min-height:0}html.phone .tr-bxs{grid-template-columns:1fr 1fr}html.phone .tr-hrs{grid-template-columns:repeat(6,1fr)}html.phone .tr-vb{flex-wrap:wrap}html.phone .tr-vb input{flex-basis:100%}html.phone .tr-rep .tr-link{margin-left:0}
 html.phone .tr-fl{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}html.phone .tr-fl>*{flex:none}html.phone .tr-steps{flex-wrap:nowrap;overflow-x:auto;max-width:100%}html.phone .tr-steps>*{flex:none}html.phone .tr-rep .tr-p{box-shadow:none}
 :is(.tr-map,.tr-mini) img.leaflet-tile{mix-blend-mode:normal!important}
+/* guide pages: room between the map buttons and the next heading; accuracy bars wide enough to read on phones */
+html.nl .guide-links{margin-bottom:28px}
+html.nl.phone .acc-bar{grid-template-columns:minmax(0,104px) 1fr 52px}
+html.nl.phone .nl-meteotitle{z-index:auto} /* or the airport list opens underneath its own dark cover and can't be tapped */
+html.nl.phone .acc-card .tw{overflow-x:auto;max-width:100%;margin-left:0;margin-right:0}
+html.nl.phone .side .pclose,html.nl.phone .modwrap>.side.reg .pclose{background:var(--acc)!important;color:#111!important;width:auto;box-shadow:none} /* "Done" was black on black in dark mode */

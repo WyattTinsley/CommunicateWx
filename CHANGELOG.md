@@ -15,6 +15,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
   - **Hurricane Hunters:** wind barbs from each flight, and tabs for wind and pressure, temperature and dew point, dropsondes, the latest center fix and the list of flights (scripts/recon.py).
   - **7-day outlook:** the National Hurricane Center's map, labelled as the last one of the season in winter.
   - With no storm active, a **replay of Hurricane Isaias** (site/replay/, built by scripts/replay.py) shows the page with real saved data. NHC's restricted UK Met Office and Euro tracks are not used; the Euro comes from ECMWF's own open data.
+- **Click-through fixes:** on phones the Meteograms airport list opened under its own dark cover, so no airport could be picked (stacking order in newlook.css); its Done button was black on black in dark mode; Observed snowfall hides the broken picture when NOAA's map can't load; the last date on the accuracy chart is no longer cut off; the accuracy table stays inside its card on phones; guide pages have room between the map buttons and the next heading.
 
 ## December 22, 2026
 

@@ -145,7 +145,8 @@ window.obsPage=function(){
   function snow(){const now=new Date(),tries=[],per=S.sn==="48h"?"48h":S.sn==="72h"?"72h":S.sn==="season"?"season":"24h";for(let k=0;k<6;k++){const t=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),Math.floor(now.getUTCHours()/6)*6)-k*6*36e5);
       const ym=t.toISOString().slice(0,7).replace("-",""),stamp=t.toISOString().slice(0,13).replace(/[-T]/g,"");
       tries.push(`https://www.nohrsc.noaa.gov/snowfall/data/${ym}/sfav2_CONUS_${per==="season"?"2025093012_to_"+stamp:per+"_"+stamp}.png`)}
-    let k=0;snowImg.onerror=()=>{k++;if(k<tries.length)snowImg.src=tries[k];else snowBox.querySelector(".note").prepend(h("b",{text:"The latest snowfall map isn't available right now. "}))};
+    let k=0;const none=snowBox.querySelector(".note b");if(none)none.remove();snowImg.style.display="";
+    snowImg.onerror=()=>{k++;if(k<tries.length){snowImg.src=tries[k];return}snowImg.style.display="none";if(!snowBox.querySelector(".note b"))snowBox.querySelector(".note").prepend(h("b",{text:"The latest snowfall map isn't available right now. "}))};
     if(per==="season"){const y=now.getUTCMonth()>=9?now.getUTCFullYear():now.getUTCFullYear()-1;tries.forEach((u,i)=>tries[i]=u.replace(/\d{10}_to_/,`${y}093012_to_`))}
     snowImg.src=tries[0]}
   vsel.onchange=()=>{S.v=vsel.value;save();show()};ssel.onchange=()=>{S.sn=ssel.value;save();snow()};
@@ -370,7 +371,7 @@ window.accuracyPage=async function(){
     draw(best&&bd<30?best:T.find(t=>t.id==="KDCA")||T[0]);
     return h("div",{class:"acc-card"},[h("div",{class:"acc-h"},[h("h2",{text:"Closest for a city near you"}),pick]),h("p",{class:"note",text:"Average temperature miss 1 to 3 days ahead at that city's airport over the last 30 days. Shorter bars are better."}),list])}
   function trend(){const T=J.trend||{},ids=Object.keys(T).filter(id=>T[id].length>=3);if(!ids.length)return null;const K=KIND.t;
-    const days=[...new Set(ids.flatMap(id=>T[id].map(x=>x[0])))].sort(),mx=Math.max(...ids.flatMap(id=>T[id].map(x=>x[1])))*K.k*1.1,W=1000,Ht=300,L=48,R=14,Tp=14,B=34;
+    const days=[...new Set(ids.flatMap(id=>T[id].map(x=>x[0])))].sort(),mx=Math.max(...ids.flatMap(id=>T[id].map(x=>x[1])))*K.k*1.1,W=1000,Ht=300,L=48,R=30,Tp=14,B=34;
     const X=d=>L+(days.length>1?days.indexOf(d)/(days.length-1):.5)*(W-L-R),Y=v=>Tp+(Ht-Tp-B)*(1-v*K.k/mx),svg=S_("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"acc-svg",role:"img","aria-label":"Daily temperature miss by model"});
     for(let g=0;g<=4;g++){const v=mx*g/4,y=Tp+(Ht-Tp-B)*(1-g/4);svg.append(S_("line",{x1:L,x2:W-R,y1:y,y2:y,stroke:"currentColor","stroke-opacity":.15}),T_(L-6,y+4,v.toFixed(1)+"°","end",12))}
     days.forEach((d,i)=>{if(i%Math.ceil(days.length/8)===0)svg.append(T_(X(d),Ht-10,fmtD(d),"mid",12))});
