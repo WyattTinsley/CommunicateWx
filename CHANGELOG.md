@@ -3,6 +3,13 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 23, 2026
+
+- **Models keep every region while a new run comes in.** The always-on server starts a new run with only the North America and CONUS maps, and its entry used to replace the older one, so all the states and regions dropped out of the Region menu for a few hours. They now stay in the menu (marked with the run they come from), open the last complete run, and switch to the new run by themselves once its map for that area is drawn.
+- **Ensemble hours no longer go missing.** A failed download used to be marked finished, which left holes in the hour strip for good, and some GEFS hours were averaged from the one member that was posted at the time. An hour now waits until at least 90% of its members are in and is drawn again (up to 3 tries) if anything is missing. GEFS downloads come from NOAA's Amazon copy first, because NOMADS was refusing some of them.
+- **Member maps are smoother.** Stepping from member to member no longer blanks the small map or downloads everything again, the members next door load ahead, and the hour strip shows only the hours member maps are made for (once a day).
+- **GFS maps are out sooner.** The server now looks for a new GFS hour every 5 seconds instead of up to a minute, downloads its fields side by side (4 s instead of 15 s), shares one hour between its two processors (about 30 s instead of 60 s in testing), and no longer starts on hours that aren't posted yet. The Models page checks for new hours every 20 seconds while a run is coming in.
+
 ## December 22, 2026
 
 - **New logo.** The red COMMUNICATE and yellow WX tags (matching the video thumbnails and new banners) replace the three yellow arcs in the header on every page, the browser tab icon (just WX, so it reads when tiny), the home screen app icons, the link preview picture and the Post picture maps.

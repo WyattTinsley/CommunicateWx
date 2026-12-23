@@ -1,5 +1,22 @@
 [
  {
+  "date": "2026-12-23",
+  "items": [
+   [
+    "fixed",
+    "Models: every state and region stays in the Region menu while a new run comes in. You see the last complete run until the new map is ready."
+   ],
+   [
+    "fixed",
+    "Ensemble maps: hours that went missing after a failed download are now drawn again, and each map waits for nearly all of its members."
+   ],
+   [
+    "improved",
+    "GFS maps come out sooner after NOAA posts each hour, and stepping through ensemble members is quicker and smoother."
+   ]
+  ]
+ },
+ {
   "date": "2026-12-22",
   "items": [
    [

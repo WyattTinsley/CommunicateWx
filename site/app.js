@@ -44,7 +44,7 @@ async function loadManifest(){
     HAS_SERVER?fetch(LIVE+"/models.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null]);
   if(R&&R.models)R.models.forEach(e=>{const ms=P.models||(P.models=[]),i=ms.findIndex(x=>x.id===e.id);if(i<0){ms.push(e);return}const g=ms[i];
     if(e.hp&&g.hp&&e.tag===g.tag&&e.base!==g.base)ms[i]=mergeSrc(e,g);              // same run: server's big maps + GitHub's close-ups
-    else if(!g.tag||(e.tag||"")>g.tag||(e.tag===g.tag&&(e.nh||0)>=(g.nh||0)))ms[i]=e});
+    else if(!g.tag||(e.tag||"")>g.tag||(e.tag===g.tag&&(e.nh||0)>=(g.nh||0))){if((e.tag||"")>g.tag&&g.hp)e.older=g;ms[i]=e}});   // .older: the last run with every region, used until the new run's close-ups are drawn
   const AP=P.ap||{};(P.models||[]).forEach(m=>["meteo","hourly"].forEach(k=>{const v=m[k];        // airports are stored once per state; models list state codes
     if(Array.isArray(v)&&typeof v[0]==="string")m[k]=v.filter(st=>AP[st]).map(st=>({st,name:AP[st].name,airports:AP[st].airports}))}));
   return P}
@@ -219,7 +219,14 @@ function models(){
   window.addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1)).split("/")[0];if(id&&MS.some(x=>x.id===id))location.reload()});   // a pasted map link (same model too, e.g. an older run) opens it
   const cur=()=>S.m.params.find(p=>p.id===S.p);
   const regOK=(r,p)=>!!p.regions[r];
+  // A new run starts with only the big maps; the states and regions follow. Until the region on screen is drawn for the
+  // new run, keep showing it from the run before instead of dropping it from the menu.
+  const lacks=(m,r)=>!m.params.some(p=>(p.regions[r]||[]).length);
+  const holdOver=()=>{const L=S.m.auto?S.m.live:S.m,from=S.m;if(L.old||!S.r)return;
+    if(L.older&&lacks(L,S.r)&&!lacks(L.older,S.r)){if(!S.m.auto||S.m.tag!==L.older.tag)S.m={...L.older,old:true,auto:true,live:L}}else if(S.m.auto)S.m=L;
+    if(S.m!==from&&S.m.run!==from.run)S.f=Math.max(0,S.f+Math.round((Date.parse(from.run+"Z")-Date.parse(S.m.run+"Z"))/3600e3))};   // same valid time in the other run
   const fix=()=>{
+    holdOver();
     const has=r=>S.m.regions.some(x=>x.id===r)&&S.m.params.some(p=>regOK(r,p)&&(p.regions[r]||[]).length);   // region with at least one map hour
     if(!has(S.r))S.r=has("conus")?"conus":(S.m.regions.find(x=>has(x.id))||S.m.regions[0]).id;
     if(!cur()||!regOK(S.r,cur()))S.p=(["t2m","tcwind","wave_h"].map(id=>S.m.params.find(p=>p.id===id&&regOK(S.r,p))).find(Boolean)||S.m.params.find(p=>regOK(S.r,p))||S.m.params[0]).id;   // each kind of model opens on its main map
@@ -264,8 +271,10 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     if(m.hp)hpBlob(f,srcFor(m,pp),pp).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());
     else if(m.pack)packBlob(f,m,pp).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());else im.src=key;
     function res0(){im.onerror()}
-    cache.set(key,pr);pr.then(v=>{if(v){cache.set(key+"#",v);if(m===S.m&&pp===S.p)markHour(f)}});return pr}
+    cache.set(key,pr);pr.then(v=>{if(!v)setTimeout(()=>{if(cache.get(key)===pr)cache.delete(key)},15000);if(v){cache.set(key+"#",v);if(m===S.m&&pp===S.p)markHour(f)}});return pr}
   const ready=f=>cache.get(url(f)+"#");
+  // Changing product, region or member keeps the newest frames, so going back and forth doesn't download them again
+  function trimCache(keep){const ks=[...cache.keys()].filter(k=>!k.endsWith("#"));for(const k of ks.slice(0,Math.max(0,ks.length-keep))){const v=cache.get(k+"#");if(v&&v.src.startsWith("blob:"))URL.revokeObjectURL(v.src);cache.delete(k);cache.delete(k+"#")}}
   let drawn="";
   // Color strength: maps are drawn on white, so fading the colors toward white is the same as lowering their opacity.
   // Dark lines and text (borders, coastlines, isobars, labels) are left alone so they stay crisp. Precipitation-type
@@ -474,8 +483,10 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     memBar.replaceChildren(...(one?[btn("‹ "+(i>0?memLab(B.mem[i-1]):""),pidOf(i-1),"Previous member"),h("b",{text:(i>=0?(memLab(B.mem[i])==="Control"?"Control run":"Member "+memLab(B.mem[i]).slice(1)):"")+` · ${B.mem.length} in all`}),
         btn((i<B.mem.length-1?memLab(B.mem[i+1]):"")+" ›",pidOf(i+1),"Next member"),btn("▦ All members",B.id,"Back to the grid of every member")]
       :[h("b",{text:`${B.mem.length} members`}),h("span",{text:"Click any small map to open that member big, then step through them with ‹ ›."})]));
-    if(one){memImg.removeAttribute("src");memHi.hidden=true;fetchFrame(S.f,S.m,B.id).then(im=>{if(!im||cur()!==p)return;memImg.src=im.src;const g=B.grid;if(i<0)return;const c=i%g.cols,r=Math.floor(i/g.cols);
-      Object.assign(memHi.style,{left:(g.x0+c*g.gw)*100+"%",top:(g.y0+r*g.gh)*100+"%",width:g.gw*100+"%",height:g.gh*100+"%"});memHi.hidden=false})}}
+    if(one){const g=B.grid,key=url(S.f,S.m,B.id);memHi.hidden=i<0||!memImg.getAttribute("src");      // the highlight moves at once; the picture only changes with the hour or run
+      if(i>=0){const c=i%g.cols,r=Math.floor(i/g.cols);Object.assign(memHi.style,{left:(g.x0+c*g.gw)*100+"%",top:(g.y0+r*g.gh)*100+"%",width:g.gw*100+"%",height:g.gh*100+"%"})}
+      if(memImg._k!==key)fetchFrame(S.f,S.m,B.id).then(im=>{if(!im||S.f+S.m.id+B.id!==f0)return;memImg._k=key;memImg.src=im.src;memHi.hidden=i<0});
+      const f0=S.f+S.m.id+B.id;[i+1,i-1].forEach(k=>{const id=pidOf(k);if(id)fetchFrame(S.f,S.m,id)})}}      // the members next door load ahead, so ‹ › is instant
   memImg.addEventListener("click",e=>{const B=memBase();if(!B)return;const r=memImg.getBoundingClientRect(),nm=memPick(B,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);if(nm)memGo(B.id+"_"+nm)});
   {let md=null;cv.addEventListener("pointerdown",e=>{md=[e.clientX,e.clientY]});
    cv.addEventListener("pointerup",e=>{const p=cur();if(!p||!p.mem)return;e.stopImmediatePropagation();const tap=md&&Math.hypot(e.clientX-md[0],e.clientY-md[1])<6;md=null;if(!tap)return;   // the member grid: a click opens that member (no sounding)
@@ -515,22 +526,24 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const runp=h("div",{class:"runp"}),selbar=h("div",{class:"selbar"});
   const fmtLocal=ms=>{const d=new Date(ms);return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+" "+d.toLocaleDateString([],{month:"short",day:"numeric"})};
   function runPanel(){
-    const m=S.m,all=(m.all&&m.all.length?m.all:hrs()).slice().sort((a,b)=>a-b),have=new Set(hrs()),r0=Date.parse(m.run+"Z");
+    const m=S.m,daily=!!memBase(),all=(m.all&&m.all.length?m.all:hrs()).filter(f=>!daily||(f>0&&f%24===0)||hrs().includes(f)).sort((a,b)=>a-b),have=new Set(hrs()),r0=Date.parse(m.run+"Z");
     // complete = every hour of the run is in. Hours are drawn in parallel, so the last one can land before the middle ones:
     // the last hour alone only counts when the model's own hour count says nothing is missing (some maps have no hour 0).
     const lastAll=all[all.length-1],lastHave=Math.max(0,...have),whole=!(m.all_n>0&&m.nh>=0)||m.old||m.nh>=m.all_n,done=have.size>=all.length||(lastHave>=lastAll&&whole);
     const rd=new Date(r0),runLab=`${String(rd.getUTCHours()).padStart(2,"0")}Z ${rd.toLocaleString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}`;
     // Run menu: the newest run plus the last few, kept on R2
     const live=m.live||m,rl=t=>{const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10)));return`${t.slice(8,10)}Z ${d.toLocaleString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}`};
-    const tags=[...new Set([live.tag,...(live.prev||[]).map(p=>p.tag),...((live.alt&&live.alt.prev)||[]).map(p=>p.tag)].filter(Boolean))].sort().reverse();
+    const o2=live.alt||live.older,tags=[...new Set([live.tag,live.older&&live.older.tag,...(live.prev||[]).map(p=>p.tag),...((o2&&o2.prev)||[]).map(p=>p.tag)].filter(Boolean))].sort().reverse().slice(0,8);
     const sel=h("select",{class:"runsel","aria-label":"Run time",title:"Pick an older run to compare",onchange(){openRun(live,sel.value)}},
       tags.map((t,i)=>h("option",{value:t,text:isPhone()?rl(t)+(i===0?" · new":""):rl(t)+" run"+(live.id==="hrrr"&&+t.slice(8,10)%6===0?" · 48 h":"")+(i===0?" · latest":""),selected:t===(m.tag||tagOf(m))})));
     const grid=h("div",{class:"hgrid",role:"group","aria-label":"Forecast hours"},all.map(f=>{const ok=have.has(f),ld=!!ready(f);
       return h("button",{"data-f":f,class:ok?(ld?"ld":"nl"):"un",disabled:!ok,"aria-current":f===S.f?"true":false,title:ok?fmtLocal(r0+f*3600e3):"Not out yet",text:pad(f),onclick(){stop();S.f=f;render()}})}));
-    const rsel=h("select",{class:"regsel","aria-label":"Region",title:"Pick the area of the map",onchange(){const id=rsel.value;stop();S.r=id;
-        if(!regOK(id,cur())){const a=S.m.params.find(p=>regOK(id,p)&&p.id==="t2m")||S.m.params.find(p=>regOK(id,p));if(a)S.p=a.id}setView();side()}},
-      [...new Set(S.m.regions.map(r=>r.group))].map(g=>{const rs=S.m.regions.filter(r=>r.group===g&&(r.id===S.r||S.m.params.some(p=>regOK(r.id,p))));
-        return rs.length?h("optgroup",{label:g},rs.map(r=>h("option",{value:r.id,text:r.label,selected:r.id===S.r}))):null}).filter(Boolean));
+    const older=!m.old&&m.older,here=new Set(m.regions.filter(r=>r.id===S.r||m.params.some(p=>regOK(r.id,p))).map(r=>r.id)),        // regions the new run doesn't have yet come from the run before
+      regs=[...m.regions.filter(r=>here.has(r.id)),...(older?older.regions.filter(r=>!here.has(r.id)&&!lacks(older,r.id)).map(r=>({...r,run:older.init.slice(0,3)})):[])];
+    const rsel=h("select",{class:"regsel","aria-label":"Region",title:"Pick the area of the map",onchange(){const id=rsel.value,was=S.m;stop();S.r=id;
+        fix();if(S.m!==was){tabs();if(S.m.auto)toast(`The ${live.init.slice(0,3)} maps for this area are still being drawn. Showing the ${S.m.init.slice(0,3)} run until they're in.`)}setView();side()}},
+      [...new Set(regs.map(r=>r.group))].map(g=>{const rs=regs.filter(r=>r.group===g);
+        return rs.length?h("optgroup",{label:g},rs.map(r=>h("option",{value:r.id,text:r.label+(r.run?" · "+r.run+" run":""),selected:r.id===S.r}))):null}).filter(Boolean));
     // Snow ratio: the 10:1 and Kuchera snowfall maps are the same forecast with a different snow-to-liquid ratio, so on
     // either one a small menu flips to the other (same run, region and hour) without hunting through the product list.
     const rt=SNOW_RATIO.filter(([id])=>S.m.params.some(p=>p.id===id&&(p.regions[S.r]||[]).length));
@@ -542,6 +555,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     runp.replaceChildren(h("div",{class:"ftl",text:"Forecast time (local):"}),h("div",{class:"ftv"},[h("b",{text:`(+${S.f} hr) `}),fmtLocal(r0+S.f*3600e3)]),
       h("div",{class:"prog"+(done?" done":""),text:done?`Model run complete: ${lastHave}/${lastAll}`:`Model run in progress: ${lastHave}/${lastAll}`}),
       h("div",{class:"hleg"},[h("span",{class:"ld",text:"Loaded"}),h("span",{class:"nl",text:"Not Loaded"}),h("span",{class:"un",text:"Unavailable"})]),grid,
+      daily?h("p",{class:"note",text:"Member maps are made once a day of the forecast: hour 24, 48, 72 and so on."}):null,
       ...(["ifs","eps"].includes(m.id)?[euroNote()]:[]));
   }
   // Load an older run: its maps' hours come from that run's index on R2; labels come from the newest run's entry
@@ -551,18 +565,19 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const one=async(e)=>{const p=(e.prev||[]).find(x=>x.tag===tag);if(!p)return null;const base=p.base||e.base;
       const X=await fetch(`${base}/h/${e.id}/${tag}/index.json?v=${encodeURIComponent(p.v||"")}`).then(r=>r.json());const reg={};
       X.keys.forEach((k,i)=>{const[r,pid]=k.split("/");const hs=Object.entries(X.h).filter(([f,v])=>v[1][i]>0).map(([f])=>+f).sort((a,b)=>a-b);if(hs.length)(reg[pid]=reg[pid]||{})[r]=hs});
-      const params=[...(live.params||[]),...((live.alt&&live.alt.params)||[])].filter((q,i,a)=>a.findIndex(z=>z.id===q.id)===i&&reg[q.id]).map(q=>({...q,regions:reg[q.id]}));
+      const params=[...(live.params||[]),...((o2&&o2.params)||[])].filter((q,i,a)=>a.findIndex(z=>z.id===q.id)===i&&reg[q.id]).map(q=>({...q,regions:reg[q.id]}));
       return{...e,alt:undefined,src:undefined,all:undefined,mbase:undefined,tag,run:p.run,init:p.init,v:p.v,base,nh:p.nh,params,hp:true,prev:e.prev}};
-    const pr=(async()=>{let a=await one(live).catch(()=>null),b=live.alt?await one(live.alt).catch(()=>null):null;if(!a&&b){a=b;b=null}if(!a)return null;const e=b?mergeSrc(a,b):a;e.live=live;e.old=true;return e})();
+    const o2=live.alt||live.older;
+    const pr=(async()=>{let a=await one(live).catch(()=>null),b=!o2?null:o2.tag===tag?{...o2}:await one(o2).catch(()=>null);if(!a&&b){a=b;b=null}if(!a)return null;const e=b?mergeSrc(a,b):a;e.live=live;e.old=true;return e})();
     runCache.set(k,pr);pr.then(v=>{if(!v)runCache.delete(k)});return pr}
   async function openRun(live,tag){
-    if(tag===live.tag){stop();S.m=live;fix();tabs();side();setView();return}
+    if(tag===live.tag){stop();if(lacks(live,S.r)){const n=(S.m.regions.find(r=>r.id===S.r)||{}).label;S.r="conus";toast(`The newest run isn't drawn for ${n||"that area"} yet, so here is CONUS`)}S.m=live;fix();tabs();side();setView();return}
     try{const e=await runEntry(live,tag);if(!e){toast("That run isn't saved anymore");return}stop();S.m=e;
       if(!hrs().includes(S.f))S.f=(hrs()[0]??0);fix();tabs();side();setView();toast(`Showing the older ${e.name} ${e.init} run`)}
     catch(err){toast("Couldn't load that run")}}
   function markHour(f){const b=runp.querySelector(`[data-f="${f}"]`);if(b&&b.className==="nl")b.className="ld"}
   function setView(){ // new product or region: restart the frame cache
-    S.gen++;cache.clear();const H=hrs();if(!H.includes(S.f))S.f=H.reduce((a,b)=>Math.abs(b-S.f)<Math.abs(a-S.f)?b:a,H[0]);
+    S.gen++;trimCache(isPhone()?40:90);const H=hrs();if(!H.includes(S.f))S.f=H.reduce((a,b)=>Math.abs(b-S.f)<Math.abs(a-S.f)?b:a,H[0]);
     hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hourOpt(f)})));
     if(typeof helpCard==="function"){const sn=(typeof SIMPLE_MAPS!=="undefined"&&isSimple())?(SIMPLE_MAPS.find(x=>x[0]===S.p)||[])[1]:null;helpBox.replaceChildren(helpCard((cur()&&cur().memof)||S.p,sn))}
     if(S.cmp!=null)layout();render();preload();history.replaceState(null,"","#"+[S.m.id,S.r,S.p].join("/"));favState();
@@ -615,8 +630,10 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   side();setView();
   if(wantRun&&wantRun!==(S.m.tag||tagOf(S.m))){const f0=S.f;openRun(S.m,wantRun).then(()=>{if(wantF&&hrs().includes(+wantF[1])){S.f=+wantF[1];render()}});void f0}
   let lastV=Object.fromEntries(MS.map(m=>[m.id,m.v])),lastStamp=null;liveStamp().then(x=>{lastStamp=x}).catch(()=>{});
+  let tick=0;
   async function poll(){
     if(document.hidden)return;
+    if(++tick%3&&!(((S.m.live||S.m).nh||0)<((S.m.live||S.m).all_n||0)))return;        // every 20 s while a run is coming in, every minute otherwise
     let L;try{L=await liveStamp()}catch(e){return}
     if(L===lastStamp)return;lastStamp=L;
     let N;try{N=await loadManifest()}catch(e){return}
@@ -632,7 +649,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   }
   const tst=h("div",{class:"toast",role:"status"});document.body.append(tst);
   function toast(t){tst.textContent=t;tst.classList.add("on");clearTimeout(tst._t);tst._t=setTimeout(()=>tst.classList.remove("on"),6000)}
-  setInterval(poll,60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
+  setInterval(poll,20000);document.addEventListener("visibilitychange",()=>{if(!document.hidden){tick=2;poll()}});
 }
 // Model tabs shared by the Models and Meteograms pages: regular models, then one button per group
 // (AI Single, Ensembles) that opens a second row with that group's models.
