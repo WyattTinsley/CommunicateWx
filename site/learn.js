@@ -307,6 +307,18 @@ const PLACE={get(){try{return JSON.parse(localStorage.getItem("cwx.place")||"nul
   set(p){try{localStorage.setItem("cwx.place",JSON.stringify(p))}catch(e){}},clear(){try{localStorage.removeItem("cwx.place")}catch(e){}}};
 // the airport, dressed as the place: name "Hampton, VA", the place's own lat/lon (alerts, NWS forecast, nearest ensemble point)
 function withPlace(a){const p=PLACE.get();if(!a||!p||p.ap!==a.id)return a;return{...a,n:`${p.n}, ${p.st}`,lat:p.lat,lon:p.lon,place:p,apn:a.n}}
+// The saved town: its airport id, or "" when nobody has picked one yet (pages then ask, instead of showing someone else's town).
+const savedAp=()=>{try{return localStorage.getItem("meteoAirport")||""}catch(e){return""}};
+// A town more than this far from every model point gets no model forecast: Honolulu once showed numbers from a California airport.
+const NEAR_MI=60;
+function nearPoint(list,la,lo){let best=null,bd=1e9;for(const a of list){if(a.lat==null)continue;const x=Math.abs(a.lon-lo),d=(a.lat-la)**2+(Math.min(x,360-x)*Math.cos(la*Math.PI/180))**2;if(d<bd){bd=d;best=a}}
+  return best?{a:best,mi:Math.sqrt(bd)*69}:null}
+// Save a town. With no model point nearby it is kept with none:1, so the weather service's own reports and alerts still work for it.
+function savePlace(n,st,la,lo,ap){PLACE.set({n,st,lat:+la.toFixed(3),lon:+lo.toFixed(3),ap:ap||"",...(ap?{}:{none:1})});try{if(ap)localStorage.setItem("meteoAirport",ap);else localStorage.removeItem("meteoAirport")}catch(e){}}
+const noPlace=()=>{const p=PLACE.get();return p&&p.none&&!savedAp()?p:null};
+const wxGov=p=>`https://forecast.weather.gov/MapClick.php?lat=${p.lat}&lon=${p.lon}`;
+const noModelNote=p=>h("div",{class:"wk nomodel"},[h("h2",{text:`${p.n}, ${p.st}`}),h("p",{text:"No model forecast for this town yet. The nearest place with model numbers is too far away to be right for you."}),
+  h("p",{},[h("a",{class:"btn",href:wxGov(p),target:"_blank",rel:"noopener",text:"See the forecast on weather.gov"})])]);
 const loadPlaces=()=>PLACES||(PLACES=fetch("places.json").then(r=>{if(!r.ok)throw 0;return r.json()}).catch(e=>{PLACES=null;throw e}));
 const ST_NAMES={AL:"alabama",AK:"alaska",AZ:"arizona",AR:"arkansas",CA:"california",CO:"colorado",CT:"connecticut",DE:"delaware",DC:"district of columbia",FL:"florida",GA:"georgia",HI:"hawaii",ID:"idaho",IL:"illinois",IN:"indiana",IA:"iowa",KS:"kansas",KY:"kentucky",LA:"louisiana",ME:"maine",MD:"maryland",MA:"massachusetts",MI:"michigan",MN:"minnesota",MS:"mississippi",MO:"missouri",MT:"montana",NE:"nebraska",NV:"nevada",NH:"new hampshire",NJ:"new jersey",NM:"new mexico",NY:"new york",NC:"north carolina",ND:"north dakota",OH:"ohio",OK:"oklahoma",OR:"oregon",PA:"pennsylvania",RI:"rhode island",SC:"south carolina",SD:"south dakota",TN:"tennessee",TX:"texas",UT:"utah",VT:"vermont",VA:"virginia",WA:"washington",WV:"west virginia",WI:"wisconsin",WY:"wyoming",PR:"puerto rico",GU:"guam",VI:"virgin islands"};
 // "hampton va", "Hampton, Virginia", "newport n" → best matches, biggest places first
@@ -315,7 +327,7 @@ function placeMatches(P,q){q=q.toLowerCase().replace(/[.]/g,"").replace(/\s+/g,"
   if(m){const t=m[2].trim(),code=Object.keys(ST_NAMES).find(k=>k.toLowerCase()===t||ST_NAMES[k]===t);if(code&&m[1].trim()){name=m[1].replace(/,$/,"").trim();st=code}}
   const out=[];for(const r of P){if(st&&r[1]!==st)continue;const n=r[0].toLowerCase();if(n.startsWith(name)){out.push(r);if(out.length>=40)break}}
   return out.sort((a,b)=>(a[0].toLowerCase()===name?0:1)-(b[0].toLowerCase()===name?0:1)||b[4]-a[4]).slice(0,8)}
-function townPicker(all,cur,onPick,loadState,withGeo){
+function townPicker(all,cur,onPick,loadState,withGeo,onFar){
   const byState=[...new Map(all.map(a=>[a.st,a.sn])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
   const zin=h("input",{type:"search",inputmode:"search",autocomplete:"off",spellcheck:"false",placeholder:"City, town or ZIP",class:"zipin cityin","aria-label":"City, town or ZIP code",role:"combobox","aria-expanded":"false","aria-controls":"tpsug","aria-autocomplete":"list"});
   const sug=h("div",{class:"tpsug",id:"tpsug",role:"listbox",hidden:true}),wrap=h("span",{class:"tpsrch"},[zin,sug]);
@@ -333,12 +345,13 @@ function townPicker(all,cur,onPick,loadState,withGeo){
   const sync=id=>{const a=all.find(x=>x.id===id);if(!a)return;ss.value=a.st;fill(a.st);as.value=id};
   ss.onchange=()=>{PLACE.clear();fill(ss.value);onPick(as.value)};as.onchange=()=>{PLACE.clear();onPick(as.value)};
   // nearest airport with model data to a point
-  async function nearest(la,lo,st){let best=null,bd=1e9;const consider=(id,a)=>{const d=(a.lat-la)**2+((a.lon-lo)*Math.cos(la*Math.PI/180))**2;if(d<bd){bd=d;best=id}};
-    const cand=all.filter(a=>a.lat!=null);if(cand.length)cand.forEach(a=>consider(a.id,a));
-    else if(loadState&&st){try{const A=await loadState(st);Object.entries(A||{}).forEach(([id,a])=>consider(id,a))}catch(e){}}
-    return best?{id:best,mi:Math.sqrt(bd)*69}:null}
-  async function usePlace(n,st,la,lo){const b=await nearest(la,lo,st);if(!b){zmsg.textContent="Couldn't find a nearby forecast point. Pick from the list instead.";return}
-    const a=all.find(x=>x.id===b.id);PLACE.set({n,st,lat:+la.toFixed(3),lon:+lo.toFixed(3),ap:b.id});
+  async function nearest(la,lo,st){const r=nearPoint(all,la,lo);if(r)return{id:r.a.id,mi:r.mi};
+    if(loadState&&st)try{const A=await loadState(st),q=nearPoint(Object.entries(A||{}).map(([id,a])=>({id,lat:a.lat,lon:a.lon})),la,lo);if(q)return{id:q.a.id,mi:q.mi}}catch(e){}
+    return null}
+  async function usePlace(n,st,la,lo){const b=await nearest(la,lo,st);
+    if(!b||b.mi>NEAR_MI){zin.value="";hideSug();if(onFar){savePlace(n,st,la,lo,"");zmsg.textContent="";onFar(PLACE.get())}
+      else zmsg.replaceChildren(`No model forecast for ${n}, ${st} yet. `,h("a",{href:wxGov({lat:la,lon:lo}),target:"_blank",rel:"noopener",text:"See it on weather.gov"}));return}
+    const a=all.find(x=>x.id===b.id);savePlace(n,st,la,lo,b.id);
     zmsg.textContent=`${n}, ${st}. Model numbers come from the nearest airport with model data: ${a?a.n:b.id} (${b.id}, ${Math.round(b.mi)} mi away).`;
     zin.value="";hideSug();sync(b.id);onPick(b.id)}
   let opts=[],act=-1;
@@ -368,8 +381,8 @@ function townPicker(all,cur,onPick,loadState,withGeo){
   const geo=withGeo?h("button",{class:"btn2",text:"Use my location",onclick(){if(!navigator.geolocation)return;geo.textContent="Finding you…";
     navigator.geolocation.getCurrentPosition(async p=>{geo.textContent="Use my location";const la=p.coords.latitude,lo=p.coords.longitude;
       let n="My location",st="";try{const P=await loadPlaces();let bd=1e9;P.forEach(r=>{const d=(r[2]/100-la)**2+((r[3]/100-lo)*Math.cos(la*Math.PI/180))**2;if(d<bd){bd=d;n=r[0];st=r[1]}})}catch(e){}
-      usePlace(n,st,la,lo)},()=>{geo.textContent="Location blocked"},{timeout:10000})}}):null;
-  sync(cur);
+      usePlace(n,st,la,lo)},()=>{geo.textContent="Use my location";zmsg.textContent="Location is off. Search your town instead."},{timeout:10000})}}):null;
+  if(cur)sync(cur);else fill(ss.value);
   {const p=PLACE.get();if(p&&p.ap===cur){const a=all.find(x=>x.id===cur);if(a)zmsg.textContent=`${p.n}, ${p.st}. Model numbers come from ${a.n} (${a.id}), the nearest airport with model data.`}}
   return{el:h("div",{class:"tpick"},[h("div",{class:"tprow"},[h("label",{class:"tplab",text:"Your town"}),wrap,go,geo]),zmsg,
     h("p",{class:"privacy",text:"🔒 What you type never leaves your device. The site downloads the town and ZIP lists once and finds your spot right in your browser. We don't store, send or track it. Only the town you pick is remembered, on this device, so the page opens there next time."}),

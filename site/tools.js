@@ -91,7 +91,7 @@ const TCOL=[[-20,"#b9a2e8"],[0,"#6c4bc4"],[10,"#3a5fd0"],[20,"#2d8fe0"],[32,"#4f
 const tcolO=v=>{let c=TCOL[0][1];for(const [t,cc] of TCOL)if(v>=t)c=cc;return c};
 window.obsPage=function(){
   const st=(()=>{try{return JSON.parse(localStorage.getItem("cwx.obs")||"{}")}catch(e){return{}}})();
-  const S={tab:st.tab||"st",v:st.v||"tmpf",sn:st.sn||"24h",center:st.center||[38.5,-92],zoom:st.zoom||5};
+  const S={tab:st.tab||"st",v:st.v||"tmpf",sn:st.sn||"24h",center:st.center||[38.5,-92],zoom:Math.max(3,Math.min(12,st.zoom||5))};
   const save=()=>{try{const c=map.getCenter();localStorage.setItem("cwx.obs",JSON.stringify({tab:S.tab,v:S.v,sn:S.sn,center:[c.lat,c.lng],zoom:map.getZoom()}))}catch(e){}};
   const mapEl=h("div",{class:"ob-map"}),when=h("span",{class:"ob-when"}),key=h("div",{class:"ob-key"});
   const vsel=h("select",{"aria-label":"What to show"},OBS_VARS.map(([k,n])=>h("option",{value:k,text:n,selected:k===S.v})));
@@ -112,7 +112,7 @@ window.obsPage=function(){
     const lede=app.querySelector(".tl-lede"),bar=tabs[0].closest(".tl-bar");if(lede)lede.remove();
     tabs[0].textContent="Station readings";key.classList.add("nl-oblegend");wrap.append(key);
     app.querySelector("h1").replaceWith(h("div",{class:"nl-obtitle"},[h("h1",{text:"Observations"}),h("div",{class:"seg nl-obseg"},tabs),sl,when]));if(bar)bar.remove()}
-  const map=L.map(mapEl,{zoomSnap:.5,worldCopyJump:true}).setView(S.center,S.zoom);baseMap(map);fixSize(map,mapEl);
+  const map=L.map(mapEl,{zoomSnap:.5,worldCopyJump:true,minZoom:3}).setView(S.center,S.zoom);wheelGuard(map,mapEl);baseMap(map);fixSize(map,mapEl);
   map.on("moveend",()=>{save();plot()});
   const layer=L.layerGroup().addTo(map);let D=null;
   async function data(){if(D&&Date.now()-D.t<5*6e4)return D;const j=await fetch("data/obs.json?t="+Math.floor(Date.now()/3e5)).then(r=>{if(!r.ok)throw 0;return r.json()});D={...j,t:Date.now()};return D}

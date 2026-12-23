@@ -7,6 +7,16 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 - **New logo.** The red COMMUNICATE and yellow WX tags (matching the video thumbnails and new banners) replace the three yellow arcs in the header on every page, the browser tab icon (just WX, so it reads when tiny), the home screen app icons, the link preview picture and the Post picture maps.
 - **Social links on Home.** The Home footer now links the Facebook, YouTube and TikTok pages, and the About page uses the new addresses (facebook.com/CommunicateWx, tiktok.com/@communicatewx).
+- **Site audit fixes and layout plan.**
+  - **One forecast everywhere.** Home's sentence, the My Forecast cards and the hourly list now come from the same daily numbers (`FC` in app.js), so they can't disagree. A week with a likely light snow or rain day is no longer called dry.
+  - **One saved town.** Home, My Forecast, Radar and Outlooks share it, and nothing pretends you live near Langley if you haven't picked one (Meteograms and the sounding tool still open on it, by name).
+  - **Towns with no model point nearby** (Hawaii, Puerto Rico and others over 60 miles from one) say so and show the current reading, the official alerts and a weather.gov link, not a far-off city's forecast.
+  - **Radar:** Future shows only hours still ahead, with real times, the run it came from and its own rain, snow, freezing rain and sleet key, and hides today's warnings. The dBZ key matches the colors on the map. Warnings are grouped, worst first. One play bar, Satellite as a map layer, very weak echoes hidden (Expert can show them), and velocity products only in Expert.
+  - **Satellite** shows NOAA's full-size pictures with its own play bar, and adds Alaska, Hawaii and the West.
+  - **Phone menu** opens and stays open when you tap the icon. On desktop and tablet every page has its own tab, all year, with Tropical added. Model accuracy opens from a button above the map on the Models page (it isn't a tab), and is still linked from Home, My Forecast, the search and the phone menu. Selected buttons are orange everywhere.
+  - **Models in Simple view** drops the hour grid, so the map is bigger. The model schedule is made from the model list, and unknown ready times say "Varies by run".
+  - **Search** finds models by nickname (Euro, GFS), Learn guides, alerts and satellite. Business-only ZIP codes are gone and shortened town names are spelled out.
+  - Home is shorter: your weather is on top once you pick a town, and What's new is one line. My Forecast folds the model details away. New "page not found" page. Observations can't reopen zoomed out to the whole world.
 - **Hidden test copy of the site at communicatewx.com/test/.** Each build also publishes the site from one test branch there (scripts/test_copy.py, the "Test copy" step in update.yml), so big edits can be tried on real data before they go live. It isn't linked, search engines are told to skip it, and it keeps its own saved settings. If the step fails the live site still publishes.
 
 ## December 21, 2026
