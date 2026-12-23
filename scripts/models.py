@@ -1523,18 +1523,19 @@ class HAFS:
     B = "https://noaa-nws-hafs-pds.s3.amazonaws.com"
     fields = {"u10": ":UGRD:10 m above ground:", "v10": ":VGRD:10 m above ground:", "msl": ":PRMSL:mean sea level:", "gust": ":GUST:10 m above ground:",
               "refc": ":REFC:entire atmosphere", "pwat": ":PWAT:entire atmosphere", "qpf_tot": ":APCP:surface:{w} acc fcst:"}
+    V = "hfsa"                                                  # folder and file name of this version of the model
     _st = {}
     @classmethod
-    def url(cls, run, f, sid): return f"{cls.B}/hfsa/{run:%Y%m%d}/{run:%H}/{sid}.{run:%Y%m%d%H}.hfsa.storm.atm.f{f:03d}.grb2"
+    def url(cls, run, f, sid): return f"{cls.B}/{cls.V}/{run:%Y%m%d}/{run:%H}/{sid}.{run:%Y%m%d%H}.{cls.V}.storm.atm.f{f:03d}.grb2"
     @classmethod
     def cycle_storms(cls, run):
         """Storm ids ('05s', '14l') that have files in this run's folder (the listing comes 1000 names at a time)."""
         import requests, re
         ids, tok = set(), None
         for _ in range(8):
-            r = requests.get(f"{cls.B}/", params={"list-type": "2", "prefix": f"hfsa/{run:%Y%m%d}/{run:%H}/", "max-keys": "1000", **({"continuation-token": tok} if tok else {})}, timeout=30)
+            r = requests.get(f"{cls.B}/", params={"list-type": "2", "prefix": f"{cls.V}/{run:%Y%m%d}/{run:%H}/", "max-keys": "1000", **({"continuation-token": tok} if tok else {})}, timeout=30)
             if r.status_code != 200: break
-            ids |= set(re.findall(r"/(\d\d[a-z])\.\d{10}\.hfsa\.storm\.atm\.f000\.grb2\.idx<", r.text))
+            ids |= set(re.findall(rf"/(\d\d[a-z])\.\d{{10}}\.{cls.V}\.storm\.atm\.f000\.grb2\.idx<", r.text))
             m = re.search(r"<NextContinuationToken>([^<]+)<", r.text)
             if not m: break
             tok = m.group(1)
@@ -1555,7 +1556,7 @@ class HAFS:
         if run in cls._st: return cls._st[run]
         out = []
         for sid in cls.cycle_storms(run):
-            base = f"{cls.B}/hfsa/{run:%Y%m%d}/{run:%H}/{sid}.{run:%Y%m%d%H}.hfsa"; name, track = "", {}
+            base = f"{cls.B}/{cls.V}/{run:%Y%m%d}/{run:%H}/{sid}.{run:%Y%m%d%H}.{cls.V}"; name, track = "", {}
             try:
                 t = requests.get(base + ".storm_info", timeout=30).text.strip().split()[0]
                 name = re.sub(r"\d\d[a-z]$", "", t, flags=re.I).strip().title()
@@ -1609,11 +1610,16 @@ class HAFS:
                 out.setdefault(k, ByRegion())[rid] = d
         return out or None
 
+class HAFSB(HAFS):
+    """HAFS-B: the second version of NOAA's hurricane model, with different physics. Same files, same storms, same maps."""
+    id, name, V = "hafsb", "HAFS-B Hurricane", "hfsb"
+    _st, regions_only = {}, []
+
 for _S in (GEFS, IFS, AIFS, GDPS): _S.meteo = True        # every model gets airport meteograms
 AIFS.ai = True
 
 SOURCES = {"hrrr": HRRR, "rrfs": RRFS, "rgem": RGEM, "nbm": NBM, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "gefsx": GEFSX, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON,
-           "ukmo": UKMO, "gfswave": GFSWave, "refs": REFS, "hafs": HAFS}
+           "ukmo": UKMO, "gfswave": GFSWave, "refs": REFS, "hafs": HAFS, "hafsb": HAFSB}
 import ens as _ens
 import accum as _acc
 SOURCES.update(_ens.SOURCES)

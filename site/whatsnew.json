@@ -3,6 +3,10 @@
   "date": "2026-12-23",
   "items": [
    [
+    "new",
+    "The Tropical page is here: storm tracks from 20 hurricane models, intensity charts, hurricane model maps, Hurricane Hunter flights and the 7-day outlook. No storm right now? Replay Hurricane Isaias from October."
+   ],
+   [
     "fixed",
     "Models: every state and region stays in the Region menu while a new run comes in. You see the last complete run until the new map is ready."
    ],

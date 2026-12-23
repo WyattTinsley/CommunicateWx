@@ -9,6 +9,12 @@ Every change to the site, newest first, in plain English. A new line is added wi
 - **Ensemble hours no longer go missing.** A failed download used to be marked finished, which left holes in the hour strip for good, and some GEFS hours were averaged from the one member that was posted at the time. An hour now waits until at least 90% of its members are in and is drawn again (up to 3 tries) if anything is missing. GEFS downloads come from NOAA's Amazon copy first, because NOMADS was refusing some of them.
 - **Member maps are smoother.** Stepping from member to member no longer blanks the small map or downloads everything again, the members next door load ahead, and the hour strip shows only the hours member maps are made for (once a day).
 - **GFS maps are out sooner.** The server now looks for a new GFS hour every 5 seconds instead of up to a minute, downloads its fields side by side (4 s instead of 15 s), shares one hour between its two processors (about 30 s instead of 60 s in testing), and no longer starts on hours that aren't posted yet. The Models page checks for new hours every 20 seconds while a run is coming in.
+- **The Tropical page is live** (site/tropical.js, replacing the "coming May 2027" page). Four tabs:
+  - **Storm:** the official forecast and cone, watches and warnings, and 20 models on one map (HAFS-A/B, HWRF, HMON, COAMPS-TC, Euro, GFS, Canadian, NAVGEM, Euro AI, Google DeepMind, consensus blends and three ensembles), each with an on/off switch, satellite behind them, and a chart of how strong each model makes the storm.
+  - **Model maps:** HAFS-A and the new HAFS-B maps that follow the storm, plus GFS, Euro, Canadian and Euro AI.
+  - **Hurricane Hunters:** wind barbs from each flight, and tabs for wind and pressure, temperature and dew point, dropsondes, the latest center fix and the list of flights (scripts/recon.py).
+  - **7-day outlook:** the National Hurricane Center's map, labelled as the last one of the season in winter.
+  - With no storm active, a **replay of Hurricane Isaias** (site/replay/, built by scripts/replay.py) shows the page with real saved data. NHC's restricted UK Met Office and Euro tracks are not used; the Euro comes from ECMWF's own open data.
 
 ## December 22, 2026
 
