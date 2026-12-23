@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 22, 2026
 
+- **New logo.** The red COMMUNICATE and yellow WX tags (matching the video thumbnails and new banners) replace the three yellow arcs in the header on every page, the browser tab icon (just WX, so it reads when tiny), the home screen app icons, the link preview picture and the Post picture maps.
 - **Social links on Home.** The Home footer now links the Facebook, YouTube and TikTok pages, and the About page uses the new addresses (facebook.com/CommunicateWx, tiktok.com/@communicatewx).
 - **Hidden test copy of the site at communicatewx.com/test/.** Each build also publishes the site from one test branch there (scripts/test_copy.py, the "Test copy" step in update.yml), so big edits can be tried on real data before they go live. It isn't linked, search engines are told to skip it, and it keeps its own saved settings. If the step fails the live site still publishes.
 
