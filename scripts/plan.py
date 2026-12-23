@@ -3,7 +3,7 @@ import datetime as dt, json, os, re, requests
 
 # Order = priority: GitHub gives this account 20 machines at once and starts jobs in this order, so the quick HRRR
 # goes first, then the slow CMC / AI GFS / Euro AI, then the rest, ensembles last.
-MODELS = {"hrrr": 6, "hafs": 2, "gdps": 7, "aigfs": 7, "aifs": 5, "gfs": 8, "ifs": 6, "rrfs": 5, "gefs": 4, "refs": 4, "ukmo": 4, "eps": 6, "aifsens": 6, "geps": 6, "aigefs": 8, "reps": 2, "gefsx": 3,
+MODELS = {"hrrr": 6, "hafs": 2, "gdps": 7, "aigfs": 7, "aifs": 5, "gfs": 8, "ifs": 6, "rrfs": 5, "gefs": 4, "refs": 4, "ukmo": 4, "eps": 6, "aifsens": 6, "geps": 6, "aigefs": 8, "reps": 2, "gefsx": 3, "hafsb": 2,
           "rgem": 4, "nbm": 3, "icon": 4, "gfswave": 3}      # model id -> number of parallel shard jobs
 now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, minute=0, second=0, microsecond=0)
 
@@ -17,20 +17,20 @@ def newest(step, lag, urls, tries=6):
         except Exception as e: print("  head failed:", urls(c)[:90], type(e).__name__, flush=True)
     return None
 
-def hafs_run():
+def hafs_run(v="hfsa"):
     """The hurricane model only runs while a tropical storm is active: its newest run from the last 15 hours, if any."""
     t = now - dt.timedelta(hours=3); t = t.replace(hour=(t.hour // 6) * 6)
     for k in range(3):
         c = t - dt.timedelta(hours=6 * k)
         try:
-            r = requests.get(f"https://noaa-nws-hafs-pds.s3.amazonaws.com/?list-type=2&prefix=hfsa/{c:%Y%m%d}/{c:%H}/&max-keys=1000", timeout=(8, 20))
-            if r.status_code == 200 and re.search(r"\.hfsa\.storm\.atm\.f000\.grb2\.idx<", r.text): return c
+            r = requests.get(f"https://noaa-nws-hafs-pds.s3.amazonaws.com/?list-type=2&prefix={v}/{c:%Y%m%d}/{c:%H}/&max-keys=1000", timeout=(8, 20))
+            if r.status_code == 200 and re.search(rf"\.{v}\.storm\.atm\.f000\.grb2\.idx<", r.text): return c
         except Exception as e: print("  hafs listing failed:", type(e).__name__, flush=True)
     return None
 
 _REPS = "{h}/{t:%Y%m%d}/WXO-DD/ensemble/reps/10km/grib2/{t:%H}/000/{t:%Y%m%d}T{t:%H}Z_MSC_REPS_TMP_AGL-2m_RLatLon0.09x0.09_PT000H.grib2"
 FINDERS = {
-    "hafs": hafs_run,
+    "hafs": hafs_run, "hafsb": lambda: hafs_run("hfsb"),
     "ukmo": lambda: newest(6, 5, lambda t: f"https://met-office-atmospheric-model-data.s3.amazonaws.com/global-deterministic-10km/{t:%Y%m%dT%H%M}Z/{t:%Y%m%dT%H%M}Z-PT0000H00M-temperature_at_screen_level.nc"),
     "refs": lambda: newest(6, 2, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.{t:%Y%m%d}/{t:%H}/ensprod/refs.t{t:%H}z.mean.f01.conus.grib2.idx"),
     "gfswave": lambda: newest(6, 3, lambda t: f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{t:%Y%m%d}/{t:%H}/wave/gridded/gfswave.t{t:%H}z.global.0p25.f000.grib2.idx"),
@@ -57,7 +57,7 @@ FINDERS = {
 # Ensembles are heavy (dozens of members per hour) and fill GitHub's 20 job slots; run them every other build
 # (the :11 and :41 ones) so the single models, which people check as each hour lands, never wait behind them.
 ENS = {"eps", "aifsens", "geps", "aigefs", "gefsx", "reps",       # (GEFS Extended: slow, one run a day, so it rides with them)
-       "refs", "ukmo", "gfswave"}                                  # the models added Dec 19 ride with them too, so the quick builds stay as quick as before
+       "refs", "ukmo", "gfswave", "hafsb"}                                  # the models added Dec 19 ride with them too, so the quick builds stay as quick as before
 # (Builds started by the previous build are workflow_dispatch too, so this can't depend on how the build started:
 # it used to, and every chained build ran all 26 ensemble jobs and crowded out the single models.)
 if (dt.datetime.now(dt.timezone.utc).minute // 10) % 2:

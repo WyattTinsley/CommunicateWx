@@ -1,6 +1,6 @@
 """Smoke test: python scripts/smoke.py MODEL [HOUR]. Loads one hour, reports what loaded, renders sample maps into site/data/models."""
 import datetime as dt, os, sys, pathlib
-if len(sys.argv) > 1 and sys.argv[1] != "hafs": os.environ.setdefault("MODEL_REGIONS", "conus,na,midatl")     # (the hurricane model has only its own storm views)
+if len(sys.argv) > 1 and not sys.argv[1].startswith("hafs"): os.environ.setdefault("MODEL_REGIONS", "conus,na,midatl")     # (the hurricane model has only its own storm views)
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import numpy as np
 import models

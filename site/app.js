@@ -258,7 +258,7 @@ function models(){
   aigfs:"https://nomads.ncep.noaa.gov/",aigefs:"https://nomads.ncep.noaa.gov/",gefsx:"https://registry.opendata.aws/noaa-gefs/",icon:"https://opendata.dwd.de/weather/nwp/",rgem:"https://dd.weather.gc.ca/",nbm:"https://registry.opendata.aws/noaa-nbm/",ifs:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifs:"https://www.ecmwf.int/en/forecasts/datasets/open-data",
   eps:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifsens:"https://www.ecmwf.int/en/forecasts/datasets/open-data",gdps:"https://eccc-msc.github.io/open-data/msc-data/nwp_gdps/readme_gdps_en/",
   geps:"https://eccc-msc.github.io/open-data/msc-data/nwp_geps/readme_geps_en/",reps:"https://eccc-msc.github.io/open-data/msc-data/nwp_reps/readme_reps_en/",
-  ukmo:"https://registry.opendata.aws/met-office-global-deterministic/",gfswave:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",refs:"https://nomads.ncep.noaa.gov/",hafs:"https://registry.opendata.aws/noaa-nws-hafs-pds/"};
+  ukmo:"https://registry.opendata.aws/met-office-global-deterministic/",gfswave:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",refs:"https://nomads.ncep.noaa.gov/",hafs:"https://registry.opendata.aws/noaa-nws-hafs-pds/",hafsb:"https://registry.opendata.aws/noaa-nws-hafs-pds/"};
 const srcUrl=id=>SRC_URL[id]||"https://registry.opendata.aws/noaa-gfs-bdp-pds/";
 function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const pr=fetch(`${m.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(m.v)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(X=>{X.ki=new Map(X.keys.map((k,i)=>[k,i]));X.cum={};return X});hidx.set(k,pr);pr.catch(()=>hidx.delete(k))}return hidx.get(k)}
   async function hpBlob(f,m=S.m,pp=S.p){const r0=S.r,X=await hpIndex(m),e=X.h[String(f)];if(!e)return null;const i=X.ki.get(r0+"/"+pp),L=e[1];if(i==null||i>=L.length||!L[i])return null;
@@ -655,7 +655,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
 // (AI Single, Ensembles) that opens a second row with that group's models.
 // Three dropdowns: short-range (hours to 2–3 days), global (out to 1–2 weeks, AI models at the end) and ensembles.
 const MGROUPS=[{k:"short",label:"Short-range",soon:[]},{k:"global",label:"Global",soon:[]},{k:"ocean",label:"Ocean",soon:[]},{k:"trop",label:"Tropical",soon:[],always:true,empty:"No storms active right now. The HAFS hurricane model shows up here when one forms."},{k:"ens",label:"Ensembles",soon:["ECMWF EPS","ECMWF AIFS Ens","CMC GEPS","NOAA AIGEFS"]},{k:"long",label:"Long Range",soon:[]}];
-const SHORT_IDS=["hrrr","rrfs","rgem","nbm","nam","nam3k","hrw"],TROP_IDS=["hafs"],LONG_IDS=["gefsx"],OCEAN_IDS=["gfswave"];
+const SHORT_IDS=["hrrr","rrfs","rgem","nbm","nam","nam3k","hrw"],TROP_IDS=["hafs","hafsb"],LONG_IDS=["gefsx"],OCEAN_IDS=["gfswave"];
 const mgroup=m=>OCEAN_IDS.includes(m.id)?"ocean":m.long||LONG_IDS.includes(m.id)?"long":(m.tropical||TROP_IDS.includes(m.id))?"trop":m.ens?"ens":(m.short||SHORT_IDS.includes(m.id))?"short":"global";
 function modelTabs(MS,cur,pick,soon=[]){
   if(D.page==="meteo")return nlModelTabs(MS,cur,pick);
@@ -757,7 +757,7 @@ function schedule(){
   // site has, and its reach from its hours; the site doesn't guess when its maps are ready.
   const MS=((M&&M.models)||[]),row=m=>{const r=byId.get(m.id);if(r)return[m.name,"Live",...r.slice(2)];
     const tags=[m.tag,...(m.prev||[]).map(p=>p.tag)].filter(Boolean),hh=[...new Set(tags.map(t=>+t.slice(8,10)))].sort((a,b)=>a-b),end=Math.max(0,...(m.all||[]));
-    return[m.name,"Live",hh,null,(m.ens?"Ensemble, o":"O")+(end>=72?`ut to day ${Math.floor(end/24)}`:`ut to ${end} h`)+(m.id==="hafs"?"; runs only while a storm is active":"")]};
+    return[m.name,"Live",hh,null,(m.ens?"Ensemble, o":"O")+(end>=72?`ut to day ${Math.floor(end/24)}`:`ut to ${end} h`)+(/^hafs/.test(m.id)?"; runs only while a storm is active":"")]};
   const list=MGROUPS.flatMap(G=>MS.filter(m=>mgroup(m)===G.k)).map(row);
   const rows=list.map(([n,st,runs,dl,note])=>{
     const many=runs.length>6,tz=Intl.DateTimeFormat([],{timeZoneName:"short"}).formatToParts(base).find(x=>x.type==="timeZoneName").value;
@@ -1182,29 +1182,6 @@ function nlModels(){const bar=document.querySelector(".modwrap .vbar"),vmid=docu
   // title row from the Final mockup: Models, the model groups, then Run and Region on the right
   const h1=document.querySelector("main>h1"),mt=document.querySelector(".mtabwrap"),sel=document.querySelector(".modwrap .selbar");
   if(h1&&mt){const row=h("div",{class:"nl-mtitle"});h1.before(row);row.append(h1,mt);if(sel)row.append(sel)}}
-// New look, Tropical (Final mockup TropicalA): coming-soon hero, then the live NHC 7-day outlook and any active storms
-function nlTropical(){
-  const ics="data:text/calendar;charset=utf-8,"+encodeURIComponent("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//CommunicateWx//EN\r\nBEGIN:VEVENT\r\nUID:tropical-2027@communicatewx.com\r\nDTSTAMP:20261218T000000Z\r\nDTSTART;VALUE=DATE:20270501\r\nDTEND;VALUE=DATE:20270502\r\nSUMMARY:CommunicateWx Tropical page launches\r\nDESCRIPTION:Hurricane season starts June 1. https://communicatewx.com/tropical.html\r\nURL:https://communicatewx.com/tropical.html\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
-  const B={atl:["Atlantic","two_atl_7d0.png"],epac:["East Pacific","two_pac_7d0.png"],cpac:["Central Pacific","two_cpac_7d0.png"]};let cur="atl";
-  const img=h("img",{alt:"National Hurricane Center 7-day tropical weather outlook",onload(){this.parentElement.classList.remove("nl-trmiss")},onerror(){this.parentElement.classList.add("nl-trmiss")}}),cap=h("p",{class:"nl-trcap"});
-  const tabs=h("div",{class:"nl-trtabs",role:"tablist"});
-  const show=()=>{tabs.replaceChildren(...Object.entries(B).map(([k,[n]])=>h("button",{role:"tab","aria-selected":String(k===cur),text:n,onclick(){cur=k;show()}})));
-    img.src="https://www.nhc.noaa.gov/xgtwo/"+B[cur][1]+"?t="+Math.floor(Date.now()/9e5);cap.textContent=`Live from the National Hurricane Center: where storms could form in the ${B[cur][0]} over the next 7 days.`};
-  const storms=h("div",{class:"nl-trstorms"},[h("p",{class:"nl-trnone",text:"Checking…"})]);
-  fetch("data/tropics.json?t="+Math.floor(Date.now()/3e5)).then(r=>r.json()).then(j=>{const S=j.activeStorms||[];
-    if(!S.length){storms.replaceChildren(h("p",{class:"nl-trnone",text:"No active tropical storms or hurricanes right now."}));return}
-    storms.replaceChildren(...S.map(s=>{const c=s.classification,lab=c==="HU"?"Hurricane":c==="TS"?"Tropical Storm":c==="TD"?"Tropical Depression":"Storm",mph=s.intensity?Math.round(s.intensity*1.15):null;
-      return h("div",{class:"nl-trs"},[h("span",{class:"nl-trb"+(c==="HU"?" hu":""),text:c==="HU"?"H":c||"•"}),h("div",{},[h("b",{text:`${lab} ${s.name}`}),h("small",{text:[mph?mph+" mph":"",s.movementDir!=null&&s.movementSpeed!=null?`moving ${["N","NE","E","SE","S","SW","W","NW"][Math.round(s.movementDir/45)%8]} ${Math.round(s.movementSpeed*1.15)}`:""].filter(Boolean).join(" · ")})])])}))}).catch(()=>storms.replaceChildren(h("p",{class:"nl-trnone",text:"Couldn't load the storm list. Try again in a minute."})));
-  show();
-  app.replaceChildren(
-    h("section",{class:"nl-trhero"},[h("div",{},[h("span",{class:"nl-trtag",text:"Coming May 2027"}),h("h1",{text:"Tropical"}),
-      h("p",{text:"Hurricane season starts June 1. This page will have the NHC outlook, every active storm, model tracks and ensembles, all explained in plain English."}),
-      h("div",{class:"nl-trbtns"},[h("a",{class:"nl-trb1",href:ics,download:"communicatewx-tropical.ics",text:"Remind me in May"}),h("a",{class:"nl-trb2",href:"https://www.nhc.noaa.gov/prepare/ready.php",target:"_blank",rel:"noopener",text:"Read: hurricane basics (NHC)"})])]),
-      h("span",{class:"nl-trswirl","aria-hidden":"true"})]),
-    h("div",{class:"nl-trhead"},[h("h2",{text:"Right now in the tropics"}),tabs]),
-    h("div",{class:"nl-trgrid"},[h("figure",{class:"nl-trmap"},[h("a",{href:"https://www.nhc.noaa.gov/gtwo.php",target:"_blank",rel:"noopener"},[img]),cap]),
-      h("aside",{class:"nl-trside"},[h("div",{class:"nl-trcard"},[h("h3",{text:"Active storms"}),storms]),
-        h("div",{class:"nl-trcard"},[h("h3",{text:"Coming in May"}),h("ul",{},["Every active storm with its cone","Hurricane model tracks (spaghetti plots)","Ensemble tracks and intensity","What it means for your town"].map(t=>h("li",{text:t}))),h("p",{class:"nl-trnow"},["Already here: the HAFS hurricane model's maps, under ",h("a",{href:"models.html",text:"Models → Tropical"}),", whenever a storm is active."])])])]))}
 // New look, About (Final mockup AboutB): same words, rearranged into cards; the legal text folds into sections
 function nlAbout(){
   const q=c=>document.querySelector(c),secs=[...document.querySelectorAll("main .ab-sec")],by=t=>secs.find(x=>(x.querySelector("h2")||{}).textContent===t);
@@ -1255,7 +1232,7 @@ async function init(){
       if(yw&&savedAp())yw.prepend(h("div",{class:"nl-headline nl-hlwait","aria-hidden":"true"},[h("small",{text:"The week ahead"}),h("b",{text:"Checking every model…"}),h("span",{class:"nl-hlsrc",text:"\u00a0"})]))}
     try{M=await loadManifest()}catch(e){}yourWeather();homeHeadline().catch(()=>{}).finally(()=>document.querySelector(".nl-hlwait")?.remove());next18();whatChanged();yourMaps();latestMaps();if(firstOnce("cwx.tourHome")){const hero=document.querySelector(".home .hero")||app,b=h("button",{class:"nl-tourbtn",text:"New here? Take the 1-minute tour",onclick(){b.remove();homeTour()}});hero.append(b)}return}
   if(D.page==="towns"){document.getElementById("tick")?.remove();return}
-  if(D.page==="tropical"){document.getElementById("tick")?.remove();nlTropical();return}
+  if(D.page==="tropical"){document.getElementById("tick")?.remove();window.tropicalApp();return}
   if(["obs","race","accuracy"].includes(D.page)){document.getElementById("tick")?.remove();({obs:window.obsPage,race:window.racePage,accuracy:window.accuracyPage})[D.page]();return}
   if(D.page==="guide"){document.getElementById("tick").remove();return}      // search landing pages (aigfs-maps.html etc.): plain text and links
   if(D.page==="whatsnew"){document.getElementById("tick").remove();whatsNew();return}
