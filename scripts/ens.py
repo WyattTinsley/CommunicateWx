@@ -46,6 +46,15 @@ def http(url, rng=None, throttle=None, tries=4, timeout=90):
         time.sleep(2 + 3 * k)
     return None
 
+# Whatever an hour should have but could not be downloaded is noted here. An hour with something missing is not called
+# finished: it is drawn again in the next build, a few times at most. (Before Dec 23 2026 a failed download left a hole in
+# the hour strip for good, and an hour whose members were still being uploaded was averaged from the 1 member there was.)
+MISSED = []                     # emptied by models.work() before each hour
+SHARE = .9                      # of the members must be in before an hour's mean, spread, chance and member maps are drawn
+
+def missed(what):
+    if what not in MISSED: MISSED.append(what)
+
 # ----------------------------------------------------------------------------- GRIB decoding
 class Grid:
     """Maps a decoded message onto a common grid: latitude ascending from LAT_MIN, longitude 0..360 ascending."""
@@ -202,6 +211,8 @@ def _mem_bucket(cls, run, f):
             if sn is not None and G is not None:
                 iy, ix = _mem_box(G); B[str(m)] = np.clip(np.nan_to_num(sn[iy, ix]), 0, None).astype("float32")
     if len(B) < 10: return None
+    old = _mem_read(cls.id, f"{run:%Y%m%d%H}", f) or {}
+    B = {**old, **B}                                                # never swap a fuller set for a thinner one
     _mem_save(cls.id, f"{run:%Y%m%d%H}", f, B)
     return B
 
@@ -210,8 +221,10 @@ def _mem_totals(cls, run, f, cur):
     tag = f"{run:%Y%m%d%H}"; tot = {k: v.astype("float32").copy() for k, v in cur.items()}
     for h in range(MEM_STEP, f, MEM_STEP):
         B = _mem_read(cls.id, tag, h)
-        if B is None:
-            try: B = _mem_bucket(cls, run, h)
+        if B is None or any(k not in B for k in tot):               # not there yet, or saved while some members were still on their way
+            try:
+                B2 = _mem_bucket(cls, run, h)
+                if B2 and (B is None or len(B2) > len(B)): B = B2
             except Exception as e: print(f"  [{cls.id} f{f:03d}] member snow bucket f{h:03d}: {type(e).__name__}: {str(e)[:80]}", flush=True); B = None
         if B is None:
             print(f"  [{cls.id} f{f:03d}] member snow: hour {h} missing, no member maps this hour", flush=True); return {}
@@ -272,6 +285,11 @@ def _fold(cls, f, items, run=None):
             for k in PT_VARS:
                 if std.get(k) is not None: pts[k][m] = std[k][iy, ix].astype("float32")
     if not acc or G is None: return None
+    exp = len(cls.mem_names(run)) if run is not None else 0; enough = max(1, SHARE * exp)
+    for k in acc:
+        if n[k] < enough: missed(f"{k} ({n[k]} of {exp} members)")
+    for k in cls.fields:
+        if f > 0 and k not in acc and k not in cnt: missed(k)
     coords = {"latitude": G.lat, "longitude": G.lon}
     out = {}
     for k in acc:
@@ -285,6 +303,7 @@ def _fold(cls, f, items, run=None):
             _mem_save(cls.id, f"{run:%Y%m%d%H}", f, membk)
             if want_tot: memtot = _mem_totals(cls, run, f, membk)
         except Exception as e: print(f"  [{cls.id} f{f:03d}] member snow: {type(e).__name__}: {str(e)[:100]}", flush=True)
+    if want_tot and (memtot or membk) and len(memtot) < enough: missed(f"member snow ({len(memtot)} of {exp} members)")
     if want_tot and len(memtot) >= 10:
         names = [str(x) for x in cls.mem_names(run)] or sorted(memtot, key=cls.order)
         shp = next(iter(memtot.values())).shape; iy, ix = _mem_box(G)

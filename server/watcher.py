@@ -174,7 +174,7 @@ def _regions(which):
 
 def _current_run(mid, st):
     S = models.SOURCES[mid]; now = dt.datetime.utcnow()
-    if time.time() - st.get("checked", 0) > RUN_CHECK or not st.get("run"):
+    if time.time() - st.get("checked", 0) > (10 if _due(mid, st) else RUN_CHECK) or not st.get("run"):
         try:
             run = S.latest_run(now); st["checked"] = time.time()
             if run.isoformat() != st.get("run"):
@@ -184,6 +184,20 @@ def _current_run(mid, st):
             log(f"{mid}: run check failed: {type(e).__name__}: {str(e)[:120]}"); st["checked"] = time.time() - RUN_CHECK + 60
             if not st.get("run"): return None
     return dt.datetime.fromisoformat(st["run"])
+
+def _due(mid, st):
+    """The first model's next run is expected any minute (GFS: first maps about 3 h 25 min after the run time): look every few seconds."""
+    if mid != MODELS[0] or mid != "gfs" or not st.get("run"): return False
+    age = (dt.datetime.utcnow() - dt.datetime.fromisoformat(st["run"])).total_seconds() / 3600
+    return 9.2 <= age < 11.5                                  # 6 h after the last run plus 3 h 12 min, until it shows up
+
+def _coming(mid, S_all):
+    """This model's run is out in part: more hours land every minute or so."""
+    st = S_all.get(mid) or {}; S = models.SOURCES[mid]
+    if not st.get("run"): return False
+    age = (dt.datetime.utcnow() - dt.datetime.fromisoformat(st["run"])).total_seconds() / 3600
+    n = (st.get("entry") or {}).get("nh", 0) if st.get("tag") == f"{dt.datetime.fromisoformat(st['run']):%Y%m%d%H}" else 0
+    return n < len(S.hours) and age < 7
 
 def step(mid, S_all, phase="fast"):
     S = models.SOURCES[mid]; st = S_all.setdefault(mid, {})
@@ -198,7 +212,10 @@ def step(mid, S_all, phase="fast"):
     have = done_hours(mid) if same else set()
     if not same: st["full"] = []
     if phase == "fast":
-        todo = [f for f in S.hours if f not in have][:AHEAD]
+        busy = mid != MODELS[0] and _coming(MODELS[0], S_all)      # the GFS is coming in: the others take one hour a turn, so a new GFS hour never waits long
+        todo = [f for f in S.hours if f not in have][:1 if busy else AHEAD]
+        if hasattr(S, "ready"):                               # ask first (one small request): starting the drawing for an hour that isn't out cost
+            todo = [f for f in todo if S.ready(run, f)]       # 10-20 s, and an hour landing halfway through failed and was drawn again two minutes later
         if not todo: return False
         _regions("fast")
     else:
@@ -208,7 +225,7 @@ def step(mid, S_all, phase="fast"):
         for f in todo: (CACHE / mid / "pts" / f"{f:03d}.npz").unlink(missing_ok=True)       # draw this hour again, for the remaining regions
         _regions("full")
     t0 = time.time()
-    notes = models.render_hours(mid, CACHE / "frames", run, todo, CACHE, procs=PROCS)
+    notes = models.render_hours(mid, CACHE / "frames", run, todo, CACHE, procs=PROCS, split=True)
     for n in notes[:3]: log(f"  {mid}: {n}")
     if any("Too many open files" in n for n in notes): restart("maps failed with 'Too many open files'")
     if phase == "full":
@@ -267,7 +284,7 @@ def main():
         global _RR
         order = [MODELS[0]] + [MODELS[1:][(_RR + k) % len(MODELS[1:])] for k in range(len(MODELS) - 1)] if len(MODELS) > 1 else list(MODELS)
         for n_, mid in enumerate(order):
-            if time.time() - _IDLE.get(mid, 0) < IDLE_WAIT: continue   # it had nothing new a moment ago: don't spend a turn asking again yet
+            if time.time() - _IDLE.get(mid, 0) < (4 if n_ == 0 else IDLE_WAIT): continue   # it had nothing new a moment ago: don't spend a turn asking again yet
             did = False
             try: did = step(mid, S_all, "fast")
             except Exception: log(f"{mid}: error"); traceback.print_exc()
@@ -293,7 +310,9 @@ def main():
             save_state(S_all)
         except Exception: log("live/heartbeat error"); traceback.print_exc()
         if ONCE: log("one pass done"); return
-        time.sleep(max(5, 60 - (time.time() - t0)) if not changed else 2)
+        lead = MODELS[0] if MODELS else None                   # while the GFS is due or coming in, look again in 5 seconds, not in a minute
+        quick = lead and (_due(lead, S_all.get(lead) or {}) or _coming(lead, S_all))
+        time.sleep(1 if changed else 5 if quick else max(5, 60 - (time.time() - t0)))
 
 if __name__ == "__main__":
     main()

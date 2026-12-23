@@ -347,12 +347,71 @@ class GFS:
         t = t.replace(hour=(t.hour // 6) * 6)
         for k in range(8):
             cand = t - dt.timedelta(hours=6 * k)
-            try:
-                if cls.H(cand, 0).grib: return cand
-            except Exception: pass
+            if cls.ready(cand, 0): return cand
         raise RuntimeError("no recent GFS run found")
+    SOURCES = ("https://noaa-gfs-bdp-pds.s3.amazonaws.com", "https://storage.googleapis.com/global-forecast-system")   # NOAA's own open copies, no request limits
     @classmethod
-    def load(cls, run, f, need):
+    def path(cls, run, f): return f"gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run:%H}z.pgrb2.0p25.f{f:03d}"
+    @classmethod
+    def ready(cls, run, f):
+        """Address of the first copy that has this hour (its index is written last, once the file is whole), or None. One small request."""
+        import requests
+        for b in cls.SOURCES:
+            try:
+                if requests.head(f"{b}/{cls.path(run, f)}.idx", timeout=(4, 6)).status_code == 200: return f"{b}/{cls.path(run, f)}"
+            except Exception: pass
+        return None
+    @classmethod
+    def _direct(cls, run, f, need):
+        """The needed fields of one hour, all downloaded side by side (Herbie did them one after another, about 15 s an hour).
+        The messages wait in a scratch folder, so the running totals and the maps don't download the same field twice."""
+        import requests, tempfile, xarray as xr, pathlib
+        from concurrent.futures import ThreadPoolExecutor
+        url = cls.ready(run, f)
+        if not url: return None
+        r = requests.get(url + ".idx", timeout=20); r.raise_for_status()
+        rows = [x.split(":") for x in r.text.strip().splitlines()]
+        rows = [(int(p[1]), int(q[1]) - 1 if q else None, ":" + ":".join(p[3:])) for p, q in zip(rows, rows[1:] + [None])]
+        d = pathlib.Path(tempfile.gettempdir()) / "cwx-gfs" / f"{run:%Y%m%d%H}-{f:03d}"; d.mkdir(parents=True, exist_ok=True)
+        S = requests.Session(); specs = {}
+        for k in need:
+            if k not in cls.fields or (k == "apcp" and f < 6) or (k == "tpacc" and f < 1): continue
+            q = f":APCP:surface:{f - 6}-{f} hour acc" if k == "apcp" else f":APCP:surface:0-{f} hour acc" if k == "tpacc" else cls.fields[k]
+            hit = next(((x, y) for x, y, t in rows if q in t), None)
+            if hit is None and k == "tpacc" and f % 24 == 0: hit = next(((x, y) for x, y, t in rows if f":APCP:surface:0-{f // 24} day acc" in t), None)
+            if hit: specs.setdefault(hit, []).append(k)
+        def fetch(ab):
+            fn = d / f"{ab[0]}.grib2"
+            if fn.exists(): return ab, fn
+            for k in range(3):
+                try:
+                    g = S.get(url, headers={"Range": f"bytes={ab[0]}-{'' if ab[1] is None else ab[1]}"}, timeout=(5, 40)); g.raise_for_status()
+                    if g.content[:4] != b"GRIB" or g.content[-4:] != b"7777": raise ValueError("cut-off message")
+                    t = fn.with_suffix(f".{os.getpid()}.tmp"); t.write_bytes(g.content); t.replace(fn); return ab, fn
+                except Exception as e:
+                    if k == 2: print(f"  [gfs f{f:03d}] {specs[ab]}: {type(e).__name__}: {str(e)[:90]}", flush=True); _ens.missed(specs[ab][0])
+                    else: time.sleep(1)
+            return ab, None
+        out = {}
+        with ThreadPoolExecutor(10) as ex: got = list(ex.map(fetch, specs))
+        for ab, fn in got:
+            if fn is None: continue
+            try:
+                ds = xr.open_dataset(fn, engine="cfgrib", backend_kwargs={"indexpath": ""}); da = ds[list(ds.data_vars)[0]].load().squeeze(drop=True); ds.close()
+                for k in specs[ab]: out[k] = da
+            except Exception as e: print(f"  [gfs f{f:03d}] {specs[ab]}: {type(e).__name__}: {str(e)[:90]}", flush=True); fn.unlink(missing_ok=True)
+        return out
+    @classmethod
+    def tidy(cls, run, f):
+        """The maps of this hour are drawn: its scratch folder can go (and any left by a crash more than 3 hours ago)."""
+        import shutil, tempfile, pathlib
+        root = pathlib.Path(tempfile.gettempdir()) / "cwx-gfs"; shutil.rmtree(root / f"{run:%Y%m%d%H}-{f:03d}", ignore_errors=True)
+        for p in (root.iterdir() if root.exists() else []):
+            try:
+                if time.time() - p.stat().st_mtime > 10800: shutil.rmtree(p, ignore_errors=True)
+            except OSError: pass
+    @classmethod
+    def _herbie(cls, run, f, need):
         H = cls.H(run, f)
         if not H.grib: return None
         out = {}
@@ -374,15 +433,20 @@ class GFS:
                     break
                 except Exception as e:
                     if attempt == 2: print(f"  [gfs f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+        return out
+    @classmethod
+    def load(cls, run, f, need):
+        need = [k for k in need if k in cls.fields]
+        extra = [k for k, s10 in (("u10", "ushr6"), ("v10", "vshr6")) if s10 in need and k not in need]
+        try: out = cls._direct(run, f, need + extra)
+        except Exception as e: print(f"  [gfs f{f:03d}] direct download: {type(e).__name__}: {str(e)[:90]}; using Herbie", flush=True); out = cls._herbie(run, f, need + extra)
+        if out is None: return None
         # GFS has no 0-6 km shear field: use the 500 mb (about 5.5 km) wind minus the 10 m wind, the usual stand-in
         for k, s10 in (("ushr6", "u10"), ("vshr6", "v10")):
             if k in out:
-                w10 = out.get(s10)
-                if w10 is None:
-                    try: ds = H.xarray(cls.fields[s10], remove_grib=False); ds = ds[0] if isinstance(ds, list) else ds; w10 = ds[list(ds.data_vars)[0]].squeeze(drop=True)
-                    except Exception: w10 = None
-                if w10 is None: out.pop(k)
-                else: out[k] = out[k] - w10.values
+                if out.get(s10) is None: out.pop(k)
+                else: out[k] = out[k] - out[s10].values
+        for k in extra: out.pop(k, None)
         return out
 
 def _dew_from_rh(t_k, rh):
@@ -405,7 +469,8 @@ class GEFS:
     @staticmethod
     def H(run, f, member="avg"):
         from herbie import Herbie
-        return Herbie(run, model="gefs", product="atmos.5", member=member, fxx=f, verbose=False, save_dir=os.environ.get("HERBIE_DIR", "/tmp/herbie"))
+        # NOAA's Amazon copy first: NOMADS blocks addresses that ask often, which left holes in the hour strip.
+        return Herbie(run, model="gefs", product="atmos.5", member=member, fxx=f, priority=["aws", "nomads", "google"], verbose=False, save_dir=os.environ.get("HERBIE_DIR", "/tmp/herbie"))
     @classmethod
     def latest_run(cls, now):
         t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=4)
@@ -422,16 +487,35 @@ class GEFS:
         if isinstance(ds, list): ds = next((d for d in ds if len(d.data_vars)), ds[0])
         return ds[list(ds.data_vars)[0]].squeeze(drop=True)
     @classmethod
+    def members_in(cls, run, f):
+        """True once nearly every member of this hour is posted (or the run is so old that no more will come)."""
+        import requests
+        from concurrent.futures import ThreadPoolExecutor
+        if dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) - run > dt.timedelta(hours=14): return True
+        M = _ens.GEFSMem.members(run)
+        def there(m):
+            try: return requests.head(_ens.GEFSMem.url(run, f, m, "a") + ".idx", timeout=(5, 10)).status_code == 200
+            except Exception: return False
+        with ThreadPoolExecutor(16) as ex: return sum(ex.map(there, M)) >= _ens.SHARE * len(M)
+    @classmethod
     def load(cls, run, f, need):
         base = {k[:-2] if k.endswith("_s") else k for k in need}
         if "d2m" in base: base |= {"t2m", "rh2"}; base.discard("d2m")
+        if getattr(cls, "ensmeteo", False) and not cls.members_in(run, f): return None      # the mean is posted before the members are
         H = cls.H(run, f)
         if not H.grib: return None
         out = {}
+        def get(H_, k, spec, tag):
+            for attempt in (1, 2):
+                try: return cls._get(H_, k, spec)
+                except Exception as e:
+                    if attempt == 1: time.sleep(2); continue
+                    print(f"  [{tag} f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+                    if f > 0: _ens.missed(k)                       # (hour 0 has no precipitation in the files)
         for k in sorted(base):
-            if k not in cls.fields: continue
-            try: out[k] = cls._get(H, k, cls.fields[k])
-            except Exception as e: print(f"  [gefs f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+            if k not in cls.fields or (f == 0 and k in ("apcp", "crain", "csnow", "cicep", "cfrzr")): continue
+            v = get(H, k, cls.fields[k], "gefs")
+            if v is not None: out[k] = v
         if "t2m" in out and "rh2" in out:
             out["d2m"] = out["t2m"].copy(data=_dew_from_rh(out["t2m"].values, out["rh2"].values))
         # ensemble-mean categorical fractions -> one dominant type per grid point (needs a fair share of members)
@@ -443,8 +527,9 @@ class GEFS:
             Hs = cls.H(run, f, "spr")
             if Hs.grib:
                 for k in sp:
-                    try: out[k] = cls._get(Hs, k, cls.fields[k[:-2]])
-                    except Exception as e: print(f"  [gefs spr f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+                    v = get(Hs, k, cls.fields[k[:-2]], "gefs spr")
+                    if v is not None: out[k] = v
+            else: _ens.missed("spread")
         if _ens.AIRPORTS and getattr(cls, "ensmeteo", False):   # every member at the airports, for Member View & Mean
             try:
                 E = _ens.GEFSMem.load(run, f, ["t2m"])
@@ -632,6 +717,11 @@ class AIGFS:
     acc = True
     @classmethod
     def url(cls, run, f, kind): return f"{cls.B}/aigfs.{run:%Y%m%d}/{run:%H}/model/atmos/grib2/aigfs.t{run:%H}z.{kind}.f{f:03d}.grib2"
+    @classmethod
+    def ready(cls, run, f):
+        import requests
+        try: return all(requests.head(cls.url(run, f, k) + ".idx", timeout=(4, 8)).status_code == 200 for k in ("sfc", "pres")) or None
+        except Exception: return None
     @classmethod
     def latest_run(cls, now):
         import requests
@@ -1269,7 +1359,7 @@ class REFS(_Regridded):
             for attempt in (1, 2):
                 try: return k, _range_field(cls.url(run, f, kind), *hit)
                 except Exception as e:
-                    if attempt == 2: print(f"  [refs f{f:02d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+                    if attempt == 2: print(f"  [refs f{f:02d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True); _ens.missed(k)
             return k, None
         from concurrent.futures import ThreadPoolExecutor
         raw = {}
@@ -2103,6 +2193,8 @@ def smooth(arr, lon, lat, k):
     from scipy.ndimage import zoom
     return zoom(arr, k, order=3, mode="nearest"), np.linspace(lon[0], lon[-1], arr.shape[1] * k), np.linspace(lat[0], lat[-1], arr.shape[0] * k)
 
+TRIES = 3             # builds an hour with a failed download is tried again before it is drawn with what there is
+
 def work(args):
     """One forecast hour: load the fields once, render every parameter for every region that wants this hour."""
     mid, run_iso, f, outroot, want_ids = args
@@ -2112,8 +2204,13 @@ def work(args):
     done, notes, pts = [], [], None
     import faulthandler; faulthandler.dump_traceback_later(int(os.environ.get("WATCHDOG", "900")), exit=False)
     try:
+        _ens.MISSED.clear()
         F = S.load(run, f, vort_fields(need))
         if not F: return done, [f"f{f:03d}: not published yet"], None
+        if _ens.MISSED:                                        # part of this hour did not arrive: leave it for the next build, unless it keeps happening
+            what = ", ".join(_ens.MISSED[:6])
+            if f"{f}" not in os.environ.get("CWX_AS_IS", "").split(","): return done, [f"f{f:03d}: incomplete ({what}), will be drawn again"], None
+            print(f"  [{mid} f{f:03d}] still incomplete after {TRIES} tries, drawn with what there is: {what}", flush=True)
         add_vort(F)
         if getattr(S, "acc", False) and any(k in _acc.KEYS + _acc.WEEK for p in ps for k in p["need"]) and f > 0:
             try:
@@ -2260,7 +2357,7 @@ def use_run(S, run):
     """Models whose hours depend on the run (ECMWF's 06z/18z go 90 h, 00z/12z 15 days): set S.hours for this run."""
     if hasattr(S, "hours_for") and run is not None: S.hours = S.hours_for(run)
 
-def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
+def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=False):
     """Render the given forecast hours for one run (skipping hours already finished in `cache`). Returns notes."""
     use_run(SOURCES[mid], run)
     from pathlib import Path
@@ -2286,7 +2383,20 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
         os.environ.setdefault("CWX_ACC_DIR", str(cache / "acc"))
         try: _acc.ensure(mid, run, [h for h in (getattr(S, "acc_hours", None) or S.hours) if h <= max(todo)], procs=procs or getattr(S, "procs", None) or os.cpu_count() or 2)
         except Exception as e: notes.append(f"totals records: {type(e).__name__}: {str(e)[:100]}")
-    jobs = [(mid, run.isoformat(), f, outroot, ids) for f in todo]
+    # With a processor to spare (one new hour, two processors) the hour's maps are shared out between them, so a fresh
+    # hour is on the site in about half the time. Maps that need the run's totals stay together: those are worked out once.
+    np_ = procs or getattr(S, "procs", None) or os.cpu_count() or 2
+    parts = 1
+    if split and todo and np_ >= 2 * len(todo) and len(ids) > 8:
+        tot = [i for i in ids if any(k in _acc.KEYS + _acc.WEEK for k in PBYID[i]["need"])]; rest = [i for i in ids if i not in tot]
+        n = max(0, len(ids) // 2 - len(tot)); halves = [tot + rest[:n], rest[n:]]; parts = 2
+        jobs = [(mid, run.isoformat(), f, outroot, h_) for f in todo for h_ in halves]
+    else: jobs = [(mid, run.isoformat(), f, outroot, ids) for f in todo]
+    tf = cache / mid / "tries.json"                             # how often each hour came in incomplete
+    try: tries = json.loads(tf.read_text())
+    except Exception: tries = {}
+    os.environ["CWX_AS_IS"] = ",".join(k for k, v in tries.items() if v >= TRIES)
+    held = {}                                                  # hour -> results of its parts so far
     if jobs:
         import multiprocessing as mp
         limit = int(os.environ.get("HOUR_TIMEOUT", "900"))
@@ -2305,6 +2415,12 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
                         print(f"time budget used: {k_}/{len(jobs)} hours finished this build, the rest wait for the next one", flush=True); break
                     notes.append(f"gave up: no forecast hour finished within {limit // 60} min"); print(notes[-1], flush=True); break
                 notes += [n for n in nt if "not published yet" not in n]
+                if parts > 1:                                         # the hour counts once every part is in
+                    held.setdefault(fh, []).append((done, nt, pts))
+                    if len(held[fh]) < parts: continue
+                    got = held.pop(fh); done = [x for g in got for x in g[0]]; nt = [x for g in got for x in g[1]]
+                    pts = None if any(g[2] is None for g in got) else {k: v for g in got for k, v in g[2].items()}
+                if any("incomplete (" in n for n in nt): tries[str(fh)] = tries.get(str(fh), 0) + 1; tf.write_text(json.dumps(tries))
                 if pts is not None and not nt:                            # only mark an hour finished if nothing went wrong
                     ddir = cache / mid / "done"; ddir.mkdir(parents=True, exist_ok=True)
                     dfn = ddir / f"{fh:03d}.json"; prior = []
@@ -2313,6 +2429,7 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None):
                     merged = sorted({tuple(x) for x in prior} | {tuple(x) for x in done})       # a later pass for more regions adds to the hour
                     dfn.write_text(json.dumps([list(x) for x in merged]))
                     np.savez(pdir / f"{fh:03d}.npz", **pts)
+                    if hasattr(S, "tidy"): S.tidy(run, fh)
         finally:
             pool.terminate(); pool.join()
     return notes
