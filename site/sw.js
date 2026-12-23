@@ -2,7 +2,7 @@
 // already reloads itself when a new version goes live). Its jobs: if a page can't load because there's no connection,
 // show a friendly offline page instead of the browser's error; and for people who turned on "Notify me", open the
 // right page when an alert notification is tapped and (where the browser allows background checks) look for new alerts.
-const C="cwx-offline-1",SET="cwx-set",OFF="offline.html";
+const C="cwx-offline-2",SET="cwx-set",OFF="offline.html";
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll([OFF,"icon-192.png","style.css"])).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==SET).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{if(e.request.mode!=="navigate")return;
