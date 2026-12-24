@@ -1,5 +1,22 @@
 [
  {
+  "date": "2026-12-24",
+  "items": [
+   [
+    "new",
+    "New snow colors on every snowfall map: only amounts under 1 inch are gray, and each step up is easy to tell apart. Observed snowfall uses the same colors."
+   ],
+   [
+    "improved",
+    "Hail, rotating storms and the tornado parameter turn yellow right where they start to matter. Wind chill uses the temperature colors, and precipitable water is in inches."
+   ],
+   [
+    "new",
+    "The ICON model now has total precipitation and total snowfall maps."
+   ]
+  ]
+ },
+ {
   "date": "2026-12-23",
   "items": [
    [
