@@ -247,6 +247,9 @@ def restart(why):
 _S_ALL = None
 _RR = 0                                                # whose turn it is among the models after the first
 _IDLE = {}                                             # model -> when its last turn found nothing new
+STALL = int(os.environ.get("CWX_STALL", "2700"))         # seconds the main loop may go without finishing a pass before the watcher restarts itself
+_PASS = [time.time()]                                  # when the main loop last came round
+def stalled(): return time.time() - _PASS[0] > STALL
 IDLE_WAIT = 45                                         # seconds before a model that had nothing new is asked again (the old loop waited 60)
 
 STARTED = dt.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
@@ -269,11 +272,14 @@ def main():
     def beat():                                                # heartbeat on its own timer: a long job (a run's airport data,
         while True:                                            # big deletes) must never make GitHub think the server is down
             time.sleep(60)
+            # Dec 23: the main loop hung after a run check at 12:31Z and no new run was drawn for 15 hours, while this
+            # timer kept saying the server was fine, so GitHub never took over. A stuck loop now restarts the watcher.
+            if stalled(): restart(f"main loop stuck for {(time.time() - _PASS[0]) / 60:.0f} min")
             try: publish_live(S_all)
             except Exception as e: log("heartbeat error", type(e).__name__)
     threading.Thread(target=beat, daemon=True).start()
     while True:
-        t0 = time.time(); changed = False
+        t0 = time.time(); changed = False; _PASS[0] = t0
         nf = open_files()
         if nf > 0 and nf > 0.6 * file_limit(): restart("too many files left open")
         # New hours, big maps only. The first model (GFS) gets a turn every pass; then ONE of the other models gets a
