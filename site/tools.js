@@ -140,7 +140,7 @@ window.obsPage=function(){
     when.textContent=old?`These readings are from ${new Date(d.at).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}. The station feed isn't answering right now.`:(nl&&z<7?"Biggest cities shown · zoom in for all ~2,500 stations · updated ":"Updated ")+new Date(d.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
     if(nl&&["tmpf","dwpf","feel","max_tmpf","min_tmpf"].includes(S.v)){const L2=[[0,"under 15°"],[10,"15–24°"],[20,"25–31°"],[32,"32–39°"],[40,"40–49°"],[50,"50–59°"],[60,"60–69°"],[70,"70°+"]];
       key.replaceChildren(...L2.map(([v,t])=>{const i=h("i");i.style.background=tcolO(v===0?5:v);return h("span",{},[i,t])}))}
-    if(S.v==="snow"){const{lv,c}=SNOW_SCALE,top=Math.max(6,...list.map(o=>val(o)||0));key.replaceChildren(...lv.filter((t,i)=>i<7||t<=top).map((t,i)=>{const k=h("i");k.style.background=c[i];return h("span",{},[k,(i?t:"under 1")+"″"])}))}}
+    if(S.v==="snow"){const{lv,c}=SNOW_SCALE,top=Math.max(6,...list.map(o=>val(o)||0));key.replaceChildren(...[.1,1,2,3,4,5,6,8,10,12,15,20,25,30,36,42,48].filter(t=>t<=top).map(t=>{const k=h("i");k.style.background=c[lv.indexOf(t)];return h("span",{},[k,(t<1?"under 1":t)+"″"])}))}}
   function show(){const vis=(e,on)=>{e.style.display=on?"":"none"};vis(vl,S.tab==="st");vis(sl,S.tab==="snow");vis(mapEl,S.tab==="st");vis(snowBox,S.tab==="snow");vis(key,S.tab==="st");snowBox.hidden=false;
     if(S.tab==="st"){setTimeout(()=>map.invalidateSize(),0);plot();key.textContent=S.v==="wind"?"Wind in knots: speed, G = gust; arrows point where the wind blows.":S.v==="mslp"?"Sea level pressure in millibars (mb).":"Tap a number for the station and time."}
     else snow()}

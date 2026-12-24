@@ -90,17 +90,21 @@ def _pastel(r, t=.3):
     return [(v, to_hex(tuple(c + (1 - c) * t for c in to_rgb(h)))) for v, h in r]
 PT_RAMPS_D = dict(PT_RAMPS)                                # full-strength colours, for the detailed map (ptype_d)
 PT_RAMPS = {k: _pastel(v) for k, v in PT_RAMPS.items()}   # broadcast look: softer precip-type colours
-CITY_AMT = {"snow_tot", "snow_kuch", "snow24", "snow6", "snow7d", "snod_chg", "qpf_tot"}   # totals: amount at each city
+CITY_AMT = {"qpf_tot"}   # totals: amount at each city
 # Totals, coloured like the WeatherBell-style accumulation maps: greys for traces, then green, blue, yellow, red, purple
 QPF_LV = [0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20]
 QPF_C = ["#e6e6e6", "#bdbdbd", "#b6eea4", "#7ed67a", "#4ec24e", "#2a9e3a", "#11802c", "#86d6f2", "#5aaee8", "#3a86e0", "#2a5ec8", "#1c3c9e",
          "#f7f06a", "#f7d040", "#f7b230", "#f07a20", "#e3321e", "#c0141c", "#8f0818", "#e07ad6", "#c44ac8", "#a822b4", "#cbb0f2", "#e0d0fa", "#f2e8ff"]   # one per band
-SNOW_LV = [0.1, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 60]
+SNOW_LV = [0.1, 0.5, 1, 1.5] + [x / 2 for x in range(4, 20)] + list(range(10, 49))      # every half inch to 10, every inch to 48
 # The one snowfall scale: every model, every snowfall map, and the Observations page and town charts (SNOW_SCALE in site/learn.js
-# holds the same numbers and colours). Each colour starts at its level; the last one is 60 inches and up. Only under 1 inch is gray.
-SNOW_C = ["#cfcfcf", "#8fe0f2", "#45bfe0", "#1d92cf", "#1f69c8", "#18429f", "#14226f", "#5a3aa6", "#8447c2", "#ae5fd6", "#d98be6", "#f06ac0",
-          "#dd2f92", "#b01368", "#7a0a3f", "#b3261e", "#e0541f", "#f58b2e", "#fbbd5c", "#fde59a", "#5b4636"]
+# holds the same numbers and colours). Gray under 2 inches, aqua to deep blue 2-6, violet 6-10, magenta to peach 10-20, mint and green 20-38, lavender to 48, plum above.
+SNOW_C = ["#d9dee4", "#b3bcc6", "#8a95a1", "#66717e", "#a6e6f2", "#82d7ed", "#5fc8e8", "#47b3e4", "#2f9fe0", "#2888d6", "#2272cc", "#1c55ac",
+          "#2b2a86", "#3b2a92", "#4a2a9e", "#5f2da9", "#7430b4", "#8a30b6", "#a030b8", "#bd2fb0", "#d8309f", "#e345a3", "#ee5aa8", "#f271b0",
+          "#f588b8", "#f798bf", "#f9a8c5", "#fbb8cc", "#fbc8d2", "#fbd8d8", "#f4ecc8", "#dcf3dc", "#c4f1d4", "#abeecc", "#93ecc4", "#7ce2ba",
+          "#66d9b0", "#4fcfa6", "#44c4a2", "#3ab99e", "#2fae9a", "#33a79d", "#37a0a0", "#3b9aa3", "#3f93a6", "#4a90ac", "#558cb3", "#5f89ba",
+          "#6a86c0", "#7487c4", "#7d88c8", "#8788cc", "#9089d0", "#9a8ad4", "#a58ed9", "#b092dd", "#bc96e2", "#c79ae6", "#7a2f8f"]
 SNOW_CM = exact(SNOW_C)
+SNOW_TK = [0.1] + list(range(1, 11)) + list(range(12, 49, 2))       # numbers under the colour bar
 ICE_LV = [0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1, 1.5, 2]
 ICE_C = [(0.01, "#ffd6e6"), (0.1, "#ff8ab8"), (0.25, "#e8286e"), (0.5, "#a00a3c"), (1, "#6a0a7a"), (2, "#c08ae8")]
 SLEET_C = [(0.01, "#eadcff"), (0.1, "#b88cf0"), (0.25, "#8646d6"), (0.5, "#561aa6"), (1, "#2a0a6a"), (2, "#e090f0")]
@@ -1763,10 +1767,16 @@ def scale_ticks(cb, levels, px, size=8):
     """Label the breaks of an exact scale: every one up to 6, then as many as fit in the `px` pixels of the colour bar."""
     w = px / (len(levels) - 1); need = lambda x: len(f"{x:g}") * size * .82 + 5          # pixels one label takes
     if PWAT_LV == list(levels): keep = levels[::5]
+    elif SNOW_LV == list(levels):
+        w = px / (len(levels) - 1); keep, right = [], -1e9
+        for x in SNOW_TK:
+            at = levels.index(x) * w; half = len(f"{x:g}") * size * .33 + 1
+            if at - half >= right: keep.append(x); right = at + half
     else:
         keep, right = [], -1e9
         for i, x in enumerate(levels):
             if x <= 6 or i * w - need(x) / 2 >= right: keep.append(x); right = i * w + need(x) / 2
+    cb.minorticks_off()
     cb.set_ticks(keep); cb.ax.set_xticklabels([f"{x:g}" for x in keep])
 
 def color_keys():
@@ -1916,6 +1926,40 @@ def extra_regions(S, run):
         except Exception as e: print(f"{S.id}: storm regions: {type(e).__name__}: {str(e)[:100]}", flush=True)
 
 _RELIEF = {}
+_COUNTY = {}
+def _counties(region, R, proj):
+    """County outlines of one zoomed map in map coordinates (Natural Earth 10m), read and projected once; none if the file can't be had."""
+    if region not in _COUNTY:
+        try:
+            import cartopy.crs as ccrs, cartopy.io.shapereader as shp, shapely
+            x0, x1, y0, y1 = R["ext"]; box = shapely.box(x0 - 6, y0 - 3, x1 + 6, y1 + 3); seg = []
+            for g in shp.Reader(shp.natural_earth(resolution="10m", category="cultural", name="admin_2_counties")).geometries():
+                if not g.intersects(box): continue
+                for poly in getattr(g, "geoms", [g]):
+                    c = np.asarray(poly.exterior.coords); seg.append(proj.transform_points(ccrs.PlateCarree(), c[:, 0], c[:, 1])[:, :2])
+            _COUNTY[region] = seg
+        except Exception as e: print("counties", type(e).__name__, flush=True); _COUNTY[region] = []
+    return _COUNTY[region]
+
+def _snow_numbers(ax, proj, pc, R, data, P_):
+    """Snow amounts printed across a snowfall map: a loose, always identical pattern of spots over land, dark on light colours and white on dark ones."""
+    import shapely
+    from matplotlib.colors import to_rgb
+    from scipy.interpolate import RegularGridInterpolator
+    v, lo, la = data; v = np.asarray(v, "float64"); lo = np.asarray(lo, "float64"); la = np.asarray(la, "float64"); lo = np.where(lo > 180, lo - 360, lo)
+    if la[0] > la[-1]: la, v = la[::-1], v[::-1]
+    if not (np.diff(lo) > 0).all(): return
+    xl, yl = ax.get_xlim(), ax.get_ylim(); rng = np.random.default_rng(5); nx, ny = 21, max(6, round(21 * R["size"][1] / R["size"][0]))
+    if R["group"] == "Global & Continental": nx, ny = 29, round(ny * 29 / 21)
+    i, j = np.meshgrid(np.arange(nx), np.arange(ny)); jx, jy = rng.uniform(-.28, .28, (2, ny, nx)); on = (i + j) % 2 == 0
+    x = (xl[0] + (xl[1] - xl[0]) * (i + .5 + jx) / nx)[on]; y = (yl[0] + (yl[1] - yl[0]) * (j + .5 + jy) / ny)[on]
+    ll = pc.transform_points(proj, x, y); val = RegularGridInterpolator((la, lo), v, bounds_error=False, fill_value=np.nan)(ll[:, 1::-1])
+    ok = np.isfinite(val) & (val >= .1); land = _land()
+    if land is not None: ok &= shapely.contains_xy(land, ll[:, 0], ll[:, 1])
+    lum = [np.dot(to_rgb(c), (.299, .587, .114)) for c in SNOW_C]
+    for a, b, t in zip(x[ok], y[ok], val[ok]):
+        ax.text(a, b, f"{t:.1f}", fontsize=7.5, ha="center", va="center", color="#ffffff" if lum[int(np.searchsorted(SNOW_LV, t, "right")) - 1] < .55 else "#111111", zorder=6, clip_on=True)
+
 def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fields_for_clim=None, region_label="", wind_grid=None, label_data=None):
     import cartopy.crs as ccrs, cartopy.feature as cf
     R = REGIONS[region]
@@ -1931,7 +1975,8 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         th = np.linspace(0, 2 * np.pi, 100); circ = mpath.Path(np.vstack([np.sin(th), np.cos(th)]).T * 0.5 + 0.5)
         ax.set_boundary(circ, transform=ax.transAxes)
     detail = bool(P_.get("detail"))                                       # the detailed precipitation-type map keeps its plain white background
-    if P_["id"] not in BC_STYLE and not detail:                           # soft terrain shading under the colours
+    snow = P_["cmap"] is SNOW_CM                                          # snowfall maps: white background, thin black lines, amounts printed on the map
+    if P_["id"] not in BC_STYLE and not detail and not snow:                           # soft terrain shading under the colours
         try:
             if R["group"] == "Global & Continental":                          # big maps: shaded relief
                 _r = _RELIEF.get(region)
@@ -2028,6 +2073,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     else:
         lift = .001 if hasattr(P_["cmap"], "own_over") else 0      # a value right on a break takes the colour that starts there (contourf gives it the one below)
         cs = ax.contourf(X, Y, np.asarray(arr) + lift, levels=P_["levels"], extend=P_["extend"], antialiased=True, **_bands(P_["cmap"], P_["levels"]))
+        if snow: cs.set_edgecolor("face"); cs.set_linewidth(.35)     # many thin steps: no light hairlines between them
     if cont is not None and P_["cont_levels"] and not P_.get("ptype"):
         c2 = ax.contour(X, Y, cont, levels=P_["cont_levels"], colors="#1a1a1a", linewidths=.7)
         try: ax.clabel(c2, fmt="%d", fontsize=7, inline=True)
@@ -2054,14 +2100,20 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
             if region != "nh": lines.append((cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), .8 if big else 1.1, "#1e1e1e"))
             for feat, lw, col in lines:
                 ax.add_feature(feat, facecolor="none", edgecolor=(1, 1, 1, .8), linewidth=lw + 1.8, zorder=5)
+        elif snow:
+            lines = [(f, .5 if big else .8, "#000") for f, _, _ in lines + [(cf.LAKES.with_scale("50m"), 0, "")]]
+            if not big:
+                from matplotlib.collections import LineCollection
+                ax.add_collection(LineCollection(_counties(region, R, proj), colors=[(.78, .8, .84, .6)], linewidths=.35, zorder=4.5), autolim=False)
         elif hasattr(P_["cmap"], "own_over"):                        # scales with very dark colours: a faint light edge keeps the state lines visible
             for feat, lw, col in lines: ax.add_feature(feat, facecolor="none", edgecolor=(1, 1, 1, .55), linewidth=lw + .8, zorder=5)
         for feat, lw, col in lines:
             ax.add_feature(feat, facecolor="none", edgecolor=col, linewidth=lw, zorder=5.2)
-    city_amt = P_["id"] in CITY_AMT and R["ext"] is not None and not P_.get("ptype")
+    city_amt = P_["id"] in CITY_AMT and R["ext"] is not None and not P_.get("ptype") and not snow
     if city_amt:
         _city_labels(ax, proj, pc, np.asarray(arr, dtype="float64"), lon, lat, R, fmt=lambda v: (f"{v:.1f}" if v < 9.95 else f"{v:.0f}").replace(".0", "") + '"', skip=.1, halo=3.2)
-    if label_data is not None and R["ext"] is not None and not bcast and not city_amt:
+    if snow and R["ext"] is not None: _snow_numbers(ax, proj, pc, R, label_data or (arr, lon, lat), P_)
+    if label_data is not None and R["ext"] is not None and not bcast and not city_amt and not snow:
         import matplotlib.patheffects as pe
         v, vlon, vlat = label_data
         amt = P_.get("labels") == "amt"                                        # amounts (snow): 0.5, 1, 2.5, 12 ... and nothing where it's dry
@@ -2146,6 +2198,7 @@ def draw_members(P_, region, da, title_l, title_r, path):
     lon, lat = da.longitude.values, da.latitude.values
     vals = P_["fill"]({P_["need"][0]: da.values}); lon = np.where(lon > 180, lon - 360, lon)
     L = mem_layout(len(names)); W, H, gw, gh = L["W"], L["H"], L["gw"], L["gh"]
+    xy = proj.transform_points(pc, *np.meshgrid(lon, lat)); X, Y = xy[..., 0], xy[..., 1]            # projected once, not once per member
     fig = plt.figure(figsize=(W, H), dpi=100); fig.patch.set_facecolor("#ffffff")
     top = 1 - L["y0"]
     states = cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "110m", facecolor="none")
@@ -2158,7 +2211,7 @@ def draw_members(P_, region, da, title_l, title_r, path):
         if ok:
             v = np.where(vals[i] >= P_["levels"][0], vals[i], np.nan)
             if np.isfinite(v).any():
-                cs = ax.contourf(lon, lat, v, levels=P_["levels"], extend=P_["extend"], antialiased=True, transform=pc, **_bands(P_["cmap"], P_["levels"]))
+                cs = ax.contourf(X, Y, v + .001, levels=P_["levels"], extend=P_["extend"], antialiased=True, **_bands(P_["cmap"], P_["levels"])); cs.set_edgecolor("face"); cs.set_linewidth(.2)
         ax.add_feature(cf.COASTLINE.with_scale("110m"), linewidth=.35, edgecolor="#555")
         ax.add_feature(cf.BORDERS.with_scale("110m"), linewidth=.35, edgecolor="#555")
         ax.add_feature(states, linewidth=.2, edgecolor="#888")
@@ -2292,8 +2345,8 @@ def work(args):
             plon, plat = lon, lat; arr0 = arr
             if p["ptype"]:
                 arr, plon, plat, cont = ptype_fields(A, lon, lat, R)
-            elif R["ext"] is not None and len(lon) < 160 and np.isfinite(arr).all():   # (fields with gaps, like waves with no values over land, are upsampled gap-safe in draw_map)
-                k = max(2, 200 // len(lon))
+            elif R["ext"] is not None and len(lon) < (226 if p["cmap"] is SNOW_CM else 160) and np.isfinite(arr).all():   # (fields with gaps, like waves with no values over land, are upsampled gap-safe in draw_map)
+                k = max(2, (450 if p["cmap"] is SNOW_CM else 200) // len(lon))      # snowfall: finer still, so its small steps have smooth edges
                 arr, plon, plat = smooth(arr, lon, lat, k)
                 arr = np.clip(arr, arr0.min(), arr0.max())            # the smooth curve can overshoot (it printed snowfall below zero)
                 if cont is not None: cont = smooth(cont, lon, lat, k)[0]
@@ -2372,6 +2425,8 @@ def warm_cartopy():
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces_lines")
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces")
     for nm in ("land", "lakes"): shp.natural_earth(resolution="50m", category="physical", name=nm)
+    try: shp.natural_earth(resolution="10m", category="cultural", name="admin_2_counties")
+    except Exception as e: print("county lines unavailable:", e, flush=True)
     _land()                                                    # build once before the workers fork
 
 RENDER_VERSION = 11   # bump when map styling changes so cached frames are redrawn
