@@ -150,9 +150,16 @@ def ensure(mid, run, hours, procs=4):
         miss = [f for f, ok in zip(miss, got) if not ok]
     bad = {}
     if miss:
-        from multiprocessing import Pool
+        from multiprocessing import Pool, TimeoutError as Late
+        # A worker that is killed (out of memory) never answers, and waiting for it had no time limit. That is the likely
+        # reason the server's main loop hung for 15 hours on Dec 23. Now the hours that did not answer are tried again later.
+        limit = int(os.environ.get("HOUR_TIMEOUT", "900")); left = set(miss)
         with Pool(max(1, min(procs, len(miss)))) as pool:
-            for f, err in pool.imap_unordered(_compute, [(mid, run.isoformat(), f) for f in miss]):
+            it = pool.imap_unordered(_compute, [(mid, run.isoformat(), f) for f in miss])
+            while left:
+                try: f, err = it.next(timeout=limit)
+                except Late: bad.update({f: "no answer" for f in left}); print(f"{mid} totals records: gave up on {sorted(left)[:6]}", flush=True); break
+                left.discard(f)
                 if err: bad[f] = err
     print(f"{mid} totals records: {len(hours) - len(bad)}/{len(hours)} ready" + (f", missing {sorted(bad)[:6]}" if bad else ""), flush=True)
     return bad

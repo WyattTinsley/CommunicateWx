@@ -35,21 +35,28 @@ function mergeSrc(e,g){const m={...e,alt:g,src:{}},pr=new Map(e.params.map(p=>[p
   m.params=[...e.params.map(p=>({...p,regions:{...p.regions}})),...g.params.filter(p=>!pr.has(p.id)).map(p=>({...p,regions:{}}))];
   m.params.forEach(p=>{const gp=g.params.find(x=>x.id===p.id);if(!gp)return;for(const[r,h]of Object.entries(gp.regions||{}))if(h.length>(p.regions[r]||[]).length){p.regions[r]=h;m.src[r+"/"+p.id]=1}});
   const ids=new Set(e.regions.map(r=>r.id));m.regions=[...e.regions,...g.regions.filter(r=>!ids.has(r.id))];
-  m.nh=Math.max(e.nh||0,g.nh||0);return m}
+  m.nh=Math.max(e.nh||0,g.nh||0);if(g.older)m.older=g.older;return m}
+// The fast lane: GitHub machines that draw every region of these models within a couple of minutes of each hour coming
+// out (scripts/lane.py). Its copy stands in for the site build's copy of the same run until the build has as many hours.
+const LANES=["gfs"],laneGet=(id,x="")=>HAS_SERVER?fetch(`${LIVE}/lane-${id}${x}.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null;
+function addLane(P,L){const e=L&&L.models&&L.models[0],ms=P.models||[],i=e?ms.findIndex(x=>x.id===e.id):-1;if(i<0)return;const g=ms[i],a=e.tag||"",b=g.tag||"";
+  if(a>b)ms[i]={...g,...e,older:g.hp?g:undefined,prev:g.hp?[{tag:g.tag,run:g.run,init:g.init,v:g.v,nh:g.nh,base:g.base},...(g.prev||[])]:g.prev};
+  else if(a===b&&(e.nh||0)>(g.nh||0))ms[i]={...g,...e,prev:g.prev}}
 // Until a real photo.jpg is added, show initials in the photo's frame instead of an empty box
 function photoFallback(sel){document.querySelectorAll(sel).forEach(i=>{i.loading="eager";const sw=()=>{if(!i.isConnected)return;const d=h("div",{class:i.className+" photofb","aria-label":i.alt,role:"img",text:(i.alt||"").split(/\s+/).map(w=>w[0]||"").join("").slice(0,2)});i.replaceWith(d)};
   i.addEventListener("error",sw);if(i.complete&&!i.naturalWidth)sw()})}
 async function loadManifest(){
-  const [P,R]=await Promise.all([fetch("data/manifest.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()),
-    HAS_SERVER?fetch(LIVE+"/models.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null]);
+  const [P,R,...LN]=await Promise.all([fetch("data/manifest.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()),
+    HAS_SERVER?fetch(LIVE+"/models.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null,...LANES.map(id=>laneGet(id))]);
+  LN.forEach(L=>addLane(P,L));
   if(R&&R.models)R.models.forEach(e=>{const ms=P.models||(P.models=[]),i=ms.findIndex(x=>x.id===e.id);if(i<0){ms.push(e);return}const g=ms[i];
     if(e.hp&&g.hp&&e.tag===g.tag&&e.base!==g.base)ms[i]=mergeSrc(e,g);              // same run: server's big maps + GitHub's close-ups
     else if(!g.tag||(e.tag||"")>g.tag||(e.tag===g.tag&&(e.nh||0)>=(g.nh||0))){if((e.tag||"")>g.tag&&g.hp)e.older=g;ms[i]=e}});   // .older: the last run with every region, used until the new run's close-ups are drawn
   const AP=P.ap||{};(P.models||[]).forEach(m=>["meteo","hourly"].forEach(k=>{const v=m[k];        // airports are stored once per state; models list state codes
     if(Array.isArray(v)&&typeof v[0]==="string")m[k]=v.filter(st=>AP[st]).map(st=>({st,name:AP[st].name,airports:AP[st].airports}))}));
   return P}
-async function liveStamp(){const [a,b]=await Promise.all([fetch("data/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).catch(()=>null),
-  HAS_SERVER?fetch(LIVE+"/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null]);return JSON.stringify([a&&a.v,b&&b.v])}
+async function liveStamp(){const [a,b,...c]=await Promise.all([fetch("data/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).catch(()=>null),
+  HAS_SERVER?fetch(LIVE+"/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null,...LANES.map(id=>laneGet(id,"-v"))]);return JSON.stringify([a&&a.v,b&&b.v,c.map(x=>x&&x.v)])}
 // ---- Phone view: on automatically for small screens; anyone can switch it on or off (remembered on this device)
 const PHONE_MQ=matchMedia("(max-width: 760px)");
 const phoneSetting=()=>{try{return localStorage.getItem("cwxPhone")||"auto"}catch(e){return"auto"}};

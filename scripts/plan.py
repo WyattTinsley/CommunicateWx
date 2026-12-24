@@ -99,6 +99,14 @@ for m in list(runs):
     ver = str(e.get("sig", "")).split("-")[0].lstrip("v")
     if RV and e.get("hp") and e.get("tag") == t and e.get("all_n") and e.get("nh", 0) >= e["all_n"] and ver == str(RV):
         print(m, t, "is complete on the site; no shards this build"); runs.pop(m)
+# While the fast lane (lane.yml) is putting a model's newest run online, every region included, drawing it here as well
+# would only slow both down. Once the lane is done (or silent for 12 minutes) the build draws its own lasting copy as before.
+for m in ("gfs",):
+    try: ln = r2read.get_json(f"live/lane-{m}-v.json")
+    except Exception: ln = None
+    if not ln or m not in runs or ln.get("tag") != dt.datetime.fromisoformat(runs[m]).strftime("%Y%m%d%H"): continue
+    age = (dt.datetime.utcnow() - dt.datetime.fromisoformat(ln["at"].rstrip("Z"))).total_seconds()
+    if ln["nh"] < ln["all_n"] and age < 720: print("fast lane has", m, ln, "- left out of this build"); runs.pop(m)
 # Models the server is keeping up with: it draws their big maps (North America, CONUS, hemisphere) within minutes,
 # and GitHub's parallel machines draw only the state and regional close-ups, which take the server's 2 CPUs hours.
 FAST = "na,conus"          # the hemisphere maps go to GitHub too: the server spends its 2 CPUs on the maps people open first
