@@ -212,6 +212,9 @@ function creditBar(c,W,y,bh,left){c.save();c.fillStyle="#0b0f17";c.fillRect(0,y,
   c.font=`600 ${fs}px system-ui,sans-serif`;c.textAlign="left";c.fillStyle="#cfd6e4";let t=left;const room=W-bw-30;
   while(t.length>4&&c.measureText(t).width>room)t=t.slice(0,-2);if(t!==left)t=t.replace(/.$/,"…");c.fillText(t,10,y+bh/2);c.restore()}
 window.creditBar=creditBar;
+// Maps recoloured in a map version: a map drawn before it is never put next to one drawn after it, or read with the new colour key.
+const RECOLORED={11:/^(snow|snod|hail|uh$|stp$|wchill|pwat)/},styleOf=m=>+(/^v(\d+)/.exec(m&&m.sig||"")||[])[1]||0;
+const sameColors=(pid,a,b)=>{if(!a||!b||a===b)return true;const[lo,hi]=a<b?[a,b]:[b,a];return!Object.entries(RECOLORED).some(([v,re])=>+v>lo&&+v<=hi&&re.test(pid))};
 const SNOW_RATIO=[["snow_tot","10:1 ratio"],["snow_kuch","Kuchera ratio"]];
 function models(){
   const MS=M.models||[];
@@ -284,14 +287,17 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   function trimCache(keep){const ks=[...cache.keys()].filter(k=>!k.endsWith("#"));for(const k of ks.slice(0,Math.max(0,ks.length-keep))){const v=cache.get(k+"#");if(v&&v.src.startsWith("blob:"))URL.revokeObjectURL(v.src);cache.delete(k);cache.delete(k+"#")}}
   let drawn="";
   // Color strength: maps are drawn on white, so fading the colors toward white is the same as lowering their opacity.
-  // Dark lines and text (borders, coastlines, isobars, labels) are left alone so they stay crisp. Precipitation-type
-  // maps start at 70%, everything else at 100%; each visitor's choice is remembered on their device.
-  const PRECIP=/^(refc|precip\d|ptype|qpf|snow|frzr|sleet|pq|ps\d)/,opKey=()=>PRECIP.test(S.p)?"precip":"other";
+  // Dark gray lines and text (borders, coastlines, isobars, labels) are left alone so they stay crisp, but a gray or near-gray
+  // that is one of this map's own colours fades like the rest. Rain maps and the rain/snow type map start at 70%; snow, ice,
+  // sleet, snow chances and everything else at 100%. Each visitor's choice is remembered on their device.
+  const WINTER=/^(snow|snod|frzr|sleet|ps\d|pr_s\d)/,PRECIP=/^(refc|precip\d|ptype|qpf|pq)/,opKey=()=>WINTER.test(S.p)?"winter":PRECIP.test(S.p)?"precip":"other";
+  const keyOf=()=>{const K=M&&M.keys,p=cur();if(!K||!p||!sameColors(S.p,M.style||10,styleOf(S.m)))return null;const id=p.memof||S.p;return S.r!=="nh"&&K[id+"@bc"]||K[id]||null};   // this map's colour scale
   const opGet=()=>{try{const v=localStorage.getItem("cwx.op."+opKey());if(v!=null)return +v}catch(e){}return opKey()==="precip"?.7:1};
   function fade(c,cx){const a=opGet();if(a>=.995||!c.width)return;const W=c.width,H=c.height,y0=Math.round(H*.07),y1=H;
+    const own=(keyOf()||[]).map(k=>parseInt(k[2].slice(1),16)).map(v=>[v>>16,(v>>8)&255,v&255]).filter(q=>Math.max(...q)<206&&Math.max(...q)-Math.min(...q)<48);   // the map's own grays and browns
     const d=cx.getImageData(0,y0,W,y1-y0),p=d.data,k=1-a;
     for(let i=0;i<p.length;i+=4){const r=p[i],g=p[i+1],b=p[i+2],mx=r>g?(r>b?r:b):(g>b?g:b),mn=r<g?(r<b?r:b):(g<b?g:b);
-      if(mx-mn<30&&mx<200)continue;p[i]=r+(255-r)*k;p[i+1]=g+(255-g)*k;p[i+2]=b+(255-b)*k}
+      if(mx-mn<30&&mx<200){let hit=false;for(const q of own)if(Math.abs(r-q[0])<15&&Math.abs(g-q[1])<15&&Math.abs(b-q[2])<15){hit=true;break}if(!hit)continue}p[i]=r+(255-r)*k;p[i+1]=g+(255-g)*k;p[i+2]=b+(255-b)*k}
     cx.putImageData(d,0,y0)}
   const raw=document.createElement("canvas"),rctx=raw.getContext("2d",{willReadFrequently:true});
   function show(f){const im=ready(f);if(!im)return false;if(cv.width!==im.naturalWidth||cv.height!==im.naturalHeight){cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.style.setProperty("--ar",(im.naturalWidth/im.naturalHeight).toFixed(4))}else ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0);
@@ -389,7 +395,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const opReset=h("button",{class:"mi",text:"Reset",onclick(){try{localStorage.removeItem("cwx.op."+opKey())}catch(e){}opSync();drawn="";show(S.f);if(S.cmp!=null)renderB(S.f)}});
   const opMenu=h("div",{class:"smenu opmenu",hidden:true},[h("div",{class:"op-h"},[opLab]),opIn,h("div",{class:"op-ends"},[h("span",{text:"Lighter"}),h("span",{text:"Stronger"})]),opReset]);
   const opb=h("button",{class:"opb",text:"◐","aria-haspopup":"true",title:"Map color strength (lighter shows the borders and towns underneath better)","aria-label":"Map color strength",onclick(e){e.stopPropagation();opSync();opMenu.hidden=!opMenu.hidden;shareMenu.hidden=true;keepIn(opMenu)}});
-  function opSync(){const v=Math.round(opGet()*100);opIn.value=v;opLab.textContent=(opKey()==="precip"?"Precipitation colors: ":"Map colors: ")+v+"%"}
+  function opSync(){const v=Math.round(opGet()*100);opIn.value=v;opLab.textContent=({precip:"Rain map colors: ",winter:"Snow and ice colors: "}[opKey()]||"Map colors: ")+v+"%"}
   document.addEventListener("click",e=>{if(!opMenu.hidden&&!opMenu.contains(e.target)&&e.target!==opb)opMenu.hidden=true});
   const opWrap=h("span",{class:"swrap"},[opb,opMenu]);
   // Favorites: star a map to get a one-tap shortcut on the Home page
@@ -450,6 +456,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const vt=Date.parse(S.m.run+"Z")+f*3600e3,fB=Math.round((vt-Date.parse(B.run+"Z"))/3600e3),pB=B.params.find(p=>p.id===S.p),HB=pB&&pB.regions[S.r]||[];
     labB.textContent=`${B.name} · Init ${B.init} · F${pad(fB)}`;
     if(!HB.includes(fB)){ctx2.clearRect(0,0,cv2.width,cv2.height);msgB.textContent=`${B.name} has no map for this exact time (its run started at a different hour or hasn't reached it yet). Step to another hour.`;return}
+    if(!sameColors(S.p,styleOf(S.m),styleOf(B))){ctx2.clearRect(0,0,cv2.width,cv2.height);msgB.textContent=`${styleOf(B)<styleOf(S.m)?B.name:S.m.name} is still being redrawn in the new colors, so the two can't be compared yet. Check back within a few hours.`;return}
     msgB.textContent="";const im=await fetchFrame(fB,B);if(!im||S.f!==f)return;if(cv2.width!==im.naturalWidth||cv2.height!==im.naturalHeight){cv2.width=im.naturalWidth;cv2.height=im.naturalHeight}else ctx2.clearRect(0,0,cv2.width,cv2.height);ctx2.drawImage(im,0,0);fade(cv2,ctx2)}
   const opts0=()=>MS.some(cmpOK);
   const helpBox=h("div",{class:"helpbox"});
@@ -464,8 +471,8 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   async function renderTrend(f){stage.classList.remove("ldg");const live=S.m.live||S.m,vt=Date.parse(S.m.run+"Z")+f*3600e3,gen=++trGen;
     const tags=[...new Set([live.tag,...(live.prev||[]).map(p=>p.tag),...((live.alt&&live.alt.prev)||[]).map(p=>p.tag)].filter(Boolean))].sort().reverse().slice(0,live.id==="hrrr"?6:5).reverse();
     const ents=await Promise.all(tags.map(t=>t===live.tag?Promise.resolve(live):runEntry(live,t).catch(()=>null)));if(gen!==trGen)return;
-    const items=ents.map((e,i)=>{if(!e)return{tag:tags[i],miss:"not saved"};const fr=Math.round((vt-Date.parse(e.run+"Z"))/3600e3),p=e.params.find(q=>q.id===S.p),H=p&&p.regions[S.r]||[];
-      return{e,fr,tag:tags[i],miss:!p?"no such map":fr<0?"starts later":!H.includes(fr)?"not out yet":null}});
+    const newest=Math.max(...ents.map(styleOf));const items=ents.map((e,i)=>{if(!e)return{tag:tags[i],miss:"not saved"};const fr=Math.round((vt-Date.parse(e.run+"Z"))/3600e3),p=e.params.find(q=>q.id===S.p),H=p&&p.regions[S.r]||[];
+      return{e,fr,tag:tags[i],miss:!p?"no such map":fr<0?"starts later":!H.includes(fr)?"not out yet":!sameColors(S.p,newest,styleOf(e))?"drawn in the old colors":null}});
     const lab=it=>`${(it.e||live).name} · ${it.e?it.e.init:it.tag.slice(8)+"Z"} run${it.e&&!it.miss?" · F"+pad(it.fr):""}`;
     trMsg.textContent=`Valid ${new Date(vt).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric"})}. When run after run lands in the same place, confidence is higher; big jumps mean the models are still unsure.`;
     if(trMode==="grid"){trGrid.replaceChildren(...items.map(it=>{const c=h("canvas",{class:"mapcv"}),cell=h("div",{class:"trcell"},[h("div",{class:"cmpl",text:lab(it)}),it.miss?h("div",{class:"trmiss",text:it.miss}):c]);
@@ -506,7 +513,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   {const tip=h("div",{class:"valtip",hidden:true,role:"status"});document.body.append(tip);let tHide=0,down=null;
     const fmt=v=>v==null?"":Math.abs(v)>=100?String(Math.round(v)):String(+v.toFixed(Math.abs(v)<1?2:1)).replace(/^0\./,".").replace(/^-0\./,"-.");
     const TY={rain:"Rain",frzr:"Freezing rain",sleet:"Sleet",snow:"Snow"};
-    function valAt(e){const K=M&&M.keys;if(!K)return null;const key=K[["t2m","d2m","t850"].includes(S.p)&&S.r!=="nh"&&K[S.p+"@bc"]?S.p+"@bc":S.p];if(!key||!cv.width)return null;
+    function valAt(e){const key=keyOf();if(!key||!cv.width)return null;
       const x=Math.round(e.offsetX*cv.width/cv.clientWidth),y=Math.round(e.offsetY*cv.height/cv.clientHeight);if(x<0||y<0||x>=cv.width||y>=cv.height)return null;
       const d=rctx.getImageData(Math.max(0,x-1),Math.max(0,y-1),3,3).data;let r=0,g=0,b=0,n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>200){r+=d[i];g+=d[i+1];b+=d[i+2];n++}if(!n)return null;r/=n;g/=n;b/=n;
       let best=null,bd=1e9;for(const k of key){const c=parseInt(k[2].slice(1),16),dd=(r-(c>>16))**2+(g-((c>>8)&255))**2+(b-(c&255))**2;if(dd<bd){bd=dd;best=k}}
@@ -573,7 +580,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       const X=await fetch(`${base}/h/${e.id}/${tag}/index.json?v=${encodeURIComponent(p.v||"")}`).then(r=>r.json());const reg={};
       X.keys.forEach((k,i)=>{const[r,pid]=k.split("/");const hs=Object.entries(X.h).filter(([f,v])=>v[1][i]>0).map(([f])=>+f).sort((a,b)=>a-b);if(hs.length)(reg[pid]=reg[pid]||{})[r]=hs});
       const params=[...(live.params||[]),...((o2&&o2.params)||[])].filter((q,i,a)=>a.findIndex(z=>z.id===q.id)===i&&reg[q.id]).map(q=>({...q,regions:reg[q.id]}));
-      return{...e,alt:undefined,src:undefined,all:undefined,mbase:undefined,tag,run:p.run,init:p.init,v:p.v,base,nh:p.nh,params,hp:true,prev:e.prev}};
+      return{...e,alt:undefined,src:undefined,all:undefined,mbase:undefined,sig:X.sig||"",tag,run:p.run,init:p.init,v:p.v,base,nh:p.nh,params,hp:true,prev:e.prev}};
     const o2=live.alt||live.older;
     const pr=(async()=>{let a=await one(live).catch(()=>null),b=!o2?null:o2.tag===tag?{...o2}:await one(o2).catch(()=>null);if(!a&&b){a=b;b=null}if(!a)return null;const e=b?mergeSrc(a,b):a;e.live=live;e.old=true;return e})();
     runCache.set(k,pr);pr.then(v=>{if(!v)runCache.delete(k)});return pr}

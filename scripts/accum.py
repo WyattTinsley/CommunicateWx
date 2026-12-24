@@ -132,6 +132,7 @@ def _compute(args):
         if not F: return f, "not published"
         rec = build(S, F, f)
         if rec is None: return f, "no fields"
+        if mid == "icon" and f >= 6 and not {"b", "sb"} <= set(rec): return f, "no precipitation"   # try again later, or the totals would miss these 6 hours
         save(mid, tag, f, rec); return f, None
     except Exception as e:
         return f, f"{type(e).__name__}: {str(e)[:100]}"

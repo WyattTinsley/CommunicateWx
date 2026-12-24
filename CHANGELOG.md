@@ -3,6 +3,18 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 24, 2026
+
+- **New snowfall maps, one scale everywhere** (SNOW_LV and SNOW_C in scripts/models.py, SNOW_SCALE in site/learn.js): totals at 10:1 and Kuchera, 24 hour, 6 hour, 7 day, snow depth change, ensemble members, the Meteograms tables and Observations. Steps of half an inch up to 10 inches and one inch up to 48, on a white background with thin black lines, faint county lines on zoomed maps, and the amounts printed across the map instead of at cities. Gray under 2 inches, aqua to deep blue 2 to 6, violet to 10, magenta to peach to 20, mint and green to 38, lavender to 48, plum above. Coarse models are drawn on a finer grid so edges are smooth, and never beyond the model's own highest or lowest value. Member maps draw about 8 times faster.
+- **The CommunicateWx name** under each map moved to the right, where it no longer covers the first numbers of the color bar.
+- **Snow, ice, sleet and snow-chance maps show at full strength.** The color strength slider keeps its own setting for them, and now fades a map's own grays and browns like every other color (dark grays used to be skipped). Snow depth change was left out before and now matches. Rain maps still start at 70%.
+- **Hail, updraft helicity and the Significant Tornado Parameter** are pale below the number that matters (1 inch, 75, 1) and then go yellow, orange, red, dark red and purple.
+- **Wind chill** uses the 2 m Temperature map's colors, with city values.
+- **Precipitable water** is in inches: tan, green, blue, purple and pink, changing every half inch.
+- **ICON has total precipitation and total snowfall** (plus 24 hour precipitation, and 24 and 6 hour snowfall), added up from the German weather service's running totals of precipitation and snow.
+- **Observed snowfall** on the Observations page is drawn from NOAA's own data in the same snow colors (scripts/obs_snow.py). NOAA's picture is the backup.
+- **Map version 11.** Every run is drawn again. Compare and Trend leave out a recolored map that is still in the old colors, and the value under the pointer isn't read from one.
+
 ## December 23, 2026
 
 - **GFS state and region maps come in minutes sooner.** GitHub drew them in batches that went online together with the whole site, so on tonight's 00Z run they were 20 to 30 minutes behind NOAA. Now five GitHub machines stay on while the GFS comes in (scripts/lane.py, .github/workflows/lane.yml), and each forecast hour goes online for every region as soon as it is drawn. It also covers the US and North America maps, so the GFS keeps coming even if the always-on server stops. One hour is now shared between up to four processors. The site build still makes its own lasting copy once the run is complete.
