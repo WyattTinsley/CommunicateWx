@@ -8,7 +8,7 @@ const CGROUPS=[["Summaries",[["glance","Week at a Glance",""],["hilo","Daily Max
 const CHARTS=CGROUPS.flatMap(([g,cs])=>cs.map(c=>[...c,g]));
 // Cell colours (same scales as the total maps) and a temperature ramp for the table rows
 const CQ_LV=[.01,.05,.1,.2,.3,.4,.5,.6,.7,.8,.9,1,1.25,1.5,1.75,2,2.5,3,4,5,6,8,10,12,15],CQ_C=["#e6e6e6","#bdbdbd","#b6eea4","#7ed67a","#4ec24e","#2a9e3a","#11802c","#86d6f2","#5aaee8","#3a86e0","#2a5ec8","#1c3c9e","#f7f06a","#f7d040","#f7b230","#f07a20","#e3321e","#c0141c","#8f0818","#e07ad6","#c44ac8","#a822b4","#cbb0f2","#e0d0fa","#f2e8ff"];
-const CS_LV=[.1,1,2,3,4,5,6,8,10,12,14,16,18,20,24,28,32,36,40,48],CS_C=["#e8e8e8","#c6c6c6","#a8a8a8","#909090","#6e6e6e","#b8dcfa","#7fb6f2","#5da2ee","#2462d6","#1b309e","#5c2bab","#8a2cb4","#a42cba","#e244b8","#f06cc0","#f894c8","#f8cae0","#dccbf8","#bca6ee","#9c82e2"];
+const CS_LV=SNOW_SCALE.lv,CS_C=SNOW_SCALE.c;   // the shared snowfall scale (learn.js)
 const TANCH=[[-30,"#f0e8ff"],[-10,"#b9a2e8"],[0,"#6c4bc4"],[10,"#3a5fd0"],[20,"#2d8fe0"],[28,"#4fc3e8"],[32,"#9be0d0"],[40,"#59b86a"],[50,"#b6d94a"],[60,"#f2e04a"],[70,"#f5a93a"],[80,"#ee6a2a"],[90,"#d62a22"],[100,"#a0141c"],[115,"#6b0a38"]];
 const hex2=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
 function tcol(v){if(v==null)return null;const a=TANCH;if(v<=a[0][0])return a[0][1];for(let i=1;i<a.length;i++)if(v<=a[i][0]){const t=(v-a[i-1][0])/(a[i][0]-a[i-1][0]),c0=hex2(a[i-1][1]),c1=hex2(a[i][1]);return"rgb("+c0.map((x,k)=>Math.round(x+(c1[k]-x)*t)).join(",")+")"}return a[a.length-1][1]}
@@ -485,7 +485,7 @@ function meteo(){
   const tagMs=t=>Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10));
   const isCtl=m=>m==="0"||m==="c00"||m==="000";
   const QPF_LV=[.01,.05,.1,.25,.5,.75,1,1.5,2,3,4,6],QPF_C=["#e3f7d9","#b5e6a3","#7cce6a","#3fae49","#1c8a4a","#2a78d6","#1d4fb8","#5a3fc4","#8d3fc4","#c04fc0","#e06aa8","#f2a6c8"];
-  const SNW_LV=[.1,.5,1,2,3,4,6,8,12,18,24,36],SNW_C=["#e8f1ff","#c4dbff","#9cc3f5","#6fa5e8","#3f7fd6","#2a5bb8","#5a3fc4","#8a3fc4","#b04fc4","#d660a8","#ee8fbd","#f7c6dc"];
+  const SNW_LV=SNOW_SCALE.lv,SNW_C=SNOW_SCALE.c;
   const colorFor=(v,lv,cs)=>{let c=null;lv.forEach((t,i)=>{if(v>=t)c=cs[i]});return c};
   const quant=(a,q)=>{const s=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y);if(!s.length)return null;const i=(s.length-1)*q,lo=Math.floor(i);return s[lo]+(s[Math.min(lo+1,s.length-1)]-s[lo])*(i-lo)};
   const avg=a=>{const s=a.filter(x=>x!=null&&isFinite(x));return s.length?s.reduce((x,y)=>x+y,0)/s.length:null};
@@ -687,7 +687,7 @@ function meteo(){
     svg.append(sv("rect",{x:L,y:Tp,width:pw,height:top,fill:"#fff",stroke:"#111"}));
     mem.forEach((mm,i)=>{const y=Tp+i*rh;if(i%Math.ceil(12/rh*1.2)===0||isCtl(mm))svg.append(txt(L-6,y+rh-1,isCtl(mm)?"ctl":mm.replace(/^p|^0+(?=\d)/,""),"end",Math.min(10,rh),"#444"));
       cols.forEach((j,k)=>{const v=series[i][j];if(v==null)return;const c=colorFor(v,lv,cs);if(!c)return;const x=L+k*cw;
-        svg.append(sv("rect",{x:x+.3,y:y+.3,width:cw-.6,height:rh-.6,fill:c}));if(cw>=20&&rh>=9)svg.append(txt(x+cw/2,y+rh-2,v.toFixed(v>=10?0:1),"mid",Math.min(8,rh-1),v>=lv[5]?"#fff":"#111"))})});
+        svg.append(sv("rect",{x:x+.3,y:y+.3,width:cw-.6,height:rh-.6,fill:c}));if(cw>=20&&rh>=9)svg.append(txt(x+cw/2,y+rh-2,v.toFixed(v>=10?0:1),"mid",Math.min(8,rh-1),darkCell(c)?"#fff":"#111"))})});
     // summary panel: mean, control, min-max whiskers
     const y0=Tp+top+gap,stats=cols.map(j=>{const c=series.map(r=>r[j]);return{j,mean:avg(c),min:quant(c,0),max:quant(c,1),ctl:mem.findIndex(isCtl)>=0?c[mem.findIndex(isCtl)]:null}});
     const hi=Math.max(...stats.map(s=>s.max||0),snow?1:.1),sc=niceS(0,hi*1.05,5),Y=v=>y0+bot-(v-sc.lo)/(sc.hi-sc.lo)*bot,X=k=>L+k*cw+cw/2;
@@ -699,7 +699,7 @@ function meteo(){
     // time labels under both panels
     let lastDay="";cols.forEach((j,k)=>{const p=loc(ms(hrs[j]),tz,{weekday:"short",day:"numeric",hour:"numeric",hour12:false});if(k%Math.max(1,Math.round(24/(hrs[1]-hrs[0])/ (cw<14?1:2)))===0){svg.append(txt(X(k),Ht-30,`${p.day}-${p.hour}`,"mid",10));if(p.weekday!==lastDay){svg.append(txt(X(k),Ht-14,p.weekday,"mid",11));lastDay=p.weekday}}});
     // colour key
-    lv.forEach((t,i)=>{svg.append(sv("rect",{x:W-R-12*28+i*28,y:y0-30,width:28,height:10,fill:cs[i]}),txt(W-R-12*28+i*28+14,y0-34,String(t),"mid",9))});
+    lv.forEach((t,i)=>{const x=W-R-(lv.length-i)*28;svg.append(sv("rect",{x,y:y0-30,width:28,height:10,fill:cs[i]}),txt(x+14,y0-34,String(t),"mid",9))});
     hover(svg,stats.map((s,k)=>({x:X(k),t:`${when(ms(hrs[s.j]),tz)} (F${hrs[s.j]}): ${is24?"24 h":"total"} mean ${s.mean==null?"–":s.mean.toFixed(dec)}, min ${s.min==null?"–":s.min.toFixed(dec)}, max ${s.max==null?"–":s.max.toFixed(dec)}${s.ctl!=null?", control "+s.ctl.toFixed(dec):""} in`})),L,W-R,Tp,y0+bot);
     return svg}
   function boxes(series,hrs,ms,tz,unit,dec){

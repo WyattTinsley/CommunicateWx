@@ -120,15 +120,16 @@ window.obsPage=function(){
   function txt(o){const k=S.v,v=val(o);if(v==null)return null;if(k==="wind")return(o.sknt<1?"calm":`${Math.round(o.sknt)}`+(o.gust?`G${Math.round(o.gust)}`:""));
     if(k==="pday"||k==="snow")return v<.005?(v>0?"T":"0"):v.toFixed(k==="snow"?1:2).replace(/^0/,"");if(k==="vsby")return v>=10?"10":String(+v.toFixed(1));if(k==="mslp")return String(Math.round(v));return String(Math.round(v))}
   function col(o){const k=S.v,v=val(o);if(["tmpf","dwpf","feel","max_tmpf","min_tmpf"].includes(k))return tcolO(v);
-    if(k==="pday")return v>=1?"#5a3fc4":v>=.5?"#1d4fb8":v>=.1?"#2f8f5b":v>0?"#7cce6a":"#9aa4ae";if(k==="snow")return v>=6?"#7a2ab0":v>=2?"#1a46b8":v>0?"#4a90e2":"#9aa4ae";
+    if(k==="pday")return v>=1?"#5a3fc4":v>=.5?"#1d4fb8":v>=.1?"#2f8f5b":v>0?"#7cce6a":"#9aa4ae";if(k==="snow"){let c="#9aa4ae";SNOW_SCALE.lv.forEach((t,i)=>{if(v>=t)c=SNOW_SCALE.c[i]});return c}   // the same colors as the model snowfall maps
     if(k==="wind"||k==="max_gust"){const g=k==="wind"?(o.gust||o.sknt):v;return g>=50?"#a0141c":g>=35?"#ee6a2a":g>=25?"#f2b230":g>=15?"#3a86e0":"#8aa0b3"}
     if(k==="vsby")return v<1?"#d62a22":v<3?"#f2b230":v<5?"#3a86e0":"#8aa0b3";return dark()?"#e6eef5":"#1b2430"}
+  const light=c=>{const v=parseInt(c.slice(1),16);return(v>>16)*.299+((v>>8)&255)*.587+(v&255)*.114>150};
   async function plot(){if(S.tab!=="st")return;let d;try{d=await data()}catch(e){when.textContent="Couldn't load the observations. Try again in a minute.";return}
     layer.clearLayers();const nl=true,b=map.getBounds().pad(.05),z=map.getZoom(),minPx=nl?(z>=8?44:z>=7?56:z>=6?72:88):z>=8?26:z>=6?30:34,taken=[];
     const list=d.st.filter(o=>b.contains([o.lat,o.lon])&&val(o)!=null&&(!nl||z>=7||o.big||S.v==="pday"||S.v==="snow")).sort((a,c)=>(c.big||0)-(a.big||0));
     for(const o of list){const p=map.latLngToContainerPoint([o.lat,o.lon]);if(taken.some(q=>Math.abs(q.x-p.x)<minPx&&Math.abs(q.y-p.y)<(nl?(z>=7?30:44):16)))continue;taken.push(p);
       const t=txt(o);if(t==null)continue;
-      const html=(nl?`<span class="nlb" style="background:${S.v==="mslp"?"#33475f":col(o)}">${t}</span>`:`<span style="color:${col(o)}">${t}</span>`)+(S.v==="wind"&&o.sknt>=1&&o.drct!=null?`<i style="transform:rotate(${o.drct+180}deg)">↑</i>`:"");
+      const html=(nl?`<span class="nlb" style="background:${S.v==="mslp"?"#33475f":col(o)}${S.v==="snow"&&light(col(o))?";color:#0b1a2c;text-shadow:none":""}">${t}</span>`:`<span style="color:${col(o)}">${t}</span>`)+(S.v==="wind"&&o.sknt>=1&&o.drct!=null?`<i style="transform:rotate(${o.drct+180}deg)">↑</i>`:"");
       L.marker([o.lat,o.lon],{icon:L.divIcon({className:"ob-pt",html,iconSize:nl?[48,24]:[44,18],iconAnchor:nl?[24,12]:[22,9]})}).bindTooltip(`${o.id} · ${o.name}<br>${OBS_VARS.find(x=>x[0]===S.v)[1]}: ${t} ${OBS_VARS.find(x=>x[0]===S.v)[2]}<br>${new Date(o.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`).on("click",()=>{if(!obCard)return;const V=OBS_VARS.find(x=>x[0]===S.v);
         obCard.replaceChildren(h("button",{class:"nl-obx","aria-label":"Close",text:"×",onclick(){obCard.hidden=true}}),h("b",{text:o.name}),h("span",{class:"nl-obid",text:o.id}),
           h("div",{class:"nl-obv"},[h("i",{class:"nl-dot"}),`${V[1]}: ${t} ${V[2]}`]),
@@ -138,7 +139,8 @@ window.obsPage=function(){
     const old=Date.now()-Date.parse(d.at)>90*6e4;
     when.textContent=old?`These readings are from ${new Date(d.at).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}. The station feed isn't answering right now.`:(nl&&z<7?"Biggest cities shown · zoom in for all ~2,500 stations · updated ":"Updated ")+new Date(d.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
     if(nl&&["tmpf","dwpf","feel","max_tmpf","min_tmpf"].includes(S.v)){const L2=[[0,"under 15°"],[10,"15–24°"],[20,"25–31°"],[32,"32–39°"],[40,"40–49°"],[50,"50–59°"],[60,"60–69°"],[70,"70°+"]];
-      key.replaceChildren(...L2.map(([v,t])=>{const i=h("i");i.style.background=tcolO(v===0?5:v);return h("span",{},[i,t])}))}}
+      key.replaceChildren(...L2.map(([v,t])=>{const i=h("i");i.style.background=tcolO(v===0?5:v);return h("span",{},[i,t])}))}
+    if(S.v==="snow"){const{lv,c}=SNOW_SCALE,top=Math.max(6,...list.map(o=>val(o)||0));key.replaceChildren(...lv.filter((t,i)=>i<7||t<=top).map((t,i)=>{const k=h("i");k.style.background=c[i];return h("span",{},[k,(i?t:"under 1")+"″"])}))}}
   function show(){const vis=(e,on)=>{e.style.display=on?"":"none"};vis(vl,S.tab==="st");vis(sl,S.tab==="snow");vis(mapEl,S.tab==="st");vis(snowBox,S.tab==="snow");vis(key,S.tab==="st");snowBox.hidden=false;
     if(S.tab==="st"){setTimeout(()=>map.invalidateSize(),0);plot();key.textContent=S.v==="wind"?"Wind in knots: speed, G = gust; arrows point where the wind blows.":S.v==="mslp"?"Sea level pressure in millibars (mb).":"Tap a number for the station and time."}
     else snow()}

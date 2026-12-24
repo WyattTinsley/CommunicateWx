@@ -23,6 +23,11 @@ def ramp(anchors, levels):
     cols = [tuple(np.interp(m, xs, cs[:, k]) for k in range(3)) for m in mids]
     return ListedColormap(cols)
 
+def exact(colors):
+    """One colour per level: colour i fills levels[i]..levels[i+1], and the last colour everything from the last level up."""
+    cm = ListedColormap(colors[:-1]); cm.own_over = colors[-1]
+    return cm
+
 TEMP_F = [(-60, "#f0e8ff"), (-40, "#b9a2e8"), (-20, "#6c4bc4"), (-5, "#3a5fd0"), (10, "#2d8fe0"), (25, "#4fc3e8"),
           (32, "#9be0d0"), (40, "#59b86a"), (50, "#b6d94a"), (60, "#f2e04a"), (70, "#f5a93a"), (80, "#ee6a2a"),
           (90, "#d62a22"), (100, "#a0141c"), (110, "#6b0a38"), (125, "#c46bd0")]
@@ -43,7 +48,11 @@ PRES = [(950, "#f0e8ff"), (980, "#6c4bc4"), (992, "#3a5fd0"), (1004, "#2d8fe0"),
 CAPE = [(0, "#ffffff"), (100, "#c6f0c0"), (500, "#6fce6a"), (1000, "#f2e04a"), (2000, "#f2a03a"), (3000, "#e0402a"),
         (4500, "#a0141c"), (6500, "#c46bd0")]
 CLOUD = [(0, "#2a6fd0"), (30, "#9ab8d8"), (60, "#c8d0d8"), (100, "#f4f6f8")]
-PWAT = [(0, "#f5e9c8"), (10, "#d8c890"), (20, "#8fd0a0"), (35, "#2aa89a"), (50, "#2d78d0"), (65, "#5a3fc4"), (80, "#c46bd0")]
+# Precipitable water in inches: tan under 0.5 (dry), greens to 1, blues to 1.5, purples to 2, pinks above
+PWAT_LV = [round(.1 * i, 1) for i in range(26)]
+PWAT_C = ["#f8efdb", "#efe0bd", "#e4cf9f", "#d8bd83", "#caa968", "#cdecb8", "#a9db92", "#82c76f", "#57ae50", "#2f9239",
+          "#b5dcf8", "#86c1f0", "#579fe2", "#2f7acb", "#1a56a8", "#cbb2ee", "#ae88e0", "#8f5fcf", "#7039b8", "#521a96",
+          "#ffc9e4", "#ff9fcd", "#fb72b3", "#ee4597", "#d41f7c", "#a80d5e"]
 
 def lv(lo, hi, st): return list(np.arange(lo, hi + st / 2, st))
 VORT_LV = lv(12, 52, 2)              # absolute vorticity, 10^-5 per second: Earth's own spin is about 10 at mid-latitudes
@@ -81,14 +90,17 @@ def _pastel(r, t=.3):
     return [(v, to_hex(tuple(c + (1 - c) * t for c in to_rgb(h)))) for v, h in r]
 PT_RAMPS_D = dict(PT_RAMPS)                                # full-strength colours, for the detailed map (ptype_d)
 PT_RAMPS = {k: _pastel(v) for k, v in PT_RAMPS.items()}   # broadcast look: softer precip-type colours
-CITY_AMT = {"snow_tot", "snow_kuch", "snow24", "snow6", "snow7d", "qpf_tot"}   # totals: amount at each city
+CITY_AMT = {"snow_tot", "snow_kuch", "snow24", "snow6", "snow7d", "snod_chg", "qpf_tot"}   # totals: amount at each city
 # Totals, coloured like the WeatherBell-style accumulation maps: greys for traces, then green, blue, yellow, red, purple
 QPF_LV = [0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20]
 QPF_C = ["#e6e6e6", "#bdbdbd", "#b6eea4", "#7ed67a", "#4ec24e", "#2a9e3a", "#11802c", "#86d6f2", "#5aaee8", "#3a86e0", "#2a5ec8", "#1c3c9e",
          "#f7f06a", "#f7d040", "#f7b230", "#f07a20", "#e3321e", "#c0141c", "#8f0818", "#e07ad6", "#c44ac8", "#a822b4", "#cbb0f2", "#e0d0fa", "#f2e8ff"]   # one per band
 SNOW_LV = [0.1, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 60]
-SNOW_C = [(0.1, "#e8e8e8"), (1, "#c6c6c6"), (3, "#929292"), (4, "#6e6e6e"), (5, "#b8dcfa"), (8, "#5da2ee"), (10, "#2462d6"), (12, "#1b309e"),
-          (14, "#5c2bab"), (18, "#a42cba"), (20, "#e244b8"), (28, "#f894c8"), (32, "#f8cae0"), (36, "#dccbf8"), (48, "#9c82e2"), (60, "#6242c2")]
+# The one snowfall scale: every model, every snowfall map, and the Observations page and town charts (SNOW_SCALE in site/learn.js
+# holds the same numbers and colours). Each colour starts at its level; the last one is 60 inches and up. Only under 1 inch is gray.
+SNOW_C = ["#cfcfcf", "#8fe0f2", "#45bfe0", "#1d92cf", "#1f69c8", "#18429f", "#14226f", "#5a3aa6", "#8447c2", "#ae5fd6", "#d98be6", "#f06ac0",
+          "#dd2f92", "#b01368", "#7a0a3f", "#b3261e", "#e0541f", "#f58b2e", "#fbbd5c", "#fde59a", "#5b4636"]
+SNOW_CM = exact(SNOW_C)
 ICE_LV = [0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1, 1.5, 2]
 ICE_C = [(0.01, "#ffd6e6"), (0.1, "#ff8ab8"), (0.25, "#e8286e"), (0.5, "#a00a3c"), (1, "#6a0a7a"), (2, "#c08ae8")]
 SLEET_C = [(0.01, "#eadcff"), (0.1, "#b88cf0"), (0.25, "#8646d6"), (0.5, "#561aa6"), (1, "#2a0a6a"), (2, "#e090f0")]
@@ -109,24 +121,24 @@ PARAMS = [
     P("ptype_d", "Surface · Precipitation", "Precipitation Type & Rate \u2022 MSLP \u2022 1000\u2013500 mb Thickness", "in/hr", ["apcp", "crain", "csnow", "cicep", "cfrzr", "msl", "z500", "z1000"], None, PT_LV, None, ptype=True, detail=True, extend="max"),
     P("qpf24", "Surface · Precipitation", "24 hr Precipitation", "in", ["qpf24"], lambda f: f["qpf24"] / 25.4, QPF_LV, ListedColormap(QPF_C), extend="max", na=True),
     P("qpf_tot", "Surface · Precipitation", "Total Precipitation", "in", ["qpf_tot"], lambda f: f["qpf_tot"] / 25.4, QPF_LV, ListedColormap(QPF_C), extend="max", na=True),
-    P("snow_tot", "Surface · Winter", "Total Snowfall (10:1)", "in", ["snow_tot"], lambda f: f["snow_tot"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True, labels="amt"),
-    P("snow_kuch", "Surface · Winter", "Total Snowfall (Kuchera)", "in", ["snow_kuch"], lambda f: f["snow_kuch"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True, labels="amt"),
-    P("snow24", "Surface · Winter", "24 hr Snowfall (10:1)", "in", ["snow24"], lambda f: f["snow24"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True, labels="amt"),
-    P("snow6", "Surface · Winter", "6 hr Snowfall (10:1)", "in", ["snow6"], lambda f: f["snow6"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True, labels="amt"),
-    P("snow7d", "Surface · Winter", "7 Day Snowfall (10:1)", "in", ["snow7d"], lambda f: f["snow7d"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True, labels="amt"),
+    P("snow_tot", "Surface · Winter", "Total Snowfall (10:1)", "in", ["snow_tot"], lambda f: f["snow_tot"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
+    P("snow_kuch", "Surface · Winter", "Total Snowfall (Kuchera)", "in", ["snow_kuch"], lambda f: f["snow_kuch"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
+    P("snow24", "Surface · Winter", "24 hr Snowfall (10:1)", "in", ["snow24"], lambda f: f["snow24"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
+    P("snow6", "Surface · Winter", "6 hr Snowfall (10:1)", "in", ["snow6"], lambda f: f["snow6"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
+    P("snow7d", "Surface · Winter", "7 Day Snowfall (10:1)", "in", ["snow7d"], lambda f: f["snow7d"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("qpf7d", "Surface · Precipitation", "7 Day Precipitation", "in", ["qpf7d"], lambda f: f["qpf7d"] / 25.4, QPF_LV, ListedColormap(QPF_C), extend="max", na=True),
     P("frzr_tot", "Surface · Winter", "Total Freezing Rain (Liquid Equivalent)", "in", ["frzr_tot"], lambda f: f["frzr_tot"] / 25.4, ICE_LV, ramp(ICE_C, ICE_LV), extend="max", na=True),
     P("sleet_tot", "Surface · Winter", "Total Sleet (Liquid Equivalent)", "in", ["sleet_tot"], lambda f: f["sleet_tot"] / 25.4, ICE_LV, ramp(SLEET_C, ICE_LV), extend="max", na=True),
     *[P(pid, "Ensemble · Probabilities", lab, "%", [pid], (lambda k: lambda f: f[k] * 100)(pid), lv(10, 100, 10), ramp(rp, lv(10, 100, 10)), extend="max")
       for pid, lab, rp in (("ps1", 'Probability of Snowfall ≥ 1" (Total, 10:1)', CH_SNOW), ("ps3", 'Probability of Snowfall ≥ 3" (Total, 10:1)', CH_SNOW), ("ps6", 'Probability of Snowfall ≥ 6" (Total, 10:1)', CH_SNOW),
                            ("pq05", 'Probability of Precipitation ≥ 0.5" (Total)', CH_RAIN), ("pq1", 'Probability of Precipitation ≥ 1" (Total)', CH_RAIN))],
-    dict(P("snow_mem", "Ensemble · Members", "Total Snowfall, Every Member (10:1)", "in", ["snow_mem"], lambda f: f["snow_mem"] / 25.4 * 10, SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True),
+    dict(P("snow_mem", "Ensemble · Members", "Total Snowfall, Every Member (10:1)", "in", ["snow_mem"], lambda f: f["snow_mem"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True),
          members=True, only=["conus"]),
     P("t2m_spread", "Ensemble · Spread", "2 m Temperature Spread", "°F", ["t2m_s"], lambda f: f["t2m_s"] * 1.8, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
     P("mslp_spread", "Ensemble · Spread", "Mean Sea Level Pressure Spread", "hPa", ["msl_s"], lambda f: f["msl_s"] / 100, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
     P("z500_spread", "Ensemble · Spread", "500 mb Height Spread", "dam", ["z500_s"], lambda f: f["z500_s"] / 10, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
     P("t850_spread", "Ensemble · Spread", "850 mb Temperature Spread", "°C", ["t850_s"], lambda f: f["t850_s"], lv(0, 12, 1), ramp([(0, "#ffffff"), (2, "#9ad0f0"), (5, "#f2e04a"), (8, "#e0402a"), (12, "#6b0a38")], lv(0, 12, 1)), extend="max"),
-    P("pwat", "Surface · Moisture", "Precipitable Water", "mm", ["pwat"], lambda f: f["pwat"], lv(0, 80, 4), ramp(PWAT, lv(0, 80, 4)), extend="max"),
+    P("pwat", "Surface · Moisture", "Precipitable Water", "in", ["pwat"], lambda f: f["pwat"] / 25.4, PWAT_LV, exact(PWAT_C), extend="max"),
     P("cape", "Surface · Convection", "CAPE", "J/kg", ["cape"], lambda f: f["cape"], [50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500], ramp(CAPE, [50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500]), extend="max"),
     P("cloud", "Surface · Clouds", "Total Cloud Cover", "%", ["tcc"], lambda f: f["tcc"], lv(0, 100, 10), ramp(CLOUD, lv(0, 100, 10)), extend="neither"),
     P("t850", "Upper Air · 850 mb", "850 mb Temperature", "°C", ["t850"], lambda f: f["t850"] - 273.15, T850_LV, ramp(TEMP_C, T850_LV), labels=True),
@@ -141,10 +153,8 @@ PARAMS = [
 ]
 PBYID = {p["id"]: p for p in PARAMS}
 # ---- Severe weather (spring storms) and more winter maps
-SEV = [(0, "#ffffff"), (1, "#d7f2c8"), (2, "#8fd67f"), (3, "#f2e04a"), (4, "#f2a03a"), (6, "#e0402a"), (8, "#b0186e"), (10, "#6a1b9a")]
 SHEAR = [(20, "#e8f3fb"), (30, "#9ccbeb"), (40, "#4f9ad6"), (50, "#f2d44a"), (60, "#f29a3a"), (70, "#d93a2a"), (80, "#9c1b6e"), (100, "#5a1b8a")]
 SRH = [(25, "#eef6e8"), (100, "#b8e0a0"), (150, "#6fc35a"), (200, "#f2e04a"), (300, "#f29a3a"), (400, "#d93a2a"), (600, "#9c1b6e"), (800, "#5a1b8a")]
-WCH = [(-50, "#3d0a63"), (-35, "#6c3bb8"), (-20, "#3557c8"), (-10, "#2d8fe0"), (0, "#55c3ec"), (10, "#a8e3f2"), (20, "#dff2f7"), (32, "#f2f2ea"), (50, "#f7ead2")]
 def _stp(f):
     """Significant Tornado Parameter (fixed layer): surface CAPE, the cloud-base height estimated from the
     temperature/dew point spread, 0-1 km storm-relative helicity and 0-6 km bulk shear. Above 1 favours significant tornadoes."""
@@ -157,15 +167,19 @@ def _wchill(f):
     return np.where((T <= 50) & (V > 3), W, T)
 _SH_LV, _SRH_LV, _SRH1_LV = [20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 100], [50, 100, 150, 200, 250, 300, 400, 500, 600, 800], [25, 50, 75, 100, 150, 200, 250, 300, 400, 500]
 _STP_LV, _UH_LV, _HAIL_LV = [0.5, 1, 2, 3, 4, 6, 8, 10], [25, 50, 75, 100, 150, 200, 300, 400], [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]
+# Severe scales: pale until the number that matters (tornado parameter 1, rotating storm 75, 1 inch hail), then yellow, orange, red, dark red, purple
+STP_C = ["#dcdcdc", "#ffe14a", "#f9a12b", "#ee6f1e", "#d92420", "#8c0f1c", "#9a4fd6", "#5a1b8a"]
+UH_C = ["#eceff2", "#d3d9df", "#ffe14a", "#f9942b", "#d92420", "#8c0f1c", "#9a4fd6", "#5a1b8a"]
+HAIL_C = ["#f0f0f0", "#e0e0e0", "#cecece", "#ffe75e", "#fdd02e", "#f9a12b", "#ee7420", "#d92420", "#a81220", "#8a35c0"]
 PARAMS += [
     P("shear6", "Surface · Convection", "0–6 km Bulk Shear", "kt", ["ushr6", "vshr6"], lambda f: np.hypot(f["ushr6"], f["vshr6"]) * 1.94384, _SH_LV, ramp(SHEAR, _SH_LV), wind=("ushr6", "vshr6"), extend="max"),
     P("srh3", "Surface · Convection", "0–3 km Storm-Relative Helicity", "m²/s²", ["hlcy3"], lambda f: f["hlcy3"].clip(0), _SRH_LV, ramp(SRH, _SRH_LV), extend="max"),
     P("srh1", "Surface · Convection", "0–1 km Storm-Relative Helicity", "m²/s²", ["hlcy1"], lambda f: f["hlcy1"].clip(0), _SRH1_LV, ramp(SRH, _SRH1_LV), extend="max"),
-    P("stp", "Surface · Convection", "Significant Tornado Parameter", "", ["cape", "hlcy1", "ushr6", "vshr6", "t2m", "d2m"], _stp, _STP_LV, ramp(SEV, _STP_LV), extend="max"),
-    P("uh", "Surface · Convection", "2\u20135 km Updraft Helicity (1 hr max)", "m²/s²", ["uh"], lambda f: f["uh"], _UH_LV, ramp(SRH, _UH_LV), extend="max"),
-    P("hail", "Surface · Convection", "Maximum Hail Diameter (1 hr max)", "in", ["hail"], lambda f: f["hail"] * 39.37, _HAIL_LV, ramp(SEV, _HAIL_LV), extend="max"),
-    P("wchill", "Surface · Winter", "Wind Chill", "°F", ["t2m", "u10", "v10"], _wchill, lv(-50, 50, 5), ramp(WCH, lv(-50, 50, 5))),
-    P("snod_chg", "Surface · Winter", "Snow Depth Change", "in", ["snod_chg"], lambda f: f["snod_chg"], SNOW_LV, ramp(SNOW_C, SNOW_LV), extend="max", na=True, labels="amt"),
+    P("stp", "Surface · Convection", "Significant Tornado Parameter", "", ["cape", "hlcy1", "ushr6", "vshr6", "t2m", "d2m"], _stp, _STP_LV, exact(STP_C), extend="max"),
+    P("uh", "Surface · Convection", "2\u20135 km Updraft Helicity (1 hr max)", "m²/s²", ["uh"], lambda f: f["uh"], _UH_LV, exact(UH_C), extend="max"),
+    P("hail", "Surface · Convection", "Maximum Hail Diameter (1 hr max)", "in", ["hail"], lambda f: f["hail"] * 39.37, _HAIL_LV, exact(HAIL_C), extend="max"),
+    P("wchill", "Surface · Winter", "Wind Chill", "°F", ["t2m", "u10", "v10"], _wchill, T_LV, ramp(TEMP_F, T_LV), labels=True),
+    P("snod_chg", "Surface · Winter", "Snow Depth Change", "in", ["snod_chg"], lambda f: f["snod_chg"], SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("tmax24", "Surface · Temperature", "24 hr Maximum Temperature", "°F", ["tmax24"], lambda f: f["tmax24"], T_LV, ramp(TEMP_F, T_LV), na=True),
     P("tmin24", "Surface · Temperature", "24 hr Minimum Temperature", "°F", ["tmin24"], lambda f: f["tmin24"], T_LV, ramp(TEMP_F, T_LV), na=True),
 ]
@@ -1127,7 +1141,10 @@ class ICON:
     """DWD ICON global (13 km icosahedral grid), nearest-point regridded onto a 0.2 degree latitude/longitude grid."""
     id, name, res, meteo = "icon", "ICON", "0.2°", False
     hours = list(range(0, 181, 6))
-    derived = ("crain", "csnow", "cicep", "cfrzr")
+    acc = True                                               # total precipitation and 10:1 snowfall, from DWD's running totals of precipitation and of snow
+    acc_need = ["apcp", "snowb", "t2m"]
+    acc_skip = ("snow_kuch", "sleet_tot", "frzr_tot")        # only one level of temperature aloft is read, and DWD gives no sleet or freezing rain totals
+    derived = ("crain", "csnow", "cicep", "cfrzr", "snowb")
     B = "https://opendata.dwd.de/weather/nwp/v1/m/icon/p/"
     # standard key -> (DWD variable, pressure level in Pa or None)
     fields = {"t2m": ("T_2M", None), "d2m": ("TD_2M", None), "msl": ("PMSL", None), "u10": ("U_10M", None), "v10": ("V_10M", None),
@@ -1239,6 +1256,8 @@ class ICON:
         t = out["t2m"].values; wet = pr > 0.05
         if snow is None: fr = np.where(wet, np.interp(t, [272.15, 275.15], [1, 0]), 0)
         else: fr = np.where(wet, snow / np.maximum(pr, 1e-6), 0)
+        # melted snow of these 6 hours: DWD's own amount (never more than all the precipitation), or the share guessed from the temperature
+        out["snowb"] = out["apcp"].copy(data=(np.minimum(snow, pr) if snow is not None else pr * fr).astype("float32"))
         cf = {"csnow": wet & (fr >= .7), "cicep": wet & (fr >= .3) & (fr < .7), "cfrzr": wet & (fr < .3) & (t <= 273.15)}
         cf["crain"] = wet & (fr < .3) & ~cf["cfrzr"]
         for k, m in cf.items(): out[k] = out["t2m"].copy(data=m.astype("float32"))
@@ -1737,8 +1756,18 @@ def _bands(cmap, levels):
     """Pin colour i to the band levels[i]..levels[i+1] (matplotlib otherwise spreads colours evenly by value,
     which shifts them on uneven scales such as 0.1, 1, 2 ... 60 inches of snow)."""
     from matplotlib.colors import BoundaryNorm
-    cm = cmap.copy(); cm.set_over(cmap(cmap.N - 1)); cm.set_under(cmap(0))
+    cm = cmap.copy(); cm.set_over(getattr(cmap, "own_over", None) or cmap(cmap.N - 1)); cm.set_under(cmap(0))
     return {"cmap": cm, "norm": BoundaryNorm(levels, cm.N)}
+
+def scale_ticks(cb, levels, px, size=8):
+    """Label the breaks of an exact scale: every one up to 6, then as many as fit in the `px` pixels of the colour bar."""
+    w = px / (len(levels) - 1); need = lambda x: len(f"{x:g}") * size * .82 + 5          # pixels one label takes
+    if PWAT_LV == list(levels): keep = levels[::5]
+    else:
+        keep, right = [], -1e9
+        for i, x in enumerate(levels):
+            if x <= 6 or i * w - need(x) / 2 >= right: keep.append(x); right = i * w + need(x) / 2
+    cb.set_ticks(keep); cb.ax.set_xticklabels([f"{x:g}" for x in keep])
 
 def color_keys():
     """Every map's colour scale as [low, high, "#rrggbb", (type)] bands, once for the whole site, so the Models page can
@@ -1757,7 +1786,7 @@ def color_keys():
             if p["ptype"]: K[p["id"]] = [x for nm in ("rain", "frzr", "sleet", "snow") for x in bands(ramp((PT_RAMPS_D if p.get("detail") else PT_RAMPS)[nm], p["levels"]), p["levels"], nm)]
             elif p["levels"] is not None and p["cmap"] is not None: K[p["id"]] = bands(p["cmap"], list(p["levels"]))
         except Exception as e: print("colour key", p["id"], e)
-    K["t2m@bc"] = bands(BC_CMAP, BC_LV, even=True); K["d2m@bc"] = K["t2m@bc"]; K["t850@bc"] = bands(BC_CMAP_C, BC_LV_C, even=True)
+    K["t2m@bc"] = bands(BC_CMAP, BC_LV, even=True); K["d2m@bc"] = K["wchill@bc"] = K["t2m@bc"]; K["t850@bc"] = bands(BC_CMAP_C, BC_LV_C, even=True)
     return K
 
 # Broadcast-style 2 m temperature: one continuous ramp in 1 degree steps, land only, city temperatures.
@@ -1780,7 +1809,7 @@ def _bc_cmap_c():
     cm = LinearSegmentedColormap.from_list("bcastc", pts, N=len(BC_LV_C) - 1)
     cm.set_under(BC_STOPS[0][1]); cm.set_over(BC_STOPS[-1][1]); return cm
 BC_CMAP_C = _bc_cmap_c()
-BC_STYLE = {"t2m": ("F", True), "d2m": ("F", True), "t850": ("C", False)}   # id -> (scale, land only)
+BC_STYLE = {"t2m": ("F", True), "d2m": ("F", True), "wchill": ("F", True), "t850": ("C", False)}   # id -> (scale, land only)
 CITIES = [("Seattle", 47.61, -122.33), ("Portland", 45.52, -122.68), ("San Francisco", 37.77, -122.42), ("Los Angeles", 34.05, -118.24), ("San Diego", 32.72, -117.16),
           ("Sacramento", 38.58, -121.49), ("Las Vegas", 36.17, -115.14), ("Phoenix", 33.45, -112.07), ("Tucson", 32.22, -110.97), ("Salt Lake City", 40.76, -111.89),
           ("Boise", 43.62, -116.2), ("Spokane", 47.66, -117.43), ("Reno", 39.53, -119.81), ("Denver", 39.74, -104.99), ("Albuquerque", 35.08, -106.65), ("El Paso", 31.76, -106.49),
@@ -1810,7 +1839,7 @@ def _land_mask(lon, lat):
             LO, LA = np.meshgrid(np.where(np.asarray(lon) > 180, np.asarray(lon) - 360, lon), lat)
             _LMASK[key] = shapely.contains_xy(land, LO, LA)
     return _LMASK[key]
-def _city_labels(ax, proj, pc, arr, lon, lat, R, fmt=None, skip=None):
+def _city_labels(ax, proj, pc, arr, lon, lat, R, fmt=None, skip=None, halo=2.6):
     """Temperature at each city in view, with the city name under it on zoomed maps (broadcast style)."""
     import matplotlib.patheffects as pe
     x0, x1, y0, y1 = R["ext"]; lon = np.asarray(lon); lat = np.asarray(lat); LOs = np.where(lon > 180, lon - 360, lon)
@@ -1834,10 +1863,10 @@ def _city_labels(ax, proj, pc, arr, lon, lat, R, fmt=None, skip=None):
         placed.append((qx, qy))
         ax.plot(px, py, "o", ms=2.6, color="#111", zorder=8)
         ax.annotate(fmt(v) if fmt else f"{round(v) + 0:.0f}\u00b0", (px, py), xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=10 if names else 9.5, fontweight="bold", color="#111", zorder=8,
-                    path_effects=[pe.withStroke(linewidth=2.6, foreground=(1, 1, 1, .85))])
+                    path_effects=[pe.withStroke(linewidth=halo, foreground="#ffffff")])
         if names or name in keep:
             ax.annotate(name, (px, py), xytext=(0, -3), textcoords="offset points", ha="center", va="top", fontsize=7, color="#333", zorder=8,
-                        path_effects=[pe.withStroke(linewidth=2, foreground=(1, 1, 1, .8))])
+                        path_effects=[pe.withStroke(linewidth=halo - .6, foreground="#ffffff")])
 
 def region_geo(out_dir, step=40):
     """For the Models page's click-for-a-sounding: per region, the latitude/longitude at every 40th pixel of the map
@@ -1997,7 +2026,8 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         else: arr_ = arr                                              # 850 mb: over the ocean too
         cs = ax.contourf(X, Y, arr_, levels=bc_lv, cmap=bc_cm, extend="both", antialiased=True, zorder=1)
     else:
-        cs = ax.contourf(X, Y, arr, levels=P_["levels"], extend=P_["extend"], antialiased=True, **_bands(P_["cmap"], P_["levels"]))
+        lift = .001 if hasattr(P_["cmap"], "own_over") else 0      # a value right on a break takes the colour that starts there (contourf gives it the one below)
+        cs = ax.contourf(X, Y, np.asarray(arr) + lift, levels=P_["levels"], extend=P_["extend"], antialiased=True, **_bands(P_["cmap"], P_["levels"]))
     if cont is not None and P_["cont_levels"] and not P_.get("ptype"):
         c2 = ax.contour(X, Y, cont, levels=P_["cont_levels"], colors="#1a1a1a", linewidths=.7)
         try: ax.clabel(c2, fmt="%d", fontsize=7, inline=True)
@@ -2028,7 +2058,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
             ax.add_feature(feat, facecolor="none", edgecolor=col, linewidth=lw, zorder=5.2)
     city_amt = P_["id"] in CITY_AMT and R["ext"] is not None and not P_.get("ptype")
     if city_amt:
-        _city_labels(ax, proj, pc, np.asarray(arr, dtype="float64"), lon, lat, R, fmt=lambda v: f'{v:.1f}"' if v < 10 else f'{v:.0f}"', skip=.1)
+        _city_labels(ax, proj, pc, np.asarray(arr, dtype="float64"), lon, lat, R, fmt=lambda v: (f"{v:.1f}" if v < 9.95 else f"{v:.0f}").replace(".0", "") + '"', skip=.1, halo=3.2)
     if label_data is not None and R["ext"] is not None and not bcast and not city_amt:
         import matplotlib.patheffects as pe
         v, vlon, vlat = label_data
@@ -2083,6 +2113,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     cb = fig.colorbar(cs, cax=cax, orientation="horizontal"); cb.ax.tick_params(labelsize=8, length=2)
     lv_ = P_["levels"]; nl = len(lv_)
     if bcast: cb.set_ticks(list(range(-40, 121, 10)) if bc_scale == "F" else list(range(-40, 41, 5))); cb.outline.set_visible(False)
+    elif hasattr(P_["cmap"], "own_over"): scale_ticks(cb, lv_, .62 * R["size"][0] * 100)
     elif nl > 40: cb.set_ticks(lv_[::10])
     elif nl > 14: cb.set_ticks(lv_[::2])
     cb.set_label(P_["units"], fontsize=8, labelpad=1)
@@ -2137,7 +2168,7 @@ def draw_members(P_, region, da, title_l, title_r, path):
     fig.text(.992, 1 - .21 / H, title_r, color="#f2a900", fontsize=fs, fontweight="bold", va="center", ha="right")
     if cs is not None:
         cax = fig.add_axes([.06, .36 / H, .46, .12 / H]); cb = fig.colorbar(cs, cax=cax, orientation="horizontal")
-        cb.set_ticks([1, 2, 4, 6, 10, 14, 18, 24, 32, 40, 60]); cb.ax.tick_params(labelsize=7, length=2); cb.set_label("in", fontsize=7, labelpad=1)
+        cb.ax.tick_params(labelsize=7, length=2); scale_ticks(cb, P_["levels"], .46 * W * 100, 7); cb.set_label("in", fontsize=7, labelpad=1)
     fig.text(.992, .5 / H, f"Each small map is one of the {len(names)} ensemble runs. Click one to open it big.", fontsize=7.5, color="#333", ha="right", va="center")
     fig.text(.992, .2 / H, "communicatewx.com", fontsize=8.5, fontweight="bold", color="#2563b0", ha="right", va="center")
     to_webp(fig, path); plt.close(fig)
@@ -2340,7 +2371,7 @@ def warm_cartopy():
     for nm in ("land", "lakes"): shp.natural_earth(resolution="50m", category="physical", name=nm)
     _land()                                                    # build once before the workers fork
 
-RENDER_VERSION = 10   # bump when map styling changes so cached frames are redrawn
+RENDER_VERSION = 11   # bump when map styling changes so cached frames are redrawn
 
 MEM_SNOW = {"eps", "aifsens", "geps", "aigefs", "gefs", "reps"}
 
@@ -2351,6 +2382,7 @@ def model_params(S):
     if S.id in MEM_SNOW: keys.add("snow_mem")                  # ensembles whose member snow totals are kept: member snowfall maps
     if "snod" not in S.fields: keys.discard("snod_chg")
     if "tmax" not in S.fields: keys -= {"tmax24", "tmin24"}
+    keys -= set(getattr(S, "acc_skip", ()))
     only = getattr(S, "params_only", None)
     return [p for p in PARAMS if all(k in keys for k in p["need"]) and (only is None or p["id"] in only) and (p["id"] != "tcwind" or getattr(S, "tropical", False))]
 
