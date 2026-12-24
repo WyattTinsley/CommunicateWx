@@ -50,9 +50,9 @@ CAPE = [(0, "#ffffff"), (100, "#c6f0c0"), (500, "#6fce6a"), (1000, "#f2e04a"), (
 CLOUD = [(0, "#2a6fd0"), (30, "#9ab8d8"), (60, "#c8d0d8"), (100, "#f4f6f8")]
 # Precipitable water in inches: tan under 0.5 (dry), greens to 1, blues to 1.5, purples to 2, pinks above
 PWAT_LV = [round(.1 * i, 1) for i in range(26)]
-PWAT_C = ["#f8efdb", "#efe0bd", "#e4cf9f", "#d8bd83", "#caa968", "#cdecb8", "#a9db92", "#82c76f", "#57ae50", "#2f9239",
-          "#b5dcf8", "#86c1f0", "#579fe2", "#2f7acb", "#1a56a8", "#cbb2ee", "#ae88e0", "#8f5fcf", "#7039b8", "#521a96",
-          "#ffc9e4", "#ff9fcd", "#fb72b3", "#ee4597", "#d41f7c", "#a80d5e"]
+PWAT_C = ["#fbf5e6", "#f5eacb", "#eedeb1", "#e6d199", "#ddc483", "#b9dc9a", "#9bcd80", "#7cbd69", "#5dac55", "#3f9a45",
+          "#5fb0e6", "#469bdb", "#3085cd", "#1f6ebb", "#1557a4", "#6a45b4", "#5d37a2", "#502a90", "#431e7d", "#36136a",
+          "#f04fa6", "#f56db6", "#f98ac5", "#fca5d3", "#febfe0", "#ffd9ec"]
 
 def lv(lo, hi, st): return list(np.arange(lo, hi + st / 2, st))
 VORT_LV = lv(12, 52, 2)              # absolute vorticity, 10^-5 per second: Earth's own spin is about 10 at mid-latitudes
@@ -2054,6 +2054,8 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
             if region != "nh": lines.append((cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), .8 if big else 1.1, "#1e1e1e"))
             for feat, lw, col in lines:
                 ax.add_feature(feat, facecolor="none", edgecolor=(1, 1, 1, .8), linewidth=lw + 1.8, zorder=5)
+        elif hasattr(P_["cmap"], "own_over"):                        # scales with very dark colours: a faint light edge keeps the state lines visible
+            for feat, lw, col in lines: ax.add_feature(feat, facecolor="none", edgecolor=(1, 1, 1, .55), linewidth=lw + .8, zorder=5)
         for feat, lw, col in lines:
             ax.add_feature(feat, facecolor="none", edgecolor=col, linewidth=lw, zorder=5.2)
     city_amt = P_["id"] in CITY_AMT and R["ext"] is not None and not P_.get("ptype")

@@ -144,9 +144,11 @@ window.obsPage=function(){
   function show(){const vis=(e,on)=>{e.style.display=on?"":"none"};vis(vl,S.tab==="st");vis(sl,S.tab==="snow");vis(mapEl,S.tab==="st");vis(snowBox,S.tab==="snow");vis(key,S.tab==="st");snowBox.hidden=false;
     if(S.tab==="st"){setTimeout(()=>map.invalidateSize(),0);plot();key.textContent=S.v==="wind"?"Wind in knots: speed, G = gust; arrows point where the wind blows.":S.v==="mslp"?"Sea level pressure in millibars (mb).":"Tap a number for the station and time."}
     else snow()}
-  function snow(){const now=new Date(),tries=[],per=S.sn==="48h"?"48h":S.sn==="72h"?"72h":S.sn==="season"?"season":"24h";for(let k=0;k<6;k++){const t=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),Math.floor(now.getUTCHours()/6)*6)-k*6*36e5);
+  async function snow(){const now=new Date(),tries=[],per=S.sn==="48h"?"48h":S.sn==="72h"?"72h":S.sn==="season"?"season":"24h";for(let k=0;k<6;k++){const t=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),Math.floor(now.getUTCHours()/6)*6)-k*6*36e5);
       const ym=t.toISOString().slice(0,7).replace("-",""),stamp=t.toISOString().slice(0,13).replace(/[-T]/g,"");
       tries.push(`https://www.nohrsc.noaa.gov/snowfall/data/${ym}/sfav2_CONUS_${per==="season"?"2025093012_to_"+stamp:per+"_"+stamp}.png`)}
+    const own=await fetch("data/obs-snow.json?t="+Math.floor(Date.now()/3e5)).then(r=>r.ok?r.json():null).catch(()=>null);if(S.tab!=="snow"||S.sn!==per)return;   // our own drawing in the model snowfall colors; NOAA's picture is the backup
+    if(own&&own[per])tries.unshift(`data/${own[per].file}?v=${encodeURIComponent(own[per].valid)}`);
     let k=0;const none=snowBox.querySelector(".note b");if(none)none.remove();snowImg.style.display="";
     snowImg.onerror=()=>{k++;if(k<tries.length){snowImg.src=tries[k];return}snowImg.style.display="none";if(!snowBox.querySelector(".note b"))snowBox.querySelector(".note").prepend(h("b",{text:"The latest snowfall map isn't available right now. "}))};
     if(per==="season"){const y=now.getUTCMonth()>=9?now.getUTCFullYear():now.getUTCFullYear()-1;tries.forEach((u,i)=>tries[i]=u.replace(/\d{10}_to_/,`${y}093012_to_`))}

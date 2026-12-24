@@ -340,6 +340,9 @@ try:
     sys.path.insert(0, str(ROOT / "scripts")); import models
     KEYS = models.color_keys(); STYLE = models.RENDER_VERSION          # the colours the keys belong to
 except Exception as e: KEYS = {}; STYLE = None; print("colour keys failed:", e)
+try:                                                          # observed snowfall, in the model snowfall colours
+    import obs_snow; obs_snow.draw(str(OUT))
+except Exception as e: print("observed snow:", type(e).__name__, str(e)[:120])
 try:                                                          # active hurricanes for the Outlooks page (NHC sends no CORS header)
     r = requests.get("https://www.nhc.noaa.gov/CurrentStorms.json", timeout=20); r.raise_for_status(); (OUT / "tropics.json").write_text(r.text)
 except Exception as e:
