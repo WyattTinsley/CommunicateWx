@@ -2295,6 +2295,7 @@ def work(args):
             elif R["ext"] is not None and len(lon) < 160 and np.isfinite(arr).all():   # (fields with gaps, like waves with no values over land, are upsampled gap-safe in draw_map)
                 k = max(2, 200 // len(lon))
                 arr, plon, plat = smooth(arr, lon, lat, k)
+                arr = np.clip(arr, arr0.min(), arr0.max())            # the smooth curve can overshoot (it printed snowfall below zero)
                 if cont is not None: cont = smooth(cont, lon, lat, k)[0]
             if os.environ.get("MODEL_TRACE"):
                 a0 = arr[0] if isinstance(arr, tuple) else arr
