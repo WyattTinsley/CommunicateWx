@@ -198,6 +198,21 @@ jobs:
           awk -F'\t' '{ p = $2; sub(/-[0-9]+$/, "", p); if (++n[p] > 2) print $1 }' caches.tsv > old.txt
           echo "deleting $(wc -l < old.txt) old ones"
           while read -r id; do gh api -X DELETE "repos/$REPO/actions/caches/$id" --silent || true; done < old.txt
+      # GitHub's timer often runs late, so the builds also start the GFS fast lane when a run is due (lane.yml waits for
+      # it and stops at once if there is nothing to do).
+      - name: Start the GFS fast lane when a run is due
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          m=$(( ( $(date -u +%s) % 21600 ) / 60 ))       # minutes into the 6-hour cycle; the GFS starts 3 h 30 min after its run time
+          if [ "$m" -lt 192 ] || [ "$m" -gt 290 ]; then echo "no GFS run due"; exit 0; fi
+          for s in queued in_progress waiting pending requested; do
+            n=$(gh api "repos/$REPO/actions/workflows/lane.yml/runs?status=$s&per_page=5" -q '.workflow_runs | length')
+            if [ "$n" -gt 0 ]; then echo "the fast lane is already on"; exit 0; fi
+          done
+          gh api -X POST "repos/$REPO/actions/workflows/lane.yml/dispatches" -f ref=main && echo "fast lane started"
       - name: Queue the next build
         env:
           GH_TOKEN: ${{ github.token }}

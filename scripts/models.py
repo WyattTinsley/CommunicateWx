@@ -2389,14 +2389,19 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=Fal
         os.environ.setdefault("CWX_ACC_DIR", str(cache / "acc"))
         try: _acc.ensure(mid, run, [h for h in (getattr(S, "acc_hours", None) or S.hours) if h <= max(todo)], procs=procs or getattr(S, "procs", None) or os.cpu_count() or 2)
         except Exception as e: notes.append(f"totals records: {type(e).__name__}: {str(e)[:100]}")
-    # With a processor to spare (one new hour, two processors) the hour's maps are shared out between them, so a fresh
-    # hour is on the site in about half the time. Maps that need the run's totals stay together: those are worked out once.
+    # With processors to spare (one new hour, two or four of them) the hour's maps are shared out between them, so a fresh
+    # hour is on the site in a fraction of the time. Maps that need the run's totals stay together: those are worked out once.
     np_ = procs or getattr(S, "procs", None) or os.cpu_count() or 2
     parts = 1
     if split and todo and np_ >= 2 * len(todo) and len(ids) > 8:
         tot = [i for i in ids if any(k in _acc.KEYS + _acc.WEEK for k in PBYID[i]["need"])]; rest = [i for i in ids if i not in tot]
-        n = max(0, len(ids) // 2 - len(tot)); halves = [tot + rest[:n], rest[n:]]; parts = 2
-        jobs = [(mid, run.isoformat(), f, outroot, h_) for f in todo for h_ in halves]
+        if np_ < 4 * len(todo):
+            parts = 2; n = max(1, len(ids) // 2 - len(tot)); shares = [tot + rest[:n], rest[n:]]
+        else:                                                  # four or more: small shares keep every processor busy to the end (totals first, they take longest)
+            k_ = min(4, len(tot)); shares = [tot[j::k_] + rest[j:j + 1] for j in range(k_)]; more = rest[k_:]
+            shares += [more[j::6] for j in range(6) if more[j::6]]; parts = len(shares)
+        # (a share of totals only gets one ordinary map too: with no field to download, the hour would count as not out yet)
+        jobs = [(mid, run.isoformat(), f, outroot, h_) for f in todo for h_ in shares]
     else: jobs = [(mid, run.isoformat(), f, outroot, ids) for f in todo]
     tf = cache / mid / "tries.json"                             # how often each hour came in incomplete
     try: tries = json.loads(tf.read_text())
