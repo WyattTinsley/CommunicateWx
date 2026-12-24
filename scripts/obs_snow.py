@@ -19,12 +19,14 @@ def grid(per, now):
         with tempfile.NamedTemporaryFile(suffix=".nc", delete=False) as fh: fh.write(r.content)
         try:
             with xr.open_dataset(fh.name) as ds:
-                v = next(ds[n] for n in ds.data_vars if ds[n].ndim >= 2).squeeze(drop=True).load()
+                ll = ({"lat", "latitude"}, {"lon", "longitude"})             # the file also holds the grid boxes' corners: take the lat x lon field
+                v = next(v for v in (ds[n].squeeze(drop=True) for n in ds.data_vars) if v.ndim == 2 and v.dims[0] in ll[0] and v.dims[1] in ll[1]).load()
         finally: os.remove(fh.name)
         la, lo = v[v.dims[0]].values, v[v.dims[1]].values; a = np.asarray(v.values, "float32")
         if la[0] > la[-1]: a, la = a[::-1], la[::-1]
         unit = str(v.attrs.get("units", "")).lower()
         a = np.where(np.isfinite(a) & (a >= 0), a, np.nan) * (1 if unit.startswith("in") else 1 / 25.4 if unit.startswith("mm") else 39.37)
+        if not np.isfinite(a).any() or np.nanmedian(a) > 100: raise ValueError(f"unlikely amounts in {v.name} ({unit})")
         return a, lo, la, t
     return None
 
