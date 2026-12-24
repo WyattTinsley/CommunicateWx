@@ -2118,8 +2118,8 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     elif hasattr(P_["cmap"], "own_over"): scale_ticks(cb, lv_, .62 * R["size"][0] * 100)
     elif nl > 40: cb.set_ticks(lv_[::10])
     elif nl > 14: cb.set_ticks(lv_[::2])
-    cb.set_label(P_["units"], fontsize=8, labelpad=1)
-    fig.text(.012, .012, "CommunicateWx", fontsize=7.5, color="#888", va="bottom")
+    cb.set_label(P_["units"], fontsize=8, labelpad=-1)
+    fig.text(.988, .018, "CommunicateWx", fontsize=7.5, color="#888", ha="right", va="bottom")      # right side: on the left it covered the first numbers of the colour bar
     to_webp(fig, path); plt.close(fig)
 
 def mem_label(nm):
