@@ -2564,10 +2564,12 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=Fal
         if np_ < 4 * len(todo):
             parts = 2; n = max(1, len(ids) // 2 - len(tot) - len(chg)); shares = [tot + chg + rest[:n], rest[n:]]
         else:                                                  # four or more: small shares keep every processor busy to the end (totals first, they take longest)
-            k_ = min(4, len(tot)); shares = [tot[j::k_] + rest[j:j + 1] for j in range(k_)]; more = rest[k_:]
+            # (a share of totals gets one ordinary map too, one this model has a field for: with nothing to download the hour would
+            # count as not out yet. The AI GFS has no dew point, so its share of totals plus the dew point map never finished.)
+            k_ = min(4, len(tot)); have_ = set(getattr(S, "fields", None) or ()); own = [i for i in rest if not have_ or have_ & set(PBYID[i]["need"])][:k_]
+            shares = [tot[j::k_] + own[j:j + 1] for j in range(k_)]; more = [i for i in rest if i not in own]
             shares += ([chg + more[:1]] if chg else []); more = more[1:] if chg else more
             shares += [more[j::6] for j in range(6) if more[j::6]]; parts = len(shares)
-        # (a share of totals only gets one ordinary map too: with no field to download, the hour would count as not out yet)
         jobs = [(mid, run.isoformat(), f, outroot, h_) for f in todo for h_ in shares]
     else: jobs = [(mid, run.isoformat(), f, outroot, ids) for f in todo]
     tf = cache / mid / "tries.json"                             # how often each hour came in incomplete
