@@ -24,7 +24,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - `index.html` + app.js: Home (your weather, next 18 h, what changed, latest maps, Buy Me a Coffee box). Since Dec 25 2026 the hero is the satellite picture with bubbles on it: `nlHome()` moves `.yw-grid` into `.hero` (town saved, `.nl-hastown`) or into `.hero-in` (no town). No radar on Home (Wyatt).
 - `forecast.js`: My Forecast (NWS forecast + discussion, hourly 48 h, 7 day cards).
 - `smooth.js`: the US radar (NOAA MRMS, WebGL layer `SmoothRadar`, scan list `smoothScans()`); radar.js uses it for "US radar" and falls back to the IEM mosaic.
-- `radar.js`: radar (IEM NEXRAD single site/mosaic, HRRR future, Rain / Snow / Ice = IEM n0q reflectivity coloured by Environment Canada GeoMet precip type, warnings/zones, map style menu, county lines).
+- `radar.js`: radar (IEM NEXRAD single site/mosaic, HRRR future, warnings/zones, map style menu, county lines).
 - `models.html` / app.js: model maps (Share, Trend, Compare, color strength, Run + Region dropdowns above the map, favorites; Long Range tab).
 - `meteo.js`: Meteograms (deterministic editorial charts; ensemble Member View & Mean grids, plumes, spread, multi-run).
 - `outlooks.js`, `learn.js` (glossary, help text), `about.html` (bio, links, legal), `tropical.html` (coming soon), `whatsnew.html`.
