@@ -307,7 +307,10 @@ async function forecastPage(){
     const slug=a.n.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),co=safe("share card:",()=>cardFacts(a,days,story,tz));CARD=co&&{o:co,a,tz,name:"forecast-"+slug};
     const od=safe("snow day:",()=>snowDayOdds(a,ens,dets,hrly||[],tz));
     if(od)sdb=snowDayBox(od,a,()=>sharePanel(shp,{town:a.n,date:od.day.replace(/^(\w{3})\w*, (\w{3})\w*/,"$1, $2"),head:"Snow day chance",big:od.any+"%",sub:["delay or closing",`${od.closed}% closed`,`${od.delay}% delay`],lines:[od.word+".",...od.why.slice(0,2),"Just for fun. Your school makes the call."],foot:"What's your snow day chance?"},a,tz,"snow-day-"+slug));
-    return[head,nws,banner,tlb,sdb,dg,hourly,plans,
+    // two cards that fetch their own data and stay hidden when there is nothing to say
+    const n2b=h("section",{class:"wk ptl n2",id:"next2",hidden:true}),wrb=h("section",{class:"wk ptl wr",id:"why",hidden:true});
+    next2(n2b,a,apo,dets,hrly||[],tz).then(()=>glossify(n2b)).catch(e=>console.warn("next 2 hours:",e));whyRain(wrb,a,dets,tz).catch(e=>console.warn("why rain:",e));
+    return[head,nws,banner,n2b,tlb,wrb,sdb,dg,hourly,plans,
       h("details",{class:"fc-more"},[h("summary",{},[h("b",{text:"The models behind it"}),h("span",{text:"How they compare, what changed since the last run, and where the numbers come from"})]),h("section",{class:"wk fc-agree"},[h("h3",{text:"Do the models agree?"}),strip,strip?h("details",{class:"ag-num"},[h("summary",{text:"Model by model numbers for the week"}),tbl]):tbl,
       dets.some(d=>!whole.includes(d.m.name))?h("p",{class:"note",text:"Greyed rows don't reach the end of the week (a run still coming in, or a model that only runs a few days), so their totals are short and they're left out of the week numbers."}):null,
       dets.some(d=>d.older)?h("p",{class:"note",text:"A run time next to a model means its newest run is still coming in, so this uses its last complete run."}):null,h("p",{class:"note",text:"The day cards take highs and lows from the hourly models (HRRR, RRFS) while those reach. The rows here use each model's own 6-hour values, so true extremes can be a degree or two beyond these."})]),trendEl,
@@ -472,3 +475,101 @@ async function sharePanel(box,o,a,tz,name){
     box.replaceChildren(h("div",{class:"fshare-h"},[h("h3",{text:"Share this forecast"}),h("button",{class:"fsb fshare-x",type:"button",text:"Close",onclick(){box.hidden=true}})]),h("div",{class:"fshare-r"},[one(sq,"square",name+"-post.png"),one(ta,"tall (stories)",name+"-story.png")]),msg);
     box.scrollIntoView({block:"nearest",behavior:"smooth"})}
   catch(e){console.warn("share picture:",e);box.replaceChildren(h("p",{class:"note",text:"Couldn't make the picture. Try again in a minute."}))}}
+// ---------------------------------------------------------------- Next 2 hours: the radar moved ahead for the first hour, the newest hourly model after it
+const N0Q_PAL="85718f85728f86738d87758b87768b887789897987897a878a7b858b7d848b7e848c7f828d81808d82808e837e8f847c8f857c90877b918879918979928b77938d759691539894579b975b9d9a60a09d64a3a068a5a36da8a671aaa976adac7ab0af7eb2b283b7b88cbabb90bdbe94bfc199c2c49dc4c7a2c7caa6cacdaaccd0afd2d4b4cfd2b4c9ccb4c6c9b4c3c7b4c0c4b4bdc1b4b9beb4b6bbb4b3b9b4b0b6b4adb3b4aab0b4a4abb4a0a8b49da5b49aa2b497a0b4949db4919ab4949bb59098b48c95b38892b2808cb07c89af7886ae7483ac7080ab6c7daa6779a96376a85f73a75b70a6576da44f67a24b64a14761a0435e9f415b9e4361a24568a6486faa4a76ae4d7db24f84b6518bbb5699c3599fc75ba6cb5eadcf60b4d462bbd865c2dc67c9e06ad0e46fd6e868d6d759d6b352d6a24bd69043d67e3cd66d35d65b11d51811d11710cd1710c81610";
+// Four radar pictures (now, 10, 20 and 30 minutes ago) around the town, as dBZ on a 256 x 256 grid of about half a mile
+async function radarAround(lat,lon){
+  const RT="https://mesonet.agron.iastate.edu/",Z=7,N=2**Z,x=(lon+180)/360*N*256,y=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*N*256,x0=Math.floor(x)-128,y0=Math.floor(y)-128;
+  const meta=await fetch(`${RT}data/gis/images/4326/USCOMP/n0q_0.json?t=${Math.floor(Date.now()/6e4)}`).then(r=>r.json()),valid=Date.parse(meta.meta.valid);
+  if(!(Date.now()-valid<25*6e4))throw new Error("radar is late");
+  const pal=new Map();for(let i=0;i*6<N0Q_PAL.length;i++)pal.set(parseInt(N0Q_PAL.substr(i*6,6),16),-32+i*.5);const top=-32+N0Q_PAL.length/12;
+  const frames=await Promise.all([0,10,20,30].map(async m=>{const cv=document.createElement("canvas");cv.width=cv.height=256;const c=cv.getContext("2d",{willReadFrequently:true}),job=[];
+    for(let i=Math.floor(x0/256);i<=Math.floor((x0+255)/256);i++)for(let j=Math.floor(y0/256);j<=Math.floor((y0+255)/256);j++)
+      job.push(fetch(`${RT}cache/tile.py/1.0.0/nexrad-n0q-900913${m?`-m${m}m`:""}/${Z}/${i}/${j}.png?t=${Math.floor(Date.now()/3e5)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()}).then(b=>createImageBitmap(b)).then(im=>c.drawImage(im,i*256-x0,j*256-y0)));
+    await Promise.all(job);const d=c.getImageData(0,0,256,256).data,o=new Float32Array(65536);
+    for(let k=0;k<65536;k++){if(d[k*4+3]<128){o[k]=-32;continue}const v=pal.get(d[k*4]<<16|d[k*4+1]<<8|d[k*4+2]);o[k]=v??top}       // past the end of the table is hail-size echo
+    return o}));
+  return{valid,frames,mpp:40075/(N*256)*Math.cos(lat*Math.PI/180)}}
+// How the rain or snow moved in the last 20 to 30 minutes: the shift that lines the older picture up best with the newest one
+function radarMotion(F,mpp){
+  const half=(f)=>{const o=new Uint8Array(16384);for(let j=0;j<128;j++)for(let i=0;i<128;i++){const k=j*512+i*2,v=Math.max(f[k],f[k+1],f[k+256],f[k+257]);o[j*128+i]=v>=8?Math.min(5,1+Math.floor((v-8)/8)):0}return o};
+  const now=half(F[0]);let best=null;
+  for(const[k,min]of[[2,20],[3,30]]){const old=half(F[k]);let n=0;for(const v of old)if(v)n++;if(n<60)continue;const R=Math.min(40,Math.ceil(110*min/60/mpp/2));      // up to about 70 mph
+    let b=null;const at=(dx,dy,st)=>{let s=0,a=0,c=0;for(let j=0;j<128;j+=st)for(let i=0;i<128;i+=st){const x=i-dx,y=j-dy;if(x<0||y<0||x>127||y>127)continue;const p=now[j*128+i],q=old[y*128+x];s+=p*q;a+=p*p;c+=q*q}return a&&c?s/Math.sqrt(a*c):0};
+    for(let dy=-R;dy<=R;dy+=2)for(let dx=-R;dx<=R;dx+=2){const s=at(dx,dy,2);if(!b||s>b.s)b={s,dx,dy}}
+    const c0=b;b=null;for(let dy=c0.dy-2;dy<=c0.dy+2;dy++)for(let dx=c0.dx-2;dx<=c0.dx+2;dx++){const s=at(dx,dy,1);if(!b||s>b.s)b={s,dx,dy}}
+    if(!best||b.s>best.s)best={s:b.s,vx:b.dx*2/min,vy:b.dy*2/min}}
+  return best&&best.s>=.35?best:null}
+// Every 5 minutes for 2 hours: {t, v: 0 dry, 1 light, 2 steady, 3 heavy}
+function nowSteps(R,V,fine,obsWet){
+  const now=Date.now(),lvl=(p,sn)=>p<(sn?.003:.006)?0:p<(sn?.03:.08)?1:p<(sn?.1:.3)?2:3,out=[];
+  const model=t=>{for(const s of fine){const i=s.hrs.findIndex(x=>x>=t);if(i>0&&s.hrs[i]-s.hrs[i-1]<=36e5&&s.v.p1&&s.v.p1[i]!=null)return{p:s.v.p1[i],ty:s.v.ty?s.v.ty[i]:null,T:s.v.t2m?s.v.t2m[i]:null}}return null};
+  for(let k=0;k<24;k++){const t=now+(k+.5)*3e5,m=model(t),age=(t-R.valid)/6e4;let v=m?lvl(m.p,m.ty===1):0;
+    if(V!==null&&k<12){const cx=128-V.vx*age,cy=128-V.vy*age,r=1.5+k*.35;let n=0,w=0,mx=-32;                      // where the air over the town will have come from, a little wider the further ahead
+      for(let j=Math.floor(cy-r);j<=cy+r;j++)for(let i=Math.floor(cx-r);i<=cx+r;i++){if(i<0||j<0||i>255||j>255)continue;const z=R.frames[0][j*256+i];n++;if(z>=(m&&m.ty===1?5:12)){w++;mx=Math.max(mx,z)}}
+      const sn=m&&m.ty===1;if(n)v=w/n<.4?0:sn?(mx<20?1:mx<32?2:3):mx<28?1:mx<42?2:3;else v=null}
+    if(v===null)v=m?lvl(m.p,m.ty===1):0;
+    if(obsWet&&k<4)v=Math.max(v,1);                                                                              // the airport says it is falling: light snow often slips under the radar beam
+    out.push({t:now+k*3e5,v,ty:m&&m.ty!=null?m.ty:m&&m.T!=null&&m.T<=33?1:0})}
+  for(let k=1;k<23;k++)if(out[k].v===0&&out[k-1].v&&out[k+1].v)out[k].v=1;else if(out[k].v&&!out[k-1].v&&!out[k+1].v)out[k].v=0;      // single 5-minute flips are noise
+  return out}
+async function next2(el,a,apo,dets,hrly,tz){
+  if(!apo||["AK","HI","PR"].includes(a.st))return;const fine=FC.hours(dets,hrly).fine;if(!fine.length)return;
+  const la=a.place?a.lat:apo.lat,lo=a.place?a.lon:apo.lon,[R,o]=await Promise.all([radarAround(la,lo),nwsObs(apo).catch(()=>null)]);
+  const said=o&&o.station===apo.id&&Date.now()-Date.parse(o.timestamp)<70*6e4?String(o.textDescription||""):"",wetSaid=/(rain|snow|drizzle|sleet|ice pellets|storm|wintry|flurr)/i.test(said)&&!/vicinity|blowing/i.test(said);
+  const echo=R.frames.some(f=>f.some(z=>z>=8)),V=echo?radarMotion(R.frames,R.mpp):{vx:0,vy:0,none:true};
+  const S=nowSteps(R,V,fine,wetSaid);if(wetSaid)S.slice(0,3).forEach(x=>{if(/snow|flurr/i.test(said)&&!/rain|drizzle/i.test(said))x.ty=x.ty===0?1:x.ty;else if(/^(light |heavy )?(rain|drizzle|thunder)/i.test(said))x.ty=0});
+  const clock=t=>new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric",minute:"2-digit"}).format(new Date(Math.round(t/3e5)*3e5)),nm=x=>["rain","snow","sleet","freezing rain"][x.ty]||"rain",cap=s=>s[0].toUpperCase()+s.slice(1);
+  const i0=S.findIndex(x=>x.v),r5=k=>k<=0?"a few":String(Math.max(5,k*5)),long=k=>k>=12&&k<14?"about an hour":k>=22?"at least 2 hours":k>=14?`about ${Math.round(k/6)/2===1.5?"an hour and a half":Math.round(k/6)/2+" hours"}`.replace("1 hours","an hour"):`about ${r5(k)} minutes`;
+  let say,dry=false;
+  if(i0<0){say="Dry for the next 2 hours.";dry=true}
+  else{let e=i0;while(e<24&&S[e].v)e++;const c=S.findIndex((x,i)=>i>i0&&i<e&&x.ty!==S[i0].ty),k=nm(S[i0]),more=S.findIndex((x,i)=>i>e&&x.v);
+    say=c>0?`${i0===0?cap(nm(S[0]))+" now":`Dry now. ${cap(nm(S[i0]))} starts in ${long(i0)}`}, changing to ${nm(S[c])} around ${clock(S[c].t)}${e>=24?"":`, then dry by about ${clock(S[e].t)}`}.`:i0===0?(e>=24?`${cap(k)} for at least the next 2 hours.`:`${cap(k)} for ${long(e)} more, then ${more>0?`a break until about ${clock(S[more].t)}`:"dry"}.`):`Dry now. ${cap(k)} starts in ${long(i0)}${e>=24?"":`, and lasts ${long(e-i0)}`}.`}
+  const bar=h("div",{class:"n2-bar",role:"img","aria-label":say},S.map(x=>{const b=h("i",{title:`${clock(x.t)}: ${x.v?["","light ","steady ","heavy "][x.v]+nm(x):"dry"}`});b.style.height=[6,38,68,100][x.v]+"%";b.style.background=x.v?PT[x.ty][1]:"var(--tl-dry)";return b}));
+  const tk=h("div",{class:"n2-tk"},["Now",30,60,90,120].map(m=>h("span",{text:m==="Now"?m:clock(Math.round((Date.now()+m*6e4)/3e5)*3e5)})));
+  const kinds=[...new Set(S.filter(x=>x.v).map(x=>x.ty))];
+  el.replaceChildren(h("h3",{text:"Next 2 hours"}),h("p",{class:"ptl-sub",text:a.n}),h("p",{class:"ptl-say",text:say}),...(dry?[]:[bar,tk,h("div",{class:"n2-lg"},[...kinds.map(k=>{const i=h("i");i.style.background=PT[k][1];return h("span",{},[i,PT[k][0]])}),h("span",{text:"Taller bars mean heavier"})])]),
+    h("p",{class:"note",text:`${V?`The first hour is the ${clock(R.valid)} radar moved ahead${V.none?"":" at the speed it has been moving"}, and the second hour is the`:"The radar echoes are changing too fast to follow, so this is the"} ${fine[0].name} model.${wetSaid?` ${apo.id} is reporting ${said.toLowerCase()} now.`:""} The timeline below is the model alone, so its times can differ.`}));
+  el.hidden=false}
+// ---------------------------------------------------------------- Why rain, and not snow? The temperature of the air over the town, from the ground to 12,000 feet (GFS)
+async function whyRain(el,a,dets,tz){
+  const g=dets.find(d=>d.m.id==="gfs");if(!g||!g.A.v.apcp||!g.A.v.sn6)return;
+  const G=(X=>{const r0=Date.parse(X.run+"Z"),V=g.A.v,grow=(k,i)=>V[k]&&i&&V[k][i]!=null&&V[k][i-1]!=null?V[k][i]-V[k][i-1]:0;return X.hours.map((f,i)=>({t:r0+f*36e5,dt:i?(f-X.hours[i-1]):6,q:i&&V.apcp[i]!=null?V.apcp[i]*(f-X.hours[i-1])/6:0,ty:grow("zr",i)>=.01?3:grow("ip",i)>=.02?2:(V.sn6[i]||0)/10>=.5*(V.apcp[i]||0)?1:0}))})(g.D);
+  const L=await fetch("https://maps.communicatewx.com/snd/gfs/latest.json?t="+Math.floor(Date.now()/3e5)).then(r=>r.json()),J=await fetch(`${L.base}/${a.st}.json`).then(r=>r.json()),X=J.ap[a.id];if(!X)return;
+  const run=Date.parse(J.run+"Z"),now=Date.now(),FT=3.28084,TOP=12000;
+  // each column: [height above the ground (ft), temperature (C)], ground first
+  const C=J.hours.map((f,i)=>{const[ps,t2]=X.s[i],z=X.z[i],lv=J.levels;let k=lv.findIndex(p=>p<ps);if(k<0)return null;
+      const z0=k>0?z[k-1]+(z[k]-z[k-1])*Math.log(lv[k-1]/ps)/Math.log(lv[k-1]/lv[k]):z[0]-8000*Math.log(ps/lv[0]),p=[[0,t2]];
+      for(;k<lv.length;k++){const y=(z[k]-z0)*FT;if(y>80&&X.t[i][k]!=null)p.push([y,X.t[i][k]]);if(y>TOP)break}return{t:run+f*36e5,p}}).filter(Boolean);
+  if(C.length<3)return;const end=C[C.length-1].t,at=(p,y)=>{for(let k=1;k<p.length;k++)if(p[k][0]>=y){const[a0,b0]=p[k-1],[a1,b1]=p[k];return b0+(b1-b0)*(y-a0)/(a1-a0)}return p[p.length-1][1]};
+  const col=t=>{let k=C.findIndex(c=>c.t>=t);if(k<0)k=C.length-1;if(k<1)k=1;const w=Math.max(0,Math.min(1,(t-C[k-1].t)/(C[k].t-C[k-1].t)));return y=>at(C[k-1].p,y)*(1-w)+at(C[k].p,y)*w};
+  const depth=t=>{const c=col(t);if(c(0)<=0)return 0;for(let y=100;y<=TOP;y+=100)if(c(y)<=0)return y;return TOP},aloft=t=>{const c=col(t);let m=-99;for(let y=1500;y<=9000;y+=250)m=Math.max(m,c(y));return m};
+  // the first wet spell in the next 5 days that is not plain snow or plain warm rain
+  const W=G.filter(x=>x.t>now&&x.t<=end);let ev=null;
+  for(let i=0;i<W.length&&!ev;i++){if(W[i].q<.04)continue;let j=i;for(let k=i+1;k<W.length&&W[k].t-W[j].t<=12*36e5;k++)if(W[k].q>=.04)j=k;const H=W.slice(i,j+1).filter(x=>x.q>=.04),ds=H.map(x=>depth(x.t-x.dt*18e5)),q=H.reduce((s,x)=>s+x.q,0);
+    if(q>=.05&&(H.some(x=>x.ty>1)||H.some((x,n)=>x.ty===0&&ds[n]>=900)&&(H.some(x=>x.ty)||Math.min(...ds)<=3000)))ev={H,ds,t0:H[0].t-H[0].dt*36e5,t1:H[H.length-1].t};i=j}
+  if(!ev)return;
+  const t0=Math.max(ev.t0-6*36e5,C[0].t,now-3*36e5),t1=Math.min(Math.max(ev.t1+6*36e5,t0+24*36e5),t0+66*36e5,end),kinds=ev.H.map(x=>x.ty),ice=kinds.some(k=>k>1),snow=kinds.includes(1);
+  const hr=t=>new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric"}).format(new Date(t)),wd=(t,o="long")=>new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:o}).format(new Date(t)),when=t=>FC.dayKey(t,tz)===FC.dayKey(now,tz)?hr(t):`${hr(t)} ${wd(t)}`,ft=d=>d>=TOP?"over 12,000 ft":(Math.round(d/100)*100).toLocaleString("en-US")+" ft",nm=k=>PT[k][0].toLowerCase();
+  const seg=[];ev.H.forEach(x=>{const l=seg[seg.length-1];if(l&&l.k===x.ty)l.b=x.t;else seg.push({k:x.ty,a:x.t-x.dt*36e5,b:x.t})});
+  const wet=ev.H.map((x,i)=>({t:x.t-x.dt*18e5,d:ev.ds[i],ty:x.ty})),rain=wet.filter(x=>x.ty===0),deep=(rain.length?rain:wet).reduce((x,y)=>y.d>x.d?y:x),sn=wet.find(x=>x.ty===1);
+  const say=seg.length===1?`${PT[seg[0].k][0]} from about ${when(Math.max(seg[0].a,now))}.`:`${PT[seg[0].k][0]} at first, then ${seg.slice(1,4).map(x=>`${nm(x.k)} from about ${when(x.a)}`).join(", then ")}.`;
+  const why=ice&&!rain.length?"Snowflakes melt in a warm layer higher up, then freeze again near the ground, where the air is below 32°.":deep.d>0?`Snowflakes melt on the way down through air that is above 32°, up to about ${ft(deep.d)} here.${sn?sn.t<deep.t?" While that layer is shallow or missing, they reach the ground as snow.":" Once that layer gets shallow enough, they reach the ground as snow.":ice?" Where the ground is below 32°, the drops freeze again.":" It would need to be a few hundred feet deep or less for snow."}`:"The air is close to 32° from the ground up, so a degree or two decides it.";
+  // picture: warm and cold air by height and time, with the 32 degree line
+  const ph=document.documentElement.classList.contains("phone"),Wd=ph?700:1600,Hh=ph?420:460,cv=h("canvas",{class:"wr-cv",width:Wd,height:Hh,role:"img","aria-label":`Temperature of the air above ${a.n}, ground to 12,000 feet. ${say}`}),c=cv.getContext("2d"),im=c.createImageData(Wd,Hh),st=4,nx=Wd/st+1,ny=Hh/st+1,F=new Float32Array(nx*ny);
+  for(let i=0;i<nx;i++){const f=col(t0+(t1-t0)*i/(nx-1));for(let j=0;j<ny;j++)F[j*nx+i]=f((1-j/(ny-1))*TOP)}
+  const RAMP=[[-24,38,84,158],[-14,82,146,214],[-6,150,196,236],[-.01,222,238,250],[0,255,232,204],[3,252,198,132],[7,243,146,72],[14,216,72,43]],rgb=v=>{if(v<=RAMP[0][0])return RAMP[0].slice(1);for(let k=1;k<RAMP.length;k++)if(v<=RAMP[k][0]){const[p,...x]=RAMP[k-1],[q,...y]=RAMP[k],w=(v-p)/(q-p);return x.map((s,n)=>s+(y[n]-s)*w)}return RAMP[RAMP.length-1].slice(1)};
+  const val=(x,y)=>{const i=Math.min(nx-2,x/st|0),j=Math.min(ny-2,y/st|0),u=x/st-i,w=y/st-j,k=j*nx+i;return(F[k]*(1-u)+F[k+1]*u)*(1-w)+(F[k+nx]*(1-u)+F[k+nx+1]*u)*w},LW=ph?2:3;
+  for(let y=0;y<Hh;y++)for(let x=0;x<Wd;x++){const v=val(x,y),s=v>0;let o=rgb(Math.round(v)+(v>0&&v<.5?.01:v<=0&&v>-.5?-.01:0));if((x+LW<Wd&&val(x+LW,y)>0!==s)||(y+LW<Hh&&val(x,y+LW)>0!==s))o=[14,27,42];const k=(y*Wd+x)*4;im.data[k]=o[0];im.data[k+1]=o[1];im.data[k+2]=o[2];im.data[k+3]=255}
+  c.putImageData(im,0,0);
+  const pos=t=>(t-t0)/(t1-t0)*100,ax=h("div",{class:"wr-ax"},[9000,6000,3000].map(y=>{const e=h("span",{text:y.toLocaleString("en-US")+" ft"});e.style.top=(1-y/TOP)*100+"%";return e}));
+  const strip=h("div",{class:"wr-st"},G.filter(x=>x.q>=.04&&x.t>t0&&x.t-x.dt*36e5<t1).map(x=>{const l=Math.max(0,pos(x.t-x.dt*36e5)),e=h("i",{title:PT[x.ty][0]});e.style.left=l+"%";e.style.width=Math.min(100,pos(x.t))-l+"%";e.style.background=PT[x.ty][1];return e}));
+  const n=(t1-t0)/36e5,every=ph?(n>36?12:6):n>48?12:6,T=[];for(let t=Math.ceil(t0/36e5)*36e5;t<=t1;t+=36e5)if(FC.hourOf(t,tz)%every===0)T.push(t);
+  const tk=h("div",{class:"wr-tk"},T.filter(t=>pos(t)>4&&pos(t)<96).map(t=>{const e=h("span",{text:FC.hourOf(t,tz)===0?wd(t,"short"):hr(t)});e.style.left=pos(t)+"%";return e}));
+  const facts=[[ft(deep.d),`Warm air at ${when(deep.t)}`]];if(sn)facts.push([sn.d?ft(sn.d):"None",`Warm air when snow starts, ${when(sn.t)}`]);else{const lo=wet.reduce((x,y)=>y.d<x.d?y:x);if(lo!==deep&&lo.d<deep.d)facts.push([lo.d?ft(lo.d):"None",`At its shallowest, ${when(lo.t)}`])}
+  facts.push([Math.round(col(deep.t)(0)*1.8+32)+"°",`At the ground, ${when(deep.t)}`]);
+  const lg=[["#fcc684","Above 32°: snow melts"],["#96c4ec","Below 32°"],...[...new Set(kinds)].map(k=>[PT[k][1],PT[k][0]])].map(([b,t])=>{const i=h("i");i.style.background=b;return h("span",{},[i,t])});
+  el.replaceChildren(h("h3",{text:ice&&!rain.length?"Why ice, and not snow?":"Why rain, and not snow?"}),h("p",{class:"ptl-sub",text:`${a.n} · ${wd(t0)} to ${wd(t1)}`}),h("p",{class:"ptl-say",text:say}),h("p",{class:"wr-why",text:why}),
+    h("div",{class:"wr-pic"},[cv,ax]),strip,tk,h("div",{class:"n2-lg"},lg),h("div",{class:"ptl-f"},facts.map(([k,v])=>h("div",{},[h("b",{text:k}),h("span",{text:v})]))),
+    h("p",{class:"note",text:`The air above ${a.apn||a.n} from the ground up to 12,000 feet, from the ${String(new Date(run).getUTCHours()).padStart(2,"0")}Z GFS. It is one model, so its times can differ from the timeline and the day cards.`}));
+  el.hidden=false}

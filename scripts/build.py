@@ -517,6 +517,24 @@ try:
     (OUT / "towns.json").write_text(json.dumps([[s_, a["city"], a["st"], a["id"]] for s_, a in towns], separators=(",", ":")))
     print("town pages:", len(towns))
 except Exception as e: print("town pages:", type(e).__name__, str(e)[:150]); traceback.print_exc()
+# One snow page per state ("Is it going to snow in Ohio?"), from snow.html, plus their addresses in sitemap.xml
+try:
+    import re as _re
+    import models
+    tpl = (ROOT / "site" / "snow.html").read_text(); sm = ROOT / "site" / "sitemap.xml"; x = sm.read_text(); n = 0
+    for st, nm in models.STATES.items():
+        if st in ("AK", "HI", "PR"): continue          # not in the ensemble snow numbers
+        nm = "Washington, DC" if st == "DC" else nm; u = f"snow-{'washington-dc' if st == 'DC' else nm.lower().replace(' ', '-')}.html"
+        t_ = f"Is It Going to Snow in {nm}? Chances by Town"; d_ = f"The chance of snow in {nm} in the next 7 days, town by town: 1 inch, 3 inches, the most likely amount and the high end, from about 150 model runs. Updated every hour."
+        p_ = _re.sub(r"<title>[^<]*</title>", f"<title>{t_} | CommunicateWx</title>", tpl)
+        for k_, v_ in (('name="description"', d_), ('property="og:title"', t_ + " | CommunicateWx"), ('property="og:description"', d_)):
+            p_ = _re.sub(f'<meta {k_} content="[^"]*">', f'<meta {k_} content="{v_}">', p_)
+        p_ = p_.replace("https://communicatewx.com/snow.html", f"https://communicatewx.com/{u}")
+        p_ = p_.replace('data-title="Is your state getting snow?"', f'data-st="{st}" data-title="Is it going to snow in {nm}?"')
+        (ROOT / "site" / u).write_text(p_); n += 1
+        if f"/{u}<" not in x: x = x.replace("</urlset>", f"  <url><loc>https://communicatewx.com/{u}</loc><lastmod>{now:%Y-%m-%d}</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>\n</urlset>")
+    sm.write_text(x); print("state snow pages:", n)
+except Exception as e: print("state snow pages:", type(e).__name__, str(e)[:150])
 # Home without JavaScript (search engines, link previews): the newest What's new items written into index.html
 try:
     import html as _hh, re as _re

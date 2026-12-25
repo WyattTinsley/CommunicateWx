@@ -270,8 +270,8 @@ $.pc.onclick=e=>{if(!CD)return;const x=(e.clientX-$.pc.getBoundingClientRect().l
 // ---------------------------------------------------------------- controls
 const loc=d=>d.toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric"}),runName=t=>{const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8)));return t.slice(8)+"Z "+d.toLocaleDateString([],{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"})};
 const nameOf=i=>({ifs:"Euro (ECMWF)"}[i]||((M.models||[]).find(m=>m.id===i)||{}).name||i);
-function labels(){const H=hoursOf(),i=H.indexOf(f);$.hr.max=Math.max(1,H.length-1);$.hr.value=Math.max(0,i);if(!run)return;$.when.replaceChildren(loc(vt(f)),el("small",{text:"Hour "+f}));$.hr.setAttribute("aria-valuetext",loc(vt(f)))}
-function title(){if(!V)return;$.h.textContent=title1(V.map);$.sub.textContent=`${nameOf(V.id)}, ${runName(V.tag)} run, valid ${loc(vt(V.f))}`+(isSimple()?"":` (${vt(V.f).toISOString().slice(11,13)}Z)`)}
+function labels(){const H=hoursOf(),i=H.indexOf(f);$.hr.max=Math.max(1,H.length-1);$.hr.value=Math.max(0,i);if(!run)return;const d=mapDay(map,run.run,f)||loc(vt(f));$.when.replaceChildren(d,el("small",{text:"Hour "+f}));$.hr.setAttribute("aria-valuetext",d)}
+function title(){if(!V)return;$.h.textContent=title1(V.map);$.sub.textContent=`${nameOf(V.id)}, ${runName(V.tag)} run, valid ${mapDay(V.map,run.run,V.f)||loc(vt(V.f))}`+(isSimple()||mapDay(V.map,run.run,V.f)?"":` (${vt(V.f).toISOString().slice(11,13)}Z)`)}
 const layerSets=(l,m)=>({press:["g_msl"],hl:["g_msl"],hgt:[spec(m).h],thk:["k_thk"],frz:["a_t2m"],wind:spec(m).w}[l]||[]);
 const fields=(m=map)=>[...new Set([...spec(m).f,...[...on].flatMap(l=>layerSets(l,m))])];
 const canLayer=l=>!run||run.hours.some(x=>layerSets(l,map).every(g=>has(x,g)));
