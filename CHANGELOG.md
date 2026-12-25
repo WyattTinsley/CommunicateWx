@@ -5,6 +5,11 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **My places.** Save up to five towns; a row of chips with each one's temperature sits under the picture on Home and under the town on My Forecast. One tap switches the whole site. Kept on the visitor's device only (`myPlaces` in site/app.js, localStorage `cwx.places`).
+- **A fuller Right now card** on Home and My Forecast: gusts, visibility, pressure, sunrise and sunset, and today's normal and record high and low from the nearest National Weather Service climate town within 45 miles (`rnMore` in site/app.js; `climate()` in scripts/build.py makes data/clim.json once a day).
+- **Search on phones.** A yellow search button in the header opens the same search computers have.
+- **A jump bar on My Forecast** stays at the top while you scroll and lights up the part you are in (`jumpBar` in site/forecast.js).
+- **Storm reports on the radar.** The flag button shows National Weather Service storm reports from the last 24 hours: snow, ice, wind, hail, tornado, flood and rain. Tap one for the details. Automatic snow sensors and snow totals no neighbor comes close to are left out (`lsrRead` in site/radar.js).
 - **Fixed: the AI GFS was missing whole forecast hours from day 5 on, and its snow and rain totals could leave out 6 hours.** When NOAA's server turned a download away, the running-totals record for that hour was saved without its temperature or precipitation. Downloads are now tried three times, incomplete records are never kept, and damaged ones are made again (`AIGFS` in scripts/models.py, `_whole` in scripts/accum.py).
 - **About page: Instagram link removed** (Wyatt asked; that account is private).
 - **About page: new social handles.** Wyatt's own X is now @WyattTinsley20 and Instagram is @wyatttinsley20 (the old links opened "not available" pages), and YouTube shows @CommunicateWeather. The YouTube link uses the channel id, so it never breaks when the handle changes. TikTok and the site's X keep their handles (site/about.html).

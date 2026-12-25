@@ -19,13 +19,14 @@ async function forecastPage(){
   const chg=h("button",{class:"nl-chg",type:"button","aria-expanded":"false",onclick(){pickAt(TP.el.hidden)}}),tline=h("b"),
     shb=h("button",{class:"fsb fc-share",type:"button",text:"Share forecast",hidden:true,onclick(){if(!shp.hidden){shp.hidden=true;return}if(CARD)sharePanel(shp,CARD.o,CARD.a,CARD.tz,CARD.name)}}),shp=h("section",{class:"wk fshare",hidden:true}),town=h("div",{class:"fc-town"},[tline,chg,shb]);
   let CARD=null;   // what the share pictures show for the town on screen
-  app.append(town,TP.el,shp,box);
+  const mp=h("div",{class:"myp-wrap"});
+  app.append(town,...(TOWN?[]:[mp]),TP.el,shp,box);if(!TOWN)myPlaces(mp,p=>{location.replace("forecast.html"+(p.ap?"#ap="+p.ap:""));location.reload()});
   {const pv=TP.el.querySelector(".privacy");if(pv)pv.textContent="🔒 What you type never leaves your device. Only the town you pick is remembered, on this device."}
   // a town with no model point nearby: say so, and still show the weather service's own reports for it
   function none(p){const a={id:"",n:`${p.n}, ${p.st}`,st:p.st,lat:p.lat,lon:p.lon,place:p};CARD=null;shb.hidden=shp.hidden=true;town.hidden=false;tline.textContent=a.n;box.replaceChildren(noModelNote(p),officialBox(a))}
   function officialBox(apo){
     const nowB=h("div",{class:"yw-now"},[h("h3",{text:"Right now"}),h("p",{class:"al-none loadmsg",text:"Loading…"})]),alB=h("div",{class:"yw-alerts"},[h("h3",{text:"Official alerts"}),h("p",{class:"al-none loadmsg",text:"Loading…"})]);
-    nwsObs(apo).then(o=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,apo.n))).catch(()=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
+    nwsObs(apo).then(o=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,apo.n,apo))).catch(()=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
     nwsAlerts(apo.lat,apo.lon,apo).then(L=>alB.replaceChildren(h("h3",{text:"Official alerts"}),alertList(L,apo.n),typeof almBox==="function"?almBox(apo):null)).catch(()=>alB.replaceChildren(h("h3",{text:"Official alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})));
     return h("div",{class:"yw-grid fc-nws yourwx"},[nowB,alB])}
   const eurl=(m,tag,p)=>`${m.base}/ens/${m.id}/${tag}/${p}?v=${encodeURIComponent(tag===m.ensmeteo.tag?(m.v||tag):tag)}`;
@@ -55,9 +56,19 @@ async function forecastPage(){
       ens.push({m,q,s,t,id:best.id,name:best.n,prev,miles:Math.sqrt(bd)*69})}));
     ens.sort((x,y)=>ENS.indexOf(x.m)-ENS.indexOf(y.m));
     if(mine!==ap)return;
-    box.replaceChildren(...build(a,dets,ens,tz,hrly));glossify(box);shb.hidden=!CARD;
+    box.replaceChildren(...build(a,dets,ens,tz,hrly));jumpBar(box);glossify(box);shb.hidden=!CARD;
     LAST={rows:box.querySelector("#hourly")?._rows,a,tz};route();
     if(wantPlans){wantPlans=false;setTimeout(()=>box.querySelector("#plans")?.scrollIntoView({block:"start"}),60)}}
+  // The jump bar: one link per part of the page that is really there, stuck to the top while you scroll, the current part lit
+  function jumpBar(box){
+    const nav=h("nav",{class:"jbar","aria-label":"Jump to a part of this page"}),P=[["Right now",".fc-nws"],["Next 2 hours","#next2"],["Rain, snow, ice",".ptl:not(.n2):not(.wr)"],["7 days",".dgrid"],["Hourly","#hourly"],["Outdoor plans","#plans"],["The models",".fc-more"],["NWS discussion",".fc-nwswrap"]]
+      .map(([t,q])=>[t,box.querySelector(q)]).filter(x=>x[1]);
+    const L=P.map(([t,e])=>h("button",{type:"button",text:t,onclick(){if(e.tagName==="DETAILS")e.open=true;scrollTo({top:e.getBoundingClientRect().top+scrollY-nav.offsetHeight-14,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}}));
+    nav.append(...L);box.prepend(nav);let raf=0;
+    const upd=()=>{raf=0;if(!nav.isConnected){removeEventListener("scroll",on);return}let k=0;P.forEach(([,e],i)=>{L[i].hidden=!!e.hidden;if(!e.hidden&&e.getBoundingClientRect().top<nav.offsetHeight+60)k=i});
+      if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)k=P.length-1;
+      if(!L[k].hasAttribute("aria-current")){L.forEach((b,i)=>i===k?b.setAttribute("aria-current","true"):b.removeAttribute("aria-current"));nav.scrollTo({left:L[k].offsetLeft-nav.clientWidth/2+L[k].offsetWidth/2,behavior:"smooth"})}},on=()=>{raf=raf||requestAnimationFrame(upd)};
+    addEventListener("scroll",on,{passive:true});const mo=new MutationObserver(on);P.forEach(([,e])=>mo.observe(e,{attributes:true,attributeFilter:["hidden"]}));upd()}
   // local day key and label
   const dayKey=FC.dayKey;
   const pct=FC.pct,med=FC.med;
@@ -297,7 +308,7 @@ async function forecastPage(){
     const banner=alerts.length?h("div",{class:"wxalert "+(alerts.some(a=>a.lvl==="ice")?"hi":"")},[h("b",{text:alerts.some(a=>a.lvl==="ice")?"🧊 Winter weather heads-up":"❄️ Snow heads-up"}),
       h("ul",{},alerts.map(a=>h("li",{text:a.t}))),h("p",{class:"note",text:"This is a model outlook, not an official warning. Official National Weather Service alerts are shown above."})]):null;
     // official National Weather Service: what it's doing at the airport right now, and any watches or warnings for the town
-    const apo0=(M&&M.ap?Object.values(M.ap).flatMap(s=>s.airports):[]).find(x=>x.id===ap),apo=apo0&&a.place?{...apo0,n:a.n,lat:a.lat,lon:a.lon,place:a.place}:apo0;
+    const apo0=(M&&M.ap?Object.values(M.ap).flatMap(s=>s.airports):[]).find(x=>x.id===ap),apo=apo0&&{...apo0,tz,...(a.place?{n:a.n,lat:a.lat,lon:a.lon,place:a.place}:{})};
     const nws=apo?officialBox(apo):null,afd=apo&&typeof afdBox==="function"?h("div",{class:"fc-nwswrap"},[afdBox(apo)]):null;
     let hourly=null;try{hourly=hourlyBox(dets,ens,tz,hrly||[])}catch(e){console.warn("hourly forecast:",e)}
     const dg=h("div",{class:"dgrid"},cards.filter(Boolean).slice(0,7));dg.addEventListener("click",e=>{const c=e.target.closest(".dcard");if(c&&document.documentElement.classList.contains("phone"))c.classList.toggle("nl-open")});

@@ -40,6 +40,19 @@ const PROD_ORDER=["MOSAIC","N0B","HRRR","SAT"];      // the row everyone sees; w
 const WARN=[["Tornado Warning","#ff1e1e"],["Severe Thunderstorm Warning","#ffd21e"],["Flash Flood Warning","#22d36b"],["Special Marine Warning","#ff9b1e"],["Snow Squall Warning","#5fd7ff"],["Extreme Wind Warning","#ff4fd8"],["Dust Storm Warning","#d8b46b"]];
 const velKey=[[-60,"#02fc02"],[-40,"#01c501"],[-26,"#008e00"],[-10,"#5a8f5a"],[0,"#6e6e6e"],[10,"#8f5a5a"],[26,"#8e0000"],[40,"#c50101"],[60,"#fc0202"]];
 let _rmap=null;
+// Storm report groups: [name, marker color, text color]. The number on a marker is inches of snow, rain, sleet or hail, or mph of wind.
+const LSR={snow:["Snow","#2467c9","#fff"],ice:["Ice","#d8438f","#fff"],wind:["Wind","#8a5a00","#fff"],hail:["Hail","#1f7a4d","#fff"],tornado:["Tornado","#d62a22","#fff"],flood:["Flood","#0f7f86","#fff"],rain:["Rain","#3cbf3c","#06240a"]};
+function lsrRead(j){const cap=s=>s.toLowerCase().replace(/(^|[ \/-])[a-z]/g,x=>x.toUpperCase()),W={"NON-TSTM WND GST":"Wind gust","TSTM WND GST":"Thunderstorm wind gust","NON-TSTM WND DMG":"Wind damage","TSTM WND DMG":"Thunderstorm wind damage","HIGH SUST WINDS":"Strong steady wind","MARINE TSTM WIND":"Thunderstorm wind on the water"};
+  const kind=t=>/TORNADO|FUNNEL|WATER ?SPOUT|LANDSPOUT/.test(t)?"tornado":/HAIL/.test(t)?"hail":/SNOW|BLIZZARD/.test(t)?"snow":/SLEET|FREEZ|ICE|ICING/.test(t)?"ice":/WND|WIND|DOWNBURST/.test(t)?"wind":/FLOOD|DEBRIS FLOW|STORM SURGE/.test(t)?"flood":/RAIN/.test(t)?"rain":"";
+  const rank={tornado:9,flood:4,hail:5,ice:4,wind:3,snow:3,rain:1},seen=new Map();
+  for(const f of j.features||[]){const p=f.properties,ty=(p.typetext||"").toUpperCase(),k=kind(ty);if(!k||p.lat==null)continue;const v=p.magf!=null&&p.magf>0?p.magf:null,mph=/mph|kt/i.test(p.unit||""),n=v==null?null:/kt/i.test(p.unit||"")?v*1.151:v;
+    if(v==null&&/GST|^SNOW$|^RAIN$/.test(ty))continue;                                   // a measurement with no number says nothing
+    if(k==="snow"&&/mesonet|awos|asos|automated/i.test(p.source||""))continue;                // automatic snow sensors go wrong often (51 inches in West Virginia, Dec 2026); people's measurements stay
+    const num=n==null?"":mph?String(Math.round(n)):String(+n.toFixed(n<1?2:n<10?1:0)),e={k,name:W[ty]||cap(ty),v:n,val:n==null?"":mph?`${Math.round(n)} mph`:`${+n.toFixed(2)} in`,mk:num||({tornado:"T",flood:"~",wind:"!"})[k]||"•",lat:p.lat,lon:p.lon,city:p.city||"",st:p.st||p.state||"",t:Date.parse(p.valid),src:p.source,rem:p.remark,wfo:p.wfo};
+    e.sc=rank[k]*100+(k==="wind"?(n||45)*2:k==="hail"?(n||.5)*100:(n||1)*8);seen.set([p.lat,p.lon,ty,p.valid].join(),e)}    // a corrected report replaces the first one
+  const L=[...seen.values()],near=(a,b)=>Math.hypot((a.lat-b.lat)*69,(a.lon-b.lon)*69*Math.cos(a.lat*Math.PI/180))<50;
+  // a snow report over 4 times higher than every other one within 50 miles is a typo or a season total (the same test as scripts/snowdata.py)
+  return L.filter(e=>{if(e.k!=="snow"||!(e.v>=12))return true;const N=L.filter(x=>x!==e&&x.k==="snow"&&x.v&&near(e,x));return!N.length||N.some(x=>x.v*4>=e.v)}).sort((a,b)=>b.sc-a.sc)}
 function radar(){
   let tab=(location.hash.slice(1).split("/")[0])||"radar";if(tab!=="sat")tab="radar";
   document.body.classList.toggle("radarpg",tab==="radar");
@@ -68,11 +81,13 @@ function scope(box,sw){
   const nsel=h("select",{"aria-label":"Loop length"},[[6,"30 min"],[12,"1 hr"],[24,"2 hr"],[36,"3 hr"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===S.n})));
   const op=h("input",{type:"range",min:30,max:100,value:S.op,"aria-label":"Radar opacity",class:"rs-op"});
   const bmsel=h("select",{"aria-label":"Map style"},[["light-roads","Light map + roads"],["light","Light map"],["dark-roads","Dark map + roads"],["dark","Dark map"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===S.bm})));
-  const wbtn=h("button",{class:"rs-tool","aria-pressed":String(S.warn),title:"NWS watches, warnings and advisories","aria-label":"Show NWS watches, warnings and advisories",text:"⚠"}),loc=h("button",{class:"rs-tool",title:"Find me on the map","aria-label":"Find me on the map",text:"◎"});
+  const wbtn=h("button",{class:"rs-tool","aria-pressed":String(S.warn),title:"NWS watches, warnings and advisories","aria-label":"Show NWS watches, warnings and advisories",text:"⚠"}),loc=h("button",{class:"rs-tool",title:"Find me on the map","aria-label":"Find me on the map",text:"◎"}),
+    rbtn=h("button",{class:"rs-tool rs-lsrb","aria-pressed":"false",title:"Storm reports, last 24 hours","aria-label":"Show storm reports from the last 24 hours",text:"⚑"});
+  const lsrBox=h("div",{class:"lsr-box",hidden:true});
   const key=h("div",{class:"rs-key"}),wlist=h("div",{class:"rs-wlist"});let nlList=null;
   box.append(h("div",{class:"rscope"},[mapEl,
     h("div",{class:"rs-top"},[h("div",{class:"rs-id"},[title,when,loadEl]),prodBar,sw]),
-    h("div",{class:"rs-tools"},[loc,wbtn]),info,wlist,
+    h("div",{class:"rs-tools"},[loc,wbtn,rbtn]),lsrBox,info,wlist,
     h("div",{class:"rs-bottom"},[play,h("div",{class:"rs-tl"},[ticks,scrub]),h("div",{class:"rs-opts"},[bmsel,nsel,spd,h("label",{class:"rs-opl"},["Opacity",op]),...(simple?[]:[h("label",{class:"rs-opl",title:"Echoes under 5 dBZ are mostly clutter, bugs and birds"},[h("input",{type:"checkbox",checked:S.weak,onchange(e){S.weak=e.target.checked;save();if(sm)sm.setWeak(S.weak);else load()}}),"Weak echoes"])])]),key])]));
   const map=_rmap=L.map(mapEl,{zoomSnap:.25,zoomControl:false,fadeAnimation:false,attributionControl:true,worldCopyJump:true,minZoom:3,maxZoom:13});
   if(S.center||HOME)map.setView(S.center||HOME,S.zoom||7);else map.fitBounds([[24.5,-124.5],[49.5,-67]]);
@@ -336,10 +351,25 @@ function scope(box,sw){
   map.on("movestart zoomstart",()=>{moving=true;layers.forEach((l,j)=>{const c=l.getContainer&&l.getContainer();if(c&&j!==S.i)c.style.display="none"})});
   map.on("moveend",()=>{moving=false;save();if(!sm)show(S.i);const near=map.getZoom()>=6;if(near!==dotsOn)drawSites();if(near!==minorOn&&S.warn&&S.prod!=="HRRR")warnings();
     if(S.prod==="SAT"&&S.frames.length&&S.frames[0].nz&&(map.getCenter().lng<-112)!==/West/.test(S.frames[0].key))load()});
+  // Storm reports: what people and instruments told the weather service in the last 24 hours (NWS Local Storm Reports through IEM).
+  // Reports crowd together, so on a wide view only the biggest one in each spot is drawn; zoom in for the rest.
+  map.createPane("lsr");map.getPane("lsr").style.zIndex=480;
+  const lsrL=L.layerGroup();let lsr=null,lsrOn=false,lsrK="",lsrN=0;
+  const lsrCard=e=>L.popup({className:"lsr-pop",maxWidth:270}).setLatLng([e.lat,e.lon]).setContent(h("div",{},[h("b",{text:`${e.name}${e.v!=null?": "+e.val:""}`}),h("span",{text:`${e.city}, ${e.st} · ${fmtT(new Date(e.t))}`}),e.rem?h("p",{text:e.rem.length>260?e.rem.slice(0,257)+"…":e.rem}):null,h("small",{text:`Reported by: ${e.src||"not given"} · ${wfoName(e.wfo)}`})])).openOn(map);
+  function lsrDraw(){lsrL.clearLayers();if(!lsrOn||!lsr)return;const z=map.getZoom(),b=map.getBounds().pad(.05),px=z>=9?14:z>=7?26:34,took=[];
+    for(const e of lsr){if(lsrK&&e.k!==lsrK||!b.contains([e.lat,e.lon]))continue;const q=map.latLngToContainerPoint([e.lat,e.lon]);if(took.some(p=>Math.abs(p.x-q.x)<px&&Math.abs(p.y-q.y)<px*.8))continue;took.push(q);
+      const G=LSR[e.k];L.marker([e.lat,e.lon],{pane:"lsr",keyboard:true,alt:`${e.name} ${e.val||""} ${e.city}`,icon:L.divIcon({className:"lsr-m",html:`<span style="background:${G[1]};color:${G[2]}">${e.mk}</span>`,iconSize:[32,24],iconAnchor:[16,12]})}).on("click",()=>lsrCard(e)).addTo(lsrL)}}
+  function lsrPanel(){lsrBox.hidden=!lsrOn;if(!lsrOn)return;const n=k=>lsr?lsr.filter(e=>!k||e.k===k).length:0;
+    lsrBox.replaceChildren(h("b",{text:lsr?"Storm reports, last 24 hours":"Loading storm reports…"}),...(lsr?[["","All"],...Object.entries(LSR).map(([k,g])=>[k,g[0]])].filter(([k])=>!k||n(k)).map(([k,t])=>{const i=h("i");if(k)i.style.background=LSR[k][1];
+      return h("button",{type:"button","aria-pressed":String(k===lsrK),onclick(){lsrK=k;lsrDraw();lsrPanel()}},[k?i:null,`${t} ${n(k)}`])}):[]))}
+  async function lsrLoad(){try{const j=await fetch(IEM+"/geojson/lsr.php?hours=24").then(r=>{if(!r.ok)throw 0;return r.json()});if(_rmap!==map)return;lsr=lsrRead(j);if(lsrK&&!lsr.some(e=>e.k===lsrK))lsrK="";lsrDraw();lsrPanel()}
+    catch(e){if(!lsr)lsrBox.replaceChildren(h("b",{text:"Storm reports aren't loading right now. Try again in a minute."}))}}
+  rbtn.onclick=()=>{lsrOn=!lsrOn;rbtn.setAttribute("aria-pressed",String(lsrOn));if(lsrOn){lsrL.addTo(map);lsrPanel();lsrDraw();lsrLoad()}else{map.removeLayer(lsrL);map.closePopup();lsrPanel()}};
+  map.on("moveend",lsrDraw);if(location.hash==="#reports")rbtn.click();
   // the panels beside and under the map changed its size after the first fit, which cut off the East Coast
   map.invalidateSize(false);if(!S.center&&!HOME)map.fitBounds([[24.5,-124.5],[49.5,-67]],{animate:false});
   drawProds();drawKey();head();sites();products();load();warnings();
-  const iv=setInterval(()=>{if(!mapEl.isConnected){clearInterval(iv);return}if(!document.hidden){load(true);warnings()}},120000);
+  const iv=setInterval(()=>{if(!mapEl.isConnected){clearInterval(iv);return}if(!document.hidden){load(true);warnings();if(lsrOn&&++lsrN%3===0)lsrLoad()}},120000);
 }
 
 // ---------- Satellite pictures: NOAA's full-size stills, played with the same bar as the radar. NOAA names every picture by
