@@ -119,12 +119,21 @@ def load(mid, tag, f):
     with np.load(p) as z: return {k: z[k] for k in z.files}
 
 
+def _whole(mid, f, src):
+    """Is this record complete? Until Dec 25 2026 an AI GFS hour whose download failed was kept without its precipitation or
+    temperature: the totals missed those 6 hours, and the 5 to 10-day averages kept every later 00Z hour off the site."""
+    if mid != "aigfs" or f == 0: return True
+    try:
+        with np.load(src) as z: return {"b", "t"} <= set(z.files)
+    except Exception: return False
+
+
 def _fetch(mid, tag, f):
     import requests
     try:
         import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import r2read   # straight from storage (no robot check)
         b = r2read.get_bytes(os.environ.get('CWX_PREFIX', '') + _key(mid, tag, f))
-        if b and b[:2] == b"PK":
+        if b and b[:2] == b"PK" and _whole(mid, f, io.BytesIO(b)):
             (_dir(mid, tag) / f"{f:03d}.npz").write_bytes(b); return True
     except Exception: pass
     return False
@@ -139,7 +148,7 @@ def _compute(args):
         models._ens.MISSED.clear()
         F = S.load(run, f, [k for k in (getattr(S, "acc_need", None) or NEED) if k in keys])
         if not F: return f, "not published"
-        if mid == "gdps" and models._ens.MISSED: return f, "incomplete: " + ", ".join(models._ens.MISSED[:3])     # a record with a hole would spoil every later total
+        if mid in ("gdps", "aigfs") and models._ens.MISSED: return f, "incomplete: " + ", ".join(models._ens.MISSED[:3])     # a record with a hole would spoil every later total
         rec = build(S, F, f)
         if rec is None: return f, "no fields"
         if mid == "icon" and f >= 6 and not {"b", "sb"} <= set(rec): return f, "no precipitation"   # try again later, or the totals would miss these 6 hours
@@ -155,7 +164,11 @@ def ensure(mid, run, hours, procs=4):
     import shutil
     for old in _dir(mid, tag).parent.iterdir():                     # records of older runs are not needed any more
         if old.name != tag: shutil.rmtree(old, ignore_errors=True)
-    miss = [f for f in hours if not (_dir(mid, tag) / f"{f:03d}.npz").exists()]
+    miss = []
+    for f in hours:
+        p = _dir(mid, tag) / f"{f:03d}.npz"
+        if p.exists() and not _whole(mid, f, p): p.unlink(missing_ok=True)
+        if not p.exists(): miss.append(f)
     if miss:
         with ThreadPoolExecutor(8) as ex: got = list(ex.map(lambda f: _fetch(mid, tag, f), miss))
         miss = [f for f, ok in zip(miss, got) if not ok]

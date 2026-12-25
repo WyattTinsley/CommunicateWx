@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **Fixed: the AI GFS was missing whole forecast hours from day 5 on, and its snow and rain totals could leave out 6 hours.** When NOAA's server turned a download away, the running-totals record for that hour was saved without its temperature or precipitation. Downloads are now tried three times, incomplete records are never kept, and damaged ones are made again (`AIGFS` in scripts/models.py, `_whole` in scripts/accum.py).
 - **About page: Instagram link removed** (Wyatt asked; that account is private).
 - **About page: new social handles.** Wyatt's own X is now @WyattTinsley20 and Instagram is @wyatttinsley20 (the old links opened "not available" pages), and YouTube shows @CommunicateWeather. The YouTube link uses the channel id, so it never breaks when the handle changes. TikTok and the site's X keep their handles (site/about.html).
 - **Interactive map: everything is in drop-downs, like the classic page** (Wyatt asked). The same model group menus, Run and Region sit in the row beside the title; maps are in fold-out groups on the left (a menu on phones), and Layers folds out too. Region replaces the Jump to buttons and the Area menu: US regions, Europe where the model has it, or the storm for hurricane models (site/imap.js, site/imap.css).
