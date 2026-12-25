@@ -173,11 +173,11 @@ function topNav(){
 function shell(){
   const mark=h("span");mark.innerHTML='<svg viewBox="0 0 264 44" width="216" height="36" aria-hidden="true">'+LOGO.map(([f,d,w])=>`<path fill="${f}" d="${d}"${w?` stroke="#fff" stroke-width="${w}"`:""}/>`).join("")+"</svg>";
   const tb=h("button",{class:"themeb",text:"Light / dark","aria-label":"Switch light or dark theme",onclick(){const d=document.documentElement.dataset,dark=d.theme?d.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;d.theme=dark?"light":"dark";try{localStorage.setItem("theme",d.theme)}catch(e){}}});
-  document.body.prepend(h("header",{class:"top"},[h("a",{class:"brand",href:"index.html","aria-label":"Communicate Weather, home"},[mark]),topNav(),typeof modeToggle==="function"?modeToggle():null,phoneToggle(),unitToggle(),tb,coffeeBtn()]),h("div",{class:"tick",id:"tick"}));
+  document.body.prepend(h("header",{class:"top"},[h("a",{class:"brand",href:"index.html","aria-label":"CommunicateWeather, home"},[mark]),topNav(),typeof modeToggle==="function"?modeToggle():null,phoneToggle(),unitToggle(),tb,coffeeBtn()]),h("div",{class:"tick",id:"tick"}));
 }
 // A thin legal strip at the bottom of every page except Home (Home has its own footer) and the about/terms/privacy pages' own text
 function legalFoot(){if(D.page==="home"||document.querySelector(".sitelegal"))return;
-  document.body.append(h("footer",{class:"sitelegal"},[h("span",{text:"© 2026 Communicate Weather · Not an official forecast: for warnings, see the "}),h("a",{href:"https://www.weather.gov/",rel:"noopener",text:"National Weather Service"}),h("span",{text:" · "}),h("a",{href:"terms.html",text:"Terms"}),h("span",{text:" · "}),h("a",{href:"privacy.html",text:"Privacy"}),h("span",{text:" · "}),h("a",{href:"about.html#legal",text:"Data credits"})]))}
+  document.body.append(h("footer",{class:"sitelegal"},[h("span",{text:"© 2026 CommunicateWeather · Not an official forecast: for warnings, see the "}),h("a",{href:"https://www.weather.gov/",rel:"noopener",text:"National Weather Service"}),h("span",{text:" · "}),h("a",{href:"terms.html",text:"Terms"}),h("span",{text:" · "}),h("a",{href:"privacy.html",text:"Privacy"}),h("span",{text:" · "}),h("a",{href:"about.html#legal",text:"Data credits"})]))}
 function ticker(){
   const t=document.getElementById("tick");if(!M){t.textContent="Waiting for first data build";return}
   const L=M.latest||{};
@@ -393,7 +393,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     try{await navigator.clipboard.writeText(u);toast("Link copied. Anyone who opens it sees this exact map.")}catch(e){prompt("Copy this link:",u)}}});
   const nshb=navigator.share?h("button",{class:"mi",text:"Share…",title:"Open your device's share sheet",async onclick(){shareMenu.hidden=true;stop();
     const p=cur();try{let files;try{const f=new File([await mapPng()],mapName(),{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]}))files=[f]}catch(_){}
-      await navigator.share({title:`${S.m.name} ${p?p.label||p.name:""}`,text:`${S.m.name} · ${hrLabel(S.f)} · Communicate Weather`,url:shareURL(),...(files?{files}:{})})}catch(e){}}}):null;
+      await navigator.share({title:`${S.m.name} ${p?p.label||p.name:""}`,text:`${S.m.name} · ${hrLabel(S.f)} · CommunicateWeather`,url:shareURL(),...(files?{files}:{})})}catch(e){}}}):null;
   const shareMenu=h("div",{class:"smenu",hidden:true,role:"menu"},[nshb,linkb,copyb,saveb,postb,storyb].filter(Boolean));
   const keepIn=m=>{m.style.marginLeft="";if(m.hidden)return;const x=m.getBoundingClientRect().right-document.documentElement.clientWidth+8;if(x>0)m.style.marginLeft=-x+"px"};   // a menu near the right edge slides back onto the screen
   const shareb=h("button",{class:"shareb",text:"Share ▾","aria-haspopup":"menu",title:"Share or save this map",onclick(e){e.stopPropagation();gifFill();shareMenu.hidden=!shareMenu.hidden;keepIn(shareMenu)}});
@@ -1057,7 +1057,7 @@ async function nwsPointAlerts(lat,lon){
   return (j.features||[]).map(f=>{const p=f.properties,m=/\/O\.\w+\.(\w{4})\.(\w\w)\.(\w)\.(\d{4})\./.exec(((p.parameters||{}).VTEC||[])[0]||"");
     return m?{...p,key:[m[1].slice(1),m[2]+"."+m[3],+m[4]].join(".")}:p}).sort((a,b)=>ALERT_RANK(b.event)-ALERT_RANK(a.event))}
 // ---- "Notify me": a notification on this device when the National Weather Service issues an alert for your town.
-// It runs in the browser: while any Communicate Weather page is open (or the home screen app is running) the alerts are checked
+// It runs in the browser: while any CommunicateWeather page is open (or the home screen app is running) the alerts are checked
 // every few minutes, and anything new pops up as a system notification. There is no server that could push to a closed
 // phone, so the box says so plainly and points people to their phone's own emergency alerts for warnings.
 const ALM={get(){try{return JSON.parse(localStorage.getItem("cwx.alertme")||"null")||{}}catch(e){return{}}},
@@ -1089,11 +1089,11 @@ function almBox(a){const box=h("div",{class:"almbox"});if(!a||a.lat==null)return
     try{const r=await navigator.serviceWorker.ready;if("periodicSync"in r&&(await navigator.permissions.query({name:"periodic-background-sync"})).state==="granted")await r.periodicSync.register("cwx-alerts",{minInterval:30*60*1000})}catch(e){}};
   function draw(msg){const s=ALM.get();
     if(!("Notification"in window)){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-      box.replaceChildren(note(ios?"Want a notification when an alert is issued? On iPhone or iPad, add Communicate Weather to your Home Screen first (Share, then Add to Home Screen) and open it from there.":"This browser can't show notifications."));return}
+      box.replaceChildren(note(ios?"Want a notification when an alert is issued? On iPhone or iPad, add CommunicateWeather to your Home Screen first (Share, then Add to Home Screen) and open it from there.":"This browser can't show notifications."));return}
     if(s.on&&s.ap&&almOK()){const lv=h("select",{class:"alm-lv","aria-label":"Which alerts to notify me about",onchange(){const z=ALM.get();z.lvl=+lv.value;z.seen={};ALM.set(z);almCheck(true)}},ALM_LV.map(([v,t])=>h("option",{value:v,text:t,selected:v===(+s.lvl||2)})));
       box.replaceChildren(h("div",{class:"alm-on"},[h("b",{},[bell(),`Notifications on for ${s.ap.n}`]),lv,
           s.ap.id!==a.id?h("button",{class:"linkb",text:`Switch to ${a.n}`,onclick:start}):null,h("button",{class:"linkb",text:"Turn off",onclick(){const z=ALM.get();z.on=false;ALM.set(z);draw()}})]),
-        note("Notifications arrive while Communicate Weather is open in a tab or running as the home screen app. A closed browser can't be woken up, so keep your phone's own emergency alerts on for warnings."));return}
+        note("Notifications arrive while CommunicateWeather is open in a tab or running as the home screen app. A closed browser can't be woken up, so keep your phone's own emergency alerts on for warnings."));return}
     box.replaceChildren(h("button",{class:"alm-btn",async onclick(){let p="denied";try{p=await Notification.requestPermission()}catch(e){}
         if(p!=="granted"){draw("Notifications are blocked for this site. Allow them in your browser's site settings (the icon next to the address), then tap again.");return}start()}},[bell(),`Notify me about alerts for ${a.n}`]),msg?note(msg):null)}
   draw();return box}
@@ -1161,7 +1161,7 @@ function tour(steps){
     if(el){el.scrollIntoView({block:"center",behavior:"smooth"});setTimeout(place,420)}place();card.querySelector(".tour-next").focus()}
   document.body.append(wrap);addEventListener("resize",place);addEventListener("keydown",key);addEventListener("scroll",()=>{if(wrap.isConnected)place()},{passive:true});go(0)}
 function homeTour(){const ph=isPhone();tour([
-  {t:"Welcome to Communicate Weather",d:"The maps the pros use, explained for everyone. Want a 30-second look around?"},
+  {t:"Welcome to CommunicateWeather",d:"The maps the pros use, explained for everyone. Want a 30-second look around?"},
   {sel:ph?".ptabs":"header nav",t:"Start here",d:"My Forecast gives your town's week from every model. Radar is live. Models has the same maps forecasters use."},
   {sel:savedAp()||noPlace()?"#ywNow":".home .hero-in",t:"Your weather",d:"Pick your town and this page shows what it's doing there right now, any alerts, the next 18 hours and the week."},
   {sel:"#latest",t:"Latest model maps",d:"Tap any map to open it. On the Models page, ☆ pins a map to this page and Share copies the image or a link."},
@@ -1286,7 +1286,7 @@ function nlModels(){const bar=document.querySelector(".modwrap .vbar"),vmid=docu
 // New look, About (Final mockup AboutB): same words, rearranged into cards; the legal text folds into sections
 function nlAbout(){
   const q=c=>document.querySelector(c),secs=[...document.querySelectorAll("main .ab-sec")],by=t=>secs.find(x=>(x.querySelector("h2")||{}).textContent===t);
-  const story=by("My story"),why=by("Why I built Communicate Weather"),follow=by("Follow along"),give=q(".ab-give"),nw=q(".ab-new"),data=q(".ab-data"),legal=q(".ab-legal"),hero=q(".ab-hero");if(!story||!legal)return;
+  const story=by("My story"),why=by("Why I built CommunicateWeather"),follow=by("Follow along"),give=q(".ab-give"),nw=q(".ab-new"),data=q(".ab-data"),legal=q(".ab-legal"),hero=q(".ab-hero");if(!story||!legal)return;
   document.body.classList.add("nl-about");
   const nwl=nw&&nw.querySelector("a");if(nwl&&data){nwl.textContent="What's new on the site →";data.append(h("p",{class:"nl-abnew"},[nwl]));nw.remove()}
   const G=[["Not an official forecast · No warranty",[]],["Data sources and credits",[]],["Privacy and copyright",[]]],map={"Not an official forecast":0,"No warranty":0,"Data sources and credits":1,"Privacy":2,"Copyright":2};
@@ -1313,7 +1313,7 @@ function nlHome(){
     if(app2){const ah=app2.querySelector("h2"),ap=app2.querySelector("p"),ab=app2.querySelector(".sup-btn");if(ah)ah.textContent="Get the free app";if(ap)ap.textContent="Your forecast and radar, one tap away.";if(ab)ab.textContent="Get it"}}
   const ft=document.querySelector(".homefoot");
   if(ft){const ps=[...ft.querySelectorAll("p")],KEEP=["about.html","learn.html","whatsnew.html","towns.html","gfs-vs-euro.html","snowfall-forecast-maps.html","hrrr-maps.html"],links=[...ft.querySelectorAll("p a")].filter(a=>KEEP.includes(a.getAttribute("href"))).sort((a,b)=>KEEP.indexOf(a.getAttribute("href"))-KEEP.indexOf(b.getAttribute("href")));
-    const seen=new Set(),pills=links.filter(a=>{const k=a.getAttribute("href");if(seen.has(k))return false;seen.add(k);return true}).map(a=>h("a",{href:a.getAttribute("href"),text:a.textContent.replace(/\s*→\s*$/,"").replace("About Communicate Weather","About").replace("Learn to read the maps","Learn the maps")}));
+    const seen=new Set(),pills=links.filter(a=>{const k=a.getAttribute("href");if(seen.has(k))return false;seen.add(k);return true}).map(a=>h("a",{href:a.getAttribute("href"),text:a.textContent.replace(/\s*→\s*$/,"").replace("About CommunicateWeather","About").replace("Learn to read the maps","Learn the maps")}));
     const legal=ps[ps.length-1],intro=ps[0],b=intro.querySelector("b");
     const txt=h("p",{class:"nl-fti"},[b,(" "+intro.childNodes[1]?.textContent||"").replace(/\s+/g," ").trim().replace(/^/," ")]);
     ft.replaceChildren(ft.querySelector(".photo"),h("div",{},[txt,h("div",{class:"nl-ftl"},pills),ft.querySelector(".soc"),legal].filter(Boolean)))}}

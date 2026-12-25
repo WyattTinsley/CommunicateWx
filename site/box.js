@@ -5,12 +5,12 @@ const J=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}
 const word=d=>{const s=(d.snE??d.sn)||0,q=d.q||0,c=FC.med(d.use.map(z=>z.c));return s>=.5?(q>s*.2?"Snow and rain":s<1?"Light snow":"Snow"):q>=.1?"Rain":q>=.02&&d.any>=.5?(d.hi<=34?"Light snow":"Light rain"):c>70?"Cloudy":c>35?"Some clouds":"Mostly sunny"};
 window.boxPage=async function(){const Q=new URLSearchParams(location.search),slug=(Q.get("town")||"").toLowerCase(),snow=Q.get("show")==="snow";
   document.body.classList.add("wb");if(Q.get("color")==="white")document.body.classList.add("wb-w");
-  const mark=h("span",{class:"wb-logo"});mark.innerHTML='<svg viewBox="0 0 264 44" width="144" height="24" role="img" aria-label="Communicate Weather">'+LOGO.map(([f,d,w])=>`<path fill="${f}" d="${d}"${w?` stroke="#fff" stroke-width="${w}"`:""}/>`).join("")+"</svg>";
+  const mark=h("span",{class:"wb-logo"});mark.innerHTML='<svg viewBox="0 0 264 44" width="144" height="24" role="img" aria-label="CommunicateWeather">'+LOGO.map(([f,d,w])=>`<path fill="${f}" d="${d}"${w?` stroke="#fff" stroke-width="${w}"`:""}/>`).join("")+"</svg>";
   const name=h("b",{class:"wb-t",text:"…"}),mid=h("div",{class:"wb-m"},h("p",{class:"wb-s",text:"Loading…"})),more=h("span",{class:"wb-f",text:"Full forecast"}),a=h("a",{class:"wb-a",target:"_blank",rel:"noopener",href:SITE},[name,mid,h("span",{class:"wb-b"},[mark,more])]);
   app.replaceChildren(a);
   const sorry=t=>mid.replaceChildren(h("p",{class:"wb-s",text:t}));
   const draw=async()=>{try{
-    const L=await towns(),t=L.find(x=>x[0]===slug);if(!t){name.textContent="Communicate Weather";a.href=SITE+"weather-box.html";more.textContent="Get the box";return sorry("This box doesn't have a town yet.")}
+    const L=await towns(),t=L.find(x=>x[0]===slug);if(!t){name.textContent="CommunicateWeather";a.href=SITE+"weather-box.html";more.textContent="Get the box";return sorry("This box doesn't have a town yet.")}
     const[,city,st,id]=t;name.textContent=`${city}, ${st}`;a.href=`${SITE}forecast-${slug}.html`;
     if(snow){const S=(await J("https://maps.communicatewx.com/x/snow.json?t="+Math.floor(Date.now()/3e5))).states,r=S&&(S.st[st]||[]).find(x=>x[0]===id);
       if(!r||Date.now()/1000-S.at>864e2)return sorry("Snow chances aren't available for this town right now.");
@@ -21,7 +21,7 @@ window.boxPage=async function(){const Q=new URLSearchParams(location.search),slu
     const T=o&&o.temperature&&o.temperature.value,fresh=T!=null&&Date.now()-Date.parse(o.timestamp)<3*36e5,use=days.filter(d=>d.hi!=null&&d.lo!=null).slice(0,3);if(!use.length)throw new Error("no days");
     mid.replaceChildren(fresh?h("div",{class:"wb-n"},[h("b",{text:Math.round(T*9/5+32)+"°"}),h("span",{text:`${o.textDescription||"Right now"}${o.textDescription?" right now":""}`})]):h("div",{class:"wb-n"},[h("b",{text:Math.round(use[0].hi)+"°"}),h("span",{text:`High ${use[0].i===0?"for the rest of today":use[0].label}`})]),
       h("div",{class:"wb-d"},use.map(d=>h("div",{},[h("span",{text:d.i===0?"Rest of today":new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"short"}).format(new Date(d.ms))}),h("b",{text:`${Math.round(d.hi)}° / ${Math.round(d.lo)}°`}),h("small",{text:word(d)})]))))
-  }catch(e){console.warn("weather box:",e);sorry("The forecast isn't available right now. Tap to see it on Communicate Weather.")}};
+  }catch(e){console.warn("weather box:",e);sorry("The forecast isn't available right now. Tap to see it on CommunicateWeather.")}};
   await draw();setInterval(()=>{if(!document.hidden)draw()},30*60*1000)};
 const snowIn=v=>v<.1?"0 in":(v<10?String(+v.toFixed(1)):String(Math.round(v)))+" in";
 
@@ -33,7 +33,7 @@ window.boxMaker=async function(){
   town.value=(L.find(t=>t[3]===mine)||L.find(t=>t[0]==="buffalo-ny")||L[0])[0];
   const code=h("textarea",{class:"wb-code",readonly:true,rows:"8",spellcheck:"false","aria-label":"Code to paste",onclick(){code.select()}}),say=h("p",{class:"note",role:"status"}),fr=h("iframe",{width:"340",height:"270",title:"Preview of the weather box",class:"wb-fr"});
   const upd=()=>{const q=`box.html?town=${town.value}${show.value==="snow"?"&show=snow":""}${color.value==="white"?"&color=white":""}`,t=L.find(x=>x[0]===town.value);fr.src=q;say.textContent="";
-    code.value=`<iframe src="${SITE}${q.replace(/&/g,"&amp;")}" width="340" height="270" style="border:0;max-width:100%" loading="lazy" title="${t[1]}, ${t[2]} weather from Communicate Weather"></iframe>`};
+    code.value=`<iframe src="${SITE}${q.replace(/&/g,"&amp;")}" width="340" height="270" style="border:0;max-width:100%" loading="lazy" title="${t[1]}, ${t[2]} weather from CommunicateWeather"></iframe>`};
   [town,show,color].forEach(s=>s.addEventListener("change",upd));upd();
   const line=w=>{const i=h("i");i.style.width=w+"%";return i};
   app.append(h("div",{class:"wb-g"},[h("section",{class:"wk"},[h("h3",{text:"Make yours"}),lab("Town",town),lab("Show",show),lab("Color",color),lab("Your code",code),

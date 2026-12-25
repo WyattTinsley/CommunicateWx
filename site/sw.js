@@ -1,4 +1,4 @@
-// Communicate Weather home screen app helper. It does NOT store maps or website pages (weather has to be fresh, and the site
+// CommunicateWeather home screen app helper. It does NOT store maps or website pages (weather has to be fresh, and the site
 // already reloads itself when a new version goes live). Its jobs: if a page can't load because there's no connection,
 // show a friendly offline page instead of the browser's error; and for people who turned on "Notify me", open the
 // right page when an alert notification is tapped and (where the browser allows background checks) look for new alerts.

@@ -2551,7 +2551,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
             cbp = fig.colorbar(pcs[nm], cax=cx, orientation="horizontal"); cbp.set_ticks([0.01, 0.05, 0.1, 0.2, 0.4]); cbp.ax.set_xticklabels([".01", ".05", ".1", ".2", ".4"])
             cbp.ax.tick_params(labelsize=7, length=2); cbp.ax.set_title(lab, fontsize=7.5, pad=2, loc="left")
         fig.text(.988, .012, "Precipitation rate (in/hr, 6-h average)  \u2022  " + ("dashed: 1000-500 mb thickness (dam)" if detail else "H/L: high and low pressure"), fontsize=7.5, color="#444", ha="right", va="bottom")
-        fig.text(.012, .012, "Communicate Weather", fontsize=7.5, color="#888", va="bottom")
+        fig.text(.012, .012, "CommunicateWeather", fontsize=7.5, color="#888", va="bottom")
         to_webp(fig, path); plt.close(fig); return
     cax = fig.add_axes([0.08, 0.05, 0.62, 0.02])
     cb = fig.colorbar(cs, cax=cax, orientation="horizontal"); cb.ax.tick_params(labelsize=8, length=2)
@@ -2562,7 +2562,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     elif nl > 40: cb.set_ticks(lv_[::10])
     elif nl > 14: cb.set_ticks(lv_[::2])
     cb.set_label(P_["units"], fontsize=8, labelpad=-1)
-    fig.text(.988, .018, "Communicate Weather", fontsize=7.5, color="#888", ha="right", va="bottom")      # right side: on the left it covered the first numbers of the colour bar
+    fig.text(.988, .018, "CommunicateWeather", fontsize=7.5, color="#888", ha="right", va="bottom")      # right side: on the left it covered the first numbers of the colour bar
     to_webp(fig, path); plt.close(fig)
 
 def mem_label(nm):
