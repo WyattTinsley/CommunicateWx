@@ -3,6 +3,10 @@
   "date": "2026-12-25",
   "items": [
    [
+    "improved",
+    "Interactive map: pick any model from one Model list. The separate GFS, Euro and HRRR buttons are gone."
+   ],
+   [
     "fixed",
     "Who got the most snow: readings from broken automatic sensors no longer count."
    ],
