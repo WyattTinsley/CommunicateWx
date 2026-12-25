@@ -54,7 +54,7 @@ mk("root","div",{class:"im nounits"},
       mk("ty","div",{class:"im-types"},...TYPE.slice(1).map((t,i)=>el("span",{},el("i",{class:"im-t"+(i+1)}),t)))),
     el("p",{class:"im-note"},"Forecast data: ",mk("src","a",{target:"_blank",rel:"noopener"}),mk("res","span"),"Borders: US Census Bureau and Natural Earth.")),
   el("aside",{class:"im-side"},
-    el("div",{class:"im-card im-model"},mk("mods","div",{class:"im-seg2",role:"group","aria-label":"Popular models"}),mk("area","div",{class:"im-seg2",role:"group","aria-label":"Area",hidden:""}),el("label",{},el("span",{text:"Model"}),mk("mod","select",{"aria-label":"Model"})),el("label",{},el("span",{text:"Run"}),mk("runs","select",{"aria-label":"Model run"}))),
+    el("div",{class:"im-card im-model"},el("label",{},el("span",{text:"Model"}),mk("mod","select",{"aria-label":"Model"})),mk("areaL","label",{hidden:""},el("span",{text:"Area"}),mk("area","select",{"aria-label":"Area"})),el("label",{},el("span",{text:"Run"}),mk("runs","select",{"aria-label":"Model run"}))),
     el("div",{class:"im-card im-maps"},el("h3",{text:"Map"}),mk("mapq","input",{type:"search",class:"im-mapq",placeholder:"Find a map","aria-label":"Find a map",autocomplete:"off"}),mk("mapsel","select",{class:"im-mapsel","aria-label":"Map"}),mk("maps","div",{class:"im-list"}),mk("more","p",{class:"im-more"})),
     el("div",{class:"im-card im-lays"},el("h3",{text:"Layers"}),mk("lays","div"),el("label",{class:"im-rng"},"Color strength",mk("op","input",{type:"range",min:"20",max:"100",value:"85"}))),
     el("div",{class:"im-card im-goto"},mk("goh","h3",{text:"Jump to"}),mk("go","div"))));
@@ -307,16 +307,14 @@ function keyBar(){const q=$.key.clientWidth;if(!q||!run)return;$.key.dataset.m=i
     k.forEach((e,j)=>{const x=j*q/k.length,s=scaleNo(map,e[0]);if(x-r<Math.max(34,s.length*8+6)||x>q-18-8*unitOf(map).length||(fine&&e[0]%10)||(isSnow(map)&&j&&e[0]%1))return;r=x;o+=`<text x="${x}" y="31">${s}</text>`});o+=`<text x="${q}" y="31" text-anchor="end" class="im-v">${unitOf(map)}</text>`}
   $.key.innerHTML=`<svg width="${q}" height="36" role="img" aria-label="Color scale">${o}</svg>`}
 // ---- the lists: models, maps, layers, places
-const QUICK=[["gfs","GFS"],["ifs","Euro"],["hrrr","HRRR"]];
 function models(){const A=M.models||[],opt=m=>{const o=el("option",{value:m.id,text:nameOf(m.id)});o.selected=m.id===id;return o};
-  $.mods.replaceChildren(...QUICK.filter(q=>A.some(m=>m.id===q[0])).map(([k,n])=>btn(n,()=>setModel(k),{"aria-pressed":String(k===id)})));
-  $.area.hidden=!EU.has(id);$.area.replaceChildren(...[["","US"],["eu","Europe"]].map(([a,n])=>btn(n,()=>toArea(a),{"aria-pressed":String(a===area)})));
+  $.areaL.hidden=!EU.has(id);$.area.replaceChildren(...[["","US"],["eu","Europe"]].map(([a,n])=>{const o=el("option",{value:a,text:n});o.selected=a===area;return o}));
   $.mod.replaceChildren(...MGROUPS.map(g=>{const L=A.filter(m=>mgroup(m)===g.k);return L.length?el("optgroup",{label:g.label},...L.map(opt)):null}).filter(Boolean))}
 // Switch between North America and Europe. Pictures of one never mix with the other: the run is opened again for the new area.
 function setArea(a,place){area=a;home=views()[place]||Object.values(views())[0];lim=LIM[a];mid0=null;storm=null;pin=null;$.pt.hidden=true;run=null;V=null;tag=null;hide();if(w)view(home);if(a&&!G.eu)europe()}
 function toArea(a){if(a===area)return;stop();const was=run&&R0()+f*36e5;setArea(a);open(was)}
 function setModel(k){if(k===id)return;picked=true;stop();const was=run&&R0()+f*36e5;if(area&&!EU.has(k))setArea("");id=k;tag=null;storm=null;open(was)}
-$.mod.onchange=()=>setModel($.mod.value);
+$.mod.onchange=()=>setModel($.mod.value);$.area.onchange=()=>toArea($.area.value);
 let listed="";
 function maps(){const L=mapList(),easy=isSimple(),find=$.mapq.value.trim().toLowerCase(),k=[id,tag,storm,map,find,L.map(p=>p.id)].join();if(k===listed)return;listed=k;
   const hit=L.filter(p=>!find||(p.label+" "+p.group).toLowerCase().includes(find)),b=p=>btn(p.label,()=>pick(p.id),{"data-m":p.id,"aria-pressed":String(p.id===map)}),ord=bySection(hit),at0=$.maps.scrollTop;

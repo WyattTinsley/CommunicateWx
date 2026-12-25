@@ -3,12 +3,16 @@
   "date": "2026-12-25",
   "items": [
    [
+    "improved",
+    "Interactive map: pick any model from one Model list. The separate GFS, Euro and HRRR buttons are gone."
+   ],
+   [
     "fixed",
     "Who got the most snow: readings from broken automatic sensors no longer count."
    ],
    [
     "new",
-    "The interactive map now covers Europe too, for the GFS and Euro. On the Models page, pick Interactive and then Europe. It fills in with the next runs, after the US maps."
+    "The interactive map now covers Europe too, for the GFS and Euro. On the Models page, pick Interactive, then Europe in the Area list. It fills in with the next runs, after the US maps."
    ],
    [
     "new",
