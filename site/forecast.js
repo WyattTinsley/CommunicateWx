@@ -375,7 +375,7 @@ function timelineBox(S,a,tz){
   // how sure: the other hourly model beside it
   const run=s=>s.init?`${s.name} (${s.init.split(" ")[0]} run)`:s.name,o=S.other;let sure="";
   if(o){if(!o.ev)sure=`The ${run(o.src)} stays dry here, so this could miss.`;
-    else{const c2=ch&&o.talk.slice(1).find(x=>x.k===ch.k),d=ch&&c2?Math.round((c2.a-ch.a)/36e5):Math.round((o.ev.t0-S.t0)/36e5),what=ch&&c2?"changes over":"starts",amt=snow||o.ev.sn>=.1?`${inTxt(o.ev.sn)} in of snow`:`${waterTxt(o.ev.q)} in`;
+    else{const c2=ch&&o.talk.slice(1).find(x=>x.k===ch.k),d=ch&&c2?Math.round((c2.a-ch.a)/36e5):Math.round((o.ev.t0-S.t0)/36e5),what=ch&&c2?"changes over":"starts",amt=snow&&o.ev.sn<.1?"no snow":snow||o.ev.sn>=.1?`${inTxt(o.ev.sn)} in of snow`:`${waterTxt(o.ev.q)} in`;
       sure=ch&&!c2?`The ${run(o.src)} has no change to ${PT[ch.k][0].toLowerCase()} here and shows ${amt}.`:`The ${run(o.src)} ${what} ${d===0?"at the same time":`${Math.abs(d)} hour${Math.abs(d)>1?"s":""} ${d>0?"later":"earlier"}`} and shows ${amt}.`}}
   else sure="Only one hourly model reaches this far, so the times can still move.";
   return h("section",{class:"wk ptl",id:"timeline"},[...head,h("p",{class:"ptl-say",text:W.say}),bar,tk,
