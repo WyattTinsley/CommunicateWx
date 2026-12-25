@@ -14,6 +14,7 @@ for mid in europe.MODELS:
         for k, n in zip(X["keys"], lens):                  # (grid/... = the numbers for the interactive map)
             if n and (b[at:at + 4] != b"CWG1" if k.startswith("grid/") else b[at:at + 4] != b"RIFF" or b[at + 8:at + 12] != b"WEBP"): bad += 1
             at += n
-        print(f"{mid} F{h}: {sum(1 for k, n in zip(X["keys"], lens) if n and not k.startswith("grid/"))} maps, {sum(1 for k, n in zip(X["keys"], lens) if n and k.startswith("grid/"))} sets of numbers, {len(b) / 1e6:.1f} MB, sizes add up: {at == len(b)}", flush=True)
+        num = sum(1 for k, n in zip(X["keys"], lens) if n and k.startswith("grid/"))
+        print(f"{mid} F{h}: {sum(1 for n in lens if n) - num} maps, {num} sets of numbers, {len(b) / 1e6:.1f} MB, sizes add up: {at == len(b)}", flush=True)
     print(mid, tag, "hours", e["nh"], "| regions", [r["id"] for r in e["regions"]], "| base", e["base"], "| bad maps", bad, f"| {time.time() - t:.0f} s", flush=True)
 gone = list(S.ls("")); assert P == "etest/"; S.rm(gone); print("removed", len(gone), "test files under", P)
