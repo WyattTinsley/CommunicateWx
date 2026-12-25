@@ -119,16 +119,16 @@ function radar(){
 
 function scope(box,sw){
   if(_rmap){_rmap.remove();_rmap=null}
-  // With no saved town the map opens on the whole country; with one, on that town's nearest radar. Later visits come back to
+  // With no saved town the map opens on the whole country; with one, on that town. Later visits come back to
   // the last view, unless the saved town has changed since.
   const town=typeof myTown==="function"?myTown():null,tkey=town?`${town.id}|${town.n}`:"";
   let st={};try{st=JSON.parse(localStorage.getItem("cwx.radar2")||"{}")}catch(e){}
   if(st.town!==tkey)st={bm:st.bm,op:st.op,warn:st.warn,speed:st.speed,n:st.n,weak:st.weak,town:tkey,fresh:true};
-  if(!st.v&&st.prod==="N0B")st.prod="";      // Dec 2026: the smooth US radar opens first; a product picked after that is remembered
+  if((st.v||0)<2&&(st.prod==="N0B"||st.prod==="PTYPE"))st.prod="";   // Dec 2026: the smooth US radar opens first (once more for v1, when the location button still switched to Nearest radar); a product picked after that is remembered
   const HOME=town&&town.lat!=null?[town.lat,town.lon]:null,simple=typeof isSimple==="function"&&isSimple();
   const S={site:st.site||"",prod:({"#ptype":"PTYPE","#future":"HRRR","#satmap":"SAT"})[location.hash]||st.prod||"MOSAIC",op:st.op||85,bm:st.bm||"light-roads",warn:st.warn!==false,weak:!simple&&!!st.weak,n:st.n||12,speed:st.speed||1,frames:[],i:0,playing:true,sites:[],center:st.center,zoom:st.zoom};
-  if(!PROD_ORDER.includes(S.prod)&&simple)S.prod=HOME?"N0B":"MOSAIC";
-  const save=()=>{try{const c=map.getCenter();localStorage.setItem("cwx.radar2",JSON.stringify({v:1,town:tkey,site:S.site,prod:S.prod,op:S.op,bm:S.bm,warn:S.warn,weak:S.weak,n:S.n,speed:S.speed,center:[c.lat,c.lng],zoom:map.getZoom()}))}catch(e){}};
+  if(!PROD_ORDER.includes(S.prod)&&simple)S.prod="MOSAIC";
+  const save=()=>{try{const c=map.getCenter();localStorage.setItem("cwx.radar2",JSON.stringify({v:2,town:tkey,site:S.site,prod:S.prod,op:S.op,bm:S.bm,warn:S.warn,weak:S.weak,n:S.n,speed:S.speed,center:[c.lat,c.lng],zoom:map.getZoom()}))}catch(e){}};
   const mapEl=h("div",{class:"rsmap"}),title=h("div",{class:"rs-site"}),when=h("div",{class:"rs-when"}),loadEl=h("span",{class:"rs-load"}),info=h("div",{class:"rs-info",hidden:true});
   const prodBar=h("div",{class:"rs-prods",role:"group","aria-label":"Radar product"});
   const play=h("button",{class:"rs-play","aria-label":"Pause loop",text:"❚❚"}),scrub=h("input",{type:"range",min:0,max:0,value:0,class:"rs-scrub","aria-label":"Scan time"});
@@ -136,7 +136,7 @@ function scope(box,sw){
   const nsel=h("select",{"aria-label":"Loop length"},[[6,"30 min"],[12,"1 hr"],[24,"2 hr"],[36,"3 hr"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===S.n})));
   const op=h("input",{type:"range",min:30,max:100,value:S.op,"aria-label":"Radar opacity",class:"rs-op"});
   const bmsel=h("select",{"aria-label":"Map style"},[["light-roads","Light map + roads"],["light","Light map"],["dark-roads","Dark map + roads"],["dark","Dark map"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===S.bm})));
-  const wbtn=h("button",{class:"rs-tool","aria-pressed":String(S.warn),title:"NWS watches, warnings and advisories","aria-label":"Show NWS watches, warnings and advisories",text:"⚠"}),loc=h("button",{class:"rs-tool",title:"Find me and my nearest radar","aria-label":"Find me and my nearest radar",text:"◎"});
+  const wbtn=h("button",{class:"rs-tool","aria-pressed":String(S.warn),title:"NWS watches, warnings and advisories","aria-label":"Show NWS watches, warnings and advisories",text:"⚠"}),loc=h("button",{class:"rs-tool",title:"Find me on the map","aria-label":"Find me on the map",text:"◎"});
   const key=h("div",{class:"rs-key"}),wlist=h("div",{class:"rs-wlist"});let nlList=null;
   box.append(h("div",{class:"rscope"},[mapEl,
     h("div",{class:"rs-top"},[h("div",{class:"rs-id"},[title,when,loadEl]),prodBar,sw]),
@@ -411,7 +411,7 @@ function scope(box,sw){
   loc.onclick=()=>{if(!navigator.geolocation){info.hidden=false;info.textContent="Location is off. Search your town instead.";return}loc.classList.add("busy");navigator.geolocation.getCurrentPosition(p=>{loc.classList.remove("busy");const{latitude:la,longitude:lo}=p.coords;
       if(me)map.removeLayer(me);me=L.circleMarker([la,lo],{pane:"sites",radius:6,color:"#fff",weight:2,fillColor:"#2f8cff",fillOpacity:1}).addTo(map);
       let best=null,bd=1e9;S.sites.forEach(s=>{const d=(s.lat-la)**2+((s.lon-lo)*Math.cos(la*Math.PI/180))**2;if(d<bd){bd=d;best=s}});
-      if(best){S.site=best.id;if(!single())S.prod="N0B";avail=null;products();drawProds();drawSites();load();warnings()}map.flyTo([la,lo],9,{duration:.8});save()},()=>{loc.classList.remove("busy");info.hidden=false;info.textContent="Location is off. Search your town instead.";clearTimeout(infoT);infoT=setTimeout(()=>info.hidden=true,8000)},{timeout:10000})};
+      if(best){S.site=best.id;avail=null;products();drawProds();drawSites();if(single()){load();warnings()}}map.flyTo([la,lo],9,{duration:.8});save()},()=>{loc.classList.remove("busy");info.hidden=false;info.textContent="Location is off. Search your town instead.";clearTimeout(infoT);infoT=setTimeout(()=>info.hidden=true,8000)},{timeout:10000})};
   map.on("movestart zoomstart",()=>{moving=true;layers.forEach((l,j)=>{const c=l.getContainer&&l.getContainer();if(c&&j!==S.i)c.style.display="none"})});
   map.on("moveend",()=>{moving=false;save();if(!sm)show(S.i);const near=map.getZoom()>=6;if(near!==dotsOn)drawSites();if(near!==minorOn&&S.warn&&S.prod!=="HRRR")warnings();
     if(S.prod==="SAT"&&S.frames.length&&S.frames[0].nz&&(map.getCenter().lng<-112)!==/West/.test(S.frames[0].key))load()});
