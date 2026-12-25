@@ -227,7 +227,7 @@ function models(){
   if(!MS.length){app.append(h("h1",{text:"Models"}),h("p",{class:"note",text:"No model maps in the latest build. Check the Actions tab for the model maps step."}));return}
   const hp=decodeURIComponent(location.hash.slice(1)).split("/");
   const nowF=m=>{const r=Date.parse((m&&m.run||"")+"Z");return isFinite(r)?Math.max(0,Math.round((Date.now()-r)/3600e3)):0};   // open on the hour closest to now, not the run start
-  const IM={on:false,stale:false};                                  // the interactive map (imap.js), a second way to look at the GFS and Euro
+  const IM={on:false,stale:false};                                  // the interactive map (imap.js), a second way to look at every model
   const S={m:MS.find(x=>x.id===hp[0])||MS.find(x=>x.id==="gfs")||MS[0],r:hp[1],p:hp[2],f:0,pop:false,speed:1,open:{},q:"",playing:false,gen:0};
   S.f=nowF(S.m);
   const wantF=/^f(\d+)$/.exec(hp[3]||""),wantRun=/^\d{10}$/.test(hp[4]||"")?hp[4]:null;
@@ -666,7 +666,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const mark=()=>{swB.forEach((b,i)=>b.setAttribute("aria-pressed",String(!!i===IM.on)));document.documentElement.classList.toggle("im-on",IM.on)};
   async function goInter(o){if(IM.on&&!o)return;stop();const hash0=location.hash;IM.on=true;mark();
     try{if(!window.openInteractive)await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="imap.js?v="+(((document.querySelector('script[src^="app.js"]')||{}).src||"").split("?v=")[1]||"");sc.onload=ok;sc.onerror=no;document.head.append(sc)});
-      const M1=await window.openInteractive(imBox,o||{model:S.m.id,map:S.p,when:Date.parse(S.m.run+"Z")+S.f*3600e3},()=>IM.on);IM.map=M1}
+      const M1=await window.openInteractive(imBox,o||{model:S.m.id,map:S.p,when:Date.parse(S.m.run+"Z")+S.f*3600e3},()=>IM.on,srcUrl);IM.map=M1}
     catch(err){console.error(err);IM.on=false;mark();history.replaceState(null,"",o?"#":hash0);if(IM.stale){IM.stale=false;setView()}toast("The interactive map did not load. Here are the classic maps.")}}
   function goClassic(){if(!IM.on)return;IM.on=false;IM.map&&IM.map.stop();mark();IM.stale=false;
     const to=IM.map&&IM.map.model(),m2=to&&to!==S.m.id&&MS.find(x=>x.id===to);if(m2){S.m=m2;S.f=nowF(m2);S.open={};fix()}      // they changed models over there: stay on that one
