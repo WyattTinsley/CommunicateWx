@@ -938,7 +938,11 @@ class AIGFS:
         for a, b, txt in rows:
             if match in txt:
                 rng = f"bytes={a}-{b}" if b is not None else f"bytes={a}-"
-                resp = requests.get(cls.url(run, f, kind), headers={"Range": rng}, timeout=120); resp.raise_for_status()
+                for k in range(3):                                   # NOMADS turns some requests away when it is busy
+                    try: resp = requests.get(cls.url(run, f, kind), headers={"Range": rng}, timeout=120); resp.raise_for_status(); break
+                    except Exception:
+                        if k == 2: raise
+                        time.sleep(3 + 5 * k)
                 with tempfile.NamedTemporaryFile(suffix=".grib2", delete=False) as fh: fh.write(resp.content); fn = fh.name
                 try:
                     ds = xr.open_dataset(fn, engine="cfgrib", backend_kwargs={"indexpath": ""})
@@ -951,6 +955,7 @@ class AIGFS:
     def load(cls, run, f, need):
         rows = {k: cls.idx(run, f, k) for k in ("sfc", "pres")}
         if not rows["sfc"]: return None
+        if not rows["pres"]: _ens.missed("pressure levels")
         out = {}
         want = set(need) | ({"t925", "t850", "z500", "z1000", "t2m"} if any(k in need for k in cls.derived) else set())
         for k in sorted(want):
@@ -966,7 +971,7 @@ class AIGFS:
             try:
                 da = cls.grab(run, f, kind, rows[kind], m)
                 if da is not None: out[k] = da
-            except Exception as e: print(f"  [aigfs f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+            except Exception as e: print(f"  [aigfs f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True); _ens.missed(k)
         if "apcp" in out and all(k in out for k in ("t2m", "t850", "t925", "z500", "z1000")):
             cls.ptype(out)
         out.pop("t925", None)
