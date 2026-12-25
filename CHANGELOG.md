@@ -5,6 +5,11 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **Fixed: NWS Outlooks, Your town, said "No storms expected" for nearly every town**, and the flooding and long-range cards had the same fault. The step that makes the outlook shapes smaller threw away every shape bigger than a sliver (`_simplify` in scripts/build.py). A day whose feed is missing now says "Not available right now" instead of "none".
+- **Your town (NWS Outlooks): Winter and Fire weather cards.** Snow and ice for today, tomorrow and day 3 come from the local National Weather Service office's forecast (`winterRows` in site/outlooks.js); fire weather comes from the Storm Prediction Center (`fire1` to `fire3` in data/ol.json).
+- **Today's extremes on Observations:** hottest, coldest, strongest gust, most rain and most snow in the lower 48 since midnight. Tap one to see it on the map. Readings nearby stations don't back up are left out (`obsExtremes` in site/airport.js).
+- **Airport reports on Observations:** the newest METAR in plain words and as sent, and the airport forecast (TAF) as a color-coded timeline (site/airport.js).
+- **Learn: progress and quick checks.** Mark guides as read, see how far along you are, and answer three quick questions on each topic. Kept on the visitor's device only (`LP` and `QUIZ` in site/learn.js).
 - **My places.** Save up to five towns; a row of chips with each one's temperature sits under the picture on Home and under the town on My Forecast. One tap switches the whole site. Kept on the visitor's device only (`myPlaces` in site/app.js, localStorage `cwx.places`).
 - **A fuller Right now card** on Home and My Forecast: gusts, visibility, pressure, sunrise and sunset, and today's normal and record high and low from the nearest National Weather Service climate town within 45 miles (`rnMore` in site/app.js; `climate()` in scripts/build.py makes data/clim.json once a day).
 - **Search on phones.** A yellow search button in the header opens the same search computers have.
