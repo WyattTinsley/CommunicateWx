@@ -36,6 +36,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 
 ## Open to-do list
 - **Dec 25 (second batch)**: eleven features. Things a new chat should know:
+  - Wyatt wants Snow off the main tab bar (Dec 25). It is linked from Home, search and the phone More menu.
   - Snow pages: `scripts/snowdata.py` (workflow snowdata.yml, hourly at :23) writes R2 `x/snow.json` with three parts (states, reports, race). Each part keeps its last good copy for up to a day when a source is down. `site/snow.js` draws all three pages; `site/us.json` holds the state shapes, and `xy()` must keep the same projection. build.py makes `snow-<state>.html` from snow.html, so those files aren't in the repo. No Alaska or Hawaii in the state chances.
   - A state's percent is for its best town on its own, not "any town in the state".
   - Weather box: `box.html` runs the normal app.js (init stops early for data-page "box") so it always agrees with My Forecast. It has no analytics on purpose, and must keep working with browser storage blocked.

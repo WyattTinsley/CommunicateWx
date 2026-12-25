@@ -5,7 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
-- **Snow pages** (site/snow.js, new Snow tab). *Is your state getting snow?* shows the chance of 1 inch or more in 7 days at the best town in each state, with a page for every state made by the build (snow-ohio.html and so on). *Who got the most snow?* maps the last 48 hours of snow reports. *This winter's snow race* compares snow since July 1 with normal. All three have a share picture. The numbers come from the new hourly job scripts/snowdata.py.
+- **Snow pages** (site/snow.js, linked from Home, the search box and the phone More menu, not the top bar). *Is your state getting snow?* shows the chance of 1 inch or more in 7 days at the best town in each state, with a page for every state made by the build (snow-ohio.html and so on). *Who got the most snow?* maps the last 48 hours of snow reports. *This winter's snow race* compares snow since July 1 with normal. All three have a share picture. The numbers come from the new hourly job scripts/snowdata.py.
 - **Why rain, and not snow** on My Forecast: when it's too warm aloft for snow, a chart of the GFS temperature by height shows which layer melts it.
 - **Next 2 hours** on My Forecast: the first hour moves the current radar along, the second hour comes from the HRRR, and the airport's own report wins for the first few minutes.
 - **New maps:** daily highs and lows (NBM), 5, 7 and 10-day average temperature against normal (GFS, Euro, Euro AI, AI GFS, Canadian, GEFS), smoke at the ground and in the whole sky (HRRR), city zooms for 12 metro areas (HRRR) and a new Seasonal model, CFSv2, for the next 5 months. They start with each model's next run after this update.
