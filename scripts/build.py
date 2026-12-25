@@ -540,7 +540,7 @@ try:
     import html as _hh, re as _re
     _ix = ROOT / "site" / "index.html"
     _wn = json.loads((ROOT / "site" / "whatsnew.json").read_text())
-    _it = [(d["date"], k, t) for d in _wn for k, t in d["items"]][:1]
+    _it = [(d["date"], k, t) for d in _wn for k, t in d["items"]][:4]
     _li = "".join(f'<li><span class="hn-tag hn-{k if k != "fix" else "fixed"}">{ {"new": "New", "improved": "Improved"}.get(k, "Fixed")}</span><span class="hn-t">{_hh.escape(t)}</span><time class="hn-d" datetime="{d}">{_hh.escape(d)}</time></li>' for d, k, t in _it)
     _new = f'<!--WN--><ul class="hn-list hn-static">{_li}</ul><p class="hn-static"><a href="whatsnew.html">Every update to the site →</a></p><!--/WN-->'
     _src = _ix.read_text()
