@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **Fixed: Next 18 hours on Home disappeared, or skipped hours, for part of every hour** while a new HRRR run was still coming in. It now uses the last complete run until the new one is ready (`next18` in site/app.js).
 - **Canadian maps come in much sooner, states and regions included.** On today's 7 AM ET run the state maps were done almost 2 hours after Canada posted the last hour. Five free GitHub machines now wait for each Canadian run (7 AM and 7 PM ET) and put every region online as it is drawn (.github/workflows/lane-cmc.yml, scripts/lanes.py). The server keeps drawing its own copy as a backup.
 - **Steadier Canadian downloads** (`GDPS` in scripts/models.py). Canada's main server often refuses connections, so each file is tried on both of its servers. A file that is online but doesn't arrive is now noticed and the hour is drawn again, instead of going up with maps missing.
 - **Fixed: six hours of the Canadian between day 5 and day 10 would have been missing from tonight's run on.** The new 5, 7 and 10-day average temperature map needed a temperature that the Canadian's saved records didn't hold, and that failed the whole hour (120, 144, 168, 192, 216 and 240). Found while testing the fast lane.
