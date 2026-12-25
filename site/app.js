@@ -227,11 +227,12 @@ function models(){
   if(!MS.length){app.append(h("h1",{text:"Models"}),h("p",{class:"note",text:"No model maps in the latest build. Check the Actions tab for the model maps step."}));return}
   const hp=decodeURIComponent(location.hash.slice(1)).split("/");
   const nowF=m=>{const r=Date.parse((m&&m.run||"")+"Z");return isFinite(r)?Math.max(0,Math.round((Date.now()-r)/3600e3)):0};   // open on the hour closest to now, not the run start
+  const IM={on:false,stale:false};                                  // the interactive map (imap.js), a second way to look at the GFS and Euro
   const S={m:MS.find(x=>x.id===hp[0])||MS.find(x=>x.id==="gfs")||MS[0],r:hp[1],p:hp[2],f:0,pop:false,speed:1,open:{},q:"",playing:false,gen:0};
   S.f=nowF(S.m);
   const wantF=/^f(\d+)$/.exec(hp[3]||""),wantRun=/^\d{10}$/.test(hp[4]||"")?hp[4]:null;
   if(wantF)S.f=+wantF[1];
-  window.addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1)).split("/")[0];if(id&&MS.some(x=>x.id===id))location.reload()});   // a pasted map link (same model too, e.g. an older run) opens it
+  window.addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1)).split("/")[0];if(id&&(id==="interactive"||MS.some(x=>x.id===id)))location.reload()});   // a pasted map link (same model too, e.g. an older run) opens it
   const cur=()=>S.m.params.find(p=>p.id===S.p);
   const regOK=(r,p)=>!!p.regions[r];
   // A new run starts with only the big maps; the states and regions follow. Until the region on screen is drawn for the
@@ -607,11 +608,12 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     catch(err){toast("Couldn't load that run")}}
   function markHour(f){const b=runp.querySelector(`[data-f="${f}"]`);if(b&&b.className==="nl")b.className="ld"}
   function setView(){ // new product or region: restart the frame cache
+    if(IM.on){IM.stale=true;return}                                 // hidden behind the interactive map: catch up when it is back on screen
     const wasT=S.trend+trMode;trSync();
     S.gen++;trimCache(isPhone()?40:90);const H=hrs();if(!H.includes(S.f))S.f=H.reduce((a,b)=>Math.abs(b-S.f)<Math.abs(a-S.f)?b:a,H[0]);
     hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hourOpt(f)})));
     if(typeof helpCard==="function"){const sn=(typeof SIMPLE_MAPS!=="undefined"&&isSimple())?(SIMPLE_MAPS.find(x=>x[0]===S.p)||[])[1]:null;helpBox.replaceChildren(helpCard((cur()&&cur().memof)||S.p,sn))}
-    if(S.cmp!=null||isChg(S.p)||wasT!==S.trend+trMode)layout();render();preload();history.replaceState(null,"","#"+[S.m.id,S.r,S.p].join("/"));favState();
+    if(S.cmp!=null||isChg(S.p)||wasT!==S.trend+trMode)layout();render();preload();if(!IM.on)history.replaceState(null,"","#"+[S.m.id,S.r,S.p].join("/"));favState();
   }
   async function render(){
     const p=cur(),H=hrs(),f=S.f;slider.setIdx(H.indexOf(f));hsel.value=f;slider.setAttribute("aria-valuetext","Hour "+f);runPanel();
@@ -659,8 +661,19 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     tipEl=h("div",{class:"tips tips-mini",role:"note"},[tipT,tipList,
       h("button",{class:"tips-x",text:"Got it",onclick(){try{localStorage.setItem("cwx.tips1","1")}catch(e){}tipEl.remove()}})])}}catch(e){}
   setTimeout(()=>{if(stage.classList.contains("ldg")&&!drawn)stage.classList.add("miss");stage.classList.remove("ldg")},20000);   // nothing after 20 s: say so instead of an empty box
-  app.append(h("h1",{text:"Models"}),mtabs2,h("div",{class:"vwrap modwrap"},[left,h("div",{class:"vmid"},[tipEl,selbar,bar,stage]),right]));
-  document.onkeydown=e=>{if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
+  // Classic maps / Interactive. The interactive map is its own file, loaded the first time it is opened; the classic maps stay as they are.
+  const swB=["Classic maps","Interactive"].map((t,i)=>h("button",{type:"button","aria-pressed":String(!i),text:t,onclick(){i?goInter():goClassic()}})),swEl=h("div",{class:"mapkind",role:"group","aria-label":"Kind of map"},swB),imBox=h("div",{});
+  const mark=()=>{swB.forEach((b,i)=>b.setAttribute("aria-pressed",String(!!i===IM.on)));document.documentElement.classList.toggle("im-on",IM.on)};
+  async function goInter(o){if(IM.on&&!o)return;stop();const hash0=location.hash;IM.on=true;mark();
+    try{if(!window.openInteractive)await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="imap.js?v="+(((document.querySelector('script[src^="app.js"]')||{}).src||"").split("?v=")[1]||"");sc.onload=ok;sc.onerror=no;document.head.append(sc)});
+      const M1=await window.openInteractive(imBox,o||{model:S.m.id,map:S.p,when:Date.parse(S.m.run+"Z")+S.f*3600e3},()=>IM.on);IM.map=M1}
+    catch(err){console.error(err);IM.on=false;mark();history.replaceState(null,"",o?"#":hash0);if(IM.stale){IM.stale=false;setView()}toast("The interactive map did not load. Here are the classic maps.")}}
+  function goClassic(){if(!IM.on)return;IM.on=false;IM.map&&IM.map.stop();mark();IM.stale=false;
+    const to=IM.map&&IM.map.model(),m2=to&&to!==S.m.id&&MS.find(x=>x.id===to);if(m2){S.m=m2;S.f=nowF(m2);S.open={};fix()}      // they changed models over there: stay on that one
+    tabs();side();setView();dispatchEvent(new Event("resize"))}
+  app.append(h("h1",{text:"Models"}),swEl,mtabs2,imBox,h("div",{class:"vwrap modwrap"},[left,h("div",{class:"vmid"},[tipEl,selbar,bar,stage]),right]));
+  document.onkeydown=e=>{if(IM.on||e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
+  if(hp[0]==="interactive")goInter({model:hp[1]||"gfs",map:hp[2]||"ptype",when:Date.now()});
   side();setView();
   if(wantRun&&wantRun!==(S.m.tag||tagOf(S.m))){const f0=S.f;openRun(S.m,wantRun).then(()=>{if(wantF&&hrs().includes(+wantF[1])){S.f=+wantF[1];render()}});void f0}
   let lastV=Object.fromEntries(MS.map(m=>[m.id,m.v])),lastStamp=null;liveStamp().then(x=>{lastStamp=x}).catch(()=>{});
@@ -682,7 +695,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     if(add.length){add.forEach(f=>fetchFrame(f));toast(`New ${S.m.name} hours: F${pad(add[0])}${add.length>1?"–F"+pad(add[add.length-1]):""}`)}
   }
   const tst=h("div",{class:"toast",role:"status"});document.body.append(tst);
-  function toast(t){tst.textContent=t;tst.classList.add("on");clearTimeout(tst._t);tst._t=setTimeout(()=>tst.classList.remove("on"),6000)}
+  function toast(t){if(IM.on)return;tst.textContent=t;tst.classList.add("on");clearTimeout(tst._t);tst._t=setTimeout(()=>tst.classList.remove("on"),6000)}
   setInterval(poll,20000);document.addEventListener("visibilitychange",()=>{if(!document.hidden){tick=2;poll()}});
 }
 // Model tabs shared by the Models and Meteograms pages: regular models, then one button per group
@@ -1222,8 +1235,8 @@ function nlModels(){const bar=document.querySelector(".modwrap .vbar"),vmid=docu
   const ab=h("a",{class:"nl-tb nl-tba",href:"accuracy.html",title:"Model accuracy: how close each model has been to real airport readings"},[nlSvg("accuracy",16),h("span",{class:"nl-tbl",text:"Model accuracy"})]);
   if(sw)vmid.append(sw);bar.append(...[h("span",{class:"nl-sp"}),hb,sb,ab].filter(Boolean));
   // title row from the Final mockup: Models, the model groups, then Run and Region on the right
-  const h1=document.querySelector("main>h1"),mt=document.querySelector(".mtabwrap"),sel=document.querySelector(".modwrap .selbar");
-  if(h1&&mt){const row=h("div",{class:"nl-mtitle"});h1.before(row);row.append(h1,mt);if(sel)row.append(sel)}}
+  const h1=document.querySelector("main>h1"),mt=document.querySelector(".mtabwrap"),sel=document.querySelector(".modwrap .selbar"),sw2=document.querySelector(".mapkind");
+  if(h1&&mt){const row=h("div",{class:"nl-mtitle"});h1.before(row);row.append(...[h1,sw2,mt].filter(Boolean));if(sel)row.append(sel)}}
 // New look, About (Final mockup AboutB): same words, rearranged into cards; the legal text folds into sections
 function nlAbout(){
   const q=c=>document.querySelector(c),secs=[...document.querySelectorAll("main .ab-sec")],by=t=>secs.find(x=>(x.querySelector("h2")||{}).textContent===t);

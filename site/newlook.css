@@ -1224,3 +1224,10 @@ html.nl.phone .fcast>.sday{flex-direction:column;align-items:flex-start;gap:14px
 html.nl .trseg{display:inline-flex;gap:6px;flex-wrap:wrap}html.nl .trseg button{border:0;border-radius:999px;background:var(--bg);color:var(--ink);font:700 14.5px Barlow,sans-serif;padding:8px 15px;cursor:pointer}
 html.nl .trseg button[aria-pressed=true]{background:var(--acc);color:#111}html.nl .trseg button:disabled{opacity:.45;cursor:default}html.nl .cmpbar .note,html.nl .trkey .note{margin:0;font-size:13px}
 html.nl .trkey{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:0 0 10px;font-size:14px}html.nl .trkey span{display:inline-flex;align-items:center;gap:7px}html.nl .trkey i{width:16px;height:16px;border-radius:5px}
+/* Models: Classic maps / Interactive switch */
+.mapkind{display:inline-flex;gap:3px;background:var(--hd);border-radius:999px;padding:4px}
+.mapkind button{border:0!important;border-radius:999px!important;background:none;color:#fff;box-shadow:none;min-height:38px;padding:0 16px;font:700 15px "Barlow Condensed",Arial,sans-serif;cursor:pointer;white-space:nowrap}
+.mapkind button[aria-pressed=true]{background:var(--acc);color:#111}
+html.phone .mapkind{display:flex;width:100%}html.phone .mapkind button{flex:1;min-height:44px}
+@media(max-width:1530px){html.nl:not(.phone) .nl-mtitle{gap:10px}html.nl:not(.phone) .nl-mtitle h1{font-size:34px;margin:0}html.nl:not(.phone) .mapkind button{padding:0 11px}
+ html.nl:not(.phone) .nl-mtitle .mtabwrap .tabs{gap:6px}html.nl:not(.phone) .nl-mtitle .mtabwrap .tabs button{padding:8px 11px}html.nl:not(.phone) .nl-mtitle .selb select{max-width:158px}}
