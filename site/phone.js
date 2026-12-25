@@ -244,7 +244,7 @@ const settings=()=>head("Settings","","more")+`<div class="pg"><section class="c
 // ---- frame
 const TABS=[["today","Today","sun"],["radar","Radar","radar"],["alerts","Alerts","bell"],["places","Places","pin"],["coffee","Coffee","cup"],["more","More","more"]];
 const PG={today,next2,tools:toolsPg,trip:tripPg,compare:cmpPg,plan:planPg,guess:guessPg,kit:kitPg,custom:customPg,radar,alerts:alertsPg,places,outdoors,coffee,more,settings};
-function draw(keepY){mapOff();const a=$("#app"),s=$("#screen"),y=s.scrollTop,first=!S.mine.length&&S.tab==="today";a.classList.toggle("big",S.big);a.dataset.tab=S.sub||S.tab;a.dataset.dark=dark()?1:0;$("meta[name=theme-color]").content=dark()?"#07131f":"#0a1b30";
+function draw(keepY){mapOff();const a=$("#app"),s=$("#screen"),y=s.scrollTop,first=!S.mine.length&&S.tab==="today";a.classList.toggle("big",S.big);a.dataset.scr=S.sub||S.tab;a.dataset.dark=dark()?1:0;$("meta[name=theme-color]").content=dark()?"#07131f":"#0a1b30";
   const n=alerts(S.mine.filter(i=>W[i]&&W[i].a)).length;
   $("#tabs").innerHTML=TABS.map(t=>`<button data-tab="${t[0]}"${t[0]===S.tab?' aria-current="page"':""}><span>${ic(t[2])}${t[0]==="alerts"&&n?"<i></i>":""}</span>${t[1]}</button>`).join("");
   const sub=S.sub&&["today","next2","guess","plan","outdoors"].includes(S.sub)&&!ok(city())?"":S.sub;s.innerHTML=(PG[sub]||PG[S.tab])();s.scrollTop=keepY?y:0;
@@ -270,6 +270,8 @@ document.addEventListener("click",e=>{if(e.target.id==="sheet")return close();co
   if(d.city){go({city:d.city,tab:"today",sub:"",q:""});return refresh()}if(d.add)return add(...JSON.parse(d.add));if(d.rm){drop(d.rm);return draw(1)}
   if(d.alert)return openAlert(d.alert);if(d.mode){S.mode=d.mode;pause();document.querySelectorAll("[data-mode]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.mode===S.mode));if(M){M.fr=[];if(M.sm){M.map.removeLayer(M.sm);M.sm=null}$("#ms").textContent="Loading…";frames(1)}return}
   if(d.act&&ACT[d.act])ACT[d.act]()});
+// typing a town: move the box to the top so the keyboard doesn't cover the matches (the room below stays until the next redraw)
+document.addEventListener("focusin",e=>{if(e.target.id!=="q")return;const f=e.target.closest(".find");f.closest(".pg").style.paddingBottom="70vh";setTimeout(()=>$("#screen").scrollBy({top:f.getBoundingClientRect().top-14}),60)});
 let st;document.addEventListener("input",e=>{if(e.target.id==="q"){S.q=e.target.value;clearTimeout(st);st=setTimeout(search,140)}});
 document.addEventListener("change",e=>{const p=e.target.dataset.pick;if(p){const[k,i]=p.split("|");S[k][+i]=k==="trip"&&i==="2"?+e.target.value:e.target.value;save();draw(1)}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#sheet").hidden)close()});
