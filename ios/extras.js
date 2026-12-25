@@ -30,31 +30,95 @@ PG.sure=()=>{const c=city(),h=HOW[S.city],hd=head("How sure is it?",`${esc(c.n)}
 BLK.splice(4,0,["sure","How sure is it?"]);
 {const b=today;today=()=>{sureLoad();return b()};PG.today=today;const p=put;B.week=(w=>c=>w(c)+(S.hide.includes("sure")?"":B.sure(c)))(B.week)}
 
-// ---- Future radar: the HRRR model's own numbers from our map server, up to 48 hours ahead:
-// every hour for the first 18, then every 3 hours. The newest run first, the last long run (00, 06, 12 or 18Z) after that.
+// ---- Future radar: the HRRR model's own numbers from our map server, up to 48 hours ahead: every hour for the first 18, then every 3 hours.
+// The newest run first, the last long run (00, 06, 12 or 18Z) after that. Between two model hours the rain is slid along the motion worked out
+// here (flow) while one hour fades into the next, the way smooth.js does it for the real radar, so it glides instead of jumping.
 async function gridAt(run,hh,id){const[file,o,n]=run.at[hh][id],r=await fetch(`${MAPS}/h/hrrr/${run.tag}/${file}.pk`,{headers:{Range:`bytes=${o}-${o+n-1}`}});if(!r.ok)throw Error("future radar "+r.status);let b=new Uint8Array(await r.arrayBuffer());if(r.status!==206)b=b.subarray(o,o+n);
   const d=new DataView(b.buffer,b.byteOffset),w=d.getUint16(4,true),h=d.getUint16(6,true),[west,north,dx,dy,off,sc]=[8,12,16,20,24,28].map(i=>d.getFloat32(i,true)),N=w*h,z=new Uint8Array(await new Response(new Blob([b.subarray(36)]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
-  const v=new Float32Array(N);for(let y=0,i=0;y<h;y++){let a=0;for(let x=0;x<w;x++,i++){a=a+(z[i]<<8|z[N+i])&65535;v[i]=a===65535?0:off+a*sc}}
-  return{w,h,west,north,dx,dy,v,ty:d.getUint8(32)?z.subarray(2*N):null}}
-const RUNS=new Map(),PICS=new Map();   // run indexes; drawn hours (picture address and edges)
-async function hrrrRun(m,tag,v){const k=tag+v;if(!RUNS.has(k))RUNS.set(k,J(`${MAPS}/h/hrrr/${tag}/index.json?v=${encodeURIComponent(v)}`).then(X=>{const at={};for(const[hh,[file,len]]of Object.entries(X.h)){let o=0;len.forEach((n,i)=>{if(n&&/^grid\/(x_refc|0_ptype)$/.test(X.keys[i]))(at[+hh]??={})[X.keys[i].slice(5)]=[file,o,n];o+=n})}return{tag,at}}).catch(e=>{RUNS.delete(k);throw e}));return RUNS.get(k)}
-async function futureHours(){const m=(await manifest()).find(x=>x.id==="hrrr"),runs=(await Promise.all([m,...(m.prev||[])].map(r=>hrrrRun(m,r.tag,r.v).catch(()=>null)))).filter(Boolean),out=[],h0=Math.floor(Date.now()/36e5)*36e5;
-  for(let k=1;k<=48;k++){const t=h0+k*36e5;if(t<Date.now()+12e5)continue;const r=runs.find(r=>{const a=r.at[(t-runAt(r.tag))/36e5];return a&&a.x_refc&&a["0_ptype"]});if(r)out.push({t,k:"f",u:`hrrr|${r.tag}|${(t-runAt(r.tag))/36e5}`,run:r})}return out}
-// colors go with the key under the map: rain, snow, ice (freezing rain), sleet, from light to heavy
-const RAMP={1:[[126,205,126],[40,150,62],[246,214,60],[226,74,40],[160,0,100]],2:[[170,226,240],[0,128,170],[10,70,140],[12,28,96]],3:[[190,188,226],[136,133,190],[92,80,160]],4:[[250,190,178],[247,89,63],[180,30,40]]};
-const shade=(()=>{const c={};return(t,z)=>{const k=t*100+Math.min(75,z|0);if(c[k])return c[k];const r=RAMP[t],x=Math.min(.999,Math.max(0,(z-10)/(t===2?30:55)))*(r.length-1),i=x|0,f=x-i;return c[k]=r[i].map((v,j)=>v+(r[i+1][j]-v)*f)}})();
-async function picture(f){if(PICS.has(f.u))return PICS.get(f.u);const p=(async()=>{const hh=f.u.split("|")[2],[Z,P]=await Promise.all([gridAt(f.run,hh,"x_refc"),gridAt(f.run,hh,"0_ptype")]),{w,h,west,north,dx,dy}=Z;
-  const merc=a=>Math.log(Math.tan(Math.PI/4+a*Math.PI/360)),top=merc(north+dy/2),bot=merc(north-dy*(h-.5)),H=Math.round(h*1.35),cv=document.createElement("canvas");cv.width=w;cv.height=H;const g=cv.getContext("2d"),im=g.createImageData(w,H);
-  for(let y=0;y<H;y++){const la=360/Math.PI*Math.atan(Math.exp(top+(bot-top)*(y+.5)/H))-90,r=Math.min(h-1,Math.max(0,Math.round((north-la)/dy))),pr=Math.min(P.h-1,Math.max(0,Math.round((P.north-la)/P.dy)));
-    for(let x=0;x<w;x++){const z=Z.v[r*w+x];if(z<10)continue;const t=P.ty[pr*P.w+Math.min(P.w-1,Math.max(0,Math.round((west+x*dx-P.west)/P.dx)))]||(z>=25?1:0);if(!t||t!==2&&z<15)continue;const c=shade(t,z),i=(y*w+x)*4;im.data[i]=c[0];im.data[i+1]=c[1];im.data[i+2]=c[2];im.data[i+3]=z<18?165:225}}
-  g.putImageData(im,0,0);const b=await new Promise(r=>cv.toBlob(r));return{u:URL.createObjectURL(b),b:[[north-dy*(h-.5),west-dx/2],[north+dy/2,west+dx*(w-.5)]]}})();
-  PICS.set(f.u,p);p.catch(()=>PICS.delete(f.u));for(const[k,q]of PICS)if(PICS.size>60){PICS.delete(k);q.then(x=>URL.revokeObjectURL(x.u)).catch(()=>{})}else break;return p}
-{const t0=tile;tile=(m,f)=>{if(!f.run)return t0(m,f);
-  // a full-size hour takes about 10 MB on the map, so only the ones near the time on screen stay there
-  const near=new Set(m.fr.slice(Math.max(0,Math.round(m.i)-2),Math.round(m.i)+4).map(x=>x.u));for(const[u,l]of m.k)if(/^hrrr/.test(u)&&u!==f.u&&!near.has(u)){m.map.removeLayer(l);m.k.delete(u)}
-  let l=m.k.get(f.u);if(!l){l=L.layerGroup();l.op=0;l.setOpacity=o=>{l.op=o;if(l.pic)l.pic.setOpacity(o)};m.k.set(f.u,l);l.addTo(m.map);
-    picture(f).then(p=>{if(m.off||m.k.get(f.u)!==l)return;l.pic=L.imageOverlay(p.u,p.b,{pane:"rad",opacity:l.op}).addTo(l);l.pic.on("load",()=>l.ok=1)}).catch(e=>{console.warn(e.message);m.k.delete(f.u);if(M===m&&m.fr[Math.round(m.i)]===f)$("#ms").textContent="This hour didn't load"})}return l}}
-{const f0=frames;frames=async first=>{await f0(first);const m=M,z=m&&m.fr.at(-1),e=$("#lbe");if(e&&z&&z.k==="f")e.textContent=Math.round((z.t-Date.now())/36e5)+" hr ahead"}}
+  if(d.getUint8(32))return{w,h,west,north,dx,dy,v:z.slice(2*N)};                                   // kind of precipitation: 1 rain, 2 snow, 3 ice, 4 sleet
+  const v=new Uint8Array(N);for(let y=0,i=0;y<h;y++){let a=0;for(let x=0;x<w;x++,i++){a=a+(z[i]<<8|z[N+i])&65535;if(a!==65535)v[i]=Math.max(0,Math.min(75,off+a*sc))*3}}
+  return{w,h,west,north,dx,dy,v}}                                                                  // strength: dBZ x 3
+const RUNS=new Map(),HRS=new Map();   // run indexes; model hours already here
+async function hrrrRun(tag,v){const k=tag+v;if(!RUNS.has(k))RUNS.set(k,J(`${MAPS}/h/hrrr/${tag}/index.json?v=${encodeURIComponent(v)}`).then(X=>{const at={};for(const[hh,[file,len]]of Object.entries(X.h)){let o=0;len.forEach((n,i)=>{if(n&&/^grid\/(x_refc|0_ptype)$/.test(X.keys[i]))(at[+hh]??={})[X.keys[i].slice(5)]=[file,o,n];o+=n})}return{tag,at}}).catch(e=>{RUNS.delete(k);throw e}));return RUNS.get(k)}
+// F.hours: the model hours to load, from the last one before now. F itself: one step an hour for the slider, so it moves at one speed.
+async function futureHours(){const m=(await manifest()).find(x=>x.id==="hrrr"),all=[m,...(m.prev||[])],long=all.filter(r=>+r.tag.slice(8)%6===0).slice(0,2),pick=all.filter((r,i)=>i<3||long.includes(r)),
+    runs=(await Promise.all(pick.map(r=>hrrrRun(r.tag,r.v).catch(()=>null)))).filter(Boolean),F=[],H=[],h0=Math.floor(Date.now()/36e5)*36e5;
+  for(let k=0;k<=48;k++){const t=h0+k*36e5,r=runs.find(r=>{const a=r.at[(t-runAt(r.tag))/36e5];return a&&a.x_refc&&a["0_ptype"]});if(r)H.push({t,run:r,hh:(t-runAt(r.tag))/36e5,id:r.tag+"|"+t})}
+  if(H.length>1)for(let t=h0+36e5;t<=H.at(-1).t;t+=36e5)if(t>=Date.now()+12e5&&t>=H[0].t)F.push({t,k:"f",u:"hrrr|"+t});if(F.length)F.at(-1).hours=H;return F}
+async function hourAt(q){if(!HRS.has(q.id)){const p=Promise.all([gridAt(q.run,q.hh,"x_refc"),gridAt(q.run,q.hh,"0_ptype")]).then(([Z,P])=>({Z,P,s:shrink(Z.v,Z.w,Z.h,8,1/3,15)}));p.catch(()=>HRS.delete(q.id));HRS.set(q.id,p)}return HRS.get(q.id)}
+
+// Motion between two hours on a grid of 8x8 cells (about 20 miles), coarse to fine: the smoothest field that carries one picture onto the other (Horn-Schunck).
+// Tried on 13 sets of HRRR hours with the middle one left out: closer to the real middle hour than fading alone.
+function shrink(z,w,h,k,sc=1,cut=0){const W=Math.ceil(w/k),H=Math.ceil(h/k),v=new Float32Array(W*H),q=sc/k/k;for(let y=0;y<h;y++){const r=(y/k|0)*W;for(let x=0,i=y*w;x<w;x++,i++)if(z[i]>cut)v[r+(x/k|0)]+=(z[i]-cut)*q}return{v,w:W,h:H}}
+const lin=(a,W,H,x,y)=>{x=x<0?0:x>W-1.001?W-1.001:x;y=y<0?0:y>H-1.001?H-1.001:y;const i=x|0,j=y|0,f=x-i,g=y-j,k=j*W+i;return(a[k]*(1-f)+a[k+1]*f)*(1-g)+(a[k+W]*(1-f)+a[k+W+1]*f)*g};
+const soft=({v:a,w:W,h:H})=>{const d=new Float32Array(W*H),e=new Float32Array(W*H);for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++)d[i]=(a[x?i-1:i]+2*a[i]+a[x<W-1?i+1:i])/4;for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++)e[i]=(d[y?i-W:i]+2*d[i]+d[y<H-1?i+W:i])/4;return e};
+const rest=()=>new Promise(r=>setTimeout(r,0));
+async function flow(A,B,was,mul){let U=was&&was.u.map(x=>x*mul),V=was&&was.v.map(x=>x*mul),pw=A.w,ph=A.h,pk=1;
+  for(const k of[4,2,1]){const a1=k>1?shrink(A.v,A.w,A.h,k):A,W=a1.w,H=a1.h,a=soft(a1),b=soft(k>1?shrink(B.v,B.w,B.h,k):B),N=W*H,u=new Float32Array(N),v=new Float32Array(N);
+    if(U){const r=pk/k;for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){u[i]=lin(U,pw,ph,(x+.5)/r-.5,(y+.5)/r-.5)*r;v[i]=lin(V,pw,ph,(x+.5)/r-.5,(y+.5)/r-.5)*r}}
+    for(let q=0;q<4;q++){await rest();const P=new Float32Array(N),Q=new Float32Array(N),gx=new Float32Array(N),gy=new Float32Array(N),c=new Float32Array(N),dn=new Float32Array(N);
+      for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){P[i]=lin(a,W,H,x-u[i]/2,y-v[i]/2);Q[i]=lin(b,W,H,x+u[i]/2,y+v[i]/2)}
+      for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){const l=x?i-1:i,r=x<W-1?i+1:i,t=y?i-W:i,d=y<H-1?i+W:i;gx[i]=(P[r]-P[l]+Q[r]-Q[l])/4;gy[i]=(P[d]-P[t]+Q[d]-Q[t])/4;c[i]=Q[i]-P[i]-gx[i]*u[i]-gy[i]*v[i];dn[i]=1/(256+gx[i]*gx[i]+gy[i]*gy[i])}
+      for(let n=0;n<40;n++)for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){const l=x?i-1:i,r=x<W-1?i+1:i,t=y?i-W:i,d=y<H-1?i+W:i,ub=(u[l]+u[r]+u[t]+u[d])/4,vb=(v[l]+v[r]+v[t]+v[d])/4,e=(gx[i]*ub+gy[i]*vb+c[i])*dn[i];u[i]=ub-gx[i]*e;v[i]=vb-gy[i]*e}}
+    U=u;V=v;pw=W;ph=H;pk=k}
+  return{u:U,v:V,w:pw,h:ph}}
+
+const FU_ICE=[[8,[255,190,205]],[25,[240,95,130]],[45,[170,20,70]]],FU_SLT=[[8,[205,190,240]],[25,[145,115,210]],[45,[85,50,150]]];
+const FU_FS=`precision highp float;varying vec2 g;uniform sampler2D A,B,S,T,M,L;uniform vec4 e,k;uniform vec2 s,m;uniform float f,mx;
+float cub(sampler2D t,vec2 c){vec2 x=clamp(c,vec2(2.),s-2.)-.5,i=floor(x),r=x-i,e=r*r,d=e*r;vec2 w0=(1.-3.*r+3.*e-d)/6.,w1=(4.-6.*e+3.*d)/6.,w3=d/6.,w2=1.-w0-w1-w3,a=w0+w1,b=w2+w3,h=(i-.5+w1/a)/s,k=(i+1.5+w3/b)/s;
+  return a.y*(a.x*texture2D(t,h).r+b.x*texture2D(t,vec2(k.x,h.y)).r)+b.y*(a.x*texture2D(t,vec2(h.x,k.y)).r+b.x*texture2D(t,k).r);}
+void main(){float la=(2.*atan(exp(g.y/57.29577951308232))-1.5707963267948966)*57.29577951308232;vec2 c=vec2((g.x-e.x)/e.z,(e.y-la)/e.w)+.5;
+  vec2 mv=(texture2D(M,c/(8.*m)).rg*255.-128.)/127.*mx,a=c-mv*f,b=c+mv*(1.-f);
+  float x=cub(A,a),y=cub(B,b),d=mix(mix(x,y,f),max(x,y),f*(1.-f))*85.;
+  vec3 w=mix(texture2D(S,(a-.5)*k.xy+k.zw).rgb,texture2D(T,(b-.5)*k.xy+k.zw).rgb,f);w=smoothstep(.2,.8,w);float n=w.r+w.g+w.b;w/=max(1.,n);n=min(1.,n);
+  float q=(clamp(d,0.,75.)+.5)/76.;vec3 col=texture2D(L,vec2(q,.125)).rgb*(1.-n)+texture2D(L,vec2(q,.375)).rgb*w.r+texture2D(L,vec2(q,.625)).rgb*w.g+texture2D(L,vec2(q,.875)).rgb*w.b;
+  float lo=mix(12.,7.,n),al=smoothstep(lo,lo+7.,d)*.88;gl_FragColor=vec4(col*al,al);}`;
+const FutureRadar=SmoothRadar.extend({
+  initialize(o){L.setOptions(this,o);this._f=[];this._by=new Map();this._run=0;this._tx=new Map();this._mv=new Map();this._t=0;
+    const cv=this._cv=document.createElement("canvas");cv.className="leaflet-zoom-animated rs-future";cv.style.pointerEvents="none";const gl=this._gl=cv.getContext("webgl",{premultipliedAlpha:true,antialias:false,depth:false});if(!gl)throw Error("no WebGL");
+    cv.addEventListener("webglcontextlost",e=>{e.preventDefault();if(!this._dead){this._dead=true;this.fire("lost")}});
+    const pr=gl.createProgram();for(const[t,src]of[[gl.VERTEX_SHADER,SM_VS],[gl.FRAGMENT_SHADER,FU_FS]]){const x=gl.createShader(t);gl.shaderSource(x,src);gl.compileShader(x);gl.attachShader(pr,x)}
+    gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error("future radar shader");gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW);const a=gl.getAttribLocation(pr,"p");gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+    this._u={};for(const n of["v","q","e","k","s","m","f","mx"])this._u[n]=gl.getUniformLocation(pr,n);["A","B","S","T","M","L"].forEach((n,i)=>gl.uniform1i(gl.getUniformLocation(pr,n),i));
+    const px=new Uint8Array(76*4*4);[SM_RAIN,SM_SNOW,FU_ICE,FU_SLT].forEach((R,k)=>{for(let d=0;d<76;d++){let c=d<R[0][0]?R[0][1]:R.at(-1)[1];for(let i=1;i<R.length;i++)if(d>=R[i-1][0]&&d<=R[i][0]){const w=(d-R[i-1][0])/(R[i][0]-R[i-1][0]);c=R[i-1][1].map((v,j)=>Math.round(v+(R[i][1][j]-v)*w))}px.set([...c,255],(k*76+d)*4)}});
+    this._lut=this._tex(gl.RGBA,px,76,4);this._still=this._tex(gl.RGB,new Uint8Array([128,128,0]),1,1)},
+  onRemove(){this.off();this._run++;this._dead=true;clearTimeout(this._raf);this._cv.remove();this._tx.clear();this._mv.clear();const x=this._gl.getExtension("WEBGL_lose_context");if(x)x.loseContext()},
+  setHours(H){const ids=new Set(H.map(q=>q.id));this._f=H.filter(q=>!q.bad);for(const[i,t]of this._tx)if(!ids.has(i)){this._gl.deleteTexture(t[0]);this._gl.deleteTexture(t[1]);this._tx.delete(i)}
+    for(const i of HRS.keys())if(!ids.has(i))HRS.delete(i);for(const[i,v]of this._mv)if(!i.split(">").every(x=>ids.has(x))){this._gl.deleteTexture(v.tex);this._mv.delete(i)}this._want()},
+  _pair(t){const F=this._f;let k=0;while(k<F.length-2&&F[k+1].t<t)k++;return[F[k],F[k+1]||F[k]]},
+  ready(t){const[a,b]=this._pair(t);return!a||this._tx.has(a.id)&&this._tx.has(b.id)&&(a===b||this._mv.has(a.id+">"+b.id))},
+  shown(t){const[a,b]=this._pair(t);return!a||this._tx.has(a.id)&&this._tx.has(b.id)},
+  // hours and motions still missing: from the time on screen forward, then the ones behind it
+  _next(L2,has){const t=this._t,o=x=>x.b.t>=t?x.b.t-t:1e12+t-x.b.t;return L2.filter(x=>!has(x)).sort((p,q)=>o(p)-o(q))[0]},
+  _want(){if(!this._map||this._dead||!this._f.length)return;if(this._go){this._go=2;return}this._go=1;const run=this._run,busy=new Set(),live=()=>run===this._run&&!this._dead;
+    const load=async()=>{let x;while(live()&&(x=this._next(this._f.map(b=>({b})),x=>this._tx.has(x.b.id)||busy.has(x.b.id)))){const q=x.b;busy.add(q.id);
+        try{const h=await hourAt(q).catch(()=>new Promise(r=>setTimeout(r,900)).then(()=>hourAt(q)));if(!live())return;if(this._f.includes(q)){this._put(q,h);this.fire("progress")}}catch(e){console.warn(e.message);q.bad=1;this._f=this._f.filter(y=>y!==q);this.fire("progress")}busy.delete(q.id)}};
+    const move=async()=>{while(live()){const P=this._f.slice(1).map((b,i)=>({a:this._f[i],b,k:this._f[i].id+">"+b.id})),x=this._next(P.filter(x=>this._tx.has(x.a.id)&&this._tx.has(x.b.id)),x=>this._mv.has(x.k));if(!x){if(P.every(x=>this._mv.has(x.k)))return;await new Promise(r=>setTimeout(r,60));continue}
+        const[A,B]=await Promise.all([hourAt(x.a),hourAt(x.b)]),i=P.findIndex(y=>y.k===x.k),was=i&&this._mv.get(P[i-1].k),v=await flow(A.s,B.s,was&&was.v,was?(x.b.t-x.a.t)/was.dt:1);if(!live())return;
+        let mx=.01;for(let j=0;j<v.u.length;j++)mx=Math.max(mx,Math.abs(v.u[j]),Math.abs(v.v[j]));const b=new Uint8Array(v.u.length*3);for(let j=0;j<v.u.length;j++){b[j*3]=128+127*v.u[j]/mx;b[j*3+1]=128+127*v.v[j]/mx}
+        this._mv.set(x.k,{v,dt:x.b.t-x.a.t,mx:mx*8,tex:this._tex(this._gl.RGB,b,v.w,v.h)});this.fire("progress")}};
+    Promise.all([load(),load(),load(),load(),move()]).catch(e=>console.warn("future radar:",e.message)).then(()=>{const more=this._go===2;this._go=0;if(more)this._want()})},
+  _put(q,{Z,P}){const gl=this._gl,c=new Uint8Array(P.v.length*3);for(let i=0;i<P.v.length;i++)if(P.v[i]>1)c[i*3+P.v[i]-2]=255;this._tx.set(q.id,[this._tex(gl.LUMINANCE,Z.v,Z.w,Z.h),this._tex(gl.RGB,c,P.w,P.h),Z,P])},
+  _paint(){const gl=this._gl,cv=this._cv;if(this._dead||!this._map||!this._tl||cv.style.display==="none")return;gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    const[a,b]=this._pair(this._t);if(!a||!this._tx.has(a.id)||!this._tx.has(b.id))return;const A=this._tx.get(a.id),B=this._tx.get(b.id),mv=this._mv.get(a.id+">"+b.id),u=this._u,Z=A[2],P=A[3],z=this._map.getSize(),px=256*2**this._z/360,w=Z.west-Z.dx/2,n=Z.north+Z.dy/2;
+    gl.uniform4f(u.v,this._tl.lng,smMerc(this._tl.lat),2*px/z.x,2*px/z.y);gl.uniform4f(u.q,w,smMerc(n),w+Z.w*Z.dx,smMerc(n-Z.h*Z.dy));gl.uniform4f(u.e,Z.west,Z.north,Z.dx,Z.dy);
+    gl.uniform4f(u.k,Z.dx/P.dx/P.w,Z.dy/P.dy/P.h,((Z.west-P.west)/P.dx+.5)/P.w,((P.north-Z.north)/P.dy+.5)/P.h);gl.uniform2f(u.s,Z.w,Z.h);gl.uniform1f(u.f,a===b?0:Math.max(0,Math.min(1,(this._t-a.t)/(b.t-a.t))));
+    gl.uniform1f(u.mx,mv?mv.mx:0);gl.uniform2f(u.m,mv?mv.v.w:1,mv?mv.v.h:1);[A[0],B[0],A[1],B[1],mv?mv.tex:this._still,this._lut].forEach((t,i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t)});gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+});
+// the time at a slider position, and back
+const timeAt=(m,x)=>{const a=m.fr[Math.floor(x)],b=m.fr[Math.ceil(x)]||a;return a?a.t+(b.t-a.t)*(x-Math.floor(x)):0},posAt=(m,t)=>{let i=0;while(i<m.fr.length-2&&m.fr[i+1].t<=t)i++;const a=m.fr[i],b=m.fr[i+1]||a;return b===a?i:i+Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t)))};
+function futureOn(m){if(m.fu)return m.fu;const fu=m.fu=new FutureRadar({pane:"rad"});fu.on("progress",()=>{if(M===m&&!m.play&&m.i>m.now)seek(m.i)});
+  fu.on("lost",()=>{m.fu=null;m.map.removeLayer(fu);if(M===m&&(m.lost=(m.lost||0)+1)<4)setTimeout(()=>{if(M===m&&!m.fu&&m.hours){futureOn(m);seek(m.i)}},400)});fu._cv.style.display="none";fu.addTo(m.map);fu._t=timeAt(m,m.i);fu.setHours(m.hours);return fu}
+{const t0=tile;tile=(m,f)=>{if(f.k!=="f")return t0(m,f);let l=m.k.get(f.u);if(!l){l=L.layerGroup();l.setOpacity=()=>{};Object.defineProperty(l,"ok",{get:()=>!m.fu||m.fu.ready(f.t)});m.k.set(f.u,l)}return l}}
+{const s0=seek;seek=x=>{const m=M,c=city();if(m&&!m.c.tz&&c&&c.tz)m.c=c;s0(x);if(!m||!m.fr.length)return;const lo=m.fr[Math.floor(x)],hi=m.fr[Math.ceil(x)]||lo,on=hi.k==="f"&&m.fu;
+  if(m.sm)m.sm._cv.style.opacity="";if(!on){if(m.fu){m.fu._cv.style.display="none";m.fu._t=timeAt(m,x)}return}
+  const fu=m.fu,t=timeAt(m,x);let g=1;if(lo.k!=="f"){g=x-Math.floor(x);if(!fu.shown(hi.t))g=0;else if(!m.sm)g=g<.5?0:1;if(m.sm){m.sm._cv.style.display=g<1?"":"none";m.sm._cv.style.opacity=1-g;m.sm.draw(lo.t)}}   // the last scan fades into the model
+  fu._cv.style.display=g?"":"none";fu._cv.style.opacity=g;fu.draw(t);
+  if(lo.k==="f"||x-Math.floor(x)>=.5){const r=Math.round(t/6e5)*6e5;$("#ms").textContent=`${day(r,m.c.tz)} ${tm(r,m.c.tz)} · ${fu.shown(t)?"model forecast":"loading…"}`}}}
+{const f0=frames;frames=async first=>{const m0=M,t=m0&&m0.fr.length&&m0.i>m0.now+.01?timeAt(m0,m0.i):0;await f0(first);const m=M,z=m&&m===m0&&m.fr.at(-1);if(!z||z.k!=="f")return;
+  $("#lbe").textContent=Math.round((z.t-Date.now())/36e5)+" hr ahead";m.hours=z.hours;if(m.fu)m.fu.setHours(m.hours);else try{futureOn(m)}catch(e){console.warn(e.message)}
+  seek(t&&!first?posAt(m,t):m.i)}}   // same time as before, even when the list has moved on an hour
 
 // ---- the town goes to the widgets
 {const d0=draw;let was="";draw=k=>{d0(k);const c=S.places[S.city],v=JSON.stringify(c?{n:c.n,st:c.st,la:c.la,lo:c.lo,c:S.c}:{});if(v!==was){was=v;native("town",v).catch(()=>{})}}}
