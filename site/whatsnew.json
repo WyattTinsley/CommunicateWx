@@ -32,6 +32,18 @@
    ],
    [
     "new",
+    "Every model is now on the interactive map, and Expert view lists every map each one has, with a chart for any spot you click. Each model starts with its next run."
+   ],
+   [
+    "new",
+    "Interactive maps: on the Models page, tap Interactive to drag and zoom the GFS and Euro, read any spot and tap it for a 7-day chart. The classic maps are still there. Starts with the next runs."
+   ],
+   [
+    "new",
+    "Euro and AI GFS maps come in sooner after each run is out, with every state and region."
+   ],
+   [
+    "new",
     "My Forecast has a rain, snow and ice timeline: when it starts, when it changes over, when it's heaviest and when it ends."
    ],
    [

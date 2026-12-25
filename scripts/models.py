@@ -732,6 +732,12 @@ class IFS(_ECMWFOpen):
     id, name, run_step, path = "ifs", "ECMWF IFS", 6, "ifs"
     @classmethod
     def hours_for(cls, run): return list(range(0, 145, 6)) if run.hour in (6, 18) else _ECMWFOpen.hours
+    @classmethod
+    def ready(cls, run, f):
+        """Is this hour out? The 6 hour rain needs the hour before it too. One or two small requests."""
+        import requests
+        try: return all(requests.head(cls.base(run, h) + ".index", timeout=(4, 8)).status_code == 200 for h in ((f - 6, f) if f else (f,))) or None
+        except Exception: return None
     derived = ("crain", "csnow", "cicep", "cfrzr")
     fields = {"t2m": ("2t", "sfc"), "d2m": ("2d", "sfc"), "msl": ("msl", "sfc"), "u10": ("10u", "sfc"), "v10": ("10v", "sfc"),
               "gust": ("10fg", "sfc"), "tcc": ("tcc", "sfc"), "pwat": ("tcwv", "sfc"), "cape": ("mucape", "sfc"),
@@ -1779,6 +1785,7 @@ SOURCES = {"hrrr": HRRR, "rrfs": RRFS, "rgem": RGEM, "nbm": NBM, "aigfs": AIGFS,
 import ens as _ens
 import accum as _acc
 import change as _chg
+import grids as _grids
 SOURCES.update(_ens.SOURCES)
 _ens.REPS.regions_only = ["na", "conus"] + list(US_REGIONS)        # its area is North America
 
@@ -2463,8 +2470,8 @@ def work(args):
     """One forecast hour: load the fields once, render every parameter for every region that wants this hour."""
     mid, run_iso, f, outroot, want_ids = args
     S = SOURCES[mid]; run = dt.datetime.fromisoformat(run_iso)
-    ps = [PBYID[i] for i in want_ids]
-    need = sorted({k for p in ps for k in p["need"]} | set(PT_NEEDS if (AIRPORTS and S.meteo) else []) | set(PT_HOURLY if (AIRPORTS and getattr(S, "hourly_points", False)) else []))
+    ps = [PBYID[i] for i in want_ids if i in PBYID]; gs = [i for i in want_ids if i not in PBYID]      # maps, and numbers for the Interactive map
+    need = sorted({k for p in ps for k in p["need"]} | {k for i in gs for k in _grids.needs(i, PBYID)} | set(PT_NEEDS if (AIRPORTS and S.meteo) else []) | set(PT_HOURLY if (AIRPORTS and getattr(S, "hourly_points", False)) else []))
     chg = any(p["id"].startswith("d_") for p in ps)
     if chg: need = sorted(set(need) | ({"z500", "msl", "t2m"}))
     done, notes, pts, was = [], [], None, None
@@ -2478,7 +2485,7 @@ def work(args):
             if f"{f}" not in os.environ.get("CWX_AS_IS", "").split(","): return done, [f"f{f:03d}: incomplete ({what}), will be drawn again"], None
             print(f"  [{mid} f{f:03d}] still incomplete after {TRIES} tries, drawn with what there is: {what}", flush=True)
         add_vort(F)
-        if getattr(S, "acc", False) and f > 0 and (chg or any(k in _acc.KEYS + _acc.WEEK for p in ps for k in p["need"])):
+        if getattr(S, "acc", False) and f > 0 and (chg or any(k in _acc.KEYS + _acc.WEEK for p in ps for k in p["need"]) or any(k in _acc.KEYS + _acc.WEEK for i in gs for k in _grids.needs(i, PBYID))):
             try:
                 import xarray as xr
                 tot, alat, alon = _acc.totals(mid, run, getattr(S, "acc_hours", None) or S.hours, f)
@@ -2505,6 +2512,13 @@ def work(args):
         tl = f"{S.name} {S.res} Init {run:%HZ %d %b %Y}"
         import xarray as xr
         clims = {}
+        def normal(key, base):
+            """The normal value of a field for this hour, on the model's own grid."""
+            if key not in clims:
+                cl = clim_field(key, valid, base)
+                if key == "z500": cl = cl / 9.80665
+                clims[key] = xr.DataArray(cl, coords={"latitude": base.latitude.values, "longitude": base.longitude.values}, dims=("latitude", "longitude"))
+            return clims[key]
         def render(p, Fx, fo, title, region, R):
             """Draw one map of product p from the fields Fx into the file fo."""
             when = p["when"](run, f) if p.get("when") else S.when(run, f) if hasattr(S, "when") else tr
@@ -2515,12 +2529,7 @@ def work(args):
                 st = int(np.ceil(len(lon) / 1100)); A = {k: v[::st, ::st] for k, v in A.items()}; lon, lat = lon[::st], lat[::st]
             if p["anom"]:
                 key, fn = p["anom"]
-                base = Fx[key]
-                if key not in clims:
-                    cl = clim_field(key, valid, base)
-                    if key == "z500": cl = cl / 9.80665
-                    clims[key] = xr.DataArray(cl, coords={"latitude": base.latitude.values, "longitude": base.longitude.values}, dims=("latitude", "longitude"))
-                arr = fn(A, window(clims[key], region)[0][::st, ::st])   # thinned the same way as the model grid
+                arr = fn(A, window(normal(key, Fx[key]), region)[0][::st, ::st])   # thinned the same way as the model grid
             elif p["ptype"]:
                 arr = None
             else:
@@ -2584,6 +2593,15 @@ def work(args):
                 except Exception as e:
                     notes.append(f"f{f:03d} {p['id']}/{region}: {type(e).__name__}: {str(e)[:100]}")
                     if os.environ.get("MODEL_TRACE"): traceback.print_exc()
+        for g in gs:                                           # a problem here is only printed: it must never hold up the maps
+            try:
+                nd = _grids.needs(g, PBYID); storms = sorted(F[nd[0]]) if isinstance(F.get(nd[0]), ByRegion) else [None]
+                for sid in storms:
+                    b = _grids.make(g, F, PBYID.get(g[2:]) if g.startswith("x_") else None, normal, sid); gn = f"{g}@{sid}" if sid else g
+                    if b:
+                        d = outroot / mid / "grid" / gn; d.mkdir(parents=True, exist_ok=True)
+                        (d / f"{f:03d}.webp").write_bytes(b); done.append((gn, "grid"))       # (not a picture; named like the frames so it is packed and cleaned up with them)
+            except Exception as e: print(f"  [{mid} f{f:03d}] numbers {g}: {type(e).__name__}: {str(e)[:100]}", flush=True)
     except Exception as e:
         notes.append(f"f{f:03d}: {type(e).__name__}: {str(e)[:120]}")
     return done, notes, pts
@@ -2697,6 +2715,7 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=Fal
     # With processors to spare (one new hour, two or four of them) the hour's maps are shared out between them, so a fresh
     # hour is on the site in a fraction of the time. Maps that need the run's totals stay together: those are worked out once.
     np_ = procs or getattr(S, "procs", None) or os.cpu_count() or 2
+    gids = _grids.ids(model_params(S), getattr(S, "GRID", (1,) * 5)[4] < .06) if only is None and _draws("conus") else []
     parts = 1
     if split and todo and np_ >= 2 * len(todo) and len(ids) > 8:
         chg = [i for i in ids if i.startswith("d_")]                # change maps stay in one share: they read the last run's records once, and need the totals too
@@ -2704,12 +2723,20 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=Fal
         if np_ < 4 * len(todo):
             parts = 2; n = max(1, len(ids) // 2 - len(tot) - len(chg)); shares = [tot + chg + rest[:n], rest[n:]]
         else:                                                  # four or more: small shares keep every processor busy to the end (totals first, they take longest)
-            k_ = min(4, len(tot)); shares = [tot[j::k_] + rest[j:j + 1] for j in range(k_)]; more = rest[k_:]
+            # (a share of totals gets one ordinary map too, one this model has a field for: with nothing to download the hour would
+            # count as not out yet. The AI GFS has no dew point, so its share of totals plus the dew point map never finished.)
+            k_ = min(4, len(tot)); have_ = set(getattr(S, "fields", None) or ()); own = [i for i in rest if not have_ or have_ & set(PBYID[i]["need"])][:k_]
+            shares = [tot[j::k_] + own[j:j + 1] for j in range(k_)]; more = [i for i in rest if i not in own]
             shares += ([chg + more[:1]] if chg else []); more = more[1:] if chg else more
             shares += [more[j::6] for j in range(6) if more[j::6]]; parts = len(shares)
-        # (a share of totals only gets one ordinary map too: with no field to download, the hour would count as not out yet)
+        got_ = [{k for i in x for k in PBYID[i]["need"]} for x in shares]
+        for g in gids:                                         # each set of numbers goes where its fields are loaded already, the last such share if several
+            nd = _grids.needs(g, PBYID); lack = [sum(k not in x for k in nd) for x in got_]
+            j = max(k for k, x in enumerate(lack) if x == min(lack))
+            if g.startswith("x_"): j = next((k for k, x in enumerate(shares) if g[2:] in x), j)       # with its own map: anything worked out for that is there already
+            shares[j] = shares[j] + [g]
         jobs = [(mid, run.isoformat(), f, outroot, h_) for f in todo for h_ in shares]
-    else: jobs = [(mid, run.isoformat(), f, outroot, ids) for f in todo]
+    else: jobs = [(mid, run.isoformat(), f, outroot, ids + gids) for f in todo]
     tf = cache / mid / "tries.json"                             # how often each hour came in incomplete
     try: tries = json.loads(tf.read_text())
     except Exception: tries = {}
@@ -2798,8 +2825,9 @@ def assemble(mid, outroot, run, cache, hrs):
             except Exception as ex: notes.append(f"member list: {type(ex).__name__}: {str(ex)[:100]}")
         params.append(e)
     params += mlist
+    nums = {g: sorted(r_["grid"]) for g, r_ in sorted(have.items()) if "grid" in r_}         # for pack.py only, which takes it out again
     entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), "init": f"{run:%HZ %m/%d}", "ens": bool(getattr(S, "ens", False)), "ai": bool(getattr(S, "ai", False)), "long": bool(getattr(S, "long", False)), "sig": f"v{RENDER_VERSION}-" + "-".join(sorted(REGIONS))[:0] + str(sum(v["group"] != "Cities" for v in REGIONS.values())),
-             "regions": [{"id": k, "label": v["label"], "group": v["group"]} for k, v in REGIONS.items()], "params": params}
+             "regions": [{"id": k, "label": v["label"], "group": v["group"]} for k, v in REGIONS.items()], "params": params, **({"grid": nums} if nums else {})}
     if S.meteo:
         try: entry["meteo"] = write_meteo(mid, run, outroot, pbh)
         except Exception as e: notes.append(f"meteo json: {type(e).__name__}: {str(e)[:100]}")

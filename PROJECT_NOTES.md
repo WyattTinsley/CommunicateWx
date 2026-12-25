@@ -4,7 +4,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 
 ## Owner and rules
 - Owner: Wyatt Tinsley (GitHub WyattTinsley, X @CommunicateWx / racing @MrWyat5, Instagram @MrWyatt212, email CommunicateWx@gmail.com).
-- **Don't spend money.** Already approved: R2 storage for 4 saved runs (~$0.55/mo) and 12 h of HRRR runs (~$0.01/mo). Hetzner server ~$20/mo. Anything else that costs money needs Wyatt's OK first.
+- **Don't spend money.** Already approved: R2 storage for 4 saved runs (~$0.55/mo) and 12 h of HRRR runs (~$0.01/mo), Euro and AI GFS fast lane storage (~$0.05-0.10/mo). Hetzner server ~$20/mo. Anything else that costs money needs Wyatt's OK first.
 - Never type, see or handle passwords, card/bank numbers, codes or the R2 keys. R2 keys live only in GitHub secrets and on the server (/etc/cwx.env).
 - Ask before any post to X, any purchase, or any account change. Show the exact text first.
 - Keep posts and site copy plain and in Wyatt's voice (people noticed "AI-polished" wording).
@@ -16,6 +16,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - **Builds**: `.github/workflows/update.yml` runs about every 5–10 min: `plan` (scripts/plan.py picks new runs, skips models already complete) → `shard` matrix (scripts/shard.py / models.py draw hour packs to R2) → `site` (scripts/build.py writes data/manifest.json etc.) → `next`.
   Trigger one by hand: `gh api -X POST repos/WyattTinsley/CommunicateWx/actions/workflows/update.yml/dispatches -f ref=main`.
 - **Server**: Hetzner CPX22 runs `server/watcher.py`, drawing GFS, ECMWF IFS, AIGFS and CMC GDPS North America/CONUS maps fast (in that priority order) (R2 prefix `srv/`). It pulls `main` automatically (`server/update.sh`).
+- **Fast lanes**: groups of GitHub machines that draw one model's newest run, every region, as its hours come out (scripts/lane.py, R2 `lane/`, `live/lane-{model}.json`): GFS in lane.yml (5 machines), Euro (10) and AI GFS (5) in lane-more.yml, start times in scripts/lanes.py. GitHub allows 20 machines at once, shared with the builds.
 - **Models** (scripts/models.py, scripts/ens.py): HRRR (hourly runs, keep 12 h), RRFS, GFS, ECMWF IFS, CMC GDPS, AIFS, AIGFS, GEFS mean, RGEM, NBM, ICON, UKMO, GFS-Wave, REFS, HAFS (only while a storm is active); ensembles ECMWF EPS, AIFS ens, CMC GEPS, AIGEFS, CMC REPS. Last 4 runs kept. `RENDER_VERSION` in models.py: bumping it redraws every live map (expensive, avoid).
 - **Town data**: airport meteogram JSON per state (`data/meteo/{model}/{ST}.json` or R2 `meteo/{model}/{run}/`, `mbase` in the manifest points to it); ensembles at R2 `ens/{model}/{run}/{ST}/{var}.json`. Ensemble towns = medium/large airports plus `EXTRA_TOWNS` in models.py (KUES added on request).
 
@@ -43,6 +44,12 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - `next2` and `whyRain` are in site/forecast.js. Next 2 hours needs IEM radar; without it the card stays hidden.
   - Maps: `AVG_DAYS`/`avg_anom`, `hiday`/`loday`, `smoke`, city regions (`scripts/cities.json`, `CITY_PARAMS`, HRRR only) and the `CFS` class are in models.py. The four HRRR extras add about 13% to HRRR drawing time. Seasonal is measured against CFSv2's own last 8 years, not ERA5 normals, which gave a biased map.
   - Mocked but not built, on Wyatt's call: live lightning.
+- **Dec 25, interactive map** (every model, Models page):
+  - scripts/grids.py saves the numbers each map is drawn from, once per hour, on the model's own North America grid (HAFS: one set per storm, `{grid}@tc08p`). `MAPS` lists maps drawn from shared fields; any other map gets its own grid `x_{map id}` automatically, so a new map or model needs nothing here. They ride in the same hour pack as the maps, under index keys `grid/{id}`; `pack.regions_from_index` drops them from the model entry, so the classic maps never see them. File layout is in the comment at the top of grids.py. A grid that fails is only printed, it never holds back a map.
+  - Left out on purpose (classic only): change maps (`d_*`) and member maps. Size per hour: about 2 MB for a 0.25 degree model, 5 to 9 MB for the 3 km ones.
+  - site/imap.js (`openInteractive`) loads only when someone taps Interactive or opens `models.html#interactive/{model}/{map}`. `SP` there says which fields and layers a map uses, matching `MAPS` in grids.py; names, units and colors come from the manifest. It reads packs from whichever copy of a run (srv/, lane/ or GitHub's) has the most grid hours.
+  - scripts/checks/probe_grids.py (run through probe.yml) draws one hour of each model and prints which numbers came out.
+  - Borders: site/mapgeo/base.json, more.json and world.json (storms only), lines as [x0,y0,dx,dy,...] in degrees x 1000.
 - **Dec 25**: five features. Things a new chat should know:
   - Change maps: products `d_snow_tot`, `d_qpf_tot`, `d_z500`, `d_msl`, `d_t2m` (models.py PARAMS, `only=` regions). scripts/change.py keeps a record per hour at R2 `acc/{model}c/{run}/`; build.py and watcher.py delete runs older than `change.KEEP`. The Models page opens them only from the Trend button (`CHG`, `trSync()` in app.js).
   - `simir` = simulated infrared: HRRR field SBT124; GFS through its own model `gfssat` (class GFSSat, goessimpgrb2 files, rides with the ensemble builds).
