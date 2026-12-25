@@ -45,6 +45,12 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - Install count = views of /app-added.html in Cloudflare Web Analytics (opened once per phone; flag `cwxapp1.added`). Views of /app are visits to the get-it page, views of /phone.html are app opens.
   - manifest.webmanifest starts at /phone.html; `id` stayed "/" so older installs move over instead of doubling up.
   - Not built: alerts to a closed phone (needs web push from a small server, ask Wyatt), store versions (Google Play $25 once), real home screen widgets (store app only), air quality.
+- **Dec 25, iPhone app** (ios/, not in the App Store yet):
+  - ios/prepare.py packs site/phone.* into ios/www and puts ios/extras.js inside phone.js's block (iPhone-only parts: how sure, 48 h future radar, alert settings). Every edit must match once, so a phone.js change that breaks one stops the build. The website never loads any of it.
+  - Swift: App/Web.swift (the page plus the bridge), AppFiles.swift (serves www at app://local, and /_maps/ from the map server because R2 only answers communicatewx.com), Push.swift, Widgets/ (read weather.gov themselves; town shared through the app group).
+  - ios.yml builds it on GitHub's Mac and taps through it on a simulated iPhone; pictures are in the run's artifact. No Mac or Apple account needed for that.
+  - server/alerts.py sends the alerts. watcher.py starts it only when APNS_KEY is in /etc/cwx.env. To turn on: Apple membership, a push key (.p8) on the server with APNS_KEY (path), APNS_KEY_ID, APNS_TEAM_ID; `pip install -r server/requirements.txt`; a proxied Cloudflare record alerts.communicatewx.com to the server, SSL mode Full, port 8443 open.
+  - Before release: privacy.html must say what the alert server keeps (phone address, places, choices), and decide on the Coffee tab (Apple allows outside payment links in the US store only).
 - **Dec 25, Europe maps** (GFS and Euro; Wyatt: they may never load slower than, or slow down, the US maps):
   - scripts/europe.py has the rules and runs scripts/lane.py with `CWX_AREA=eu`; only then does models.py use `EU_REGIONS` (and accum.py a Europe window). The site build, server and fast lanes never see these regions. `RENDER_VERSION` was not bumped.
   - Order: plan.py writes `live/build.json` (machines this build needs) and says if Europe is due; update.yml's `europe` job starts europe.yml (4 machines) once the build's US maps are drawn; each machine checks every 5 s and stops if the US needs room. Finished hours stay, the rest follows next time.
