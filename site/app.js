@@ -35,6 +35,9 @@ const LANES=["gfs","ifs","aigfs"],laneGet=(id,x="")=>HAS_SERVER?fetch(`${LIVE}/l
 function addLane(P,L){const e=L&&L.models&&L.models[0],ms=P.models||[],i=e?ms.findIndex(x=>x.id===e.id):-1;if(i<0)return;const g=ms[i],a=e.tag||"",b=g.tag||"";
   if(a>b)ms[i]={...g,...e,older:g.hp?g:undefined,prev:g.hp?[{tag:g.tag,run:g.run,init:g.init,v:g.v,nh:g.nh,base:g.base},...(g.prev||[])]:g.prev};
   else if(a===b&&(e.nh||0)>(g.nh||0))ms[i]={...g,...e,prev:g.prev}}
+// Europe (scripts/europe.py): its own copy of a run, drawn after the US maps of that run. The page asks for it only once the
+// US map is on screen, or when a link opens a Europe map, so it never holds up the US ones.
+const EU_IDS=["gfs","ifs"],isEu=r=>/^eu(_|$)/.test(r||""),euGet=(id,x="")=>fetch(`https://maps.communicatewx.com/eu/live/lane-${id}${x}.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
 // Until a real photo.jpg is added, show initials in the photo's frame instead of an empty box
 function photoFallback(sel){document.querySelectorAll(sel).forEach(i=>{i.loading="eager";const sw=()=>{if(!i.isConnected)return;const d=h("div",{class:i.className+" photofb","aria-label":i.alt,role:"img",text:(i.alt||"").split(/\s+/).map(w=>w[0]||"").join("").slice(0,2)});i.replaceWith(d)};
   i.addEventListener("error",sw);if(i.complete&&!i.naturalWidth)sw()})}
@@ -223,8 +226,10 @@ function mapDay(p,run,f,short){const r0=Date.parse(run+"Z"),D=(ms,o)=>new Date(m
   if(AVGD[p])return D(e-AVGD[p]*864e5,md)+" to "+D(e,md);
   if(p==="t2m_mon")return D(e,short?{month:"short"}:{month:"long",year:"numeric"});
   return null}
-function models(){
+async function models(){
   const MS=M.models||[];
+  const EU=new Map(),euLoad=async id=>{const L=await euGet(id),e=L&&L.models&&L.models[0];if(e&&(e.params||[]).length&&e.nh)EU.set(id,{...e,area:"eu"});return EU.get(id)},usOf=m=>m.area?MS.find(x=>x.id===m.id)||m:m;
+  {const q=decodeURIComponent(location.hash.slice(1)).split("/");if(isEu(q[1])&&EU_IDS.includes(q[0]))await Promise.all(EU_IDS.map(euLoad))}
   const soon=["HRRR","RRFS"].filter(n=>!MS.some(x=>x.name.includes(n)));
   if(!MS.length){app.append(h("h1",{text:"Models"}),h("p",{class:"note",text:"No model maps in the latest build. Check the Actions tab for the model maps step."}));return}
   const hp=decodeURIComponent(location.hash.slice(1)).split("/");
@@ -240,11 +245,13 @@ function models(){
   // A new run starts with only the big maps; the states and regions follow. Until the region on screen is drawn for the
   // new run, keep showing it from the run before instead of dropping it from the menu.
   const lacks=(m,r)=>!m.params.some(p=>(p.regions[r]||[]).length);
-  const holdOver=()=>{const L=S.m.auto?S.m.live:S.m,from=S.m;if(L.old||!S.r)return;
+  const holdOver=()=>{if(S.m.area)return;const L=S.m.auto?S.m.live:S.m,from=S.m;if(L.old||!S.r)return;
     if(L.older&&lacks(L,S.r)&&!lacks(L.older,S.r)){if(!S.m.auto||S.m.tag!==L.older.tag)S.m={...L.older,old:true,auto:true,live:L}}else if(S.m.auto)S.m=L;
     if(S.m!==from&&S.m.run!==from.run)S.f=Math.max(0,S.f+Math.round((Date.parse(from.run+"Z")-Date.parse(S.m.run+"Z"))/3600e3))};   // same valid time in the other run
+  // Europe's maps are a separate entry of the same model: swap it in or out when the region changes, at the same valid time
+  const euSwap=()=>{const from=S.m,to=isEu(S.r)?(S.m.area?S.m:EU.get(S.m.id)):usOf(S.m);if(!to||to===from)return;S.m=to;S.f=Math.max(0,S.f+Math.round((Date.parse(from.run+"Z")-Date.parse(to.run+"Z"))/3600e3))};
   const fix=()=>{
-    holdOver();
+    euSwap();holdOver();
     if(isChg(S.p)&&!(cur()&&regOK(S.r,cur())))S.p=S.base||chgBase(S.p);          // no change map for this model or area: back to the map itself
     const has=r=>S.m.regions.some(x=>x.id===r)&&S.m.params.some(p=>regOK(r,p)&&(p.regions[r]||[]).length);   // region with at least one map hour
     if(!has(S.r))S.r=has("conus")?"conus":(S.m.regions.find(x=>has(x.id))||S.m.regions[0]).id;
@@ -411,7 +418,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   // Favorites: star a map to get a one-tap shortcut on the Home page
   const favb=h("button",{class:"favb","aria-pressed":"false",onclick(){const F=favs(),k=[S.m.id,S.r,S.p].join("/"),i=F.findIndex(x=>x.k===k);
     if(i>=0){F.splice(i,1);toast("Removed from your Home page")}else{F.unshift({k,m:S.m.id,r:S.r,p:S.p});toast("Added to Your maps on the Home page")}saveFavs(F.slice(0,12));favState()}});
-  const favState=()=>{const on=favs().some(x=>x.k===[S.m.id,S.r,S.p].join("/"));favb.textContent=on?"★":"☆";favb.setAttribute("aria-pressed",on);
+  const favState=()=>{favb.hidden=isEu(S.r);const on=favs().some(x=>x.k===[S.m.id,S.r,S.p].join("/"));favb.textContent=on?"★":"☆";favb.setAttribute("aria-pressed",on);
     favb.title=on?"Remove from Your maps on the Home page":"Add to Your maps on the Home page";favb.setAttribute("aria-label",favb.title)};
   const gifb=h("button",{class:"mi",text:"Save loop as GIF",title:"Save this loop as an animated GIF",async onclick(){
     if(gifb.disabled)return;stop();gifb.disabled=true;const A=hrs(),a0=+gfrom.value,a1=+gto.value,lo=Math.min(a0,a1),hi=Math.max(a0,a1);
@@ -454,22 +461,22 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const swipe=h("input",{type:"range",min:0,max:100,value:50,class:"swipe","aria-label":"Swipe position",oninput(){paneB.style.clipPath=`inset(0 0 0 ${swipe.value}%)`}});
   const cmpBar=h("div",{class:"cmpbar"},[h("span",{text:"Compare with"}),cmpSel,cmpMode,h("a",{href:"learn.html#models",text:"Why models disagree →"})]);
   const cmpb=h("button",{class:"cmpb",text:"Compare",title:"Show a second model next to this one",onclick(){S.cmp=S.cmp?null:"";if(S.cmp!=null){S.trend=false;trLoopStop()}layout();render()}});
-  const cmpOK=m=>m!==S.m&&m.params.some(p=>p.id===S.p&&p.regions[S.r]);
+  const cmpMS=()=>S.m.area?[...EU.values()]:MS,cmpOK=m=>m!==S.m&&m.params.some(p=>p.id===S.p&&p.regions[S.r]);
   function layout(){cmpb.setAttribute("aria-pressed",S.cmp!=null?"true":"false");trendb.setAttribute("aria-pressed",S.trend?"true":"false");
     trSync();if(S.trend&&trMode==="change"){trKey.replaceChildren(...(CHG_KEY[S.p]||[]).map(([c,t])=>h("span",{},[h("i",{style:"background:"+c}),t])),h("span",{class:"note",text:"Newest run minus the run before it, for the same moment. The top of the map names both."}));stage.replaceChildren(trBar,trKey,cv,cap,helpBox);return}
     if(S.trend){stage.replaceChildren(trBar,trMsg,trMode==="grid"?trGrid:h("div",{class:"trloop"},[trBigLab,trBig]),cap,helpBox);return}
     if(S.cmp==null){stage.replaceChildren(cv,cap,helpBox);return}
-    const opts=MS.filter(cmpOK);if(!opts.some(m=>m.id===S.cmp))S.cmp=(opts.find(m=>m.id===(S.m.id==="ifs"?"gfs":"ifs"))||opts[0]||{}).id||"";
+    const opts=cmpMS().filter(cmpOK);if(!opts.some(m=>m.id===S.cmp))S.cmp=(opts.find(m=>m.id===(S.m.id==="ifs"?"gfs":"ifs"))||opts[0]||{}).id||"";
     cmpSel.replaceChildren(...opts.map(m=>h("option",{value:m.id,text:m.name,selected:m.id===S.cmp})));
     cmpWrap.className="cmpw "+(S.cmode==="swipe"?"swp":"side");paneA.replaceChildren(labA,cv);paneB.style.clipPath=S.cmode==="swipe"?`inset(0 0 0 ${swipe.value}%)`:"";
     cmpWrap.replaceChildren(paneA,paneB,...(S.cmode==="swipe"?[swipe]:[]));stage.replaceChildren(cmpBar,cmpWrap,msgB,cap,helpBox)}
-  async function renderB(f){stage.classList.remove("ldg");const B=MS.find(m=>m.id===S.cmp);labA.textContent=`${S.m.name} · Init ${S.m.init}`;if(!B){msgB.textContent=opts0()?"":"No other model has this map for this region.";return}
+  async function renderB(f){stage.classList.remove("ldg");const B=cmpMS().find(m=>m.id===S.cmp);labA.textContent=`${S.m.name} · Init ${S.m.init}`;if(!B){msgB.textContent=opts0()?"":"No other model has this map for this region.";return}
     const vt=Date.parse(S.m.run+"Z")+f*3600e3,fB=Math.round((vt-Date.parse(B.run+"Z"))/3600e3),pB=B.params.find(p=>p.id===S.p),HB=pB&&pB.regions[S.r]||[];
     labB.textContent=`${B.name} · Init ${B.init} · F${pad(fB)}`;
     if(!HB.includes(fB)){ctx2.clearRect(0,0,cv2.width,cv2.height);msgB.textContent=`${B.name} has no map for this exact time (its run started at a different hour or hasn't reached it yet). Step to another hour.`;return}
     if(!sameColors(S.p,styleOf(S.m),styleOf(B))){ctx2.clearRect(0,0,cv2.width,cv2.height);msgB.textContent=`${styleOf(B)<styleOf(S.m)?B.name:S.m.name} is still being redrawn in the new colors, so the two can't be compared yet. Check back within a few hours.`;return}
     msgB.textContent="";const im=await fetchFrame(fB,B);if(!im||S.f!==f)return;if(cv2.width!==im.naturalWidth||cv2.height!==im.naturalHeight){cv2.width=im.naturalWidth;cv2.height=im.naturalHeight}else ctx2.clearRect(0,0,cv2.width,cv2.height);ctx2.drawImage(im,0,0);fade(cv2,ctx2)}
-  const opts0=()=>MS.some(cmpOK);
+  const opts0=()=>cmpMS().some(cmpOK);
   const helpBox=h("div",{class:"helpbox"});
   // ---- Trend: the same map, region and valid time from the last few runs, oldest first, to see how the forecast changed
   const trendb=h("button",{class:"cmpb",text:"Trend",title:"See how this forecast changed: the same time from the last few runs",onclick(){S.trend=!S.trend;if(S.trend){S.cmp=null;const c=chgOf();if(c){trMode="change";trGo(c)}else if(trMode==="change")trMode="grid"}else if(isChg(S.p))trGo(S.base||chgBase(S.p));trLoopStop();layout();render()}});
@@ -479,7 +486,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   // keeps the Trend mode and the product in step, whichever one changed (a new product, area or model, or a shared link)
   function trSync(){if(isChg(S.p)){if(!S.base)S.base=chgBase(S.p);if(!S.trend||trMode!=="change"){S.trend=true;S.cmp=null;trMode="change"}}
     else if(S.trend&&trMode==="change"){const c=chgOf();if(c){S.base=S.p;S.p=c}else trMode="grid"}
-    const b=trSeg.children,can=isChg(S.p)||chgOf(),why=can?"":!CHG[S.p]?"Change maps are made for snowfall, precipitation, 500 mb heights, pressure and temperature":!CHG_MODELS.includes(S.m.id)?"Change maps are made for the GFS, Euro, Canadian and the two AI models":"The change map for this run and area isn't out yet";
+    const b=trSeg.children,can=isChg(S.p)||chgOf(),why=can?"":S.m.area?"Change maps are made for North America only":!CHG[S.p]?"Change maps are made for snowfall, precipitation, 500 mb heights, pressure and temperature":!CHG_MODELS.includes(S.m.id)?"Change maps are made for the GFS, Euro, Canadian and the two AI models":"The change map for this run and area isn't out yet";
     [...b].forEach(x=>{x.setAttribute("aria-pressed",String(x.dataset.k===trMode));if(x.dataset.k==="change"){x.disabled=!can;x.title=why}});trWhy.textContent=why?why+".":""}
   const trGrid=h("div",{class:"trgrid"}),trBig=h("canvas",{class:"mapcv"}),trBigLab=h("div",{class:"cmpl"}),trMsg=h("p",{class:"note trmsg"});
   let trMode="grid",trTimer=0,trFrames=[];
@@ -582,10 +589,10 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       tags.map((t,i)=>h("option",{value:t,text:isPhone()?rl(t)+(i===0?" · new":""):rl(t)+" run"+(live.id==="hrrr"&&+t.slice(8,10)%6===0?" · 48 h":"")+(i===0?" · latest":""),selected:t===(m.tag||tagOf(m))})));
     const grid=h("div",{class:"hgrid",role:"group","aria-label":"Forecast hours"},(dayLab(S.f)?all.filter(f=>have.has(f)):all).map(f=>{const ok=have.has(f),ld=!!ready(f);
       return h("button",{"data-f":f,class:ok?(ld?"ld":"nl"):"un",disabled:!ok,"aria-current":f===S.f?"true":false,title:ok?dayLab(f)||fmtLocal(r0+f*3600e3):"Not out yet",text:pad(f),onclick(){stop();S.f=f;render()}})}));
-    const older=!m.old&&m.older,here=new Set(m.regions.filter(r=>r.id===S.r||m.params.some(p=>regOK(r.id,p))).map(r=>r.id)),        // regions the new run doesn't have yet come from the run before
-      regs=[...m.regions.filter(r=>here.has(r.id)),...(older?older.regions.filter(r=>!here.has(r.id)&&!lacks(older,r.id)).map(r=>({...r,run:older.init.slice(0,3)})):[])];
+    const um=m.area?usOf(m):m,eu=m.area?live:EU.get(m.id),older=!um.old&&um.older,here=new Set(um.regions.filter(r=>r.id===S.r||um.params.some(p=>regOK(r.id,p))).map(r=>r.id)),        // regions the new run doesn't have yet come from the run before
+      regs=[...um.regions.filter(r=>here.has(r.id)),...(older?older.regions.filter(r=>!here.has(r.id)&&!lacks(older,r.id)).map(r=>({...r,run:older.init.slice(0,3)})):[]),...(eu?eu.regions.filter(r=>!lacks(eu,r.id)).map(r=>({...r,run:eu.tag<(um.live||um).tag?eu.init.slice(0,3):""})):[])];
     const rsel=h("select",{class:"regsel","aria-label":"Region",title:"Pick the area of the map",onchange(){const id=rsel.value,was=S.m;stop();S.r=id;
-        fix();if(S.m!==was){tabs();if(S.m.auto)toast(`The ${live.init.slice(0,3)} maps for this area are still being drawn. Showing the ${S.m.init.slice(0,3)} run until they're in.`)}setView();side()}},
+        fix();if(S.m!==was){tabs();if(S.m.auto)toast(`The ${live.init.slice(0,3)} maps for this area are still being drawn. Showing the ${S.m.init.slice(0,3)} run until they're in.`);else if(S.m.area&&S.m.tag<(usOf(S.m).tag||""))toast(`Europe maps are drawn after the US ones. Showing the ${S.m.init.slice(0,3)} run for now.`)}setView();side()}},
       [...new Set(regs.map(r=>r.group))].map(g=>{const rs=regs.filter(r=>r.group===g);
         return rs.length?h("optgroup",{label:g},rs.map(r=>h("option",{value:r.id,text:r.label+(r.run?" · "+r.run+" run":""),selected:r.id===S.r}))):null}).filter(Boolean));
     // Snow ratio: the 10:1 and Kuchera snowfall maps are the same forecast with a different snow-to-liquid ratio, so on
@@ -605,7 +612,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   // Load an older run: its maps' hours come from that run's index on R2; labels come from the newest run's entry
   // An older run's entry (hours per map from that run's index on R2; labels from the newest run). Cached.
   const runCache=new Map();
-  function runEntry(live,tag){const k=live.id+"|"+tag;if(runCache.has(k))return runCache.get(k);
+  function runEntry(live,tag){const k=(live.area||"")+live.id+"|"+tag;if(runCache.has(k))return runCache.get(k);
     const one=async(e)=>{const p=(e.prev||[]).find(x=>x.tag===tag);if(!p)return null;const base=p.base||e.base;
       const X=await fetch(`${base}/h/${e.id}/${tag}/index.json?v=${encodeURIComponent(p.v||"")}`).then(r=>r.json());const reg={};
       X.keys.forEach((k,i)=>{const[r,pid]=k.split("/");const hs=Object.entries(X.h).filter(([f,v])=>v[1][i]>0).map(([f])=>+f).sort((a,b)=>a-b);if(hs.length)(reg[pid]=reg[pid]||{})[r]=hs});
@@ -693,11 +700,15 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   if(hp[0]==="interactive")goInter({model:hp[1]||"gfs",map:hp[2]||"ptype",when:Date.now()});
   side();setView();
   if(wantRun&&wantRun!==(S.m.tag||tagOf(S.m))){const f0=S.f;openRun(S.m,wantRun).then(()=>{if(wantF&&hrs().includes(+wantF[1])){S.f=+wantF[1];render()}});void f0}
+  if(!EU.size)setTimeout(()=>Promise.all(EU_IDS.map(euLoad)).then(()=>{if(EU.size&&!IM.on)runPanel()}),2500);
   let lastV=Object.fromEntries(MS.map(m=>[m.id,m.v])),lastStamp=null;liveStamp().then(x=>{lastStamp=x}).catch(()=>{});
   let tick=0;
   async function poll(){
     if(document.hidden)return;
     if(++tick%3&&!(((S.m.live||S.m).nh||0)<((S.m.live||S.m).all_n||0)))return;        // every 20 s while a run is coming in, every minute otherwise
+    if(S.m.area&&!S.m.old){const e0=S.m,v=await euGet(e0.id,"-v");
+      if(v&&v.v!==e0.v){const had=hrs().length,e=await euLoad(e0.id);if(e&&S.m===e0){S.m=e;S.f+=Math.round((Date.parse(e0.run+"Z")-Date.parse(e.run+"Z"))/3600e3);fix();tabs();side();setView();
+        if(e.tag!==e0.tag)toast(`${e.name} ${e.init} run is coming in for Europe`);else if(hrs().length>had)toast(`New ${e.name} hours for Europe`)}}}
     let L;try{L=await liveStamp()}catch(e){return}
     if(L===lastStamp)return;lastStamp=L;
     let N;try{N=await loadManifest()}catch(e){return}
@@ -1319,7 +1330,7 @@ async function init(){
   try{M=await loadManifest();T=M.generated}catch(e){}
   if(D.page==='mjo'&&document.getElementById('tick'))ticker();
   if(!M){app.append(h("h1",{text:"No data yet"}),h("p",{class:"note",text:"data/manifest.json is missing. Run the Update weather site workflow in the Actions tab."}));return}
-  ({models,mjo,outlooks:window.outlooksPage,enso:groupPage,tele,meteo:window.meteo,radar:window.radar,forecast:window.forecastPage,learn:window.learnPage})[D.page]();
+  await ({models,mjo,outlooks:window.outlooksPage,enso:groupPage,tele,meteo:window.meteo,radar:window.radar,forecast:window.forecastPage,learn:window.learnPage})[D.page]();
   setTimeout(phoneSides,600);
   if(M.errors&&M.errors.length)console.warn("Build notes:",M.errors);          // for the site owner, not visitors
   if(D.page==="models"){const z=h("section",{class:"sched",id:"sched"});app.append(h("details",{class:"schedwrap"},[h("summary",{text:"When each model updates"}),z]));schedule()

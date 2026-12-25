@@ -4,7 +4,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 
 ## Owner and rules
 - Owner: Wyatt Tinsley (GitHub WyattTinsley, X @CommunicateWx / racing @MrWyat5, Instagram @MrWyatt212, email CommunicateWx@gmail.com).
-- **Don't spend money.** Already approved: R2 storage for 4 saved runs (~$0.55/mo) and 12 h of HRRR runs (~$0.01/mo), Euro and AI GFS fast lane storage (~$0.05-0.10/mo). Hetzner server ~$20/mo. Anything else that costs money needs Wyatt's OK first.
+- **Don't spend money.** Already approved: R2 storage for 4 saved runs (~$0.55/mo) and 12 h of HRRR runs (~$0.01/mo), Euro and AI GFS fast lane storage (~$0.05-0.10/mo), Europe maps (under $1/mo). Hetzner server ~$20/mo. Anything else that costs money needs Wyatt's OK first.
 - Never type, see or handle passwords, card/bank numbers, codes or the R2 keys. R2 keys live only in GitHub secrets and on the server (/etc/cwx.env).
 - Ask before any post to X, any purchase, or any account change. Show the exact text first.
 - Keep posts and site copy plain and in Wyatt's voice (people noticed "AI-polished" wording).
@@ -43,6 +43,12 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - Install count = views of /app-added.html in Cloudflare Web Analytics (opened once per phone; flag `cwxapp1.added`). Views of /app are visits to the get-it page, views of /phone.html are app opens.
   - manifest.webmanifest starts at /phone.html; `id` stayed "/" so older installs move over instead of doubling up.
   - Not built: alerts to a closed phone (needs web push from a small server, ask Wyatt), store versions (Google Play $25 once), real home screen widgets (store app only), air quality.
+- **Dec 25, Europe maps** (GFS and Euro; Wyatt: they may never load slower than, or slow down, the US maps):
+  - scripts/europe.py has the rules and runs scripts/lane.py with `CWX_AREA=eu`; only then does models.py use `EU_REGIONS` (and accum.py a Europe window). The site build, server and fast lanes never see these regions. `RENDER_VERSION` was not bumped.
+  - Order: plan.py writes `live/build.json` (machines this build needs) and says if Europe is due; update.yml's `europe` job starts europe.yml (4 machines) once the build's US maps are drawn; each machine checks every 5 s and stops if the US needs room. Finished hours stay, the rest follows next time.
+  - Storage: `eu/lane/...`, `eu/live/lane-{gfs,ifs}.json`, `eu/acc/...`; newest run plus 3 older ones, about 0.6 GB a full run.
+  - app.js: `EU` / `euSwap()` / `usOf()`; a Europe entry has `area:"eu"`. Not there for Europe: change maps, the interactive map, Home favorites.
+  - Check: probe.yml with script=probe_europe.py.
 - **Dec 25, "More maps"** (`gfsplus` / `ifsplus`, classes GFSPlus / IFSPlus in models.py; maps in `EXTRA_PARAMS`, ids in `EXTRA_IDS`): tadv850, fgen700, rhmid, pwat_anom, heatidx, lapse75 (+ mlcape, mucape, scp on the GFS). Wyatt's rule: they must never slow the main model data. So: only these two models get them (model_params checks `S.extras`), plan.py `PARENT` drops them until the parent run is complete on the site (or its lane is done; after 9 h they go anyway), they also wait while any fast lane (gfs/ifs/aigfs) is drawing a new run (`LANE_BUSY`), they are in `ENS` and last in `MODELS`, short budget, never on the server (CWX_MODELS) or a lane. tadv/fgen come from `add_dyn()` (half-degree smoothing first). PWAT normal = WeatherBench2 `total_column_water_vapour`. Regions: na + `_BIG` (the `R["params"]` filter lets EXTRA_IDS through). app.js links them from the GFS / Euro product list (`COMP` / `PAR`). Not built from the Dec 19 list: HRDPS (would take GitHub machines from the ensembles), CanSIPS/NMME (CFS seasonal is in PR 27), ice accretion (needs hourly freezing-rain rates), ensemble low tracks and soundings from more models (bigger jobs).
 - **Dec 25, smooth US radar**:
   - server/radar.py, started and restarted by watcher.py on the Hetzner server, writes R2 `radar/{scan}.pk` + `radar/index.json` (layout in its docstring; `LEVELS`, `PAD`, `STEP` must match site/smooth.js). About 5 s of one CPU and 0.5-0.7 MB a scan, 200 minutes kept (about 60 MB), about 43,000 uploads a month. Wyatt approved up to about $3 a month.

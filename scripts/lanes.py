@@ -8,8 +8,9 @@ import datetime as dt, json, os, sys
 LANES = {"ifs": (10, lambda run: 6.0 if run.hour in (6, 18) else 7.1), "aigfs": (5, lambda run: 3.3)}
 GIVE_UP = 3.0                                                 # hours after that time; the site build has the run by then
 
-def due(mid, now):
+def due(mid, now, table=None):
     """The newest run of this model that is coming in or about to, or None."""
+    LANES = table or globals()["LANES"]
     t = now.replace(hour=now.hour // 6 * 6, minute=0, second=0, microsecond=0)
     while (now - t).total_seconds() / 3600 < LANES[mid][1](t): t -= dt.timedelta(hours=6)
     return t if (now - t).total_seconds() / 3600 < LANES[mid][1](t) + GIVE_UP else None

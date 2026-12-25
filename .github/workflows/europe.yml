@@ -1,0 +1,44 @@
+name: Europe maps
+# GFS and Euro maps for Europe, always after the US ones (rules at the top of scripts/europe.py). Started by update.yml when a
+# build has drawn its US maps and a run's Europe maps are missing. Every machine checks first and stops when the US needs the room.
+on:
+  workflow_dispatch:
+    inputs:
+      after: { description: "number of the site build that started this", default: "" }
+      run: { description: "test only: model and run time, like gfs 2026-12-25T12:00:00", default: "" }
+      hours: { description: "test only: forecast hours, like 6,12,18", default: "" }
+      prefix: { description: "storage folder; tests use one like etest/ (the live site is left alone)", default: "eu/" }
+concurrency:
+  group: europe
+  cancel-in-progress: false
+permissions:
+  contents: read
+env:
+  R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+  R2_BUCKET: wyattsweather
+  R2_PUBLIC_URL: https://maps.communicatewx.com
+  AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+  AWS_DEFAULT_REGION: auto
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix: { i: [0, 1, 2, 3] }      # MACHINES in scripts/europe.py
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.pythonLocation }}
+          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-v1
+      - run: pip install -q -r requirements.txt
+      - run: python -u scripts/europe.py ${{ matrix.i }} 4
+        env:
+          AFTER: ${{ inputs.after }}
+          RUN: ${{ inputs.run }}
+          LANE_HOURS: ${{ inputs.hours }}
+          EU_PREFIX: ${{ inputs.prefix }}

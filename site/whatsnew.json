@@ -7,8 +7,16 @@
     "The CommunicateWx phone app: your forecast, live radar, the next 2 hours and official alerts, one tap from your home screen. Free, with no app store and no ads. Get it at communicatewx.com/app."
    ],
    [
+    "improved",
+    "Interactive map: pick any model from one Model list. The separate GFS, Euro and HRRR buttons are gone."
+   ],
+   [
     "fixed",
     "Who got the most snow: readings from broken automatic sensors no longer count."
+   ],
+   [
+    "new",
+    "Europe maps for the GFS and Euro: all of Europe and eight close-ups, at the bottom of the Region menu on the Models page. They start with the next runs and come in after the US maps."
    ],
    [
     "new",
