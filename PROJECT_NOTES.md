@@ -77,6 +77,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - Left out on purpose (classic only): change maps (`d_*`) and member maps. Size per hour: about 2 MB for a 0.25 degree model, 5 to 9 MB for the 3 km ones.
   - site/imap.js (`openInteractive`) loads only when someone taps Interactive or opens `models.html#interactive/{model}/{map}`. `SP` there says which fields and layers a map uses, matching `MAPS` in grids.py; names, units and colors come from the manifest. It reads packs from whichever copy of a run (srv/, lane/ or GitHub's) has the most grid hours.
   - scripts/checks/probe_grids.py (run through probe.yml) draws one hour of each model and prints which numbers came out.
+  - Menus: the model groups are app.js `modelTabs()`, Run and Region use the classic `selbar` styles, both with class `im-top` in the title row (shown only while `html.im-on`). `regions()` in imap.js fills Region; dragging or zooming sets it to "Your view".
   - Borders: site/mapgeo/base.json, more.json and world.json (storms only), lines as [x0,y0,dx,dy,...] in degrees x 1000.
 - **Dec 25**: five features. Things a new chat should know:
   - Change maps: products `d_snow_tot`, `d_qpf_tot`, `d_z500`, `d_msl`, `d_t2m` (models.py PARAMS, `only=` regions). scripts/change.py keeps a record per hour at R2 `acc/{model}c/{run}/`; build.py and watcher.py delete runs older than `change.KEEP`. The Models page opens them only from the Trend button (`CHG`, `trSync()` in app.js).

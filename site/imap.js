@@ -54,15 +54,18 @@ mk("root","div",{class:"im nounits"},
       mk("ty","div",{class:"im-types"},...TYPE.slice(1).map((t,i)=>el("span",{},el("i",{class:"im-t"+(i+1)}),t)))),
     el("p",{class:"im-note"},"Forecast data: ",mk("src","a",{target:"_blank",rel:"noopener"}),mk("res","span"),"Borders: US Census Bureau and Natural Earth.")),
   el("aside",{class:"im-side"},
-    el("div",{class:"im-card im-model"},el("label",{},el("span",{text:"Model"}),mk("mod","select",{"aria-label":"Model"})),mk("areaL","label",{hidden:""},el("span",{text:"Area"}),mk("area","select",{"aria-label":"Area"})),el("label",{},el("span",{text:"Run"}),mk("runs","select",{"aria-label":"Model run"}))),
-    el("div",{class:"im-card im-maps"},el("h3",{text:"Map"}),mk("mapq","input",{type:"search",class:"im-mapq",placeholder:"Find a map","aria-label":"Find a map",autocomplete:"off"}),mk("mapsel","select",{class:"im-mapsel","aria-label":"Map"}),mk("maps","div",{class:"im-list"}),mk("more","p",{class:"im-more"})),
-    el("div",{class:"im-card im-lays"},el("h3",{text:"Layers"}),mk("lays","div"),el("label",{class:"im-rng"},"Color strength",mk("op","input",{type:"range",min:"20",max:"100",value:"85"}))),
-    el("div",{class:"im-card im-goto"},mk("goh","h3",{text:"Jump to"}),mk("go","div"))));
+    el("div",{class:"im-card im-maps"},el("h3",{text:"Product Selection"}),mk("mapq","input",{type:"search",class:"im-mapq",placeholder:"Find a map","aria-label":"Find a map",autocomplete:"off"}),mk("mapsel","select",{class:"im-mapsel","aria-label":"Map"}),mk("maps","div",{class:"im-list"}),mk("more","p",{class:"im-more"})),
+    el("div",{class:"im-card im-lays"},mk("layh","button",{type:"button",class:"im-gh","aria-expanded":"false"},"Layers",mk("layn","span",{class:"im-n"}),el("i",{"aria-hidden":"true",text:"▸"})),mk("layb","div",{hidden:""},mk("lays","div",{class:"im-lb"}),el("label",{class:"im-rng"},"Color strength",mk("op","input",{type:"range",min:"20",max:"100",value:"85"}))))));
 host.append($.root);
+$.layh.onclick=()=>{$.layb.hidden=!$.layb.hidden;$.layh.setAttribute("aria-expanded",String(!$.layb.hidden));$.layh.lastChild.textContent=$.layb.hidden?"▸":"▾"};
 
 // ---------------------------------------------------------------- state
-let area="",home=VIEWS.US;         // area: "" is North America, "eu" is Europe
+let area="",home=VIEWS.US,spot="US";         // spot: the region picked in the menu, "" once someone drags or zooms away from it. area: "" is North America, "eu" is Europe
 let id="gfs",tag=null,run=null,map="ptype",storm=null,f=0,on=new Set(["press","hl","county"]),op=.85,active=false;
+// Model, Run and Region are the classic page's own menus, in the same row beside the page title
+const tabsOf=modelTabs(M.models||[],()=>(M.models||[]).find(m=>m.id===id)||{id},m=>setModel(m.id));
+mk("bar","div",{class:"selbar im-top"},el("label",{class:"selb"},el("span",{text:"Run"}),mk("runs","select",{"aria-label":"Model run"})),el("label",{class:"selb"},mk("areaT","span",{text:"Region"}),mk("area","select",{"aria-label":"Region"})));
+tabsOf.el.classList.add("im-top");{const row=document.querySelector(".nl-mtitle");row?row.append(tabsOf.el,$.bar):$.root.before(tabsOf.el,$.bar)}
 let V=null;                      // what is on screen now: {map,f,tag,g:{field:grid}}. It changes only once every piece of the new map is in.
 let G={},places=[],pin=null,hov=null,timer=0,dirty=true,want=0,want2=0;
 const R0=()=>Date.parse(run.run+"Z"),vt=x=>new Date(R0()+x*36e5);
@@ -129,7 +132,7 @@ const px=(lo,la)=>[(mx(lo)-S.x)*S.k+w/2,(my(la)-S.y)*S.k+h/2],ll=(x,y)=>[il((x-w
 let lim=LIM[""];                              // the edges of the numbers on screen; storms can be anywhere
 function clampS(){const a=mx(lim[0]),b=mx(lim[1]),c=my(lim[3]),d=my(lim[2]);S.k=Math.min(110000,Math.max(w/(b-a),h/(d-c),S.k));const p=w/2/S.k,q=h/2/S.k;S.x=Math.min(b-p,Math.max(a+p,S.x));S.y=Math.min(d-q,Math.max(c+q,S.y))}
 function view([lo,la,wd,q=.72]){S.x=mx(lo);S.y=my(la);S.k=Math.min(w/(wd/360),h/(wd*q/360)*1.25);clampS();draw(1)}
-function zoomAt(x,y,q){const a=(x-w/2)/S.k+S.x,b=(y-h/2)/S.k+S.y;S.k*=q;clampS();S.x=a-(x-w/2)/S.k;S.y=b-(y-h/2)/S.k;clampS();draw(1)}
+function zoomAt(x,y,q){offSpot();const a=(x-w/2)/S.k+S.x,b=(y-h/2)/S.k+S.y;S.k*=q;clampS();S.x=a-(x-w/2)/S.k;S.y=b-(y-h/2)/S.k;clampS();draw(1)}
 function size(){const nw=$.map.clientWidth,nh=$.map.clientHeight;if(!nw||!nh)return;const first=!w,d=Math.min(2,devicePixelRatio||1);if(nw===w&&nh===h&&d===dpr)return;if(!first)S.k*=nw/w;w=nw;h=nh;dpr=d;
   for(const c of $.map.querySelectorAll("canvas")){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}if(first)view(home);clampS();draw(1)}
 
@@ -235,7 +238,7 @@ function draw(moved){dirty=true;if(moved){cancelAnimationFrame(wt);wc.setTransfo
 const ptr=new Map();let moved=0,pd=0;const xy=e=>{const r=$.map.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]},isCv=e=>!e.target.closest(".im-find,.im-zoom");
 $.map.addEventListener("pointerdown",e=>{if(!isCv(e))return;$.map.setPointerCapture(e.pointerId);ptr.set(e.pointerId,xy(e));if(ptr.size===1)moved=0;pd=0;$.map.classList.add("drag");$.hits.textContent=""});
 $.map.addEventListener("pointermove",e=>{const p=xy(e),q=ptr.get(e.pointerId);if(!q){if(isCv(e)&&e.pointerType==="mouse")tip(...p);else hide();return}
-  if(ptr.size===1){const dx=p[0]-q[0],dy=p[1]-q[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>5){S.x-=dx/S.k;S.y-=dy/S.k;clampS();hide();draw(1)}ptr.set(e.pointerId,p)}
+  if(ptr.size===1){const dx=p[0]-q[0],dy=p[1]-q[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>5){offSpot();S.x-=dx/S.k;S.y-=dy/S.k;clampS();hide();draw(1)}ptr.set(e.pointerId,p)}
   else{ptr.set(e.pointerId,p);const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);moved=99;if(pd)zoomAt((a[0]+b[0])/2,(a[1]+b[1])/2,d/pd);pd=d;hide()}});
 const end=e=>{const q=ptr.get(e.pointerId);ptr.delete(e.pointerId);pd=0;if(!ptr.size)$.map.classList.remove("drag");if(q&&e.type==="pointerup"&&moved<=5&&e.button<1){const[lo,la]=ll(...q);setPin(lo,la);if(e.pointerType!=="mouse")tip(...q)}};
 $.map.addEventListener("pointerup",end);$.map.addEventListener("pointercancel",end);$.map.addEventListener("pointerleave",()=>{if(!ptr.size)hide()});
@@ -307,26 +310,26 @@ function keyBar(){const q=$.key.clientWidth;if(!q||!run)return;$.key.dataset.m=i
     k.forEach((e,j)=>{const x=j*q/k.length,s=scaleNo(map,e[0]);if(x-r<Math.max(34,s.length*8+6)||x>q-18-8*unitOf(map).length||(fine&&e[0]%10)||(isSnow(map)&&j&&e[0]%1))return;r=x;o+=`<text x="${x}" y="31">${s}</text>`});o+=`<text x="${q}" y="31" text-anchor="end" class="im-v">${unitOf(map)}</text>`}
   $.key.innerHTML=`<svg width="${q}" height="36" role="img" aria-label="Color scale">${o}</svg>`}
 // ---- the lists: models, maps, layers, places
-function models(){const A=M.models||[],opt=m=>{const o=el("option",{value:m.id,text:nameOf(m.id)});o.selected=m.id===id;return o};
-  $.areaL.hidden=!EU.has(id);$.area.replaceChildren(...[["","US"],["eu","Europe"]].map(([a,n])=>{const o=el("option",{value:a,text:n});o.selected=a===area;return o}));
-  $.mod.replaceChildren(...MGROUPS.map(g=>{const L=A.filter(m=>mgroup(m)===g.k);return L.length?el("optgroup",{label:g.label},...L.map(opt)):null}).filter(Boolean))}
 // Switch between North America and Europe. Pictures of one never mix with the other: the run is opened again for the new area.
-function setArea(a,place){area=a;home=views()[place]||Object.values(views())[0];lim=LIM[a];mid0=null;storm=null;pin=null;$.pt.hidden=true;run=null;V=null;tag=null;preload.k=null;hide();if(w)view(home);if(a&&!G.eu)europe()}
-function toArea(a){if(a===area)return;stop();const was=run&&R0()+f*36e5;setArea(a);open(was)}
-function setModel(k){if(k===id)return;picked=true;stop();const was=run&&R0()+f*36e5;if(area&&!EU.has(k))setArea("");id=k;tag=null;storm=null;open(was)}
-$.mod.onchange=()=>setModel($.mod.value);$.area.onchange=()=>toArea($.area.value);
-let listed="";
-function maps(){const L=mapList(),easy=isSimple(),find=$.mapq.value.trim().toLowerCase(),k=[id,tag,storm,map,find,L.map(p=>p.id)].join();if(k===listed)return;listed=k;
+function setArea(a,place){area=a;spot=views()[place]?place:Object.keys(views())[0];home=views()[spot];lim=LIM[a];mid0=null;storm=null;pin=null;$.pt.hidden=true;run=null;V=null;tag=null;preload.k=null;hide();if(w)view(home);if(a&&!G.eu)europe()}
+function toArea(a,n){if(a===area){spot=n;home=views()[n];return view(home)}stop();const was=run&&R0()+f*36e5;setArea(a,n);open(was)}
+function offSpot(){if(!spot||storm)return;spot="";$.area.value=""}
+function setModel(k){if(k===id)return;picked=true;stop();const was=run&&R0()+f*36e5;if(area&&!EU.has(k))setArea("");id=k;tag=null;storm=null;opened={};tabsOf.render();open(was)}
+$.area.onchange=()=>{const[a,n]=$.area.value.split("|");if(a!=="tc")return toArea(a,n);storm=n;mid0=null;pin=null;$.pt.hidden=true;ui();refresh()};
+let listed="",opened={};          // opened: the map groups someone opened or closed; the rest follow the map on screen
+function maps(){const L=mapList(),easy=isSimple(),find=$.mapq.value.trim().toLowerCase(),k=[id,tag,storm,map,find,JSON.stringify(opened),L.map(p=>p.id)].join();if(k===listed)return;listed=k;
   const hit=L.filter(p=>!find||(p.label+" "+p.group).toLowerCase().includes(find)),b=p=>btn(p.label,()=>pick(p.id),{"data-m":p.id,"aria-pressed":String(p.id===map)}),ord=bySection(hit),at0=$.maps.scrollTop;
-  $.maps.replaceChildren(...(easy?hit.map(b):ord.flatMap(([s,l])=>[el("h4",{text:s}),...l.map(b)])));$.maps.scrollTop=at0;if(!hit.length&&find)$.maps.append(el("p",{class:"im-more",text:"No map by that name on this model."}));
+  $.maps.replaceChildren(...ord.map(([s,l])=>{const op=find?true:opened[s]??l.some(p=>p.id===map);return el("div",{class:"im-grp"},el("button",{type:"button",class:"im-gh","aria-expanded":String(op),"data-g":s,on:{click(){opened[s]=!op;maps();$.maps.querySelector(`[data-g="${s}"]`)?.focus()}}},s,el("span",{class:"im-n",text:String(l.length)}),el("i",{"aria-hidden":"true",text:op?"▾":"▸"})),...(op?l.map(b):[]))}));$.maps.scrollTop=at0;if(!hit.length&&find)$.maps.append(el("p",{class:"im-more",text:"No map by that name on this model."}));
   $.mapsel.replaceChildren(...bySection(L).map(([s,l])=>el("optgroup",{label:s},...l.map(p=>{const o=el("option",{value:p.id,text:p.label});o.selected=p.id===map;return o}))));
   $.root.classList.toggle("im-expert",!easy);const m=entry(),n=m?m.params.filter(p=>!p.memof&&!/^d_/.test(p.id)&&canShow(p.id)).length:0;$.more.hidden=!easy||n<=L.length;$.more.replaceChildren("Simple view shows the most-used maps. ",btn(`Show all ${n} maps (Expert view)`,()=>{stop();setMode("expert")},{class:"im-link"}))}
 const bySection=L=>{const by=new Map();for(const p of L){const s=sectionOf(p.group)[0];by.set(s,[...(by.get(s)||[]),p])}return[...by].sort((a,b)=>{const i=x=>{const j=SECTIONS.findIndex(y=>y[0]===x[0]);return j<0?99:j};return i(a)-i(b)})};
 $.mapq.oninput=maps;$.mapsel.onchange=()=>pick($.mapsel.value);
-function places2(){const m=entry(),st=m&&run?(m.regions||[]).filter(r=>/^tc/.test(r.id)&&run.hours.some(x=>Object.keys(run.at[x]).some(k=>k.endsWith("@"+r.id)))):[];$.goh.textContent=st.length?"Storm":"Jump to";
-  $.go.replaceChildren(...(st.length?st.map(r=>btn(r.label,()=>{storm=r.id;mid0=null;pin=null;$.pt.hidden=true;ui();refresh()},{"aria-pressed":String(r.id===storm)})):Object.keys(views()).map(v=>btn(v,()=>view(views()[v])))))}
-function ui(){models();maps();places2();for(const i of $.lays.querySelectorAll("input")){const l=i.dataset.l;i.checked=on.has(l);i.parentElement.hidden=isSimple()&&!PLAIN.includes(l)||!canLayer(l);if(l==="hgt")i.nextSibling.textContent=HGT[spec().h][0]}$.map.classList.toggle("dk",on.has("dark"));
-  $.runs.replaceChildren(...tags().filter(t=>!none.has(area+id+t)).map(t=>{const o=el("option",{value:t,text:runName(t)});o.selected=t===tag;return o}));$.runs.parentElement.hidden=!run;hash()}
+function regions(){const m=entry(),st=m&&run?(m.regions||[]).filter(r=>/^tc/.test(r.id)&&run.hours.some(x=>Object.keys(run.at[x]).some(k=>k.endsWith("@"+r.id)))):[],o=(v,t,on)=>{const x=el("option",{value:v,text:t});x.selected=on;return x};$.areaT.textContent=st.length?"Storm":"Region";
+  if(st.length)return $.area.replaceChildren(...st.map(r=>o("tc|"+r.id,r.label,r.id===storm)));
+  const mine=o("","Your view",!spot),grp=(a,V,t)=>el("optgroup",{label:t},...Object.keys(V).map(n=>o(a+"|"+n,n,a===area&&n===spot)));mine.hidden=true;
+  $.area.replaceChildren(mine,grp("",VIEWS,"US"),...(EU.has(id)?[grp("eu",VIEWS_EU,"Europe")]:[]))}
+function ui(){tabsOf.render();maps();regions();for(const i of $.lays.querySelectorAll("input")){const l=i.dataset.l;i.checked=on.has(l);i.parentElement.hidden=isSimple()&&!PLAIN.includes(l)||!canLayer(l);if(l==="hgt")i.nextSibling.textContent=HGT[spec().h][0]}$.layn.textContent=[...$.lays.querySelectorAll("input")].filter(i=>i.checked&&!i.parentElement.hidden).length+" on";$.map.classList.toggle("dk",on.has("dark"));
+  $.runs.replaceChildren(...tags().filter(t=>!none.has(area+id+t)).map(t=>{const o=el("option",{value:t,text:runName(t)});o.selected=t===tag;return o}));$.runs.disabled=!run;hash()}
 const hash=()=>{if(active)history.replaceState(null,"",`#interactive/${id}/${map}${area?"/"+area:""}`)};
 function setMap(m){map=m;on=new Set([...spec(m).on,...["county","dark"].filter(l=>on.has(l))])}
 function pick(m){asked0=m;setMap(m);ui();refresh();if(pin&&!$.pt.hidden&&(!isSimple()||CD&&CD.own))chartData()}
