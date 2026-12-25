@@ -21,7 +21,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - **Town data**: airport meteogram JSON per state (`data/meteo/{model}/{ST}.json` or R2 `meteo/{model}/{run}/`, `mbase` in the manifest points to it); ensembles at R2 `ens/{model}/{run}/{ST}/{var}.json`. Ensemble towns = medium/large airports plus `EXTRA_TOWNS` in models.py (KUES added on request).
 
 ## Main pages (site/)
-- `index.html` + app.js: Home (your weather, next 18 h, what changed, latest maps, Buy Me a Coffee box).
+- `index.html` + app.js: Home (your weather, next 18 h, what changed, latest maps, Buy Me a Coffee box). Since Dec 25 2026 the hero is the satellite picture with bubbles on it: `nlHome()` moves `.yw-grid` into `.hero` (town saved, `.nl-hastown`) or into `.hero-in` (no town). No radar on Home (Wyatt).
 - `forecast.js`: My Forecast (NWS forecast + discussion, hourly 48 h, 7 day cards).
 - `smooth.js`: the US radar (NOAA MRMS, WebGL layer `SmoothRadar`, scan list `smoothScans()`); radar.js uses it for "US radar" and falls back to the IEM mosaic.
 - `radar.js`: radar (IEM NEXRAD single site/mosaic, HRRR future, Rain / Snow / Ice = IEM n0q reflectivity coloured by Environment Canada GeoMet precip type, warnings/zones, map style menu, county lines).
