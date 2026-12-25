@@ -47,7 +47,7 @@ details{border-top:1px solid var(--line)}summary{list-style:none;cursor:pointer;
 
 /* ---- shared pieces for the new screens */
 #app[data-dark="1"]{--navy:#1b3a61;--h1:#22466f;--h2:#2b5482}#app[data-dark="1"] .hero{background:#0a1b30;--h1:#12294a;--h2:#1b3a61}
-#app.big:not([data-tab=radar]) #screen{zoom:1.14}
+#app.big:not([data-scr=radar]) #screen{zoom:1.14}
 .tapc{text-align:left;color:inherit;width:100%}.peek{position:relative;height:190px;border:var(--bd);padding:0;border-radius:var(--r);overflow:hidden;background:#232428;color:#fff;width:100%}.pk1{position:absolute;left:12px;top:12px;background:var(--navy);color:var(--onn);border-radius:calc(var(--r)*.6);padding:7px 12px;font-size:14px}.pk1 .c{font-size:18px;margin-right:4px}
 .pick button svg{margin:auto}.rg{overflow:hidden}
 .verdict{border-radius:var(--r);padding:16px;background:var(--gold);color:var(--ong);border:var(--bd);display:grid;gap:4px}.verdict .c{font-size:27px}.verdict.r{background:#fbdcd8;color:#7a120a}.verdict.g{background:#cfeeda;color:#0f4a2a}.verdict.y{background:#fdeebf;color:#5a3c00}
@@ -68,7 +68,7 @@ details{border-top:1px solid var(--line)}summary{list-style:none;cursor:pointer;
 .hero .hl{margin:14px 0 0;color:var(--nm);font-size:15.5px}.hero .say{margin-top:6px;font-size:23px}
 .rg i{background:linear-gradient(90deg,var(--gold),var(--red))}.alert{background:var(--gold)}
 .tapc,.peek{cursor:pointer}#mini{position:absolute;inset:0;z-index:0;background:#232428;pointer-events:none}.pk1{z-index:2}
-#map{position:absolute;inset:0;background:#232428}#app[data-tab=radar] #screen{overflow:hidden}.mt,.mb,.mc{z-index:1000}.mt{z-index:999}#lbm{color:#fff;font-weight:700}
+#map{position:absolute;inset:0;background:#232428}#app[data-scr=radar] #screen{overflow:hidden}.mt,.mb,.mc{z-index:1000}.mt{z-index:999}#lbm{color:#fff;font-weight:700}
 .pin{border-radius:99px;background:var(--red);border:4px solid #fff;box-shadow:0 1px 5px #0008}.pin.sm{background:#0a1b30;border-width:3px}
 .leaflet-container{font:12px Barlow,Arial,sans-serif}#map .leaflet-bottom{bottom:auto;top:calc(84px + env(safe-area-inset-top));right:auto;left:12px}#map .leaflet-control-attribution{background:#0a1b30b0;color:#dbe6f1;font-size:11px;border-radius:8px;padding:3px 8px;margin:0;max-width:240px;white-space:normal}#map .leaflet-control-attribution a{color:#fff}
 .res{display:grid;gap:8px}.res:empty{display:none}.place svg{flex:none}
