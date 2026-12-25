@@ -414,7 +414,33 @@ def keep_feed(name, txt=None, hours=6):
             (OUT / name).write_text(json.dumps(j, separators=(",", ":"))); print(f"{name}: IEM is down, using the copy from {s}"); return True
     except Exception as e: print(f"{name}: no saved copy:", type(e).__name__, str(e)[:100])
     return False
+# Today's normal and record temperatures at the ~600 towns with a daily climate report, for the Right now card. Last year's reports
+# for the same dates have every normal and record in them (this year's come out only after the day is under way); last year's own
+# high or low counts too, in case it set the record. Made once a day, saved copy reused by the day's other builds.
+def climate():
+    day = now.strftime("%Y-%m-%d")
+    try:
+        sys.path.insert(0, str(ROOT / "scripts")); import r2read
+        j = r2read.get_json("site/clim.json") or {}
+        if j.get("at") == day: (OUT / "clim.json").write_text(json.dumps(j, separators=(",", ":"))); return
+    except Exception as e: print("clim.json: no saved copy:", type(e).__name__, str(e)[:100])
+    days, st = [], {}; I = lambda v: v if isinstance(v, int) else None
+    for k in (-1, 0, 1):
+        d = now + dt.timedelta(days=k); days.append(d.strftime("%m-%d"))
+        ly = f"{d.year - 1}-{d.strftime('%m-%d')}" if d.strftime("%m-%d") != "02-29" else f"{d.year - 1}-02-28"
+        for f in get(f"https://mesonet.agron.iastate.edu/geojson/cli.py?dt={ly}").json()["features"]:
+            p = f["properties"]; nh, nl, rh, rl, hi, lo = (I(p.get(x)) for x in ("high_normal", "low_normal", "high_record", "low_record", "high", "low"))
+            if nh is None or nl is None: continue
+            ry, wy = ((p.get(x) or [None])[-1] for x in ("high_record_years", "low_record_years"))
+            if rh is not None and hi is not None and hi >= rh: rh, ry = hi, d.year - 1
+            if rl is not None and lo is not None and lo <= rl: rl, wy = lo, d.year - 1
+            s = st.setdefault(p["station"], [p["name"].title(), round(p["lat"], 3), round(p["lon"], 3), [None] * 3]); s[3][k + 1] = [nh, nl, rh, ry, rl, wy]
+    if len(st) < 200: raise RuntimeError(f"only {len(st)} climate stations")
+    keep_feed("clim.json", json.dumps({"at": day, "days": days, "st": list(st.values())}, separators=(",", ":")))
+    (OUT / "clim.json").write_text((ROOT / "packs" / "site" / "clim.json").read_text()); print("climate normals:", len(st), "towns")
 MARINE = {"SC", "GL", "SE", "SR", "HF", "MH", "UP", "BW", "SI", "LO", "MF", "MS", "RB", "SW"}
+try: climate()
+except Exception as e: print("climate normals:", type(e).__name__, str(e)[:120])
 try:
     import requests
     r = requests.get("https://mesonet.agron.iastate.edu/api/1/vtec/county_zone.geojson", timeout=60); r.raise_for_status()

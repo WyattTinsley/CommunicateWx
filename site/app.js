@@ -1017,7 +1017,8 @@ async function iemObs(a){const{cur:r}=await iemSt(a);if(r.tmpf==null)throw 0;
   const C=f=>f==null?null:(f-32)*5/9,K=kt=>kt==null?null:kt*1.852;
   const feel=r.feel!=null&&Math.abs(r.feel-r.tmpf)>=1?C(r.feel):null;
   return{timestamp:r.utc_valid,station:a.id,textDescription:iemWx(r),temperature:{value:C(r.tmpf)},dewpoint:{value:C(r.dwpf)},relativeHumidity:{value:r.relh},
-    windSpeed:{value:K(r.sknt)},windGust:{value:K(r.gust)},windDirection:{value:r.drct},windChill:{value:feel!=null&&r.feel<r.tmpf?feel:null},heatIndex:{value:feel!=null&&r.feel>r.tmpf?feel:null}}}
+    windSpeed:{value:K(r.sknt)},windGust:{value:K(r.gust)},windDirection:{value:r.drct},windChill:{value:feel!=null&&r.feel<r.tmpf?feel:null},heatIndex:{value:feel!=null&&r.feel>r.tmpf?feel:null},
+    visibility:{value:r.vsby==null?null:r.vsby*1609.34},seaLevelPressure:{value:r.mslp!=null?r.mslp*100:r.alti!=null?r.alti*3386.39:null}}}
 // NWS text products (warnings, discussions) through IEM: the raw text, minus the coded header lines
 const iemText=pid=>fetch(`${IEMB}/api/1/nwstext/${pid}`).then(r=>{if(!r.ok)throw 0;return r.text()});
 function cleanProduct(t){return t.replace(/\r/g,"").split("\n").filter(l=>!/^\/[OEXTKC]\.|^\/[A-Z0-9]{5}\.|^[A-Z]{2}[CZ]\d{3}.*-\s*$|^\d{3}\s*$|^[A-Z]{4}\d{2} [A-Z]{4} \d{6}|^[A-Z]{3}[A-Z0-9]{3}\s*$/.test(l.trim())).join("\n").replace(/\$\$[\s\S]*$/,"").replace(/\n{3,}/g,"\n\n").trim()}
@@ -1116,12 +1117,34 @@ async function nwsObs(a){
       try{const o=await one(id).catch(()=>iemObs({id}));if(!best||age(o)<age(best))best=o;if(age(o)<=70)break}catch(e){}}}catch(e){}
   if(io&&(!best||Date.parse(io.timestamp)>Date.parse(best.timestamp)))best=io;
   return best}
-function obsCard(o,town){if(!o)return h("p",{class:"al-none",text:"Current conditions aren't available right now."});
+function obsCard(o,town,a){if(!o)return h("p",{class:"al-none",text:"Current conditions aren't available right now."});
   const F=c=>c==null?null:Math.round(c*9/5+32),mph=k=>k==null?null:Math.round(k/1.609),dir=d=>d==null?"":["N","NE","E","SE","S","SW","W","NW"][Math.round(d/45)%8]+" ";
   const t=F(o.temperature.value),fl=F((o.windChill&&o.windChill.value)??(o.heatIndex&&o.heatIndex.value)),w=mph(o.windSpeed.value),g=mph(o.windGust&&o.windGust.value),mins=Math.round((Date.now()-Date.parse(o.timestamp))/6e4);
   return h("div",{class:"obs nl-obs"},[h("div",{class:"obs-t",text:t+"°"}),h("div",{},[h("b",{text:(D.page==="home"?"":"Right now · ")+(o.textDescription||"—")}),
     h("div",{class:"nl-chips2"},[fl!=null&&Math.abs(fl-t)>=2?`Feels ${fl}°`:"",w!=null?(w<1?"Calm":`${dir(o.windDirection.value)}${w} mph${g?` G${g}`:""}`):"",o.relativeHumidity.value!=null?`Humidity ${Math.round(o.relativeHumidity.value)}%`:"",o.dewpoint.value!=null?`Dew point ${F(o.dewpoint.value)}°`:""].filter(Boolean).map(x=>h("span",{text:x}))),
-    h("small",{text:`Observed at ${o.station} ${mins<2?"just now":mins+" min ago"}`})])]);}
+    h("small",{text:`Observed at ${o.station} ${mins<2?"just now":mins+" min ago"}`})]),a&&a.lat!=null?rnMore(a,o):null]);}
+// Right now, the rest of it: visibility, pressure, sun times, and today's normal and record temperatures at the nearest
+// climate station (data/clim.json, made once a day in scripts/build.py from the weather service's daily climate reports)
+function sunTimes(lat,lon,ms=Date.now()){   // the sunrise and sunset nearest to that moment's local day, to the minute; null where the sun doesn't rise or set
+  const noon=Math.round((ms/36e5+lon/15-12)/24)*24+12-lon/15,at=h0=>h0*36e5,up=t=>sunUp(lat,lon,t);let t0=at(noon-12),rise=null,set=null;
+  const cross=(a,b)=>{const A=up(a);while(b-a>3e4){const m=(a+b)/2;if(up(m)===A)a=m;else b=m}return b};
+  for(let k=0;k<72;k++){const a=t0+k*12e5,b=a+12e5;if(up(a)!==up(b)){if(up(b))rise=rise||cross(a,b);else if(rise)set=set||cross(a,b)}}
+  return rise&&set?{rise,set}:null}
+const CLIM_MI=45;let _clim=null;
+async function climFor(a){_clim=_clim||fetch("data/clim.json?t="+Math.floor(Date.now()/36e5)).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>null);const C=await _clim;if(!C)return null;
+  const b=nearPoint(C.st.map(s=>({n:s[0],lat:s[1],lon:s[2],d:s[3]})),a.lat,a.lon);if(!b||b.mi>CLIM_MI)return null;
+  const day=new Intl.DateTimeFormat("en-CA",{timeZone:a.tz||undefined,month:"2-digit",day:"2-digit"}).format(new Date()).slice(-5),i=C.days.indexOf(day);return i<0||!b.a.d[i]?null:{n:b.a.n,v:b.a.d[i]}}
+function rnMore(a,o){
+  const val=k=>o[k]&&o[k].value,mi=val("visibility")==null?null:val("visibility")/1609.34,pa=val("seaLevelPressure")??val("barometricPressure"),g=val("windGust"),S=sunTimes(a.lat,a.lon);
+  const tm=t=>new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",...(a.tz?{timeZone:a.tz}:{})});
+  const cell=(k,v,s)=>h("div",{},[h("span",{text:k}),h("b",{text:v}),s?h("small",{text:s}):null]);
+  const box=h("div",{class:"rn-more"},[g?cell("Gusts",Math.round(g/1.609)+" mph"):null,
+    mi==null?null:cell("Visibility",mi>=9.9?"10+ mi":(mi<3?mi.toFixed(1):Math.round(mi))+" mi",mi<.3?"Very foggy":mi<1?"Low":""),
+    pa==null?null:cell("Pressure",(pa/3386.39).toFixed(2)+" in",Math.round(pa/100)+" mb"),
+    S?cell("Sunrise",tm(S.rise)):null,S?cell("Sunset",tm(S.set)):null].filter(Boolean));
+  climFor(a).then(c=>{if(!c)return;const[nh,nl,rh,ry,rl,ly]=c.v,pair=(k,x,y,s)=>x==null||y==null?null:cell(k,`${x}° / ${y}°`,s);
+    box.append(...[pair("Normal high / low",nh,nl,""),pair("Record high / low",rh,rl,ry&&ly?`${ry} / ${ly}`:"")].filter(Boolean));box.title="Normals and records for today: "+c.n+", National Weather Service"});
+  return box}
 // Home with no town saved yet: ask for one, instead of showing somebody else's weather
 function askTown(){const sec=document.getElementById("yourwx"),now=document.getElementById("ywNow"),al=document.getElementById("ywAlerts"),tw=document.getElementById("ywTown");if(!sec||!now)return;
   sec.classList.add("nl-ask");document.querySelector(".home").classList.add("nl-ask");sec.querySelector(".nl-hlwait")?.remove();
@@ -1135,8 +1158,26 @@ async function yourWeather(){const a=myTown(),now=document.getElementById("ywNow
   document.getElementById("yourwx").classList.remove("nl-ask");
   tw.textContent="Change town";tw.hidden=false;const head=()=>h("div",{class:"nl-nowt"},[h("h3",{text:a.n}),tw]);tw.href="forecast.html"+(a.id?"#ap="+a.id+"&change":"#change");
   now.replaceChildren(head(),h("p",{class:"al-none loadmsg",text:"Loading…"}));al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none loadmsg",text:"Loading…"}));
-  nwsObs(a).then(o=>now.replaceChildren(head(),obsCard(o,a.n))).catch(()=>now.replaceChildren(head(),obsCard(null)));
+  nwsObs(a).then(o=>now.replaceChildren(head(),obsCard(o,a.n,a))).catch(()=>now.replaceChildren(head(),obsCard(null)));
   if(a.lat!=null)nwsAlerts(a.lat,a.lon,a).then(L=>al.replaceChildren(h("h3",{text:"Alerts"}),alertList(L,a.n),almBox(a))).catch(()=>al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
+// ---- My places: up to five saved towns, one tap apart. Saved on this device only: localStorage "cwx.places" = [{n,st,lat,lon,ap}],
+// the same shape as "cwx.place" (the town the whole site uses, see learn.js). Shown on Home and My Forecast.
+const MAXP=5,MYP={key:p=>`${p.n}|${p.st}|${p.ap||""}`,get(){try{const L=JSON.parse(localStorage.getItem("cwx.places")||"[]");return Array.isArray(L)?L.filter(p=>p&&p.n&&p.lat!=null):[]}catch(e){return[]}},set(L){try{localStorage.setItem("cwx.places",JSON.stringify(L.slice(0,MAXP)))}catch(e){}}};
+function myPlaces(host,onGo){
+  if(!M||!M.ap)return;const all=Object.entries(M.ap).flatMap(([st,s])=>s.airports.map(x=>({...x,st,sn:s.name||st})));
+  const cur=()=>{const t=myTown();if(!t)return null;const p=t.place;return p?{n:p.n,st:p.st,lat:p.lat,lon:p.lon,ap:t.id||""}:{n:t.n,st:t.st,lat:t.lat,lon:t.lon,ap:t.id,air:1}};
+  const go=p=>{if(p.air){PLACE.clear();try{localStorage.setItem("meteoAirport",p.ap)}catch(e){}}else savePlace(p.n,p.st,p.lat,p.lon,p.ap);onGo(p)};
+  const row=h("div",{class:"myp",role:"group","aria-label":"My places"}),pick=h("div",{class:"myp-pick",hidden:true});let msgT="";
+  function draw(){const c=cur();if(!c){host.replaceChildren();return}let L=MYP.get();if(!L.length){L=[c];MYP.set(L)}
+    const ck=MYP.key(c),saved=L.some(p=>MYP.key(p)===ck),list=saved?L:[...L,c];
+    const chip=p=>{const on=MYP.key(p)===ck,known=saved||!on,deg=h("em");if(p.ap)iemObs({id:p.ap}).then(o=>deg.textContent=Math.round(o.temperature.value*9/5+32)+"°").catch(()=>{});
+      return h("span",{class:"myp-c"+(on?" on":"")},[h("button",{class:"myp-go",type:"button","aria-pressed":String(on),onclick(){if(!on)go(p)}},[h("b",{text:/,/.test(p.n)?p.n:p.n+", "+p.st}),deg]),
+        known?(L.length>1?h("button",{class:"myp-x",type:"button",title:"Remove","aria-label":`Remove ${p.n} from my places`,text:"×",onclick(){const N=L.filter(x=>MYP.key(x)!==MYP.key(p));MYP.set(N);if(on&&N[0])go(N[0]);else draw()}}):null)
+          :L.length<MAXP?h("button",{class:"myp-s",type:"button",text:"Save","aria-label":`Save ${p.n} to my places`,onclick(){MYP.set([...L,c]);draw()}}):null])};
+    row.replaceChildren(...list.map(chip),L.length<MAXP?h("button",{class:"myp-add",type:"button","aria-expanded":String(!pick.hidden),text:pick.hidden?"+ Add a place":"Close",onclick(){pick.hidden=!pick.hidden;if(!pick.hidden&&!pick.firstChild){
+        const add=p=>{const L=MYP.get();if(!L.some(x=>MYP.key(x)===MYP.key(p))&&L.length<MAXP)MYP.set([...L,p]);onGo(p)};
+        pick.append(townPicker(all,"",()=>add(cur()),null,true,()=>add(cur())).el)}draw();if(!pick.hidden)pick.querySelector("input")?.focus({preventScroll:true})}}):h("small",{class:"myp-full",text:"5 of 5 saved. Remove one to add another."}))}
+  host.replaceChildren(row,pick);draw()}
 // ---- Home: a strip of the newest model maps, each opening on the Models page
 // ---- First visit: tours show only during a visitor's first visit; when they come back another day, they are gone
 const FIRST=(()=>{try{if(!localStorage.getItem("cwx.v1")){localStorage.setItem("cwx.v1",String(Date.now()));sessionStorage.setItem("cwx.first","1")}return sessionStorage.getItem("cwx.first")==="1"}catch(e){return false}})();
@@ -1260,7 +1301,8 @@ function nlInit(){
   {const top=document.querySelector(".top"),brand=top&&top.querySelector(".brand");
     if(brand){brand.after(nlSearch());
       const tb=top.querySelector(".themeb");
-      top.append(h("button",{class:"nl-themeb","aria-label":"Switch light or dark theme",title:"Light / dark",onclick(){tb&&tb.click()}},[nlSvg("moon",18)]),
+      const sb=h("button",{class:"nl-searchb",type:"button","aria-label":"Search","aria-expanded":"false",onclick(){const on=!top.classList.contains("nl-sopen");top.classList.toggle("nl-sopen",on);sb.setAttribute("aria-expanded",String(on));sb.setAttribute("aria-label",on?"Close search":"Search");sb.replaceChildren(nlSvg(on?"close":"search",18));if(on)top.querySelector(".nl-search input").focus()}},[nlSvg("search",18)]);
+      top.append(sb,h("button",{class:"nl-themeb","aria-label":"Switch light or dark theme",title:"Light / dark",onclick(){tb&&tb.click()}},[nlSvg("moon",18)]),
         h("button",{class:"nl-coffee","aria-label":"Buy me a coffee",title:"Buy me a coffee",onclick(){window.open(BMC,"_blank","noopener")}},[h("span",{class:"bmc-i","aria-hidden":"true",text:"☕"}),h("span",{class:"bmc-t",text:"Buy me a coffee"})]))}}
   document.querySelectorAll(".top nav a").forEach(a=>a.prepend(nlSvg(keyOf(a.getAttribute("href")))));
   const tabs=document.querySelector(".ptabs"),sheet=document.querySelector(".psheet"),top=document.querySelector(".top");
@@ -1333,7 +1375,7 @@ async function init(){
         im.onerror=()=>{looping=false;pb.textContent="Loop not available right now"};im.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/GOES19-CONUS-GEOCOLOR-625x375.gif?t="+Math.floor(Date.now()/300000)}});
       (sky.closest("figure")||sky.parentElement).append(pb)}{const yw=document.getElementById("yourwx");   // hold the headline's space while it loads (it needs the manifest), so the page doesn't jump down when it arrives
       if(yw&&savedAp())yw.querySelector("#next18").after(h("div",{class:"nl-week nl-hlwait","aria-hidden":"true"},[h("h3",{text:"This week"}),h("p",{class:"nl-wksay",text:"Checking every model…"})]))}
-    try{M=await loadManifest()}catch(e){}yourWeather();homeHeadline().catch(()=>{}).finally(()=>document.querySelector(".nl-hlwait")?.remove());next18();whatChanged();yourMaps();latestMaps();if(firstOnce("cwx.tourHome")){const hero=document.querySelector(".home .hero")||app,b=h("button",{class:"nl-tourbtn",text:"New here? Take the 1-minute tour",onclick(){b.remove();homeTour()}});hero.append(b)}return}
+    try{M=await loadManifest()}catch(e){}yourWeather();if(myTown()){const mp=h("div",{class:"myp-wrap"});document.querySelector(".home .hero")?.after(mp);myPlaces(mp,()=>location.reload())}homeHeadline().catch(()=>{}).finally(()=>document.querySelector(".nl-hlwait")?.remove());next18();whatChanged();yourMaps();latestMaps();if(firstOnce("cwx.tourHome")){const hero=document.querySelector(".home .hero")||app,b=h("button",{class:"nl-tourbtn",text:"New here? Take the 1-minute tour",onclick(){b.remove();homeTour()}});hero.append(b)}return}
   if(D.page==="towns"){document.getElementById("tick")?.remove();return}
   if(D.page==="tropical"){document.getElementById("tick")?.remove();window.tropicalApp();return}
   if(D.page==="boxmaker"){document.getElementById("tick")?.remove();window.boxMaker();return}
