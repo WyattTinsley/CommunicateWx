@@ -5,7 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
-- **New name: Communicate Weather** (was CommunicateWx). New logo (red COMMUNICATE tag, yellow WEATHER tag) in the header, app, weather box, share pictures and icons; the browser tab icon is a small C and W. The name is changed on every page, in the app and under newly drawn maps. The address (communicatewx.com), email and social handles stay the same. The logo shapes are `LOGO` in site/app.js and site/logo-app.svg.
+- **New name: Communicate Weather** (was CommunicateWx). New logo (red COMMUNICATE tag, yellow WEATHER tag) in the header, app, weather box, share pictures and icons; the browser tab icon is a small C and W. The name is changed on every page, in the app and under newly drawn maps. The address (communicatewx.com) and email stay the same; Facebook is now facebook.com/CommunicateWeather. The logo shapes are `LOGO` in site/app.js and site/logo-app.svg.
 - **App: a US radar button** on the Radar tab shows the whole country, next to My town (site/phone.js).
 - **Radar: Rain / Snow / Ice is gone** (Wyatt asked). US radar already colors rain and snow; ice and mixed precipitation no longer have their own live colors (Future still shows them). Old links to it open US radar (site/radar.js).
 - **Fixed: the radar could go back to the old-looking one and stay there.** The location button switched to Nearest radar (one station, old style) and the page remembered it. The button now keeps the radar you are on, and everyone starts once more on the smooth US radar (site/radar.js).
