@@ -36,7 +36,7 @@ jobs:
         with: { python-version: "3.11" }
       - run: pip install -q requests boto3
       - id: p
-        env: { WANT: "${{ inputs.run }}", MODEL: "${{ inputs.model }}" }
+        env: { WANT: "${{ inputs.run }}", MODEL: "${{ inputs.model || 'ifs,aigfs' }}" }
         run: python scripts/lanes.py >> "$GITHUB_OUTPUT"
   lane:
     needs: plan

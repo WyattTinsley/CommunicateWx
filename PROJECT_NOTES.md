@@ -4,7 +4,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 
 ## Owner and rules
 - Owner: Wyatt Tinsley (GitHub WyattTinsley, X @CommunicateWx / racing @MrWyat5, Instagram @MrWyatt212, email CommunicateWx@gmail.com).
-- **Don't spend money.** Already approved: R2 storage for 4 saved runs (~$0.55/mo) and 12 h of HRRR runs (~$0.01/mo), Euro and AI GFS fast lane storage (~$0.05-0.10/mo), Europe maps (under $1/mo). Hetzner server ~$20/mo. Anything else that costs money needs Wyatt's OK first.
+- **Don't spend money.** Already approved: R2 storage for 4 saved runs (~$0.55/mo) and 12 h of HRRR runs (~$0.01/mo), Euro, AI GFS and Canadian fast lane storage (~$0.05-0.10/mo), Europe maps (under $1/mo). Hetzner server ~$20/mo. Anything else that costs money needs Wyatt's OK first.
 - Never type, see or handle passwords, card/bank numbers, codes or the R2 keys. R2 keys live only in GitHub secrets and on the server (/etc/cwx.env).
 - Ask before any post to X, any purchase, or any account change. Show the exact text first.
 - Keep posts and site copy plain and in Wyatt's voice (people noticed "AI-polished" wording).
@@ -16,7 +16,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - **Builds**: `.github/workflows/update.yml` runs about every 5–10 min: `plan` (scripts/plan.py picks new runs, skips models already complete) → `shard` matrix (scripts/shard.py / models.py draw hour packs to R2) → `site` (scripts/build.py writes data/manifest.json etc.) → `next`.
   Trigger one by hand: `gh api -X POST repos/WyattTinsley/CommunicateWx/actions/workflows/update.yml/dispatches -f ref=main`.
 - **Server**: Hetzner CPX22 runs `server/watcher.py`, drawing GFS, ECMWF IFS, AIGFS and CMC GDPS North America/CONUS maps fast (in that priority order) (R2 prefix `srv/`). It pulls `main` automatically (`server/update.sh`).
-- **Fast lanes**: groups of GitHub machines that draw one model's newest run, every region, as its hours come out (scripts/lane.py, R2 `lane/`, `live/lane-{model}.json`): GFS in lane.yml (5 machines), Euro (10) and AI GFS (5) in lane-more.yml, start times in scripts/lanes.py. GitHub allows 20 machines at once, shared with the builds.
+- **Fast lanes**: groups of GitHub machines that draw one model's newest run, every region, as its hours come out (scripts/lane.py, R2 `lane/`, `live/lane-{model}.json`): GFS in lane.yml (5 machines), Euro (10) and AI GFS (5) in lane-more.yml, Canadian (5) in lane-cmc.yml, start times in scripts/lanes.py. GitHub allows 20 machines at once, shared with the builds.
 - **Models** (scripts/models.py, scripts/ens.py): HRRR (hourly runs, keep 12 h), RRFS, GFS, ECMWF IFS, CMC GDPS, AIFS, AIGFS, GEFS mean, RGEM, NBM, ICON, UKMO, GFS-Wave, REFS, HAFS (only while a storm is active); ensembles ECMWF EPS, AIFS ens, CMC GEPS, AIGEFS, CMC REPS. Last 4 runs kept. `RENDER_VERSION` in models.py: bumping it redraws every live map (expensive, avoid).
 - **Town data**: airport meteogram JSON per state (`data/meteo/{model}/{ST}.json` or R2 `meteo/{model}/{run}/`, `mbase` in the manifest points to it); ensembles at R2 `ens/{model}/{run}/{ST}/{var}.json`. Ensemble towns = medium/large airports plus `EXTRA_TOWNS` in models.py (KUES added on request).
 

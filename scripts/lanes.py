@@ -1,18 +1,20 @@
-"""Which fast lane runs are due (used by .github/workflows/lane-more.yml): prints the machines to start, one per share of a run.
+"""Which fast lane runs are due (used by .github/workflows/lane-more.yml and lane-cmc.yml): prints the machines to start, one per share of a run.
 The GFS has its own file, lane.yml, because its hours trickle in for two hours."""
 import datetime as dt, json, os, sys
 
 # model -> (machines, hours after the run time to be ready and waiting). When the runs come out, measured Dec 22-25 2026:
 # the Euro's 00Z and 12Z at 7 h 34 min and its 06Z and 18Z at 6 h 28 min, all hours within about 2 minutes; the AI GFS
-# from 3 h 35 min, one hour every 35 seconds.
-LANES = {"ifs": (10, lambda run: 6.0 if run.hour in (6, 18) else 7.1), "aigfs": (5, lambda run: 3.3)}
+# from 3 h 35 min, one hour every 35 seconds. The Canadian (00Z and 12Z only) from 3 h 51 min to 5 h 4 min, more than half
+# of it in the last 20 minutes. It gets five machines because the GFS and AI GFS lanes are on at the same time.
+LANES = {"ifs": (10, lambda run: 6.0 if run.hour in (6, 18) else 7.1), "aigfs": (5, lambda run: 3.3), "gdps": (5, lambda run: 3.6)}
+STEP = {"gdps": 12}                                           # hours between runs, where it is not 6
 GIVE_UP = 3.0                                                 # hours after that time; the site build has the run by then
 
 def due(mid, now, table=None):
     """The newest run of this model that is coming in or about to, or None."""
     LANES = table or globals()["LANES"]
-    t = now.replace(hour=now.hour // 6 * 6, minute=0, second=0, microsecond=0)
-    while (now - t).total_seconds() / 3600 < LANES[mid][1](t): t -= dt.timedelta(hours=6)
+    st = STEP.get(mid, 6); t = now.replace(hour=now.hour // st * st, minute=0, second=0, microsecond=0)
+    while (now - t).total_seconds() / 3600 < LANES[mid][1](t): t -= dt.timedelta(hours=st)
     return t if (now - t).total_seconds() / 3600 < LANES[mid][1](t) + GIVE_UP else None
 
 def finished(marker, run):
@@ -22,7 +24,7 @@ def finished(marker, run):
 def main():
     want, only = os.environ.get("WANT"), os.environ.get("MODEL"); inc = []
     for mid, (n, _) in LANES.items():
-        if only and mid != only: continue
+        if only and mid not in only.split(","): continue
         if want: run = dt.datetime.fromisoformat(want)
         else:
             import r2read

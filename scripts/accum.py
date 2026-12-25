@@ -19,7 +19,7 @@ PUBLIC = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstri
 
 def _key(mid, tag, f):
     """Storage key of one record. GEFS Extended records changed format (snow share), so they live one folder down."""
-    return f"acc/{mid}/{tag}/" + ("w2/" if mid == "gefsx" else "r2/" if mid == "ukmo" else "") + f"{f:03d}.npz"   # (ukmo: the first test records had shower rain counted as snow)
+    return f"acc/{mid}/{tag}/" + ("w2/" if mid == "gefsx" else "r2/" if mid in ("ukmo", "gdps") else "") + f"{f:03d}.npz"   # (ukmo: the first test records had shower rain counted as snow; gdps: they had no 2 m temperature)
 
 
 def _dir(mid, tag):
@@ -136,8 +136,10 @@ def _compute(args):
     S = models.SOURCES[mid]; run = dt.datetime.fromisoformat(run_iso); tag = f"{run:%Y%m%d%H}"
     keys = set(S.fields) | set(getattr(S, "derived", ()))
     try:
+        models._ens.MISSED.clear()
         F = S.load(run, f, [k for k in (getattr(S, "acc_need", None) or NEED) if k in keys])
         if not F: return f, "not published"
+        if mid == "gdps" and models._ens.MISSED: return f, "incomplete: " + ", ".join(models._ens.MISSED[:3])     # a record with a hole would spoil every later total
         rec = build(S, F, f)
         if rec is None: return f, "no fields"
         if mid == "icon" and f >= 6 and not {"b", "sb"} <= set(rec): return f, "no precipitation"   # try again later, or the totals would miss these 6 hours

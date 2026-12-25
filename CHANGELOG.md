@@ -5,6 +5,9 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **Canadian maps come in much sooner, states and regions included.** On today's 7 AM ET run the state maps were done almost 2 hours after Canada posted the last hour. Five free GitHub machines now wait for each Canadian run (7 AM and 7 PM ET) and put every region online as it is drawn (.github/workflows/lane-cmc.yml, scripts/lanes.py). The server keeps drawing its own copy as a backup.
+- **Steadier Canadian downloads** (`GDPS` in scripts/models.py). Canada's main server often refuses connections, so each file is tried on both of its servers. A file that is online but doesn't arrive is now noticed and the hour is drawn again, instead of going up with maps missing.
+- **Fixed: six hours of the Canadian between day 5 and day 10 would have been missing from tonight's run on.** The new 5, 7 and 10-day average temperature map needed a temperature that the Canadian's saved records didn't hold, and that failed the whole hour (120, 144, 168, 192, 216 and 240). Found while testing the fast lane.
 - **Fixed: the town and ZIP box in the app would not stay selected.** Any tap that was not on a button redrew the screen, so the box lost the keyboard right away (and the days in Your week closed themselves). The box now also moves to the top while typing so the keyboard does not cover the matches.
 - **communicatewx.com/app/ works with the extra slash too**, and phones pick up fixes to the smooth radar script right away instead of up to 4 hours later.
 - **Interactive map of Europe** for the GFS and Euro (Models page, Interactive, then Europe in the Area list): the same dragging, zooming, layers, town search and charts as the US one, with European borders and 1,400 towns. Its numbers are made on the Europe machines, after the US maps, and its files load only when someone opens it. It starts with the next Europe run.

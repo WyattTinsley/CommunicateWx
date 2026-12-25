@@ -106,7 +106,7 @@ for m in list(runs):
 # While the fast lane (lane.yml, lane-more.yml) is putting a model's newest run online, every region included, drawing it here as well
 # would only slow both down. Once the lane is done (or silent for 12 minutes) the build draws its own lasting copy as before.
 LANE_BUSY = []
-for m in ("gfs", "ifs", "aigfs"):
+for m in ("gfs", "ifs", "aigfs", "gdps"):
     try: ln = r2read.get_json(f"live/lane-{m}-v.json")
     except Exception: ln = None
     if not ln or m not in runs or ln.get("tag") != dt.datetime.fromisoformat(runs[m]).strftime("%Y%m%d%H"): continue

@@ -1,7 +1,7 @@
 """Europe maps for the GFS and the Euro (no radar). They always come after the US maps:
 
   1. A run's Europe maps start only when the site has every US map of that run.
-  2. They wait while a fast lane (GFS, Euro, AI GFS) is drawing a new US run, or is about to.
+  2. They wait while a fast lane (GFS, Euro, AI GFS, Canadian) is drawing a new US run, or is about to.
   3. When a site build starts that needs the machines, the Europe machines stop within seconds, in the middle of a map if
      need be. The finished hours are online already; the next time there is room, they go on with the rest.
 

@@ -1,0 +1,62 @@
+name: Canadian fast lane
+# Every Canadian (GDPS) region map online within minutes of each hour coming out (see scripts/lane.py; scripts/lanes.py says
+# which run is due). Its own file, because its hours come out while the AI GFS lane is still on.
+on:
+  schedule:
+    - cron: "40 3,15 * * *"         # 00Z and 12Z, out from 3 h 51 min to 5 h 4 min after the run time
+  workflow_dispatch:
+    inputs:
+      run: { description: "test only: run time, like 2026-12-24T00:00:00", default: "" }
+      hours: { description: "test only: forecast hours, like 6,12,18", default: "" }
+      prefix: { description: "test only: storage folder, like ltest/ (the live site is left alone)", default: "" }
+concurrency:
+  group: lane-cmc-${{ inputs.prefix }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+env:
+  R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+  R2_BUCKET: wyattsweather
+  R2_PUBLIC_URL: https://maps.communicatewx.com
+  AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+  AWS_DEFAULT_REGION: auto
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -q requests boto3
+      - id: p
+        env: { WANT: "${{ inputs.run }}", MODEL: "gdps" }
+        run: python scripts/lanes.py >> "$GITHUB_OUTPUT"
+  lane:
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.matrix).include[0] != null }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}      # 5 of the 20 machines GitHub gives this account, for about an hour and a half a run
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.pythonLocation }}
+          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-v1
+      - run: pip install -q -r requirements.txt
+      - run: python -u scripts/lane.py ${{ matrix.model }} ${{ matrix.i }} ${{ matrix.n }}
+        env:
+          RUN: ${{ matrix.run }}
+          LANE_MINUTES: "125"
+          LANE_SHARE: "1"
+          LANE_HOURS: ${{ inputs.hours }}
+          LANE_PREFIX: ${{ inputs.prefix }}
+          CWX_PREFIX: ${{ inputs.prefix }}

@@ -9,8 +9,8 @@ e = S.get(f"live/lane-{M}.json")["models"][0]; X = S.get(f"lane/h/{M}/{tag}/inde
 print("run", e["tag"], "hours", e["nh"], "of", e["all_n"], "| products", len(e["params"]), "| regions", len(e["regions"]), "| base", e["base"], "| sig", e["sig"], flush=True)
 for h, (name, lens) in sorted(X["h"].items(), key=lambda x: int(x[0])):
     b = r2read.get_bytes(f"{P}lane/h/{M}/{tag}/{name}.pk"); at = 0
-    for n in lens:
-        if n and (b[at:at + 4] != b"RIFF" or b[at + 8:at + 12] != b"WEBP"): bad += 1
+    for k, n in zip(X["keys"], lens):
+        if n and not k.startswith("grid/") and (b[at:at + 4] != b"RIFF" or b[at + 8:at + 12] != b"WEBP"): bad += 1
         at += n
     print(f"F{h}: {sum(1 for n in lens if n)} maps, {len(b) / 1e6:.1f} MB, sizes add up: {at == len(b)}", flush=True)
 print("maps at the wrong place:", bad, "| marker:", S.get(f"live/lane-{M}-v.json"))

@@ -1001,25 +1001,87 @@ class GDPS:
               **{f"{c}{l}": [(("UWind" if c == "u" else "VWind"), f"IsbL-0{l}"), (("WindU" if c == "u" else "WindV"), f"IsbL-0{l}")] for c in "uv" for l in VORT_LEVELS},
               "z700": [("GeopotentialHeight", "IsbL-0700")], "z850": [("GeopotentialHeight", "IsbL-0850")]}
     acc = True
-    # totals records need only MSC's running totals (rain, snow, sleet, freezing rain) and the temperatures for Kuchera snow
-    acc_need = ["tpacc", "sfacc", "ipacc", "zracc", "t925", "t850", "t700"]
+    # totals records need only MSC's running totals (rain, snow, sleet, freezing rain), the temperatures for Kuchera snow
+    # and the 2 m temperature for the 5, 7 and 10-day averages (without it hours 120, 144, 168, 192, 216 and 240 failed)
+    acc_need = ["tpacc", "sfacc", "ipacc", "zracc", "t925", "t850", "t700", "t2m"]
     @staticmethod
     def H(run, f, var, lev):
         from herbie import Herbie
         return Herbie(run, model="gdps", variable=var, level=lev, fxx=f, verbose=False, save_dir=os.environ.get("HERBIE_DIR", "/tmp/herbie"))
     @classmethod
     def latest_run(cls, now):
-        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=4)
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=3)      # the first hour lands at 3 h 51 min
         t = t.replace(hour=(t.hour // 12) * 12)
         for k in range(6):
             c = t - dt.timedelta(hours=12 * k)
             try:
-                if cls.H(c, 0, "AirTemp", "AGL-2m").grib: return c
+                if cls.ready(c, 0) or cls.H(c, 0, "AirTemp", "AGL-2m").grib: return c
             except Exception: pass
         raise RuntimeError("no recent GDPS run found")
+    HOSTS = ("https://hpfx.collab.science.gc.ca", "https://dd.weather.gc.ca")     # the same files; dd often refuses connections, so each try switches
+    _ls = {}
+    @classmethod
+    def folder(cls, run, f, tries=1):
+        """Names of the files this hour has online (they all land within a minute), or None if neither host answers."""
+        import requests, re
+        k = (run, f)
+        if k in cls._ls: return cls._ls[k]
+        for n in range(2 * tries):
+            try:
+                r = requests.get(f"{cls.HOSTS[n % 2]}/{run:%Y%m%d}/WXO-DD/model_gdps/15km/{run:%H}/{f:03d}/", timeout=(5, 15))
+                if r.status_code == 404: return set()
+                if r.status_code == 200:
+                    got = set(re.findall(r'href="[^"/?]+_MSC_GDPS_([^"/?]+)_LatLon0\.15_[^"/?]+\.grib2"', r.text))
+                    if cls._whole(f, got): cls._ls[k] = got           # remembered once it is all there
+                    return got
+            except Exception: pass
+        return None
+    @staticmethod
+    def _whole(f, names):
+        need = {"AirTemp_AGL-2m", "Pressure_MSL", "AirTemp_IsbL-0700", "AirTemp_IsbL-0850", "AirTemp_IsbL-0925", "GeopotentialHeight_IsbL-0500",
+                "GeopotentialHeight_IsbL-0700", "GeopotentialHeight_IsbL-0850", "GeopotentialHeight_IsbL-1000", "WindU_AGL-10m", "WindV_AGL-10m"}
+        need |= {f"Wind{c}_IsbL-0{l}" for c in "UV" for l in ("250", "500", "700", "850")}
+        if f >= 6: need |= {f"{v}-Accum{h}_Sfc" for v in ("Precip", "Snow", "IcePellets", "FreezingRain") for h in ("", "6h")}
+        return need <= names
+    @classmethod
+    def ready(cls, run, f): return True if cls._whole(f, cls.folder(run, f) or set()) else None
+    @classmethod
+    def tidy(cls, run, f):
+        """The maps of this hour are drawn: its scratch folder can go (and any older than 3 hours)."""
+        import shutil, tempfile, pathlib
+        if cls.id != "gdps": return                              # (the RGEM is built on this class but downloads through Herbie)
+        root = pathlib.Path(tempfile.gettempdir()) / "cwx-gdps"; shutil.rmtree(root / f"{run:%Y%m%d%H}-{f:03d}", ignore_errors=True)
+        for p in (root.iterdir() if root.exists() else []):
+            try:
+                if time.time() - p.stat().st_mtime > 10800: shutil.rmtree(p, ignore_errors=True)
+            except OSError: pass
+    @classmethod
+    def _file(cls, run, f, name):
+        """One small file, kept in a scratch folder so the parts of an hour don't each download it. A file that is online but
+        doesn't arrive is reported, so the hour is drawn again instead of going up with maps missing."""
+        import requests, tempfile, pathlib
+        d = pathlib.Path(tempfile.gettempdir()) / "cwx-gdps" / f"{run:%Y%m%d%H}-{f:03d}"; d.mkdir(parents=True, exist_ok=True)
+        fn = d / f"{name}.grib2"
+        if fn.exists(): return fn
+        u = f"{run:%Y%m%d}/WXO-DD/model_gdps/15km/{run:%H}/{f:03d}/{run:%Y%m%dT%HZ}_MSC_GDPS_{name}_LatLon0.15_PT{f:03d}H.grib2"; why = ""
+        for n in range(6):
+            try:
+                r = requests.get(f"{cls.HOSTS[n % 2]}/{u}", timeout=(5, 30)); r.raise_for_status()
+                if r.content[:4] != b"GRIB" or r.content[-4:] != b"7777": raise ValueError("cut-off file")
+                t = fn.with_suffix(f".{os.getpid()}.tmp"); t.write_bytes(r.content); t.replace(fn); return fn
+            except Exception as e: why = f"{type(e).__name__}: {str(e)[:80]}"; time.sleep(.5 * n)
+        print(f"  [gdps f{f:03d}] {name}: {why}", flush=True); _ens.missed(name); return None
     @classmethod
     def one(cls, run, f, var, lev):
-        H = cls.H(run, f, var, lev)
+        names = cls.folder(run, f, tries=2)
+        if names:
+            if f"{var}_{lev}" not in names: return None
+            fn = cls._file(run, f, f"{var}_{lev}")
+            if fn is None: return None
+            import xarray as xr
+            ds = xr.open_dataset(fn, engine="cfgrib", backend_kwargs={"indexpath": ""}); da = ds[list(ds.data_vars)[0]].load().squeeze(drop=True); ds.close()
+            return _ECMWFOpen.norm(da)
+        H = cls.H(run, f, var, lev)                              # neither folder list came through: the old way
         if not H.grib: return None
         ds = H.xarray(remove_grib=False)
         if isinstance(ds, list): ds = ds[0]
