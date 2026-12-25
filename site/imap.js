@@ -311,7 +311,7 @@ function models(){const A=M.models||[],opt=m=>{const o=el("option",{value:m.id,t
   $.areaL.hidden=!EU.has(id);$.area.replaceChildren(...[["","US"],["eu","Europe"]].map(([a,n])=>{const o=el("option",{value:a,text:n});o.selected=a===area;return o}));
   $.mod.replaceChildren(...MGROUPS.map(g=>{const L=A.filter(m=>mgroup(m)===g.k);return L.length?el("optgroup",{label:g.label},...L.map(opt)):null}).filter(Boolean))}
 // Switch between North America and Europe. Pictures of one never mix with the other: the run is opened again for the new area.
-function setArea(a,place){area=a;home=views()[place]||Object.values(views())[0];lim=LIM[a];mid0=null;storm=null;pin=null;$.pt.hidden=true;run=null;V=null;tag=null;hide();if(w)view(home);if(a&&!G.eu)europe()}
+function setArea(a,place){area=a;home=views()[place]||Object.values(views())[0];lim=LIM[a];mid0=null;storm=null;pin=null;$.pt.hidden=true;run=null;V=null;tag=null;preload.k=null;hide();if(w)view(home);if(a&&!G.eu)europe()}
 function toArea(a){if(a===area)return;stop();const was=run&&R0()+f*36e5;setArea(a);open(was)}
 function setModel(k){if(k===id)return;picked=true;stop();const was=run&&R0()+f*36e5;if(area&&!EU.has(k))setArea("");id=k;tag=null;storm=null;open(was)}
 $.mod.onchange=()=>setModel($.mod.value);$.area.onchange=()=>toArea($.area.value);
