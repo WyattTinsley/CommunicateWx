@@ -38,7 +38,7 @@ function mergeSrc(e,g){const m={...e,alt:g,src:{}},pr=new Map(e.params.map(p=>[p
   m.nh=Math.max(e.nh||0,g.nh||0);if(g.older)m.older=g.older;return m}
 // The fast lane: GitHub machines that draw every region of these models within a couple of minutes of each hour coming
 // out (scripts/lane.py). Its copy stands in for the site build's copy of the same run until the build has as many hours.
-const LANES=["gfs"],laneGet=(id,x="")=>HAS_SERVER?fetch(`${LIVE}/lane-${id}${x}.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null;
+const LANES=["gfs","ifs","aigfs"],laneGet=(id,x="")=>HAS_SERVER?fetch(`${LIVE}/lane-${id}${x}.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null;
 function addLane(P,L){const e=L&&L.models&&L.models[0],ms=P.models||[],i=e?ms.findIndex(x=>x.id===e.id):-1;if(i<0)return;const g=ms[i],a=e.tag||"",b=g.tag||"";
   if(a>b)ms[i]={...g,...e,older:g.hp?g:undefined,prev:g.hp?[{tag:g.tag,run:g.run,init:g.init,v:g.v,nh:g.nh,base:g.base},...(g.prev||[])]:g.prev};
   else if(a===b&&(e.nh||0)>(g.nh||0))ms[i]={...g,...e,prev:g.prev}}
