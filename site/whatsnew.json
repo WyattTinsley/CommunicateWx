@@ -1,7 +1,7 @@
 [
  {
   "date": "2026-12-25",
-  "items": [
+  "items": [["new", "A new Home page: your town and its alerts float on the live satellite picture, with a bubble for each day of the week under them. What's new sits right below."], 
    [
     "fixed",
     "Who got the most snow: readings from broken automatic sensors no longer count."

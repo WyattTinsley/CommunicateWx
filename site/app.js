@@ -954,13 +954,20 @@ const FC={
     if(hol)bits.push(`${cap(name(hol))}: ${hol.hi<hot.hi-6?"cooler, ":hol.hi>cold.hi+6?"milder, ":""}around ${Math.round(hol.hi)}°${hol.q>=.1?" with some rain or snow":""}.`);
     else if(hot.hi-cold.hi>=12)bits.push(`${cap(name(hot))} is the warmest day at ${Math.round(hot.hi)}°; ${name(cold)} the coolest at ${Math.round(cold.hi)}°.`);
     return bits.join(" ")}};
-// ---- Home: that sentence for your town, at the top
+// ---- Home: "This week" for your town, that sentence and a bubble for each day
 async function homeHeadline(){
   const box=document.getElementById("yourwx"),a=myTown();if(!box||!a||a.none||!M)return;
   const{dets,hrly}=await FC.load(a);if(dets.length<2)return;
   const tz=dets[0].A.tz,days=FC.days(dets,hrly,tz);await FC.ensSnow(a,days,tz).catch(()=>{});const say=FC.sentence(days,tz);if(!say)return;
-  box.querySelector(".nl-headline")?.remove();box.querySelector(".nl-hlwait")?.remove();
-  box.prepend(h("a",{class:"nl-headline",href:"forecast.html#ap="+a.id},[h("small",{text:a.n+" · the week ahead"}),h("b",{text:say}),h("span",{class:"nl-hlsrc",text:`From ${dets.length} models · full forecast →`})]))}
+  box.querySelector(".nl-hlwait")?.remove();box.querySelector(".nl-week")?.remove();
+  // one bubble a day, from the same numbers as the sentence and My Forecast
+  const day=d=>{const s=(d.snE??d.sn)||0,q=d.q||0,c=FC.med(d.use.map(z=>z.c)),snow=s>=.5,wet=q>=.03||snow,maybe=!wet&&(d.any||0)>=.3;
+    const icon=snow?"❄️":wet?(d.hi<=34?"🌨️":"🌧️"):maybe?"🌦️":c==null||c<=35?"☀️":c<=70?"⛅":"☁️";
+    const t=snow?`${s<10?Math.round(s*10)/10:Math.round(s)} in snow`:wet?`${q.toFixed(2)} in`:maybe?"slight chance":"dry";
+    return h("div",{class:"nl-wkd"+(wet?" wet":"")},[h("span",{text:d.i===0?"Today":new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"short"}).format(new Date(d.ms))}),h("i",{"aria-hidden":"true",text:icon}),
+      h("b",{},[h("em",{text:Math.round(d.hi)+"°"}),d.lo==null?"":" "+Math.round(d.lo)+"°"]),h("small",{text:t})])};
+  box.querySelector("#next18").after(h("div",{class:"nl-week"},[h("div",{class:"n18top"},[h("h3",{},["This week",h("small",{class:"n18src",text:` · from ${dets.length} models`})]),h("a",{class:"n18more",href:"forecast.html#ap="+a.id,text:"Full forecast →"})]),
+    h("p",{class:"nl-wksay",text:say}),h("div",{class:"nl-wkrow",tabindex:"0",role:"region","aria-label":"This week, day by day"},days.filter(d=>d.hi!=null).slice(0,7).map(day))]))}
 // ---- Home: what changed for your town since the previous ensemble run (written from the numbers, every run)
 async function whatChanged(){
   const box=document.getElementById("changed");if(!box||!M)return;
@@ -1115,16 +1122,18 @@ function obsCard(o,town){if(!o)return h("p",{class:"al-none",text:"Current condi
     h("small",{text:`Observed at ${o.station} ${mins<2?"just now":mins+" min ago"}`})])]);}
 // Home with no town saved yet: ask for one, instead of showing somebody else's weather
 function askTown(){const sec=document.getElementById("yourwx"),now=document.getElementById("ywNow"),al=document.getElementById("ywAlerts"),tw=document.getElementById("ywTown");if(!sec||!now)return;
-  sec.classList.add("nl-ask");sec.querySelector(".nl-hlwait")?.remove();tw.hidden=true;al.hidden=true;
+  sec.classList.add("nl-ask");document.querySelector(".home").classList.add("nl-ask");sec.querySelector(".nl-hlwait")?.remove();
+  {const H=document.querySelector(".home"),g=now.parentElement;H.classList.remove("nl-hastown");H.querySelector(".hero-in").append(g)}      // a saved airport that no longer has model data: back to the search
+  tw.hidden=true;al.hidden=true;
   const all=M&&M.ap?Object.entries(M.ap).flatMap(([st,s])=>s.airports.map(x=>({...x,st,sn:s.name||st}))):[],done=()=>location.reload();
   if(!all.length)return;
   now.replaceChildren(h("h3",{text:"Where are you?"}),h("p",{text:"Pick your town to see its week ahead, what it's doing right now, and any official alerts. It's remembered on this device only."}),townPicker(all,"",id=>{try{localStorage.setItem("meteoAirport",id)}catch(e){}done()},null,true,done).el)}
 async function yourWeather(){const a=myTown(),now=document.getElementById("ywNow"),al=document.getElementById("ywAlerts"),tw=document.getElementById("ywTown");if(!now)return;
   if(!a){askTown();return}
   document.getElementById("yourwx").classList.remove("nl-ask");
-  tw.textContent=a.n+" · change town";tw.href="forecast.html"+(a.id?"#ap="+a.id+"&change":"#change");
-  now.replaceChildren(h("h3",{text:"Right now"}),h("p",{class:"al-none loadmsg",text:"Loading…"}));al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none loadmsg",text:"Loading…"}));
-  nwsObs(a).then(o=>now.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,a.n))).catch(()=>now.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
+  tw.textContent="Change town";tw.hidden=false;const head=()=>h("div",{class:"nl-nowt"},[h("h3",{text:a.n}),tw]);tw.href="forecast.html"+(a.id?"#ap="+a.id+"&change":"#change");
+  now.replaceChildren(head(),h("p",{class:"al-none loadmsg",text:"Loading…"}));al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none loadmsg",text:"Loading…"}));
+  nwsObs(a).then(o=>now.replaceChildren(head(),obsCard(o,a.n))).catch(()=>now.replaceChildren(head(),obsCard(null)));
   if(a.lat!=null)nwsAlerts(a.lat,a.lon,a).then(L=>al.replaceChildren(h("h3",{text:"Alerts"}),alertList(L,a.n),almBox(a))).catch(()=>al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
 // ---- Home: a strip of the newest model maps, each opening on the Models page
 // ---- First visit: tours show only during a visitor's first visit; when they come back another day, they are gone
@@ -1151,8 +1160,8 @@ function tour(steps){
   document.body.append(wrap);addEventListener("resize",place);addEventListener("keydown",key);addEventListener("scroll",()=>{if(wrap.isConnected)place()},{passive:true});go(0)}
 function homeTour(){const ph=isPhone();tour([
   {t:"Welcome to CommunicateWx",d:"The maps the pros use, explained for everyone. Want a 30-second look around?"},
-  {sel:ph?"#nohero":".hero-big",t:"Start here",d:"My Forecast gives your town's week from every model. Radar is live. Models has the same maps forecasters use."},
-  {sel:"#yourwx",t:"Your weather",d:"Conditions right now, any alerts, and what changed since the last model run. Tap \"change town\" to pick yours."},
+  {sel:ph?".ptabs":"header nav",t:"Start here",d:"My Forecast gives your town's week from every model. Radar is live. Models has the same maps forecasters use."},
+  {sel:savedAp()||noPlace()?"#ywNow":".home .hero-in",t:"Your weather",d:"Pick your town and this page shows what it's doing there right now, any alerts, the next 18 hours and the week."},
   {sel:"#latest",t:"Latest model maps",d:"Tap any map to open it. On the Models page, ☆ pins a map to this page and Share copies the image or a link."},
   {sel:".modeb",t:"Simple or Expert",d:"Simple view lists the most-used products. Expert view lists every product."},
   {sel:ph?".ptabs":"header nav",t:"Getting around",d:ph?"These tabs take you anywhere. Under More you'll find Meteograms, Learn, Outlooks and the °F/°C switch.":"Learn explains how to read every map. The °F button in the corner switches to metric."}])}
@@ -1163,7 +1172,7 @@ function saveFavs(F){try{localStorage.setItem("cwx.favs",JSON.stringify(F))}catc
 const euroNote=()=>h("details",{class:"eunote"},[h("summary",{text:"ⓘ Why is the Euro later here?"}),h("p",{text:"The Euro (ECMWF) is a paid service. ECMWF sends each run to paying customers first and releases the free copy about an hour later, so sites that pay for it show the Euro about an hour before we can. The Euro AI (AIFS) is free right away."})]);
 // Home: the newest updates, so visitors see what changed (the full list is on whatsnew.html)
 async function homeNew(){const box=document.getElementById("notes");if(!box)return;
-  try{const L=await fetch("whatsnew.json?t="+Math.floor(Date.now()/600000)).then(r=>r.json()),items=L.flatMap(d=>d.items.map(x=>({d:d.date,k:x[0],t:x[1]}))).slice(0,1);
+  try{const L=await fetch("whatsnew.json?t="+Math.floor(Date.now()/600000)).then(r=>r.json()),items=L.flatMap(d=>d.items.map(x=>({d:d.date,k:x[0],t:x[1]}))).slice(0,4);
     if(!items.length){box.remove();return}
     box.querySelectorAll(".hn-static").forEach(e=>e.remove());   // the copy build.py writes into the page for search engines and link previews
     const TAG={new:"New",improved:"Improved",fixed:"Fixed",fix:"Fixed"},dl=d=>new Date(d+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"});
@@ -1290,8 +1299,9 @@ function nlAbout(){
 function nlHome(){
   const hero=document.querySelector(".home .hero"),sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");
   if(hero&&sky){const fig=h("figure",{class:"nl-hsat"});hero.append(fig);fig.append(sky);if(cap)fig.append(cap)}
-  // with a saved town, its week, current weather and alerts lead the page
-  const yw0=document.getElementById("yourwx");if(hero&&yw0&&(savedAp()||noPlace())){hero.before(yw0);document.querySelector(".home").classList.add("nl-hastown")}
+  // the satellite picture with bubbles on it: your town and its alerts, or (no town saved yet) the headline and the town search
+  const grid=document.querySelector("#yourwx .yw-grid");
+  if(hero&&grid){if(savedAp()||noPlace()){document.querySelector(".home").classList.add("nl-hastown");hero.append(grid)}else hero.querySelector(".hero-in").append(grid)}
   const tw=document.getElementById("ywTown");if(tw)tw.classList.add("nl-pillink");
   {const top=document.querySelector("#latest .yw-top"),L=top?[...top.querySelectorAll(":scope>a")]:[];if(L.length>1){const g=h("div",{class:"nl-btnpair"});top.append(g);L.forEach(a=>{a.classList.add("nl-pillink");a.textContent=a.textContent.replace(/\s*→\s*$/,"");g.append(a)})}}
   document.querySelectorAll(".home .yw-top>a").forEach(a=>{a.classList.add("nl-pillink");a.textContent=a.textContent.replace(/\s*→\s*$/,"")});
@@ -1314,13 +1324,13 @@ async function init(){
     photoFallback(".homefoot .photo");
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){let looping=false;const G="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/",upd=()=>{if(looping)return;const q="?t="+Math.floor(Date.now()/600000);   // the page already loads the newest picture (NOAA sends no-cache), so only refresh from the next 10 min on
-      sky.srcset=`${G}625x375.jpg${q} 625w, ${G}1250x750.jpg${q} 1250w`;sky.src=G+"625x375.jpg"+q;cap.textContent=CAP},CAP="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes";cap.textContent=CAP;setInterval(()=>{if(!document.hidden)upd()},600000);
+      sky.srcset=`${G}625x375.jpg${q} 625w, ${G}1250x750.jpg${q} 1250w`;sky.src=G+"625x375.jpg"+q;cap.textContent=CAP},CAP="Live from the GOES-19 satellite";cap.textContent=CAP;setInterval(()=>{if(!document.hidden)upd()},600000);
       // the last hour as a loop, on request (NOAA's loop is about 8 MB, too much to load for everyone)
       const pb=h("button",{class:"nl-satplay",type:"button",text:"▶ Play the last hour",onclick(){if(looping){looping=false;pb.textContent="▶ Play the last hour";upd();return}
-        looping=true;pb.textContent="Loading the loop…";const im=new Image();im.onload=()=>{if(!looping)return;sky.removeAttribute("srcset");sky.src=im.src;pb.textContent="■ Stop";cap.textContent="The last hour from GOES-19, 12 pictures 5 minutes apart"};
+        looping=true;pb.textContent="Loading the loop…";const im=new Image();im.onload=()=>{if(!looping)return;sky.removeAttribute("srcset");sky.src=im.src;pb.textContent="■ Stop";cap.textContent="The last hour from GOES-19"};
         im.onerror=()=>{looping=false;pb.textContent="Loop not available right now"};im.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/GOES19-CONUS-GEOCOLOR-625x375.gif?t="+Math.floor(Date.now()/300000)}});
       (sky.closest("figure")||sky.parentElement).append(pb)}{const yw=document.getElementById("yourwx");   // hold the headline's space while it loads (it needs the manifest), so the page doesn't jump down when it arrives
-      if(yw&&savedAp())yw.prepend(h("div",{class:"nl-headline nl-hlwait","aria-hidden":"true"},[h("small",{text:"The week ahead"}),h("b",{text:"Checking every model…"}),h("span",{class:"nl-hlsrc",text:"\u00a0"})]))}
+      if(yw&&savedAp())yw.querySelector("#next18").after(h("div",{class:"nl-week nl-hlwait","aria-hidden":"true"},[h("h3",{text:"This week"}),h("p",{class:"nl-wksay",text:"Checking every model…"})]))}
     try{M=await loadManifest()}catch(e){}yourWeather();homeHeadline().catch(()=>{}).finally(()=>document.querySelector(".nl-hlwait")?.remove());next18();whatChanged();yourMaps();latestMaps();if(firstOnce("cwx.tourHome")){const hero=document.querySelector(".home .hero")||app,b=h("button",{class:"nl-tourbtn",text:"New here? Take the 1-minute tour",onclick(){b.remove();homeTour()}});hero.append(b)}return}
   if(D.page==="towns"){document.getElementById("tick")?.remove();return}
   if(D.page==="tropical"){document.getElementById("tick")?.remove();window.tropicalApp();return}
