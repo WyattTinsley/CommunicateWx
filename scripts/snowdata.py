@@ -81,17 +81,27 @@ def place(c):
     d = m.group(2); d = {"NNE": "NE", "ENE": "NE", "ESE": "SE", "SSE": "SE", "SSW": "SW", "WSW": "SW", "WNW": "NW", "NNW": "NW"}.get(d, d); n = float(m.group(1))
     return f"{m.group(1)} mile{'' if n == 1 else 's'} {DIR.get(d, d)} of {m.group(3)}"
 
+AUTO = ("MESONET", "ASOS", "AWOS")      # machines: their "snow" is often a depth sensor (one read 51 inches in West Virginia on Dec 25, 2026)
+def odd(r, R):
+    """A total no neighbor comes close to (a typo or a broken sensor): four or more other reports within 50 miles, and it is over 4 times the highest."""
+    if r[0] < 8: return False
+    c = np.cos(np.radians(r[1])); near = [q[0] for q in R if q is not r and np.hypot((q[1] - r[1]) * 69, (q[2] - r[2]) * 69 * c) < 50]
+    return len(near) >= 4 and r[0] > 4 * max(near)
+
 def reports():
     a = now - dt.timedelta(hours=48)
     best = {}
     for f in iem("geojson/lsr.geojson", {"sts": f"{a:%Y-%m-%dT%H:%MZ}", "ets": f"{now:%Y-%m-%dT%H:%MZ}"}):
         p = f["properties"]
         if p["typetext"].upper() not in ("SNOW", "HEAVY SNOW") or p.get("magf") is None: continue
+        if str(p.get("source") or "").upper().startswith(AUTO): continue
         v = float(p["magf"])
         if not 0 < v <= 100 or str(p.get("unit") or "inch").lower()[:2] != "in": continue
         k = (p["st"], round(p["lat"], 2), round(p["lon"], 2)); t = ts(dt.datetime.strptime(p["valid"], "%Y-%m-%dT%H:%M:%SZ"))
         if k not in best or v > best[k][0]: best[k] = [round(v, 1), round(p["lat"], 2), round(p["lon"], 2), place(p["city"]), p["st"], t, p.get("source") or ""]
-    return {"at": ts(now), "from": ts(a), "r": sorted(best.values(), key=lambda q: -q[0])}
+    R = list(best.values()); bad = [r for r in R if odd(r, R)]
+    for r in bad: print("left out, far above every report near it:", r)
+    return {"at": ts(now), "from": ts(a), "r": sorted((r for r in R if r not in bad), key=lambda q: -q[0])}
 
 def race():
     num = lambda v: .0 if v in ("T", 0.0001) else float(v) if isinstance(v, (int, float)) or str(v).replace(".", "", 1).isdigit() else None

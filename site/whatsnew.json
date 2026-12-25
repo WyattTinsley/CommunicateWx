@@ -3,6 +3,10 @@
   "date": "2026-12-25",
   "items": [
    [
+    "fixed",
+    "Who got the most snow: readings from broken automatic sensors no longer count."
+   ],
+   [
     "new",
     "Europe maps for the GFS and Euro: all of Europe and eight close-ups, at the bottom of the Region menu on the Models page. They start with the next runs and come in after the US maps."
    ],
