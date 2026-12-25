@@ -358,7 +358,9 @@ def _simplify(pts, tol=0.04):                                  # Douglas-Peucker
         a, b = stack.pop(); (ax, ay), (bx, by) = pts[a], pts[b]; dx, dy = bx - ax, by - ay; L = (dx * dx + dy * dy) ** .5 or 1e-9
         i, dm = 0, 0.0
         for k in range(a + 1, b):
-            d = abs(dy * (pts[k][0] - ax) - dx * (pts[k][1] - ay)) / L
+            # a closed shape starts and ends on the same point, so its first cut measures plain distance from there; the line formula
+            # gave 0 for every point, which threw away every shape bigger than a sliver ("No storms expected" for every town)
+            d = abs(dy * (pts[k][0] - ax) - dx * (pts[k][1] - ay)) / L if L > 1e-6 else ((pts[k][0] - ax) ** 2 + (pts[k][1] - ay) ** 2) ** .5
             if d > dm: i, dm = k, d
         if dm > tol: keep[i] = True; stack += [(a, i), (i, b)]
     return [q for q, k in zip(pts, keep) if k]
@@ -379,6 +381,13 @@ def outlook_shapes():
             j = get(f"https://www.spc.noaa.gov/products/outlook/day{d}otlk_cat.lyr.geojson").json()
             out[f"spc{d}"] = [{"k": f["properties"].get("LABEL"), "n": f["properties"].get("LABEL2"), "c": f["properties"].get("fill"), "r": _rings(f["geometry"])} for f in j["features"] if f.get("geometry")]
         except Exception as e: print("spc", d, e)
+        try:                                                      # fire weather: wind and dry air areas, and dry thunderstorm areas (days 1 and 2)
+            fw = []
+            for u in ([f"fire_wx/day{d}fw_windrh", f"fire_wx/day{d}fw_dryt"] if d < 3 else ["exper/fire_wx/day3fw_windrhcat"]):
+                j = get(f"https://www.spc.noaa.gov/products/{u}.lyr.geojson").json()
+                fw += [{"k": f["properties"].get("LABEL"), "n": f["properties"].get("LABEL2"), "r": _rings(f["geometry"])} for f in j["features"] if f.get("geometry") and f["properties"].get("DN")]
+            out[f"fire{d}"] = fw
+        except Exception as e: print("fire", d, e)
         try:
             j = get(f"https://www.wpc.ncep.noaa.gov/exper/eromap/geojson/Day{d}_Latest.geojson").json()
             out[f"ero{d}"] = [{"k": f["properties"].get("OUTLOOK"), "r": _rings(f["geometry"])} for f in j["features"] if f.get("geometry") and f["geometry"]["type"] != "Point"]
@@ -483,7 +492,7 @@ try:
     for o in r.json().get("data", []):
         if o.get("lat") is None or o.get("tmpf") is None and o.get("sknt") is None: continue
         g = lambda k, d=1: (round(o[k], d) if isinstance(o.get(k), (int, float)) else None)
-        rows.append({"id": o["station"], "name": (o.get("name") or "").title(), "lat": round(o["lat"], 3), "lon": round(o["lon"], 3), "t": o.get("utc_valid"),
+        rows.append({"id": o["station"], "name": (o.get("name") or "").title(), "state": o.get("state"), "lat": round(o["lat"], 3), "lon": round(o["lon"], 3), "t": o.get("utc_valid"),
                      "tmpf": g("tmpf"), "dwpf": g("dwpf"), "feel": g("feel"), "sknt": g("sknt", 0), "gust": g("gust", 0), "drct": g("drct", 0),
                      "max_tmpf": g("max_tmpf"), "min_tmpf": g("min_tmpf"), "pday": g("pday", 2), "snow": g("snow"), "max_gust": g("max_gust", 0),
                      "mslp": g("mslp"), "vsby": g("vsby"), **({"big": 1} if o["station"] in big else {})})
@@ -625,5 +634,5 @@ import re as _re
 _v = CODE_V
 for _f in (ROOT / "site").glob("*.html"):
     _t = _f.read_text()
-    _t2 = _re.sub(r'(src="(?:app|meteo|radar|smooth|learn|forecast|tools|outlooks|tropical|phone|getapp)\.js|href="(?:style|newlook|phone|getapp)\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
+    _t2 = _re.sub(r'(src="(?:app|airport|meteo|radar|smooth|learn|forecast|tools|outlooks|tropical|phone|getapp)\.js|href="(?:style|newlook|phone|getapp)\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
     if _t2 != _t: _f.write_text(_t2)

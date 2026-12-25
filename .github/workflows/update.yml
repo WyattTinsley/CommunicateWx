@@ -162,7 +162,7 @@ jobs:
       - name: Minify scripts and styles (smaller downloads; the repo keeps the readable copies)
         continue-on-error: true
         run: |
-          cd site && npx -y esbuild@0.24.0 app.js learn.js tools.js imap.js meteo.js smooth.js radar.js forecast.js snow.js box.js outlooks.js phone.js getapp.js phone.css getapp.css style.css newlook.css imap.css --minify --outdir=.min --log-level=warning \
+          cd site && npx -y esbuild@0.24.0 app.js airport.js learn.js tools.js imap.js meteo.js smooth.js radar.js forecast.js snow.js box.js outlooks.js phone.js getapp.js phone.css getapp.css style.css newlook.css imap.css --minify --outdir=.min --log-level=warning \
             && for f in .min/*; do mv "$f" "./$(basename "$f")"; done; rm -rf .min; ls -la *.js style.css | awk '{print $5, $9}'
       - name: Test copy (hidden, at communicatewx.com/test/)   # edits waiting for Wyatt's OK; delete this step to stop publishing it
         continue-on-error: true
