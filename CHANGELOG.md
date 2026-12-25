@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **Europe maps for the GFS and Euro** (Models page, Region menu, at the bottom): all of Europe plus eight close-ups, such as UK and Ireland, Nordic Countries and Greece, Balkans and Turkey. No radar. They always come after the US maps: a run's Europe maps start only when all its US maps are on the site, wait while a new US run is coming in, and stop within seconds when a site build needs the machines (scripts/europe.py, europe.yml). The page loads the Europe list only after the US map is on screen. Starts with the first run after this update.
 - **Snow pages** (site/snow.js, linked from Home, the search box and the phone More menu, not the top bar). *Is your state getting snow?* shows the chance of 1 inch or more in 7 days at the best town in each state, with a page for every state made by the build (snow-ohio.html and so on). *Who got the most snow?* maps the last 48 hours of snow reports. *This winter's snow race* compares snow since July 1 with normal. All three have a share picture. The numbers come from the new hourly job scripts/snowdata.py.
 - **Why rain, and not snow** on My Forecast: when it's too warm aloft for snow, a chart of the GFS temperature by height shows which layer melts it.
 - **Next 2 hours** on My Forecast: the first hour moves the current radar along, the second hour comes from the HRRR, and the airport's own report wins for the first few minutes.

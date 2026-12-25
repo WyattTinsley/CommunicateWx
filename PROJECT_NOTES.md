@@ -4,7 +4,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 
 ## Owner and rules
 - Owner: Wyatt Tinsley (GitHub WyattTinsley, X @CommunicateWx / racing @MrWyat5, Instagram @MrWyatt212, email CommunicateWx@gmail.com).
-- **Don't spend money.** Already approved: R2 storage for 4 saved runs (~$0.55/mo) and 12 h of HRRR runs (~$0.01/mo), Euro and AI GFS fast lane storage (~$0.05-0.10/mo). Hetzner server ~$20/mo. Anything else that costs money needs Wyatt's OK first.
+- **Don't spend money.** Already approved: R2 storage for 4 saved runs (~$0.55/mo) and 12 h of HRRR runs (~$0.01/mo), Euro and AI GFS fast lane storage (~$0.05-0.10/mo), Europe maps (under $1/mo). Hetzner server ~$20/mo. Anything else that costs money needs Wyatt's OK first.
 - Never type, see or handle passwords, card/bank numbers, codes or the R2 keys. R2 keys live only in GitHub secrets and on the server (/etc/cwx.env).
 - Ask before any post to X, any purchase, or any account change. Show the exact text first.
 - Keep posts and site copy plain and in Wyatt's voice (people noticed "AI-polished" wording).
@@ -36,6 +36,12 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - Wyatt's browser pane for live checks (ask first if heavy; it uses a lot of usage).
 
 ## Open to-do list
+- **Dec 25, Europe maps** (GFS and Euro; Wyatt: they may never load slower than, or slow down, the US maps):
+  - scripts/europe.py has the rules and runs scripts/lane.py with `CWX_AREA=eu`; only then does models.py use `EU_REGIONS` (and accum.py a Europe window). The site build, server and fast lanes never see these regions. `RENDER_VERSION` was not bumped.
+  - Order: plan.py writes `live/build.json` (machines this build needs) and says if Europe is due; update.yml's `europe` job starts europe.yml (4 machines) once the build's US maps are drawn; each machine checks every 5 s and stops if the US needs room. Finished hours stay, the rest follows next time.
+  - Storage: `eu/lane/...`, `eu/live/lane-{gfs,ifs}.json`, `eu/acc/...`; newest run plus 3 older ones, about 0.6 GB a full run.
+  - app.js: `EU` / `euSwap()` / `usOf()`; a Europe entry has `area:"eu"`. Not there for Europe: change maps, the interactive map, Home favorites.
+  - Check: probe.yml with script=probe_europe.py.
 - **Dec 25 (second batch)**: eleven features. Things a new chat should know:
   - Wyatt wants Snow off the main tab bar (Dec 25). It is linked from Home, search and the phone More menu.
   - Snow pages: `scripts/snowdata.py` (workflow snowdata.yml, hourly at :23) writes R2 `x/snow.json` with three parts (states, reports, race). Each part keeps its last good copy for up to a day when a source is down. `site/snow.js` draws all three pages; `site/us.json` holds the state shapes, and `xy()` must keep the same projection. build.py makes `snow-<state>.html` from snow.html, so those files aren't in the repo. No Alaska or Hawaii in the state chances.

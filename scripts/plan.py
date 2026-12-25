@@ -132,6 +132,13 @@ matrix = {"include": [{"model": m, "shard": i, "n": MODELS[m], "run": r, "skip":
 print("runs", runs, flush=True)
 out = os.environ.get("GITHUB_OUTPUT")
 if out:
-    with open(out, "a") as f: f.write(f"matrix={json.dumps(matrix)}\nruns={json.dumps(runs)}\n")
+    # Europe always comes after the US (scripts/europe.py): tell its machines how many this build needs, so they stop if there
+    # isn't room for both, and say whether Europe has anything to draw once this build's own maps are done.
+    eu = False
+    try:
+        import europe
+        europe.say_busy(len(matrix["include"])); eu = bool(europe.due())
+    except Exception as e: print("europe:", type(e).__name__, str(e)[:100])
+    with open(out, "a") as f: f.write(f"matrix={json.dumps(matrix)}\nruns={json.dumps(runs)}\neurope={str(eu).lower()}\n")
 
 os._exit(0)   # do not wait for any HEAD request still hanging

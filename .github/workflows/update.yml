@@ -24,6 +24,7 @@ jobs:
     outputs:
       matrix: ${{ steps.p.outputs.matrix }}
       runs: ${{ steps.p.outputs.runs }}
+      europe: ${{ steps.p.outputs.europe }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -81,6 +82,26 @@ jobs:
           path: mnew
           retention-days: 1
           compression-level: 0
+  # Europe comes last: its machines (europe.yml) start only now, when this build's US maps are drawn, and stop by themselves
+  # when a US model needs the room. See scripts/europe.py.
+  europe:
+    needs: [plan, shard]
+    if: ${{ !cancelled() && needs.plan.outputs.europe == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for s in queued in_progress; do
+            n=$(gh api "repos/$REPO/actions/workflows/europe.yml/runs?status=$s&per_page=5" -q '.workflow_runs | length')
+            if [ "$n" -gt 0 ]; then echo "Europe is already being drawn"; exit 0; fi
+          done
+          gh api -X POST "repos/$REPO/actions/workflows/europe.yml/dispatches" -f ref=main -f "inputs[after]=$GITHUB_RUN_ID" && echo "Europe started"
   site:
     needs: [plan, shard]
     # Only the publish step waits its turn: GitHub Pages refuses two deployments at once.
