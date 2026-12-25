@@ -88,7 +88,7 @@ const SmoothRadar=L.Layer.extend({
     if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;cv.style.width=z.x+"px";cv.style.height=z.y+"px"}
     this._tl=m.containerPointToLatLng([0,0]);this._z=m.getZoom();L.DomUtil.setPosition(cv,m.containerPointToLayerPoint([0,0]));this._paint()},
   // Leaflet's zoom animation: stretch the picture along with the map, then draw it again when it ends
-  _anim(e){const m=this._map,k=m.getZoomScale(e.zoom,this._z);L.DomUtil.setTransform(this._cv,m._latLngToNewLayerPoint(this._tl,e.zoom,e.center),k)},
+  _anim(e){const m=this._map;if(!m)return;const k=m.getZoomScale(e.zoom,this._z);L.DomUtil.setTransform(this._cv,m._latLngToNewLayerPoint(this._tl,e.zoom,e.center),k)},
   draw(t){this._t=t;this._paint()},
   redraw(){if(this._raf)return;this._raf=setTimeout(()=>{this._raf=0;this._paint()},0)},
   _paint(){const gl=this._gl,F=this._f,cv=this._cv;if(this._dead||!this._map||!this._tl)return;gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
