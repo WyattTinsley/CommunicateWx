@@ -851,7 +851,12 @@ async function next18(){
   const box=document.getElementById("next18");if(!box||!M)return;
   const m=(M.models||[]).find(x=>x.id==="hrrr"&&x.hourly)||(M.models||[]).find(x=>x.hourly);if(!m)return;
   const ap=savedAp(),all=m.hourly.flatMap(s=>s.airports.map(a=>({...a,st:s.st}))),a=all.find(x=>x.id===ap);if(!a)return;
-  let D;try{D=await fetch(`${m.mbase||"data/meteo/"+m.id}/${a.st}.json?t=${encodeURIComponent(m.v||M.generated||"")}`).then(r=>r.json())}catch(e){return}
+  let D;try{D=await fetch(`${m.mbase||"data/meteo/"+m.id}/${a.st}.json?t=${encodeURIComponent(m.v||M.generated||"")}`).then(r=>r.json())}catch(e){}
+  // a run that is still coming in has only a few hours: use the newest earlier run that is complete, until this one is
+  const whole=X=>X&&X.airports&&X.airports[a.id]&&Date.parse(X.run+"Z")+Math.max(...X.hours)*36e5>=Date.now()+12*36e5&&X.hours.length>=12;
+  if(!whole(D)&&m.base)for(const t of (m.mruns||[]).filter(t=>t<(m.tag||"")).slice(0,3)){
+    const X=await fetch(`${m.base}/meteo/${m.id}/${t}/${a.st}.json`).then(r=>r.ok?r.json():null).catch(()=>null);if(whole(X)){D=X;break}}
+  if(!D)return;
   const A=D.airports[a.id];if(!A)return;const V=A.v,r0=Date.parse(D.run+"Z"),now=Date.now(),tz=A.tz;
   const rows=D.hours.map((f,i)=>({ms:r0+f*3600e3,t:V.t2m&&V.t2m[i],p:V.p1&&V.p1[i],ty:V.ty&&V.ty[i],c:V.tcc&&V.tcc[i],g:V.gust&&V.gust[i]})).filter(r=>r.ms>=now-1800e3&&r.ms<=now+18.5*3600e3&&r.t!=null);
   if(rows.length<4)return;
