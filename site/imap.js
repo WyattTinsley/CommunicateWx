@@ -16,6 +16,11 @@ const OLD={snow:"snow_tot",rain:"qpf_tot",vort:"vort500"};                      
 const LAYERS={press:"Pressure lines",hl:"Highs and lows",hgt:"500 mb heights",thk:"Thickness (1000-500 mb)",frz:"Freezing line",wind:"Moving wind",nums:"Numbers at towns",county:"County lines",dark:"Dark map"};
 const PLAIN=["press","hl","hgt","frz","wind","nums","county","dark"];                      // layers offered in Simple view
 const VIEWS={US:[-96,38.3,64],Northeast:[-74.5,42.6,17],Southeast:[-83,32,20],"Great Lakes":[-85.5,43.8,19],Midwest:[-93,41.5,20],Plains:[-99,38,24],Texas:[-99,31.2,17],Rockies:[-109,41,24],"West Coast":[-120,40,24]};
+// Europe (GFS and Euro) is a second area with its own numbers, borders and towns. Its places are named like the classic regions.
+const LIM={"":[-145,-50,15,65],eu:[-32,56,29,73]},          // west, east, south, north of the numbers, as in scripts/grids.py
+  // a view that shows the whole box, whatever the shape of the screen
+  fitBox=([a,b,c,d])=>{const y=q=>Math.log(Math.tan(Math.PI/4+q*Math.PI/360))*180/Math.PI,m=(y(c)+y(d))/2;return[(a+b)/2,Math.atan(Math.exp(m*Math.PI/180))*360/Math.PI-90,b-a,1.25*(y(d)-y(c))/(b-a)]},
+  VIEWS_EU=Object.fromEntries(Object.entries({Europe:[-11,41,35,70.5],"UK and Ireland":[-11,2.5,49.6,60],"France and Benelux":[-5.5,9.5,42,53.8],"Spain and Portugal":[-10,4.5,35.8,44],"Germany, Alps and Central Europe":[5,23,45,55.2],"Nordic Countries":[4.5,31.5,54.5,71],"Italy and the Adriatic":[6.5,20,36.5,47.2],"Greece, Balkans and Turkey":[15,44,35,47.5],"Eastern Europe and Baltics":[14,41,44.5,60]}).map(([n,b])=>[n,fitBox(b)]));
 // Units: follows the site's °F/°C button (which reloads the page)
 const met=UNITS()==="metric",dg=v=>Math.round(met?(v-32)*5/9:v)+0+"°",mph=v=>Math.round(met?v*1.609344:v)+(met?" km/h":" mph"),
   snowIn=v=>{const x=met?v*2.54:v;return(v<.1?"0":x<9.95?x.toFixed(1):Math.round(x))+(met?" cm":" in")},rainIn=v=>(v<.01?"0":met?(v*25.4).toFixed(v*25.4<9.95?1:0):v.toFixed(2))+(met?" mm":" in");
@@ -28,8 +33,8 @@ const TYPE=["Dry","Rain","Snow","Sleet","Freezing rain"],TYPE_C=["","#3cae46","#
 let box,ver="";
 const load=async()=>{const s=document.querySelector('script[src^="app.js"]');ver=((s&&s.src||"").split("?v=")[1]||"");
   if(!document.querySelector("link[data-im]"))await new Promise(ok=>{const l=el("link",{rel:"stylesheet",href:"imap.css?v="+ver,"data-im":""});l.onload=l.onerror=ok;document.head.append(l)})};
-let srcUrl;
-return async(host,from,still,url)=>{srcUrl=url;await load();if(!box)box=build(host);if(still())box.start(from);else box.stop();return box};
+let srcUrl,EU=new Map();          // EU: the Europe entries of the models that have one, kept fresh by app.js
+return async(host,from,still,url,eu)=>{srcUrl=url;EU=eu||EU;await load();if(!box)box=build(host);if(still())box.start(from);else box.stop();return box};
 
 function build(host){
 // ---------------------------------------------------------------- page pieces
@@ -49,13 +54,14 @@ mk("root","div",{class:"im nounits"},
       mk("ty","div",{class:"im-types"},...TYPE.slice(1).map((t,i)=>el("span",{},el("i",{class:"im-t"+(i+1)}),t)))),
     el("p",{class:"im-note"},"Forecast data: ",mk("src","a",{target:"_blank",rel:"noopener"}),mk("res","span"),"Borders: US Census Bureau and Natural Earth.")),
   el("aside",{class:"im-side"},
-    el("div",{class:"im-card im-model"},mk("mods","div",{class:"im-seg2",role:"group","aria-label":"Popular models"}),el("label",{},el("span",{text:"Model"}),mk("mod","select",{"aria-label":"Model"})),el("label",{},el("span",{text:"Run"}),mk("runs","select",{"aria-label":"Model run"}))),
+    el("div",{class:"im-card im-model"},mk("mods","div",{class:"im-seg2",role:"group","aria-label":"Popular models"}),mk("area","div",{class:"im-seg2",role:"group","aria-label":"Area",hidden:""}),el("label",{},el("span",{text:"Model"}),mk("mod","select",{"aria-label":"Model"})),el("label",{},el("span",{text:"Run"}),mk("runs","select",{"aria-label":"Model run"}))),
     el("div",{class:"im-card im-maps"},el("h3",{text:"Map"}),mk("mapq","input",{type:"search",class:"im-mapq",placeholder:"Find a map","aria-label":"Find a map",autocomplete:"off"}),mk("mapsel","select",{class:"im-mapsel","aria-label":"Map"}),mk("maps","div",{class:"im-list"}),mk("more","p",{class:"im-more"})),
     el("div",{class:"im-card im-lays"},el("h3",{text:"Layers"}),mk("lays","div"),el("label",{class:"im-rng"},"Color strength",mk("op","input",{type:"range",min:"20",max:"100",value:"85"}))),
     el("div",{class:"im-card im-goto"},mk("goh","h3",{text:"Jump to"}),mk("go","div"))));
 host.append($.root);
 
 // ---------------------------------------------------------------- state
+let area="",home=VIEWS.US;         // area: "" is North America, "eu" is Europe
 let id="gfs",tag=null,run=null,map="ptype",storm=null,f=0,on=new Set(["press","hl","county"]),op=.85,active=false;
 let V=null;                      // what is on screen now: {map,f,tag,g:{field:grid}}. It changes only once every piece of the new map is in.
 let G={},places=[],pin=null,hov=null,timer=0,dirty=true,want=0,want2=0;
@@ -64,11 +70,12 @@ const msg=t=>{$.msg.textContent=t||"";$.msg.hidden=!t};
 
 // ---------------------------------------------------------------- runs: every copy of a run the site knows about, newest run first
 const idx=new Map();              // index of one copy of a run, or null when it can't be read
-function copies(){const m=(M.models||[]).find(x=>x.id===id),out=[];if(!m)return out;
+const mine=()=>area?EU.get(id):(M.models||[]).find(x=>x.id===id),views=()=>area?VIEWS_EU:VIEWS,towns=()=>area?(G.eu?G.eu.towns:[]):places;
+function copies(){const m=mine(),out=[];if(!m)return out;
   for(const c of[m.live||m,m.alt,m.older,m.older&&m.older.alt])if(c)for(const x of[c,...(c.prev||[])]){const b=x.base||c.base;if(x.tag&&b&&!out.some(o=>o.tag===x.tag&&o.base===b))out.push({tag:x.tag,run:x.run,v:x.v||"",base:b})}
   return out.sort((a,b)=>a.tag<b.tag?1:a.tag>b.tag?-1:/\/srv$/.test(b.base)-/\/srv$/.test(a.base))}
 const tags=()=>[...new Set(copies().map(c=>c.tag))].slice(0,13);
-const entry=()=>{const m=(M.models||[]).find(x=>x.id===id);return m&&(m.live||m)};
+const entry=()=>{const m=mine();return m&&(m.live||m)};
 P=p=>{const m=entry();for(const e of[m,m&&m.alt,m&&m.older])if(e){const q=(e.params||[]).find(x=>x.id===p);if(q)return q}return null};
 const spec=(m=map)=>{const s=SP[m]||{},f=[].concat(s.f||"x_"+m);return{f,k:s.k||1,h:s.h||"h_z500",w:s.w||(s.f&&s.f[1]&&Array.isArray(s.f)?s.f:WU),on:s.on||["nums"]}};
 const keyOf=m=>{const K=M.keys||{};return K[m+"@bc"]||K[m]||[]};
@@ -90,7 +97,7 @@ const hoursOf=(m=map)=>run?run.hours.filter(x=>spec(m).f.every(g=>has(x,g))):[];
 
 // ---------------------------------------------------------------- numbers
 const store=new Map(),small=matchMedia("(max-width:820px)").matches,ROOM=(small?70:260)*1e6;let held=0;           // decoded numbers kept in memory, in bytes
-const gk=(x,g)=>run.id+run.tag+"|"+x+"|"+gn(g);
+const gk=(x,g)=>run.base+run.id+run.tag+"|"+x+"|"+gn(g);
 const drop=k=>{const p=store.get(k);if(!p)return;store.delete(k);if(p.n)held-=p.n};
 async function decode(b){const d=new DataView(b.buffer,b.byteOffset,b.byteLength);if(String.fromCharCode(...b.subarray(0,4))!=="CWG1")throw Error("bad numbers");
   const W=d.getUint16(4,true),H=d.getUint16(6,true),[west,north,dx,dy,off,st]=[8,12,16,20,24,28].map(i=>d.getFloat32(i,true)),n=W*H;
@@ -119,12 +126,12 @@ function typeAt(g,lo,la){let b=1,m=0;for(let t=1;t<5;t++){const q=at(g,lo,la,bsp
 const S={x:0,y:0,k:0},mx=l=>(l+180)/360,my=a=>.5-Math.log(Math.tan(Math.PI/4+a*Math.PI/360))/(2*Math.PI),il=x=>x*360-180,ia=y=>Math.atan(Math.exp((.5-y)*2*Math.PI))*360/Math.PI-90;
 let w=0,h=0,dpr=1;
 const px=(lo,la)=>[(mx(lo)-S.x)*S.k+w/2,(my(la)-S.y)*S.k+h/2],ll=(x,y)=>[il((x-w/2)/S.k+S.x),ia((y-h/2)/S.k+S.y)];
-let lim=[-145,-50,15,65];                    // west, east, south, north of the numbers on screen; storms can be anywhere
+let lim=LIM[""];                              // the edges of the numbers on screen; storms can be anywhere
 function clampS(){const a=mx(lim[0]),b=mx(lim[1]),c=my(lim[3]),d=my(lim[2]);S.k=Math.min(110000,Math.max(w/(b-a),h/(d-c),S.k));const p=w/2/S.k,q=h/2/S.k;S.x=Math.min(b-p,Math.max(a+p,S.x));S.y=Math.min(d-q,Math.max(c+q,S.y))}
-function view([lo,la,wd]){S.x=mx(lo);S.y=my(la);S.k=Math.min(w/(wd/360),h/(wd*.72/360)*1.25);clampS();draw(1)}
+function view([lo,la,wd,q=.72]){S.x=mx(lo);S.y=my(la);S.k=Math.min(w/(wd/360),h/(wd*q/360)*1.25);clampS();draw(1)}
 function zoomAt(x,y,q){const a=(x-w/2)/S.k+S.x,b=(y-h/2)/S.k+S.y;S.k*=q;clampS();S.x=a-(x-w/2)/S.k;S.y=b-(y-h/2)/S.k;clampS();draw(1)}
 function size(){const nw=$.map.clientWidth,nh=$.map.clientHeight;if(!nw||!nh)return;const first=!w,d=Math.min(2,devicePixelRatio||1);if(nw===w&&nh===h&&d===dpr)return;if(!first)S.k*=nw/w;w=nw;h=nh;dpr=d;
-  for(const c of $.map.querySelectorAll("canvas")){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}if(first)view(VIEWS.US);clampS();draw(1)}
+  for(const c of $.map.querySelectorAll("canvas")){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}if(first)view(home);clampS();draw(1)}
 
 // ---------------------------------------------------------------- colours and lines, drawn by the graphics chip so they stay sharp at any zoom
 const gl=$.gl.getContext("webgl2",{premultipliedAlpha:true});
@@ -177,8 +184,9 @@ function paint(){gl.viewport(0,0,$.gl.width,$.gl.height);gl.clearColor(0,0,0,0);
 const bc=$.base.getContext("2d"),oc=$.over.getContext("2d"),wc=$.wind.getContext("2d");
 function path(d){const p=new Path2D();for(const l of d){let x=l[0],y=l[1];p.moveTo(mx(x/1e3)*1e3,my(y/1e3)*1e3);for(let i=2;i<l.length;i+=2){x+=l[i];y+=l[i+1];p.lineTo(mx(x/1e3)*1e3,my(y/1e3)*1e3)}}return p}
 const tf=c=>{const q=S.k*dpr/1e3;c.setTransform(q,0,0,q,(w/2-S.x*S.k)*dpr,(h/2-S.y*S.k)*dpr);return 1e3/S.k};
-function base(){const d=on.has("dark"),sea=d?"#0a121d":"#cfdce8";bc.setTransform(1,0,0,1,0,0);bc.fillStyle=sea;bc.fillRect(0,0,$.base.width,$.base.height);if(!G.land)return;tf(bc);if(storm){if(!G.world)return;bc.fillStyle=d?"#1a2735":"#fbfbf9";for(const o of[-1e3,0,1e3]){tf(bc);bc.translate(o,0);bc.fill(G.world)}return}
-  bc.fillStyle=d?"#1a2735":"#fbfbf9";bc.fill(G.land);bc.fillStyle=sea;bc.fill(G.lakes)}
+const geo=()=>area?G.eu||{}:G;
+function base(){const d=on.has("dark"),sea=d?"#0a121d":"#cfdce8";bc.setTransform(1,0,0,1,0,0);bc.fillStyle=sea;bc.fillRect(0,0,$.base.width,$.base.height);const B=geo();if(!B.land)return;tf(bc);if(storm){if(!G.world)return;bc.fillStyle=d?"#1a2735":"#fbfbf9";for(const o of[-1e3,0,1e3]){tf(bc);bc.translate(o,0);bc.fill(G.world)}return}
+  bc.fillStyle=d?"#1a2735":"#fbfbf9";bc.fill(B.land);bc.fillStyle=sea;bc.fill(B.lakes)}
 function tag_(s,x,y,o={}){oc.font=(o.w||600)+" "+(o.s||12)+"px Barlow,Arial,sans-serif";oc.textAlign="center";oc.textBaseline="middle";oc.lineJoin="round";oc.lineWidth=o.h||3.5;oc.strokeStyle=o.b||"#fff";oc.fillStyle=o.c||"#10233a";oc.strokeText(s,x,y);oc.fillText(s,x,y)}
 let boxes=[];const free=(x,y,a,b)=>{if(x<4||y<4||x>w-4||y>h-4)return false;for(const q of boxes)if(Math.abs(q[0]-x)<q[2]+a&&Math.abs(q[1]-y)<q[3]+b)return false;boxes.push([x,y,a,b]);return true};
 function lineLabels(g,st){const step=150,d=on.has("dark"),c=d?"#e6eef6":"#17263a",b=d?"#0a121d":"#fff";
@@ -195,16 +203,16 @@ function show(m,D,v,lo,la,short){if(/^ptype/.test(m)){if(v<.01)return short?"":"
   const p=P(m)||{},u=p.units;let s;if(isSnow(m))s=snowIn(v);else if(u==="in")s=rainIn(Math.max(0,v));else if(u==="mph")s=mph(Math.max(0,v));else if(u==="°F"&&!isDiff(m))s=dg(v);
   else{const[x,q]=inUnits(m,v),a=Math.abs(x);if(m==="refc"&&v<5)return short?"":"No rain or snow";s=(+x.toFixed(u===""||u==="ft"&&a<10||isDiff(m)&&a<10?1:0)+0)+(q[0]==="°"?short?"°":q:q==="%"?"%":q?" "+q:"")}
   s=plus(m,s);if(!short)return s;s=s.replace(/ .*$/,"");return s==="0"&&(u==="in"||u==="%"||u==="J/kg")?"":s}
-function over(){oc.setTransform(1,0,0,1,0,0);oc.clearRect(0,0,$.over.width,$.over.height);const d=on.has("dark"),z=S.k/360;
+function over(){oc.setTransform(1,0,0,1,0,0);oc.clearRect(0,0,$.over.width,$.over.height);const d=on.has("dark"),z=S.k/360,B=geo();
   if(storm&&G.world)for(const o of[-1e3,0,1e3]){const u=tf(oc);oc.translate(o,0);oc.strokeStyle=d?"rgba(255,255,255,.6)":"rgba(15,25,40,.72)";oc.lineWidth=1.1*u;oc.lineJoin="round";oc.stroke(G.world);oc.stroke(G.wb)}
-  else if(G.states){const u=tf(oc),ln=(p,c,q)=>{if(p){oc.strokeStyle=c;oc.lineWidth=q*u;oc.stroke(p)}};oc.lineJoin="round";
-    if(z>13){if(on.has("county"))ln(G.counties,d?"rgba(255,255,255,.2)":"rgba(20,30,45,.24)",.6);ln(G.ponds,d?"rgba(255,255,255,.4)":"rgba(15,25,40,.45)",.8)}
-    const c=d?"rgba(255,255,255,.6)":"rgba(15,25,40,.72)";ln(G.states,c,z>25?1.3:.9);ln(G.coast,c,z>25?1.6:1.15)}
+  else if(B.states){const u=tf(oc),ln=(p,c,q)=>{if(p){oc.strokeStyle=c;oc.lineWidth=q*u;oc.stroke(p)}};oc.lineJoin="round";
+    if(z>13){if(on.has("county"))ln(B.counties,d?"rgba(255,255,255,.2)":"rgba(20,30,45,.24)",.6);ln(B.ponds,d?"rgba(255,255,255,.4)":"rgba(15,25,40,.45)",.8)}
+    const c=d?"rgba(255,255,255,.6)":"rgba(15,25,40,.72)";ln(B.states,c,z>25?1.3:.9);ln(B.coast,c,z>25?1.6:1.15)}
   oc.setTransform(dpr,0,0,dpr,0,0);boxes=[[134,34,132,30],[w-34,62,34,58],[w-80,h-18,86,16]];                // the search box, zoom buttons and site name keep their room
   if(pin){const[x,y]=px(pin.lo,pin.la);oc.beginPath();oc.arc(x,y,7,0,7);oc.fillStyle="#f2a900";oc.fill();oc.lineWidth=3;oc.strokeStyle="#10233a";oc.stroke();boxes.push([x,y,9,9])}
   if(!V)return;const m=V.map,g=V.g[spec(m).f[0]],PR=V.g.g_msl;
   if(on.has("hl")&&PR)for(const[x,y,s,v]of extremes(PR)){const[X,Y]=px(PR.west+x*PR.dx,PR.north-y*PR.dy);if(!free(X,Y+8,18,24))continue;const c=s>0?(d?"#7fb0ff":"#1c4fc4"):(d?"#ff7b7b":"#d01f1f"),b=d?"#0a121d":"#fff";tag_(s>0?"H":"L",X,Y,{s:30,w:700,c,b,h:5});tag_(Math.round(v),X,Y+21,{s:13,c,b})}
-  if(on.has("nums")&&g){let n=0;const near=z>22;for(const p of places){if(p[4]<2&&z<45)break;const lo=p[3]/100,la=p[2]/100,[x,y]=px(lo,la);if(x<26||y<16||x>w-26||y>h-16)continue;const v=val(V.g,m,lo,la);if(v==null)continue;
+  if(on.has("nums")&&g){let n=0;const near=z>22;for(const p of towns()){if(p[4]<2&&z<45)break;const lo=p[3]/100,la=p[2]/100,[x,y]=px(lo,la);if(x<26||y<16||x>w-26||y>h-16)continue;const v=val(V.g,m,lo,la);if(v==null)continue;
       const s=show(m,V.g,v,lo,la,1);
       if(!s||!free(x,y,near?34:17,near?17:11))continue;tag_(s,x,y,{s:15,c:d?"#fff":"#10233a",b:d?"#0a121d":"#fff"});if(near)tag_(p[0],x,y+14,{s:11.5,w:500,c:d?"#cfdbe7":"#33475d",b:d?"#0a121d":"#fff",h:3});if(++n>130)break}}
   const H=spec(m).h;if(on.has("press")&&PR)lineLabels(PR,4);if(on.has("hgt")&&V.g[H])lineLabels(V.g[H],HGT[H][1]);if(on.has("thk")&&V.g.k_thk)lineLabels(V.g.k_thk,6)}
@@ -232,7 +240,7 @@ $.map.addEventListener("pointermove",e=>{const p=xy(e),q=ptr.get(e.pointerId);if
 const end=e=>{const q=ptr.get(e.pointerId);ptr.delete(e.pointerId);pd=0;if(!ptr.size)$.map.classList.remove("drag");if(q&&e.type==="pointerup"&&moved<=5&&e.button<1){const[lo,la]=ll(...q);setPin(lo,la);if(e.pointerType!=="mouse")tip(...q)}};
 $.map.addEventListener("pointerup",end);$.map.addEventListener("pointercancel",end);$.map.addEventListener("pointerleave",()=>{if(!ptr.size)hide()});
 $.map.addEventListener("wheel",e=>{if(!isCv(e))return;e.preventDefault();zoomAt(...xy(e),Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.004))},{passive:false});
-function near(lo,la){let b=null,m=.35;for(const p of places){const d=Math.hypot((p[3]/100-lo)*Math.cos(la*.01745),p[2]/100-la);if(d<m){m=d;b=p}}return b?b[0]+", "+b[1]:Math.abs(la).toFixed(1)+(la<0?"°S, ":"°N, ")+Math.abs((lo+540)%360-180).toFixed(1)+((lo+540)%360-180>0?"°E":"°W")}
+function near(lo,la){let b=null,m=.35;for(const p of towns()){const d=Math.hypot((p[3]/100-lo)*Math.cos(la*.01745),p[2]/100-la);if(d<m){m=d;b=p}}return b?b[0]+", "+b[1]:Math.abs(la).toFixed(1)+(la<0?"°S, ":"°N, ")+Math.abs((lo+540)%360-180).toFixed(1)+((lo+540)%360-180>0?"°E":"°W")}
 function tip(x,y){hov=[x,y];const[lo,la]=ll(x,y),v=V?val(V.g,V.map,lo,la):null;if(v==null){hide();return}const t=$.tip,m=V.map,s=spec(m);
   t.replaceChildren(el("b",{text:show(m,V.g,v,lo,la)}));
   for(const[l,n,k]of[["press","g_msl",v=>"Pressure "+Math.round(v)+" mb"],["frz","a_t2m",v=>"Temperature "+dg(v)],["hgt",s.h,v=>HGT[s.h][0].replace("heights","height")+" "+Math.round(v)+" dam"],["thk","k_thk",v=>"Thickness "+Math.round(v)+" dam"]]){const q=on.has(l)&&n!==s.f[0]&&at(V.g[n],lo,la,bsp);if(q!=null&&q!==false)t.append(el("div",{text:k(q)}))}
@@ -274,7 +282,7 @@ function labels(){const H=hoursOf(),i=H.indexOf(f);$.hr.max=Math.max(1,H.length-
 function title(){if(!V)return;$.h.textContent=title1(V.map);$.sub.textContent=`${nameOf(V.id)}, ${runName(V.tag)} run, valid ${mapDay(V.map,run.run,V.f)||loc(vt(V.f))}`+(isSimple()||mapDay(V.map,run.run,V.f)?"":` (${vt(V.f).toISOString().slice(11,13)}Z)`)}
 const layerSets=(l,m)=>({press:["g_msl"],hl:["g_msl"],hgt:[spec(m).h],thk:["k_thk"],frz:["a_t2m"],wind:spec(m).w}[l]||[]);
 const fields=(m=map)=>[...new Set([...spec(m).f,...[...on].flatMap(l=>layerSets(l,m))])];
-const canLayer=l=>!run||run.hours.some(x=>layerSets(l,map).every(g=>has(x,g)));
+const canLayer=l=>!(area&&l==="county")&&(!run||run.hours.some(x=>layerSets(l,map).every(g=>has(x,g))));
 // Load everything the chosen map needs, then switch the screen over in one go
 async function refresh(){const n=++want;if(!run)return;const H=hoursOf();if(!H.length){V=null;draw();msg("This map isn't in for this run yet");return}
   if(!H.includes(f))f=H.reduce((a,b)=>Math.abs(b-f)<Math.abs(a-f)?b:a);labels();chart();const m=map,x=f,r=run,st=storm,late=setTimeout(()=>{if(n===want)msg("Loading "+title1(m))},180);
@@ -282,7 +290,7 @@ async function refresh(){const n=++want;if(!run)return;const H=hoursOf();if(!H.l
   catch(e){if(n===want){console.error(e);msg("This map did not load. Tap it again to retry.")}}finally{clearTimeout(late)}}
 // The hurricane model's numbers move with the storm: keep the storm where it is on the screen
 let mid0=null;
-function follow(g,st){if(!st){if(mid0){mid0=null;lim=[-145,-50,15,65];view(VIEWS.US)}return}const lo=g.west+g.dx*(g.W-1)/2,la=g.north-g.dy*(g.H-1)/2,k=run.id+st;
+function follow(g,st){if(!st){if(mid0){mid0=null;lim=LIM[area];view(home)}return}const lo=g.west+g.dx*(g.W-1)/2,la=g.north-g.dy*(g.H-1)/2,k=run.id+st;
   if(!mid0||mid0.k!==k){lim=[lo-70,lo+70,-60,65];view([lo,la,g.dx*g.W*.8])}else{lim=[lo-70,lo+70,-60,65];S.x+=mx(lo)-mx(mid0.lo);S.y+=my(la)-my(mid0.la);clampS()}mid0={k,lo,la}}
 // Get the hours after this one ready. The 3 km models are big, so only a few hours ahead until someone presses Play.
 async function preload(){if(!V)return;const H=hoursOf(),i=H.indexOf(f),fs=fields(),per=Object.values(V.g).reduce((a,g)=>a+(g?g.v.length*2:0),0),n=Math.min(per>2.5e6&&!timer?3:999,Math.floor(ROOM*.7/per)),q=[...H.slice(i+1),...H.slice(0,i)].slice(0,n),big=per>2.5e6||n<H.length-1,me=run.tag+run.id+storm+map+fs+H.length+!!timer+(big?f:"");
@@ -302,8 +310,12 @@ function keyBar(){const q=$.key.clientWidth;if(!q||!run)return;$.key.dataset.m=i
 const QUICK=[["gfs","GFS"],["ifs","Euro"],["hrrr","HRRR"]];
 function models(){const A=M.models||[],opt=m=>{const o=el("option",{value:m.id,text:nameOf(m.id)});o.selected=m.id===id;return o};
   $.mods.replaceChildren(...QUICK.filter(q=>A.some(m=>m.id===q[0])).map(([k,n])=>btn(n,()=>setModel(k),{"aria-pressed":String(k===id)})));
+  $.area.hidden=!EU.has(id);$.area.replaceChildren(...[["","US"],["eu","Europe"]].map(([a,n])=>btn(n,()=>toArea(a),{"aria-pressed":String(a===area)})));
   $.mod.replaceChildren(...MGROUPS.map(g=>{const L=A.filter(m=>mgroup(m)===g.k);return L.length?el("optgroup",{label:g.label},...L.map(opt)):null}).filter(Boolean))}
-function setModel(k){if(k===id)return;picked=true;stop();const was=run&&R0()+f*36e5;id=k;tag=null;storm=null;open(was)}
+// Switch between North America and Europe. Pictures of one never mix with the other: the run is opened again for the new area.
+function setArea(a,place){area=a;home=views()[place]||Object.values(views())[0];lim=LIM[a];mid0=null;storm=null;pin=null;$.pt.hidden=true;run=null;V=null;tag=null;hide();if(w)view(home);if(a&&!G.eu)europe()}
+function toArea(a){if(a===area)return;stop();const was=run&&R0()+f*36e5;setArea(a);open(was)}
+function setModel(k){if(k===id)return;picked=true;stop();const was=run&&R0()+f*36e5;if(area&&!EU.has(k))setArea("");id=k;tag=null;storm=null;open(was)}
 $.mod.onchange=()=>setModel($.mod.value);
 let listed="";
 function maps(){const L=mapList(),easy=isSimple(),find=$.mapq.value.trim().toLowerCase(),k=[id,tag,storm,map,find,L.map(p=>p.id)].join();if(k===listed)return;listed=k;
@@ -314,16 +326,16 @@ function maps(){const L=mapList(),easy=isSimple(),find=$.mapq.value.trim().toLow
 const bySection=L=>{const by=new Map();for(const p of L){const s=sectionOf(p.group)[0];by.set(s,[...(by.get(s)||[]),p])}return[...by].sort((a,b)=>{const i=x=>{const j=SECTIONS.findIndex(y=>y[0]===x[0]);return j<0?99:j};return i(a)-i(b)})};
 $.mapq.oninput=maps;$.mapsel.onchange=()=>pick($.mapsel.value);
 function places2(){const m=entry(),st=m&&run?(m.regions||[]).filter(r=>/^tc/.test(r.id)&&run.hours.some(x=>Object.keys(run.at[x]).some(k=>k.endsWith("@"+r.id)))):[];$.goh.textContent=st.length?"Storm":"Jump to";
-  $.go.replaceChildren(...(st.length?st.map(r=>btn(r.label,()=>{storm=r.id;mid0=null;pin=null;$.pt.hidden=true;ui();refresh()},{"aria-pressed":String(r.id===storm)})):Object.keys(VIEWS).map(v=>btn(v,()=>view(VIEWS[v])))))}
+  $.go.replaceChildren(...(st.length?st.map(r=>btn(r.label,()=>{storm=r.id;mid0=null;pin=null;$.pt.hidden=true;ui();refresh()},{"aria-pressed":String(r.id===storm)})):Object.keys(views()).map(v=>btn(v,()=>view(views()[v])))))}
 function ui(){models();maps();places2();for(const i of $.lays.querySelectorAll("input")){const l=i.dataset.l;i.checked=on.has(l);i.parentElement.hidden=isSimple()&&!PLAIN.includes(l)||!canLayer(l);if(l==="hgt")i.nextSibling.textContent=HGT[spec().h][0]}$.map.classList.toggle("dk",on.has("dark"));
-  $.runs.replaceChildren(...tags().filter(t=>!none.has(id+t)).map(t=>{const o=el("option",{value:t,text:runName(t)});o.selected=t===tag;return o}));$.runs.parentElement.hidden=!run;hash()}
-const hash=()=>{if(active)history.replaceState(null,"",`#interactive/${id}/${map}`)};
+  $.runs.replaceChildren(...tags().filter(t=>!none.has(area+id+t)).map(t=>{const o=el("option",{value:t,text:runName(t)});o.selected=t===tag;return o}));$.runs.parentElement.hidden=!run;hash()}
+const hash=()=>{if(active)history.replaceState(null,"",`#interactive/${id}/${map}${area?"/"+area:""}`)};
 function setMap(m){map=m;on=new Set([...spec(m).on,...["county","dark"].filter(l=>on.has(l))])}
 function pick(m){asked0=m;setMap(m);ui();refresh();if(pin&&!$.pt.hidden&&(!isSimple()||CD&&CD.own))chartData()}
 for(const l in LAYERS){const i=el("input",{type:"checkbox","data-l":l});i.onchange=()=>{i.checked?on.add(l):on.delete(l);ui();refresh()};$.lays.append(el("label",{class:"im-lay"},i,LAYERS[l]))}
 $.op.oninput=()=>{op=$.op.value/100;draw()};
 $.runs.onchange=()=>{stop();const was=run&&R0()+f*36e5;tag=$.runs.value;open(was,true)};
-$.q.oninput=()=>{const s=$.q.value.trim().toLowerCase();$.hits.textContent="";if(s.length<2)return;for(const p of places.filter(p=>p[1]!=="AK"&&p[1]!=="HI"&&(p[0]+", "+p[1]).toLowerCase().startsWith(s)).slice(0,5))$.hits.append(btn(p[0]+", "+p[1],()=>{$.hits.textContent="";$.q.value="";view([p[3]/100,p[2]/100,8]);setPin(p[3]/100,p[2]/100,p[0]+", "+p[1])}))};
+$.q.oninput=()=>{const s=$.q.value.trim().toLowerCase();$.hits.textContent="";if(s.length<2)return;for(const p of towns().filter(p=>p[1]!=="AK"&&p[1]!=="HI"&&(p[0]+", "+p[1]).toLowerCase().startsWith(s)).slice(0,5))$.hits.append(btn(p[0]+", "+p[1],()=>{$.hits.textContent="";$.q.value="";view([p[3]/100,p[2]/100,8]);setPin(p[3]/100,p[2]/100,p[0]+", "+p[1])}))};
 $.q.onkeydown=e=>{if(e.key==="Enter")$.hits.firstChild?.click()};
 new ResizeObserver(()=>{if(!active)return;size();keyBar();chart()}).observe($.root);new ResizeObserver(()=>{if(active)size()}).observe($.map);
 
@@ -332,27 +344,29 @@ const none=new Set();             // runs drawn before this map existed
 let opening=0,seen="",picked=false,asked0="ptype";
 const CREDIT={ifs:"ECMWF open data (CC BY 4.0)",aifs:"ECMWF open data (CC BY 4.0)",eps:"ECMWF open data (CC BY 4.0)",aifsens:"ECMWF open data (CC BY 4.0)",ukmo:"Met Office open data (CC BY-SA 4.0)",icon:"DWD open data",gdps:"Environment and Climate Change Canada",rgem:"Environment and Climate Change Canada",geps:"Environment and Climate Change Canada",reps:"Environment and Climate Change Canada"};
 const young=r=>{const all=(entry()||{}).all||[];return r.hours[r.hours.length-1]<Math.min(24,(all[all.length-1]||24)/2)};       // a run with less than a day in waits its turn
-async function open(when,asked){const n=++opening,mid=id;++want;listed="";msg("Loading the "+nameOf(id));let r=null;
+async function open(when,asked){const n=++opening,mid=area+id;++want;listed="";msg("Loading the "+nameOf(id));let r=null;
   if(asked)r=await openRun(tag);
   else{let few=null;for(const t of tags()){const x=await openRun(t);if(n!==opening)return;if(!x){none.add(mid+t);continue}if(!young(x)){r=x;break}few=few||x}r=r||few}
   if(n!==opening)return;
-  if(!r){if(asked)none.add(mid+tag);run=null;V=null;ui();draw();$.h.textContent=nameOf(id);$.sub.textContent="";$.pt.hidden=true;msg(copies().length?"No interactive maps saved for this run yet. They start with this model's next run. Classic maps has every run.":"This model's maps aren't available right now. Try Classic maps.");return}
+  if(!r){if(asked)none.add(mid+tag);run=null;V=null;ui();draw();$.h.textContent=nameOf(id);$.sub.textContent="";$.pt.hidden=true;msg(copies().length?(area?"The interactive Europe maps come in after the US ones. Try again later, or see Classic maps.":"No interactive maps saved for this run yet. They start with this model's next run. Classic maps has every run."):"This model's maps aren't available right now. Try Classic maps.");return}
   run=r;tag=r.tag;seen=stamp();const st=[...new Set(r.hours.flatMap(x=>Object.keys(r.at[x]).map(k=>k.split("@")[1]).filter(Boolean)))];storm=st.includes(storm)?storm:st[0]||null;if(storm&&!G.world&&!G.asking)world();if(storm){pin=null;$.pt.hidden=true}
   $.src.textContent=CREDIT[id]||"NOAA "+nameOf(id).replace(/^NOAA /,"");$.src.href=srcUrl(id);
   if(when!=null)f=Math.max(0,Math.round((when-R0())/36e5));if(!canShow(map)||asked0!==map){const L=mapList().map(p=>p.id);setMap([asked0,"ptype","t2m","tcwind","wave_h","snow_tot"].find(x=>L.includes(x))||L[0]||map)}
   ui();refresh().then(()=>{const g=V&&V.g[spec(V.map).f[0]];if(g&&n===opening)$.res.textContent=`. Colors and lines are drawn from the model's own numbers, about ${Math.max(2,Math.round(g.dy*69))} miles apart, so a mountain or shoreline town can differ from the spot shown. `});if(pin&&!$.pt.hidden)chartData()}
 const stamp=()=>copies().slice(0,4).map(c=>c.tag+c.v).join();
-setInterval(async()=>{if(!active||document.hidden||stamp()===seen)return;seen=stamp();const latest=tags().filter(t=>!run||t>tag),mid=id,mine=opening;       // app.js keeps the model list fresh; this notices
-  for(const t of latest){none.delete(mid+t);const x=await openRun(t);if(mid!==id||mine!==opening)return;if(x&&(!run||!young(x))&&!timer){const was=run?R0()+f*36e5:Date.now();open(was);return}}
-  if(!run)return;const x=await openRun(tag);if(mid!==id||mine!==opening||!x||x.tag!==tag)return;if(x.hours.length>run.hours.length){run=x;ui();labels();preload()}},5000);
+setInterval(async()=>{if(!active||document.hidden||stamp()===seen)return;seen=stamp();const latest=tags().filter(t=>!run||t>tag),mid=area+id,me=opening;       // app.js keeps the model list fresh; this notices
+  for(const t of latest){none.delete(mid+t);const x=await openRun(t);if(mid!==area+id||me!==opening)return;if(x&&(!run||!young(x))&&!timer){const was=run?R0()+f*36e5:Date.now();open(was);return}}
+  if(!run)return;const x=await openRun(tag);if(mid!==area+id||me!==opening||!x||x.tag!==tag)return;if(x.hours.length>run.hours.length){run=x;ui();labels();preload()}},5000);
 const j=n=>fetch("mapgeo/"+n+".json?v="+ver).then(r=>{if(!r.ok)throw Error(n);return r.json()});
 async function world(){G.asking=1;try{const b=await j("world");G.wb=path(b.borders);G.world=path(b.land);draw()}catch(e){console.error("borders",e);G.asking=0}}
+async function europe(){if(G.askEu)return;G.askEu=1;try{const b=await j("europe"),land=path(b.land),lakes=path(b.lakes);G.eu={land,lakes,ponds:lakes,coast:land,states:path(b.borders),towns:b.towns};draw()}catch(e){console.error("borders",e)}G.askEu=0}
 (async()=>{
   try{const b=await j("base");for(const k of["land","lakes","states","coast"])G[k]=path(b[k]);G.land.addPath(path(b.us));draw()}catch(e){console.error("borders",e)}
   try{places=await loadPlaces();draw()}catch(e){}
   try{const m=await j("more");G.counties=path(m.counties);G.ponds=path(m.ponds);draw()}catch(e){}})();
-return{model:()=>picked?id:null,start(o={}){active=true;picked=false;$.root.hidden=false;if(!glOK){msg("This browser can't draw the interactive map. Update it, or use Classic maps.");return}
+return{model:()=>picked?id:null,area:()=>area,on:()=>id,lists:()=>{if(active)ui()},start(o={}){active=true;picked=false;$.root.hidden=false;if(!glOK){msg("This browser can't draw the interactive map. Update it, or use Classic maps.");return}
     if(o.model&&(M.models||[]).some(m=>m.id===o.model)&&o.model!==id){id=o.model;tag=null;run=null;storm=null}
+    const a=o.area&&EU.has(id)?o.area:"";if(a!==area||o.place)setArea(a,o.place);
     let m=OLD[o.map]||o.map;if(m)m=/^snow_mem/.test(m)?"snow_tot":m.replace(/^d_/,"");if(m){asked0=m;if(run?canShow(m):SP[m]||(entry()||{params:[]}).params.some(p=>p.id===m)){if(m!==map)setMap(m)}}
     ui();size();if(!run)open(o.when);else{if(o.when!=null)f=Math.max(0,Math.round((o.when-R0())/36e5));keyBar();refresh()}},
   stop(){active=false;stop();cancelAnimationFrame(wt);hide();$.root.hidden=true;preload.k=null}}

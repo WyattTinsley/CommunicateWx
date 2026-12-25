@@ -2872,7 +2872,7 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=Fal
     # With processors to spare (one new hour, two or four of them) the hour's maps are shared out between them, so a fresh
     # hour is on the site in a fraction of the time. Maps that need the run's totals stay together: those are worked out once.
     np_ = procs or getattr(S, "procs", None) or os.cpu_count() or 2
-    gids = _grids.ids(model_params(S), getattr(S, "GRID", (1,) * 5)[4] < .06) if only is None and _draws("conus") and not AREA else []
+    gids = _grids.ids(model_params(S), getattr(S, "GRID", (1,) * 5)[4] < .06) if only is None and (AREA or _draws("conus")) else []
     parts = 1
     if split and todo and np_ >= 2 * len(todo) and len(ids) > 8:
         chg = [i for i in ids if i.startswith("d_")]                # change maps stay in one share: they read the last run's records once, and need the totals too

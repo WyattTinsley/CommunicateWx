@@ -8,6 +8,10 @@
    ],
    [
     "new",
+    "The interactive map now covers Europe too, for the GFS and Euro. On the Models page, pick Interactive and then Europe. It fills in with the next runs, after the US maps."
+   ],
+   [
+    "new",
     "Europe maps for the GFS and Euro: all of Europe and eight close-ups, at the bottom of the Region menu on the Models page. They start with the next runs and come in after the US maps."
    ],
    [

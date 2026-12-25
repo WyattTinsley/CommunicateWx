@@ -11,9 +11,9 @@ for mid in europe.MODELS:
     e = S.get(f"live/lane-{mid}.json")["models"][0]; X = S.get(f"lane/h/{mid}/{tag}/index.json"); bad = 0
     for h, (name, lens) in sorted(X["h"].items(), key=lambda x: int(x[0])):
         b = r2read.get_bytes(f"{P}lane/h/{mid}/{tag}/{name}.pk"); at = 0
-        for n in lens:
-            if n and (b[at:at + 4] != b"RIFF" or b[at + 8:at + 12] != b"WEBP"): bad += 1
+        for k, n in zip(X["keys"], lens):                  # (grid/... = the numbers for the interactive map)
+            if n and (b[at:at + 4] != b"CWG1" if k.startswith("grid/") else b[at:at + 4] != b"RIFF" or b[at + 8:at + 12] != b"WEBP"): bad += 1
             at += n
-        print(f"{mid} F{h}: {sum(1 for n in lens if n)} maps, {len(b) / 1e6:.1f} MB, sizes add up: {at == len(b)}", flush=True)
+        print(f"{mid} F{h}: {sum(1 for k, n in zip(X["keys"], lens) if n and not k.startswith("grid/"))} maps, {sum(1 for k, n in zip(X["keys"], lens) if n and k.startswith("grid/"))} sets of numbers, {len(b) / 1e6:.1f} MB, sizes add up: {at == len(b)}", flush=True)
     print(mid, tag, "hours", e["nh"], "| regions", [r["id"] for r in e["regions"]], "| base", e["base"], "| bad maps", bad, f"| {time.time() - t:.0f} s", flush=True)
 gone = list(S.ls("")); assert P == "etest/"; S.rm(gone); print("removed", len(gone), "test files under", P)
