@@ -1,0 +1,83 @@
+import SafariServices
+import WebKit
+
+/// Shows the phone app packed in www/ and gives it the iPhone parts a web page can't use here: location, sharing and the status bar.
+final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
+    private static let home = URL(string: "app://local/index.html")!
+    private static let site = "https://communicatewx.com"
+    private let locator = Locator()
+    private var lightBar = true { didSet { setNeedsStatusBarAppearanceUpdate() } }
+    private var web: WKWebView!
+
+    override var preferredStatusBarStyle: UIStatusBarStyle { lightBar ? .lightContent : .darkContent }
+
+    // The first line stops phone.js from opening app-added.html, which counts home screen installs of the web app.
+    private static let bridge = """
+    try{localStorage.setItem("cwxapp1.added","ios")}catch(e){}
+    {const ask=(k,v)=>webkit.messageHandlers.native.postMessage({k,v});
+    Object.defineProperty(navigator,"geolocation",{value:{getCurrentPosition:(ok,no)=>ask("gps","").then(p=>ok({coords:{latitude:p[0],longitude:p[1]}}),()=>no&&no({code:1}))}});
+    navigator.share=d=>ask("share",[d.text,d.url].filter(Boolean).join(" "));
+    addEventListener("DOMContentLoaded",()=>{const a=document.querySelector("#app"),
+      bar=()=>ask("bar",a.dataset.dark==="1"||["today","radar"].includes(a.dataset.scr)?"light":"dark");
+      new MutationObserver(bar).observe(a,{attributes:true,attributeFilter:["data-scr","data-dark"]});bar()})}
+    """
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(named: "Navy")
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(AppFiles(), forURLScheme: "app")
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "native")
+        config.userContentController.addUserScript(WKUserScript(source: Self.bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        web = WKWebView(frame: view.bounds, configuration: config)
+        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        web.isOpaque = false
+        web.backgroundColor = view.backgroundColor
+        web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.scrollView.bounces = false
+        web.navigationDelegate = self
+        web.uiDelegate = self
+        view.addSubview(web)
+        web.load(URLRequest(url: Self.home))
+    }
+
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+        let body = message.body as? [String: String]
+        let value = body?["v"] ?? ""
+        switch body?["k"] {
+        case "gps":
+            locator.find { place in
+                if let place { replyHandler([place.latitude, place.longitude], nil) } else { replyHandler(nil, "no location") }
+            }
+        case "share":
+            present(UIActivityViewController(activityItems: [value], applicationActivities: nil), animated: true)
+            replyHandler(nil, nil)
+        case "bar":
+            lightBar = value == "light"
+            replyHandler(nil, nil)
+        default:
+            replyHandler(nil, "unknown")
+        }
+    }
+
+    // Every link leaves the packed app: website pages (snow.html and so on) open from communicatewx.com, on top of the app.
+    func webView(_ w: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = action.request.url, url.path != Self.home.path || url.scheme != Self.home.scheme else { return decisionHandler(.allow) }
+        decisionHandler(.cancel)
+        open(url)
+    }
+
+    func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = action.request.url { open(url) }
+        return nil
+    }
+
+    private func open(_ url: URL) {
+        guard presentedViewController == nil else { return }
+        let target = url.scheme == Self.home.scheme ? URL(string: Self.site + url.path) : url
+        if let target, target.scheme == "https" { present(SFSafariViewController(url: target), animated: true) }
+    }
+
+    // iOS can close the page's process to free memory while the app is in the background.
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.load(URLRequest(url: Self.home)) }
+}

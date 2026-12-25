@@ -2,3 +2,6 @@
 mcache/
 __pycache__/
 *.pyc
+ios/www/
+ios/*.xcodeproj/
+ios/App/Info.plist
