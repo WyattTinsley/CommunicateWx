@@ -1,6 +1,8 @@
 // Version stamp of this script (the build adds ?v=). If a newer site has gone live since this page was opened,
 // refresh once so an old page never runs against new data.
 const APPV=(()=>{try{return new URL(document.currentScript.src).searchParams.get("v")||""}catch(e){return""}})();
+// GitHub Pages has no /app/ (extra slash): its 404 page loads this script, so send people on to the app page.
+if(location.pathname==="/app/")location.replace("/app"+location.search);
 // One look for everyone (the old look and ?look=old were retired Dec 19, 2026)
 const NL=true;try{localStorage.removeItem("cwx.look")}catch(e){}
 document.documentElement.classList.add("nl");if(!document.getElementById("nlcss")){const l=document.createElement("link");l.rel="stylesheet";l.href="newlook.css?v="+APPV;document.head.append(l)}
