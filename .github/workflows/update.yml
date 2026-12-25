@@ -226,6 +226,19 @@ jobs:
             if [ "$n" -gt 0 ]; then echo "that fast lane is already on"; exit 0; fi
           done
           gh api -X POST "repos/$REPO/actions/workflows/lane-more.yml/dispatches" -f ref=main && echo "fast lane started"
+      - name: Start the Canadian fast lane when a run is due
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          m=$(( ( $(date -u +%s) % 43200 ) / 60 ))       # minutes into the 12-hour cycle; its hours come out from 3 h 51 min to 5 h 4 min
+          if [ "$m" -lt 217 ] || [ "$m" -gt 330 ]; then echo "no Canadian run due"; exit 0; fi
+          for s in queued in_progress waiting pending requested; do
+            n=$(gh api "repos/$REPO/actions/workflows/lane-cmc.yml/runs?status=$s&per_page=5" -q '.workflow_runs | length')
+            if [ "$n" -gt 0 ]; then echo "the Canadian fast lane is already on"; exit 0; fi
+          done
+          gh api -X POST "repos/$REPO/actions/workflows/lane-cmc.yml/dispatches" -f ref=main && echo "Canadian fast lane started"
       - name: Queue the next build
         env:
           GH_TOKEN: ${{ github.token }}
