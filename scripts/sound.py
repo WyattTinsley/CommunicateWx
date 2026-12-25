@@ -1,5 +1,5 @@
-"""Model soundings: GFS temperature, dew point and wind from the ground up to 100 mb at every airport, every 6 hours
-to 5 days. Runs on its own (soundings.yml) after each GFS run, reads only the upper-air messages it needs (HTTP byte
+"""Model soundings: GFS temperature, dew point and wind from the ground up to 100 mb at every airport, every 3 to 6
+hours to 5 days. Runs on its own (soundings.yml) after each GFS run, reads only the upper-air messages it needs (HTTP byte
 ranges from the GFS .idx on AWS), and writes one small JSON per state to R2: snd/gfs/{run}/{ST}.json + snd/gfs/latest.json."""
 import os, sys, re, json, gzip, tempfile, datetime as dt, concurrent.futures as cf
 import numpy as np, requests
@@ -9,7 +9,7 @@ import models, ens
 B = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
 LEVELS = [1000, 975, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 250, 200, 150, 100]
 VARS = {"TMP": "t", "RH": "r", "UGRD": "u", "VGRD": "v", "HGT": "z"}
-HOURS = list(range(0, 121, 6))
+HOURS = list(range(0, 72, 3)) + list(range(72, 121, 6))      # every 3 hours for 3 days (the "Why rain, and not snow?" card), then every 6
 
 def url(run, f): return f"{B}/gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run:%H}z.pgrb2.0p25.f{f:03d}"
 

@@ -8,6 +8,34 @@
    ],
    [
     "new",
+    "Is your state getting snow? A new Snow page with the chance for every state, and a page for each state with all its towns."
+   ],
+   [
+    "new",
+    "Who got the most snow? The last 48 hours of snow reports on one map, with the top total in each state."
+   ],
+   [
+    "new",
+    "This winter's snow race: how your town's snow compares with a normal winter so far."
+   ],
+   [
+    "new",
+    "My Forecast now shows the next 2 hours of rain or snow, and explains why it's rain and not snow when it's close."
+   ],
+   [
+    "new",
+    "New maps: daily highs and lows, 5, 7 and 10-day temperature against normal, smoke, city close-ups, and seasonal outlooks. They fill in with the next model runs."
+   ],
+   [
+    "new",
+    "A free weather box you can put on your own website."
+   ],
+   [
+    "fixed",
+    "Picking New York City by name now uses the right spot. It was about 50 miles too far east."
+   ],
+   [
+    "new",
     "Every model is now on the interactive map, and Expert view lists every map each one has, with a chart for any spot you click. Each model starts with its next run."
    ],
    [

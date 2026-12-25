@@ -42,6 +42,14 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - Each radar only refreshes about every 5 minutes, so motion is measured between scans 10 minutes apart, never 2. In a test it guessed a hidden scan about 25% closer than a plain fade.
   - Try it here: `RADAR_OUT=/tmp/x RADAR_ONCE=1 python server/radar.py` (NOAA's S3 bucket is reachable). On GitHub: watcher-test.yml with models = `radar`.
   - Problems show up in live/status.json (lines starting with "radar:").
+- **Dec 25 (second batch)**: eleven features. Things a new chat should know:
+  - Wyatt wants Snow off the main tab bar (Dec 25). It is linked from Home, search and the phone More menu.
+  - Snow pages: `scripts/snowdata.py` (workflow snowdata.yml, hourly at :23) writes R2 `x/snow.json` with three parts (states, reports, race). Each part keeps its last good copy for up to a day when a source is down. `site/snow.js` draws all three pages; `site/us.json` holds the state shapes, and `xy()` must keep the same projection. build.py makes `snow-<state>.html` from snow.html, so those files aren't in the repo. No Alaska or Hawaii in the state chances.
+  - A state's percent is for its best town on its own, not "any town in the state".
+  - Weather box: `box.html` runs the normal app.js (init stops early for data-page "box") so it always agrees with My Forecast. It has no analytics on purpose, and must keep working with browser storage blocked.
+  - `next2` and `whyRain` are in site/forecast.js. Next 2 hours needs IEM radar; without it the card stays hidden.
+  - Maps: `AVG_DAYS`/`avg_anom`, `hiday`/`loday`, `smoke`, city regions (`scripts/cities.json`, `CITY_PARAMS`, HRRR only) and the `CFS` class are in models.py. The four HRRR extras add about 13% to HRRR drawing time. Seasonal is measured against CFSv2's own last 8 years, not ERA5 normals, which gave a biased map.
+  - Mocked but not built, on Wyatt's call: live lightning.
 - **Dec 25, interactive map** (every model, Models page):
   - scripts/grids.py saves the numbers each map is drawn from, once per hour, on the model's own North America grid (HAFS: one set per storm, `{grid}@tc08p`). `MAPS` lists maps drawn from shared fields; any other map gets its own grid `x_{map id}` automatically, so a new map or model needs nothing here. They ride in the same hour pack as the maps, under index keys `grid/{id}`; `pack.regions_from_index` drops them from the model entry, so the classic maps never see them. File layout is in the comment at the top of grids.py. A grid that fails is only printed, it never holds back a map.
   - Left out on purpose (classic only): change maps (`d_*`) and member maps. Size per hour: about 2 MB for a 0.25 degree model, 5 to 9 MB for the 3 km ones.
