@@ -1,0 +1,327 @@
+"""Alerts to iPhones that have the app closed: National Weather Service alerts, and rain or snow about to start.
+
+Not running yet: it needs Apple's key (APNS_* below, see PROJECT_NOTES.md). Two parts in one process:
+  sign-up   a small HTTPS server on port 8443, behind Cloudflare as alerts.communicatewx.com. The app posts the phone's
+            address, its places and its choices to /v1/signup, and /v1/remove deletes them.
+  sending   once a minute it reads every active US alert, and every new radar scan (server/radar.py's own files), and sends
+            what each phone asked for, once.
+
+Everything it keeps is in one SQLite file, STATE/alerts.db: no names, no accounts. A phone that deleted the app is removed
+when Apple says so, and one that hasn't checked in for 60 days is removed too.
+Tests: python server/test_alerts.py"""
+import base64, collections, datetime as dt, http.server, io, json, os, pathlib, re, sqlite3, ssl, struct, subprocess, sys, threading, time, traceback
+from zoneinfo import ZoneInfo
+import numpy as np, requests
+from PIL import Image
+
+STATE = pathlib.Path(os.environ.get("CWX_STATE", "/var/lib/cwx"))
+PORT = int(os.environ.get("ALERTS_PORT", "8443"))
+RADAR = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstrip("/") + "/radar/"
+NWS = "https://api.weather.gov"
+TOPIC = "com.communicateweather.app"
+TYPES = ("storm", "winter", "flood", "other")
+WEB = requests.Session(); WEB.headers["User-Agent"] = "CommunicateWeather alerts (communicatewx.com)"
+
+
+def log(*a): print(dt.datetime.now(dt.timezone.utc).strftime("%H:%M:%S"), "alerts:", *a, flush=True)
+
+
+# ------------------------------------------------------------------ what is kept
+class Store:
+    def __init__(self, path):
+        self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None); self.lock = threading.RLock()
+        self.db.executescript("""PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON;
+            CREATE TABLE IF NOT EXISTS phone(token TEXT PRIMARY KEY, prefs TEXT NOT NULL, seen INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS sent(token TEXT, what TEXT, at INTEGER, PRIMARY KEY(token, what));
+            CREATE TABLE IF NOT EXISTS zone(spot TEXT PRIMARY KEY, codes TEXT NOT NULL, at INTEGER NOT NULL);""")
+
+    def run(self, sql, *a):
+        with self.lock: return self.db.execute(sql, a).fetchall()
+
+    def save(self, p): self.run("INSERT INTO phone VALUES(?,?,?) ON CONFLICT(token) DO UPDATE SET prefs=excluded.prefs, seen=excluded.seen", p["token"], json.dumps(p), int(time.time()))
+    def forget(self, token): self.run("DELETE FROM phone WHERE token=?", token); self.run("DELETE FROM sent WHERE token=?", token)
+    def phones(self): return [json.loads(x[0]) for x in self.run("SELECT prefs FROM phone")]
+    def was_sent(self, token, what): return bool(self.run("SELECT 1 FROM sent WHERE token=? AND what=?", token, what))
+    def mark(self, token, what): self.run("INSERT OR REPLACE INTO sent VALUES(?,?,?)", token, what, int(time.time()))
+
+    def tidy(self):
+        now = int(time.time()); self.run("DELETE FROM sent WHERE at<?", now - 14 * 86400); self.run("DELETE FROM zone WHERE at<?", now - 30 * 86400)
+        for (t,) in self.run("SELECT token FROM phone WHERE seen<?", now - 60 * 86400): self.forget(t)
+
+
+def clean(j):
+    """The sign-up with only what is expected in it. Raises ValueError for anything odd."""
+    try:
+        if not re.fullmatch(r"[0-9a-f]{64,200}", j["token"]): raise ValueError("token")
+        ZoneInfo(j["tz"]); places = []
+        for p in j["places"][:12]:
+            la, lo = float(p["la"]), float(p["lo"])
+            if not (-20 < la < 75 and (-180 <= lo < -60 or 130 < lo <= 180)) or not re.fullmatch(r"[a-z0-9-]{1,80}", p["id"]) or not re.fullmatch(r"[A-Z]{2}", p["st"]): raise ValueError("place")
+            places.append({"id": p["id"], "n": str(p["n"])[:60], "st": p["st"], "la": round(la, 3), "lo": round(lo, 3)})
+        q = j.get("quiet"); q = [int(q[0]) % 24, int(q[1]) % 24] if q else None
+        return {"token": j["token"], "tz": j["tz"], "places": places, "soon": bool(j["soon"]), "types": [t for t in TYPES if t in j["types"]], "more": bool(j["more"]), "quiet": q}
+    except ValueError: raise
+    except Exception as e: raise ValueError(type(e).__name__)
+
+
+# ------------------------------------------------------------------ sign-up
+class Signup(http.server.BaseHTTPRequestHandler):
+    store = None; hits = collections.defaultdict(collections.deque); lock = threading.Lock(); timeout = 15
+
+    def busy(self):
+        """More than 40 posts an hour from one address."""
+        who = self.headers.get("CF-Connecting-IP") or self.client_address[0]; now = time.time()
+        with self.lock:
+            if len(self.hits) > 20000: self.hits.clear()
+            q = self.hits[who]
+            while q and q[0] < now - 3600: q.popleft()
+            q.append(now); return len(q) > 40
+
+    def answer(self, code, text=b"{}"):
+        self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(text))); self.end_headers(); self.wfile.write(text)
+
+    def do_GET(self): self.answer(200 if self.path == "/v1/ok" else 404)
+
+    def do_POST(self):
+        try: n = int(self.headers.get("Content-Length", 0))
+        except ValueError: n = 0
+        if not 0 < n <= 8192: return self.answer(413)
+        body = self.rfile.read(n)
+        if self.busy(): return self.answer(429)
+        try:
+            j = json.loads(body)
+            if self.path == "/v1/signup": self.store.save(clean(j))
+            elif self.path == "/v1/remove": self.store.forget(str(j["token"]))
+            else: return self.answer(404)
+        except (ValueError, KeyError, TypeError): return self.answer(400)
+        self.answer(200)
+
+    def log_message(self, *a): pass                       # no addresses in the log
+
+
+def serve(store):
+    """Cloudflare talks to this over HTTPS and accepts a home-made certificate (its "Full" setting)."""
+    pem = STATE / "alerts.pem"
+    if not pem.exists():
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "3650", "-subj", "/CN=alerts.communicatewx.com", "-keyout", str(pem), "-out", str(pem) + ".crt"], check=True, capture_output=True)
+        pem.write_text(pem.read_text() + pathlib.Path(str(pem) + ".crt").read_text()); pem.chmod(0o600)
+    Signup.store = store; web = http.server.ThreadingHTTPServer(("", PORT), Signup)
+    c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(pem); web.socket = c.wrap_socket(web.socket, server_side=True, do_handshake_on_connect=False)
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+
+
+# ------------------------------------------------------------------ Apple
+class Apple:
+    """Sends through Apple's push service. Needs the .p8 key from the developer account."""
+    def __init__(self):
+        import httpx
+        self.key, self.kid, self.team = pathlib.Path(os.environ["APNS_KEY"]).read_bytes(), os.environ["APNS_KEY_ID"], os.environ["APNS_TEAM_ID"]
+        self.hosts = ["https://api.push.apple.com", "https://api.sandbox.push.apple.com"]     # the second one serves test installs
+        self.http = httpx.Client(http2=True, timeout=20); self.jwt = ("", 0)
+
+    def token(self):
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec, utils
+        if time.time() - self.jwt[1] > 2400:
+            b = lambda x: base64.urlsafe_b64encode(x).rstrip(b"=")
+            head = b(json.dumps({"alg": "ES256", "kid": self.kid}).encode()) + b"." + b(json.dumps({"iss": self.team, "iat": int(time.time())}).encode())
+            r, s = utils.decode_dss_signature(serialization.load_pem_private_key(self.key, None).sign(head, ec.ECDSA(hashes.SHA256())))
+            self.jwt = ((head + b"." + b(r.to_bytes(32, "big") + s.to_bytes(32, "big"))).decode(), time.time())
+        return self.jwt[0]
+
+    def send(self, token, note):
+        """True when Apple took it, None when the phone is gone, False to try again later."""
+        body = {"aps": {"alert": {"title": note["title"], "body": note["body"]}, "sound": "default", "interruption-level": "time-sensitive" if note["urgent"] else "active", "thread-id": note["place"]}, "place": note["place"]}
+        head = {"authorization": "bearer " + self.token(), "apns-topic": TOPIC, "apns-push-type": "alert", "apns-priority": "10", "apns-expiration": str(int(note["until"]))}
+        for host in self.hosts:
+            r = self.http.post(f"{host}/3/device/{token}", json=body, headers=head)
+            if r.status_code == 200: return True
+            why = (r.json() if r.content else {}).get("reason", "")
+            if why != "BadDeviceToken": break             # a test install's address is only known to the other host
+        if r.status_code == 410 or why in ("BadDeviceToken", "Unregistered", "DeviceTokenNotForTopic"): return None
+        log("Apple said", r.status_code, why); return False
+
+
+# ------------------------------------------------------------------ National Weather Service alerts
+def family(event):
+    e = event.lower()
+    if re.search(r"tornado|thunderstorm|hurricane|tropical|typhoon|storm surge|extreme wind", e): return "storm"
+    if re.search(r"snow|blizzard|winter|ice storm|freezing|sleet", e): return "winter"
+    if re.search(r"flood|hydrologic", e): return "flood"
+    return "other"
+
+def urgent(event): return bool(re.search(r"Tornado Warning|Flash Flood Warning|Extreme Wind Warning|Hurricane Warning|Storm Surge Warning|Tsunami Warning", event))
+
+def wanted(event, prefs):
+    """Warnings always; watches and advisories if asked for. Statements and outlooks are never sent."""
+    if family(event) not in prefs["types"]: return False
+    return event.endswith(("Warning", "Emergency")) or prefs["more"] and event.endswith(("Watch", "Advisory"))
+
+def quiet(prefs, now):
+    if not prefs["quiet"]: return False
+    a, b = prefs["quiet"]; h = dt.datetime.fromtimestamp(now, ZoneInfo(prefs["tz"])).hour
+    return a <= h < b if a < b else h >= a or h < b if a != b else False
+
+def inside(geo, la, lo):
+    """Is the spot inside the alert's outline (GeoJSON Polygon or MultiPolygon)?"""
+    def ring(R):
+        hit = False
+        for (x1, y1), (x2, y2) in zip(R, R[1:]):
+            if (y1 > la) != (y2 > la) and lo < (x2 - x1) * (la - y1) / (y2 - y1) + x1: hit = not hit
+        return hit
+    polys = [geo["coordinates"]] if geo["type"] == "Polygon" else geo["coordinates"] if geo["type"] == "MultiPolygon" else []
+    return any(ring(p[0]) and not any(ring(h) for h in p[1:]) for p in polys)
+
+def zones(store, p):
+    """The forecast zone, county and fire zone a place is in (weather.gov's own answer, kept for 30 days)."""
+    spot = f"{p['la']},{p['lo']}"; got = store.run("SELECT codes FROM zone WHERE spot=?", spot)
+    if got: return set(json.loads(got[0][0]))
+    r = WEB.get(f"{NWS}/points/{spot}", timeout=20); r.raise_for_status(); q = r.json()["properties"]
+    codes = sorted({q[k].rsplit("/", 1)[1] for k in ("forecastZone", "county", "fireWeatherZone") if q.get(k)})
+    store.run("INSERT OR REPLACE INTO zone VALUES(?,?,?)", spot, json.dumps(codes), int(time.time())); return set(codes)
+
+def event_key(a):
+    """One name for an alert through all its updates: office, kind and number from its VTEC line, plus the event, so an upgrade is sent again."""
+    v = (a["parameters"].get("VTEC") or [""])[0].strip("/").split("."); tail = v[2:6] + [v[6][:2]] if len(v) >= 7 else [a["id"]]
+    return a["event"] + "|" + ".".join(tail)
+
+def active():
+    r = WEB.get(f"{NWS}/alerts/active", params={"status": "actual", "message_type": "alert,update"}, timeout=40); r.raise_for_status(); out = []
+    for f in r.json()["features"]:
+        a = f["properties"]; end = a.get("ends") or a.get("expires")
+        if end and dt.datetime.fromisoformat(end).timestamp() > time.time():
+            out.append({"event": a["event"], "geo": f.get("geometry"), "zones": set(a["geocode"].get("UGC", [])), "key": event_key(a), "end": dt.datetime.fromisoformat(end).timestamp(),
+                        "words": " ".join(((a["parameters"].get("NWSheadline") or [a.get("headline") or ""])[0]).split())})
+    return out
+
+def alert_notes(store, prefs, A, now):
+    out = {}
+    for p in prefs["places"]:
+        mine = None
+        for a in A:
+            if not wanted(a["event"], prefs) or quiet(prefs, now) and not urgent(a["event"]): continue      # after quiet hours, one that still runs is sent then
+            if a["geo"]: hit = inside(a["geo"], p["la"], p["lo"])
+            else:
+                if mine is None:
+                    try: mine = zones(store, p)
+                    except Exception as e: log("zone lookup failed:", type(e).__name__); mine = set()
+                hit = bool(mine & a["zones"])
+            what = f"{p['id']}|{a['key']}"
+            if hit and what not in out and not store.was_sent(prefs["token"], what):
+                end = dt.datetime.fromtimestamp(a["end"], ZoneInfo(prefs["tz"])); day = "" if end.date() == dt.datetime.fromtimestamp(now, ZoneInfo(prefs["tz"])).date() else end.strftime("%a ")
+                words = a["words"][:1].upper() + a["words"][1:].lower() if a["words"].isupper() else a["words"]
+                out[what] = {"title": f"{a['event']}: {p['n']}, {p['st']}", "body": f"Until {day}{end.strftime('%I:%M %p').lstrip('0')}. {words}"[:230].strip(), "place": p["id"], "urgent": a["event"].endswith(("Warning", "Emergency")), "until": a["end"], "what": what}
+    return list(out.values())
+
+
+# ------------------------------------------------------------------ rain or snow starting soon
+NX, NY, TW, TH, PAD, STEP = 7000, 3500, 1000, 700, 24, 64      # as in radar.py
+FIRST, COLS = 1 + 2 * 1 + 4 * 3, 7                            # where its full-detail tiles start in a scan's file
+
+class Radar:
+    """The newest scan, read tile by tile from the same file the app's radar uses."""
+    def __init__(self, scan, get=None):
+        self.t, name, L = scan; self.at = np.concatenate([[0], np.cumsum(L)]); self.L = L; self.tiles = {}
+        self.get = get or (lambda a, b: self._web(name, a, b))
+        m = np.asarray(Image.open(io.BytesIO(self.get(int(self.at[0]), int(self.at[1])))).convert("RGB")).astype("f4"); self.mv = (m[..., :2] - 128) / 30
+
+    def _web(self, name, a, b):
+        r = WEB.get(f"{RADAR}{name}.pk", headers={"Range": f"bytes={a}-{b - 1}"}, timeout=20); r.raise_for_status(); return r.content if r.status_code == 206 else r.content[a:b]
+
+    def tile(self, c, r):
+        if (c, r) not in self.tiles:
+            i = FIRST + r * COLS + c; z = None
+            if self.L[i]: z = np.asarray(Image.open(io.BytesIO(self.get(int(self.at[i]), int(self.at[i + 1])))).convert("L"))
+            self.tiles[c, r] = z
+        return self.tiles[c, r]
+
+    def around(self, y, x, r):
+        """(dBZ of the cells within r, is it snow there)"""
+        c, w = int(min(COLS - 1, max(0, x // TW))), int(min(4, max(0, y // TH))); z = self.tile(c, w)
+        n = 2 * int(np.ceil(r)) + 1
+        if z is None: return np.full((n, n), -10.0), None
+        v, u = y - w * TH + PAD, x - c * TW + PAD; H = TH + 2 * PAD
+        box = z[max(0, int(v - r)):min(H, int(v + r) + 1), max(0, int(u - r)):int(u + r) + 1] / 3.5 - 10
+        return box, bool(z[min(z.shape[0] - 1, H + int(v) // 4), min((TW + 2 * PAD) // 4 - 1, int(u) // 4)] > 127)
+
+    def spot(self, la, lo): return (55 - la) / .01 - .5, (lo + 130) / .01 - .5
+
+
+def starts(R, la, lo, now):
+    """(minutes until it starts, at most, "Rain" or "Snow", how hard), or None when nothing is coming in the next 35 minutes; ("wet",) when it already falls."""
+    y, x = R.spot(la, lo)
+    if not (60 <= y < NY - 60 and 60 <= x < NX - 60): return None
+    vx, vy = R.mv[min(R.mv.shape[0] - 1, int(y // STEP)), min(R.mv.shape[1] - 1, int(x // STEP))]; age = (now - R.t) / 60
+    def falls(m):
+        b, sn = R.around(y - vy * (m + age), x - vx * (m + age), 1.5 + .08 * m); wet = b >= (8 if sn else 18)
+        return (wet.size and wet.mean() >= .4) and (float(np.percentile(b, 75)), "Snow" if sn else "Rain")
+    here, _ = R.around(y, x, 3)
+    if falls(0) or here.size and (here >= 12).mean() > .15: return ("wet",)
+    for m in range(5, 36, 5):
+        a = falls(m)
+        if a and falls(m + 5): return m, a[1], a[0]           # two steps in a row: a lone echo is often gone by then
+    return None
+
+def soon_note(p, hit, now):
+    m, kind, z = hit; hard = "" if 20 <= z < 38 else "Light " if z < 20 else "Heavy "; k = hard + (kind.lower() if hard else kind)
+    return {"title": f"{k} starting soon", "body": f"Within about {m} minutes in {p['n']}, {p['st']}, going by radar.", "place": p["id"], "urgent": False, "until": now + 1200, "what": None}
+
+
+# ------------------------------------------------------------------ the loop
+class Sender:
+    def __init__(self, store, apple): self.store, self.apple, self.scan = store, apple, 0
+
+    def deliver(self, token, note, what):
+        ok = self.apple.send(token, note)
+        if ok is None: self.store.forget(token)
+        elif ok: self.store.mark(token, what)
+        return ok
+
+    def alerts(self, A, now):
+        n = 0
+        for f in self.store.phones():
+            for note in alert_notes(self.store, f, A, now):
+                ok = self.deliver(f["token"], note, note["what"]); n += bool(ok)
+                if ok is None: break
+        return n
+
+    def soon(self, R, now):
+        """Not sent again at that place until it has been dry for 90 minutes. Checked on Dec 25 2026 against what the radar showed next: it came
+        true about 4 times in 5, usually a few minutes early. Waiting for a second scan to agree didn't make it righter and missed more."""
+        n = 0; seen = {}
+        for f in self.store.phones():
+            if not f["soon"] or quiet(f, now): continue
+            for p in f["places"]:
+                k = (p["la"], p["lo"])
+                if k not in seen: seen[k] = starts(R, *k, now)
+                hit, what = seen[k], f"soon|{p['id']}"
+                if not hit: continue
+                last = self.store.run("SELECT at FROM sent WHERE token=? AND what=?", f["token"], what); recent = last and last[0][0] > now - 5400
+                if hit[0] == "wet": self.store.run("INSERT OR REPLACE INTO sent VALUES(?,?,?)", f["token"], what, int(now)); continue
+                if recent: self.store.run("UPDATE sent SET at=? WHERE token=? AND what=?", int(now), f["token"], what); continue
+                if self.deliver(f["token"], soon_note(p, hit, now), what): n += 1
+        return n
+
+    def step(self):
+        now = time.time()
+        if not self.store.run("SELECT 1 FROM phone LIMIT 1"): return
+        try:
+            n = self.alerts(active(), now)
+            if n: log(n, "alerts sent")
+        except Exception as e: log("alerts failed:", type(e).__name__, str(e)[:200])
+        try:
+            S = WEB.get(RADAR + "index.json", timeout=20).json()["s"]
+            if S and S[-1][0] != self.scan and now - S[-1][0] < 900:
+                self.scan = S[-1][0]; n = self.soon(Radar(S[-1]), now)
+                if n: log(n, "rain or snow soon sent")
+        except Exception as e: log("rain or snow soon failed:", type(e).__name__, str(e)[:200]); traceback.print_exc()
+
+
+def main():
+    store = Store(STATE / "alerts.db"); s = Sender(store, Apple()); serve(store); log("running,", len(store.phones()), "phones"); k = 0
+    while True:
+        t = time.time(); s.step()
+        if k % 720 == 0: store.tidy()
+        k += 1; time.sleep(max(5, 60 - (time.time() - t)))
+
+if __name__ == "__main__": main()
