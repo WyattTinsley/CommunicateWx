@@ -256,6 +256,60 @@ IR_STOPS = [(-90, "#ffffff"), (-80, "#c04ad0"), (-75, "#5a0f6e"), (-70, "#1a0a0a
             (-45, "#46d060"), (-40, "#1c8fd6"), (-35, "#123f9c"), (-32, "#b9c4cf"), (-31.99, "#e4e8ec"), (0, "#747a80"), (25, "#1f2226"), (40, "#08090a")]
 IR_LV = lv(-90, 40, 1)
 PARAMS.append(dict(P("simir", "Surface · Clouds & Satellite", "Simulated Satellite (Infrared)", "°C", ["sbt"], lambda f: f["sbt"] - 273.15, IR_LV, ramp(IR_STOPS, IR_LV)), only=["na"] + _BIG))
+
+# ---- "More maps" (Dec 25 2026): forecaster maps from Tropical Tidbits / WeatherBell that the site lacked. They are drawn only by the
+# companion models gfsplus / ifsplus (classes GFSPlus / IFSPlus), which GitHub starts only after the GFS / Euro run itself is complete
+# on the site, so they never slow the main maps down. Other models never get them (model_params checks S.extras).
+def _heat_index(f):
+    """NWS heat index (Rothfusz regression with the NWS adjustments), in °F; the plain temperature below 80°F."""
+    T = K2F(f["t2m"]); Td = f["d2m"] - 273.15; Tc = f["t2m"] - 273.15
+    RH = np.clip(100 * np.exp(17.625 * Td / (243.04 + Td)) / np.exp(17.625 * Tc / (243.04 + Tc)), 0, 100)
+    simple = 0.5 * (T + 61 + (T - 68) * 1.2 + RH * 0.094)
+    HI = (-42.379 + 2.04901523 * T + 10.14333127 * RH - .22475541 * T * RH - .00683783 * T * T - .05481717 * RH * RH
+          + .00122874 * T * T * RH + .00085282 * T * RH * RH - .00000199 * T * T * RH * RH)
+    HI = np.where((RH < 13) & (T >= 80) & (T <= 112), HI - ((13 - RH) / 4) * np.sqrt(np.clip((17 - np.abs(T - 95)) / 17, 0, None)), HI)
+    HI = np.where((RH > 85) & (T >= 80) & (T <= 87), HI + ((RH - 85) / 10) * ((87 - T) / 5), HI)
+    HI = np.where((simple + T) / 2 >= 80, HI, simple)
+    return np.where(T >= 80, np.maximum(HI, T), T)
+def _scp(f):
+    """Supercell composite parameter, fixed-layer version: most-unstable CAPE, 0-3 km storm-relative helicity and the
+    10 m to 500 mb wind difference standing in for the effective-layer values. Above 1 favours supercells."""
+    shr = np.hypot(f["u500"] - f["u10"], f["v500"] - f["v10"])
+    sh = np.where(shr < 10, 0, np.clip(shr / 20, 0, 1))
+    return (f["mucape"].clip(0) / 1000) * (f["hlcy3"].clip(0) / 50) * sh
+def _lapse(f):
+    """700-500 mb lapse rate, °C per km."""
+    dz = np.maximum((f["z500"] - f["z700"]) / 1000, 0.5)
+    return (f["t700"] - f["t500"]) / dz
+TADV_LV = [-4, -3, -2, -1.5, -1, -.75, -.5, -.25, .25, .5, .75, 1, 1.5, 2, 3, 4]
+PWA_LV = [-1.5, -1.2, -.9, -.6, -.45, -.3, -.2, -.1, .1, .2, .3, .45, .6, .9, 1.2, 1.5]
+FGEN_LV = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15]
+FGEN_C = ["#e3eefa", "#b8d4f2", "#86b4e6", "#5a8fd8", "#f2e04a", "#f5b03a", "#ee6a2a", "#d62a22", "#a0141c", "#7a1b8a"]
+LAPSE_LV = [5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5]
+LAPSE_C = ["#eceff2", "#d3d9df", "#b9c2cc", "#ffe14a", "#f9a12b", "#ee6f1e", "#d92420", "#8c0f1c", "#9a4fd6"]
+RH_LV = [50, 60, 70, 80, 90, 95]
+RH_C = ["#e4f3dc", "#b5e0a0", "#7cc56a", "#3fa046", "#1f7a3a", "#0c5a26"]
+SCP_LV = [1, 2, 4, 6, 8, 10, 15, 20]
+_CAPE_LV = [50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500]
+_DRYW = ["#f3e6cf", "#e3c998", "#cda35f", "#ae7a35", "#8a5a1f", "#643d11", "#432608"]
+_WETW = ["#d8f0d4", "#a9dca4", "#70c070", "#3a9f4a", "#1c7d35", "#0c5a26", "#053a18"]
+EXTRA_PARAMS = [
+    P("tadv850", "Upper Air · 850 mb", "850 mb Temperature Advection, Height & Wind", "°C/hr", ["tadv850", "z850", "u850", "v850"], lambda f: f["tadv850"] * 3600,
+      TADV_LV, _chg_cmap(_LOWER, _HIGHER), contour=lambda f: f["z850"] / 10, cont_levels=lv(108, 180, 3), wind=("u850", "v850")),
+    P("fgen700", "Upper Air · 700 mb", "700 mb Frontogenesis & Height (Snow Banding)", "K/100 km/3 hr", ["fgen700", "z700"], lambda f: f["fgen700"] * 1e5 * 10800,
+      FGEN_LV, exact(FGEN_C), contour=lambda f: f["z700"] / 10, cont_levels=lv(240, 330, 3), extend="max"),
+    P("rhmid", "Upper Air · Moisture", "700–300 mb Mean Relative Humidity & 500 mb Height", "%", ["r700", "r500", "r300", "z500"], lambda f: (f["r700"] + f["r500"] + f["r300"]) / 3,
+      RH_LV, exact(RH_C), contour=lambda f: f["z500"] / 10, cont_levels=lv(480, 600, 6), extend="max"),
+    P("pwat_anom", "Surface · Moisture", "Precipitable Water Anomaly", "in", ["pwat"], None, PWA_LV, _chg_cmap(_DRYW, _WETW), anom=("pwat", lambda f, c: (f["pwat"] - c) / 25.4)),
+    P("heatidx", "Surface · Temperature", "Heat Index", "°F", ["t2m", "d2m"], _heat_index, T_LV, ramp(TEMP_F, T_LV), labels=True),
+    P("lapse75", "Surface · Convection", "700–500 mb Lapse Rate & 500 mb Height", "°C/km", ["t700", "t500", "z700", "z500"], _lapse, LAPSE_LV, exact(LAPSE_C),
+      contour=lambda f: f["z500"] / 10, cont_levels=lv(480, 600, 6), extend="max"),
+    P("mlcape", "Surface · Convection", "Mixed-Layer CAPE (lowest 90 mb)", "J/kg", ["mlcape"], lambda f: f["mlcape"], _CAPE_LV, ramp(CAPE, _CAPE_LV), extend="max"),
+    P("mucape", "Surface · Convection", "Most-Unstable CAPE", "J/kg", ["mucape"], lambda f: f["mucape"], _CAPE_LV, ramp(CAPE, _CAPE_LV), extend="max"),
+    P("scp", "Surface · Convection", "Supercell Composite Parameter", "", ["mucape", "hlcy3", "u500", "v500", "u10", "v10"], _scp, SCP_LV, exact(STP_C), extend="max"),
+]
+EXTRA_IDS = {p["id"] for p in EXTRA_PARAMS}
+PARAMS += EXTRA_PARAMS
 PBYID.update({p["id"]: p for p in PARAMS})
 POPULAR = {"t2m_a7", "hiday", "loday", "smoke", "t2m_mon", "simir", "wave_h", "tcwind", "pr_refc40", "pr_s24", "stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
 
@@ -330,7 +384,7 @@ def build_regions():
 
 # ----------------------------------------------------------------------------- climatology (WeatherBench2 ERA5 1990-2019, 6-hourly)
 CLIM_URL = "gs://weatherbench2/datasets/era5-hourly-climatology/1990-2019_6h_1440x721.zarr"
-CLIM_VARS = {"t2m": ("2m_temperature", None), "t850": ("temperature", 850), "z500": ("geopotential", 500), "msl": ("mean_sea_level_pressure", None)}
+CLIM_VARS = {"t2m": ("2m_temperature", None), "t850": ("temperature", 850), "z500": ("geopotential", 500), "msl": ("mean_sea_level_pressure", None), "pwat": ("total_column_water_vapour", None)}
 _clim = None
 def clim_field(key, valid, like):
     """Climatological value of field `key` for the valid time, on the grid of `like`."""
@@ -368,7 +422,37 @@ def vort_fields(need):
     out = set(need)
     for l in VORT_LEVELS:
         if f"vort{l}" in out: out.discard(f"vort{l}"); out |= {f"u{l}", f"v{l}"}
+    for k, ins in DYN.items():
+        if k in out: out.discard(k); out |= set(ins)
     return sorted(out)
+
+# Temperature advection and frontogenesis ("More maps" models only): worked out from t/u/v on the model's own lat/lon grid.
+DYN = {"tadv850": ("t850", "u850", "v850"), "fgen700": ("t700", "u700", "v700")}
+def _sph_grad(A, la, lo):
+    """d/dx and d/dy (per metre) of a field on a regular latitude/longitude grid (radians)."""
+    R = 6.371e6; cos = np.maximum(np.cos(la), 0.02)[:, None]
+    return np.gradient(A, lo, axis=1) / (R * cos), np.gradient(A, la, axis=0) / R
+
+def add_dyn(F):
+    """tadv850 (K/s, warm air coming in > 0) and fgen700 (2-D Petterssen frontogenesis of potential temperature, K/m/s)."""
+    from scipy.ndimage import gaussian_filter
+    for k, (tk, uk, vk) in DYN.items():
+        t, u, v = F.get(tk), F.get(uk), F.get(vk)
+        if t is None or u is None or v is None or k in F: continue
+        try:
+            la = np.radians(np.asarray(t.latitude.values, "float64")); lo = np.radians(np.asarray(t.longitude.values, "float64"))
+            if la.ndim != 1 or lo.ndim != 1: continue
+            sg = max(0.5, 0.5 / max(abs(np.degrees(lo[1] - lo[0])), 1e-3))   # smooth to about half a degree first: raw gradients are speckled
+            T, U, V = (gaussian_filter(np.asarray(x.values, "float64"), sg, mode="nearest") for x in (t, u, v))
+            if k == "tadv850":
+                tx, ty = _sph_grad(T, la, lo); val = -(U * tx + V * ty)
+            else:
+                th = T * (1000 / 700) ** 0.2857
+                tx, ty = _sph_grad(th, la, lo); ux, uy = _sph_grad(U, la, lo); vx, vy = _sph_grad(V, la, lo)
+                mag = np.maximum(np.hypot(tx, ty), 1e-12)
+                val = (-tx * (ux * tx + vx * ty) - ty * (uy * tx + vy * ty)) / mag
+            F[k] = t.copy(data=val.astype("float32"))
+        except Exception as e: print(f"  {k}: {type(e).__name__}: {str(e)[:80]}", flush=True)
 
 def add_vort(F):
     """Absolute vorticity (1/s) at each level that has u and v, on the model's latitude/longitude grid."""
@@ -1463,6 +1547,25 @@ class GFSSat:
         hit = next(((a, b) for a, b, txt in (cls.idx(run, f, None) or []) if cls.fields["sbt"] in txt), None)
         return {"sbt": _ECMWFOpen.norm(_range_field(cls.url(run, f), *hit))} if hit else None
 
+class GFSPlus(GFS):
+    """GFS "More maps": the forecaster maps in EXTRA_PARAMS, from the same GFS files. A model of its own so it can wait:
+    plan.py starts it only once the GFS run itself is complete on the site, it rides with the ensemble builds, and the
+    server and the fast lanes never draw it."""
+    id, name, res, meteo = "gfsplus", "GFS More Maps", "0.25°", False
+    acc = False; extras = True; parent = "gfs"
+    regions_only = ["na"] + _BIG
+    params_only = ["tadv850", "fgen700", "rhmid", "pwat_anom", "heatidx", "lapse75", "mlcape", "mucape", "scp"]
+    fields = {**GFS.fields, "t500": ":TMP:500 mb", "r700": ":RH:700 mb", "r500": ":RH:500 mb", "r300": ":RH:300 mb",
+              "mlcape": ":CAPE:90-0 mb above ground", "mucape": ":CAPE:255-0 mb above ground"}
+
+class IFSPlus(IFS):
+    """Euro "More maps", same idea as GFSPlus (no CAPE kinds or supercell maps: ECMWF's free files have no helicity)."""
+    id, name, meteo = "ifsplus", "Euro More Maps", False
+    acc = False; extras = True; parent = "ifs"
+    regions_only = ["na"] + _BIG
+    params_only = ["tadv850", "fgen700", "rhmid", "pwat_anom", "heatidx", "lapse75"]
+    fields = {**IFS.fields, "t500": ("t", "pl", 500), "r700": ("r", "pl", 700), "r500": ("r", "pl", 500), "r300": ("r", "pl", 300)}
+
 class REFS(_Regridded):
     """NOAA REFS (Rapid Refresh Ensemble Forecast System: 14 runs of the 3 km RRFS; it replaced the HREF), from NOMADS.
     The ensemble's own summary files are used: the mean, the "probability-matched mean" for radar and rain (keeps the
@@ -1781,7 +1884,7 @@ for _S in (GEFS, IFS, AIFS, GDPS): _S.meteo = True        # every model gets air
 AIFS.ai = True
 
 SOURCES = {"hrrr": HRRR, "rrfs": RRFS, "rgem": RGEM, "nbm": NBM, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "gefsx": GEFSX, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON,
-           "ukmo": UKMO, "gfswave": GFSWave, "gfssat": GFSSat, "cfs": CFS, "refs": REFS, "hafs": HAFS, "hafsb": HAFSB}
+           "ukmo": UKMO, "gfswave": GFSWave, "gfssat": GFSSat, "cfs": CFS, "gfsplus": GFSPlus, "ifsplus": IFSPlus, "refs": REFS, "hafs": HAFS, "hafsb": HAFSB}
 import ens as _ens
 import accum as _acc
 import change as _chg
@@ -2484,7 +2587,7 @@ def work(args):
             what = ", ".join(_ens.MISSED[:6])
             if f"{f}" not in os.environ.get("CWX_AS_IS", "").split(","): return done, [f"f{f:03d}: incomplete ({what}), will be drawn again"], None
             print(f"  [{mid} f{f:03d}] still incomplete after {TRIES} tries, drawn with what there is: {what}", flush=True)
-        add_vort(F)
+        add_vort(F); add_dyn(F)
         if getattr(S, "acc", False) and f > 0 and (chg or any(k in _acc.KEYS + _acc.WEEK for p in ps for k in p["need"]) or any(k in _acc.KEYS + _acc.WEEK for i in gs for k in _grids.needs(i, PBYID))):
             try:
                 import xarray as xr
@@ -2551,7 +2654,7 @@ def work(args):
         for p in ps:
             if any(k not in F for k in p["need"]): continue
             for region, R in REGIONS.items():
-                if (f > R["maxh"] and not hasattr(S, "when")) or (R["params"] is not None and p["id"] not in R["params"]): continue
+                if (f > R["maxh"] and not hasattr(S, "when")) or (R["params"] is not None and p["id"] not in R["params"] and p["id"] not in EXTRA_IDS): continue   # (the "More maps" models choose their regions with regions_only)
                 if _ONLY_REGIONS and region not in _ONLY_REGIONS: continue
                 if region in _SKIP_REGIONS: continue
                 if R["group"] == "States" and f > STATE_SHORT.get(p["id"], 999): continue
@@ -2668,6 +2771,7 @@ def model_params(S):
     """Parameters whose input fields this source can supply."""
     keys = set(S.fields) | set(getattr(S, "derived", ())) | {"d2m"} | (set(_acc.KEYS) if getattr(S, "acc", False) else set()) | (set(_acc.WEEK) if getattr(S, "weekly", False) else set()) | ({k + "_s" for k in ("t2m", "msl", "z500", "t850")} if getattr(S, "spread", False) else set())
     keys |= {f"vort{l}" for l in VORT_LEVELS if f"u{l}" in keys and f"v{l}" in keys and f"z{l}" in keys}
+    keys |= {k for k, ins in DYN.items() if all(x in keys for x in ins)}
     if S.id in MEM_SNOW: keys.add("snow_mem")                  # ensembles whose member snow totals are kept: member snowfall maps
     if S.id in AVG_MODELS: keys |= set(AVG_DAYS)
     if S.id in _chg.MODELS: keys |= set(_chg.KEYS)              # newest run minus the last one
@@ -2675,7 +2779,8 @@ def model_params(S):
     if "tmax" not in S.fields: keys -= {"tmax24", "tmin24"}
     keys -= set(getattr(S, "acc_skip", ()))
     only = getattr(S, "params_only", None)
-    return [p for p in PARAMS if all(k in keys for k in p["need"]) and (only is None or p["id"] in only) and (p["id"] != "tcwind" or getattr(S, "tropical", False))]
+    return [p for p in PARAMS if all(k in keys for k in p["need"]) and (only is None or p["id"] in only) and (p["id"] != "tcwind" or getattr(S, "tropical", False))
+            and (p["id"] not in EXTRA_IDS or getattr(S, "extras", False))]
 
 def _sig(run, ids):
     # run + map style only: adding a new map (like vorticity) must not throw away the hours already drawn for this run;
