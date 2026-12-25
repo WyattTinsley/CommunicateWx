@@ -2,11 +2,40 @@ name: Test the server watcher
 on:
   workflow_dispatch:
     inputs:
-      models: { description: "models", default: "gfs" }
+      models: { description: "models, or radar to test only the US radar", default: "gfs" }
 permissions:
   contents: read
 jobs:
+  radar:
+    if: inputs.models == 'radar'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+      R2_BUCKET: wyattsweather
+      CWX_PREFIX: wtest/
+      RADAR_ONCE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt boto3
+      - run: python -u server/radar.py
+      - name: Start again from the saved list, check it, then delete the test files
+        run: |
+          python -u server/radar.py
+          python - <<'EOF'
+          import sys; sys.path.insert(0, "server"); import radar as r
+          S = r.saved(); n = sum(len(p.get("Contents", [])) for p in r.s3().get_paginator("list_objects_v2").paginate(Bucket=r.BUCKET, Prefix=r.PREFIX))
+          print(len(S), "scans listed,", n, "files stored"); assert len(S) > 20 and n == len(S) + 1
+          b = r.s3().get_object(Bucket=r.BUCKET, Key=f"{r.PREFIX}{S[-1][1]}.pk")["Body"].read(); assert len(b) == sum(S[-1][2])
+          for x in S: r.drop(x[1])
+          r.s3().delete_object(Bucket=r.BUCKET, Key=r.PREFIX + "index.json")
+          EOF
   test:
+    if: inputs.models != 'radar'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

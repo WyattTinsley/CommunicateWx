@@ -8,6 +8,14 @@
    ],
    [
     "new",
+    "More forecaster maps for the GFS and Euro: temperature advection, frontogenesis for snow bands, mid-level humidity, moisture compared with normal, heat index, lapse rates, and more CAPE and supercell maps for the GFS. Open GFS or Euro and tap More maps."
+   ],
+   [
+    "new",
+    "A smoother US radar: a new scan every 2 minutes from NOAA, rain that glides across the map instead of jumping, and snow in blue. The radar page now opens on it."
+   ],
+   [
+    "new",
     "Is your state getting snow? A new Snow page with the chance for every state, and a page for each state with all its towns."
    ],
    [
