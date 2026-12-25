@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **About page: new social handles.** Wyatt's own X is now @WyattTinsley20 and Instagram is @wyatttinsley20 (the old links opened "not available" pages), and YouTube shows @CommunicateWeather. The YouTube link uses the channel id, so it never breaks when the handle changes. TikTok and the site's X keep their handles (site/about.html).
 - **Interactive map: everything is in drop-downs, like the classic page** (Wyatt asked). The same model group menus, Run and Region sit in the row beside the title; maps are in fold-out groups on the left (a menu on phones), and Layers folds out too. Region replaces the Jump to buttons and the Area menu: US regions, Europe where the model has it, or the storm for hurricane models (site/imap.js, site/imap.css).
 - **Get-the-app page: an iPhone / Android switch** with step by step for each. It starts on the phone you are using, and computers get it under the QR code. Android steps now have pictures too.
 - **New name: CommunicateWeather** (was CommunicateWx). New logo (red COMMUNICATE tag, yellow WEATHER tag) in the header, app, weather box, share pictures and icons; the browser tab icon is a small C and W. The name is changed on every page, in the app and under newly drawn maps. The address (communicatewx.com) and email stay the same; Facebook is now facebook.com/CommunicateWeather. The logo shapes are `LOGO` in site/app.js and site/logo-app.svg.
