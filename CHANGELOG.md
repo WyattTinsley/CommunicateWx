@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **Euro and AI GFS maps come in minutes sooner, states and regions included.** The Euro is out almost all at once, but the always-on server needed 32 minutes to draw a full run and the state maps came later still. Now ten GitHub machines wait for each Euro run and five for each AI GFS run and put every region online as it is drawn (.github/workflows/lane-more.yml, scripts/lanes.py, same scripts/lane.py as the GFS). The server keeps drawing its own copy as a backup. About 3 GB more storage (roughly 5 to 10 cents a month, approved by Wyatt).
 - **Rain, snow and ice timeline on My Forecast** (`precipStory` in site/forecast.js): the next spell of rain, snow or ice hour by hour from one hourly model (the HRRR, or the RRFS when it sees the end of the storm), with the changeover, the heaviest hour and the totals, and how the other hourly model compares.
 - **Share forecast** makes two pictures in the browser, 1080 x 1080 and 1080 x 1920. Phones open the share sheet, computers download. Nothing is uploaded.
 - **Snow day chance**, just for fun: each ensemble run's snow from 6 PM to 10 AM, ice, wind chill and the temperature at bus time, against a rough guide to how much snow closes schools in each state (`SD_IN`). Hidden on weekends, common holidays, winter break and summer.
