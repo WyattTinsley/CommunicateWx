@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **Your town on every model map, and a Layers menu.** The My town button marks your town on the classic maps and shows the map's value there, read from the map's own colors. Layers adds county lines, highways, numbers at cities, UTC times and more keyboard shortcuts (site/mapx.js, site/mapgeo/roads.json).
 - **Fixed: NWS Outlooks, Your town, said "No storms expected" for nearly every town**, and the flooding and long-range cards had the same fault. The step that makes the outlook shapes smaller threw away every shape bigger than a sliver (`_simplify` in scripts/build.py). A day whose feed is missing now says "Not available right now" instead of "none".
 - **Your town (NWS Outlooks): Winter and Fire weather cards.** Snow and ice for today, tomorrow and day 3 come from the local National Weather Service office's forecast (`winterRows` in site/outlooks.js); fire weather comes from the Storm Prediction Center (`fire1` to `fire3` in data/ol.json).
 - **Today's extremes on Observations:** hottest, coldest, strongest gust, most rain and most snow in the lower 48 since midnight. Tap one to see it on the map. Readings nearby stations don't back up are left out (`obsExtremes` in site/airport.js).

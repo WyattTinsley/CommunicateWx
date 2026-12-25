@@ -1412,3 +1412,7 @@ html.nl .nl-ltopic li button.read::before{content:"✓ ";color:#2e9e4f;font-weig
 .nl-lqa button.ok{background:#2e7d46;border-color:#2e7d46;color:#fff}.nl-lqa button.no{background:#c0332b;border-color:#c0332b;color:#fff}.nl-lnext{background:var(--acc);border-color:var(--acc);color:#111}
 .nl-lrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}.nl-lread{border:0;background:var(--acc);color:#111;border-radius:999px;padding:10px 18px;font:700 14.5px Barlow,sans-serif;cursor:pointer}.nl-lread[aria-pressed=true]{background:#2e7d46;color:#fff}
 .nl-lnx{border:0;background:none;color:var(--ink);text-decoration:underline;font:600 14.5px Barlow,sans-serif;cursor:pointer;text-align:left}
+/* Models: layers over the map */
+html.nl .vbar .mx-t,html.nl .vbar .mx-b{white-space:nowrap}html.nl .vbar .mx-t[aria-pressed=true]{background:var(--acc);color:#111}
+.mx-m{min-width:250px;padding:10px!important}.vbar .mx-m .mx-r{display:flex;gap:10px;align-items:center;justify-content:flex-start;padding:7px 8px;cursor:pointer;font-size:15px;color:var(--ink);text-align:left}.mx-r span{display:grid}.mx-r small{color:var(--mute);font-size:12.5px}html.nl .vbar .mx-m .mx-r input{flex:0 0 18px;min-width:18px;width:18px;height:18px;margin:0;accent-color:var(--acc)}
+.mx-k{border-top:1px solid var(--ln);margin-top:6px;padding:10px 8px 2px;display:grid;gap:5px;font-size:13.5px}.mx-k div{display:grid;grid-template-columns:86px 1fr;gap:8px}.mx-k kbd{font:600 12.5px Barlow,sans-serif;color:var(--mute)}

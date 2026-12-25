@@ -2282,7 +2282,7 @@ def region_geo(out_dir, step=40):
             D = ax.transData.inverted().transform(PX); ll = pc.transform_points(proj, D[:, 0], D[:, 1])
             inside = (PX[:, 0] >= bb.x0) & (PX[:, 0] <= bb.x1) & (PX[:, 1] >= bb.y0) & (PX[:, 1] <= bb.y1) & np.isfinite(ll[:, 0])
             g = [[round(float(a), 3), round(float(b), 3)] if ok else None for (a, b, _), ok in zip(ll, inside)]
-            (out_dir / f"{region}.json").write_text(_json.dumps({"w": W, "h": H, "step": step, "nx": len(xs), "ny": len(ys), "ll": g}, separators=(",", ":")))
+            (out_dir / f"{region}.json").write_text(_json.dumps({"w": W, "h": H, "step": step, "nx": len(xs), "ny": len(ys), "fr": [round(float(v), 1) for v in (bb.x0, H - bb.y1, bb.x1, H - bb.y0)], "ll": g}, separators=(",", ":")))
             plt.close(fig)
         except Exception as e: print("region geo", region, type(e).__name__, str(e)[:80])
 

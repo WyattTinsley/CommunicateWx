@@ -634,5 +634,5 @@ import re as _re
 _v = CODE_V
 for _f in (ROOT / "site").glob("*.html"):
     _t = _f.read_text()
-    _t2 = _re.sub(r'(src="(?:app|airport|meteo|radar|smooth|learn|forecast|tools|outlooks|tropical|phone|getapp)\.js|href="(?:style|newlook|phone|getapp)\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
+    _t2 = _re.sub(r'(src="(?:app|airport|mapx|meteo|radar|smooth|learn|forecast|tools|outlooks|tropical|phone|getapp)\.js|href="(?:style|newlook|phone|getapp)\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
     if _t2 != _t: _f.write_text(_t2)
