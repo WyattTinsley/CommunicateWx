@@ -213,8 +213,32 @@ PARAMS += [
                            ("pr_s6", 'Probability of Snowfall ≥ 1" in 6 hr', CH_SNOW), ("pr_s24", 'Probability of Snowfall ≥ 3" in 24 hr', CH_SNOW),
                            ("pr_s24b", 'Probability of Snowfall ≥ 6" in 24 hr', CH_SNOW), ("pr_frz", "Probability of Freezing (2 m Temperature ≤ 32°F)", CH_COLD))],
 ]
+# Newest run minus the run before it (scripts/change.py). The Models page opens these from the Trend button, not the product list.
+_BIG = ["conus", "east", "central", "scentral", "seast", "neast", "ncentral"]
+def _chg_cmap(neg, pos): return ListedColormap(neg[::-1] + ["#ffffff"] + pos)
+CHG_SNOW = [-12, -8, -6, -4, -3, -2, -1, -.5, .5, 1, 2, 3, 4, 6, 8, 12]
+CHG_QPF = [-4, -3, -2, -1, -.75, -.5, -.25, -.1, .1, .25, .5, .75, 1, 2, 3, 4]
+CHG_Z5 = [-24, -18, -12, -9, -6, -4, -2, -1, 1, 2, 4, 6, 9, 12, 18, 24]
+CHG_P = [-20, -16, -12, -8, -6, -4, -2, -1, 1, 2, 4, 6, 8, 12, 16, 20]
+CHG_T = [-30, -20, -15, -10, -7, -4, -2, -1, 1, 2, 4, 7, 10, 15, 20, 30]
+_LESS = ["#fde3c8", "#fbc48d", "#f59b4c", "#e87421", "#c9500f", "#973608", "#662205"]
+_LOWER = ["#d9e8f7", "#b0d0ee", "#7fb1e2", "#4f8fd2", "#2c6bb8", "#1a4a8f", "#10306a"]
+_HIGHER = ["#fbe0d6", "#f6b9a4", "#ec8a70", "#db5a45", "#bd3029", "#8f1720", "#5f0c18"]
+_CHG = "Change Since Last Run"
+PARAMS += [
+    dict(P("d_snow_tot", _CHG, "Snowfall Change Since Last Run", "in", ["d_snow_tot"], lambda f: f["d_snow_tot"] / 2.54, CHG_SNOW, _chg_cmap(_LESS, ["#d4e6f8", "#a5cdf0", "#6face4", "#3f86d3", "#2262b4", "#164489", "#0e2a5c"])), only=_BIG),
+    dict(P("d_qpf_tot", _CHG, "Precipitation Change Since Last Run", "in", ["d_qpf_tot"], lambda f: f["d_qpf_tot"] / 25.4, CHG_QPF, _chg_cmap(["#f3e6cf", "#e3c998", "#cda35f", "#ae7a35", "#8a5a1f", "#643d11", "#432608"], ["#d8f0d4", "#a9dca4", "#70c070", "#3a9f4a", "#1c7d35", "#0c5a26", "#053a18"])), only=_BIG),
+    dict(P("d_z500", _CHG, "500 mb Height Change Since Last Run", "dam", ["d_z500", "n_z500"], lambda f: f["d_z500"] / 10, CHG_Z5, _chg_cmap(_LOWER, _HIGHER), contour=lambda f: f["n_z500"] / 10, cont_levels=lv(480, 600, 6)), only=["conus"]),
+    dict(P("d_msl", _CHG, "Pressure Change Since Last Run", "hPa", ["d_msl", "n_msl"], lambda f: f["d_msl"] / 100, CHG_P, _chg_cmap(["#e7defa", "#cbb8f1", "#aa8de4", "#8762d2", "#673fb8", "#4a2592", "#301366"], ["#d6efe9", "#a6dbd0", "#6dc2b1", "#3aa390", "#1c8171", "#0c5f54", "#043f38"]), contour=lambda f: f["n_msl"] / 100, cont_levels=lv(940, 1080, 4)), only=["conus"]),
+    dict(P("d_t2m", _CHG, "Temperature Change Since Last Run", "°F", ["d_t2m"], lambda f: f["d_t2m"] * 1.8, CHG_T, _chg_cmap(_LOWER, _HIGHER)), only=["conus"]),
+]
+# Simulated infrared satellite: gray where the cloud tops are warm, colour only for the high, cold ones
+IR_STOPS = [(-90, "#ffffff"), (-80, "#c04ad0"), (-75, "#5a0f6e"), (-70, "#1a0a0a"), (-65, "#a01018"), (-60, "#ee3020"), (-55, "#ff9a20"), (-50, "#ffe838"),
+            (-45, "#46d060"), (-40, "#1c8fd6"), (-35, "#123f9c"), (-32, "#b9c4cf"), (-31.99, "#e4e8ec"), (0, "#747a80"), (25, "#1f2226"), (40, "#08090a")]
+IR_LV = lv(-90, 40, 1)
+PARAMS.append(dict(P("simir", "Surface · Clouds & Satellite", "Simulated Satellite (Infrared)", "°C", ["sbt"], lambda f: f["sbt"] - 273.15, IR_LV, ramp(IR_STOPS, IR_LV)), only=["na"] + _BIG))
 PBYID.update({p["id"]: p for p in PARAMS})
-POPULAR = {"wave_h", "tcwind", "pr_refc40", "pr_s24", "stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
+POPULAR = {"simir", "wave_h", "tcwind", "pr_refc40", "pr_s24", "stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
 
 # ----------------------------------------------------------------------------- regions
 BASE_REGIONS = {
@@ -244,7 +268,7 @@ US_REGIONS = {  # id: (label, [west, east, south, north]) -- East Coast and cent
     "umidwest": ("Upper Midwest", [-98, -84, 41.5, 49.5]),
     "ak": ("Alaska", [-170, -130, 53, 72]), "hi": ("Hawaii", [-161, -154, 18.5, 22.5]),
 }
-REGION_PARAMS = ["ps1", "ps3", "ps6", "pq05", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "wind10", "z500_anom", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot",
+REGION_PARAMS = ["d_snow_tot", "d_qpf_tot", "simir", "ps1", "ps3", "ps6", "pq05", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "wind10", "z500_anom", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot",
                  "stp", "uh", "wchill", "snod_chg", "vort500", "wave_h", "wave_p", "swell_h", "pr_refc40", "pr_uh75", "pr_wind35", "pr_q24", "pr_s24"]; REGION_MAXH = 999
 STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10", "qpf_tot", "snow_tot"]; STATE_MAXH = 999
 STATE_SHORT = {}   # (frames now live on R2 in bundles, so states get every product to the end of the run)
@@ -937,7 +961,7 @@ class HRRR(_Regridded):
     keep_hours = 12                                              # older runs kept on R2: the last 12 hours of runs, not a count
     @classmethod
     def hours_for(cls, run): return list(HRRR.hours) if run.hour % 6 == 0 else list(range(0, 19))
-    params_only = ["refc", "t2m", "ptype", "ptype_d", "precip1", "wind10", "gust", "mslp", "cape", "d2m", "shear6", "srh1", "srh3", "stp", "uh", "hail", "wchill",
+    params_only = ["refc", "t2m", "ptype", "ptype_d", "precip1", "wind10", "gust", "mslp", "cape", "d2m", "shear6", "srh1", "srh3", "stp", "uh", "hail", "wchill", "simir",
                    "qpf_tot", "snow_tot", "frzr_tot"]             # run totals straight from the model's own running totals (no adding up here)
     regions_only = ["conus"] + [k for k in US_REGIONS if k not in ("ak", "hi")]
     fields = {"t2m": ":TMP:2 m above ground", "d2m": ":DPT:2 m above ground", "msl": ":MSLMA:mean sea level",
@@ -947,7 +971,7 @@ class HRRR(_Regridded):
               "crain": ":CRAIN:surface", "csnow": ":CSNOW:surface", "cicep": ":CICEP:surface", "cfrzr": ":CFRZR:surface",
               "hlcy1": ":HLCY:1000-0 m above ground", "hlcy3": ":HLCY:3000-0 m above ground",
               "ushr6": ":VUCSH:0-6000 m above ground", "vshr6": ":VVCSH:0-6000 m above ground",
-              "uh": ":MXUPHL:5000-2000 m above ground", "hail": ":HAIL:surface",
+              "uh": ":MXUPHL:5000-2000 m above ground", "hail": ":HAIL:surface", "sbt": ":SBT124:top of atmosphere",
               "qpf_tot": "APCP", "snow_tot": "WEASD", "frzr_tot": "FRZR"}      # running totals since the start of the run (mm of water)
     @staticmethod
     def acc_label(f):
@@ -1324,6 +1348,31 @@ class GFSWave:
                 if da is not None: out[k] = da
         return out or None
 
+class GFSSat:
+    """What the GFS would look like from space: NOAA's simulated GOES infrared picture of every GFS run (clean window channel,
+    cloud-top temperature). Its files come out about 6 minutes after the GFS hour itself and stop at day 7.5, so it is drawn
+    as a model of its own and never holds up the GFS maps."""
+    id, name, res, meteo = "gfssat", "GFS Satellite", "0.25°", False
+    hours = list(range(0, 181, 6))
+    regions_only = ["na"] + _BIG
+    params_only = ["simir"]
+    fields = {"sbt": ":SBTAGR13:"}          # GOES-R band 13
+    @classmethod
+    def url(cls, run, f, kind=None): return f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run:%H}z.goessimpgrb2.0p25.f{f:03d}"
+    @classmethod
+    def latest_run(cls, now):
+        import requests
+        t = now.replace(minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(hours=3); t = t.replace(hour=(t.hour // 6) * 6)
+        for k in range(8):
+            c = t - dt.timedelta(hours=6 * k)
+            if requests.head(cls.url(c, 0) + ".idx", timeout=30).status_code == 200: return c
+        raise RuntimeError("no recent GFS satellite run found")
+    idx = AIGFS.__dict__["idx"]
+    @classmethod
+    def load(cls, run, f, need):
+        hit = next(((a, b) for a, b, txt in (cls.idx(run, f, None) or []) if cls.fields["sbt"] in txt), None)
+        return {"sbt": _ECMWFOpen.norm(_range_field(cls.url(run, f), *hit))} if hit else None
+
 class REFS(_Regridded):
     """NOAA REFS (Rapid Refresh Ensemble Forecast System: 14 runs of the 3 km RRFS; it replaced the HREF), from NOMADS.
     The ensemble's own summary files are used: the mean, the "probability-matched mean" for radar and rain (keeps the
@@ -1642,9 +1691,10 @@ for _S in (GEFS, IFS, AIFS, GDPS): _S.meteo = True        # every model gets air
 AIFS.ai = True
 
 SOURCES = {"hrrr": HRRR, "rrfs": RRFS, "rgem": RGEM, "nbm": NBM, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "gefsx": GEFSX, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON,
-           "ukmo": UKMO, "gfswave": GFSWave, "refs": REFS, "hafs": HAFS, "hafsb": HAFSB}
+           "ukmo": UKMO, "gfswave": GFSWave, "gfssat": GFSSat, "refs": REFS, "hafs": HAFS, "hafsb": HAFSB}
 import ens as _ens
 import accum as _acc
+import change as _chg
 SOURCES.update(_ens.SOURCES)
 _ens.REPS.regions_only = ["na", "conus"] + list(US_REGIONS)        # its area is North America
 
@@ -1976,7 +2026,9 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         ax.set_boundary(circ, transform=ax.transAxes)
     detail = bool(P_.get("detail"))                                       # the detailed precipitation-type map keeps its plain white background
     snow = P_["cmap"] is SNOW_CM                                          # snowfall maps: white background, thin black lines, amounts printed on the map
-    if P_["id"] not in BC_STYLE and not detail and not snow:                           # soft terrain shading under the colours
+    sat, plain = P_["id"] == "simir", P_["id"].startswith("d_")           # satellite: dark, with yellow borders; change maps: white where nothing changed
+    if sat: ax.set_facecolor("#0b0d10")
+    if P_["id"] not in BC_STYLE and not detail and not snow and not sat and not plain:                           # soft terrain shading under the colours
         try:
             if R["group"] == "Global & Continental":                          # big maps: shaded relief
                 _r = _RELIEF.get(region)
@@ -1990,7 +2042,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         except Exception as e: print("terrain", type(e).__name__)
     # Zoomed-in maps of a coarse grid (a 0.25° global model over one region) look blocky: color edges follow the
     # grid boxes. Resample to a finer grid first (straight-line between grid points), so edges come out smooth.
-    k = int(np.clip(round(240 / max(len(lat), len(lon), 1)), 1, 4)) if R["ext"] else 1
+    k = int(np.clip(round((1000 if sat else 240) / max(len(lat), len(lon), 1)), 1, 6 if sat else 4)) if R["ext"] else 1
     if k > 1:
         from scipy.ndimage import zoom as _zoom
         def up(a, order=1):
@@ -2070,6 +2122,8 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
             arr_ = np.where(land, arr, np.nan)
         else: arr_ = arr                                              # 850 mb: over the ocean too
         cs = ax.contourf(X, Y, arr_, levels=bc_lv, cmap=bc_cm, extend="both", antialiased=True, zorder=1)
+    elif sat:                                                         # a picture, not filled contours: every grid box in its own shade
+        cs = ax.pcolormesh(X, Y, np.ma.masked_invalid(np.asarray(arr)), shading="nearest", rasterized=True, zorder=1, **_bands(P_["cmap"], P_["levels"]))
     else:
         lift = .001 if hasattr(P_["cmap"], "own_over") else 0      # a value right on a break takes the colour that starts there (contourf gives it the one below)
         cs = ax.contourf(X, Y, np.asarray(arr) + lift, levels=P_["levels"], extend=P_["extend"], antialiased=True, **_bands(P_["cmap"], P_["levels"]))
@@ -2107,6 +2161,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
                 ax.add_collection(LineCollection(_counties(region, R, proj), colors=[(.78, .8, .84, .6)], linewidths=.35, zorder=4.5), autolim=False)
         elif hasattr(P_["cmap"], "own_over"):                        # scales with very dark colours: a faint light edge keeps the state lines visible
             for feat, lw, col in lines: ax.add_feature(feat, facecolor="none", edgecolor=(1, 1, 1, .55), linewidth=lw + .8, zorder=5)
+        if sat: lines = [(f, lw, "#f6d860") for f, lw, _ in lines]
         for feat, lw, col in lines:
             ax.add_feature(feat, facecolor="none", edgecolor=col, linewidth=lw, zorder=5.2)
     city_amt = P_["id"] in CITY_AMT and R["ext"] is not None and not P_.get("ptype") and not snow
@@ -2168,6 +2223,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     lv_ = P_["levels"]; nl = len(lv_)
     if bcast: cb.set_ticks(list(range(-40, 121, 10)) if bc_scale == "F" else list(range(-40, 41, 5))); cb.outline.set_visible(False)
     elif hasattr(P_["cmap"], "own_over"): scale_ticks(cb, lv_, .62 * R["size"][0] * 100)
+    elif plain: cb.set_ticks(lv_); cb.ax.set_xticklabels([f"{x:g}" for x in lv_])
     elif nl > 40: cb.set_ticks(lv_[::10])
     elif nl > 14: cb.set_ticks(lv_[::2])
     cb.set_label(P_["units"], fontsize=8, labelpad=-1)
@@ -2287,13 +2343,17 @@ def smooth(arr, lon, lat, k):
 
 TRIES = 3             # builds an hour with a failed download is tried again before it is drawn with what there is
 
+def _draws(region): return region not in _SKIP_REGIONS and (not _ONLY_REGIONS or region in _ONLY_REGIONS)
+
 def work(args):
     """One forecast hour: load the fields once, render every parameter for every region that wants this hour."""
     mid, run_iso, f, outroot, want_ids = args
     S = SOURCES[mid]; run = dt.datetime.fromisoformat(run_iso)
     ps = [PBYID[i] for i in want_ids]
     need = sorted({k for p in ps for k in p["need"]} | set(PT_NEEDS if (AIRPORTS and S.meteo) else []) | set(PT_HOURLY if (AIRPORTS and getattr(S, "hourly_points", False)) else []))
-    done, notes, pts = [], [], None
+    chg = any(p["id"].startswith("d_") for p in ps)
+    if chg: need = sorted(set(need) | ({"z500", "msl", "t2m"}))
+    done, notes, pts, was = [], [], None, None
     import faulthandler; faulthandler.dump_traceback_later(int(os.environ.get("WATCHDOG", "900")), exit=False)
     try:
         _ens.MISSED.clear()
@@ -2304,13 +2364,18 @@ def work(args):
             if f"{f}" not in os.environ.get("CWX_AS_IS", "").split(","): return done, [f"f{f:03d}: incomplete ({what}), will be drawn again"], None
             print(f"  [{mid} f{f:03d}] still incomplete after {TRIES} tries, drawn with what there is: {what}", flush=True)
         add_vort(F)
-        if getattr(S, "acc", False) and any(k in _acc.KEYS + _acc.WEEK for p in ps for k in p["need"]) and f > 0:
+        if getattr(S, "acc", False) and f > 0 and (chg or any(k in _acc.KEYS + _acc.WEEK for p in ps for k in p["need"])):
             try:
                 import xarray as xr
                 tot, alat, alon = _acc.totals(mid, run, getattr(S, "acc_hours", None) or S.hours, f)
                 for k, v in tot.items(): F[k] = xr.DataArray(v, coords={"latitude": alat, "longitude": alon}, dims=("latitude", "longitude"))
             except Exception as e:
                 notes.append(f"f{f:03d} totals: {type(e).__name__}: {str(e)[:120]}")
+        if chg:                                                # change maps: read the last run's record, leave this run's for the next one
+            try:
+                was = _chg.add(mid, run, f, F)
+                if _draws("conus"): _chg.save(mid, f"{run:%Y%m%d%H}", f, F)
+            except Exception as e: print(f"  [{mid} f{f:03d}] change maps: {type(e).__name__}: {str(e)[:100]}", flush=True)
         if S.meteo or getattr(S, "hourly_points", False):
             try: pts = point_values(F)
             except Exception as e: notes.append(f"f{f:03d} points: {type(e).__name__}: {str(e)[:100]}")
@@ -2390,6 +2455,9 @@ def work(args):
                                 notes.append(f"f{f:03d} {pid}/{region}: {type(e).__name__}: {str(e)[:100]}")
                         continue
                     if fo.exists() and fo.stat().st_size > 0: done.append((p["id"], region)); continue
+                    if p["id"].startswith("d_"):
+                        render(p, F, fo, f"{S.name} {S.res} Change: {run:%HZ %d %b} minus {was:%HZ %d %b} \u2022 {p['label']} ({p['units']})", region, R)
+                        done.append((p["id"], region)); continue
                     render(p, F, fo, f"{tl} \u2022 {p['label']}" + (f" ({p['units']})" if p['units'] else ""), region, R)
                     done.append((p["id"], region))
                 except Exception as e:
@@ -2438,6 +2506,7 @@ def model_params(S):
     keys = set(S.fields) | set(getattr(S, "derived", ())) | {"d2m"} | (set(_acc.KEYS) if getattr(S, "acc", False) else set()) | (set(_acc.WEEK) if getattr(S, "weekly", False) else set()) | ({k + "_s" for k in ("t2m", "msl", "z500", "t850")} if getattr(S, "spread", False) else set())
     keys |= {f"vort{l}" for l in VORT_LEVELS if f"u{l}" in keys and f"v{l}" in keys and f"z{l}" in keys}
     if S.id in MEM_SNOW: keys.add("snow_mem")                  # ensembles whose member snow totals are kept: member snowfall maps
+    if S.id in _chg.MODELS: keys |= set(_chg.KEYS)              # newest run minus the last one
     if "snod" not in S.fields: keys.discard("snod_chg")
     if "tmax" not in S.fields: keys -= {"tmax24", "tmin24"}
     keys -= set(getattr(S, "acc_skip", ()))
@@ -2484,11 +2553,13 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=Fal
     np_ = procs or getattr(S, "procs", None) or os.cpu_count() or 2
     parts = 1
     if split and todo and np_ >= 2 * len(todo) and len(ids) > 8:
-        tot = [i for i in ids if any(k in _acc.KEYS + _acc.WEEK for k in PBYID[i]["need"])]; rest = [i for i in ids if i not in tot]
+        chg = [i for i in ids if i.startswith("d_")]                # change maps stay in one share: they read the last run's records once, and need the totals too
+        tot = [i for i in ids if any(k in _acc.KEYS + _acc.WEEK for k in PBYID[i]["need"])]; rest = [i for i in ids if i not in tot and i not in chg]
         if np_ < 4 * len(todo):
-            parts = 2; n = max(1, len(ids) // 2 - len(tot)); shares = [tot + rest[:n], rest[n:]]
+            parts = 2; n = max(1, len(ids) // 2 - len(tot) - len(chg)); shares = [tot + chg + rest[:n], rest[n:]]
         else:                                                  # four or more: small shares keep every processor busy to the end (totals first, they take longest)
             k_ = min(4, len(tot)); shares = [tot[j::k_] + rest[j:j + 1] for j in range(k_)]; more = rest[k_:]
+            shares += ([chg + more[:1]] if chg else []); more = more[1:] if chg else more
             shares += [more[j::6] for j in range(6) if more[j::6]]; parts = len(shares)
         # (a share of totals only gets one ordinary map too: with no field to download, the hour would count as not out yet)
         jobs = [(mid, run.isoformat(), f, outroot, h_) for f in todo for h_ in shares]

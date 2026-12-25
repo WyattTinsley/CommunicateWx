@@ -16,11 +16,13 @@ async function forecastPage(){
   // The town picker is one line ("Hampton, VA · Change town") once a town is known, and open when there isn't one yet
   const pickAt=o=>{TP.el.hidden=!o;chg.textContent=o?"Close":"Change town";chg.setAttribute("aria-expanded",String(o));if(o)TP.el.querySelector("input")?.focus({preventScroll:true})};
   const TP=townPicker(all,ap,id=>{ap=id;pickAt(false);run()},loadState,true,p=>{ap="";history.replaceState(null,"",location.pathname);pickAt(false);none(p)});
-  const chg=h("button",{class:"nl-chg",type:"button","aria-expanded":"false",onclick(){pickAt(TP.el.hidden)}}),tline=h("b"),town=h("div",{class:"fc-town"},[tline,chg]);
-  app.append(town,TP.el,box);
+  const chg=h("button",{class:"nl-chg",type:"button","aria-expanded":"false",onclick(){pickAt(TP.el.hidden)}}),tline=h("b"),
+    shb=h("button",{class:"fsb fc-share",type:"button",text:"Share forecast",hidden:true,onclick(){if(!shp.hidden){shp.hidden=true;return}if(CARD)sharePanel(shp,CARD.o,CARD.a,CARD.tz,CARD.name)}}),shp=h("section",{class:"wk fshare",hidden:true}),town=h("div",{class:"fc-town"},[tline,chg,shb]);
+  let CARD=null;   // what the share pictures show for the town on screen
+  app.append(town,TP.el,shp,box);
   {const pv=TP.el.querySelector(".privacy");if(pv)pv.textContent="🔒 What you type never leaves your device. Only the town you pick is remembered, on this device."}
   // a town with no model point nearby: say so, and still show the weather service's own reports for it
-  function none(p){const a={id:"",n:`${p.n}, ${p.st}`,st:p.st,lat:p.lat,lon:p.lon,place:p};town.hidden=false;tline.textContent=a.n;box.replaceChildren(noModelNote(p),officialBox(a))}
+  function none(p){const a={id:"",n:`${p.n}, ${p.st}`,st:p.st,lat:p.lat,lon:p.lon,place:p};CARD=null;shb.hidden=shp.hidden=true;town.hidden=false;tline.textContent=a.n;box.replaceChildren(noModelNote(p),officialBox(a))}
   function officialBox(apo){
     const nowB=h("div",{class:"yw-now"},[h("h3",{text:"Right now"}),h("p",{class:"al-none loadmsg",text:"Loading…"})]),alB=h("div",{class:"yw-alerts"},[h("h3",{text:"Official alerts"}),h("p",{class:"al-none loadmsg",text:"Loading…"})]);
     nwsObs(apo).then(o=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,apo.n))).catch(()=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
@@ -39,7 +41,7 @@ async function forecastPage(){
   addEventListener("hashchange",route);
   async function run(){
     if(!ap)return;try{if(!TOWN||ap!==TAP)localStorage.setItem("meteoAirport",ap)}catch(e){}if(!TOWN||ap!==TAP)history.replaceState(null,"","#ap="+ap+(wantHourly()?"&go=hourly":""));
-    const a0=all.find(x=>x.id===ap),a=TOWN&&ap===TAP?a0:withPlace(a0);town.hidden=false;tline.textContent=a.n;box.replaceChildren(h("p",{class:"note",text:"Gathering every model for "+a.n+"…"}));
+    const a0=all.find(x=>x.id===ap),a=TOWN&&ap===TAP?a0:withPlace(a0);town.hidden=false;CARD=null;shb.hidden=shp.hidden=true;tline.textContent=a.n;box.replaceChildren(h("p",{class:"note",text:"Gathering every model for "+a.n+"…"}));
     const mine=ap,{dets,hrly}=await FC.load(a);if(mine!==ap)return;
     if(!dets.length){box.replaceChildren(h("p",{class:"note",text:"No model data for this town yet."}));return}
     const A0=dets[0].A,tz=A0.tz,lat=a.place?a.lat:A0.lat,lon=a.place?a.lon:A0.lon;
@@ -53,7 +55,7 @@ async function forecastPage(){
       ens.push({m,q,s,t,id:best.id,name:best.n,prev,miles:Math.sqrt(bd)*69})}));
     ens.sort((x,y)=>ENS.indexOf(x.m)-ENS.indexOf(y.m));
     if(mine!==ap)return;
-    box.replaceChildren(...build(a,dets,ens,tz,hrly));glossify(box);
+    box.replaceChildren(...build(a,dets,ens,tz,hrly));glossify(box);shb.hidden=!CARD;
     LAST={rows:box.querySelector("#hourly")?._rows,a,tz};route();
     if(wantPlans){wantPlans=false;setTimeout(()=>box.querySelector("#plans")?.scrollIntoView({block:"start"}),60)}}
   // local day key and label
@@ -198,6 +200,8 @@ async function forecastPage(){
       if(q)Object.entries(q).forEach(([k,o])=>D[k].eq.push(...Object.values(o)));if(s)Object.entries(s).forEach(([k,o])=>D[k].es.push(...Object.values(o)));
       if(e.t&&e.t.ap[e.id]){const per={};e.t.ap[e.id].forEach((row,mi)=>row.forEach((v,i)=>{if(v==null||run0+e.t.hours[i]*3600e3<=now)return;const k=dayKey(run0+e.t.hours[i]*3600e3,tz);if(!D[k])return;const o=per[k]||(per[k]={});o[mi]=Math.max(o[mi]??-999,v/e.t.scale)}));
         Object.entries(per).forEach(([k,o])=>D[k].et.push(...Object.values(o)))}});
+    // the snow the week sentence talks about is the ensemble middle, the same number the day cards show
+    days.forEach(d=>{if(d.es.length>=20)d.snE=pct(d.es,.5)});
     // turn each day into words
     const outdoor=[];
     const cards=days.map((d,di)=>{const x=d,dd=d.use;if(!dd.length)return null;
@@ -212,6 +216,7 @@ async function forecastPage(){
       const cold=hi<=34,snowy=(s50!=null&&s50>=.5)||(sn!=null&&sn>=.5)||s1>=.3,icy=zr>=.05,wet=chance>=.3;                 // icon and words come from the same chance and amount
       let icon="☀️",kind="Mostly sunny";if(cl!=null&&cl>70)[icon,kind]=["☁️","Cloudy"];else if(cl!=null&&cl>35)[icon,kind]=["⛅","Partly cloudy"];
       if(wet){if(icy)[icon,kind]=["🧊","Ice possible"];else if(snowy&&q>0&&sn!=null&&sn/10>=q*.6)[icon,kind]=["❄️",chance>=.7?"Snow":"Snow possible"];else if(snowy)[icon,kind]=["🌨️",chance>=.7?"Rain and snow":"Rain or snow possible"];else if(cold)[icon,kind]=["🌨️",chance>=.7?"Light snow":"Light snow possible"];else[icon,kind]=chance>=.7?["🌧️",Math.max(q,q50)>=.1?"Rain":"Light rain"]:["🌦️","Showers possible"]}
+      d.view={kind,wet,snowy,icy,chance,q50,q90,s50,s90,s1,zr};
       // confidence
       let sc=0;sc+=tSpread>12?2:tSpread>6?1:0;sc+=chance>.3&&chance<.7?2:chance>.15&&chance<.85?1:0;if(q90-q10>1)sc+=1;if(s90!=null&&s10!=null&&s90-s10>4)sc+=1;if(di>=5)sc=Math.max(sc,2);
       const conf=sc<=1?"High":sc<=2?"Medium":"Low";
@@ -297,7 +302,12 @@ async function forecastPage(){
     let hourly=null;try{hourly=hourlyBox(dets,ens,tz,hrly||[])}catch(e){console.warn("hourly forecast:",e)}
     const dg=h("div",{class:"dgrid"},cards.filter(Boolean).slice(0,7));dg.addEventListener("click",e=>{const c=e.target.closest(".dcard");if(c&&document.documentElement.classList.contains("phone"))c.classList.toggle("nl-open")});
     let plans=null;try{plans=outdoorBox(outdoor.slice(0,7))}catch(e){console.warn("outdoor plans:",e)}
-    return[head,nws,banner,dg,hourly,plans,
+    let story=null,tlb=null,sdb=null;const safe=(n,f)=>{try{return f()}catch(e){console.warn(n,e);return null}};
+    story=safe("timeline:",()=>precipStory(dets,hrly||[]));tlb=story&&safe("timeline:",()=>timelineBox(story,a,tz));
+    const slug=a.n.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),co=safe("share card:",()=>cardFacts(a,days,story,tz));CARD=co&&{o:co,a,tz,name:"forecast-"+slug};
+    const od=safe("snow day:",()=>snowDayOdds(a,ens,dets,hrly||[],tz));
+    if(od)sdb=snowDayBox(od,a,()=>sharePanel(shp,{town:a.n,date:od.day.replace(/^(\w{3})\w*, (\w{3})\w*/,"$1, $2"),head:"Snow day chance",big:od.any+"%",sub:["delay or closing",`${od.closed}% closed`,`${od.delay}% delay`],lines:[od.word+".",...od.why.slice(0,2),"Just for fun. Your school makes the call."],foot:"What's your snow day chance?"},a,tz,"snow-day-"+slug));
+    return[head,nws,banner,tlb,sdb,dg,hourly,plans,
       h("details",{class:"fc-more"},[h("summary",{},[h("b",{text:"The models behind it"}),h("span",{text:"How they compare, what changed since the last run, and where the numbers come from"})]),h("section",{class:"wk fc-agree"},[h("h3",{text:"Do the models agree?"}),strip,strip?h("details",{class:"ag-num"},[h("summary",{text:"Model by model numbers for the week"}),tbl]):tbl,
       dets.some(d=>!whole.includes(d.m.name))?h("p",{class:"note",text:"Greyed rows don't reach the end of the week (a run still coming in, or a model that only runs a few days), so their totals are short and they're left out of the week numbers."}):null,
       dets.some(d=>d.older)?h("p",{class:"note",text:"A run time next to a model means its newest run is still coming in, so this uses its last complete run."}):null,h("p",{class:"note",text:"The day cards take highs and lows from the hourly models (HRRR, RRFS) while those reach. The rows here use each model's own 6-hour values, so true extremes can be a degree or two beyond these."})]),trendEl,
@@ -308,3 +318,157 @@ async function forecastPage(){
   if(!ap){if(p0&&!TOWN){pickAt(ask);none(p0)}else{town.hidden=true;box.replaceChildren(h("p",{class:"note",text:"Pick your town above to see its week."}))}return}
   pickAt(ask);run();
 }
+// ---------------------------------------------------------------- Rain, snow and ice timeline
+const PT=[["Rain","#3cbf3c","#06240a"],["Snow","#2467c9","#fff"],["Sleet","#8a4fc4","#fff"],["Freezing rain","#d8438f","#fff"]],PT_DRY="var(--tl-dry)";
+const PTD=["#3cbf3c","#4a93ec","#a673dc","#ec6aad"];   // the same types on the dark picture cards
+const inTxt=v=>v<.05?"0":v<10?v.toFixed(1):String(Math.round(v)),waterTxt=v=>v<.005?"0":v.toFixed(2);
+// The next spell of rain, snow or ice, hour by hour, from one hourly model (never two spliced together).
+// A model whose hours stop in the middle of the spell gives way to one that sees the end of it.
+function precipStory(dets,hrly){
+  const now=Date.now(),read=s=>{const V=s.v;if(!V.p1)return null;const last=s.hrs[s.hrs.length-1];let ty=0;const hrs=[];
+    s.hrs.forEach((t,i)=>{if(t<=now||i>0&&t-s.hrs[i-1]>36e5)return;const p=V.p1[i];if(p==null)return;const T=V.t2m?V.t2m[i]:null;
+      const k=V.ty&&V.ty[i]!=null?V.ty[i]:null;ty=k??(p>=.005&&hrs.length&&hrs[hrs.length-1].p>=.005?ty:T!=null&&T<=33?1:0);
+      const step=(k,a=V[k])=>a&&a[i]!=null&&i>0&&a[i-1]!=null?Math.max(0,a[i]-a[i-1]):0;
+      hrs.push({t,p,ty,s:step("snow"),z:step("zr"),T})});
+    // spells: wet hours no more than 3 dry hours apart; the first one worth talking about
+    let ev=null;for(let i=0;i<hrs.length&&!(ev&&ev.done);i++){if(hrs[i].p<.005)continue;let j=i;for(let k=i+1;k<hrs.length&&k-j<=3;k++)if(hrs[k].p>=.005)j=k;
+      const H=hrs.slice(i,j+1),q=H.reduce((a,x)=>a+x.p,0),sn=H.reduce((a,x)=>a+x.s,0),z=H.reduce((a,x)=>a+x.z,0);
+      if(q>=.03||sn>=.2||z>=.01)ev={done:true,s,H,q,sn,z,t0:H[0].t-36e5,t1:H[H.length-1].t,cut:last-H[H.length-1].t<2*36e5};i=j}
+    return{s,hrs,ev,last}};
+  const R=FC.hours(dets,hrly).fine.map(read).filter(r=>r&&r.hrs.length>=6);if(!R.length)return null;
+  const pick=R.find(r=>r.ev&&!r.ev.cut)||R.filter(r=>r.ev).sort((a,b)=>b.last-a.last)[0];
+  if(!pick)return{dry:true,until:Math.max(...R.map(r=>r.last)),src:R.reduce((a,b)=>b.last>a.last?b:a).s};
+  const seg=(H)=>{const L=[];H.forEach(x=>{const k=x.p>=.005?x.ty:-1,l=L[L.length-1];if(l&&l.k===k)l.b=x.t;else L.push({k,a:x.t-36e5,b:x.t})});return L};
+  // the changes worth saying out loud: skip dry gaps, and one-hour flickers when the spell is long
+  const talk=ev=>{let L=seg(ev.H).filter(x=>x.k>=0);if(ev.H.length>6&&L.length>2)L=L.filter((x,i)=>x.b-x.a>36e5||i===0);const o=[];L.forEach(x=>{const l=o[o.length-1];if(l&&l.k===x.k)l.b=x.b;else o.push({...x})});return o};
+  const ev=pick.ev,other=R.find(r=>r!==pick&&r.last>=Math.min(ev.t1,ev.t0+6*36e5)&&r.hrs[0].t<=ev.t0+2*36e5);
+  return{...ev,src:pick.s,hrs:pick.hrs,seg,talk:talk(ev),other:other?{src:other.s,ev:other.ev,talk:other.ev?talk(other.ev):[]}:null}}
+function storyWords(S,tz){
+  const now=Date.now(),day=t=>FC.dayKey(t,tz),clock=t=>new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric"}).format(new Date(t));
+  // the weekday is only said when the hour alone could be misread (more than 14 hours away)
+  const at=t=>clock(t)+(t-now>14*36e5&&day(t)!==day(now)?" "+new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"long"}).format(new Date(t)):"");
+  if(S.dry)return{at,clock,say:`No rain, snow or ice through ${at(S.until)}.`};
+  const L=S.talk,nm=k=>PT[k][0].toLowerCase(),on=S.t0<=now+36e5,cap=t=>t[0].toUpperCase()+t.slice(1),end=S.cut?"":at(S.t1),after=`is still falling at ${at(S.t1)}, as far as this model goes`;
+  if(L.length===1)return{at,clock,say:cap(on?`${nm(L[0].k)} ${S.cut?after:"ends by "+end}.`:`${nm(L[0].k)} from ${at(S.t0)}${S.cut?", and it "+after:" to "+end}.`)};
+  const mid=L.slice(1,4).map((x,i)=>`${i===0?"changes":"then"} to ${nm(x.k)} around ${at(x.a)}`).join(", ");
+  return{at,clock,say:cap(`${nm(L[0].k)}${on?"":" starts around "+at(S.t0)+","} ${mid}${S.cut?`${L.length>2?",":""} and ${after}`:`${L.length>2?",":""} and ends by ${end}`}.`)}}
+// what part of the clock the bar covers: the spell with a little dry time around it
+function storySpan(S){const now=Math.floor(Date.now()/36e5)*36e5,f=S.hrs[0].t-36e5,a=S.t0-now<=6*36e5?Math.max(f,now):S.t0-2*36e5,len=S.t1-a;
+  const b=Math.min(S.hrs[S.hrs.length-1].t,Math.max(S.t1+(S.cut?0:Math.max(2*36e5,len*.2)),a+8*36e5));return{a,b:a+Math.ceil((b-a)/36e5)*36e5>S.hrs[S.hrs.length-1].t?S.hrs[S.hrs.length-1].t:a+Math.ceil((b-a)/36e5)*36e5}}
+const storyTicks=(S,a,b)=>{const n=(b-a)/36e5,st=n<=10?2:n<=16?3:n<=30?6:12,m=[a];for(let t=a+st*36e5;t<=b-st*18e5;t+=st*36e5)m.push(t);m.push(b);return m};
+function timelineBox(S,a,tz){
+  if(!S)return null;const W=storyWords(S,tz),date=new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"long",month:"long",day:"numeric"}).format(new Date(S.dry?Date.now():S.t0));
+  const head=[h("h3",{text:"Rain, snow and ice timeline"}),h("p",{class:"ptl-sub",text:`${a.n} · ${S.dry?"next "+Math.round((S.until-Date.now())/36e5)+" hours":date}`})];
+  if(S.dry)return h("section",{class:"wk ptl ptl-none"},[...head,h("p",{class:"ptl-say",text:W.say})]);
+  const{a:t0,b:t1}=storySpan(S),pos=t=>(t-t0)/(t1-t0)*100,segs=S.seg(S.hrs.filter(x=>x.t>t0&&x.t<=t1));
+  const bar=h("div",{class:"ptl-bar",role:"img","aria-label":W.say},segs.map(x=>{const w=pos(x.b)-pos(x.a),n=x.k<0?"Dry":PT[x.k][0];
+    return h("div",{class:x.k<0?"dry":"",style:`flex:${(x.b-x.a)/36e5} 1 0;`+(x.k<0?"":`background:${PT[x.k][1]};color:${PT[x.k][2]}`),title:`${n}, ${W.clock(x.a)} to ${W.clock(x.b)}`},w>=(n.length>6?26:13)?[h("span",{text:n})]:[])}));
+  const M=storyTicks(S,t0,t1),tk=h("div",{class:"ptl-tk"},M.map((t,i)=>{const e=h("span",{text:i===0&&t<=Date.now()?"Now":W.clock(t)});e.style.left=pos(t)+"%";return e}));
+  // four facts
+  const snow=S.sn>=.1,L=S.talk,ch=L.slice(1).find(x=>x.k===1)||L[1],mx=S.H.reduce((x,y)=>y.p>x.p?y:x),facts=[];
+  if(ch)facts.push([`Changes to ${PT[ch.k][0].toLowerCase()}`,W.at(ch.a)]);else facts.push(S.t0<=Date.now()+36e5?["Going on now",PT[L[0].k][0]]:["Starts",W.at(S.t0)]);
+  facts.push(["Heaviest",W.clock(mx.t-36e5).replace(/ (AM|PM)$/,(m,x)=>W.clock(mx.t).endsWith(x)?"":m)+" to "+W.clock(mx.t)]);
+  const six=S.hrs.find(x=>x.t>S.t0&&x.t<S.t1&&FC.hourOf(x.t,tz)===6),by6=six?S.H.filter(x=>x.t<=six.t).reduce((n,x)=>n+x.s,0):0;
+  if(snow&&six&&by6>=.1)facts.push([`Snow by ${W.at(six.t)}`,inTxt(by6)+" in"]);else facts.push([S.cut?"Lasts at least":"Lasts",Math.round((S.t1-S.t0)/36e5)+" hours"]);
+  facts.push([S.cut?"Total so far":"Total by the end",snow?inTxt(S.sn)+" in of snow":waterTxt(S.q)+" in"]);
+  if(S.z>=.01)facts.push(["Ice on trees and roads",waterTxt(S.z)+" in"]);
+  // how sure: the other hourly model beside it
+  const run=s=>s.init?`${s.name} (${s.init.split(" ")[0]} run)`:s.name,o=S.other;let sure="";
+  if(o){if(!o.ev)sure=`The ${run(o.src)} stays dry here, so this could miss.`;
+    else{const c2=ch&&o.talk.slice(1).find(x=>x.k===ch.k),d=ch&&c2?Math.round((c2.a-ch.a)/36e5):Math.round((o.ev.t0-S.t0)/36e5),what=ch&&c2?"changes over":"starts",amt=snow||o.ev.sn>=.1?`${inTxt(o.ev.sn)} in of snow`:`${waterTxt(o.ev.q)} in`;
+      sure=ch&&!c2?`The ${run(o.src)} has no change to ${PT[ch.k][0].toLowerCase()} here and shows ${amt}.`:`The ${run(o.src)} ${what} ${d===0?"at the same time":`${Math.abs(d)} hour${Math.abs(d)>1?"s":""} ${d>0?"later":"earlier"}`} and shows ${amt}.`}}
+  else sure="Only one hourly model reaches this far, so the times can still move.";
+  return h("section",{class:"wk ptl",id:"timeline"},[...head,h("p",{class:"ptl-say",text:W.say}),bar,tk,
+    h("div",{class:"ptl-f"},facts.map(([k,v])=>h("div",{},[h("b",{text:v}),h("span",{text:k})]))),
+    h("p",{class:"note",text:`How sure: ${sure} The timeline is the ${run(S.src)}, hour by hour. The day cards below use about 150 ensemble runs, so their amounts can differ.`})])}
+// ---------------------------------------------------------------- Snow day chance (just for fun)
+// Inches of overnight snow that usually close schools, by state: our own rough guide (the South closes for a dusting, the snow belt doesn't).
+const SD_IN={AL:.5,AR:1,AZ:2,CA:3,CO:7,CT:5,DC:2.5,DE:2.5,FL:.3,GA:.6,IA:5,ID:6,IL:5,IN:4,KS:3,KY:2.5,LA:.4,MA:6,MD:2.5,ME:8,MI:6,MN:8,MO:3,MS:.5,MT:9,NC:1.2,ND:9,NE:5,NH:7,NJ:4,NM:3,NV:4,NY:6,OH:4,OK:2,OR:2.5,PA:4,RI:5,SC:.7,SD:7,TN:1.2,TX:.7,UT:7,VA:2,VT:8,WA:2.5,WI:7,WV:4,WY:9,AK:12};
+// Weekends, the common holidays, the days around Thanksgiving, winter break and summer. key = "YYYY-MM-DD"
+function schoolDay(key){const[y,m,d]=key.split("-").map(Number),wd=new Date(Date.UTC(y,m-1,d)).getUTCDay(),nth=Math.ceil(d/7);
+  if(wd===0||wd===6)return false;if(m===12&&d>=23||m===1&&d<=2)return false;if(m===6&&d>=10||m===7||m===8&&d<=20)return false;
+  if(wd===1&&(m===1||m===2)&&nth===3)return false;                                             // MLK Day, Presidents' Day
+  if(m===9&&wd===1&&nth===1||m===5&&wd===1&&d>=25)return false;                               // Labor Day, Memorial Day
+  if(m===11){const th=1+(4-new Date(Date.UTC(y,10,1)).getUTCDay()+7)%7+21;if(d>=th-1&&d<=th+1)return false}
+  return true}
+function snowDayOdds(a,ens,dets,hrly,tz){
+  const now=Date.now(),need=SD_IN[a.st];if(!need)return null;
+  // the next school morning, if it's within three days (so Friday evening shows Monday)
+  let t6=null,key="";const early=FC.hourOf(now,tz)<9;for(let t=Math.floor(now/36e5)*36e5-9*36e5,n=0;n<96&&t6==null;n++,t+=36e5){const k=FC.dayKey(t,tz);if(FC.hourOf(t,tz)===6&&(t>now||early&&k===FC.dayKey(now,tz))&&schoolDay(k)){t6=t;key=k}}
+  if(t6==null)return null;
+  const A=t6-12*36e5,B=t6+4*36e5,mem=[];                                                        // 6 PM the evening before to 10 AM
+  ens.forEach(e=>{const X=e.s;if(!X||!X.ap[e.id])return;const g=e.m.ensmeteo.tag,r0=Date.UTC(+g.slice(0,4),+g.slice(4,6)-1,+g.slice(6,8),+g.slice(8,10));if(r0+Math.max(...X.hours)*36e5<B)return;
+    X.ap[e.id].forEach(row=>{let s=0,n=0;row.forEach((v,i)=>{if(v==null)return;const b=r0+X.hours[i]*36e5,w=i>0?Math.min(6,X.hours[i]-X.hours[i-1]):6,ov=(Math.min(b,B)-Math.max(b-w*36e5,A))/(w*36e5);if(ov>0){s+=v/X.scale*ov;n++}});if(n)mem.push(s)})});
+  if(mem.length<20)return null;
+  const F=FC.hours(dets,hrly),s=F.src(t6),T=F.val("t2m",t6+36e5)??F.val("t2m",t6),W=F.val("wind",t6),i6=s&&s.v.p1?s.hrs.findIndex(x=>x>=t6):-1,still=i6>=0?s.v.p1[i6]>=.005&&s.v.ty&&s.v.ty[i6]===1:null;
+  const zr=(()=>{const g=x=>{const p=x.v.zr&&F.at(x,"zr",Math.max(A,x.hrs[0])),q=x.v.zr&&F.at(x,"zr",B);return p==null||q==null||p===undefined||q===undefined?null:Math.max(0,q-p)};const v=F.fine.concat(F.glob).map(g).filter(x=>x!=null);return v.length?FC.med(v):0})();
+  const chill=T!=null&&W>3&&T<=50?35.74+.6215*T-35.75*W**.16+.4275*T*W**.16:T;
+  const eff=x=>x*(still?1.2:1)*(T!=null&&T>=35?.55:1)+zr*need*6+(chill!=null&&chill<=-25?need*.8:0);
+  const curve=(x,c)=>x<.1?0:Math.min(1,x/(.35*c))/(1+Math.exp(-(x-c)/(.14*c+.1))),mean=v=>v.reduce((p,q)=>p+q,0)/v.length;
+  const E=mem.map(eff),closed=Math.round(100*mean(E.map(x=>curve(x,need)))),any=Math.max(closed,Math.min(97,Math.round(100*mean(E.map(x=>curve(x,need*.55))))));
+  const med=FC.med(mem);if(any<5&&med<.5)return null;
+  const why=[med>=.1?`${inTxt(med)} in of snow overnight, most likely`:"Most runs have no snow overnight"];if(zr>=.02)why.push(`${waterTxt(zr)} in of ice`);
+  if(still!=null&&med>=.1)why.push(still?"Still snowing at 6 AM":"Snow done by 6 AM");if(T!=null)why.push(`${Math.round(T)}° at bus time`);if(chill!=null&&chill<=-25)why.push(`Feels like ${Math.round(chill)}°`);
+  why.push(need<=1?`A dusting is a big deal in ${a.st}`:`It usually takes about ${Math.round(need)} in to close schools in ${a.st}`);
+  const day=new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"long",month:"long",day:"numeric"}).format(new Date(t6));
+  if(globalThis.SDBG)console.warn("sd",need,med,FC.pct(mem,.9),zr,T,still,chill);return{any,closed:Math.min(closed,any),delay:any-Math.min(closed,any),why,day,word:any<15?"Set your alarm":any<40?"Don't count on it":any<60?"Could go either way":any<80?"Looking good":"Get the sled ready"}}
+function snowDayBox(o,a,share){
+  if(!o)return null;const ns="http://www.w3.org/2000/svg",el=(n,at,t)=>{const e=document.createElementNS(ns,n);for(const k in at)e.setAttribute(k,at[k]);if(t!=null)e.textContent=t;return e};
+  const g=el("svg",{viewBox:"0 0 150 150",width:150,height:150,role:"img","aria-label":`${o.any}% chance of a delay or closing`}),C=2*Math.PI*62;
+  g.append(el("circle",{cx:75,cy:75,r:62,fill:"none",stroke:"#1c3a58","stroke-width":15}),el("circle",{cx:75,cy:75,r:62,fill:"none",stroke:"#f2a900","stroke-width":15,"stroke-linecap":"round","stroke-dasharray":`${(C*o.any/100).toFixed(1)} ${C.toFixed(1)}`,transform:"rotate(-90 75 75)"}),
+    el("text",{x:75,y:80,"text-anchor":"middle","font-size":40,"font-weight":700,"font-family":"Barlow Condensed",fill:"#fff"},o.any+"%"),el("text",{x:75,y:99,"text-anchor":"middle","font-size":12.5,fill:"#b9c8d8"},"delay or closing"));
+  return h("section",{class:"wk sday",id:"snowday"},[g,h("div",{},[h("h3",{text:"Snow day chance"}),h("p",{class:"ptl-sub",text:`${a.n} · ${o.day}`}),h("p",{class:"ptl-say",text:o.word}),
+    h("p",{class:"sday-b",text:`${o.delay}% delay · ${o.closed}% closed · ${100-o.any}% normal day`}),h("div",{class:"sday-w"},o.why.map(t=>h("span",{text:t}))),
+    h("p",{class:"note",text:"Just for fun. Your school makes the call. Hidden on weekends, holidays and summer break."}),h("button",{class:"fsb",type:"button",text:"Share my snow day chance",onclick:share})])])}
+// ---------------------------------------------------------------- Shareable forecast pictures: square (1080 x 1080) and tall (1080 x 1920)
+// What the picture says: the first snow, ice or rain in the next three days, or the weather today when it's dry
+function cardFacts(a,days,story,tz){
+  const V=days.filter(d=>d.view),nm=d=>d.i===0?"today":d.i===1?"tomorrow":"on "+d.label,date=new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"short",month:"short",day:"numeric"}).format(new Date());if(!V.length)return null;
+  const p=x=>Math.round(x*100)+"%",near=V.filter(d=>d.i<3),d=near.find(d=>d.view.wet&&(d.view.icy||d.view.snowy&&d.view.s50>=.5||d.view.q50>=.1)),x=d&&d.view,o={town:a.n,date,days:V.slice(0,5).map(d=>({n:d.i===0?"Today":new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"short"}).format(new Date(d.ms)),t:`${Math.round(d.hi)}°${d.lo==null?"":" / "+Math.round(d.lo)+"°"}`,k:d.view.kind,c:/ice/i.test(d.view.kind)?"#f29ac6":/snow/i.test(d.view.kind)?"#9cc8f7":/rain|shower/i.test(d.view.kind)?"#9fd4a8":"#ffd98a"}))};
+  const inch=v=>v<1?"<1\"":Math.round(v)+'"';
+  if(!d){const t=V[0];Object.assign(o,{head:t.view.kind+" "+nm(t),big:Math.round(t.hi)+"°",sub:["high "+nm(t),t.lo==null?"":`low ${Math.round(t.lo)}° ${t.i===0?"tonight":"at night"}`,`${p(t.view.chance)} chance of rain or snow`]})}
+  else if(x.snowy&&x.s50>=.5&&!x.icy)Object.assign(o,{head:"Snow "+nm(d),big:inch(x.s50),sub:["most likely",x.s90!=null&&x.s90>x.s50+.5?`up to ${inch(x.s90)} possible`:"",`${p(x.s1)} of model runs show 1" or more`],map:"snow_tot"});
+  else if(x.icy)Object.assign(o,{head:"Ice possible "+nm(d),big:waterTxt(x.zr)+'"',sub:["of ice on trees and roads","in the typical model",`${p(x.chance)} chance of rain or snow`],map:"zr_tot"});
+  else Object.assign(o,{head:(x.kind.replace(/ possible$/,"")||"Rain")+" "+nm(d),big:waterTxt(x.q50)+'"',sub:["most likely",x.q90>x.q50+.05?`up to ${waterTxt(x.q90)}" possible`:"",`${p(x.chance)} chance of rain or snow`],map:"qpf_tot"});
+  if(d&&story&&!story.dry&&FC.dayKey(story.t0,tz)<=d.key&&FC.dayKey(story.t1,tz)>=d.key)o.story=story;
+  o.to=d?d.ms+24*36e5:0;return o}
+async function drawCard(o,tall,tz,map){
+  const W=1080,H=tall?1920:1080,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d"),X=tall?70:64;
+  try{await Promise.all([document.fonts.load('700 60px "Barlow Condensed"'),document.fonts.load('600 40px "Barlow Condensed"')])}catch(e){}
+  const font=(s,w=700)=>{c.font=`${w} ${s}px "Barlow Condensed",Barlow,system-ui,sans-serif`},txt=(t,x,y,s,col,w=700,al="left",max=0)=>{let z=s;font(z,w);while(max&&c.measureText(t).width>max&&z>18)font(z-=2,w);c.textAlign=al;c.fillStyle=col;c.fillText(t,x,y);return z};
+  const rr=(x,y,w,ht,r,f)=>{c.beginPath();c.roundRect?c.roundRect(x,y,w,ht,r):c.rect(x,y,w,ht);c.fillStyle=f;c.fill()};
+  c.fillStyle="#0a1b30";c.fillRect(0,0,W,H);c.textBaseline="alphabetic";
+  const ls=tall?1.95:1.5;c.save();c.translate(X-6,tall?86:50);c.scale(ls,ls);c.strokeStyle="#fff";for(const[f,d,w]of LOGO){const q=new Path2D(d);c.fillStyle=f;c.fill(q);if(w){c.lineWidth=w;c.stroke(q)}}c.restore();
+  txt(o.date,W-X,tall?142:96,34,"#cfdbe8",600,"right");
+  let y=tall?300:236;txt(o.town.replace(/ (International|Regional|Municipal|Memorial|County|Executive)?( Airport)( \/.*)?$/,"").replace(/ \/.*/,""),X,y,100,"#fff",700,"left",W-2*X);y+=74;txt(o.head,X,y,62,"#f2a900",700,"left",W-2*X);
+  // the big number with three short lines beside it
+  y+=tall?276:280;const z=txt(o.big,X-6,y,tall?310:300,"#fff",700,"left",560),bw=(font(z),c.measureText(o.big).width),sub=o.sub.filter(Boolean),lh=58;
+  sub.forEach((t,i)=>txt(t,X+bw+30,y-8-(sub.length-1-i)*lh,46,"#cfdbe8",600,"left",W-X-(X+bw+30)));
+  y+=tall?60:84;
+  const tiles=(L,ht)=>{const g=18,w=(W-2*X-g*(L.length-1))/L.length;L.forEach((d,i)=>{const x=X+i*(w+g);rr(x,y,w,ht,26,"#12304c");txt(d.n,x+w/2,y+ht*.27,36,"#cfdbe8",700,"center");txt(d.t,x+w/2,y+ht*.62,54,"#fff",700,"center",w-24);txt(d.k,x+w/2,y+ht*.87,30,d.c,600,"center",w-20)});y+=ht};
+  // no map to show (dry week, or the maps didn't load): the week as a list
+  const L5=L=>{const ht=Math.min(150,(H-190-y)/L.length-16);L.forEach(d=>{rr(X,y,W-2*X,ht,26,"#12304c");const m=y+ht/2+17;txt(d.n,X+34,m,50,"#fff");txt(d.k,X+200,m-2,42,d.c,600,"left",420);txt(d.t,W-X-34,m,54,"#fff",700,"right");y+=ht+16})};
+  if(o.story){const S=o.story,{a:t0,b:t1}=storySpan(S),k=(W-2*X)/(t1-t0),bh=tall?96:120;c.save();c.beginPath();c.roundRect?c.roundRect(X,y,W-2*X,bh,20):c.rect(X,y,W-2*X,bh);c.clip();
+    S.seg(S.hrs.filter(q=>q.t>t0&&q.t<=t1)).forEach(q=>{const x=X+(q.a-t0)*k,w=(q.b-q.a)*k;c.fillStyle=q.k<0?"#23425f":PTD[q.k];c.fillRect(x+1.5,y,w-3,bh);const n=q.k<0?"Dry":PT[q.k][0];font(42);if(c.measureText(n).width+30<w)txt(n,x+18,y+bh/2+15,42,q.k<0?"#fff":"#06182e")});c.restore();
+    const cl=storyWords(S,tz).clock,M=storyTicks(S,t0,t1);M.forEach((t,i)=>txt(cl(t),X+(t-t0)*k,y+bh+48,36,"#cfdbe8",600,i===0?"left":i===M.length-1?"right":"center"));y+=bh+(tall?84:60)}
+  else if(!tall&&o.days)tiles(o.days.slice(0,4),190);
+  if(o.lines)o.lines.forEach((t,i)=>txt(t,X,y+44+i*58,42,"#cfdbe8",600,"left",W-2*X));
+  if(tall&&o.days&&!map){L5(o.days)}
+  else if(tall&&o.days){tiles(o.days.slice(o.story?1:0,o.story?4:3),200);y+=28}
+  if(tall&&map){const mw=W-2*X,mh=H-150-y,s=Math.min(mw/map.width,mh/map.height),dw=map.width*s,dh=map.height*s;c.save();c.imageSmoothingQuality="high";c.beginPath();const mx=(W-dw)/2,my=y+(mh-dh)/2;c.roundRect?c.roundRect(mx,my,dw,dh,22):c.rect(mx,my,dw,dh);c.clip();c.drawImage(map,mx,my,dw,dh);c.restore()}
+  txt(o.foot||"Get yours free",X,H-(tall?66:46),tall?38:32,"#cfdbe8",600);txt("communicatewx.com",W-X,H-(tall?66:46),tall?66:54,"#f2b230",700,"right");
+  return cv}
+// the newest total map for the town's state that covers the day on the card, for the tall picture; none is fine
+async function cardMap(a,o){if(!o.map)return null;try{const pid=o.map,rid="s_"+a.st.toLowerCase();for(const id of["gfs","ifs","nam"]){const m=(M.models||[]).find(x=>x.id===id&&x.hp),p=m&&(m.params||[]).find(x=>x.id===pid),L=p&&p.regions&&p.regions[rid];if(!L||!L.length)continue;
+    const want=(o.to-Date.parse(m.run+"Z"))/36e5,f=L.reduce((b,v)=>Math.abs(v-want)<Math.abs(b-want)?v:b,L[0]),u=await hpThumb(m,rid,pid,f);if(!u)continue;const im=new Image();im.src=u;await im.decode();return im}}catch(e){}return null}
+// The panel under the town name: both pictures, each with one button (share sheet on phones, download elsewhere)
+async function sharePanel(box,o,a,tz,name){
+  box.hidden=false;box.replaceChildren(h("p",{class:"note",text:"Making your pictures…"}));
+  try{const map=await cardMap(a,o),[sq,ta]=[await drawCard(o,false,tz,null),await drawCard(o,true,tz,map)],msg=h("p",{class:"note",role:"status"}),touch=matchMedia("(pointer:coarse)").matches&&navigator.canShare;
+    const give=(cv,n)=>cv.toBlob(async b=>{if(!b){msg.textContent="Couldn't make the picture.";return}const f=new File([b],n,{type:"image/png"});
+      if(touch&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e&&e.name==="AbortError")return}}
+      const l=h("a",{href:URL.createObjectURL(b),download:n});document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(l.href),4000);msg.textContent="Saved. Look in your downloads."},"image/png");
+    const one=(cv,t,n)=>{cv.setAttribute("role","img");cv.setAttribute("aria-label",`${o.town}: ${o.head}, ${o.big}`);return h("figure",{},[cv,h("button",{class:"fsb",type:"button",text:(touch?"Share ":"Save ")+t,onclick(){give(cv,n)}})])};
+    box.replaceChildren(h("div",{class:"fshare-h"},[h("h3",{text:"Share this forecast"}),h("button",{class:"fsb fshare-x",type:"button",text:"Close",onclick(){box.hidden=true}})]),h("div",{class:"fshare-r"},[one(sq,"square",name+"-post.png"),one(ta,"tall (stories)",name+"-story.png")]),msg);
+    box.scrollIntoView({block:"nearest",behavior:"smooth"})}
+  catch(e){console.warn("share picture:",e);box.replaceChildren(h("p",{class:"note",text:"Couldn't make the picture. Try again in a minute."}))}}

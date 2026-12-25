@@ -305,6 +305,8 @@ def models_step():
         for p in prev:
             if p not in keep: DELETE.append(f"h/{mid}/{p['tag']}/")
         entry["prev"] = keep
+        import change
+        if mid in change.MODELS and old and old.get("tag") != tag: DELETE.extend(change.prefix(mid, p["tag"]) for p in prev[change.KEEP - 1:change.KEEP])     # records for the change maps
         if old and old.get("pack") and not old.get("hp"): DELETE.append(f"{mid}/")                                    # old one-file-per-map layout
         MODELS.append(entry)
     for mid, iso in runs.items():

@@ -35,6 +35,10 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - Wyatt's browser pane for live checks (ask first if heavy; it uses a lot of usage).
 
 ## Open to-do list
+- **Dec 25**: five features. Things a new chat should know:
+  - Change maps: products `d_snow_tot`, `d_qpf_tot`, `d_z500`, `d_msl`, `d_t2m` (models.py PARAMS, `only=` regions). scripts/change.py keeps a record per hour at R2 `acc/{model}c/{run}/`; build.py and watcher.py delete runs older than `change.KEEP`. The Models page opens them only from the Trend button (`CHG`, `trSync()` in app.js).
+  - `simir` = simulated infrared: HRRR field SBT124; GFS through its own model `gfssat` (class GFSSat, goessimpgrb2 files, rides with the ensemble builds).
+  - forecast.js bottom half: `precipStory`/`timelineBox`, `snowDayOdds` (state guide `SD_IN`, `schoolDay()`), `cardFacts`/`drawCard`/`sharePanel`. `d.snE` = ensemble snow, used by `FC.sentence`.
 - **Dec 20**: Model groups in app.js `MGROUPS` / `mgroup()`: SHORT_IDS (now incl. ukmo), TROP_IDS (hafs, group "trop", `always:true` so the Models page shows it even with no storm, `empty` text in the menu), LONG_IDS (gefsx, gfswave). Meteograms tabs (nlModelTabs) still hide empty groups.
   Places: `PLACE` / `withPlace(a)` / `placeMatches()` / `loadPlaces()` in learn.js. localStorage `cwx.place` = {n,st,lat,lon,ap}; it applies only while `meteoAirport` === ap, so picking an airport from the list (which clears it) returns to airport names. withPlace swaps in the town name and the town's lat/lon; `nwsAlerts` asks weather.gov for that point first when `a.place`, IEM's airport zone as backup. Used by myTown() (Home, radar, tools), forecast.js (not on towns/*.html landing pages), outlooks.js, header search (nlSearch adds "City" hits). `site/places.json` = [name, ST, lat*100, lon*100, ZIP count] from `scripts/make_places.py`.
   Theme: app.js sets `data-theme` from prefers-color-scheme when nothing is saved (and follows changes), so `[data-theme=dark]` CSS also covers system dark mode.

@@ -1196,3 +1196,31 @@ html.nl.phone .acc-bar{grid-template-columns:minmax(0,104px) 1fr 52px}
 html.nl.phone .nl-meteotitle{z-index:auto} /* or the airport list opens underneath its own dark cover and can't be tapped */
 html.nl.phone .acc-card .tw{overflow-x:auto;max-width:100%;margin-left:0;margin-right:0}
 html.nl.phone .side .pclose,html.nl.phone .modwrap>.side.reg .pclose{background:var(--acc)!important;color:#111!important;width:auto;box-shadow:none} /* "Done" was black on black in dark mode */
+
+/* ---------- My Forecast: rain, snow and ice timeline, snow day chance, share pictures ---------- */
+html.nl{--tl-dry:#dfe7ef}html.nl[data-theme=dark]{--tl-dry:#23425f}
+html.nl :is(.ptl,.sday,.fshare) h3{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 4px}
+html.nl .ptl-sub{margin:0;color:var(--mute);font-size:15px}
+html.nl .ptl-say{font:700 32px/1.12 "Barlow Condensed",sans-serif;margin:10px 0 14px}html.nl .ptl-none .ptl-say{font-size:24px;margin:8px 0 0}
+html.nl .ptl-bar{display:flex;height:56px;border-radius:14px;overflow:hidden;gap:2px}
+html.nl .ptl-bar div{min-width:0;display:flex;align-items:center;padding-left:12px;overflow:hidden;font:700 20px "Barlow Condensed",sans-serif;white-space:nowrap}
+html.nl .ptl-bar div:empty{padding:0}html.nl .ptl-bar .dry{background:var(--tl-dry);color:var(--ink)}
+html.nl .ptl-tk{position:relative;height:22px;margin-top:6px;color:var(--mute);font-size:14px}
+html.nl .ptl-tk span{position:absolute;transform:translateX(-50%);white-space:nowrap}html.nl .ptl-tk span:first-child{transform:none}html.nl .ptl-tk span:last-child{transform:translateX(-100%)}
+html.nl .ptl-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+html.nl .ptl-f div{background:var(--bg);border-radius:16px;padding:12px 16px}html.nl .ptl-f b{display:block;font:700 24px/1.15 "Barlow Condensed",sans-serif}html.nl .ptl-f span{font-size:14px;color:var(--mute)}
+html.nl .ptl .note{margin:12px 0 0}
+html.nl .fcast>.sday{background:#0f2336;color:#fff;display:flex;gap:30px;align-items:center}html.nl .sday svg{flex:none}
+html.nl .sday :is(.ptl-sub,.note){color:#b9c8d8}html.nl .sday .ptl-say{margin:8px 0 4px}html.nl .sday-b{margin:0;font-weight:600}
+html.nl .sday-w{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}html.nl .sday-w span{background:#1c3a58;border-radius:99px;padding:7px 14px;font-size:15px}html.nl .sday .note{margin:0 0 12px}
+html.nl .fc-town{flex-wrap:wrap}html.nl .fshare[hidden],html.nl .fc-share[hidden]{display:none}
+html.nl .fshare{background:var(--pn);border:0;border-radius:var(--r);box-shadow:var(--sh);padding:20px 22px;margin-bottom:14px}
+html.nl .fshare-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}html.nl .fsb{border:0;border-radius:999px;background:#f2a900;color:#111;font:700 14.5px Barlow,sans-serif;padding:10px 18px;cursor:pointer}html.nl .fsb:hover{background:#ffbf1f}html.nl .fshare .fshare-x{background:var(--bg);color:var(--ink)}
+html.nl .fshare-r{display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap}html.nl .fshare figure{margin:0;display:grid;gap:10px;justify-items:start}
+html.nl .fshare canvas{height:440px;width:auto;border-radius:16px;display:block}
+html.nl.phone .ptl-say{font-size:26px}html.nl.phone .ptl-f{grid-template-columns:1fr 1fr}html.nl.phone .ptl-bar div{font-size:16px;padding-left:7px}
+html.nl.phone .fcast>.sday{flex-direction:column;align-items:flex-start;gap:14px}html.nl.phone .fshare canvas{height:auto;width:100%;max-width:300px}
+/* Models: Trend bar (Change map, Side by side, Loop) and the change map's colour key */
+html.nl .trseg{display:inline-flex;gap:6px;flex-wrap:wrap}html.nl .trseg button{border:0;border-radius:999px;background:var(--bg);color:var(--ink);font:700 14.5px Barlow,sans-serif;padding:8px 15px;cursor:pointer}
+html.nl .trseg button[aria-pressed=true]{background:var(--acc);color:#111}html.nl .trseg button:disabled{opacity:.45;cursor:default}html.nl .cmpbar .note,html.nl .trkey .note{margin:0;font-size:13px}
+html.nl .trkey{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:0 0 10px;font-size:14px}html.nl .trkey span{display:inline-flex;align-items:center;gap:7px}html.nl .trkey i{width:16px;height:16px;border-radius:5px}

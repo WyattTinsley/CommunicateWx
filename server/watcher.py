@@ -131,6 +131,8 @@ def publish(mid, run, st):
         old = st.get("entry") or {}
         st["prev"] = [{k: old.get(k) for k in ("tag", "run", "init", "v", "nh", "base")}] + [p for p in st.get("prev", []) if p.get("tag") != tag]
         st.setdefault("drop", []).append(f"{DP}acc/{mid}/{st['tag']}/")
+        import change                                      # small records for the change maps: the last few runs stay
+        if mid in change.MODELS: st["drop"].extend(change.prefix(mid, p["tag"]) for p in st["prev"][change.KEEP - 1:change.KEEP])
         st["drop"].extend(f"{DP}h/{mid}/{p['tag']}/" for p in st["prev"][4:]); st["prev"] = st["prev"][:4]
     entry["prev"] = st.get("prev", [])
     mr = [tag] + [t for t in st.get("mruns", [st["tag"]] if st.get("tag") else []) if t != tag]

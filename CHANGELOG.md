@@ -3,6 +3,15 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 25, 2026
+
+- **Rain, snow and ice timeline on My Forecast** (`precipStory` in site/forecast.js): the next spell of rain, snow or ice hour by hour from one hourly model (the HRRR, or the RRFS when it sees the end of the storm), with the changeover, the heaviest hour and the totals, and how the other hourly model compares.
+- **Share forecast** makes two pictures in the browser, 1080 x 1080 and 1080 x 1920. Phones open the share sheet, computers download. Nothing is uploaded.
+- **Snow day chance**, just for fun: each ensemble run's snow from 6 PM to 10 AM, ice, wind chill and the temperature at bus time, against a rough guide to how much snow closes schools in each state (`SD_IN`). Hidden on weekends, common holidays, winter break and summer.
+- **Change maps** (scripts/change.py): newest run minus the run before it for snowfall, precipitation, 500 mb heights, pressure and temperature, on GFS, Euro, Euro AI, AI GFS and Canadian. Behind the Trend button. Totals are compared over the same hours. Each run saves a small record for the next one, so the first change maps come with the second run after this update.
+- **Simulated satellite (infrared)**: in the HRRR's product list, and for the GFS as its own small model, GFS Satellite, because NOAA posts those files about 6 minutes after each GFS hour (to day 7.5).
+- **Snow amounts match.** The week headline on Home and My Forecast used the middle of the main models while the day cards used the ensembles, so one town could show 5 in and 3.1 in. Both now use the ensembles.
+
 ## December 24, 2026
 
 - **New snowfall maps, one scale everywhere** (SNOW_LV and SNOW_C in scripts/models.py, SNOW_SCALE in site/learn.js): totals at 10:1 and Kuchera, 24 hour, 6 hour, 7 day, snow depth change, ensemble members, the Meteograms tables and Observations. Steps of half an inch up to 10 inches and one inch up to 48, on a white background with thin black lines, faint county lines on zoomed maps, and the amounts printed across the map instead of at cities. Gray under 2 inches, aqua to deep blue 2 to 6, violet to 10, magenta to peach to 20, mint and green to 38, lavender to 48, plum above. Coarse models are drawn on a finer grid so edges are smooth, and never beyond the model's own highest or lowest value. Member maps draw about 8 times faster.
