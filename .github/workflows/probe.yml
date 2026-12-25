@@ -19,4 +19,4 @@ jobs:
       - run: python scripts/checks/${{ inputs.script || 'probe_audit.py' }} 2>&1 | tee probe.txt
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: probe-out-${{ matrix.os }}, path: "probe-out/", if-no-files-found: ignore, retention-days: 2 }
+        with: { name: "probe-out-${{ matrix.os }}", path: "probe-out/", if-no-files-found: ignore, retention-days: 2 }
