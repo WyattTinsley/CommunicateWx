@@ -156,6 +156,9 @@ jobs:
             up aws s3 cp packs s3://$R2_BUCKET --recursive --exclude "*.json" --endpoint-url "$R2_ENDPOINT" --only-show-errors --content-type application/octet-stream --cache-control "public, max-age=31536000, immutable"
             up aws s3 cp packs s3://$R2_BUCKET --recursive --exclude "*" --include "*.json" --endpoint-url "$R2_ENDPOINT" --only-show-errors --content-type application/json --cache-control "public, max-age=86400"
           fi
+      - name: iPhone app test page (hidden, at communicatewx.com/iphone-test.html)   # before the minify step, which changes phone.js
+        continue-on-error: true
+        run: python ios/prepare.py --web
       - name: Minify scripts and styles (smaller downloads; the repo keeps the readable copies)
         continue-on-error: true
         run: |

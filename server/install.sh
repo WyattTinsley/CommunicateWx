@@ -20,7 +20,7 @@ echo "== code"
 if [ -d "$APP/.git" ]; then git -C "$APP" pull -q; else git clone -q --depth 1 "$REPO" "$APP"; fi
 python3 -m venv "$APP/.venv"
 "$APP/.venv/bin/pip" install -q --upgrade pip
-"$APP/.venv/bin/pip" install -q -r "$APP/requirements.txt" -r "$APP/server/requirements.txt" boto3
+"$APP/.venv/bin/pip" install -q -r "$APP/requirements.txt" boto3
 
 echo "== R2 keys"
 if [ ! -s /etc/cwx.env ]; then

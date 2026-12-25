@@ -1,6 +1,6 @@
 """Alerts to iPhones that have the app closed: National Weather Service alerts, and rain or snow about to start.
 
-Two parts in one process, started by watcher.py when the Apple key is there (APNS_* in /etc/cwx.env, see PROJECT_NOTES.md):
+Not running yet: it needs Apple's key (APNS_* below, see PROJECT_NOTES.md). Two parts in one process:
   sign-up   a small HTTPS server on port 8443, behind Cloudflare as alerts.communicatewx.com. The app posts the phone's
             address, its places and its choices to /v1/signup, and /v1/remove deletes them.
   sending   once a minute it reads every active US alert, and every new radar scan (server/radar.py's own files), and sends

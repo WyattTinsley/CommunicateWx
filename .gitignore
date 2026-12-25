@@ -6,3 +6,4 @@ ios/www/
 ios/*.xcodeproj/
 ios/*/Info.plist
 ios/*/*.entitlements
+site/iphone-test.*
