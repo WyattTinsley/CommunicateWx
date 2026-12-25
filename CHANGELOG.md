@@ -5,6 +5,13 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **Snow pages** (site/snow.js, new Snow tab). *Is your state getting snow?* shows the chance of 1 inch or more in 7 days at the best town in each state, with a page for every state made by the build (snow-ohio.html and so on). *Who got the most snow?* maps the last 48 hours of snow reports. *This winter's snow race* compares snow since July 1 with normal. All three have a share picture. The numbers come from the new hourly job scripts/snowdata.py.
+- **Why rain, and not snow** on My Forecast: when it's too warm aloft for snow, a chart of the GFS temperature by height shows which layer melts it.
+- **Next 2 hours** on My Forecast: the first hour moves the current radar along, the second hour comes from the HRRR, and the airport's own report wins for the first few minutes.
+- **New maps:** daily highs and lows (NBM), 5, 7 and 10-day average temperature against normal (GFS, Euro, Euro AI, AI GFS, Canadian, GEFS), smoke at the ground and in the whole sky (HRRR), city zooms for 12 metro areas (HRRR) and a new Seasonal model, CFSv2, for the next 5 months. They start with each model's next run after this update.
+- **Quick picks** above the map: High or Low, 5, 7 or 10 days, the city, the month.
+- **Weather box for other websites** (weather-box.html makes the code, box.html is the box): conditions and 3 days, or snow chances, for any town. No ads and no visitor counting inside the box.
+- **New York City** was placed about 50 miles too far east, on Long Island, when it was picked by name. Fixed in site/places.json and scripts/make_places.py.
 - **Rain, snow and ice timeline on My Forecast** (`precipStory` in site/forecast.js): the next spell of rain, snow or ice hour by hour from one hourly model (the HRRR, or the RRFS when it sees the end of the storm), with the changeover, the heaviest hour and the totals, and how the other hourly model compares.
 - **Share forecast** makes two pictures in the browser, 1080 x 1080 and 1080 x 1920. Phones open the share sheet, computers download. Nothing is uploaded.
 - **Snow day chance**, just for fun: each ensemble run's snow from 6 PM to 10 AM, ice, wind chill and the temperature at bus time, against a rough guide to how much snow closes schools in each state (`SD_IN`). Hidden on weekends, common holidays, winter break and summer.

@@ -35,6 +35,13 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - Wyatt's browser pane for live checks (ask first if heavy; it uses a lot of usage).
 
 ## Open to-do list
+- **Dec 25 (second batch)**: eleven features. Things a new chat should know:
+  - Snow pages: `scripts/snowdata.py` (workflow snowdata.yml, hourly at :23) writes R2 `x/snow.json` with three parts (states, reports, race). Each part keeps its last good copy for up to a day when a source is down. `site/snow.js` draws all three pages; `site/us.json` holds the state shapes, and `xy()` must keep the same projection. build.py makes `snow-<state>.html` from snow.html, so those files aren't in the repo. No Alaska or Hawaii in the state chances.
+  - A state's percent is for its best town on its own, not "any town in the state".
+  - Weather box: `box.html` runs the normal app.js (init stops early for data-page "box") so it always agrees with My Forecast. It has no analytics on purpose, and must keep working with browser storage blocked.
+  - `next2` and `whyRain` are in site/forecast.js. Next 2 hours needs IEM radar; without it the card stays hidden.
+  - Maps: `AVG_DAYS`/`avg_anom`, `hiday`/`loday`, `smoke`, city regions (`scripts/cities.json`, `CITY_PARAMS`, HRRR only) and the `CFS` class are in models.py. The four HRRR extras add about 13% to HRRR drawing time. Seasonal is measured against CFSv2's own last 8 years, not ERA5 normals, which gave a biased map.
+  - Mocked but not built, on Wyatt's call: live lightning.
 - **Dec 25**: five features. Things a new chat should know:
   - Change maps: products `d_snow_tot`, `d_qpf_tot`, `d_z500`, `d_msl`, `d_t2m` (models.py PARAMS, `only=` regions). scripts/change.py keeps a record per hour at R2 `acc/{model}c/{run}/`; build.py and watcher.py delete runs older than `change.KEEP`. The Models page opens them only from the Trend button (`CHG`, `trSync()` in app.js).
   - `simir` = simulated infrared: HRRR field SBT124; GFS through its own model `gfssat` (class GFSSat, goessimpgrb2 files, rides with the ensemble builds).

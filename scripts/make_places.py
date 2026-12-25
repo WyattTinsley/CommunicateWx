@@ -34,6 +34,8 @@ for la, lo, city, st in Z.values():
     a = acc[(city, st)]
     a[0] += la; a[1] += lo; a[2] += 1
 rows = [[c, s, round(a[0] / a[2]), round(a[1] / a[2]), a[2]] for (c, s), a in acc.items()]
+for r in rows:                                                 # New York has ZIP codes out on Long Island (tax offices), which pulled its average 50 miles east
+    if r[:2] == ["New York", "NY"]: r[2:4] = [4075, -7398]
 rows.sort(key=lambda r: (-r[4], r[0]))
 (SITE / "places.json").write_text(json.dumps(rows, separators=(",", ":"), ensure_ascii=False))
 print(len(rows), "places")

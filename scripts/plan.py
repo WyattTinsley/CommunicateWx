@@ -4,7 +4,7 @@ import datetime as dt, json, os, re, requests
 # Order = priority: GitHub gives this account 20 machines at once and starts jobs in this order, so the quick HRRR
 # goes first, then the slow CMC / AI GFS / Euro AI, then the rest, ensembles last.
 MODELS = {"hrrr": 6, "hafs": 2, "gdps": 7, "aigfs": 7, "aifs": 5, "gfs": 8, "ifs": 6, "rrfs": 5, "gefs": 4, "refs": 4, "ukmo": 4, "eps": 6, "aifsens": 6, "geps": 6, "aigefs": 8, "reps": 2, "gefsx": 3, "hafsb": 2,
-          "rgem": 4, "nbm": 3, "icon": 4, "gfswave": 3, "gfssat": 2}      # model id -> number of parallel shard jobs
+          "rgem": 4, "nbm": 3, "icon": 4, "gfswave": 3, "gfssat": 2, "cfs": 1}      # model id -> number of parallel shard jobs
 now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, minute=0, second=0, microsecond=0)
 
 def newest(step, lag, urls, tries=6):
@@ -35,6 +35,7 @@ FINDERS = {
     "refs": lambda: newest(6, 2, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod/refs.{t:%Y%m%d}/{t:%H}/ensprod/refs.t{t:%H}z.mean.f01.conus.grib2.idx"),
     "gfswave": lambda: newest(6, 3, lambda t: f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{t:%Y%m%d}/{t:%H}/wave/gridded/gfswave.t{t:%H}z.global.0p25.f000.grib2.idx"),
     "gfssat": lambda: newest(6, 3, lambda t: f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{t:%Y%m%d}/{t:%H}/atmos/gfs.t{t:%H}z.goessimpgrb2.0p25.f000.idx"),
+    "cfs": lambda: newest(24, 6, lambda t: f"https://noaa-cfs-pds.s3.amazonaws.com/cfs.{t:%Y%m%d}/00/monthly_grib_01/flxf.01.{t:%Y%m%d}00.{t.year + (t.month + 4) // 12}{(t.month + 4) % 12 + 1:02d}.avrg.grib.grb2.idx"),
     "reps": lambda: newest(6, 3, lambda t: _REPS.format(h="https://hpfx.collab.science.gc.ca", t=t)) or newest(6, 3, lambda t: _REPS.format(h="https://dd.weather.gc.ca", t=t)),
     "hrrr": lambda: newest(1, 1, lambda t: f"https://noaa-hrrr-bdp-pds.s3.amazonaws.com/hrrr.{t:%Y%m%d}/conus/hrrr.t{t:%H}z.wrfsfcf00.grib2.idx"),
     "rrfs": lambda: newest(6, 1, lambda t: f"https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod/rrfs.{t:%Y%m%d}/{t:%H}/rrfs.t{t:%H}z.2dfld.3km.f000.conus.grib2.idx"),
@@ -58,7 +59,7 @@ FINDERS = {
 # Ensembles are heavy (dozens of members per hour) and fill GitHub's 20 job slots; run them every other build
 # (the :11 and :41 ones) so the single models, which people check as each hour lands, never wait behind them.
 ENS = {"eps", "aifsens", "geps", "aigefs", "gefsx", "reps",       # (GEFS Extended: slow, one run a day, so it rides with them)
-       "refs", "ukmo", "gfswave", "gfssat", "hafsb"}                                  # the models added Dec 19 ride with them too, so the quick builds stay as quick as before
+       "refs", "ukmo", "gfswave", "gfssat", "cfs", "hafsb"}                                  # the models added Dec 19 ride with them too, so the quick builds stay as quick as before
 # (Builds started by the previous build are workflow_dispatch too, so this can't depend on how the build started:
 # it used to, and every chained build ran all 26 ensemble jobs and crowded out the single models.)
 if (dt.datetime.now(dt.timezone.utc).minute // 10) % 2:
