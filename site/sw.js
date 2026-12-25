@@ -1,8 +1,8 @@
-// CommunicateWx home screen app helper. It does NOT store maps or website pages (weather has to be fresh, and the site
+// Communicate Weather home screen app helper. It does NOT store maps or website pages (weather has to be fresh, and the site
 // already reloads itself when a new version goes live). Its jobs: if a page can't load because there's no connection,
 // show a friendly offline page instead of the browser's error; and for people who turned on "Notify me", open the
 // right page when an alert notification is tapped and (where the browser allows background checks) look for new alerts.
-const C="cwx-offline-2",SET="cwx-set",OFF="offline.html";
+const C="cwx-offline-3",SET="cwx-set",OFF="offline.html";
 // The phone app (phone.html) does open with no signal: its own few files are kept, always replaced by the newest copy when online.
 const PH="cwx-phone",PHF=/\/(phone\.(html|js|css)|smooth\.js|logo-app\.svg|manifest\.webmanifest)$/;
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll([OFF,"icon-192.png","style.css"])).then(()=>self.skipWaiting()))});

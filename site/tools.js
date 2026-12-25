@@ -1,4 +1,4 @@
-// CommunicateWx tools that need no files of our own: Soundings & Cross Sections (any point, any model, from
+// Communicate Weather tools that need no files of our own: Soundings & Cross Sections (any point, any model, from
 // Open-Meteo's free model API), Observations (IEM station data + NOHRSC observed snowfall) and Race Weather.
 const OM="https://api.open-meteo.com/v1/forecast";
 const SND_P=[1000,975,950,925,900,850,800,750,700,650,600,550,500,450,400,350,300,250,200,150,100];

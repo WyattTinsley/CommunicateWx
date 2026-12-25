@@ -262,7 +262,7 @@ body[data-page=home] main{max-width:none;padding:0}
 .phone body{padding-bottom:72px;font-size:16px}
 .phone .top{height:auto;flex-wrap:nowrap;gap:8px;padding:8px 10px}
 .phone .top nav{display:none}
-.phone .brand{font-size:21px;margin-right:auto}.phone .brand svg{width:147px;height:30px}
+.phone .brand{font-size:21px;margin-right:auto}.phone .brand svg{width:168px;height:28px}
 .phone .top button{padding:6px 8px;font-size:12px;min-height:36px;margin:0}
 .phone main{padding:10px 10px 16px}
 .phone h1{font-size:28px;margin:6px 0 8px}

@@ -1,6 +1,6 @@
 {
- "name": "CommunicateWx",
- "short_name": "CommunicateWx",
+ "name": "Communicate Weather",
+ "short_name": "Communicate Weather",
  "description": "Your forecast, live radar and weather alerts in plain English.",
  "id": "/",
  "start_url": "/phone.html",

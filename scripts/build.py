@@ -144,7 +144,7 @@ def tele_forecasts():
         ax.grid(True, color="#999", alpha=.5, lw=.6); ax.tick_params(labelsize=8)
         ax.set_title(title, loc="left", fontsize=15, fontweight="bold")
         ax.text(.01, .97, "\n".join(lines), transform=ax.transAxes, va="top", fontsize=9, color="#1f4fd8")
-        ax.text(1, 1.02, "CommunicateWx", transform=ax.transAxes, ha="right", fontsize=8)
+        ax.text(1, 1.02, "Communicate Weather", transform=ax.transAxes, ha="right", fontsize=8)
     for n, lv in IDX:
         def one(n=n, lv=lv):
             N, col = n.upper(), f"{n}_index"
@@ -489,9 +489,9 @@ try:
     for slug, a in towns:
         town = f"{a['city']}, {a['st']}"; t = _h.escape(town)
         desc = _h.escape(f"{town} weather forecast: 7-day forecast, chance of rain and snow, snowfall totals and hour-by-hour temperatures from the GFS, Euro, Canadian and AI models. Free, no ads.")
-        p_ = tpl.replace("<title>My Forecast | CommunicateWx</title>", f"<title>{t} Weather Forecast: Rain, Snow &amp; Models | CommunicateWx</title>")
+        p_ = tpl.replace("<title>My Forecast | Communicate Weather</title>", f"<title>{t} Weather Forecast: Rain, Snow &amp; Models | Communicate Weather</title>")
         p_ = _re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{desc}">', p_)
-        p_ = _re.sub(r'<meta property="og:title" content="[^"]*">', f'<meta property="og:title" content="{t} Weather Forecast | CommunicateWx">', p_)
+        p_ = _re.sub(r'<meta property="og:title" content="[^"]*">', f'<meta property="og:title" content="{t} Weather Forecast | Communicate Weather">', p_)
         p_ = _re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{desc}">', p_)
         p_ = p_.replace("https://communicatewx.com/forecast.html", f"https://communicatewx.com/forecast-{slug}.html")
         p_ = _re.sub(r'<body([^>]*)data-page="forecast"', lambda m: f'<body{m.group(1)}data-page="forecast" data-ap="{a["id"]}" data-town="{t}"', p_, count=1)
@@ -504,9 +504,9 @@ try:
     sm.write_text(x)
     # an index page with every town, by state (static links, so search engines find each page)
     gt = (ROOT / "site" / "tropical.html").read_text().split("</head>")[0] + "</head>"
-    gt = gt.replace("<title>Tropical | CommunicateWx</title>", "<title>Town Forecasts: Every State | CommunicateWx</title>").replace("https://communicatewx.com/tropical.html", "https://communicatewx.com/towns.html")
+    gt = gt.replace("<title>Tropical | Communicate Weather</title>", "<title>Town Forecasts: Every State | Communicate Weather</title>").replace("https://communicatewx.com/tropical.html", "https://communicatewx.com/towns.html")
     gt = _re.sub(r'<meta name="description" content="[^"]*">', '<meta name="description" content="Free 7-day weather forecasts with rain and snow chances for towns in every US state, built from every major weather model.">', gt)
-    gt = _re.sub(r'<meta property="og:title" content="[^"]*">', '<meta property="og:title" content="Town Forecasts: Every State | CommunicateWx">', gt)
+    gt = _re.sub(r'<meta property="og:title" content="[^"]*">', '<meta property="og:title" content="Town Forecasts: Every State | Communicate Weather">', gt)
     gt = _re.sub(r'<meta property="og:description" content="[^"]*">', '<meta property="og:description" content="Free 7-day weather forecasts with rain and snow chances for towns in every US state, built from every major weather model.">', gt)
     gt = gt.replace('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>', "")
     bys = {}
@@ -526,8 +526,8 @@ try:
         if st in ("AK", "HI", "PR"): continue          # not in the ensemble snow numbers
         nm = "Washington, DC" if st == "DC" else nm; u = f"snow-{'washington-dc' if st == 'DC' else nm.lower().replace(' ', '-')}.html"
         t_ = f"Is It Going to Snow in {nm}? Chances by Town"; d_ = f"The chance of snow in {nm} in the next 7 days, town by town: 1 inch, 3 inches, the most likely amount and the high end, from about 150 model runs. Updated every hour."
-        p_ = _re.sub(r"<title>[^<]*</title>", f"<title>{t_} | CommunicateWx</title>", tpl)
-        for k_, v_ in (('name="description"', d_), ('property="og:title"', t_ + " | CommunicateWx"), ('property="og:description"', d_)):
+        p_ = _re.sub(r"<title>[^<]*</title>", f"<title>{t_} | Communicate Weather</title>", tpl)
+        for k_, v_ in (('name="description"', d_), ('property="og:title"', t_ + " | Communicate Weather"), ('property="og:description"', d_)):
             p_ = _re.sub(f'<meta {k_} content="[^"]*">', f'<meta {k_} content="{v_}">', p_)
         p_ = p_.replace("https://communicatewx.com/snow.html", f"https://communicatewx.com/{u}")
         p_ = p_.replace('data-title="Is your state getting snow?"', f'data-st="{st}" data-title="Is it going to snow in {nm}?"')
@@ -576,10 +576,10 @@ try:
                 lab = next((p_["label"] for p_ in m.get("params", []) if p_["id"] == pid), pid)
                 t = f"{m['name']} {lab} · {m.get('init', '')}"
                 import html as _h
-                pg = head.replace("<title>Tropical | CommunicateWx</title>", f"<title>{_h.escape(t)} | CommunicateWx</title>")
+                pg = head.replace("<title>Tropical | Communicate Weather</title>", f"<title>{_h.escape(t)} | Communicate Weather</title>")
                 pg = re.sub(r'<meta property="og:title" content="[^"]*">', f'<meta property="og:title" content="{_h.escape(t)}">', pg)
-                pg = re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{_h.escape(m["name"] + " " + lab)} for the US, hour {h_}. Free model maps on CommunicateWx.">', pg)
-                pg = re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{_h.escape(m["name"] + " " + lab)} for the US. Free model maps on CommunicateWx.">', pg)
+                pg = re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{_h.escape(m["name"] + " " + lab)} for the US, hour {h_}. Free model maps on Communicate Weather.">', pg)
+                pg = re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{_h.escape(m["name"] + " " + lab)} for the US. Free model maps on Communicate Weather.">', pg)
                 pg = pg.replace("https://communicatewx.com/og-image.png", f"https://communicatewx.com/og/{m['id']}-{pid}.webp?v={m['tag']}{h_}")
                 pg = re.sub(r'<meta property="og:image:(width|height)" content="\d+">', "", pg).replace("https://communicatewx.com/tropical.html", f"https://communicatewx.com/map-{m['id']}-{pid}.html")
                 pg = pg.replace('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>', "")
