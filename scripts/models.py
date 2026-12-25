@@ -707,6 +707,12 @@ class IFS(_ECMWFOpen):
     id, name, run_step, path = "ifs", "ECMWF IFS", 6, "ifs"
     @classmethod
     def hours_for(cls, run): return list(range(0, 145, 6)) if run.hour in (6, 18) else _ECMWFOpen.hours
+    @classmethod
+    def ready(cls, run, f):
+        """Is this hour out? The 6 hour rain needs the hour before it too. One or two small requests."""
+        import requests
+        try: return all(requests.head(cls.base(run, h) + ".index", timeout=(4, 8)).status_code == 200 for h in ((f - 6, f) if f else (f,))) or None
+        except Exception: return None
     derived = ("crain", "csnow", "cicep", "cfrzr")
     fields = {"t2m": ("2t", "sfc"), "d2m": ("2d", "sfc"), "msl": ("msl", "sfc"), "u10": ("10u", "sfc"), "v10": ("10v", "sfc"),
               "gust": ("10fg", "sfc"), "tcc": ("tcc", "sfc"), "pwat": ("tcwv", "sfc"), "cape": ("mucape", "sfc"),

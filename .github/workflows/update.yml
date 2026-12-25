@@ -213,6 +213,19 @@ jobs:
             if [ "$n" -gt 0 ]; then echo "the fast lane is already on"; exit 0; fi
           done
           gh api -X POST "repos/$REPO/actions/workflows/lane.yml/dispatches" -f ref=main && echo "fast lane started"
+      - name: Start the Euro fast lane when a run is due
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          m=$(( ( $(date -u +%s) % 43200 ) / 60 ))       # minutes into the 12-hour cycle: the Euro lands at 0:28 (18Z, 06Z) and 7:34 (00Z, 12Z)
+          if ! { [ "$m" -ge 1 ] && [ "$m" -le 50 ]; } && ! { [ "$m" -ge 426 ] && [ "$m" -le 480 ]; }; then echo "no Euro run due"; exit 0; fi
+          for s in queued in_progress waiting pending requested; do
+            n=$(gh api "repos/$REPO/actions/workflows/lane-ifs.yml/runs?status=$s&per_page=5" -q '.workflow_runs | length')
+            if [ "$n" -gt 0 ]; then echo "the Euro fast lane is already on"; exit 0; fi
+          done
+          gh api -X POST "repos/$REPO/actions/workflows/lane-ifs.yml/dispatches" -f ref=main && echo "Euro fast lane started"
       - name: Queue the next build
         env:
           GH_TOKEN: ${{ github.token }}
