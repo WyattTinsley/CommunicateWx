@@ -25,6 +25,10 @@
    [
     "fixed",
     "The week headline and the day cards on My Forecast now show the same snow amount."
+   ],
+   [
+    "fixed",
+    "Ensemble members: pointing at a member's map to read the snow total no longer jumps between forecast hours."
    ]
   ]
  },

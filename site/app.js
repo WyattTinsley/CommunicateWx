@@ -518,13 +518,13 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       if(memImg._k!==key)fetchFrame(S.f,S.m,B.id).then(im=>{if(!im||S.f+S.m.id+B.id!==f0)return;memImg._k=key;memImg.src=im.src;memHi.hidden=i<0});
       const f0=S.f+S.m.id+B.id;[i+1,i-1].forEach(k=>{const id=pidOf(k);if(id)fetchFrame(S.f,S.m,id)})}}      // the members next door load ahead, so ‹ › is instant
   memImg.addEventListener("click",e=>{const B=memBase();if(!B)return;const r=memImg.getBoundingClientRect(),nm=memPick(B,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);if(nm)memGo(B.id+"_"+nm)});
-  {let md=null;cv.addEventListener("pointerdown",e=>{md=[e.clientX,e.clientY]});
-   cv.addEventListener("pointerup",e=>{const p=cur();if(!p||!p.mem)return;e.stopImmediatePropagation();const tap=md&&Math.hypot(e.clientX-md[0],e.clientY-md[1])<6;md=null;if(!tap)return;   // the member grid: a click opens that member (no sounding)
-     const r=cv.getBoundingClientRect(),nm=memPick(p,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);if(nm)memGo(p.id+"_"+nm)})}
-  // swipe left/right on the map to step through hours
+  // swipe left/right on the map to step through hours (set up before the member click below, which stops the event: the swipe has to hear the release first, or hovering keeps changing the hour)
   {let x0=null,acc=0;cv.style.touchAction="pan-y";cv.addEventListener("pointerdown",e=>{x0=e.clientX;acc=0;cv.setPointerCapture(e.pointerId);stop()});
   cv.addEventListener("pointermove",e=>{if(x0===null)return;const n=Math.trunc((e.clientX-x0)/28);if(n!==acc){step(n-acc);acc=n}});
   const up=()=>{x0=null};cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up)}
+  {let md=null;cv.addEventListener("pointerdown",e=>{md=[e.clientX,e.clientY]});
+   cv.addEventListener("pointerup",e=>{const p=cur();if(!p||!p.mem)return;e.stopImmediatePropagation();const tap=md&&Math.hypot(e.clientX-md[0],e.clientY-md[1])<6;md=null;if(!tap)return;   // the member grid: a click opens that member (no sounding)
+     const r=cv.getBoundingClientRect(),nm=memPick(p,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);if(nm)memGo(p.id+"_"+nm)})}
   // Point at (or tap) the map to read the value: the colour under the pointer is matched to the map's colour scale.
   {const tip=h("div",{class:"valtip",hidden:true,role:"status"});document.body.append(tip);let tHide=0,down=null;
     const fmt=v=>v==null?"":Math.abs(v)>=100?String(Math.round(v)):String(+v.toFixed(Math.abs(v)<1?2:1)).replace(/^0\./,".").replace(/^-0\./,"-.");
