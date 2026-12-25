@@ -37,6 +37,12 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - Wyatt's browser pane for live checks (ask first if heavy; it uses a lot of usage).
 
 ## Open to-do list
+- **Dec 25, phone app** (site/phone.html, phone.js, phone.css; get-it page site/app.html = communicatewx.com/app; getapp.js/css):
+  - No server and no build step: the phone reads api.weather.gov, IEM and R2 itself. Radar is smooth.js with the IEM mosaic as backup, future hours are IEM's HRRR tiles. Next 2 hours borrows `radarAround` / `radarMotion` from forecast.js, and the NWS hourly forecast wins when it says 60% or more every hour (radar misses lake effect snow).
+  - Never show "no alerts" when the alert request failed.
+  - Install count = views of /app-added.html in Cloudflare Web Analytics (opened once per phone; flag `cwxapp1.added`). Views of /app are visits to the get-it page, views of /phone.html are app opens.
+  - manifest.webmanifest starts at /phone.html; `id` stayed "/" so older installs move over instead of doubling up.
+  - Not built: alerts to a closed phone (needs web push from a small server, ask Wyatt), store versions (Google Play $25 once), real home screen widgets (store app only), air quality.
 - **Dec 25, Europe maps** (GFS and Euro; Wyatt: they may never load slower than, or slow down, the US maps):
   - scripts/europe.py has the rules and runs scripts/lane.py with `CWX_AREA=eu`; only then does models.py use `EU_REGIONS` (and accum.py a Europe window). The site build, server and fast lanes never see these regions. `RENDER_VERSION` was not bumped.
   - Order: plan.py writes `live/build.json` (machines this build needs) and says if Europe is due; update.yml's `europe` job starts europe.yml (4 machines) once the build's US maps are drawn; each machine checks every 5 s and stops if the US needs room. Finished hours stay, the rest follows next time.

@@ -3,6 +3,14 @@
   "date": "2026-12-25",
   "items": [["new", "A new Home page: your town and its alerts float on the live satellite picture, with a bubble for each day of the week under them. What's new sits right below."], 
    [
+    "new",
+    "The CommunicateWx phone app: your forecast, live radar, the next 2 hours and official alerts, one tap from your home screen. Free, with no app store and no ads. Get it at communicatewx.com/app."
+   ],
+   [
+    "improved",
+    "Interactive map: pick any model from one Model list. The separate GFS, Euro and HRRR buttons are gone."
+   ],
+   [
     "fixed",
     "Who got the most snow: readings from broken automatic sensors no longer count."
    ],
