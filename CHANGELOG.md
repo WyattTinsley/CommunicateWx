@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **Interactive map** on the Models page, for the GFS and Euro. A Classic maps / Interactive switch sits next to the page title; the classic maps work as before. Drag, zoom, hover for the value, click a spot for a 7-day chart, six maps, layers (pressure, highs and lows, freezing line, 500 mb heights, moving wind, counties, dark map), town search and older runs. Works in °F or °C. New files: site/imap.js, site/imap.css, site/mapgeo/ (borders) and scripts/grids.py (saves the model's numbers inside each hour's map bundle, about 0.4 MB an hour). Runs drawn before this went live have no numbers, so it starts with the next run.
 - **Rain, snow and ice timeline on My Forecast** (`precipStory` in site/forecast.js): the next spell of rain, snow or ice hour by hour from one hourly model (the HRRR, or the RRFS when it sees the end of the storm), with the changeover, the heaviest hour and the totals, and how the other hourly model compares.
 - **Share forecast** makes two pictures in the browser, 1080 x 1080 and 1080 x 1920. Phones open the share sheet, computers download. Nothing is uploaded.
 - **Snow day chance**, just for fun: each ensemble run's snow from 6 PM to 10 AM, ice, wind chill and the temperature at bus time, against a rough guide to how much snow closes schools in each state (`SD_IN`). Hidden on weekends, common holidays, winter break and summer.
