@@ -5,6 +5,12 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **Rain, snow and ice timeline on My Forecast** (`precipStory` in site/forecast.js): the next spell of rain, snow or ice hour by hour from one hourly model (the HRRR, or the RRFS when it sees the end of the storm), with the changeover, the heaviest hour and the totals, and how the other hourly model compares.
+- **Share forecast** makes two pictures in the browser, 1080 x 1080 and 1080 x 1920. Phones open the share sheet, computers download. Nothing is uploaded.
+- **Snow day chance**, just for fun: each ensemble run's snow from 6 PM to 10 AM, ice, wind chill and the temperature at bus time, against a rough guide to how much snow closes schools in each state (`SD_IN`). Hidden on weekends, common holidays, winter break and summer.
+- **Change maps** (scripts/change.py): newest run minus the run before it for snowfall, precipitation, 500 mb heights, pressure and temperature, on GFS, Euro, Euro AI, AI GFS and Canadian. Behind the Trend button. Totals are compared over the same hours. Each run saves a small record for the next one, so the first change maps come with the second run after this update.
+- **Simulated satellite (infrared)**: in the HRRR's product list, and for the GFS as its own small model, GFS Satellite, because NOAA posts those files about 6 minutes after each GFS hour (to day 7.5).
+- **Snow amounts match.** The week headline on Home and My Forecast used the middle of the main models while the day cards used the ensembles, so one town could show 5 in and 3.1 in. Both now use the ensembles.
 - **Models > Ensemble > Members:** after clicking a member, moving the mouse over its map to read a total no longer jumps between forecast hours (site/app.js). The click on the grid hid the mouse release from the swipe control, so every later mouse move counted as a swipe.
 
 ## December 24, 2026

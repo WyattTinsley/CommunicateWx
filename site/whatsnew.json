@@ -3,6 +3,30 @@
   "date": "2026-12-25",
   "items": [
    [
+    "new",
+    "My Forecast has a rain, snow and ice timeline: when it starts, when it changes over, when it's heaviest and when it ends."
+   ],
+   [
+    "new",
+    "Share your forecast: one tap makes a square or tall picture for your town, ready for a post or a story."
+   ],
+   [
+    "new",
+    "Snow day chance: a just-for-fun percent for a delay or closing. It shows up when snow or ice is possible before the next school morning."
+   ],
+   [
+    "new",
+    "Change maps: tap Trend on the Models page to see exactly where the newest run went up or down from the last one. For the GFS, Euro, Canadian and both AI models, starting with their next runs."
+   ],
+   [
+    "new",
+    "Simulated satellite maps for the HRRR and the GFS, starting with their next runs."
+   ],
+   [
+    "fixed",
+    "The week headline and the day cards on My Forecast now show the same snow amount."
+   ],
+   [
     "fixed",
     "Ensemble members: pointing at a member's map to read the snow total no longer jumps between forecast hours."
    ]
