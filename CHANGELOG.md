@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **App: a US radar button** on the Radar tab shows the whole country, next to My town (site/phone.js).
+- **Radar: Rain / Snow / Ice is gone** (Wyatt asked). US radar already colors rain and snow; ice and mixed precipitation no longer have their own live colors (Future still shows them). Old links to it open US radar (site/radar.js).
 - **Fixed: the radar could go back to the old-looking one and stay there.** The location button switched to Nearest radar (one station, old style) and the page remembered it. The button now keeps the radar you are on, and everyone starts once more on the smooth US radar (site/radar.js).
 - **Fixed: Next 18 hours on Home disappeared, or skipped hours, for part of every hour** while a new HRRR run was still coming in. It now uses the last complete run until the new one is ready (`next18` in site/app.js).
 - **Canadian maps come in much sooner, states and regions included.** On today's 7 AM ET run the state maps were done almost 2 hours after Canada posted the last hour. Five free GitHub machines now wait for each Canadian run (7 AM and 7 PM ET) and put every region online as it is drawn (.github/workflows/lane-cmc.yml, scripts/lanes.py). The server keeps drawing its own copy as a backup.

@@ -12,7 +12,7 @@ const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>
 const ic=(n,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 const KEY="cwxapp1",SV=["dark","hide","kit","guess","wins","trip","cmp","act","big","city","mine","places","c"];
 // places: {id:{id,n,st,la,lo}}; the weather itself is kept apart (W), so the settings stay small
-const S={dark:null,hide:[],kit:[],guess:null,wins:[0,0],trip:["","",0],cmp:["",""],act:"Cookout",big:false,city:"",mine:[],places:{},c:false,tab:"today",sub:"",q:"",mode:"radar",warn:true};
+const S={dark:null,hide:[],kit:[],guess:null,wins:[0,0],trip:["","",0],cmp:["",""],act:"Cookout",big:false,city:"",mine:[],places:{},c:false,tab:"today",sub:"",q:"",mode:"radar",us:false,warn:true};
 try{const o=JSON.parse(localStorage.getItem(KEY)||"{}");for(const k of SV)if(k in o)S[k]=o[k]}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(SV.map(k=>[k,S[k]]))))}catch(e){}};
 const dark=()=>S.dark??matchMedia("(prefers-color-scheme:dark)").matches;
@@ -163,11 +163,14 @@ function next2(){const c=city();if(!ok(c)||!c.q)return head("Next 2 hours","","t
   
   <p class="mu">The first hour is the radar moved ahead at the speed it has been moving. After that it's the National Weather Service's hourly forecast. Radar can miss light snow.</p></div>`}
 
-// ---- radar
-function radar(){const pill=(m,t)=>`<button data-mode="${m}" aria-pressed="${S.mode===m}">${t}</button>`;
+// ---- radar: "My town" and "US radar" are the same radar (NOAA MRMS, every radar in the country), close up or the whole country
+const modeOn=m=>m==="sat"?S.mode==="sat":S.mode==="radar"&&(m==="us")===(S.us||!S.city);
+const usView=m=>m.fitBounds([[24.5,-124.5],[49.5,-67]],{paddingTopLeft:[0,90],paddingBottomRight:[0,170],animate:false});
+const townView=m=>m.setView([M.c.la,M.c.lo],7,{animate:false});
+function radar(){const pill=(m,t)=>`<button data-mode="${m}" aria-pressed="${modeOn(m)}">${t}</button>`;
   return`<div id="map" aria-label="Radar map. Drag to move, pinch or scroll to zoom."></div><div class="mt"><b id="mt">Radar</b><small id="ms">Loading…</small></div>
   <div class="mb"><button data-act="zin" aria-label="Zoom in">+</button><button data-act="zout" aria-label="Zoom out">−</button><button data-act="find" aria-label="Go to my town">${ic("locate",20)}</button></div>
-  <section class="mc"><div class="chips">${pill("radar","Radar")}${pill("sat","Satellite")}<button data-act="warn" aria-pressed="${S.warn}">Warnings</button></div>
+  <section class="mc"><div class="chips">${S.city?pill("radar","My town"):""}${pill("us","US radar")}${pill("sat","Satellite")}<button data-act="warn" aria-pressed="${S.warn}">Warnings</button></div>
   <div id="tl"><div class="tl"><button class="rb gold" data-act="play" id="play" aria-label="Play">${ic("play",22)}</button><div style="flex:1"><input id="sl" type="range" min="0" max="1" step="any" value="1" aria-label="Time"><div class="lb"><span>1 hr ago</span><span id="lbm"></span><span id="lbe"></span></div></div></div><div class="key" id="key"></div></div></section>`}
 const TILE=IEM+"/cache/tile.py/1.0.0/",ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_";
 const baseTo=(m,cr)=>{m.createPane("rad").style.zIndex=300;m.createPane("lab").style.zIndex=450;m.getPane("lab").style.pointerEvents="none";L.tileLayer(ESRI+"Base/MapServer/tile/{z}/{y}/{x}",{maxZoom:12,maxNativeZoom:16,attribution:cr?'Map © <a href="https://www.esri.com/">Esri</a>, © OpenStreetMap · Warnings: NWS':""}).addTo(m);L.tileLayer(ESRI+"Reference/MapServer/tile/{z}/{y}/{x}",{maxZoom:12,maxNativeZoom:16,pane:"lab"}).addTo(m)};
@@ -180,7 +183,7 @@ async function miniOn(){const c=city(),el=$("#mini");if(!el||!window.L)return;co
   try{const f=await smoothScans(12);if(me.off)return;const sm=new SmoothRadar({pane:"rad",opacity:.9});sm.addTo(m);sm.setFrames(f.slice(-1));sm.on("progress",()=>sm.draw(f.at(-1).t));sm.draw(f.at(-1).t);say(f.at(-1).t)}
   catch(e){if(!me.off)L.tileLayer(TILE+"nexrad-n0q-900913/{z}/{x}/{y}.png?t="+Math.floor(Date.now()/3e5),{pane:"rad",opacity:.85}).addTo(m)}}
 function mapInit(){if(!window.L){$("#ms").textContent="The map didn't load. Check your connection.";return}const c=city()||{la:39,lo:-96,tz:Intl.DateTimeFormat().resolvedOptions().timeZone};
-  const map=L.map("map",{zoomControl:false,fadeAnimation:false,minZoom:3,maxZoom:12,zoomSnap:.25,maxBounds:[[5,-175],[72,-40]]}).setView(view&&view.c===S.city?view.at:[c.la,c.lo],view&&view.c===S.city?view.z:c.id?7:4);
+  const map=L.map("map",{zoomControl:false,fadeAnimation:false,minZoom:3,maxZoom:12,zoomSnap:.25,maxBounds:[[5,-175],[72,-40]]}).setView(view&&view.c===S.city?view.at:[c.la,c.lo],view&&view.c===S.city?view.z:7);if(!(view&&view.c===S.city)&&(S.us||!S.city))usView(map);
   M={map,c,fr:[],i:0,k:new Map(),play:0,wl:L.layerGroup().addTo(map)};map.attributionControl.setPrefix('<a href="https://leafletjs.com/">Leaflet</a>');baseTo(map,1);S.mine.map(i=>S.places[i]).forEach(p=>pinTo(map,p,p.id===S.city));
   map.on("moveend",()=>{view={c:S.city,at:map.getCenter(),z:map.getZoom()}});$("#sl").oninput=e=>{pause();seek(+e.target.value)};
   frames(1);warns();const me=M;M.iv=setInterval(()=>{if(!document.hidden&&M===me){frames();warns()}},12e4)}
@@ -202,8 +205,8 @@ function seek(x){const m=M;if(!m||!m.fr.length)return;m.i=x;const n=Math.round(x
   if(m.sm){m.sm._cv.style.display=f.k==="s"?"":"none";if(f.k==="s")m.sm.draw(t)}
   if(f.u)tile(m,f);const nx=m.fr[(n+1)%m.fr.length];if(m.play&&nx.u)tile(m,nx);
   for(const[u,l]of m.k)l.setOpacity(u===f.u?(f.k==="g"?.95:.85):0);
-  const fu=f.k==="f",z=m.c.tz,last=n===m.now;$("#mt").textContent=S.mode==="sat"?"Satellite":fu?"Future radar":"Radar";$("#ms").textContent=`${day(t,z)} ${tm(t,z)}${fu?" · model forecast":last&&x>=m.now-.01?" · latest":""}`;$("#sl").value=x;$("#lbm").textContent=fu?"Forecast":last?"Latest":"Past";
-  if(S.mode==="radar"&&FAR(m.c)&&!fu)$("#ms").textContent=`No radar for ${m.c.n} yet`;m.map.getPane("overlayPane").style.display=S.warn&&!fu?"":"none";
+  const fu=f.k==="f",z=m.c.tz,last=n===m.now;$("#mt").textContent=S.mode==="sat"?"Satellite":fu?"Future radar":modeOn("us")?"US radar":"Radar";$("#ms").textContent=`${day(t,z)} ${tm(t,z)}${fu?" · model forecast":last&&x>=m.now-.01?" · latest":""}`;$("#sl").value=x;$("#lbm").textContent=fu?"Forecast":last?"Latest":"Past";
+  if(S.mode==="radar"&&FAR(m.c)&&!S.us&&!fu)$("#ms").textContent=`No radar for ${m.c.n} yet`;m.map.getPane("overlayPane").style.display=S.warn&&!fu?"":"none";
   const kk=S.mode==="sat"?"":fu?"f":"r";if($("#key").dataset.k!==kk){$("#key").dataset.k=kk;$("#key").innerHTML=!kk?"<span>Clouds by day, infrared and city lights by night</span>":fu?[["Rain","#40aa5d"],["Snow","#0080aa"],["Ice","#f7593f"],["Sleet","#8885be"]].map(([t,k])=>`<span><i style="background:${k}"></i>${t}</span>`).join(""):'<span>Rain</span><i style="flex:1;margin:0;background:linear-gradient(90deg,#7ecd7e,#28a546 28%,#127832 42%,#f6d63c 56%,#f2962c 68%,#e24a28 82%,#a00064)"></i><span>Snow</span><i style="flex:1;margin:0;background:linear-gradient(90deg,#c8ecfa,#56b0e8 45%,#1a52b0 80%,#0c1c60)"></i>'}}
 function pause(){if(M){M.play=0;cancelAnimationFrame(M.raf);clearTimeout(M.tm)}const p=$("#play");if(p){p.innerHTML=ic("play",22);p.setAttribute("aria-label","Play")}}
 function play(){const m=M;if(!m||m.fr.length<2)return;if(m.play)return pause();m.play=1;$("#play").innerHTML=ic("pause",22);$("#play").setAttribute("aria-label","Pause");let t0=0,hold=0;if(m.i>=m.fr.length-1.01||Math.abs(m.i-m.now)<.05)m.i=0;
@@ -256,19 +259,20 @@ let lastF;function sheet(h){lastF=document.activeElement;const s=$("#sheet");s.h
 function close(){$("#sheet").hidden=true;try{lastF&&lastF.focus({preventScroll:true})}catch(e){}}
 let tt;function toast(t){$("#toast").textContent=t;clearTimeout(tt);tt=setTimeout(()=>$("#toast").textContent="",2600)}
 function copy(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("Copied"),()=>toast(t))}
-const ACT={close,zin:()=>M&&M.map.zoomIn(1),zout:()=>M&&M.map.zoomOut(1),find:()=>M&&M.map.flyTo([M.c.la,M.c.lo],8,{duration:.6}),play,gps,retry:()=>{toast("Trying again…");for(const i of S.mine)if(W[i])W[i].err=1;refresh(1)},listen,
+const ACT={close,zin:()=>M&&M.map.zoomIn(1),zout:()=>M&&M.map.zoomOut(1),find:()=>{if(!M)return;if(!S.city)return usView(M.map);S.us=false;modes();seek(M.i);M.map.flyTo([M.c.la,M.c.lo],8,{duration:.6})},play,gps,retry:()=>{toast("Trying again…");for(const i of S.mine)if(W[i])W[i].err=1;refresh(1)},listen,
   warn:()=>{S.warn=!S.warn;document.querySelector('[data-act="warn"]').setAttribute("aria-pressed",S.warn);M&&seek(M.i)},dark:()=>{S.dark=!dark();save();draw(1)},c:()=>flip("c"),big:()=>flip("big"),
   lock:()=>{const c=city(),t=tmr(c),s=(c.sts||[])[0],id=s&&s[0];S.res="";S.guess={c:S.city,v:S.gv,f:t[2],d:t[6],sid:id&&id.replace(/^K(?=...$)/,""),net:""};save();draw(1);net()},unlock:()=>{S.guess=null;save();draw(1)},gup:()=>{S.gv++;draw(1)},gdn:()=>{S.gv--;draw(1)},
   share:async()=>{const u="https://communicatewx.com/app";if(navigator.share){try{await navigator.share({title:"CommunicateWx",text:"Free weather app, no ads",url:u})}catch(e){}}else copy(u)}};
 // which Iowa State network the airport is in (needed to look up its high later)
 async function net(){const g=S.guess;if(!g||!g.sid)return;try{const r=((await J(`${IEM}/api/1/currents.json?station=${g.sid}`)).data||[]).find(x=>/_ASOS/.test(x.network));if(r){g.net=r.network;save()}}catch(e){}}
+const modes=()=>document.querySelectorAll("[data-mode]").forEach(x=>x.setAttribute("aria-pressed",modeOn(x.dataset.mode)));
 const flip=k=>{S[k]=!S[k];save();draw(1)};
 document.addEventListener("click",e=>{if(e.target.id==="sheet")return close();const b=e.target.closest("[data-tab],[data-sub],[data-back],[data-act],[data-city],[data-add],[data-rm],[data-alert],[data-mode],[data-hide],[data-kit],[data-plan]");if(!b)return;const d=b.dataset,tog=(k,v)=>{S[k]=S[k].includes(v)?S[k].filter(x=>x!==v):[...S[k],v];save();draw(1)};
   if(d.plan){S.act=d.plan;save();return draw(1)}if(d.hide)return tog("hide",d.hide);if(d.kit)return tog("kit",d.kit);
   if(d.tab)return go({tab:d.tab,sub:"",q:""});if(d.sub)return go({from:S.sub||S.tab,sub:d.sub});
   if(d.back)return go(TABS.some(t=>t[0]===d.back)?{tab:d.back,sub:""}:{sub:d.back});
   if(d.city){go({city:d.city,tab:"today",sub:"",q:""});return refresh()}if(d.add)return add(...JSON.parse(d.add));if(d.rm){drop(d.rm);return draw(1)}
-  if(d.alert)return openAlert(d.alert);if(d.mode){S.mode=d.mode;pause();document.querySelectorAll("[data-mode]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.mode===S.mode));if(M){M.fr=[];if(M.sm){M.map.removeLayer(M.sm);M.sm=null}$("#ms").textContent="Loading…";frames(1)}return}
+  if(d.alert)return openAlert(d.alert);if(d.mode){const was=S.mode;S.mode=d.mode==="sat"?"sat":"radar";if(d.mode!=="sat")S.us=d.mode==="us";modes();if(M&&d.mode!=="sat"){(d.mode==="us"?usView:townView)(M.map);if(was==="radar"){if(M.fr.length)seek(M.i);return}}pause();if(M){M.fr=[];if(M.sm){M.map.removeLayer(M.sm);M.sm=null}$("#ms").textContent="Loading…";frames(1)}return}
   if(d.act&&ACT[d.act])ACT[d.act]()});
 // typing a town: move the box to the top so the keyboard doesn't cover the matches (the room below stays until the next redraw)
 document.addEventListener("focusin",e=>{if(e.target.id!=="q")return;const f=e.target.closest(".find");f.closest(".pg").style.paddingBottom="70vh";setTimeout(()=>$("#screen").scrollBy({top:f.getBoundingClientRect().top-14}),60)});

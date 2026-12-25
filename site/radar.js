@@ -12,79 +12,11 @@ const SECT=[["CONUS","United States",19,"1250x750",5,1,"Whole country"],["pnw","
    (Iowa Environmental Mesonet single-site Level III tiles), loops of the last hour of scans, NWS warning polygons,
    national mosaic and HRRR future radar. */
 const IEM="https://mesonet.agron.iastate.edu",TILE=IEM+"/cache/tile.py/1.0.0/",TILEC=IEM+"/c/tile.py/1.0.0/";
-const GEOMET="https://geo.weather.gc.ca/geomet";
-// ---- Rain / Snow / Ice, drawn like a weather app. Shading: the NEXRAD reflectivity mosaic (IEM tiles; their 256-colour
-// n0q table turns each pixel back into dBZ). Type: Environment Canada's 1 km radar precipitation type for the same
-// spot and time. Each echo is coloured on a ramp for its type (snow blues, mix pinks, ice purples, rain green-yellow-red).
-// Tiles are drawn at zoom 7 at most (about the data's 1 km); closer in, the browser enlarges them smoothly.
+// The 256-colour table of the Iowa State radar tiles, -32 dBZ up in half steps
 const N0Q_HEX="85718f85728f86738d87758b87768b887789897987897a878a7b858b7d848b7e848c7f828d81808d82808e837e8f847c8f857c90877b918879918979928b77938d759691539894579b975b9d9a60a09d64a3a068a5a36da8a671aaa976adac7ab0af7eb2b283b7b88cbabb90bdbe94bfc199c2c49dc4c7a2c7caa6cacdaaccd0afd2d4b4cfd2b4c9ccb4c6c9b4c3c7b4c0c4b4bdc1b4b9beb4b6bbb4b3b9b4b0b6b4adb3b4aab0b4a4abb4a0a8b49da5b49aa2b497a0b4949db4919ab4949bb59098b48c95b38892b2808cb07c89af7886ae7483ac7080ab6c7daa6779a96376a85f73a75b70a6576da44f67a24b64a14761a0435e9f415b9e4361a24568a6486faa4a76ae4d7db24f84b6518bbb5699c3599fc75ba6cb5eadcf60b4d462bbd865c2dc67c9e06ad0e46fd6e868d6d759d6b352d6a24bd69043d67e3cd66d35d65b11d51811d11710cd1710c81610c4160fbc150fb7140eb3140eaf130eab130da6120da2120d9e110c99110c95100c91100b880f0b840e0a800e0a7c0d0a770d09730c096f0c096b0b08660b08620a095e09327308467d085b88076f9207849d0698a806adb205c1bd05d6c704ead204ffe200ffd800ffd300ffce00ffc900ffc400ffc000ffbb00ffb600ffb100ffac00ffa700ffa200ff9900ff9400ff8f00ff8a00ff8500ff8000ff0000f80000f10000ea0000e30000d50000cd0000c60000bf0000b80000b10000aa0000a300009b00009400008d00007f0000780000710000fffffffff5ffffeaffffdfffffd4ffffc9ffffbeffffb3ffff9dffff92ffff75fffc6bfdf960faf656f7f34bf4f040f1ed36efea2bece720e9e10be3b200ffac00fca400f79b00f49300ef8800ea8300e87900e27200dd6900db05ecf005ebf005eaf005dde005dce005dbe005cdd005ccd004bdc004bcc004bbc004aeb004adb0049ea0049da0049ca0038e90038d90038c90037e80037d80036f70036e70036d70025f60025e60024f50024e50024d50023f40023e40023d40013030012f30012020011f20011e203a67b53a66b53a65b53a64b53a63b53a62b5";
 // The color key is built from the same table the tiles are drawn with, so the key and the map can't drift apart.
 const n0q=dbz=>"#"+N0Q_HEX.substr((dbz+32)*2*6,6);
 const reflKey=[5,10,15,20,25,30,35,40,45,50,55,60,65,70,75].map(d=>[d,n0q(d)]);
-const PT_SRC=[[127,224,236,2],[71,165,241,2],[0,0,225,2],[225,190,231,3],[196,109,211,3],[156,39,176,3],
-  [155,254,155,1],[0,204,0,1],[0,128,0,1],[255,193,7,5],[255,204,201,4],[255,36,16,4]];
-const PT_RAMP={1:[[12,[120,200,120]],[18,[90,200,95]],[25,[40,165,70]],[32,[18,120,50]],[38,[246,214,60]],[44,[242,150,44]],[50,[226,74,40]],[56,[196,16,46]],[62,[160,0,100]],[70,[255,90,255]]],   // rain (dBZ)
-  2:[[2,[200,236,250]],[10,[150,214,244]],[17,[86,176,232]],[24,[44,124,212]],[31,[26,82,176]],[38,[18,48,140]],[46,[12,28,96]]],                                                    // snow
-  3:[[2,[248,206,226]],[15,[238,150,194]],[25,[218,82,152]],[35,[170,30,110]],[45,[120,10,80]]],                                                                                       // rain/snow mix
-  4:[[2,[228,214,248]],[15,[186,150,234]],[25,[138,92,212]],[35,[92,48,170]],[45,[60,24,120]]],                                                                                        // freezing rain / ice
-  5:[[30,[250,170,60]],[60,[200,30,90]]]};                                                                                                                                          // hail
-const PT_MIN={1:12,2:2,3:2,4:2,5:20};                       // weakest echo drawn for each type (dBZ); light rain-free echoes are mostly clutter
-// The per-pixel work (decode dBZ, find the type, colour) runs in background workers so the map never freezes
-// while 12 frames of tiles are coloured; browsers without OffscreenCanvas in workers do it on the page as before.
-function ptCore(){
-  const N0Q=new Map(),ptCls=new Map(),ptDbz=new Map(),HEXN=[];
-  for(let i=0;i<255;i++){const c=parseInt(N0Q_HEX.substr(i*6,6),16);HEXN.push(c);N0Q.set(c,-32+i*.5)}
-  function ptClass(r,g,b){const k=(r<<16)|(g<<8)|b;let c=ptCls.get(k);if(c!==undefined)return c;let best=1,bd=1e9;
-    for(const s of PT_SRC){const d=(s[0]-r)**2+(s[1]-g)**2+(s[2]-b)**2;if(d<bd){bd=d;best=s[3]}}ptCls.set(k,best);return best}
-  function ptDb(r,g,b){const k=(r<<16)|(g<<8)|b;let v=N0Q.get(k);if(v!==undefined)return v;v=ptDbz.get(k);if(v!==undefined)return v;
-    let bi=0,bd=1e9;for(let i=0;i<255;i++){const c=HEXN[i],d=((c>>16)-r)**2+(((c>>8)&255)-g)**2+((c&255)-b)**2;if(d<bd){bd=d;bi=i}}v=bd<300?-32+bi*.5:null;ptDbz.set(k,v);return v}
-  function ptRamp(ty,v){const R=PT_RAMP[ty]||PT_RAMP[1];if(v<=R[0][0])return R[0][1];
-    for(let i=1;i<R.length;i++)if(v<=R[i][0]){const f=(v-R[i-1][0])/(R[i][0]-R[i-1][0]),a=R[i-1][1],b=R[i][1];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]}return R[R.length-1][1]}
-  // q: reflectivity tile pixels, d: precip-type pixels (or null). Returns RGBA pixels, or null when there is no echo.
-  function ptPaint(q,d,T){const N=T*T,ty=new Uint8Array(N),o=new Uint8ClampedArray(N*4);let any=false;
-    if(d)for(let i=0,p=0;i<N;i++,p+=4)if(d[p+3]>=128)ty[i]=ptClass(d[p],d[p+1],d[p+2]);
-    for(let i=0,p=0;i<N;i++,p+=4){if(q[p+3]<128)continue;const db=ptDb(q[p],q[p+1],q[p+2]);if(db==null)continue;
-      let t=ty[i];if(!t){const x=i%T,y=(i/T)|0;search:for(let rr=1;rr<=4;rr++)for(let dy=-rr;dy<=rr;dy++)for(let dx=-rr;dx<=rr;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=T||yy>=T)continue;const tt=ty[yy*T+xx];if(tt){t=tt;break search}}if(!t)t=1}
-      if(db<PT_MIN[t])continue;const c=ptRamp(t,db);o[p]=c[0];o[p+1]=c[1];o[p+2]=c[2];o[p+3]=Math.round(225*Math.min(1,(db-PT_MIN[t]+3)/6));any=true}
-    return any?o:null}
-  async function ptPix(url,T){const r=await fetch(url);if(!r.ok)throw new Error(r.status);const bm=await createImageBitmap(await r.blob());
-    const c=typeof OffscreenCanvas!=="undefined"?new OffscreenCanvas(T,T):Object.assign(document.createElement("canvas"),{width:T,height:T});
-    const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(bm,0,0,T,T);bm.close&&bm.close();return x.getImageData(0,0,T,T).data}
-  // Type images are fetched for the tile two zoom levels up (one image covers 16 tiles) and kept, so a 1-hour loop asks
-  // Environment Canada for a handful of images instead of one per tile per frame (each one takes 1-2 s to come back).
-  const typCache=new Map();
-  function typPix(url,T){let p=typCache.get(url);if(!p){p=ptPix(url,T).catch(()=>null);typCache.set(url,p);if(typCache.size>160)typCache.delete(typCache.keys().next().value)}return p}
-  async function ptTile(ref,typ,T,sub){const [q,D]=await Promise.all([ptPix(ref,T),typPix(typ,T)]);let d=D;
-    if(D&&sub&&sub.k>1){d=new Uint8ClampedArray(T*T*4);const k=sub.k;
-      for(let y=0;y<T;y++){const sy=Math.min(T-1,((y+sub.dy*T)/k)|0);for(let x=0;x<T;x++){const sx=Math.min(T-1,((x+sub.dx*T)/k)|0),a=(sy*T+sx)*4,b=(y*T+x)*4;d[b]=D[a];d[b+1]=D[a+1];d[b+2]=D[a+2];d[b+3]=D[a+3]}}}
-    return ptPaint(q,d,T)}
-  return {ptTile};
-}
-const PT_CONST=`const N0Q_HEX=${JSON.stringify(N0Q_HEX)},PT_SRC=${JSON.stringify(PT_SRC)},PT_RAMP=${JSON.stringify(PT_RAMP)},PT_MIN=${JSON.stringify(PT_MIN)};`;
-let ptLocal=null,ptPool=null,ptSeq=0;const ptWait=new Map();
-function ptWorkers(){if(ptPool!==null)return ptPool;ptPool=[];
-  try{if(typeof Worker==="undefined"||typeof OffscreenCanvas==="undefined")return ptPool;
-    const src=`${PT_CONST}const {ptTile}=(${ptCore.toString()})();onmessage=async e=>{const {id,ref,typ,T,sub}=e.data;try{const o=await ptTile(ref,typ,T,sub);postMessage({id,o},o?[o.buffer]:[])}catch(err){postMessage({id,err:String(err)})}};`;
-    const url=URL.createObjectURL(new Blob([src],{type:"text/javascript"}));
-    const n=Math.max(2,Math.min(4,(navigator.hardwareConcurrency||4)-1));
-    for(let k=0;k<n;k++){const w=new Worker(url);w.onmessage=e=>{const cb=ptWait.get(e.data.id);ptWait.delete(e.data.id);if(cb)cb(e.data)};w.onerror=()=>{};ptPool.push(w)}}catch(e){ptPool=[]}
-  return ptPool}
-function ptRun(ref,typ,T,sub){const P=ptWorkers();
-  // the same type image always goes to the same worker, so its copy is reused
-  if(P.length)return new Promise((res,rej)=>{const id=++ptSeq;let hs=0;for(let i=0;i<typ.length;i++)hs=(hs*31+typ.charCodeAt(i))|0;
-    ptWait.set(id,d=>d.err?rej(new Error(d.err)):res(d.o));P[Math.abs(hs)%P.length].postMessage({id,ref,typ,T,sub})});
-  if(!ptLocal)ptLocal=ptCore();                            // fallback: the same code on the page
-  return ptLocal.ptTile(ref,typ,T,sub)}
-const PtypeLayer=L.GridLayer.extend({
-  createTile(co,done){const T=256,cv=document.createElement("canvas");cv.width=cv.height=T;
-    const dz=Math.min(2,co.z),pz=co.z-dz,px=co.x>>dz,py=co.y>>dz,sub={k:1<<dz,dx:co.x-(px<<dz),dy:co.y-(py<<dz)};
-    const size=40075016.686,res=size/(T*2**pz),x0=-size/2+px*T*res,y1=size/2-py*T*res;
-    const bb=[x0,y1-T*res,x0+T*res,y1].map(v=>v.toFixed(1)).join(",");
-    const ref=new URL(this.options.refl.replace("{z}",co.z).replace("{x}",co.x).replace("{y}",co.y),location.href).href;
-    const typ=`${GEOMET}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=Radar_1km_SfcPrecipType&STYLES=&CRS=EPSG:3857&BBOX=${bb}&WIDTH=${T}&HEIGHT=${T}&FORMAT=image/png&TRANSPARENT=TRUE&TIME=${this.options.time}`;
-    ptRun(ref,typ,T,sub).then(o=>{if(o)cv.getContext("2d").putImageData(new ImageData(o,T,T),0,0);done(null,cv)}).catch(e=>done(e,cv));
-    return cv}});
-
 // Radar tiles with the weakest echoes (under 5 dBZ, mostly clutter, bugs and birds) left out. Expert view can turn them back on.
 const WEAK=(()=>{const s=new Set();for(let i=0;i<(5+32)*2;i++)s.add(parseInt(N0Q_HEX.substr(i*6,6),16));return s})();
 const ReflLayer=L.TileLayer.extend({
@@ -103,8 +35,8 @@ const priOf=e=>PRI[e]??99;
 // Future radar (HRRR) is colored by what falls: these are the bars of the provider's own legend (0 to 55 dBZ)
 const HRRR_KEY=[["Rain",["#d6efd0","#b4e1ad","#73c476","#40aa5d","#117b38","#00441b","#ffe81a","#ffa000"]],["Snow",["#81c0d5","#3399bb","#0080aa","#006699","#00266e","#d81b6a","#f08cb4"]],
   ["Freezing rain",["#fedecf","#fca588","#fb7858","#f7593f","#a50f15"]],["Sleet",["#eeecf4","#b4b4d7","#8885be","#5e3a98","#3f007d"]]];
-const PRODS=[["N0B","Nearest radar","refl"],["N0U","Velocity","vel"],["N0G","Velocity","vel"],["N0S","Storm-relative velocity","vel"],["N0C","Correlation (debris)","cc"],["N0X","Differential reflectivity","zdr"],["MOSAIC","US radar","refl"],["PTYPE","Rain / Snow / Ice","ptype"],["HRRR","Future","fut"],["SAT","Satellite","sat"]];
-const PROD_ORDER=["MOSAIC","N0B","PTYPE","HRRR","SAT"];      // the row everyone sees; wind and debris products follow in Expert view
+const PRODS=[["N0B","Nearest radar","refl"],["N0U","Velocity","vel"],["N0G","Velocity","vel"],["N0S","Storm-relative velocity","vel"],["N0C","Correlation (debris)","cc"],["N0X","Differential reflectivity","zdr"],["MOSAIC","US radar","refl"],["HRRR","Future","fut"],["SAT","Satellite","sat"]];
+const PROD_ORDER=["MOSAIC","N0B","HRRR","SAT"];      // the row everyone sees; wind and debris products follow in Expert view
 const WARN=[["Tornado Warning","#ff1e1e"],["Severe Thunderstorm Warning","#ffd21e"],["Flash Flood Warning","#22d36b"],["Special Marine Warning","#ff9b1e"],["Snow Squall Warning","#5fd7ff"],["Extreme Wind Warning","#ff4fd8"],["Dust Storm Warning","#d8b46b"]];
 const velKey=[[-60,"#02fc02"],[-40,"#01c501"],[-26,"#008e00"],[-10,"#5a8f5a"],[0,"#6e6e6e"],[10,"#8f5a5a"],[26,"#8e0000"],[40,"#c50101"],[60,"#fc0202"]];
 let _rmap=null;
@@ -124,9 +56,9 @@ function scope(box,sw){
   const town=typeof myTown==="function"?myTown():null,tkey=town?`${town.id}|${town.n}`:"";
   let st={};try{st=JSON.parse(localStorage.getItem("cwx.radar2")||"{}")}catch(e){}
   if(st.town!==tkey)st={bm:st.bm,op:st.op,warn:st.warn,speed:st.speed,n:st.n,weak:st.weak,town:tkey,fresh:true};
-  if((st.v||0)<2&&(st.prod==="N0B"||st.prod==="PTYPE"))st.prod="";   // Dec 2026: the smooth US radar opens first (once more for v1, when the location button still switched to Nearest radar); a product picked after that is remembered
+  if(st.prod==="PTYPE"||(st.v||0)<2&&st.prod==="N0B")st.prod="";   // Dec 2026: the smooth US radar opens first (once more for v1, when the location button still switched to Nearest radar); a product picked after that is remembered. PTYPE was the Rain / Snow / Ice view, now part of US radar
   const HOME=town&&town.lat!=null?[town.lat,town.lon]:null,simple=typeof isSimple==="function"&&isSimple();
-  const S={site:st.site||"",prod:({"#ptype":"PTYPE","#future":"HRRR","#satmap":"SAT"})[location.hash]||st.prod||"MOSAIC",op:st.op||85,bm:st.bm||"light-roads",warn:st.warn!==false,weak:!simple&&!!st.weak,n:st.n||12,speed:st.speed||1,frames:[],i:0,playing:true,sites:[],center:st.center,zoom:st.zoom};
+  const S={site:st.site||"",prod:({"#ptype":"MOSAIC","#future":"HRRR","#satmap":"SAT"})[location.hash]||st.prod||"MOSAIC",op:st.op||85,bm:st.bm||"light-roads",warn:st.warn!==false,weak:!simple&&!!st.weak,n:st.n||12,speed:st.speed||1,frames:[],i:0,playing:true,sites:[],center:st.center,zoom:st.zoom};
   if(!PROD_ORDER.includes(S.prod)&&simple)S.prod="MOSAIC";
   const save=()=>{try{const c=map.getCenter();localStorage.setItem("cwx.radar2",JSON.stringify({v:2,town:tkey,site:S.site,prod:S.prod,op:S.op,bm:S.bm,warn:S.warn,weak:S.weak,n:S.n,speed:S.speed,center:[c.lat,c.lng],zoom:map.getZoom()}))}catch(e){}};
   const mapEl=h("div",{class:"rsmap"}),title=h("div",{class:"rs-site"}),when=h("div",{class:"rs-when"}),loadEl=h("span",{class:"rs-load"}),info=h("div",{class:"rs-info",hidden:true});
@@ -173,7 +105,7 @@ function scope(box,sw){
   // Warning shapes on one canvas each instead of hundreds of SVG paths: SVG redraws every county outline on every pan and zoom.
   const zoneR=L.canvas({pane:"zones",padding:.3}),warnR=L.canvas({pane:"warn",padding:.3});
   const TOUCH=matchMedia("(pointer:coarse)").matches||"ontouchstart" in window;
-  const P=()=>PRODS.find(p=>p[0]===S.prod)||PRODS[0],single=()=>!["MOSAIC","HRRR","PTYPE","SAT"].includes(S.prod);
+  const P=()=>PRODS.find(p=>p[0]===S.prod)||PRODS[0],single=()=>!["MOSAIC","HRRR","SAT"].includes(S.prod);
   const site=()=>S.sites.find(s=>s.id===S.site)||{id:S.site,name:"",lat:null,lon:null};
   const icao=s=>s.id.length>3?s.id:((s.lat>50||s.lon<-140)?"P":(s.lat<20&&s.lon>-70)?"T":"K")+s.id;   // KAKQ, PAHG, TJUA
   const fmtT=d=>d.toLocaleString([],d-Date.now()>5*864e5?{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}:{weekday:"short",hour:"numeric",minute:"2-digit"});   // a week-long river flood warning shows its date too
@@ -187,8 +119,6 @@ function scope(box,sw){
     const on=prodBar.querySelector("[aria-pressed=true]");if(on&&prodBar.scrollWidth>prodBar.clientWidth)prodBar.scrollLeft=on.offsetLeft-prodBar.offsetLeft-(prodBar.clientWidth-on.offsetWidth)/2}   // phones: keep the chosen product on screen
   const nearestSite=c=>{let best="",bd=1e9;S.sites.forEach(s=>{const d=(s.lat-c.lat)**2+((s.lon-c.lng)*Math.cos(c.lat*Math.PI/180))**2;if(d<bd){bd=d;best=s.id}});return best};
   function drawKey(){const t=P()[2],v=t==="vel";
-    if(t==="ptype"){const bar=(ty,n)=>{const R=PT_RAMP[ty],lo=R[0][0],hi=R[R.length-1][0];return h("span",{class:"ptbar"},[h("b",{text:n}),h("i",{style:`background:linear-gradient(90deg,${R.map(([v,c])=>`rgb(${c.map(Math.round).join(",")}) ${Math.round((v-lo)/(hi-lo)*100)}%`).join(",")})`})])};
-      key.replaceChildren(bar(2,"Snow"),bar(3,"Mix"),bar(4,"Ice"),bar(1,"Rain"));return}
     if(sm){const bar=(n,R)=>{const lo=R[0][0],hi=R[R.length-1][0];return h("span",{class:"ptbar"},[h("b",{text:n}),h("i",{style:`background:linear-gradient(90deg,${R.map(([v,c])=>`rgb(${c.join(",")}) ${Math.round((v-lo)/(hi-lo)*100)}%`).join(",")})`})])};
       key.replaceChildren(bar("Rain",SM_RAIN),bar("Snow",SM_SNOW),h("em",{text:"light to heavy"}));return}
     if(t==="fut"){key.replaceChildren(...HRRR_KEY.map(([n,C])=>h("span",{class:"ptbar"},[h("b",{text:n}),h("i",{style:`background:linear-gradient(90deg,${C.join(",")})`})])),h("em",{text:"light to heavy"}));return}
@@ -198,7 +128,7 @@ function scope(box,sw){
     // words under the reflectivity colours: roughly light rain from 20 dBZ, moderate 30, heavy 45, hail possible 60+
     if(!v){const lab=h("div",{class:"rkeyw"},[["Light",20],["Moderate",30],["Heavy",45],["Hail possible",60]].map(([w,x])=>{const i=reflKey.findIndex(([y])=>y>=x);return h("span",{class:"rkw",text:w,"data-x":i<0?reflKey.length-1:i})}));
       key.append(lab);requestAnimationFrame(()=>{const cells=key.querySelectorAll("i"),kr=key.getBoundingClientRect();lab.querySelectorAll(".rkw").forEach(sp=>{const c=cells[+sp.dataset.x];if(c){sp.style.left=Math.max(0,Math.min(c.getBoundingClientRect().left-kr.left,kr.width-sp.offsetWidth-14))+"px"}})})}}
-  function head(){const s=site();if(single()){title.replaceChildren(h("b",{text:icao(s)}),h("span",{text:" "+(s.name||"")}))}else title.replaceChildren(h("b",{text:{HRRR:"Future radar",SAT:"Satellite"}[S.prod]||"United States"}),h("span",{text:{HRRR:" HRRR model forecast",PTYPE:" rain, snow and ice",SAT:" NOAA GOES"}[S.prod]||" all radars"}))}
+  function head(){const s=site();if(single()){title.replaceChildren(h("b",{text:icao(s)}),h("span",{text:" "+(s.name||"")}))}else title.replaceChildren(h("b",{text:{HRRR:"Future radar",SAT:"Satellite"}[S.prod]||"United States"}),h("span",{text:{HRRR:" HRRR model forecast",SAT:" NOAA GOES"}[S.prod]||" all radars"}))}
   // Frames swap by opacity only (each frame is its own GPU layer, so a swap costs nothing and the loop can run fast and
   // smooth); the old frame fades out over a few hundredths of a second. While you pan or zoom, frames not on screen are
   // taken off the page so the map moves one layer instead of 12.
@@ -258,11 +188,6 @@ function scope(box,sw){
       return Array.from({length:18},(_,i)=>({url:`${TILE}hrrr::REFP-F${String((i+1)*60).padStart(4,"0")}-${run}/{z}/{x}/{y}.png`,t:new Date(init+(i+1)*36e5),run:rn})).filter(f=>f.t>Date.now())
         .map(f=>({...f,label:"+"+(Math.round((f.t-Date.now())/36e5)||"under 1")+" h"}))}
     if(S.prod==="SAT")return satFrames();
-    if(S.prod==="PTYPE"){                 // NEXRAD mosaic (IEM, every 5 min) coloured by Environment Canada's precipitation type
-      let last=Math.floor((Date.now()-12*6e4)/36e4)*36e4;
-      try{const x=await fetch(`${GEOMET}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities&LAYER=Radar_1km_SfcPrecipType`).then(r=>r.text());const m=x.match(/Radar_1km_SfcPrecipType<\/Name>[\s\S]*?default="([^"]+)"/);if(m)last=Date.parse(m[1])}catch(e){}
-      const now=Math.floor(Date.now()/3e5)*3e5,n=Math.min(S.n,12),ms=Array.from({length:n},(_,k)=>(n-1-k)*5);
-      return ms.map(m=>{const t=new Date(now-m*6e4),et=new Date(Math.min(last,Math.round(t/18e5)*18e5));return{wms:true,key:"pt"+t.toISOString(),refl:`${TILE}nexrad-n0q-900913${m?"-m"+String(m).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${now}`,time:et.toISOString().slice(0,19)+"Z",t}})}
     if(S.prod==="MOSAIC"){const now=Math.floor(Date.now()/3e5)*3e5,ms=Array.from({length:S.n},(_,k)=>(S.n-1-k)*5);
       // the last 55 minutes have their own tile names; older frames are asked for by time
       return ms.map(m=>{const t=new Date(now-m*6e4);return{key:"us"+t.toISOString(),url:m>55?`${TILEC}ridge::USCOMP-N0Q-${stamp(t.toISOString())}/{z}/{x}/{y}.png`:`${TILE}nexrad-n0q-900913${m?"-m"+String(m).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${now}`,t}})}
@@ -273,8 +198,8 @@ function scope(box,sw){
       if(sc.length)return sc.map(s=>({url:`${TILEC}ridge::${S.site}-${S.prod}-${stamp(s.ts)}/{z}/{x}/{y}.png`,t:new Date(s.ts)}))}catch(e){}
     return [{url:`${TILE}ridge::${S.site}-${S.prod}-0/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/12e4)}`,t:new Date(),latestOnly:true}]}
   let weakWas=S.weak;
-  // Loop lengths that this product really has: Rain / Snow / Ice keeps an hour, Future and Satellite have one fixed loop
-  function loopMenu(){const fix=S.prod==="HRRR"||S.prod==="SAT",mx=S.prod==="PTYPE"?12:36;nsel.hidden=fix;[...nsel.options].forEach(o=>{o.hidden=o.disabled=+o.value>mx});nsel.value=String(Math.min(S.n,mx))}
+  // Future and Satellite have one fixed loop
+  function loopMenu(){const fix=S.prod==="HRRR"||S.prod==="SAT";nsel.hidden=fix;nsel.value=String(S.n)}
   async function load(keep){
     const g=++gen;head();drawKey();loopMenu();let fr=[];
     if(await loadSmooth(g))return;if(g!==gen||_rmap!==map)return;
@@ -286,14 +211,10 @@ function scope(box,sw){
     const old=layers,byUrl=new Map(weakWas!==S.weak?[]:old.map(l=>[l._key||l._url,l]));if(weakWas!==S.weak){old.forEach(l=>map.removeLayer(l));weakWas=S.weak}S.frames=fr;
     layers=fr.map(f=>{if(byUrl.has(K(f))){const l=byUrl.get(K(f));byUrl.delete(K(f));return l}   // already downloaded: keep it
       const o={opacity:0,zIndex:300,maxZoom:13,maxNativeZoom:f.nz||(S.prod==="HRRR"||S.prod==="MOSAIC"||S.prod==="SAT"?8:11),className:"rs-radar",keepBuffer:1,updateWhenZooming:false};
-      const l=f.wms?new PtypeLayer({...o,maxNativeZoom:7,refl:f.refl,time:f.time,attribution:'Radar: NWS NEXRAD via IEM · Precipitation type: <a href="https://eccc-msc.github.io/open-data/">Environment and Climate Change Canada</a> (Open Government Licence – Canada)'}):P()[2]==="refl"&&!S.weak?new ReflLayer(f.url,o):L.tileLayer(f.url,{...o,...(f.sat?{attribution:f.nz?"Satellite: NASA GIBS, NOAA GOES":"Satellite: NOAA GOES via IEM"}:{})});l._key=K(f);
+      const l=P()[2]==="refl"&&!S.weak?new ReflLayer(f.url,o):L.tileLayer(f.url,{...o,...(f.sat?{attribution:f.nz?"Satellite: NASA GIBS, NOAA GOES":"Satellite: NOAA GOES via IEM"}:{})});l._key=K(f);
       l.on("loading",()=>{l._ok=false;l._got=l._err=0});l.on("tileload",()=>{l._got=(l._got||0)+1});l.on("tileerror",()=>{l._err=(l._err||0)+1});
-      l.on("load",()=>{l._ok=true;l._bad=!!l._err&&!l._got;if(!S.playing)show(S.i);if(l._next){const n=l._next;l._next=null;if(layers.includes(n))n.addTo(map)}});
-      return f.wms?l:l.addTo(map)});
-    // Rain / Snow / Ice: the newest frame loads first and shows right away, then each older one in turn (all 12 at once
-    // made every frame wait on the others)
-    const pend=layers.filter(l=>l instanceof PtypeLayer&&!map.hasLayer(l)).reverse();
-    pend.forEach((l,k)=>{l._next=pend[k+1]||null});if(pend.length){pend[0].addTo(map);setTimeout(()=>{if(_rmap===map)pend.forEach(l=>{if(layers.includes(l)&&!map.hasLayer(l)){l._next=null;l.addTo(map)}})},20000)}
+      l.on("load",()=>{l._ok=true;l._bad=!!l._err&&!l._got;if(!S.playing)show(S.i)});
+      return l.addTo(map)});
     setTimeout(()=>byUrl.forEach(l=>map.removeLayer(l)),900);
     scrub.max=Math.max(0,fr.length-1);ticks.replaceChildren(...fr.map(()=>h("i")));
     show(S.prod==="HRRR"?0:fr.length-1);setPlay(fr.length>1&&S.playing);
