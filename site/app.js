@@ -229,7 +229,7 @@ function mapDay(p,run,f,short){const r0=Date.parse(run+"Z"),D=(ms,o)=>new Date(m
 async function models(){
   const MS=M.models||[];
   const EU=new Map(),euLoad=async id=>{const L=await euGet(id),e=L&&L.models&&L.models[0];if(e&&(e.params||[]).length&&e.nh)EU.set(id,{...e,area:"eu"});return EU.get(id)},usOf=m=>m.area?MS.find(x=>x.id===m.id)||m:m;
-  {const q=decodeURIComponent(location.hash.slice(1)).split("/");if(isEu(q[1])&&EU_IDS.includes(q[0]))await Promise.all(EU_IDS.map(euLoad))}
+  {const q=decodeURIComponent(location.hash.slice(1)).split("/");if(isEu(q[1])&&EU_IDS.includes(q[0])||q[0]==="interactive"&&q[3]==="eu")await Promise.all(EU_IDS.map(euLoad))}
   const soon=["HRRR","RRFS"].filter(n=>!MS.some(x=>x.name.includes(n)));
   if(!MS.length){app.append(h("h1",{text:"Models"}),h("p",{class:"note",text:"No model maps in the latest build. Check the Actions tab for the model maps step."}));return}
   const hp=decodeURIComponent(location.hash.slice(1)).split("/");
@@ -690,17 +690,18 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const mark=()=>{swB.forEach((b,i)=>b.setAttribute("aria-pressed",String(!!i===IM.on)));document.documentElement.classList.toggle("im-on",IM.on)};
   async function goInter(o){if(IM.on&&!o)return;stop();const hash0=location.hash;IM.on=true;mark();
     try{if(!window.openInteractive)await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="imap.js?v="+(((document.querySelector('script[src^="app.js"]')||{}).src||"").split("?v=")[1]||"");sc.onload=ok;sc.onerror=no;document.head.append(sc)});
-      const M1=await window.openInteractive(imBox,o||{model:S.m.id,map:S.p,when:Date.parse(S.m.run+"Z")+S.f*3600e3},()=>IM.on,srcUrl);IM.map=M1}
+      const M1=await window.openInteractive(imBox,o||{model:S.m.id,map:S.p,when:Date.parse(S.m.run+"Z")+S.f*3600e3,...(S.m.area?{area:S.m.area,place:(S.m.regions.find(r=>r.id===S.r)||{}).label}:{})},()=>IM.on,srcUrl,EU);IM.map=M1}
     catch(err){console.error(err);IM.on=false;mark();history.replaceState(null,"",o?"#":hash0);if(IM.stale){IM.stale=false;setView()}toast("The interactive map did not load. Here are the classic maps.")}}
   function goClassic(){if(!IM.on)return;IM.on=false;IM.map&&IM.map.stop();mark();IM.stale=false;
-    const to=IM.map&&IM.map.model(),m2=to&&to!==S.m.id&&MS.find(x=>x.id===to);if(m2){S.m=m2;S.f=nowF(m2);S.open={};fix()}      // they changed models over there: stay on that one
+    if(IM.map&&!!IM.map.area()!==isEu(S.r)){S.r=IM.map.area()||"conus";fix()}                 // and on the same side of the Atlantic
+    const to=IM.map&&IM.map.model(),m2=to&&to!==S.m.id&&MS.find(x=>x.id===to);if(m2){S.m=isEu(S.r)&&EU.get(m2.id)||m2;S.f=nowF(S.m);S.open={};fix()}      // they changed models over there: stay on that one
     tabs();side();setView();dispatchEvent(new Event("resize"))}
   app.append(h("h1",{text:"Models"}),swEl,mtabs2,imBox,h("div",{class:"vwrap modwrap"},[left,h("div",{class:"vmid"},[tipEl,selbar,optbar,bar,stage]),right]));
   document.onkeydown=e=>{if(IM.on||e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
-  if(hp[0]==="interactive")goInter({model:hp[1]||"gfs",map:hp[2]||"ptype",when:Date.now()});
+  if(hp[0]==="interactive")goInter({model:hp[1]||"gfs",map:hp[2]||"ptype",when:Date.now(),area:hp[3]==="eu"?"eu":""});
   side();setView();
   if(wantRun&&wantRun!==(S.m.tag||tagOf(S.m))){const f0=S.f;openRun(S.m,wantRun).then(()=>{if(wantF&&hrs().includes(+wantF[1])){S.f=+wantF[1];render()}});void f0}
-  if(!EU.size)setTimeout(()=>Promise.all(EU_IDS.map(euLoad)).then(()=>{if(EU.size&&!IM.on)runPanel()}),2500);
+  if(!EU.size)setTimeout(()=>Promise.all(EU_IDS.map(euLoad)).then(()=>{if(!EU.size)return;if(!IM.on)runPanel();else if(IM.map)IM.map.lists()}),2500);
   let lastV=Object.fromEntries(MS.map(m=>[m.id,m.v])),lastStamp=null;liveStamp().then(x=>{lastStamp=x}).catch(()=>{});
   let tick=0;
   async function poll(){
@@ -709,6 +710,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     if(S.m.area&&!S.m.old){const e0=S.m,v=await euGet(e0.id,"-v");
       if(v&&v.v!==e0.v){const had=hrs().length,e=await euLoad(e0.id);if(e&&S.m===e0){S.m=e;S.f+=Math.round((Date.parse(e0.run+"Z")-Date.parse(e.run+"Z"))/3600e3);fix();tabs();side();setView();
         if(e.tag!==e0.tag)toast(`${e.name} ${e.init} run is coming in for Europe`);else if(hrs().length>had)toast(`New ${e.name} hours for Europe`)}}}
+    if(IM.on&&IM.map&&IM.map.area()){const i=IM.map.on(),v=await euGet(i,"-v");if(v&&v.v!==(EU.get(i)||{}).v)await euLoad(i)}      // imap.js notices the new entry by itself
     let L;try{L=await liveStamp()}catch(e){return}
     if(L===lastStamp)return;lastStamp=L;
     let N;try{N=await loadManifest()}catch(e){return}
