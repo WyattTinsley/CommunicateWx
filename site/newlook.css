@@ -1,4 +1,4 @@
-/* CommunicateWx new look (testing: ?look=new). Everything here only applies with html.nl, so the current look is untouched. */
+/* CommunicateWeather new look (testing: ?look=new). Everything here only applies with html.nl, so the current look is untouched. */
 html.nl{--r:26px;--rs:18px;--sh:0 6px 20px rgba(10,27,48,.08);--pill:#16304f}
 html.nl body{background:var(--bg)}
 html.nl[data-theme=dark]{--sh:0 6px 20px rgba(0,0,0,.3)}

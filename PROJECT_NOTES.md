@@ -1,4 +1,6 @@
-# CommunicateWx: notes for a new chat
+# CommunicateWeather: notes for a new chat
+
+(Renamed from CommunicateWx on Dec 25 2026. The address communicatewx.com, the repo name, email and social handles still use the old one.)
 
 Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo WyattTinsley/CommunicateWx, then …"
 
