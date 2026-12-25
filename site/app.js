@@ -9,17 +9,10 @@ async function verCheck(){try{const L=await(await fetch("data/live.json?t="+Date
     await fetch(location.pathname,{cache:"reload"}).catch(()=>{});location.reload()}}catch(e){}}
 verCheck();setInterval(verCheck,5*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)verCheck()});
 
-// ---- Home screen app: register the small offline helper (sw.js) and offer "Add to home screen" on Home
+// ---- Home screen app: register the small offline helper (sw.js) so pages work better on a home screen
 if("serviceWorker" in navigator&&document.body?.dataset.page!=="box"&&location.protocol==="https:")addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
-let _bip=null;
-addEventListener("beforeinstallprompt",e=>{e.preventDefault();_bip=e;appBox()});
-addEventListener("appinstalled",()=>{_bip=null;const b=document.getElementById("getapp");if(b)b.hidden=true});
-function appBox(){const box=document.getElementById("getapp");if(!box)return;
-  if(matchMedia("(display-mode: standalone)").matches||navigator.standalone){box.hidden=true;return}   // already opened as the app
-  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-  const btn=box.querySelector(".sup-btn"),p=box.querySelector("p");
-  if(_bip){box.hidden=false;btn.hidden=false;btn.onclick=async()=>{const e=_bip;_bip=null;e.prompt();try{const r=await e.userChoice;if(r.outcome==="accepted")box.hidden=true}catch(_){}}}
-  else if(ios){box.hidden=false;btn.hidden=true;p.textContent="On iPhone or iPad: tap the Share button in Safari, then “Add to Home Screen.” CommunicateWx then opens full screen like an app."}}
+// The app itself is phone.html; people get it from app.html (communicatewx.com/app). Inside the installed app the box on Home is hidden.
+function appBox(){const box=document.getElementById("getapp");if(box&&(matchMedia("(display-mode: standalone)").matches||navigator.standalone))box.hidden=true}
 setTimeout(appBox,0);
 const LIVE="https://maps.communicatewx.com/live";
 // Optional pieces are often null/false; never let the DOM print them as the words "null" or "false".
@@ -1200,7 +1193,7 @@ function nlSvg(k,s=18){const sp=h("span",{class:"nli"});sp.innerHTML=`<svg width
 // New look header: search box for towns, maps and pages
 async function nlSearchIndex(){if(nlSearchIndex.c)return nlSearchIndex.c;const out=[];
   NAV.forEach(([k,u,t])=>out.push({t,u,k:"Page"}));
-  [["Is your state getting snow?","snow.html"],["Who got the most snow? Snow totals","snow-totals.html"],["This winter's snow race","snow-race.html"],["Weather box for your website","weather-box.html"],["Model accuracy scorecard","accuracy.html"],["What's new","whatsnew.html"],["MJO & Teleconnections","mjo.html"],["ENSO: El Niño & La Niña","mjo.html#ENSO"],["Town forecasts","towns.html"],["Terms of Use","terms.html"],["Privacy Policy","privacy.html"]].forEach(([t,u])=>out.push({t,u,k:"Page"}));
+  [["Is your state getting snow?","snow.html"],["Who got the most snow? Snow totals","snow-totals.html"],["This winter's snow race","snow-race.html"],["Get the phone app","app.html"],["Weather box for your website","weather-box.html"],["Model accuracy scorecard","accuracy.html"],["What's new","whatsnew.html"],["MJO & Teleconnections","mjo.html"],["ENSO: El Niño & La Niña","mjo.html#ENSO"],["Town forecasts","towns.html"],["Terms of Use","terms.html"],["Privacy Policy","privacy.html"]].forEach(([t,u])=>out.push({t,u,k:"Page"}));
   // what people actually type: alerts, satellite, snow ratio, and every Learn guide by name
   [["Weather alerts and warnings map","radar.html","alerts warnings watches advisories tornado severe"],["Alerts for my town","forecast.html","alert notifications"],["Satellite images","radar.html#sat","goes clouds visible infrared water vapor"],["Satellite on the radar map","radar.html#satmap","goes clouds"],["Rain, snow or ice radar","radar.html#ptype","sleet freezing rain type"],["Future radar","radar.html#future","hrrr"]].forEach(([t,u,s])=>out.push({t,u,k:"Page",s}));
   if(typeof GUIDES!=="undefined")GUIDES.forEach(([id,t])=>out.push({t,u:"learn.html#"+id,k:"Learn",s:{snow:"snow ratio ratios",severe:"cape shear",runs:"update times schedule"}[id]||""}));
@@ -1287,7 +1280,7 @@ function nlHome(){
   const sup=document.querySelector(".home .support:not(.getapp)"),app2=document.getElementById("getapp");
   if(sup){const pair=h("div",{class:"nl-hpair"});sup.before(pair);pair.append(sup);if(app2)pair.append(app2);
     const sp=sup.querySelector("p");if(sp)sp.textContent="Free with no ads. The map server costs about $20 a month.";
-    if(app2){const ah=app2.querySelector("h2"),ap=app2.querySelector("p"),ab=app2.querySelector(".sup-btn");if(ah)ah.textContent="Put it on your home screen";if(ap)ap.textContent="One tap to radar and maps, like an app.";if(ab)ab.textContent="Add it"}}
+    if(app2){const ah=app2.querySelector("h2"),ap=app2.querySelector("p"),ab=app2.querySelector(".sup-btn");if(ah)ah.textContent="Get the free app";if(ap)ap.textContent="Your forecast and radar, one tap away.";if(ab)ab.textContent="Get it"}}
   const ft=document.querySelector(".homefoot");
   if(ft){const ps=[...ft.querySelectorAll("p")],KEEP=["about.html","learn.html","whatsnew.html","towns.html","gfs-vs-euro.html","snowfall-forecast-maps.html","hrrr-maps.html"],links=[...ft.querySelectorAll("p a")].filter(a=>KEEP.includes(a.getAttribute("href"))).sort((a,b)=>KEEP.indexOf(a.getAttribute("href"))-KEEP.indexOf(b.getAttribute("href")));
     const seen=new Set(),pills=links.filter(a=>{const k=a.getAttribute("href");if(seen.has(k))return false;seen.add(k);return true}).map(a=>h("a",{href:a.getAttribute("href"),text:a.textContent.replace(/\s*→\s*$/,"").replace("About CommunicateWx","About").replace("Learn to read the maps","Learn the maps")}));

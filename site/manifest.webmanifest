@@ -1,9 +1,9 @@
 {
  "name": "CommunicateWx",
  "short_name": "CommunicateWx",
- "description": "Weather model maps, radar, meteograms and forecasts in plain English.",
+ "description": "Your forecast, live radar and weather alerts in plain English.",
  "id": "/",
- "start_url": "/?app=1",
+ "start_url": "/phone.html",
  "scope": "/",
  "display": "standalone",
  "background_color": "#0a1b30",

@@ -1,11 +1,16 @@
-// CommunicateWx home screen app helper. It does NOT store maps or pages (weather has to be fresh, and the site
+// CommunicateWx home screen app helper. It does NOT store maps or website pages (weather has to be fresh, and the site
 // already reloads itself when a new version goes live). Its jobs: if a page can't load because there's no connection,
 // show a friendly offline page instead of the browser's error; and for people who turned on "Notify me", open the
 // right page when an alert notification is tapped and (where the browser allows background checks) look for new alerts.
 const C="cwx-offline-2",SET="cwx-set",OFF="offline.html";
+// The phone app (phone.html) does open with no signal: its own few files are kept, always replaced by the newest copy when online.
+const PH="cwx-phone",PHF=/\/(phone\.(html|js|css)|smooth\.js|logo-app\.svg|manifest\.webmanifest)$/;
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll([OFF,"icon-192.png","style.css"])).then(()=>self.skipWaiting()))});
-self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==SET).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
-self.addEventListener("fetch",e=>{if(e.request.mode!=="navigate")return;
+self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==SET&&k!==PH).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener("fetch",e=>{const u=new URL(e.request.url);
+  if(e.request.method==="GET"&&u.origin===location.origin&&PHF.test(u.pathname)&&!u.pathname.startsWith("/test/")){
+    e.respondWith(fetch(e.request).then(r=>{if(r.ok){const k=r.clone();e.waitUntil(caches.open(PH).then(c=>c.put(u.pathname,k)))}return r}).catch(()=>caches.open(PH).then(c=>c.match(u.pathname)).then(r=>r||caches.open(C).then(c=>c.match(OFF)))));return}
+  if(e.request.mode!=="navigate")return;
   e.respondWith(fetch(e.request).catch(()=>caches.open(C).then(c=>c.match(OFF))))});
 self.addEventListener("notificationclick",e=>{e.notification.close();const u=new URL((e.notification.data&&e.notification.data.url)||"index.html",self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(cs=>{const c=cs.find(x=>"focus"in x);

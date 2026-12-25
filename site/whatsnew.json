@@ -3,6 +3,10 @@
   "date": "2026-12-25",
   "items": [
    [
+    "new",
+    "The CommunicateWx phone app: your forecast, live radar, the next 2 hours and official alerts, one tap from your home screen. Free, with no app store and no ads. Get it at communicatewx.com/app."
+   ],
+   [
     "fixed",
     "Who got the most snow: readings from broken automatic sensors no longer count."
    ],
