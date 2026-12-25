@@ -3,6 +3,10 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 25, 2026
+
+- **Models > Ensemble > Members:** after clicking a member, moving the mouse over its map to read a total no longer jumps between forecast hours (site/app.js). The click on the grid hid the mouse release from the swipe control, so every later mouse move counted as a swipe.
+
 ## December 24, 2026
 
 - **New snowfall maps, one scale everywhere** (SNOW_LV and SNOW_C in scripts/models.py, SNOW_SCALE in site/learn.js): totals at 10:1 and Kuchera, 24 hour, 6 hour, 7 day, snow depth change, ensemble members, the Meteograms tables and Observations. Steps of half an inch up to 10 inches and one inch up to 48, on a white background with thin black lines, faint county lines on zoomed maps, and the amounts printed across the map instead of at cities. Gray under 2 inches, aqua to deep blue 2 to 6, violet to 10, magenta to peach to 20, mint and green to 38, lavender to 48, plum above. Coarse models are drawn on a finer grid so edges are smooth, and never beyond the model's own highest or lowest value. Member maps draw about 8 times faster.

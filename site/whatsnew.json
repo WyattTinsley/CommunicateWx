@@ -1,5 +1,14 @@
 [
  {
+  "date": "2026-12-25",
+  "items": [
+   [
+    "fixed",
+    "Ensemble members: pointing at a member's map to read the snow total no longer jumps between forecast hours."
+   ]
+  ]
+ },
+ {
   "date": "2026-12-24",
   "items": [
    [
