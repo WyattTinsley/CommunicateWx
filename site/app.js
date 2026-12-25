@@ -1,6 +1,8 @@
 // Version stamp of this script (the build adds ?v=). If a newer site has gone live since this page was opened,
 // refresh once so an old page never runs against new data.
 const APPV=(()=>{try{return new URL(document.currentScript.src).searchParams.get("v")||""}catch(e){return""}})();
+// GitHub Pages has no /app/ (extra slash): its 404 page loads this script, so send people on to the app page.
+if(location.pathname==="/app/")location.replace("/app"+location.search);
 // One look for everyone (the old look and ?look=old were retired Dec 19, 2026)
 const NL=true;try{localStorage.removeItem("cwx.look")}catch(e){}
 document.documentElement.classList.add("nl");if(!document.getElementById("nlcss")){const l=document.createElement("link");l.rel="stylesheet";l.href="newlook.css?v="+APPV;document.head.append(l)}
@@ -9,17 +11,10 @@ async function verCheck(){try{const L=await(await fetch("data/live.json?t="+Date
     await fetch(location.pathname,{cache:"reload"}).catch(()=>{});location.reload()}}catch(e){}}
 verCheck();setInterval(verCheck,5*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)verCheck()});
 
-// ---- Home screen app: register the small offline helper (sw.js) and offer "Add to home screen" on Home
+// ---- Home screen app: register the small offline helper (sw.js) so pages work better on a home screen
 if("serviceWorker" in navigator&&document.body?.dataset.page!=="box"&&location.protocol==="https:")addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
-let _bip=null;
-addEventListener("beforeinstallprompt",e=>{e.preventDefault();_bip=e;appBox()});
-addEventListener("appinstalled",()=>{_bip=null;const b=document.getElementById("getapp");if(b)b.hidden=true});
-function appBox(){const box=document.getElementById("getapp");if(!box)return;
-  if(matchMedia("(display-mode: standalone)").matches||navigator.standalone){box.hidden=true;return}   // already opened as the app
-  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-  const btn=box.querySelector(".sup-btn"),p=box.querySelector("p");
-  if(_bip){box.hidden=false;btn.hidden=false;btn.onclick=async()=>{const e=_bip;_bip=null;e.prompt();try{const r=await e.userChoice;if(r.outcome==="accepted")box.hidden=true}catch(_){}}}
-  else if(ios){box.hidden=false;btn.hidden=true;p.textContent="On iPhone or iPad: tap the Share button in Safari, then “Add to Home Screen.” CommunicateWx then opens full screen like an app."}}
+// The app itself is phone.html; people get it from app.html (communicatewx.com/app). Inside the installed app the box on Home is hidden.
+function appBox(){const box=document.getElementById("getapp");if(box&&(matchMedia("(display-mode: standalone)").matches||navigator.standalone))box.hidden=true}
 setTimeout(appBox,0);
 const LIVE="https://maps.communicatewx.com/live";
 // Optional pieces are often null/false; never let the DOM print them as the words "null" or "false".
@@ -42,6 +37,9 @@ const LANES=["gfs","ifs","aigfs","gdps"],laneGet=(id,x="")=>HAS_SERVER?fetch(`${
 function addLane(P,L){const e=L&&L.models&&L.models[0],ms=P.models||[],i=e?ms.findIndex(x=>x.id===e.id):-1;if(i<0)return;const g=ms[i],a=e.tag||"",b=g.tag||"";
   if(a>b)ms[i]={...g,...e,older:g.hp?g:undefined,prev:g.hp?[{tag:g.tag,run:g.run,init:g.init,v:g.v,nh:g.nh,base:g.base},...(g.prev||[])]:g.prev};
   else if(a===b&&(e.nh||0)>(g.nh||0))ms[i]={...g,...e,prev:g.prev}}
+// Europe (scripts/europe.py): its own copy of a run, drawn after the US maps of that run. The page asks for it only once the
+// US map is on screen, or when a link opens a Europe map, so it never holds up the US ones.
+const EU_IDS=["gfs","ifs"],isEu=r=>/^eu(_|$)/.test(r||""),euGet=(id,x="")=>fetch(`https://maps.communicatewx.com/eu/live/lane-${id}${x}.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
 // Until a real photo.jpg is added, show initials in the photo's frame instead of an empty box
 function photoFallback(sel){document.querySelectorAll(sel).forEach(i=>{i.loading="eager";const sw=()=>{if(!i.isConnected)return;const d=h("div",{class:i.className+" photofb","aria-label":i.alt,role:"img",text:(i.alt||"").split(/\s+/).map(w=>w[0]||"").join("").slice(0,2)});i.replaceWith(d)};
   i.addEventListener("error",sw);if(i.complete&&!i.naturalWidth)sw()})}
@@ -230,8 +228,10 @@ function mapDay(p,run,f,short){const r0=Date.parse(run+"Z"),D=(ms,o)=>new Date(m
   if(AVGD[p])return D(e-AVGD[p]*864e5,md)+" to "+D(e,md);
   if(p==="t2m_mon")return D(e,short?{month:"short"}:{month:"long",year:"numeric"});
   return null}
-function models(){
+async function models(){
   const MS=M.models||[];
+  const EU=new Map(),euLoad=async id=>{const L=await euGet(id),e=L&&L.models&&L.models[0];if(e&&(e.params||[]).length&&e.nh)EU.set(id,{...e,area:"eu"});return EU.get(id)},usOf=m=>m.area?MS.find(x=>x.id===m.id)||m:m;
+  {const q=decodeURIComponent(location.hash.slice(1)).split("/");if(isEu(q[1])&&EU_IDS.includes(q[0])||q[0]==="interactive"&&q[3]==="eu")await Promise.all(EU_IDS.map(euLoad))}
   const soon=["HRRR","RRFS"].filter(n=>!MS.some(x=>x.name.includes(n)));
   if(!MS.length){app.append(h("h1",{text:"Models"}),h("p",{class:"note",text:"No model maps in the latest build. Check the Actions tab for the model maps step."}));return}
   const hp=decodeURIComponent(location.hash.slice(1)).split("/");
@@ -247,11 +247,13 @@ function models(){
   // A new run starts with only the big maps; the states and regions follow. Until the region on screen is drawn for the
   // new run, keep showing it from the run before instead of dropping it from the menu.
   const lacks=(m,r)=>!m.params.some(p=>(p.regions[r]||[]).length);
-  const holdOver=()=>{const L=S.m.auto?S.m.live:S.m,from=S.m;if(L.old||!S.r)return;
+  const holdOver=()=>{if(S.m.area)return;const L=S.m.auto?S.m.live:S.m,from=S.m;if(L.old||!S.r)return;
     if(L.older&&lacks(L,S.r)&&!lacks(L.older,S.r)){if(!S.m.auto||S.m.tag!==L.older.tag)S.m={...L.older,old:true,auto:true,live:L}}else if(S.m.auto)S.m=L;
     if(S.m!==from&&S.m.run!==from.run)S.f=Math.max(0,S.f+Math.round((Date.parse(from.run+"Z")-Date.parse(S.m.run+"Z"))/3600e3))};   // same valid time in the other run
+  // Europe's maps are a separate entry of the same model: swap it in or out when the region changes, at the same valid time
+  const euSwap=()=>{const from=S.m,to=isEu(S.r)?(S.m.area?S.m:EU.get(S.m.id)):usOf(S.m);if(!to||to===from)return;S.m=to;S.f=Math.max(0,S.f+Math.round((Date.parse(from.run+"Z")-Date.parse(to.run+"Z"))/3600e3))};
   const fix=()=>{
-    holdOver();
+    euSwap();holdOver();
     if(isChg(S.p)&&!(cur()&&regOK(S.r,cur())))S.p=S.base||chgBase(S.p);          // no change map for this model or area: back to the map itself
     const has=r=>S.m.regions.some(x=>x.id===r)&&S.m.params.some(p=>regOK(r,p)&&(p.regions[r]||[]).length);   // region with at least one map hour
     if(!has(S.r))S.r=has("conus")?"conus":(S.m.regions.find(x=>has(x.id))||S.m.regions[0]).id;
@@ -284,7 +286,7 @@ function models(){
   aigfs:"https://nomads.ncep.noaa.gov/",aigefs:"https://nomads.ncep.noaa.gov/",gefsx:"https://registry.opendata.aws/noaa-gefs/",cfs:"https://registry.opendata.aws/noaa-cfs/",icon:"https://opendata.dwd.de/weather/nwp/",rgem:"https://dd.weather.gc.ca/",nbm:"https://registry.opendata.aws/noaa-nbm/",ifs:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifs:"https://www.ecmwf.int/en/forecasts/datasets/open-data",
   eps:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifsens:"https://www.ecmwf.int/en/forecasts/datasets/open-data",gdps:"https://eccc-msc.github.io/open-data/msc-data/nwp_gdps/readme_gdps_en/",
   geps:"https://eccc-msc.github.io/open-data/msc-data/nwp_geps/readme_geps_en/",reps:"https://eccc-msc.github.io/open-data/msc-data/nwp_reps/readme_reps_en/",
-  ukmo:"https://registry.opendata.aws/met-office-global-deterministic/",gfswave:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gfssat:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",refs:"https://nomads.ncep.noaa.gov/",hafs:"https://registry.opendata.aws/noaa-nws-hafs-pds/",hafsb:"https://registry.opendata.aws/noaa-nws-hafs-pds/"};
+  ukmo:"https://registry.opendata.aws/met-office-global-deterministic/",gfswave:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gfssat:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gfsplus:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",ifsplus:"https://www.ecmwf.int/en/forecasts/datasets/open-data",refs:"https://nomads.ncep.noaa.gov/",hafs:"https://registry.opendata.aws/noaa-nws-hafs-pds/",hafsb:"https://registry.opendata.aws/noaa-nws-hafs-pds/"};
 const srcUrl=id=>SRC_URL[id]||"https://registry.opendata.aws/noaa-gfs-bdp-pds/";
 function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const pr=fetch(`${m.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(m.v)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(X=>{X.ki=new Map(X.keys.map((k,i)=>[k,i]));X.cum={};return X});hidx.set(k,pr);pr.catch(()=>hidx.delete(k))}return hidx.get(k)}
   async function hpBlob(f,m=S.m,pp=S.p){const r0=S.r,X=await hpIndex(m),e=X.h[String(f)];if(!e)return null;const i=X.ki.get(r0+"/"+pp),L=e[1];if(i==null||i>=L.length||!L[i])return null;
@@ -418,7 +420,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   // Favorites: star a map to get a one-tap shortcut on the Home page
   const favb=h("button",{class:"favb","aria-pressed":"false",onclick(){const F=favs(),k=[S.m.id,S.r,S.p].join("/"),i=F.findIndex(x=>x.k===k);
     if(i>=0){F.splice(i,1);toast("Removed from your Home page")}else{F.unshift({k,m:S.m.id,r:S.r,p:S.p});toast("Added to Your maps on the Home page")}saveFavs(F.slice(0,12));favState()}});
-  const favState=()=>{const on=favs().some(x=>x.k===[S.m.id,S.r,S.p].join("/"));favb.textContent=on?"★":"☆";favb.setAttribute("aria-pressed",on);
+  const favState=()=>{favb.hidden=isEu(S.r);const on=favs().some(x=>x.k===[S.m.id,S.r,S.p].join("/"));favb.textContent=on?"★":"☆";favb.setAttribute("aria-pressed",on);
     favb.title=on?"Remove from Your maps on the Home page":"Add to Your maps on the Home page";favb.setAttribute("aria-label",favb.title)};
   const gifb=h("button",{class:"mi",text:"Save loop as GIF",title:"Save this loop as an animated GIF",async onclick(){
     if(gifb.disabled)return;stop();gifb.disabled=true;const A=hrs(),a0=+gfrom.value,a1=+gto.value,lo=Math.min(a0,a1),hi=Math.max(a0,a1);
@@ -461,22 +463,22 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const swipe=h("input",{type:"range",min:0,max:100,value:50,class:"swipe","aria-label":"Swipe position",oninput(){paneB.style.clipPath=`inset(0 0 0 ${swipe.value}%)`}});
   const cmpBar=h("div",{class:"cmpbar"},[h("span",{text:"Compare with"}),cmpSel,cmpMode,h("a",{href:"learn.html#models",text:"Why models disagree →"})]);
   const cmpb=h("button",{class:"cmpb",text:"Compare",title:"Show a second model next to this one",onclick(){S.cmp=S.cmp?null:"";if(S.cmp!=null){S.trend=false;trLoopStop()}layout();render()}});
-  const cmpOK=m=>m!==S.m&&m.params.some(p=>p.id===S.p&&p.regions[S.r]);
+  const cmpMS=()=>S.m.area?[...EU.values()]:MS,cmpOK=m=>m!==S.m&&m.params.some(p=>p.id===S.p&&p.regions[S.r]);
   function layout(){cmpb.setAttribute("aria-pressed",S.cmp!=null?"true":"false");trendb.setAttribute("aria-pressed",S.trend?"true":"false");
     trSync();if(S.trend&&trMode==="change"){trKey.replaceChildren(...(CHG_KEY[S.p]||[]).map(([c,t])=>h("span",{},[h("i",{style:"background:"+c}),t])),h("span",{class:"note",text:"Newest run minus the run before it, for the same moment. The top of the map names both."}));stage.replaceChildren(trBar,trKey,cv,cap,helpBox);return}
     if(S.trend){stage.replaceChildren(trBar,trMsg,trMode==="grid"?trGrid:h("div",{class:"trloop"},[trBigLab,trBig]),cap,helpBox);return}
     if(S.cmp==null){stage.replaceChildren(cv,cap,helpBox);return}
-    const opts=MS.filter(cmpOK);if(!opts.some(m=>m.id===S.cmp))S.cmp=(opts.find(m=>m.id===(S.m.id==="ifs"?"gfs":"ifs"))||opts[0]||{}).id||"";
+    const opts=cmpMS().filter(cmpOK);if(!opts.some(m=>m.id===S.cmp))S.cmp=(opts.find(m=>m.id===(S.m.id==="ifs"?"gfs":"ifs"))||opts[0]||{}).id||"";
     cmpSel.replaceChildren(...opts.map(m=>h("option",{value:m.id,text:m.name,selected:m.id===S.cmp})));
     cmpWrap.className="cmpw "+(S.cmode==="swipe"?"swp":"side");paneA.replaceChildren(labA,cv);paneB.style.clipPath=S.cmode==="swipe"?`inset(0 0 0 ${swipe.value}%)`:"";
     cmpWrap.replaceChildren(paneA,paneB,...(S.cmode==="swipe"?[swipe]:[]));stage.replaceChildren(cmpBar,cmpWrap,msgB,cap,helpBox)}
-  async function renderB(f){stage.classList.remove("ldg");const B=MS.find(m=>m.id===S.cmp);labA.textContent=`${S.m.name} · Init ${S.m.init}`;if(!B){msgB.textContent=opts0()?"":"No other model has this map for this region.";return}
+  async function renderB(f){stage.classList.remove("ldg");const B=cmpMS().find(m=>m.id===S.cmp);labA.textContent=`${S.m.name} · Init ${S.m.init}`;if(!B){msgB.textContent=opts0()?"":"No other model has this map for this region.";return}
     const vt=Date.parse(S.m.run+"Z")+f*3600e3,fB=Math.round((vt-Date.parse(B.run+"Z"))/3600e3),pB=B.params.find(p=>p.id===S.p),HB=pB&&pB.regions[S.r]||[];
     labB.textContent=`${B.name} · Init ${B.init} · F${pad(fB)}`;
     if(!HB.includes(fB)){ctx2.clearRect(0,0,cv2.width,cv2.height);msgB.textContent=`${B.name} has no map for this exact time (its run started at a different hour or hasn't reached it yet). Step to another hour.`;return}
     if(!sameColors(S.p,styleOf(S.m),styleOf(B))){ctx2.clearRect(0,0,cv2.width,cv2.height);msgB.textContent=`${styleOf(B)<styleOf(S.m)?B.name:S.m.name} is still being redrawn in the new colors, so the two can't be compared yet. Check back within a few hours.`;return}
     msgB.textContent="";const im=await fetchFrame(fB,B);if(!im||S.f!==f)return;if(cv2.width!==im.naturalWidth||cv2.height!==im.naturalHeight){cv2.width=im.naturalWidth;cv2.height=im.naturalHeight}else ctx2.clearRect(0,0,cv2.width,cv2.height);ctx2.drawImage(im,0,0);fade(cv2,ctx2)}
-  const opts0=()=>MS.some(cmpOK);
+  const opts0=()=>cmpMS().some(cmpOK);
   const helpBox=h("div",{class:"helpbox"});
   // ---- Trend: the same map, region and valid time from the last few runs, oldest first, to see how the forecast changed
   const trendb=h("button",{class:"cmpb",text:"Trend",title:"See how this forecast changed: the same time from the last few runs",onclick(){S.trend=!S.trend;if(S.trend){S.cmp=null;const c=chgOf();if(c){trMode="change";trGo(c)}else if(trMode==="change")trMode="grid"}else if(isChg(S.p))trGo(S.base||chgBase(S.p));trLoopStop();layout();render()}});
@@ -486,7 +488,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   // keeps the Trend mode and the product in step, whichever one changed (a new product, area or model, or a shared link)
   function trSync(){if(isChg(S.p)){if(!S.base)S.base=chgBase(S.p);if(!S.trend||trMode!=="change"){S.trend=true;S.cmp=null;trMode="change"}}
     else if(S.trend&&trMode==="change"){const c=chgOf();if(c){S.base=S.p;S.p=c}else trMode="grid"}
-    const b=trSeg.children,can=isChg(S.p)||chgOf(),why=can?"":!CHG[S.p]?"Change maps are made for snowfall, precipitation, 500 mb heights, pressure and temperature":!CHG_MODELS.includes(S.m.id)?"Change maps are made for the GFS, Euro, Canadian and the two AI models":"The change map for this run and area isn't out yet";
+    const b=trSeg.children,can=isChg(S.p)||chgOf(),why=can?"":S.m.area?"Change maps are made for North America only":!CHG[S.p]?"Change maps are made for snowfall, precipitation, 500 mb heights, pressure and temperature":!CHG_MODELS.includes(S.m.id)?"Change maps are made for the GFS, Euro, Canadian and the two AI models":"The change map for this run and area isn't out yet";
     [...b].forEach(x=>{x.setAttribute("aria-pressed",String(x.dataset.k===trMode));if(x.dataset.k==="change"){x.disabled=!can;x.title=why}});trWhy.textContent=why?why+".":""}
   const trGrid=h("div",{class:"trgrid"}),trBig=h("canvas",{class:"mapcv"}),trBigLab=h("div",{class:"cmpl"}),trMsg=h("p",{class:"note trmsg"});
   let trMode="grid",trTimer=0,trFrames=[];
@@ -589,10 +591,10 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
       tags.map((t,i)=>h("option",{value:t,text:isPhone()?rl(t)+(i===0?" · new":""):rl(t)+" run"+(live.id==="hrrr"&&+t.slice(8,10)%6===0?" · 48 h":"")+(i===0?" · latest":""),selected:t===(m.tag||tagOf(m))})));
     const grid=h("div",{class:"hgrid",role:"group","aria-label":"Forecast hours"},(dayLab(S.f)?all.filter(f=>have.has(f)):all).map(f=>{const ok=have.has(f),ld=!!ready(f);
       return h("button",{"data-f":f,class:ok?(ld?"ld":"nl"):"un",disabled:!ok,"aria-current":f===S.f?"true":false,title:ok?dayLab(f)||fmtLocal(r0+f*3600e3):"Not out yet",text:pad(f),onclick(){stop();S.f=f;render()}})}));
-    const older=!m.old&&m.older,here=new Set(m.regions.filter(r=>r.id===S.r||m.params.some(p=>regOK(r.id,p))).map(r=>r.id)),        // regions the new run doesn't have yet come from the run before
-      regs=[...m.regions.filter(r=>here.has(r.id)),...(older?older.regions.filter(r=>!here.has(r.id)&&!lacks(older,r.id)).map(r=>({...r,run:older.init.slice(0,3)})):[])];
+    const um=m.area?usOf(m):m,eu=m.area?live:EU.get(m.id),older=!um.old&&um.older,here=new Set(um.regions.filter(r=>r.id===S.r||um.params.some(p=>regOK(r.id,p))).map(r=>r.id)),        // regions the new run doesn't have yet come from the run before
+      regs=[...um.regions.filter(r=>here.has(r.id)),...(older?older.regions.filter(r=>!here.has(r.id)&&!lacks(older,r.id)).map(r=>({...r,run:older.init.slice(0,3)})):[]),...(eu?eu.regions.filter(r=>!lacks(eu,r.id)).map(r=>({...r,run:eu.tag<(um.live||um).tag?eu.init.slice(0,3):""})):[])];
     const rsel=h("select",{class:"regsel","aria-label":"Region",title:"Pick the area of the map",onchange(){const id=rsel.value,was=S.m;stop();S.r=id;
-        fix();if(S.m!==was){tabs();if(S.m.auto)toast(`The ${live.init.slice(0,3)} maps for this area are still being drawn. Showing the ${S.m.init.slice(0,3)} run until they're in.`)}setView();side()}},
+        fix();if(S.m!==was){tabs();if(S.m.auto)toast(`The ${live.init.slice(0,3)} maps for this area are still being drawn. Showing the ${S.m.init.slice(0,3)} run until they're in.`);else if(S.m.area&&S.m.tag<(usOf(S.m).tag||""))toast(`Europe maps are drawn after the US ones. Showing the ${S.m.init.slice(0,3)} run for now.`)}setView();side()}},
       [...new Set(regs.map(r=>r.group))].map(g=>{const rs=regs.filter(r=>r.group===g);
         return rs.length?h("optgroup",{label:g},rs.map(r=>h("option",{value:r.id,text:r.label+(r.run?" · "+r.run+" run":""),selected:r.id===S.r}))):null}).filter(Boolean));
     // Snow ratio: the 10:1 and Kuchera snowfall maps are the same forecast with a different snow-to-liquid ratio, so on
@@ -612,7 +614,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   // Load an older run: its maps' hours come from that run's index on R2; labels come from the newest run's entry
   // An older run's entry (hours per map from that run's index on R2; labels from the newest run). Cached.
   const runCache=new Map();
-  function runEntry(live,tag){const k=live.id+"|"+tag;if(runCache.has(k))return runCache.get(k);
+  function runEntry(live,tag){const k=(live.area||"")+live.id+"|"+tag;if(runCache.has(k))return runCache.get(k);
     const one=async(e)=>{const p=(e.prev||[]).find(x=>x.tag===tag);if(!p)return null;const base=p.base||e.base;
       const X=await fetch(`${base}/h/${e.id}/${tag}/index.json?v=${encodeURIComponent(p.v||"")}`).then(r=>r.json());const reg={};
       X.keys.forEach((k,i)=>{const[r,pid]=k.split("/");const hs=Object.entries(X.h).filter(([f,v])=>v[1][i]>0).map(([f])=>+f).sort((a,b)=>a-b);if(hs.length)(reg[pid]=reg[pid]||{})[r]=hs});
@@ -661,9 +663,12 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
           return[sh?h("div",{class:"psub",text:sh}):null,...q.map(p=>h("button",{class:"pi",text:p.label+" ("+p.units+")","aria-current":p.id===selP?"true":false,onclick(){stop();S.p=p.id;setView();side()}}))]});
         return h("div",{class:"grp"},[h("button",{class:"gh sec","aria-expanded":op?"true":"false",onclick(){S.open[name]=!op;side()}},[ico?h("span",{class:"sico","aria-hidden":"true",text:ico}):null,h("span",{text:name}),h("span",{class:"scount",text:String(ps.length)}),h("span",{class:"chev",text:op?"▾":"▸"})]),...(op?items:[])]);
       }))}
-    // the GFS satellite maps are made from their own files, a few minutes after the rest, so they are a model of their own: link the two
-    const sat=MS.find(m=>m.id==="gfssat"),to=S.m.id==="gfs"?sat:S.m.id==="gfssat"?MS.find(m=>m.id==="gfs"):null;
-    if(to)(left.querySelector(".simple-more")||left).insertAdjacentElement(left.querySelector(".simple-more")?"beforebegin":"beforeend",h("button",{class:"pi",text:to===sat?"Simulated Satellite (Infrared)":"← All GFS maps",onclick(){const r=S.r;pick(to);if(S.r!==r)toast(`Showing ${S.m.regions.find(x=>x.id===S.r).label}`)}}));
+    // companion models (GFS satellite, the "More maps" sets) are drawn as models of their own so they never hold up the main maps: link them both ways
+    const COMP={gfs:[["gfssat","Simulated Satellite (Infrared)"],["gfsplus","More maps: advection, frontogenesis, severe"]],ifs:[["ifsplus","More maps: advection, frontogenesis, moisture"]]};
+    const PAR={gfssat:"gfs",gfsplus:"gfs",ifsplus:"ifs"},par=PAR[S.m.id]&&MS.find(m=>m.id===PAR[S.m.id]);
+    const links=par?[[par,"← All "+(par.id==="ifs"?"Euro":par.name)+" maps"]]:(COMP[S.m.id]||[]).map(([id,t])=>[MS.find(m=>m.id===id),t]).filter(x=>x[0]);
+    const more=left.querySelector(".simple-more");
+    for(const[to,t]of links)(more||left).insertAdjacentElement(more?"beforebegin":"beforeend",h("button",{class:"pi",text:t,onclick(){const r=S.r;pick(to);if(S.r!==r)toast(`Showing ${S.m.regions.find(x=>x.id===S.r).label}`)}}));
     right.replaceChildren(runp);   // the Run and Region menus sit above the map (selbar), so the map gets the room
   }
   const pick=m=>{if(m===S.m)return;stop();S.m=m;S.f=nowF(m);S.open={};fix();tabs();side();setView()};
@@ -687,21 +692,27 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const mark=()=>{swB.forEach((b,i)=>b.setAttribute("aria-pressed",String(!!i===IM.on)));document.documentElement.classList.toggle("im-on",IM.on)};
   async function goInter(o){if(IM.on&&!o)return;stop();const hash0=location.hash;IM.on=true;mark();
     try{if(!window.openInteractive)await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="imap.js?v="+(((document.querySelector('script[src^="app.js"]')||{}).src||"").split("?v=")[1]||"");sc.onload=ok;sc.onerror=no;document.head.append(sc)});
-      const M1=await window.openInteractive(imBox,o||{model:S.m.id,map:S.p,when:Date.parse(S.m.run+"Z")+S.f*3600e3},()=>IM.on,srcUrl);IM.map=M1}
+      const M1=await window.openInteractive(imBox,o||{model:S.m.id,map:S.p,when:Date.parse(S.m.run+"Z")+S.f*3600e3,...(S.m.area?{area:S.m.area,place:(S.m.regions.find(r=>r.id===S.r)||{}).label}:{})},()=>IM.on,srcUrl,EU);IM.map=M1}
     catch(err){console.error(err);IM.on=false;mark();history.replaceState(null,"",o?"#":hash0);if(IM.stale){IM.stale=false;setView()}toast("The interactive map did not load. Here are the classic maps.")}}
   function goClassic(){if(!IM.on)return;IM.on=false;IM.map&&IM.map.stop();mark();IM.stale=false;
-    const to=IM.map&&IM.map.model(),m2=to&&to!==S.m.id&&MS.find(x=>x.id===to);if(m2){S.m=m2;S.f=nowF(m2);S.open={};fix()}      // they changed models over there: stay on that one
+    if(IM.map&&!!IM.map.area()!==isEu(S.r)){S.r=IM.map.area()||"conus";fix()}                 // and on the same side of the Atlantic
+    const to=IM.map&&IM.map.model(),m2=to&&to!==S.m.id&&MS.find(x=>x.id===to);if(m2){S.m=isEu(S.r)&&EU.get(m2.id)||m2;S.f=nowF(S.m);S.open={};fix()}      // they changed models over there: stay on that one
     tabs();side();setView();dispatchEvent(new Event("resize"))}
   app.append(h("h1",{text:"Models"}),swEl,mtabs2,imBox,h("div",{class:"vwrap modwrap"},[left,h("div",{class:"vmid"},[tipEl,selbar,optbar,bar,stage]),right]));
   document.onkeydown=e=>{if(IM.on||e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
-  if(hp[0]==="interactive")goInter({model:hp[1]||"gfs",map:hp[2]||"ptype",when:Date.now()});
+  if(hp[0]==="interactive")goInter({model:hp[1]||"gfs",map:hp[2]||"ptype",when:Date.now(),area:hp[3]==="eu"?"eu":""});
   side();setView();
   if(wantRun&&wantRun!==(S.m.tag||tagOf(S.m))){const f0=S.f;openRun(S.m,wantRun).then(()=>{if(wantF&&hrs().includes(+wantF[1])){S.f=+wantF[1];render()}});void f0}
+  if(!EU.size)setTimeout(()=>Promise.all(EU_IDS.map(euLoad)).then(()=>{if(!EU.size)return;if(!IM.on)runPanel();else if(IM.map)IM.map.lists()}),2500);
   let lastV=Object.fromEntries(MS.map(m=>[m.id,m.v])),lastStamp=null;liveStamp().then(x=>{lastStamp=x}).catch(()=>{});
   let tick=0;
   async function poll(){
     if(document.hidden)return;
     if(++tick%3&&!(((S.m.live||S.m).nh||0)<((S.m.live||S.m).all_n||0)))return;        // every 20 s while a run is coming in, every minute otherwise
+    if(S.m.area&&!S.m.old){const e0=S.m,v=await euGet(e0.id,"-v");
+      if(v&&v.v!==e0.v){const had=hrs().length,e=await euLoad(e0.id);if(e&&S.m===e0){S.m=e;S.f+=Math.round((Date.parse(e0.run+"Z")-Date.parse(e.run+"Z"))/3600e3);fix();tabs();side();setView();
+        if(e.tag!==e0.tag)toast(`${e.name} ${e.init} run is coming in for Europe`);else if(hrs().length>had)toast(`New ${e.name} hours for Europe`)}}}
+    if(IM.on&&IM.map&&IM.map.area()){const i=IM.map.on(),v=await euGet(i,"-v");if(v&&v.v!==(EU.get(i)||{}).v)await euLoad(i)}      // imap.js notices the new entry by itself
     let L;try{L=await liveStamp()}catch(e){return}
     if(L===lastStamp)return;lastStamp=L;
     let N;try{N=await loadManifest()}catch(e){return}
@@ -940,13 +951,20 @@ const FC={
     if(hol)bits.push(`${cap(name(hol))}: ${hol.hi<hot.hi-6?"cooler, ":hol.hi>cold.hi+6?"milder, ":""}around ${Math.round(hol.hi)}°${hol.q>=.1?" with some rain or snow":""}.`);
     else if(hot.hi-cold.hi>=12)bits.push(`${cap(name(hot))} is the warmest day at ${Math.round(hot.hi)}°; ${name(cold)} the coolest at ${Math.round(cold.hi)}°.`);
     return bits.join(" ")}};
-// ---- Home: that sentence for your town, at the top
+// ---- Home: "This week" for your town, that sentence and a bubble for each day
 async function homeHeadline(){
   const box=document.getElementById("yourwx"),a=myTown();if(!box||!a||a.none||!M)return;
   const{dets,hrly}=await FC.load(a);if(dets.length<2)return;
   const tz=dets[0].A.tz,days=FC.days(dets,hrly,tz);await FC.ensSnow(a,days,tz).catch(()=>{});const say=FC.sentence(days,tz);if(!say)return;
-  box.querySelector(".nl-headline")?.remove();box.querySelector(".nl-hlwait")?.remove();
-  box.prepend(h("a",{class:"nl-headline",href:"forecast.html#ap="+a.id},[h("small",{text:a.n+" · the week ahead"}),h("b",{text:say}),h("span",{class:"nl-hlsrc",text:`From ${dets.length} models · full forecast →`})]))}
+  box.querySelector(".nl-hlwait")?.remove();box.querySelector(".nl-week")?.remove();
+  // one bubble a day, from the same numbers as the sentence and My Forecast
+  const day=d=>{const s=(d.snE??d.sn)||0,q=d.q||0,c=FC.med(d.use.map(z=>z.c)),snow=s>=.5,wet=q>=.03||snow,maybe=!wet&&(d.any||0)>=.3;
+    const icon=snow?"❄️":wet?(d.hi<=34?"🌨️":"🌧️"):maybe?"🌦️":c==null||c<=35?"☀️":c<=70?"⛅":"☁️";
+    const t=snow?`${s<10?Math.round(s*10)/10:Math.round(s)} in snow`:wet?`${q.toFixed(2)} in`:maybe?"slight chance":"dry";
+    return h("div",{class:"nl-wkd"+(wet?" wet":"")},[h("span",{text:d.i===0?"Today":new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"short"}).format(new Date(d.ms))}),h("i",{"aria-hidden":"true",text:icon}),
+      h("b",{},[h("em",{text:Math.round(d.hi)+"°"}),d.lo==null?"":" "+Math.round(d.lo)+"°"]),h("small",{text:t})])};
+  box.querySelector("#next18").after(h("div",{class:"nl-week"},[h("div",{class:"n18top"},[h("h3",{},["This week",h("small",{class:"n18src",text:` · from ${dets.length} models`})]),h("a",{class:"n18more",href:"forecast.html#ap="+a.id,text:"Full forecast →"})]),
+    h("p",{class:"nl-wksay",text:say}),h("div",{class:"nl-wkrow",tabindex:"0",role:"region","aria-label":"This week, day by day"},days.filter(d=>d.hi!=null).slice(0,7).map(day))]))}
 // ---- Home: what changed for your town since the previous ensemble run (written from the numbers, every run)
 async function whatChanged(){
   const box=document.getElementById("changed");if(!box||!M)return;
@@ -1101,16 +1119,18 @@ function obsCard(o,town){if(!o)return h("p",{class:"al-none",text:"Current condi
     h("small",{text:`Observed at ${o.station} ${mins<2?"just now":mins+" min ago"}`})])]);}
 // Home with no town saved yet: ask for one, instead of showing somebody else's weather
 function askTown(){const sec=document.getElementById("yourwx"),now=document.getElementById("ywNow"),al=document.getElementById("ywAlerts"),tw=document.getElementById("ywTown");if(!sec||!now)return;
-  sec.classList.add("nl-ask");sec.querySelector(".nl-hlwait")?.remove();tw.hidden=true;al.hidden=true;
+  sec.classList.add("nl-ask");document.querySelector(".home").classList.add("nl-ask");sec.querySelector(".nl-hlwait")?.remove();
+  {const H=document.querySelector(".home"),g=now.parentElement;H.classList.remove("nl-hastown");H.querySelector(".hero-in").append(g)}      // a saved airport that no longer has model data: back to the search
+  tw.hidden=true;al.hidden=true;
   const all=M&&M.ap?Object.entries(M.ap).flatMap(([st,s])=>s.airports.map(x=>({...x,st,sn:s.name||st}))):[],done=()=>location.reload();
   if(!all.length)return;
   now.replaceChildren(h("h3",{text:"Where are you?"}),h("p",{text:"Pick your town to see its week ahead, what it's doing right now, and any official alerts. It's remembered on this device only."}),townPicker(all,"",id=>{try{localStorage.setItem("meteoAirport",id)}catch(e){}done()},null,true,done).el)}
 async function yourWeather(){const a=myTown(),now=document.getElementById("ywNow"),al=document.getElementById("ywAlerts"),tw=document.getElementById("ywTown");if(!now)return;
   if(!a){askTown();return}
   document.getElementById("yourwx").classList.remove("nl-ask");
-  tw.textContent=a.n+" · change town";tw.href="forecast.html"+(a.id?"#ap="+a.id+"&change":"#change");
-  now.replaceChildren(h("h3",{text:"Right now"}),h("p",{class:"al-none loadmsg",text:"Loading…"}));al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none loadmsg",text:"Loading…"}));
-  nwsObs(a).then(o=>now.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,a.n))).catch(()=>now.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
+  tw.textContent="Change town";tw.hidden=false;const head=()=>h("div",{class:"nl-nowt"},[h("h3",{text:a.n}),tw]);tw.href="forecast.html"+(a.id?"#ap="+a.id+"&change":"#change");
+  now.replaceChildren(head(),h("p",{class:"al-none loadmsg",text:"Loading…"}));al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none loadmsg",text:"Loading…"}));
+  nwsObs(a).then(o=>now.replaceChildren(head(),obsCard(o,a.n))).catch(()=>now.replaceChildren(head(),obsCard(null)));
   if(a.lat!=null)nwsAlerts(a.lat,a.lon,a).then(L=>al.replaceChildren(h("h3",{text:"Alerts"}),alertList(L,a.n),almBox(a))).catch(()=>al.replaceChildren(h("h3",{text:"Alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})))}
 // ---- Home: a strip of the newest model maps, each opening on the Models page
 // ---- First visit: tours show only during a visitor's first visit; when they come back another day, they are gone
@@ -1137,8 +1157,8 @@ function tour(steps){
   document.body.append(wrap);addEventListener("resize",place);addEventListener("keydown",key);addEventListener("scroll",()=>{if(wrap.isConnected)place()},{passive:true});go(0)}
 function homeTour(){const ph=isPhone();tour([
   {t:"Welcome to CommunicateWx",d:"The maps the pros use, explained for everyone. Want a 30-second look around?"},
-  {sel:ph?"#nohero":".hero-big",t:"Start here",d:"My Forecast gives your town's week from every model. Radar is live. Models has the same maps forecasters use."},
-  {sel:"#yourwx",t:"Your weather",d:"Conditions right now, any alerts, and what changed since the last model run. Tap \"change town\" to pick yours."},
+  {sel:ph?".ptabs":"header nav",t:"Start here",d:"My Forecast gives your town's week from every model. Radar is live. Models has the same maps forecasters use."},
+  {sel:savedAp()||noPlace()?"#ywNow":".home .hero-in",t:"Your weather",d:"Pick your town and this page shows what it's doing there right now, any alerts, the next 18 hours and the week."},
   {sel:"#latest",t:"Latest model maps",d:"Tap any map to open it. On the Models page, ☆ pins a map to this page and Share copies the image or a link."},
   {sel:".modeb",t:"Simple or Expert",d:"Simple view lists the most-used products. Expert view lists every product."},
   {sel:ph?".ptabs":"header nav",t:"Getting around",d:ph?"These tabs take you anywhere. Under More you'll find Meteograms, Learn, Outlooks and the °F/°C switch.":"Learn explains how to read every map. The °F button in the corner switches to metric."}])}
@@ -1149,7 +1169,7 @@ function saveFavs(F){try{localStorage.setItem("cwx.favs",JSON.stringify(F))}catc
 const euroNote=()=>h("details",{class:"eunote"},[h("summary",{text:"ⓘ Why is the Euro later here?"}),h("p",{text:"The Euro (ECMWF) is a paid service. ECMWF sends each run to paying customers first and releases the free copy about an hour later, so sites that pay for it show the Euro about an hour before we can. The Euro AI (AIFS) is free right away."})]);
 // Home: the newest updates, so visitors see what changed (the full list is on whatsnew.html)
 async function homeNew(){const box=document.getElementById("notes");if(!box)return;
-  try{const L=await fetch("whatsnew.json?t="+Math.floor(Date.now()/600000)).then(r=>r.json()),items=L.flatMap(d=>d.items.map(x=>({d:d.date,k:x[0],t:x[1]}))).slice(0,1);
+  try{const L=await fetch("whatsnew.json?t="+Math.floor(Date.now()/600000)).then(r=>r.json()),items=L.flatMap(d=>d.items.map(x=>({d:d.date,k:x[0],t:x[1]}))).slice(0,4);
     if(!items.length){box.remove();return}
     box.querySelectorAll(".hn-static").forEach(e=>e.remove());   // the copy build.py writes into the page for search engines and link previews
     const TAG={new:"New",improved:"Improved",fixed:"Fixed",fix:"Fixed"},dl=d=>new Date(d+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"});
@@ -1197,12 +1217,12 @@ function nlSvg(k,s=18){const sp=h("span",{class:"nli"});sp.innerHTML=`<svg width
 // New look header: search box for towns, maps and pages
 async function nlSearchIndex(){if(nlSearchIndex.c)return nlSearchIndex.c;const out=[];
   NAV.forEach(([k,u,t])=>out.push({t,u,k:"Page"}));
-  [["Is your state getting snow?","snow.html"],["Who got the most snow? Snow totals","snow-totals.html"],["This winter's snow race","snow-race.html"],["Weather box for your website","weather-box.html"],["Model accuracy scorecard","accuracy.html"],["What's new","whatsnew.html"],["MJO & Teleconnections","mjo.html"],["ENSO: El Niño & La Niña","mjo.html#ENSO"],["Town forecasts","towns.html"],["Terms of Use","terms.html"],["Privacy Policy","privacy.html"]].forEach(([t,u])=>out.push({t,u,k:"Page"}));
+  [["Is your state getting snow?","snow.html"],["Who got the most snow? Snow totals","snow-totals.html"],["This winter's snow race","snow-race.html"],["Get the phone app","app.html"],["Weather box for your website","weather-box.html"],["Model accuracy scorecard","accuracy.html"],["What's new","whatsnew.html"],["MJO & Teleconnections","mjo.html"],["ENSO: El Niño & La Niña","mjo.html#ENSO"],["Town forecasts","towns.html"],["Terms of Use","terms.html"],["Privacy Policy","privacy.html"]].forEach(([t,u])=>out.push({t,u,k:"Page"}));
   // what people actually type: alerts, satellite, snow ratio, and every Learn guide by name
   [["Weather alerts and warnings map","radar.html","alerts warnings watches advisories tornado severe"],["Alerts for my town","forecast.html","alert notifications"],["Satellite images","radar.html#sat","goes clouds visible infrared water vapor"],["Satellite on the radar map","radar.html#satmap","goes clouds"],["Rain, snow or ice radar","radar.html#ptype","sleet freezing rain type"],["Future radar","radar.html#future","hrrr"]].forEach(([t,u,s])=>out.push({t,u,k:"Page",s}));
   if(typeof GUIDES!=="undefined")GUIDES.forEach(([id,t])=>out.push({t,u:"learn.html#"+id,k:"Learn",s:{snow:"snow ratio ratios",severe:"cape shear",runs:"update times schedule"}[id]||""}));
   try{const m=M||await loadManifest();M=M||m;
-    const NICK={gfs:"american us",cfs:"seasonal outlook months climate winter",ifs:"euro european ecmwf hres",eps:"euro ensemble european",aifs:"euro ai european",aifsens:"euro ai ensemble european",gdps:"canadian ggem cmc",geps:"canadian ensemble",rgem:"canadian regional",reps:"canadian ensemble regional",ukmo:"uk met office ukmet british",icon:"german dwd",nbm:"blend",hrrr:"high resolution rapid refresh",rrfs:"nam",gefs:"gfs ensemble american",aigfs:"american ai graphcast",aigefs:"american ai ensemble",hafs:"hurricane",gfswave:"waves ocean surf",gfssat:"simulated satellite infrared clouds",refs:"href ensemble",gefsx:"long range month 35 day"};
+    const NICK={gfs:"american us",gfsplus:"american us gfs advection frontogenesis heat index lapse rate supercell cape humidity",ifsplus:"euro european ecmwf advection frontogenesis heat index lapse rate humidity",cfs:"seasonal outlook months climate winter",ifs:"euro european ecmwf hres",eps:"euro ensemble european",aifs:"euro ai european",aifsens:"euro ai ensemble european",gdps:"canadian ggem cmc",geps:"canadian ensemble",rgem:"canadian regional",reps:"canadian ensemble regional",ukmo:"uk met office ukmet british",icon:"german dwd",nbm:"blend",hrrr:"high resolution rapid refresh",rrfs:"nam",gefs:"gfs ensemble american",aigfs:"american ai graphcast",aigefs:"american ai ensemble",hafs:"hurricane",gfswave:"waves ocean surf",gfssat:"simulated satellite infrared clouds",refs:"href ensemble",gefsx:"long range month 35 day"};
     (m.models||[]).forEach(x=>out.push({t:x.name+" maps",u:"models.html#"+x.id,k:"Model",s:x.id+" "+(NICK[x.id]||"")}));
     const g=(m.models||[]).find(x=>x.id==="gfs")||(m.models||[])[0];
     if(g)(g.params||[]).forEach(p=>out.push({t:(p.label||p.name||p.id),u:`models.html#${g.id}/conus/${p.id}`,k:"Map"}));
@@ -1276,15 +1296,16 @@ function nlAbout(){
 function nlHome(){
   const hero=document.querySelector(".home .hero"),sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");
   if(hero&&sky){const fig=h("figure",{class:"nl-hsat"});hero.append(fig);fig.append(sky);if(cap)fig.append(cap)}
-  // with a saved town, its week, current weather and alerts lead the page
-  const yw0=document.getElementById("yourwx");if(hero&&yw0&&(savedAp()||noPlace())){hero.before(yw0);document.querySelector(".home").classList.add("nl-hastown")}
+  // the satellite picture with bubbles on it: your town and its alerts, or (no town saved yet) the headline and the town search
+  const grid=document.querySelector("#yourwx .yw-grid");
+  if(hero&&grid){if(savedAp()||noPlace()){document.querySelector(".home").classList.add("nl-hastown");hero.append(grid)}else hero.querySelector(".hero-in").append(grid)}
   const tw=document.getElementById("ywTown");if(tw)tw.classList.add("nl-pillink");
   {const top=document.querySelector("#latest .yw-top"),L=top?[...top.querySelectorAll(":scope>a")]:[];if(L.length>1){const g=h("div",{class:"nl-btnpair"});top.append(g);L.forEach(a=>{a.classList.add("nl-pillink");a.textContent=a.textContent.replace(/\s*→\s*$/,"");g.append(a)})}}
   document.querySelectorAll(".home .yw-top>a").forEach(a=>{a.classList.add("nl-pillink");a.textContent=a.textContent.replace(/\s*→\s*$/,"")});
   const sup=document.querySelector(".home .support:not(.getapp)"),app2=document.getElementById("getapp");
   if(sup){const pair=h("div",{class:"nl-hpair"});sup.before(pair);pair.append(sup);if(app2)pair.append(app2);
     const sp=sup.querySelector("p");if(sp)sp.textContent="Free with no ads. The map server costs about $20 a month.";
-    if(app2){const ah=app2.querySelector("h2"),ap=app2.querySelector("p"),ab=app2.querySelector(".sup-btn");if(ah)ah.textContent="Put it on your home screen";if(ap)ap.textContent="One tap to radar and maps, like an app.";if(ab)ab.textContent="Add it"}}
+    if(app2){const ah=app2.querySelector("h2"),ap=app2.querySelector("p"),ab=app2.querySelector(".sup-btn");if(ah)ah.textContent="Get the free app";if(ap)ap.textContent="Your forecast and radar, one tap away.";if(ab)ab.textContent="Get it"}}
   const ft=document.querySelector(".homefoot");
   if(ft){const ps=[...ft.querySelectorAll("p")],KEEP=["about.html","learn.html","whatsnew.html","towns.html","gfs-vs-euro.html","snowfall-forecast-maps.html","hrrr-maps.html"],links=[...ft.querySelectorAll("p a")].filter(a=>KEEP.includes(a.getAttribute("href"))).sort((a,b)=>KEEP.indexOf(a.getAttribute("href"))-KEEP.indexOf(b.getAttribute("href")));
     const seen=new Set(),pills=links.filter(a=>{const k=a.getAttribute("href");if(seen.has(k))return false;seen.add(k);return true}).map(a=>h("a",{href:a.getAttribute("href"),text:a.textContent.replace(/\s*→\s*$/,"").replace("About CommunicateWx","About").replace("Learn to read the maps","Learn the maps")}));
@@ -1300,13 +1321,13 @@ async function init(){
     photoFallback(".homefoot .photo");
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){let looping=false;const G="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/",upd=()=>{if(looping)return;const q="?t="+Math.floor(Date.now()/600000);   // the page already loads the newest picture (NOAA sends no-cache), so only refresh from the next 10 min on
-      sky.srcset=`${G}625x375.jpg${q} 625w, ${G}1250x750.jpg${q} 1250w`;sky.src=G+"625x375.jpg"+q;cap.textContent=CAP},CAP="Live: the United States from the GOES-19 weather satellite, refreshed every 10 minutes";cap.textContent=CAP;setInterval(()=>{if(!document.hidden)upd()},600000);
+      sky.srcset=`${G}625x375.jpg${q} 625w, ${G}1250x750.jpg${q} 1250w`;sky.src=G+"625x375.jpg"+q;cap.textContent=CAP},CAP="Live from the GOES-19 satellite";cap.textContent=CAP;setInterval(()=>{if(!document.hidden)upd()},600000);
       // the last hour as a loop, on request (NOAA's loop is about 8 MB, too much to load for everyone)
       const pb=h("button",{class:"nl-satplay",type:"button",text:"▶ Play the last hour",onclick(){if(looping){looping=false;pb.textContent="▶ Play the last hour";upd();return}
-        looping=true;pb.textContent="Loading the loop…";const im=new Image();im.onload=()=>{if(!looping)return;sky.removeAttribute("srcset");sky.src=im.src;pb.textContent="■ Stop";cap.textContent="The last hour from GOES-19, 12 pictures 5 minutes apart"};
+        looping=true;pb.textContent="Loading the loop…";const im=new Image();im.onload=()=>{if(!looping)return;sky.removeAttribute("srcset");sky.src=im.src;pb.textContent="■ Stop";cap.textContent="The last hour from GOES-19"};
         im.onerror=()=>{looping=false;pb.textContent="Loop not available right now"};im.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/GOES19-CONUS-GEOCOLOR-625x375.gif?t="+Math.floor(Date.now()/300000)}});
       (sky.closest("figure")||sky.parentElement).append(pb)}{const yw=document.getElementById("yourwx");   // hold the headline's space while it loads (it needs the manifest), so the page doesn't jump down when it arrives
-      if(yw&&savedAp())yw.prepend(h("div",{class:"nl-headline nl-hlwait","aria-hidden":"true"},[h("small",{text:"The week ahead"}),h("b",{text:"Checking every model…"}),h("span",{class:"nl-hlsrc",text:"\u00a0"})]))}
+      if(yw&&savedAp())yw.querySelector("#next18").after(h("div",{class:"nl-week nl-hlwait","aria-hidden":"true"},[h("h3",{text:"This week"}),h("p",{class:"nl-wksay",text:"Checking every model…"})]))}
     try{M=await loadManifest()}catch(e){}yourWeather();homeHeadline().catch(()=>{}).finally(()=>document.querySelector(".nl-hlwait")?.remove());next18();whatChanged();yourMaps();latestMaps();if(firstOnce("cwx.tourHome")){const hero=document.querySelector(".home .hero")||app,b=h("button",{class:"nl-tourbtn",text:"New here? Take the 1-minute tour",onclick(){b.remove();homeTour()}});hero.append(b)}return}
   if(D.page==="towns"){document.getElementById("tick")?.remove();return}
   if(D.page==="tropical"){document.getElementById("tick")?.remove();window.tropicalApp();return}
@@ -1323,7 +1344,7 @@ async function init(){
   try{M=await loadManifest();T=M.generated}catch(e){}
   if(D.page==='mjo'&&document.getElementById('tick'))ticker();
   if(!M){app.append(h("h1",{text:"No data yet"}),h("p",{class:"note",text:"data/manifest.json is missing. Run the Update weather site workflow in the Actions tab."}));return}
-  ({models,mjo,outlooks:window.outlooksPage,enso:groupPage,tele,meteo:window.meteo,radar:window.radar,forecast:window.forecastPage,learn:window.learnPage})[D.page]();
+  await ({models,mjo,outlooks:window.outlooksPage,enso:groupPage,tele,meteo:window.meteo,radar:window.radar,forecast:window.forecastPage,learn:window.learnPage})[D.page]();
   setTimeout(phoneSides,600);
   if(M.errors&&M.errors.length)console.warn("Build notes:",M.errors);          // for the site owner, not visitors
   if(D.page==="models"){const z=h("section",{class:"sched",id:"sched"});app.append(h("details",{class:"schedwrap"},[h("summary",{text:"When each model updates"}),z]));schedule()

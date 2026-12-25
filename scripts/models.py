@@ -256,6 +256,60 @@ IR_STOPS = [(-90, "#ffffff"), (-80, "#c04ad0"), (-75, "#5a0f6e"), (-70, "#1a0a0a
             (-45, "#46d060"), (-40, "#1c8fd6"), (-35, "#123f9c"), (-32, "#b9c4cf"), (-31.99, "#e4e8ec"), (0, "#747a80"), (25, "#1f2226"), (40, "#08090a")]
 IR_LV = lv(-90, 40, 1)
 PARAMS.append(dict(P("simir", "Surface · Clouds & Satellite", "Simulated Satellite (Infrared)", "°C", ["sbt"], lambda f: f["sbt"] - 273.15, IR_LV, ramp(IR_STOPS, IR_LV)), only=["na"] + _BIG))
+
+# ---- "More maps" (Dec 25 2026): forecaster maps from Tropical Tidbits / WeatherBell that the site lacked. They are drawn only by the
+# companion models gfsplus / ifsplus (classes GFSPlus / IFSPlus), which GitHub starts only after the GFS / Euro run itself is complete
+# on the site, so they never slow the main maps down. Other models never get them (model_params checks S.extras).
+def _heat_index(f):
+    """NWS heat index (Rothfusz regression with the NWS adjustments), in °F; the plain temperature below 80°F."""
+    T = K2F(f["t2m"]); Td = f["d2m"] - 273.15; Tc = f["t2m"] - 273.15
+    RH = np.clip(100 * np.exp(17.625 * Td / (243.04 + Td)) / np.exp(17.625 * Tc / (243.04 + Tc)), 0, 100)
+    simple = 0.5 * (T + 61 + (T - 68) * 1.2 + RH * 0.094)
+    HI = (-42.379 + 2.04901523 * T + 10.14333127 * RH - .22475541 * T * RH - .00683783 * T * T - .05481717 * RH * RH
+          + .00122874 * T * T * RH + .00085282 * T * RH * RH - .00000199 * T * T * RH * RH)
+    HI = np.where((RH < 13) & (T >= 80) & (T <= 112), HI - ((13 - RH) / 4) * np.sqrt(np.clip((17 - np.abs(T - 95)) / 17, 0, None)), HI)
+    HI = np.where((RH > 85) & (T >= 80) & (T <= 87), HI + ((RH - 85) / 10) * ((87 - T) / 5), HI)
+    HI = np.where((simple + T) / 2 >= 80, HI, simple)
+    return np.where(T >= 80, np.maximum(HI, T), T)
+def _scp(f):
+    """Supercell composite parameter, fixed-layer version: most-unstable CAPE, 0-3 km storm-relative helicity and the
+    10 m to 500 mb wind difference standing in for the effective-layer values. Above 1 favours supercells."""
+    shr = np.hypot(f["u500"] - f["u10"], f["v500"] - f["v10"])
+    sh = np.where(shr < 10, 0, np.clip(shr / 20, 0, 1))
+    return (f["mucape"].clip(0) / 1000) * (f["hlcy3"].clip(0) / 50) * sh
+def _lapse(f):
+    """700-500 mb lapse rate, °C per km."""
+    dz = np.maximum((f["z500"] - f["z700"]) / 1000, 0.5)
+    return (f["t700"] - f["t500"]) / dz
+TADV_LV = [-4, -3, -2, -1.5, -1, -.75, -.5, -.25, .25, .5, .75, 1, 1.5, 2, 3, 4]
+PWA_LV = [-1.5, -1.2, -.9, -.6, -.45, -.3, -.2, -.1, .1, .2, .3, .45, .6, .9, 1.2, 1.5]
+FGEN_LV = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15]
+FGEN_C = ["#e3eefa", "#b8d4f2", "#86b4e6", "#5a8fd8", "#f2e04a", "#f5b03a", "#ee6a2a", "#d62a22", "#a0141c", "#7a1b8a"]
+LAPSE_LV = [5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5]
+LAPSE_C = ["#eceff2", "#d3d9df", "#b9c2cc", "#ffe14a", "#f9a12b", "#ee6f1e", "#d92420", "#8c0f1c", "#9a4fd6"]
+RH_LV = [50, 60, 70, 80, 90, 95]
+RH_C = ["#e4f3dc", "#b5e0a0", "#7cc56a", "#3fa046", "#1f7a3a", "#0c5a26"]
+SCP_LV = [1, 2, 4, 6, 8, 10, 15, 20]
+_CAPE_LV = [50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500]
+_DRYW = ["#f3e6cf", "#e3c998", "#cda35f", "#ae7a35", "#8a5a1f", "#643d11", "#432608"]
+_WETW = ["#d8f0d4", "#a9dca4", "#70c070", "#3a9f4a", "#1c7d35", "#0c5a26", "#053a18"]
+EXTRA_PARAMS = [
+    P("tadv850", "Upper Air · 850 mb", "850 mb Temperature Advection, Height & Wind", "°C/hr", ["tadv850", "z850", "u850", "v850"], lambda f: f["tadv850"] * 3600,
+      TADV_LV, _chg_cmap(_LOWER, _HIGHER), contour=lambda f: f["z850"] / 10, cont_levels=lv(108, 180, 3), wind=("u850", "v850")),
+    P("fgen700", "Upper Air · 700 mb", "700 mb Frontogenesis & Height (Snow Banding)", "K/100 km/3 hr", ["fgen700", "z700"], lambda f: f["fgen700"] * 1e5 * 10800,
+      FGEN_LV, exact(FGEN_C), contour=lambda f: f["z700"] / 10, cont_levels=lv(240, 330, 3), extend="max"),
+    P("rhmid", "Upper Air · Moisture", "700–300 mb Mean Relative Humidity & 500 mb Height", "%", ["r700", "r500", "r300", "z500"], lambda f: (f["r700"] + f["r500"] + f["r300"]) / 3,
+      RH_LV, exact(RH_C), contour=lambda f: f["z500"] / 10, cont_levels=lv(480, 600, 6), extend="max"),
+    P("pwat_anom", "Surface · Moisture", "Precipitable Water Anomaly", "in", ["pwat"], None, PWA_LV, _chg_cmap(_DRYW, _WETW), anom=("pwat", lambda f, c: (f["pwat"] - c) / 25.4)),
+    P("heatidx", "Surface · Temperature", "Heat Index", "°F", ["t2m", "d2m"], _heat_index, T_LV, ramp(TEMP_F, T_LV), labels=True),
+    P("lapse75", "Surface · Convection", "700–500 mb Lapse Rate & 500 mb Height", "°C/km", ["t700", "t500", "z700", "z500"], _lapse, LAPSE_LV, exact(LAPSE_C),
+      contour=lambda f: f["z500"] / 10, cont_levels=lv(480, 600, 6), extend="max"),
+    P("mlcape", "Surface · Convection", "Mixed-Layer CAPE (lowest 90 mb)", "J/kg", ["mlcape"], lambda f: f["mlcape"], _CAPE_LV, ramp(CAPE, _CAPE_LV), extend="max"),
+    P("mucape", "Surface · Convection", "Most-Unstable CAPE", "J/kg", ["mucape"], lambda f: f["mucape"], _CAPE_LV, ramp(CAPE, _CAPE_LV), extend="max"),
+    P("scp", "Surface · Convection", "Supercell Composite Parameter", "", ["mucape", "hlcy3", "u500", "v500", "u10", "v10"], _scp, SCP_LV, exact(STP_C), extend="max"),
+]
+EXTRA_IDS = {p["id"] for p in EXTRA_PARAMS}
+PARAMS += EXTRA_PARAMS
 PBYID.update({p["id"]: p for p in PARAMS})
 POPULAR = {"t2m_a7", "hiday", "loday", "smoke", "t2m_mon", "simir", "wave_h", "tcwind", "pr_refc40", "pr_s24", "stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
 
@@ -295,8 +349,41 @@ STATE_SHORT = {}   # (frames now live on R2 in bundles, so states get every prod
 STATE_OVERRIDE = {"ak": [-170, -130, 53, 72], "hi": [-161, -154, 18.5, 22.5]}
 REGIONS = dict(BASE_REGIONS)
 
+# Europe: its own set of maps, drawn only by scripts/europe.py (CWX_AREA=eu), which works after the US maps of a run are done.
+# Everything else (site build, server, fast lanes) never sees these regions.
+AREA = os.environ.get("CWX_AREA", "")
+EU_PARAMS = ["t2m", "t2m_anom", "wchill", "mslp", "wind10", "gust", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot", "snod_chg", "cloud", "cape", "z500_anom", "vort500", "t850"]
+EU_REGIONS = {  # id: (label, [west, east, south, north], size). The view is widened until it fills the picture.
+    "eu": ("Europe", [-13, 41, 34.5, 70.5], (10.4, 8.6)),
+    "eu_uk": ("UK and Ireland", [-11, 2.5, 49.4, 60.6], (8.4, 8.6)),
+    "eu_west": ("France and Benelux", [-6, 10, 41.8, 53.8], (9, 8.4)),
+    "eu_iberia": ("Spain and Portugal", [-10.5, 5, 35.5, 44.2], (9, 7)),
+    "eu_central": ("Germany, Alps and Central Europe", [4.5, 23.5, 44.7, 55.3], (9, 7.2)),
+    "eu_nordic": ("Nordic Countries", [4, 31.5, 54.3, 71], (8.4, 8.6)),
+    "eu_italy": ("Italy and the Adriatic", [6, 20.5, 36.2, 47.3], (8.4, 8.4)),
+    "eu_balkans": ("Greece, Balkans and Turkey", [15, 44, 34.7, 48.2], (9.6, 6.6)),
+    "eu_east": ("Eastern Europe and Baltics", [14, 41.5, 44.2, 60.2], (9, 7.8)),
+}
+_EU = {}
+def eu_regions():
+    if not _EU:
+        import cartopy.crs as ccrs
+        pc = ccrs.PlateCarree()
+        for k, (lab, (w, e, s, n), size) in EU_REGIONS.items():
+            R = dict(label=lab, group="Europe", proj="eu", clon=(w + e) / 2, size=size, params=None if k == "eu" else EU_PARAMS, maxh=999, big=k == "eu"); proj = _proj(R)
+            t = np.linspace(0, 1, 60); q = proj.transform_points(pc, np.concatenate([w + (e - w) * t] * 2 + [0 * t + w, 0 * t + e]), np.concatenate([0 * t + s, 0 * t + n] + [s + (n - s) * t] * 2))
+            (x0, y0), (x1, y1) = q[:, :2].min(0), q[:, :2].max(0); want = size[0] * .976 / (size[1] * .815)        # the shape of the picture's map area
+            gx, gy = max(0, (y1 - y0) * want - (x1 - x0)) / 2, max(0, (x1 - x0) / want - (y1 - y0)) / 2; x0 -= gx; x1 += gx; y0 -= gy; y1 += gy
+            g = pc.transform_points(proj, *[a.ravel() for a in np.meshgrid(np.linspace(x0, x1, 60), np.linspace(y0, y1, 60))])       # every place in view
+            R.update(view=(x0, x1, y0, y1), ext=[float(g[:, 0].min()), float(g[:, 0].max()), float(g[:, 1].min()), float(g[:, 1].max())]); _EU[k] = R
+    return _EU
+def _big(R):
+    """Wide maps (a continent, the lower 48) are drawn with thinner lines and fewer names than the zoomed ones."""
+    return R["group"] == "Global & Continental" or R.get("big", False)
+
 def build_regions():
     """Fill REGIONS: base maps, US regions, and one zoom per US state (extents from Natural Earth)."""
+    if AREA == "eu": REGIONS.clear(); REGIONS.update(eu_regions()); return
     import cartopy.io.shapereader as shp
     R = {k: dict(v, params=None, maxh=999) for k, v in BASE_REGIONS.items()}
     for k, (lab, ext) in US_REGIONS.items():
@@ -330,7 +417,7 @@ def build_regions():
 
 # ----------------------------------------------------------------------------- climatology (WeatherBench2 ERA5 1990-2019, 6-hourly)
 CLIM_URL = "gs://weatherbench2/datasets/era5-hourly-climatology/1990-2019_6h_1440x721.zarr"
-CLIM_VARS = {"t2m": ("2m_temperature", None), "t850": ("temperature", 850), "z500": ("geopotential", 500), "msl": ("mean_sea_level_pressure", None)}
+CLIM_VARS = {"t2m": ("2m_temperature", None), "t850": ("temperature", 850), "z500": ("geopotential", 500), "msl": ("mean_sea_level_pressure", None), "pwat": ("total_column_water_vapour", None)}
 _clim = None
 def clim_field(key, valid, like):
     """Climatological value of field `key` for the valid time, on the grid of `like`."""
@@ -368,7 +455,37 @@ def vort_fields(need):
     out = set(need)
     for l in VORT_LEVELS:
         if f"vort{l}" in out: out.discard(f"vort{l}"); out |= {f"u{l}", f"v{l}"}
+    for k, ins in DYN.items():
+        if k in out: out.discard(k); out |= set(ins)
     return sorted(out)
+
+# Temperature advection and frontogenesis ("More maps" models only): worked out from t/u/v on the model's own lat/lon grid.
+DYN = {"tadv850": ("t850", "u850", "v850"), "fgen700": ("t700", "u700", "v700")}
+def _sph_grad(A, la, lo):
+    """d/dx and d/dy (per metre) of a field on a regular latitude/longitude grid (radians)."""
+    R = 6.371e6; cos = np.maximum(np.cos(la), 0.02)[:, None]
+    return np.gradient(A, lo, axis=1) / (R * cos), np.gradient(A, la, axis=0) / R
+
+def add_dyn(F):
+    """tadv850 (K/s, warm air coming in > 0) and fgen700 (2-D Petterssen frontogenesis of potential temperature, K/m/s)."""
+    from scipy.ndimage import gaussian_filter
+    for k, (tk, uk, vk) in DYN.items():
+        t, u, v = F.get(tk), F.get(uk), F.get(vk)
+        if t is None or u is None or v is None or k in F: continue
+        try:
+            la = np.radians(np.asarray(t.latitude.values, "float64")); lo = np.radians(np.asarray(t.longitude.values, "float64"))
+            if la.ndim != 1 or lo.ndim != 1: continue
+            sg = max(0.5, 0.5 / max(abs(np.degrees(lo[1] - lo[0])), 1e-3))   # smooth to about half a degree first: raw gradients are speckled
+            T, U, V = (gaussian_filter(np.asarray(x.values, "float64"), sg, mode="nearest") for x in (t, u, v))
+            if k == "tadv850":
+                tx, ty = _sph_grad(T, la, lo); val = -(U * tx + V * ty)
+            else:
+                th = T * (1000 / 700) ** 0.2857
+                tx, ty = _sph_grad(th, la, lo); ux, uy = _sph_grad(U, la, lo); vx, vy = _sph_grad(V, la, lo)
+                mag = np.maximum(np.hypot(tx, ty), 1e-12)
+                val = (-tx * (ux * tx + vx * ty) - ty * (uy * tx + vy * ty)) / mag
+            F[k] = t.copy(data=val.astype("float32"))
+        except Exception as e: print(f"  {k}: {type(e).__name__}: {str(e)[:80]}", flush=True)
 
 def add_vort(F):
     """Absolute vorticity (1/s) at each level that has u and v, on the model's latitude/longitude grid."""
@@ -1525,6 +1642,25 @@ class GFSSat:
         hit = next(((a, b) for a, b, txt in (cls.idx(run, f, None) or []) if cls.fields["sbt"] in txt), None)
         return {"sbt": _ECMWFOpen.norm(_range_field(cls.url(run, f), *hit))} if hit else None
 
+class GFSPlus(GFS):
+    """GFS "More maps": the forecaster maps in EXTRA_PARAMS, from the same GFS files. A model of its own so it can wait:
+    plan.py starts it only once the GFS run itself is complete on the site, it rides with the ensemble builds, and the
+    server and the fast lanes never draw it."""
+    id, name, res, meteo = "gfsplus", "GFS More Maps", "0.25°", False
+    acc = False; extras = True; parent = "gfs"
+    regions_only = ["na"] + _BIG
+    params_only = ["tadv850", "fgen700", "rhmid", "pwat_anom", "heatidx", "lapse75", "mlcape", "mucape", "scp"]
+    fields = {**GFS.fields, "t500": ":TMP:500 mb", "r700": ":RH:700 mb", "r500": ":RH:500 mb", "r300": ":RH:300 mb",
+              "mlcape": ":CAPE:90-0 mb above ground", "mucape": ":CAPE:255-0 mb above ground"}
+
+class IFSPlus(IFS):
+    """Euro "More maps", same idea as GFSPlus (no CAPE kinds or supercell maps: ECMWF's free files have no helicity)."""
+    id, name, meteo = "ifsplus", "Euro More Maps", False
+    acc = False; extras = True; parent = "ifs"
+    regions_only = ["na"] + _BIG
+    params_only = ["tadv850", "fgen700", "rhmid", "pwat_anom", "heatidx", "lapse75"]
+    fields = {**IFS.fields, "t500": ("t", "pl", 500), "r700": ("r", "pl", 700), "r500": ("r", "pl", 500), "r300": ("r", "pl", 300)}
+
 class REFS(_Regridded):
     """NOAA REFS (Rapid Refresh Ensemble Forecast System: 14 runs of the 3 km RRFS; it replaced the HREF), from NOMADS.
     The ensemble's own summary files are used: the mean, the "probability-matched mean" for radar and rain (keeps the
@@ -1843,7 +1979,7 @@ for _S in (GEFS, IFS, AIFS, GDPS): _S.meteo = True        # every model gets air
 AIFS.ai = True
 
 SOURCES = {"hrrr": HRRR, "rrfs": RRFS, "rgem": RGEM, "nbm": NBM, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "gefsx": GEFSX, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON,
-           "ukmo": UKMO, "gfswave": GFSWave, "gfssat": GFSSat, "cfs": CFS, "refs": REFS, "hafs": HAFS, "hafsb": HAFSB}
+           "ukmo": UKMO, "gfswave": GFSWave, "gfssat": GFSSat, "cfs": CFS, "gfsplus": GFSPlus, "ifsplus": IFSPlus, "refs": REFS, "hafs": HAFS, "hafsb": HAFSB}
 import ens as _ens
 import accum as _acc
 import change as _chg
@@ -2040,6 +2176,19 @@ CITIES = [("Seattle", 47.61, -122.33), ("Portland", 45.52, -122.68), ("San Franc
           ("Boston", 42.36, -71.06), ("Providence", 41.82, -71.41), ("Burlington", 44.48, -73.21), ("Concord", 43.21, -71.54), ("Portland ME", 43.66, -70.26), ("Caribou", 46.86, -68.01),
           ("Anchorage", 61.22, -149.9), ("Fairbanks", 64.84, -147.72), ("Juneau", 58.3, -134.42), ("Honolulu", 21.31, -157.86), ("Hilo", 19.72, -155.08),
           ("Toronto", 43.65, -79.38), ("Montreal", 45.5, -73.57), ("Winnipeg", 49.9, -97.14), ("Calgary", 51.05, -114.07), ("Vancouver", 49.28, -123.12), ("Monterrey", 25.69, -100.32)]
+EU_CITIES = [("London", 51.51, -.13), ("Paris", 48.86, 2.35), ("Madrid", 40.42, -3.7), ("Berlin", 52.52, 13.4), ("Rome", 41.9, 12.5), ("Stockholm", 59.33, 18.07), ("Oslo", 59.91, 10.75), ("Dublin", 53.35, -6.26), ("Lisbon", 38.72, -9.14),
+             ("Warsaw", 52.23, 21.01), ("Vienna", 48.21, 16.37), ("Athens", 37.98, 23.73), ("Istanbul", 41.01, 28.98), ("Kyiv", 50.45, 30.52), ("Helsinki", 60.17, 24.94), ("Bucharest", 44.43, 26.1), ("Moscow", 55.76, 37.62),
+             ("Budapest", 47.5, 19.04), ("Copenhagen", 55.68, 12.57), ("Amsterdam", 52.37, 4.9), ("Brussels", 50.85, 4.35), ("Prague", 50.08, 14.44), ("Munich", 48.14, 11.58), ("Milan", 45.46, 9.19), ("Barcelona", 41.39, 2.17),
+             ("Edinburgh", 55.95, -3.19), ("Belgrade", 44.79, 20.45), ("Sofia", 42.7, 23.32), ("Ankara", 39.93, 32.86), ("Riga", 56.95, 24.11), ("Minsk", 53.9, 27.57), ("Odesa", 46.48, 30.72), ("Reykjavik", 64.15, -21.94),
+             ("Hamburg", 53.55, 9.99), ("Cologne", 50.94, 6.96), ("Frankfurt", 50.11, 8.68), ("Stuttgart", 48.78, 9.18), ("Leipzig", 51.34, 12.37), ("Zurich", 47.38, 8.54), ("Geneva", 46.2, 6.14), ("Innsbruck", 47.27, 11.4), ("Salzburg", 47.81, 13.05), ("Graz", 47.07, 15.44),
+             ("Manchester", 53.48, -2.24), ("Birmingham", 52.48, -1.9), ("Glasgow", 55.86, -4.25), ("Belfast", 54.6, -5.93), ("Cardiff", 51.48, -3.18), ("Newcastle", 54.98, -1.61), ("Plymouth", 50.38, -4.14), ("Norwich", 52.63, 1.3), ("Inverness", 57.48, -4.22), ("Aberdeen", 57.15, -2.1), ("Leeds", 53.8, -1.55), ("Cork", 51.9, -8.47), ("Galway", 53.27, -9.05), ("Southampton", 50.9, -1.4), ("Stornoway", 58.21, -6.39), ("Lerwick", 60.15, -1.15),
+             ("Lyon", 45.76, 4.84), ("Marseille", 43.3, 5.37), ("Toulouse", 43.6, 1.44), ("Bordeaux", 44.84, -.58), ("Nantes", 47.22, -1.55), ("Brest", 48.39, -4.49), ("Lille", 50.63, 3.06), ("Strasbourg", 48.57, 7.75), ("Nice", 43.7, 7.27), ("Dijon", 47.32, 5.04), ("Limoges", 45.83, 1.26), ("Rouen", 49.44, 1.1), ("Luxembourg", 49.61, 6.13), ("Groningen", 53.22, 6.57),
+             ("Seville", 37.39, -5.98), ("Valencia", 39.47, -.38), ("Bilbao", 43.26, -2.93), ("Porto", 41.15, -8.61), ("Malaga", 36.72, -4.42), ("Zaragoza", 41.65, -.89), ("A Coruna", 43.36, -8.41), ("Valladolid", 41.65, -4.72), ("Murcia", 37.98, -1.13), ("Palma", 39.57, 2.65), ("Badajoz", 38.88, -6.97), ("Faro", 37.02, -7.93), ("Granada", 37.18, -3.6),
+             ("Turin", 45.07, 7.69), ("Venice", 45.44, 12.33), ("Bologna", 44.49, 11.34), ("Florence", 43.77, 11.26), ("Naples", 40.85, 14.27), ("Bari", 41.12, 16.87), ("Palermo", 38.12, 13.36), ("Catania", 37.5, 15.09), ("Cagliari", 39.22, 9.12), ("Pescara", 42.46, 14.21), ("Reggio Calabria", 38.11, 15.65), ("Ljubljana", 46.06, 14.51), ("Zagreb", 45.81, 15.98), ("Split", 43.51, 16.44), ("Sarajevo", 43.86, 18.41), ("Podgorica", 42.44, 19.26), ("Tirana", 41.33, 19.82), ("Ajaccio", 41.93, 8.74),
+             ("Thessaloniki", 40.64, 22.94), ("Heraklion", 35.34, 25.13), ("Skopje", 42.0, 21.43), ("Varna", 43.21, 27.91), ("Izmir", 38.42, 27.14), ("Antalya", 36.9, 30.71), ("Samsun", 41.29, 36.33), ("Adana", 37.0, 35.32), ("Trabzon", 41.0, 39.72), ("Nicosia", 35.19, 33.38), ("Patras", 38.25, 21.73), ("Cluj", 46.77, 23.6), ("Timisoara", 45.75, 21.23), ("Iasi", 47.16, 27.59), ("Chisinau", 47.01, 28.86), ("Erzurum", 39.9, 41.27),
+             ("Gothenburg", 57.71, 11.97), ("Malmo", 55.6, 13.0), ("Bergen", 60.39, 5.32), ("Trondheim", 63.43, 10.4), ("Bodo", 67.28, 14.4), ("Tromso", 69.65, 18.96), ("Kiruna", 67.86, 20.23), ("Umea", 63.83, 20.26), ("Ostersund", 63.18, 14.64), ("Sundsvall", 62.39, 17.31), ("Oulu", 65.01, 25.47), ("Rovaniemi", 66.5, 25.73), ("Tampere", 61.5, 23.76), ("Kuopio", 62.89, 27.68), ("Turku", 60.45, 22.27), ("Stavanger", 58.97, 5.73), ("Aarhus", 56.16, 10.2), ("Visby", 57.64, 18.3), ("Karlstad", 59.38, 13.5), ("Alta", 69.97, 23.27),
+             ("Krakow", 50.06, 19.94), ("Gdansk", 54.35, 18.65), ("Wroclaw", 51.11, 17.04), ("Poznan", 52.41, 16.93), ("Bratislava", 48.15, 17.11), ("Kosice", 48.72, 21.26), ("Brno", 49.2, 16.61), ("Vilnius", 54.69, 25.28), ("Tallinn", 59.44, 24.75), ("Kaliningrad", 54.71, 20.51), ("Lviv", 49.84, 24.03), ("Kharkiv", 49.99, 36.23), ("Dnipro", 48.46, 35.05), ("Donetsk", 48.02, 37.8), ("Homel", 52.43, 30.98), ("St Petersburg", 59.93, 30.34), ("Smolensk", 54.78, 32.05), ("Voronezh", 51.66, 39.2), ("Rostov", 47.24, 39.71), ("Simferopol", 44.95, 34.1), ("Lublin", 51.25, 22.57), ("Vinnytsia", 49.23, 28.47), ("Debrecen", 47.53, 21.63)]
+EU_KEEP = {"London", "Paris", "Madrid", "Berlin", "Rome", "Stockholm", "Oslo", "Dublin", "Lisbon", "Warsaw", "Vienna", "Athens", "Istanbul", "Kyiv", "Helsinki", "Bucharest", "Moscow"}
 _LMASK = {}
 def _land_mask(lon, lat):
     """True over land (Natural Earth, big lakes removed) for a lon/lat grid; cached per grid."""
@@ -2056,21 +2205,22 @@ def _city_labels(ax, proj, pc, arr, lon, lat, R, fmt=None, skip=None, halo=2.6):
     """Temperature at each city in view, with the city name under it on zoomed maps (broadcast style)."""
     import matplotlib.patheffects as pe
     x0, x1, y0, y1 = R["ext"]; lon = np.asarray(lon); lat = np.asarray(lat); LOs = np.where(lon > 180, lon - 360, lon)
-    names = R["group"] != "Global & Continental"
+    names = not _big(R)
     keep = {"Seattle", "Los Angeles", "Denver", "Dallas", "Chicago", "Atlanta", "New York", "Miami", "Minneapolis", "Phoenix", "Boston", "Houston", "Salt Lake City",
             "Washington", "Kansas City", "Detroit", "Nashville", "Billings", "Boise", "Albuquerque", "Bismarck", "St. Louis", "Charlotte", "Buffalo", "San Francisco"}
     xl, yl = ax.get_xlim(), ax.get_ylim()
-    cand = list(CITIES)
+    if R["group"] == "Europe": keep = EU_KEEP
+    cand = list(EU_CITIES if R["group"] == "Europe" else CITIES)
     if R["group"] in ("States", "US Regions") and AIRPORTS:              # zoomed maps: add the bigger airports' towns
         cand += [(a.get("city") or a["id"], a["lat"], a["lon"]) for a in AIRPORTS if a.get("big") and a.get("city")]
     toPix = ax.transData.transform; placed = []
-    gap = 46 if R["group"] == "Global & Continental" else 54              # pixels between labels, so they never pile up
+    gap = 46 if _big(R) else 54              # pixels between labels, so they never pile up
     for name, la, lo in cand:
         if not (x0 + .2 < lo < x1 - .2 and y0 + .2 < la < y1 - .2): continue
         i = int(np.abs(lat - la).argmin()); j = int(np.abs(LOs - lo).argmin()); v = arr[i, j]
         if not np.isfinite(v) or (skip is not None and v < skip): continue
         px, py = proj.transform_point(lo, la, pc)
-        if not (xl[0] < px < xl[1] and yl[0] < py < yl[1]): continue
+        if not (xl[0] < px < xl[1] and yl[0] + (.03 * (yl[1] - yl[0]) if R["proj"] == "eu" else 0) < py < yl[1]): continue
         qx, qy = toPix((px, py))
         if any((qx - a) ** 2 + ((qy - b) * 1.6) ** 2 < gap ** 2 for a, b in placed): continue
         placed.append((qx, qy))
@@ -2114,7 +2264,7 @@ def region_geo(out_dir, step=40):
     from pathlib import Path
     build_regions(); out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     pc = ccrs.PlateCarree()
-    for region, R in REGIONS.items():
+    for region, R in {**REGIONS, **eu_regions()}.items():
         try:
             proj = _proj(R)
             fig = plt.figure(figsize=R["size"], dpi=100); ax = fig.add_axes([0.012, 0.115, 0.976, 0.815], projection=proj)
@@ -2136,10 +2286,12 @@ def _proj(R):
     latitude/longitude map centred on the storm for the hurricane model's storm views (they can be anywhere on Earth)."""
     import cartopy.crs as ccrs
     if R["proj"] == "lcc": return ccrs.LambertConformal(central_longitude=-100, central_latitude=45, standard_parallels=(33, 60))
+    if R["proj"] == "eu": return ccrs.LambertConformal(central_longitude=R["clon"], central_latitude=52, standard_parallels=(40, 62))
     if R["proj"] == "pc": return ccrs.PlateCarree(central_longitude=R.get("clon", 0.0))
     return ccrs.NorthPolarStereo(central_longitude=-100)
 
 def _set_extent(ax, R, proj, pc):
+    if "view" in R: ax.set_xlim(*R["view"][:2]); ax.set_ylim(*R["view"][2:]); return
     if R["proj"] == "pc":                                             # in the map's own coordinates, so a box across the date line works
         x0, x1, y0, y1 = R["ext"]; c = R.get("clon", 0.0); ax.set_extent([x0 - c, x1 - c, y0, y1], crs=proj)
     else: ax.set_extent(R["ext"], pc)
@@ -2179,7 +2331,7 @@ def _snow_numbers(ax, proj, pc, R, data, P_):
     if la[0] > la[-1]: la, v = la[::-1], v[::-1]
     if not (np.diff(lo) > 0).all(): return
     xl, yl = ax.get_xlim(), ax.get_ylim(); rng = np.random.default_rng(5); nx, ny = 21, max(6, round(21 * R["size"][1] / R["size"][0]))
-    if R["group"] == "Global & Continental": nx, ny = 29, round(ny * 29 / 21)
+    if _big(R): nx, ny = 29, round(ny * 29 / 21)
     i, j = np.meshgrid(np.arange(nx), np.arange(ny)); jx, jy = rng.uniform(-.28, .28, (2, ny, nx)); on = (i + j) % 2 == 0
     x = (xl[0] + (xl[1] - xl[0]) * (i + .5 + jx) / nx)[on]; y = (yl[0] + (yl[1] - yl[0]) * (j + .5 + jy) / ny)[on]
     ll = pc.transform_points(proj, x, y); val = RegularGridInterpolator((la, lo), v, bounds_error=False, fill_value=np.nan)(ll[:, 1::-1])
@@ -2209,7 +2361,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     if sat: ax.set_facecolor("#0b0d10")
     if P_["id"] not in BC_STYLE and not detail and not snow and not sat and not plain:                           # soft terrain shading under the colours
         try:
-            if R["group"] == "Global & Continental":                          # big maps: shaded relief
+            if _big(R):                          # big maps: shaded relief
                 _r = _RELIEF.get(region)
                 if _r is None:                                                # reprojecting the relief picture takes ~1 s, so do it once per region
                     _im = ax.stock_img(); _RELIEF[region] = _r = (_im.get_array(), _im.get_extent(), _im.origin)
@@ -2317,27 +2469,27 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         ax.barbs(LO, LA, u[::st, ::st] * 1.94384, v[::st, ::st] * 1.94384, length=4.2, linewidth=.5, color="#222", transform=pc, regrid_shape=20 if region == "nh" else 24)
     res = "110m" if region == "nh" else "50m"
     if R.get("city"): _city_base(ax, proj, pc, R, None if P_.get("ptype") or P_["id"] == "refc" else (arr, lon, lat), P_, snow)
-    big = R["group"] == "Global & Continental"
+    big = _big(R)
     if R.get("city"): pass
     elif bcast:
         ax.add_feature(cf.BORDERS.with_scale(res), linewidth=1.1, edgecolor="#ffffff", zorder=5)
-        ax.add_feature(cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), facecolor="none", edgecolor="#ffffff", linewidth=.8 if big else 1.1, zorder=5)
+        if R["proj"] != "eu": ax.add_feature(cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), facecolor="none", edgecolor="#ffffff", linewidth=.8 if big else 1.1, zorder=5)
         ax.coastlines(resolution=res, linewidth=.6, color="#7d8b97", zorder=6)
         _city_labels(ax, proj, pc, arr, lon, lat, R)
     else:
         # Outlines go on top of the colors (zorder 5) so coastlines, borders and state lines stay visible under rain,
         # snow and ice; a bit heavier and darker than before so the US stands out.
         lines = [(cf.COASTLINE.with_scale(res), .55, "#46525e"), (cf.BORDERS.with_scale(res), .66, "#46525e")]   # thin, no halo
-        if region != "nh":
+        if region != "nh" and R["proj"] != "eu":                          # (state lines; the file has none for most of Europe)
             lines.append((cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), .45 if big else .6, "#46525e"))
         if detail:                                                   # detailed map: the heavier black outlines with a white halo
             lines = [(cf.COASTLINE.with_scale(res), 1.0, "#000"), (cf.BORDERS.with_scale(res), 1.2, "#000")]
-            if region != "nh": lines.append((cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), .8 if big else 1.1, "#1e1e1e"))
+            if region != "nh" and R["proj"] != "eu": lines.append((cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), .8 if big else 1.1, "#1e1e1e"))
             for feat, lw, col in lines:
                 ax.add_feature(feat, facecolor="none", edgecolor=(1, 1, 1, .8), linewidth=lw + 1.8, zorder=5)
         elif snow:
             lines = [(f, .5 if big else .8, "#000") for f, _, _ in lines + [(cf.LAKES.with_scale("50m"), 0, "")]]
-            if not big:
+            if not big and R["proj"] != "eu":                              # (county lines: the US only)
                 from matplotlib.collections import LineCollection
                 ax.add_collection(LineCollection(_counties(region, R, proj), colors=[(.78, .8, .84, .6)], linewidths=.35, zorder=4.5), autolim=False)
         elif hasattr(P_["cmap"], "own_over"):                        # scales with very dark colours: a faint light edge keeps the state lines visible
@@ -2354,7 +2506,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         v, vlon, vlat = label_data
         amt = P_.get("labels") == "amt"                                        # amounts (snow): 0.5, 1, 2.5, 12 ... and nothing where it's dry
         x0, x1, y0, y1 = R["ext"]
-        ncol = 22 if R["group"] == "Global & Continental" else (16 if R["group"] == "US Regions" else 12)
+        ncol = 22 if _big(R) else (16 if R["group"] == "US Regions" else 12)
         st = max(1, int(round(((x1 - x0) / ncol) / 0.25)))
         ii = np.arange(st // 2, v.shape[0], st); jj = np.arange(st // 2, v.shape[1], st)
         LO, LA = np.meshgrid(vlon[jj], vlat[ii]); VV = v[np.ix_(ii, jj)]
@@ -2383,7 +2535,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     try:
         if P_.get("ptype"): raise ValueError
         vv = np.asarray(arr, dtype="float64")
-        if R.get("city"): vv = vv[np.ix_((np.asarray(lat) >= R["ext"][2]) & (np.asarray(lat) <= R["ext"][3]), (_180(lon) >= R["ext"][0]) & (_180(lon) <= R["ext"][1]))]      # a close-up's numbers are for the towns shown, not the miles around them
+        if R.get("city") or R["proj"] == "eu": vv = vv[np.ix_((np.asarray(lat) >= R["ext"][2]) & (np.asarray(lat) <= R["ext"][3]), (_180(lon) >= R["ext"][0]) & (_180(lon) <= R["ext"][1]))]      # a close-up's numbers are for the towns shown, not the miles around them
         vv = vv[np.isfinite(vv)]
         if vv.size: fig.text(.988, .052, f"Max: {vv.max():.1f} \u2022 Min: {vv.min():.1f}", fontsize=8.5, fontweight="bold", ha="right", va="bottom", color="#111")
     except Exception: pass
@@ -2478,6 +2630,9 @@ def window(da, region):
         v = np.concatenate([v, v[:, :1]], axis=1); lon = np.concatenate([lon, [lon[0] + 360]])
         return v, lon, d.latitude.values
     x0, x1, y0, y1 = R["ext"]
+    if R["proj"] == "eu":                                                               # Europe lies across 0 degrees, where the models' grids begin and end
+        d = _acc.west_east(da).sel(latitude=slice(y0 - 1, min(y1 + 1, 90)), longitude=slice(x0 - 1, x1 + 1))
+        return d.values, d.longitude.values, d.latitude.values
     # The Lambert map's corners bulge past the lat/lon box (most at the top corners), so pad generously:
     # too little padding leaves white wedges in the corners of wide maps such as CONUS.
     px = max(8, 0.35 * (x1 - x0)); py = max(5, 0.3 * (y1 - y0))
@@ -2510,7 +2665,7 @@ def ptype_fields(A, lon, lat, R):
         hl = hl[:30]
     # Crisp, model-native look (like the usual composite maps): no blurring of the rate or the type; only a light
     # linear upsample on zoomed maps so cell edges don't look like stair steps.
-    k = 1 if R["ext"] is None or R["group"] == "Global & Continental" else int(max(1, min(3, round(res / (.06 if R["group"] == "States" else .1)))))
+    k = 1 if R["ext"] is None or _big(R) else int(max(1, min(3, round(res / (.06 if R["group"] == "States" else .1)))))
     if k > 1:
         pr = np.clip(zoom(pr, k, order=1, mode="nearest"), 0, None); fr = np.stack([zoom(x, k, order=0, mode="nearest") for x in fr])
         msl = zoom(msl, k, order=3, mode="nearest"); th = zoom(th, k, order=3, mode="nearest")
@@ -2546,7 +2701,7 @@ def work(args):
             what = ", ".join(_ens.MISSED[:6])
             if f"{f}" not in os.environ.get("CWX_AS_IS", "").split(","): return done, [f"f{f:03d}: incomplete ({what}), will be drawn again"], None
             print(f"  [{mid} f{f:03d}] still incomplete after {TRIES} tries, drawn with what there is: {what}", flush=True)
-        add_vort(F)
+        add_vort(F); add_dyn(F)
         if getattr(S, "acc", False) and f > 0 and (chg or any(k in _acc.KEYS + _acc.WEEK for p in ps for k in p["need"]) or any(k in _acc.KEYS + _acc.WEEK for i in gs for k in _grids.needs(i, PBYID))):
             try:
                 import xarray as xr
@@ -2613,7 +2768,7 @@ def work(args):
         for p in ps:
             if any(k not in F for k in p["need"]): continue
             for region, R in REGIONS.items():
-                if (f > R["maxh"] and not hasattr(S, "when")) or (R["params"] is not None and p["id"] not in R["params"]): continue
+                if (f > R["maxh"] and not hasattr(S, "when")) or (R["params"] is not None and p["id"] not in R["params"] and p["id"] not in EXTRA_IDS): continue   # (the "More maps" models choose their regions with regions_only)
                 if _ONLY_REGIONS and region not in _ONLY_REGIONS: continue
                 if region in _SKIP_REGIONS: continue
                 if R["group"] == "States" and f > STATE_SHORT.get(p["id"], 999): continue
@@ -2716,9 +2871,9 @@ def warm_cartopy():
     shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces")
     for nm in ("land", "lakes"): shp.natural_earth(resolution="50m", category="physical", name=nm)
     try:                                                       # detailed lines for the city close-ups
-        for c, nm in (("physical", "coastline"), ("physical", "lakes"), ("cultural", "admin_1_states_provinces_lines")): shp.natural_earth(resolution="10m", category=c, name=nm)
+        for c, nm in () if AREA else (("physical", "coastline"), ("physical", "lakes"), ("cultural", "admin_1_states_provinces_lines")): shp.natural_earth(resolution="10m", category=c, name=nm)
     except Exception as e: print("detailed lines unavailable:", e, flush=True)
-    try: shp.natural_earth(resolution="10m", category="cultural", name="admin_2_counties")
+    try: AREA or shp.natural_earth(resolution="10m", category="cultural", name="admin_2_counties")
     except Exception as e: print("county lines unavailable:", e, flush=True)
     _land()                                                    # build once before the workers fork
 
@@ -2730,14 +2885,16 @@ def model_params(S):
     """Parameters whose input fields this source can supply."""
     keys = set(S.fields) | set(getattr(S, "derived", ())) | {"d2m"} | (set(_acc.KEYS) if getattr(S, "acc", False) else set()) | (set(_acc.WEEK) if getattr(S, "weekly", False) else set()) | ({k + "_s" for k in ("t2m", "msl", "z500", "t850")} if getattr(S, "spread", False) else set())
     keys |= {f"vort{l}" for l in VORT_LEVELS if f"u{l}" in keys and f"v{l}" in keys and f"z{l}" in keys}
+    keys |= {k for k, ins in DYN.items() if all(x in keys for x in ins)}
     if S.id in MEM_SNOW: keys.add("snow_mem")                  # ensembles whose member snow totals are kept: member snowfall maps
-    if S.id in AVG_MODELS: keys |= set(AVG_DAYS)
-    if S.id in _chg.MODELS: keys |= set(_chg.KEYS)              # newest run minus the last one
+    if S.id in AVG_MODELS and not AREA: keys |= set(AVG_DAYS)
+    if S.id in _chg.MODELS and not AREA: keys |= set(_chg.KEYS)              # newest run minus the last one
     if "snod" not in S.fields: keys.discard("snod_chg")
     if "tmax" not in S.fields: keys -= {"tmax24", "tmin24"}
     keys -= set(getattr(S, "acc_skip", ()))
     only = getattr(S, "params_only", None)
-    return [p for p in PARAMS if all(k in keys for k in p["need"]) and (only is None or p["id"] in only) and (p["id"] != "tcwind" or getattr(S, "tropical", False))]
+    return [p for p in PARAMS if all(k in keys for k in p["need"]) and (only is None or p["id"] in only) and (p["id"] != "tcwind" or getattr(S, "tropical", False))
+            and (p["id"] not in EXTRA_IDS or getattr(S, "extras", False))]
 
 def _sig(run, ids):
     # run + map style only: adding a new map (like vorticity) must not throw away the hours already drawn for this run;
@@ -2777,7 +2934,7 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=Fal
     # With processors to spare (one new hour, two or four of them) the hour's maps are shared out between them, so a fresh
     # hour is on the site in a fraction of the time. Maps that need the run's totals stay together: those are worked out once.
     np_ = procs or getattr(S, "procs", None) or os.cpu_count() or 2
-    gids = _grids.ids(model_params(S), getattr(S, "GRID", (1,) * 5)[4] < .06) if only is None and _draws("conus") else []
+    gids = _grids.ids(model_params(S), getattr(S, "GRID", (1,) * 5)[4] < .06) if only is None and (AREA or _draws("conus")) else []
     parts = 1
     if split and todo and np_ >= 2 * len(todo) and len(ids) > 8:
         chg = [i for i in ids if i.startswith("d_")]                # change maps stay in one share: they read the last run's records once, and need the totals too

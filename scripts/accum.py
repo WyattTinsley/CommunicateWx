@@ -9,6 +9,8 @@ so the next build or another shard does not have to fetch the model data again.
 import io, os, numpy as np
 
 LAT, LON = (8.0, 78.0), (180.0, 320.0)          # North America incl. Alaska/Hawaii, longitudes 0-360
+EUROPE = os.environ.get("CWX_AREA") == "eu"     # the Europe maps (scripts/europe.py) keep their own records, in their own folder (CWX_PREFIX)
+if EUROPE: LAT, LON = (27.0, 74.0), (-50.0, 78.0)
 NEED = ["apcp", "tpacc", "sfacc", "ipacc", "zracc", "snowb", "crain", "csnow", "cicep", "cfrzr", "t2m", "t850", "t925", "t700", "snod", "tmax", "tmin"]
 KEYS = ("qpf_tot", "qpf24", "snow_tot", "snow24", "snow6", "snow_kuch", "sleet_tot", "frzr_tot", "snod_chg", "tmax24", "tmin24")
 WEEK = ("qpf7d", "snow7d")          # 7-day totals, only for the long-range model (GEFS Extended)
@@ -27,7 +29,13 @@ def _dir(mid, tag):
     return d
 
 
+def west_east(da):
+    """The field on longitudes -180..180, west to east, south to north (the models count 0..360, which cuts Europe in two)."""
+    return da.assign_coords(longitude=(da.longitude + 180) % 360 - 180).sortby("longitude").sortby("latitude")
+
+
 def _crop(da):
+    if EUROPE: return west_east(da).sel(latitude=slice(*LAT), longitude=slice(*LON))
     return da.sortby("latitude").sel(latitude=slice(*LAT), longitude=slice(*LON))
 
 

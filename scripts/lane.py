@@ -23,6 +23,7 @@ PREFIX = os.environ.get("LANE_PREFIX", "")                    # tests write unde
 LOCAL = os.environ.get("LANE_DIR")                            # tests without storage keys: write to this folder instead
 PUBLIC = (os.environ.get("R2_PUBLIC_URL") or "https://maps.communicatewx.com").rstrip("/")
 POLL = 4                                                      # seconds between "is this hour out?" checks
+KEEP = int(os.environ.get("LANE_KEEP", "0"))                   # finished runs to keep besides the newest, for the Run menu (Europe: nothing else has them)
 FOREVER = "public, max-age=31536000, immutable"
 
 class Store:
@@ -92,6 +93,8 @@ def publish_index(store, mid, tag, hours):
         entry, index = merge(parts, hours); js = lambda o: json.dumps(o, separators=(",", ":"))
         cur = store.get(f"live/lane-{mid}.json")
         if cur and cur["models"][0]["tag"] > tag: print("a newer run is already live; leaving it", flush=True); return
+        if KEEP and cur:
+            c = cur["models"][0]; entry["prev"] = c.get("prev", []) if c["tag"] == tag else [{k: c.get(k) for k in ("tag", "run", "init", "v", "nh", "base")}, *c.get("prev", [])][:KEEP]
         at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         store.put(f"lane/h/{mid}/{tag}/index.json", js(index), cache="public, max-age=60")
         store.put(f"live/lane-{mid}.json", js({"generated": at, "models": [entry]}))
@@ -159,9 +162,12 @@ def main():
         f = next((f for f in S.hours if f not in done and f not in late and S.ready(run, f) and claim(store, mid, tag, f, i)), None)
         if f is None: break
         print(f"  helping with F{f:03d}", flush=True); one(f)
+    if KEEP: publish_index(store, mid, tag, S.hours)           # (a machine stopped halfway may have left an hour out of the list)
     if late: print("lane: not drawn:", late, flush=True)
     if i == 0:                                                 # older runs' copies: the site build has them by now
-        old = [k for p in ("h", "part", "claim") for k in store.ls(f"lane/{p}/{mid}/") if k.split("/")[3] < tag]
+        keep = {p["tag"] for p in ((store.get(f"live/lane-{mid}.json") or {"models": [{}]})["models"][0].get("prev") or [])} if KEEP else set()
+        old = [k for p in ("h", "part", "claim") for k in store.ls(f"lane/{p}/{mid}/") if k.split("/")[3] < tag and k.split("/")[3] not in keep]
+        if KEEP: old += [k for k in store.ls(f"acc/{mid}/") if k.split("/")[2] < tag]            # rain and snow records: only the newest run needs them
         if old: store.rm(old); print(f"removed {len(old)} files of older runs", flush=True)
 
 if __name__ == "__main__": main()

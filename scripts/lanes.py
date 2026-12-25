@@ -8,10 +8,11 @@ import datetime as dt, json, os, sys
 # of it in the last 20 minutes. It gets five machines because the GFS and AI GFS lanes are on at the same time.
 LANES = {"ifs": (10, lambda run: 6.0 if run.hour in (6, 18) else 7.1), "aigfs": (5, lambda run: 3.3), "gdps": (5, lambda run: 3.6)}
 STEP = {"gdps": 12}                                           # hours between runs, where it is not 6
-GIVE_UP = 2.0                                                 # hours after that time; the site build has the run by then
+GIVE_UP = 3.0                                                 # hours after that time; the site build has the run by then
 
-def due(mid, now):
+def due(mid, now, table=None):
     """The newest run of this model that is coming in or about to, or None."""
+    LANES = table or globals()["LANES"]
     st = STEP.get(mid, 6); t = now.replace(hour=now.hour // st * st, minute=0, second=0, microsecond=0)
     while (now - t).total_seconds() / 3600 < LANES[mid][1](t): t -= dt.timedelta(hours=st)
     return t if (now - t).total_seconds() / 3600 < LANES[mid][1](t) + GIVE_UP else None

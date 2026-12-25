@@ -1,5 +1,5 @@
 """Numbers for the Interactive map (site/imap.js). The visitor's browser draws that map itself, so it gets the model's own
-numbers instead of a picture: a few small files per forecast hour, North America only.
+numbers instead of a picture: a few small files per forecast hour, North America only (or Europe only, when scripts/europe.py draws).
 
 Every model, and every map in its product list, except the member and change maps. Fields that several maps share have a
 name of their own below; every other map stores its own values as "x_" + map id. Hurricane model: one set per storm, named
@@ -13,10 +13,10 @@ File: b"CWG1", uint16 width, uint16 height, float32 x6 (west, north, step east, 
 3 spare bytes, then zlib data: every value as uint16 (value = offset + n * scale, 65535 = missing), each row stored as the
 difference from the value to its left, all high bytes first, then all low bytes, then (if any) one byte per point for the
 precipitation type (1 rain, 2 snow, 3 sleet, 4 freezing rain)."""
-import struct, zlib
+import os, struct, zlib
 import numpy as np
 
-WEST, EAST, SOUTH, NORTH = -145, -50, 15, 65
+WEST, EAST, SOUTH, NORTH = (-32, 56, 29, 73) if os.environ.get("CWX_AREA") == "eu" else (-145, -50, 15, 65)      # the same numbers are in imap.js (LIM)
 TYPES = ("crain", "csnow", "cicep", "cfrzr")
 # id -> (fields needed, value in the units shown, lowest value, step)
 FIELDS = {
@@ -67,7 +67,7 @@ def _step(p):
     return min(d, {"\u00b0F": .2, "\u00b0C": .1, "%": .5}.get(p["units"], d))
 
 def window(da):
-    """The North America part of a field: values with north first, longitudes -180..180, latitudes."""
+    """The North America (or Europe) part of a field: values with north first, longitudes -180..180, latitudes."""
     d = da.assign_coords(longitude=(np.asarray(da.longitude.values, "float64") + 180) % 360 - 180).sortby("longitude").sortby("latitude", ascending=False)
     d = d.sel(longitude=slice(WEST - .01, EAST + .01), latitude=slice(NORTH + .01, SOUTH - .01))
     return np.asarray(d.values, "float64"), d.longitude.values, d.latitude.values

@@ -540,7 +540,7 @@ try:
     import html as _hh, re as _re
     _ix = ROOT / "site" / "index.html"
     _wn = json.loads((ROOT / "site" / "whatsnew.json").read_text())
-    _it = [(d["date"], k, t) for d in _wn for k, t in d["items"]][:1]
+    _it = [(d["date"], k, t) for d in _wn for k, t in d["items"]][:4]
     _li = "".join(f'<li><span class="hn-tag hn-{k if k != "fix" else "fixed"}">{ {"new": "New", "improved": "Improved"}.get(k, "Fixed")}</span><span class="hn-t">{_hh.escape(t)}</span><time class="hn-d" datetime="{d}">{_hh.escape(d)}</time></li>' for d, k, t in _it)
     _new = f'<!--WN--><ul class="hn-list hn-static">{_li}</ul><p class="hn-static"><a href="whatsnew.html">Every update to the site →</a></p><!--/WN-->'
     _src = _ix.read_text()
@@ -599,5 +599,5 @@ import re as _re
 _v = CODE_V
 for _f in (ROOT / "site").glob("*.html"):
     _t = _f.read_text()
-    _t2 = _re.sub(r'(src="(?:app|meteo|radar|learn|forecast|tools|outlooks|tropical)\.js|href="(?:style|newlook)\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
+    _t2 = _re.sub(r'(src="(?:app|meteo|radar|smooth|learn|forecast|tools|outlooks|tropical|phone|getapp)\.js|href="(?:style|newlook|phone|getapp)\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
     if _t2 != _t: _f.write_text(_t2)
