@@ -36,11 +36,12 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - Wyatt's browser pane for live checks (ask first if heavy; it uses a lot of usage).
 
 ## Open to-do list
-- **Dec 25, interactive map** (GFS and Euro, Models page):
-  - scripts/grids.py saves 10 fields per hour on the 0.25 degree North America box. They ride in the same hour pack as the maps, under index keys `grid/{field}`; `pack.regions_from_index` drops them from the model entry, so the classic maps never see them. File layout is in the comment at the top of grids.py. A grid that fails is only printed, it never holds back a map.
-  - site/imap.js (`openInteractive`) loads only when someone taps Interactive or opens `models.html#interactive/{gfs|ifs}/{ptype|t2m|snow|rain|gust|vort}`. It reads packs from whichever copy of a run (srv/, lane/ or GitHub's) has the most grid hours. The switch is `goInter`/`goClassic` in app.js `models()`.
-  - Adding a model: put its id in grids.MODELS and in `MODELS` in imap.js. Time an hour on the server first (HRRR has about 25 times more points).
-  - Borders: site/mapgeo/base.json and more.json, lines as [x0,y0,dx,dy,...] in degrees x 1000.
+- **Dec 25, interactive map** (every model, Models page):
+  - scripts/grids.py saves the numbers each map is drawn from, once per hour, on the model's own North America grid (HAFS: one set per storm, `{grid}@tc08p`). `MAPS` lists maps drawn from shared fields; any other map gets its own grid `x_{map id}` automatically, so a new map or model needs nothing here. They ride in the same hour pack as the maps, under index keys `grid/{id}`; `pack.regions_from_index` drops them from the model entry, so the classic maps never see them. File layout is in the comment at the top of grids.py. A grid that fails is only printed, it never holds back a map.
+  - Left out on purpose (classic only): change maps (`d_*`) and member maps. Size per hour: about 2 MB for a 0.25 degree model, 5 to 9 MB for the 3 km ones.
+  - site/imap.js (`openInteractive`) loads only when someone taps Interactive or opens `models.html#interactive/{model}/{map}`. `SP` there says which fields and layers a map uses, matching `MAPS` in grids.py; names, units and colors come from the manifest. It reads packs from whichever copy of a run (srv/, lane/ or GitHub's) has the most grid hours.
+  - scripts/checks/probe_grids.py (run through probe.yml) draws one hour of each model and prints which numbers came out.
+  - Borders: site/mapgeo/base.json, more.json and world.json (storms only), lines as [x0,y0,dx,dy,...] in degrees x 1000.
 - **Dec 25**: five features. Things a new chat should know:
   - Change maps: products `d_snow_tot`, `d_qpf_tot`, `d_z500`, `d_msl`, `d_t2m` (models.py PARAMS, `only=` regions). scripts/change.py keeps a record per hour at R2 `acc/{model}c/{run}/`; build.py and watcher.py delete runs older than `change.KEEP`. The Models page opens them only from the Trend button (`CHG`, `trSync()` in app.js).
   - `simir` = simulated infrared: HRRR field SBT124; GFS through its own model `gfssat` (class GFSSat, goessimpgrb2 files, rides with the ensemble builds).
