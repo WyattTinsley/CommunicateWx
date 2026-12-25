@@ -14,13 +14,16 @@ jobs:
       - uses: actions/checkout@v4
       - run: pip install -q -r server/requirements.txt numpy requests pillow && python server/test_alerts.py
   test:
-    runs-on: macos-26
+    runs-on: macos-26-intel      # the Arm Macs (macos-26) were full on Dec 25 2026: jobs gave up after 15 minutes in line
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: python3 ios/prepare.py
-      - run: brew install xcodegen
-      - run: cd ios && xcodegen generate
+      - name: Get XcodeGen          # the ready-made download: Homebrew was still installing it after 9 minutes on this Mac
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+      - run: cd ios && "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
       - name: Start a simulated iPhone
         run: |
           xcodebuild -version
