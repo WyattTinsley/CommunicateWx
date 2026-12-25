@@ -9,6 +9,7 @@ In storage (its own folder, so it never touches what the site build or the alway
   lane/h/MODEL/TAG/HHH-xxxxxxxx.pk   one hour, every region and product (same format as the other hour packs)
   lane/part/MODEL/TAG/HHH.json       what is in that hour
   lane/h/MODEL/TAG/index.json        all hours so far
+  lane/claim/MODEL/TAG/HHH.json      which machine is drawing that hour (only with LANE_SHARE=1)
   live/lane-MODEL.json               the model entry the site reads; live/lane-MODEL-v.json only its version
 """
 import datetime as dt, hashlib, json, os, pathlib, shutil, socket, sys, threading, time
@@ -116,6 +117,17 @@ def draw(store, mid, run, f, work):
     print(f"{dt.datetime.now(dt.timezone.utc):%H:%M:%S} {mid} F{f:03d}: online, {t1 - t0:.0f} s drawing + {time.time() - t1:.0f} s publishing, {sum(lens) / 1e6:.0f} MB", flush=True)
     return True
 
+# LANE_SHARE=1 (Euro, AI GFS): a machine that is done with its own hours takes over hours the others haven't started.
+# GitHub's machines differ a lot in speed: on Dec 25 three of ten took twice as long per hour and held up the end of the run.
+SHARE = os.environ.get("LANE_SHARE") == "1"
+CLAIM_AGE = 420                                               # seconds after which a claim no longer counts (its machine died)
+def claim(store, mid, tag, f, i):
+    """True if this machine may draw the hour. Two machines asking in the same instant both draw it, which does no harm."""
+    if not SHARE: return True
+    k = f"lane/claim/{mid}/{tag}/{f:03d}.json"; c = store.get(k)
+    if c and c["i"] != i and time.time() - c["at"] < CLAIM_AGE: return False
+    store.put(k, json.dumps({"i": i, "at": time.time()})); return True
+
 def main():
     mid, i, n = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
     run = dt.datetime.fromisoformat(os.environ["RUN"]); tag = f"{run:%Y%m%d%H}"
@@ -130,19 +142,26 @@ def main():
     if only: mine = [f for f in mine if f in {int(x) for x in only.split(",")}]
     print(f"lane {mid} {tag} {i}/{n}: hours {mine}", flush=True)
     late = []
+    def one(f):
+        for _ in range(4):                                     # an incomplete hour is accepted as it is after a few tries
+            try:
+                if draw(store, mid, run, f, work): return
+            except Exception as e: print(f"  F{f:03d}: {type(e).__name__}: {str(e)[:200]}", flush=True)
+            if time.time() >= stop: break
+            time.sleep(10)
+        late.append(f)
     for f in mine:
         while time.time() < stop and not S.ready(run, f): time.sleep(POLL)
         if time.time() >= stop: print("lane: time is up", flush=True); break
-        ok = False
-        for k in range(4):                                     # an incomplete hour is accepted as it is after a few tries
-            try: ok = draw(store, mid, run, f, work)
-            except Exception as e: print(f"  F{f:03d}: {type(e).__name__}: {str(e)[:200]}", flush=True)
-            if ok or time.time() >= stop: break
-            time.sleep(10)
-        if not ok: late.append(f)
+        if claim(store, mid, tag, f, i): one(f)
+    while SHARE and not only and time.time() < stop:           # help the slower machines with what is left
+        done = {int(pathlib.Path(k).stem) for k in store.ls(f"lane/part/{mid}/{tag}/")}
+        f = next((f for f in S.hours if f not in done and f not in late and S.ready(run, f) and claim(store, mid, tag, f, i)), None)
+        if f is None: break
+        print(f"  helping with F{f:03d}", flush=True); one(f)
     if late: print("lane: not drawn:", late, flush=True)
     if i == 0:                                                 # older runs' copies: the site build has them by now
-        old = [k for p in ("h", "part") for k in store.ls(f"lane/{p}/{mid}/") if k.split("/")[3] < tag]
+        old = [k for p in ("h", "part", "claim") for k in store.ls(f"lane/{p}/{mid}/") if k.split("/")[3] < tag]
         if old: store.rm(old); print(f"removed {len(old)} files of older runs", flush=True)
 
 if __name__ == "__main__": main()

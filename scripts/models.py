@@ -707,6 +707,12 @@ class IFS(_ECMWFOpen):
     id, name, run_step, path = "ifs", "ECMWF IFS", 6, "ifs"
     @classmethod
     def hours_for(cls, run): return list(range(0, 145, 6)) if run.hour in (6, 18) else _ECMWFOpen.hours
+    @classmethod
+    def ready(cls, run, f):
+        """Is this hour out? The 6 hour rain needs the hour before it too. One or two small requests."""
+        import requests
+        try: return all(requests.head(cls.base(run, h) + ".index", timeout=(4, 8)).status_code == 200 for h in ((f - 6, f) if f else (f,))) or None
+        except Exception: return None
     derived = ("crain", "csnow", "cicep", "cfrzr")
     fields = {"t2m": ("2t", "sfc"), "d2m": ("2d", "sfc"), "msl": ("msl", "sfc"), "u10": ("10u", "sfc"), "v10": ("10v", "sfc"),
               "gust": ("10fg", "sfc"), "tcc": ("tcc", "sfc"), "pwat": ("tcwv", "sfc"), "cape": ("mucape", "sfc"),
@@ -2558,10 +2564,12 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=Fal
         if np_ < 4 * len(todo):
             parts = 2; n = max(1, len(ids) // 2 - len(tot) - len(chg)); shares = [tot + chg + rest[:n], rest[n:]]
         else:                                                  # four or more: small shares keep every processor busy to the end (totals first, they take longest)
-            k_ = min(4, len(tot)); shares = [tot[j::k_] + rest[j:j + 1] for j in range(k_)]; more = rest[k_:]
+            # (a share of totals gets one ordinary map too, one this model has a field for: with nothing to download the hour would
+            # count as not out yet. The AI GFS has no dew point, so its share of totals plus the dew point map never finished.)
+            k_ = min(4, len(tot)); have_ = set(getattr(S, "fields", None) or ()); own = [i for i in rest if not have_ or have_ & set(PBYID[i]["need"])][:k_]
+            shares = [tot[j::k_] + own[j:j + 1] for j in range(k_)]; more = [i for i in rest if i not in own]
             shares += ([chg + more[:1]] if chg else []); more = more[1:] if chg else more
             shares += [more[j::6] for j in range(6) if more[j::6]]; parts = len(shares)
-        # (a share of totals only gets one ordinary map too: with no field to download, the hour would count as not out yet)
         jobs = [(mid, run.isoformat(), f, outroot, h_) for f in todo for h_ in shares]
     else: jobs = [(mid, run.isoformat(), f, outroot, ids) for f in todo]
     tf = cache / mid / "tries.json"                             # how often each hour came in incomplete

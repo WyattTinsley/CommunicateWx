@@ -213,6 +213,19 @@ jobs:
             if [ "$n" -gt 0 ]; then echo "the fast lane is already on"; exit 0; fi
           done
           gh api -X POST "repos/$REPO/actions/workflows/lane.yml/dispatches" -f ref=main && echo "fast lane started"
+      - name: Start the Euro and AI GFS fast lane when a run is due
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          m=$(( ( $(date -u +%s) % 43200 ) / 60 )); a=$(( m % 360 ))      # minutes into the 12-hour cycle; the Euro lands at 0:28 and 7:34, the AI GFS 3 h 35 min after each run time
+          if ! { [ "$m" -ge 1 ] && [ "$m" -le 50 ]; } && ! { [ "$m" -ge 427 ] && [ "$m" -le 480 ]; } && ! { [ "$a" -ge 199 ] && [ "$a" -le 260 ]; }; then echo "no run due"; exit 0; fi
+          for s in queued in_progress waiting pending requested; do
+            n=$(gh api "repos/$REPO/actions/workflows/lane-more.yml/runs?status=$s&per_page=5" -q '.workflow_runs | length')
+            if [ "$n" -gt 0 ]; then echo "that fast lane is already on"; exit 0; fi
+          done
+          gh api -X POST "repos/$REPO/actions/workflows/lane-more.yml/dispatches" -f ref=main && echo "fast lane started"
       - name: Queue the next build
         env:
           GH_TOKEN: ${{ github.token }}
