@@ -2,44 +2,26 @@ name: Probe model sources
 on:
   workflow_dispatch:
     inputs:
-      script: { description: 'unused', default: x }
+      script: { description: 'check script in scripts/checks/', default: probe_audit.py }
 permissions:
   contents: read
-env:
-  R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
-  R2_BUCKET: wyattsweather
-  R2_PUBLIC_URL: https://maps.communicatewx.com
-  AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-  AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-  AWS_DEFAULT_REGION: auto
-  RUN: "2026-12-25T00:00:00"
-  LANE_PREFIX: wtest/
-  CWX_PREFIX: wtest/
-  LANE_MINUTES: "30"
-  LANE_MODEL: aigfs
-  LANE_SHARE: "1"
 jobs:
-  lane:
+  probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { i: [0, 1, 2, 3, 4] } }
+    env:   # read-only use: lets test browsers get maps from storage (the public address robot-checks GitHub's machines)
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+      R2_BUCKET: wyattsweather
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.11" }
-      - uses: actions/cache/restore@v4
-        with:
-          path: ${{ env.pythonLocation }}
-          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-v1
-      - run: pip install -q -r requirements.txt
-      - run: python -u scripts/lane.py aigfs ${{ matrix.i }} 5
-  check:
-    needs: lane
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.11" }
-      - run: pip install -q -r requirements.txt
-      - run: python -u scripts/checks/probe_lane_run.py
+        with: { python-version: "3.11", cache: pip }
+      - run: sudo apt-get update && sudo apt-get install -y libeccodes-dev
+      - run: pip install -r requirements.txt
+      - run: python scripts/checks/${{ inputs.script || 'probe_audit.py' }} 2>&1 | tee probe.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: probe-out, path: "probe-out/", if-no-files-found: ignore, retention-days: 2 }
