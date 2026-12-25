@@ -20,7 +20,7 @@ jobs:
   lane:
     runs-on: ubuntu-latest
     timeout-minutes: 50
-    strategy: { fail-fast: false, matrix: { i: [0, 1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { i: [0, 1, 2, 3, 4] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -30,7 +30,7 @@ jobs:
           path: ${{ env.pythonLocation }}
           key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-v1
       - run: pip install -q -r requirements.txt
-      - run: python -u scripts/lane.py gdps ${{ matrix.i }} 4
+      - run: python -u scripts/lane.py gdps ${{ matrix.i }} 5
   check:
     needs: lane
     if: always()

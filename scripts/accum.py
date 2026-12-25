@@ -17,7 +17,7 @@ PUBLIC = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstri
 
 def _key(mid, tag, f):
     """Storage key of one record. GEFS Extended records changed format (snow share), so they live one folder down."""
-    return f"acc/{mid}/{tag}/" + ("w2/" if mid == "gefsx" else "r2/" if mid == "ukmo" else "") + f"{f:03d}.npz"   # (ukmo: the first test records had shower rain counted as snow)
+    return f"acc/{mid}/{tag}/" + ("w2/" if mid == "gefsx" else "r2/" if mid in ("ukmo", "gdps") else "") + f"{f:03d}.npz"   # (ukmo: the first test records had shower rain counted as snow; gdps: they had no 2 m temperature)
 
 
 def _dir(mid, tag):

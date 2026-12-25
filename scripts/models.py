@@ -884,8 +884,9 @@ class GDPS:
               **{f"{c}{l}": [(("UWind" if c == "u" else "VWind"), f"IsbL-0{l}"), (("WindU" if c == "u" else "WindV"), f"IsbL-0{l}")] for c in "uv" for l in VORT_LEVELS},
               "z700": [("GeopotentialHeight", "IsbL-0700")], "z850": [("GeopotentialHeight", "IsbL-0850")]}
     acc = True
-    # totals records need only MSC's running totals (rain, snow, sleet, freezing rain) and the temperatures for Kuchera snow
-    acc_need = ["tpacc", "sfacc", "ipacc", "zracc", "t925", "t850", "t700"]
+    # totals records need only MSC's running totals (rain, snow, sleet, freezing rain), the temperatures for Kuchera snow
+    # and the 2 m temperature for the 5, 7 and 10-day averages (without it hours 120, 144, 168, 192, 216 and 240 failed)
+    acc_need = ["tpacc", "sfacc", "ipacc", "zracc", "t925", "t850", "t700", "t2m"]
     @staticmethod
     def H(run, f, var, lev):
         from herbie import Herbie

@@ -5,8 +5,8 @@ import datetime as dt, json, os, sys
 # model -> (machines, hours after the run time to be ready and waiting). When the runs come out, measured Dec 22-25 2026:
 # the Euro's 00Z and 12Z at 7 h 34 min and its 06Z and 18Z at 6 h 28 min, all hours within about 2 minutes; the AI GFS
 # from 3 h 35 min, one hour every 35 seconds. The Canadian (00Z and 12Z only) from 3 h 51 min to 5 h 4 min, more than half
-# of it in the last 20 minutes. It gets four machines because the GFS and AI GFS lanes are on at the same time.
-LANES = {"ifs": (10, lambda run: 6.0 if run.hour in (6, 18) else 7.1), "aigfs": (5, lambda run: 3.3), "gdps": (4, lambda run: 3.6)}
+# of it in the last 20 minutes. It gets five machines because the GFS and AI GFS lanes are on at the same time.
+LANES = {"ifs": (10, lambda run: 6.0 if run.hour in (6, 18) else 7.1), "aigfs": (5, lambda run: 3.3), "gdps": (5, lambda run: 3.6)}
 STEP = {"gdps": 12}                                           # hours between runs, where it is not 6
 GIVE_UP = 2.0                                                 # hours after that time; the site build has the run by then
 

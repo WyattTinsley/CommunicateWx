@@ -42,7 +42,7 @@ jobs:
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}      # 4 of the 20 machines GitHub gives this account, for about an hour and a half a run
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}      # 5 of the 20 machines GitHub gives this account, for about an hour and a half a run
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
