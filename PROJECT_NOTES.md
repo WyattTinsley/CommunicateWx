@@ -5,7 +5,7 @@
 Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo WyattTinsley/CommunicateWx, then …"
 
 ## Owner and rules
-- Owner: Wyatt Tinsley (GitHub WyattTinsley, X @CommunicateWx / his own @WyattTinsley20, Instagram @wyatttinsley20, YouTube @CommunicateWeather, facebook.com/CommunicateWeather, TikTok @communicatewx, email CommunicateWx@gmail.com).
+- Owner: Wyatt Tinsley (GitHub WyattTinsley, X @CommunicateWx / his own @WyattTinsley20, Instagram is private: don't link it, YouTube @CommunicateWeather, facebook.com/CommunicateWeather, TikTok @communicatewx, email CommunicateWx@gmail.com).
 - **Don't spend money.** Already approved: R2 storage for 4 saved runs (~$0.55/mo) and 12 h of HRRR runs (~$0.01/mo), Euro, AI GFS and Canadian fast lane storage (~$0.05-0.10/mo), Europe maps (under $1/mo). Hetzner server ~$20/mo. Anything else that costs money needs Wyatt's OK first.
 - Never type, see or handle passwords, card/bank numbers, codes or the R2 keys. R2 keys live only in GitHub secrets and on the server (/etc/cwx.env).
 - Ask before any post to X, any purchase, or any account change. Show the exact text first.
