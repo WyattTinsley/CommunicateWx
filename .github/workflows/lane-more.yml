@@ -59,6 +59,7 @@ jobs:
         env:
           RUN: ${{ matrix.run }}
           LANE_MINUTES: "75"
+          LANE_SHARE: "1"
           LANE_HOURS: ${{ inputs.hours }}
           LANE_PREFIX: ${{ inputs.prefix }}
           CWX_PREFIX: ${{ inputs.prefix }}

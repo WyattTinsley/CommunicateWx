@@ -17,6 +17,7 @@ env:
   CWX_PREFIX: wtest/
   LANE_MINUTES: "30"
   LANE_MODEL: aigfs
+  LANE_SHARE: "1"
 jobs:
   lane:
     runs-on: ubuntu-latest

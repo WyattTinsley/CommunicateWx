@@ -23,4 +23,4 @@ for src, key in (("server", f"srv/h/{M}/{tag}/index.json"), ("site build", f"h/{
         for k, n in zip(L["keys"], lens):
             if n and k not in mine: miss.setdefault(k.split("/")[1], []).append(h + "/" + k.split("/")[0])
     print("maps the", src, "has and the lane does not:", {k: (len(v), v[:3]) for k, v in miss.items()} or "none")
-gone = [k for p in (f"lane/h/{M}/", f"lane/part/{M}/", f"live/lane-{M}", f"srv/acc/{M}/", f"acc/{M}/") for k in S.ls(p)]; S.rm(gone); print("removed", len(gone), "test files under", P)
+gone = [k for p in (f"lane/h/{M}/", f"lane/part/{M}/", f"lane/claim/{M}/", f"live/lane-{M}", f"srv/acc/{M}/", f"acc/{M}/") for k in S.ls(p)]; S.rm(gone); print("removed", len(gone), "test files under", P)
