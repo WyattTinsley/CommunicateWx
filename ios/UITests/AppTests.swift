@@ -40,6 +40,10 @@ final class AppTests: XCTestCase {
         see("latest")   // only shown once the newest radar scan is in place
         sleep(6)
         shot("3 radar")
+        app.webViews.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.8)
+        see("model forecast")
+        sleep(8)
+        shot("3b future radar")
         app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Alerts'")).firstMatch.tap()
         see("Straight from the National Weather Service")
         XCTAssertFalse(text("Alerts didn't load").exists)
@@ -54,6 +58,10 @@ final class AppTests: XCTestCase {
         app.launch()
         see("Hour by hour")   // the town was remembered
         shot("7 reopened")
+        see("How sure is the forecast?", 60)
+        app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'How sure is the forecast'")).firstMatch.tap()
+        see("Highs in the models")
+        shot("7b how sure")
     }
 
     func test2UseMyLocation() {
@@ -64,5 +72,18 @@ final class AppTests: XCTestCase {
         if allow.waitForExistence(timeout: 15) { allow.tap() }
         see("Denver")
         shot("8 my location")
+    }
+
+    func test3AlertSettings() {
+        app.launch()
+        app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Alerts'")).firstMatch.tap()
+        app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Get alerts on your phone'")).firstMatch.tap()
+        app.webViews.switches["Alerts on this phone"].firstMatch.tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        XCTAssertTrue(allow.waitForExistence(timeout: 15), "iOS didn't ask about notifications")
+        allow.tap()
+        see("Rain or snow starting soon")
+        sleep(3)
+        shot("9 alert settings")
     }
 }

@@ -13,6 +13,7 @@ targets:
     platform: iOS
     sources:
       - path: App
+      - path: Shared
       - { path: www, type: folder, buildPhase: resources }
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.communicateweather.app
@@ -29,6 +30,34 @@ targets:
         UIViewControllerBasedStatusBarAppearance: true
         ITSAppUsesNonExemptEncryption: false
         NSLocationWhenInUseUsageDescription: Finds the forecast, radar and warnings for where you are.
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        aps-environment: development
+        com.apple.developer.usernotifications.time-sensitive: true
+        com.apple.security.application-groups: [group.com.communicateweather.app]
+    dependencies: [{ target: Widgets }]
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared, App/PrivacyInfo.xcprivacy]
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: com.communicateweather.app.widgets, TARGETED_DEVICE_FAMILY: "1" }
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: CommunicateWeather
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+    entitlements:
+      path: Widgets/Widgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.communicateweather.app]
+  UnitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [UnitTests, Shared, Widgets/Weather.swift, Widgets/Views.swift]
+    settings: { GENERATE_INFOPLIST_FILE: YES }
   UITests:
     type: bundle.ui-testing
     platform: iOS
@@ -37,5 +66,5 @@ targets:
     dependencies: [{ target: CommunicateWeather }]
 schemes:
   CommunicateWeather:
-    build: { targets: { CommunicateWeather: all, UITests: [test] } }
-    test: { targets: [UITests] }
+    build: { targets: { CommunicateWeather: all, UITests: [test], UnitTests: [test] } }
+    test: { targets: [UnitTests, UITests] }

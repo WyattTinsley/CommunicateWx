@@ -1,0 +1,3 @@
+# Only the server needs these (server/alerts.py)
+httpx[http2]
+cryptography

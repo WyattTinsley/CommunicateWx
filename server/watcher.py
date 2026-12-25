@@ -254,16 +254,16 @@ _PASS = [time.time()]                                  # when the main loop last
 def stalled(): return time.time() - _PASS[0] > STALL
 IDLE_WAIT = 45                                         # seconds before a model that had nothing new is asked again (the old loop waited 60)
 
-def keep_radar():
-    """The US radar (server/radar.py) runs beside the maps as its own process; if it stops, it is started again a minute later."""
+def keep(what):
+    """The US radar (server/radar.py) and the iPhone alerts (server/alerts.py) run beside the maps as their own processes; if one stops, it is started again a minute later."""
     while True:
         try:
-            p = subprocess.Popen([sys.executable, "-u", str(ROOT / "server" / "radar.py")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            p = subprocess.Popen([sys.executable, "-u", str(ROOT / "server" / f"{what}.py")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             for line in p.stdout:                              # its log goes to the journal, and its problems to the status log too
                 if re.search(r"failed|[Ee]rror", line): log(line.strip()[:200])
                 else: print(line, end="", flush=True)
-            log("radar stopped, code", p.wait())
-        except Exception as e: log("radar didn't start:", type(e).__name__, e)
+            log(what, "stopped, code", p.wait())
+        except Exception as e: log(what, "didn't start:", type(e).__name__, e)
         time.sleep(60)
 
 STARTED = dt.datetime.utcnow().replace(microsecond=0).isoformat() + "Z"
@@ -292,7 +292,8 @@ def main():
             try: publish_live(S_all)
             except Exception as e: log("heartbeat error", type(e).__name__)
     threading.Thread(target=beat, daemon=True).start()
-    if not ONCE: threading.Thread(target=keep_radar, daemon=True).start()
+    if not ONCE:
+        for what in ["radar"] + ["alerts"] * bool(os.environ.get("APNS_KEY")): threading.Thread(target=keep, args=(what,), daemon=True).start()
     while True:
         t0 = time.time(); changed = False; _PASS[0] = t0
         nf = open_files()

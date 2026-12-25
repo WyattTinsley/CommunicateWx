@@ -4,4 +4,5 @@ __pycache__/
 *.pyc
 ios/www/
 ios/*.xcodeproj/
-ios/App/Info.plist
+ios/*/Info.plist
+ios/*/*.entitlements

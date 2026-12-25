@@ -1,7 +1,8 @@
 import SafariServices
 import WebKit
+import WidgetKit
 
-/// Shows the phone app packed in www/ and gives it the iPhone parts a web page can't use here: location, sharing and the status bar.
+/// Shows the phone app packed in www/ and gives it the iPhone parts a web page can't use here.
 final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
     private static let home = URL(string: "app://local/index.html")!
     private static let site = "https://communicatewx.com"
@@ -51,6 +52,23 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
             }
         case "share":
             present(UIActivityViewController(activityItems: [value], applicationActivities: nil), animated: true)
+            replyHandler(nil, nil)
+        case "town":
+            let town = try? JSONDecoder().decode(Town.self, from: Data(value.utf8))
+            if town != Town.saved {
+                Town.saved = town
+                WidgetCenter.shared.reloadAllTimelines()
+            }
+            replyHandler(nil, nil)
+        case "push":
+            Push.shared.address { $0.map { replyHandler($0, nil) } ?? replyHandler(nil, "no") }
+        case "signup", "remove":
+            Push.shared.send(body?["k"] ?? "", value) { $0 ? replyHandler(nil, nil) : replyHandler(nil, "not saved") }
+        case "ready":
+            Push.shared.opened = { [weak self] place in self?.web.callAsyncJavaScript("cwxOpen(place)", arguments: ["place": place], in: nil, in: .page) }
+            replyHandler(nil, nil)
+        case "phone-settings":
+            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
             replyHandler(nil, nil)
         case "bar":
             lightBar = value == "light"
