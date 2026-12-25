@@ -23,6 +23,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 ## Main pages (site/)
 - `index.html` + app.js: Home (your weather, next 18 h, what changed, latest maps, Buy Me a Coffee box).
 - `forecast.js`: My Forecast (NWS forecast + discussion, hourly 48 h, 7 day cards).
+- `smooth.js`: the US radar (NOAA MRMS, WebGL layer `SmoothRadar`, scan list `smoothScans()`); radar.js uses it for "US radar" and falls back to the IEM mosaic.
 - `radar.js`: radar (IEM NEXRAD single site/mosaic, HRRR future, Rain / Snow / Ice = IEM n0q reflectivity coloured by Environment Canada GeoMet precip type, warnings/zones, map style menu, county lines).
 - `models.html` / app.js: model maps (Share, Trend, Compare, color strength, Run + Region dropdowns above the map, favorites; Long Range tab).
 - `meteo.js`: Meteograms (deterministic editorial charts; ensemble Member View & Mean grids, plumes, spread, multi-run).
@@ -36,6 +37,11 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - Wyatt's browser pane for live checks (ask first if heavy; it uses a lot of usage).
 
 ## Open to-do list
+- **Dec 25, smooth US radar**:
+  - server/radar.py, started and restarted by watcher.py on the Hetzner server, writes R2 `radar/{scan}.pk` + `radar/index.json` (layout in its docstring; `LEVELS`, `PAD`, `STEP` must match site/smooth.js). About 5 s of one CPU and 0.5-0.7 MB a scan, 200 minutes kept (about 60 MB), about 43,000 uploads a month. Wyatt approved up to about $3 a month.
+  - Each radar only refreshes about every 5 minutes, so motion is measured between scans 10 minutes apart, never 2. In a test it guessed a hidden scan about 25% closer than a plain fade.
+  - Try it here: `RADAR_OUT=/tmp/x RADAR_ONCE=1 python server/radar.py` (NOAA's S3 bucket is reachable). On GitHub: watcher-test.yml with models = `radar`.
+  - Problems show up in live/status.json (lines starting with "radar:").
 - **Dec 25 (second batch)**: eleven features. Things a new chat should know:
   - Wyatt wants Snow off the main tab bar (Dec 25). It is linked from Home, search and the phone More menu.
   - Snow pages: `scripts/snowdata.py` (workflow snowdata.yml, hourly at :23) writes R2 `x/snow.json` with three parts (states, reports, race). Each part keeps its last good copy for up to a day when a source is down. `site/snow.js` draws all three pages; `site/us.json` holds the state shapes, and `xy()` must keep the same projection. build.py makes `snow-<state>.html` from snow.html, so those files aren't in the repo. No Alaska or Hawaii in the state chances.
