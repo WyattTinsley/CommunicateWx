@@ -4,7 +4,7 @@ Each model is a Source (finds the latest run, loads named 2-D fields for one for
 Parameters are defined once and shared by every model that supplies the fields they need.
 Output: site/data/models/{model}/{region}/{param}/{fhr:03d}.webp  +  a manifest entry.
 """
-import datetime as dt, time, io, json, os, traceback
+import datetime as dt, time, io, json, os, re, traceback
 import numpy as np
 from multiprocessing import Pool
 
@@ -290,6 +290,8 @@ LAPSE_C = ["#eceff2", "#d3d9df", "#b9c2cc", "#ffe14a", "#f9a12b", "#ee6f1e", "#d
 RH_LV = [50, 60, 70, 80, 90, 95]
 RH_C = ["#e4f3dc", "#b5e0a0", "#7cc56a", "#3fa046", "#1f7a3a", "#0c5a26"]
 SCP_LV = [1, 2, 4, 6, 8, 10, 15, 20]
+CIN_LV = [10, 25, 50, 75, 100, 150, 200, 300]
+CIN_C = ["#e4eef8", "#bcd6ee", "#8db8e0", "#5b93cc", "#3a6db0", "#5a4aa8", "#7a3a98", "#4a1a60"]
 _CAPE_LV = [50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500]
 _DRYW = ["#f3e6cf", "#e3c998", "#cda35f", "#ae7a35", "#8a5a1f", "#643d11", "#432608"]
 _WETW = ["#d8f0d4", "#a9dca4", "#70c070", "#3a9f4a", "#1c7d35", "#0c5a26", "#053a18"]
@@ -307,6 +309,8 @@ EXTRA_PARAMS = [
     P("mlcape", "Surface · Convection", "Mixed-Layer CAPE (lowest 90 mb)", "J/kg", ["mlcape"], lambda f: f["mlcape"], _CAPE_LV, ramp(CAPE, _CAPE_LV), extend="max"),
     P("mucape", "Surface · Convection", "Most-Unstable CAPE", "J/kg", ["mucape"], lambda f: f["mucape"], _CAPE_LV, ramp(CAPE, _CAPE_LV), extend="max"),
     P("scp", "Surface · Convection", "Supercell Composite Parameter", "", ["mucape", "hlcy3", "u500", "v500", "u10", "v10"], _scp, SCP_LV, exact(STP_C), extend="max"),
+    P("cin", "Surface · Convection", "Convective Inhibition (the Cap)", "J/kg", ["cin"], lambda f: np.where(f["cin"] < -5, -f["cin"], np.nan), CIN_LV, exact(CIN_C), extend="max"),
+    P("snow_own", "Surface · Winter", "Total Snowfall (Model's Own Ratio)", "in", ["asnow_tot"], lambda f: f["asnow_tot"] * 39.37, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
 ]
 EXTRA_IDS = {p["id"] for p in EXTRA_PARAMS}
 PARAMS += EXTRA_PARAMS
@@ -1270,7 +1274,7 @@ class RRFS(_Regridded):
             if k in ("apcp", "apcp1"):
                 if f < 1: continue
                 m = f":APCP:surface:{f - 1}-{f} hour acc"
-            if k in ("qpf_tot", "snow_tot"):
+            if k in ("qpf_tot", "snow_tot", "asnow_tot"):
                 if f < 1: continue
                 m = f":{m}:surface:{HRRR.acc_label(f)}"
             for a, b, txt in rows[kind]:
@@ -1666,6 +1670,24 @@ class IFSPlus(IFS):
     params_only = ["tadv850", "fgen700", "rhmid", "pwat_anom", "heatidx", "lapse75"]
     fields = {**IFS.fields, "t500": ("t", "pl", 500), "r700": ("r", "pl", 700), "r500": ("r", "pl", 500), "r300": ("r", "pl", 300)}
 
+class RRFSPlus(RRFS):
+    """RRFS "More maps": severe weather, winter and upper-air maps from the same RRFS files, a companion model like GFSPlus."""
+    id, name = "rrfsplus", "RRFS More Maps"
+    acc = False; extras = True; parent = "rrfs"; hourly_points = False; keep_runs = 1
+    regions_only = list(_BIG)
+    params_only = ["mlcape", "mucape", "cin", "shear6", "srh1", "srh3", "scp", "stp", "uh", "hail", "lapse75", "snow_own", "fgen700", "tadv850", "t850", "z500", "vort500", "jet250", "rhmid", "pwat", "simir", "smoke"]
+    fields = {**RRFS.fields, "cin": ("2dfld", ":CIN:surface:"), "mlcape": ("2dfld", ":CAPE:90-0 mb above ground:"), "mucape": ("2dfld", ":CAPE:255-0 mb above ground:"),
+              "hlcy1": ("2dfld", ":HLCY:1000-0 m above ground:"), "hlcy3": ("2dfld", ":HLCY:3000-0 m above ground:"), "ushr6": ("2dfld", ":VUCSH:0-6000 m above ground:"), "vshr6": ("2dfld", ":VVCSH:0-6000 m above ground:"),
+              "uh": ("2dfld", ":MXUPHL:5000-2000 m above ground:"), "hail": ("2dfld", ":HAIL:surface:"), "asnow_tot": ("2dfld", "ASNOW"), "sbt": ("2dfld", ":BRTEMP:top of atmosphere:"), "smoke": ("2dfld", ":MASSDEN:8 m above ground:"),
+              **{f"{k}{p}": ("prslev", f":{v}:{p} mb:") for p in (250, 300, 500, 700, 850) for k, v in (("t", "TMP"), ("u", "UGRD"), ("v", "VGRD"), ("z", "HGT"), ("r", "RH"))}}
+    @classmethod
+    def load(cls, run, f, need):
+        from scipy.ndimage import gaussian_filter
+        out = super().load(run, f, need)
+        for k in (out or {}):                                  # at 3 km the height lines are ragged over mountains: smooth them to about 20 km
+            if re.fullmatch(r"z\d+", k): out[k] = out[k].copy(data=gaussian_filter(out[k].values, 5, mode="nearest"))
+        return out
+
 class REFS(_Regridded):
     """NOAA REFS (Rapid Refresh Ensemble Forecast System: 14 runs of the 3 km RRFS; it replaced the HREF), from NOMADS.
     The ensemble's own summary files are used: the mean, the "probability-matched mean" for radar and rain (keeps the
@@ -1984,7 +2006,7 @@ for _S in (GEFS, IFS, AIFS, GDPS): _S.meteo = True        # every model gets air
 AIFS.ai = True
 
 SOURCES = {"hrrr": HRRR, "rrfs": RRFS, "rgem": RGEM, "nbm": NBM, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "gefsx": GEFSX, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON,
-           "ukmo": UKMO, "gfswave": GFSWave, "gfssat": GFSSat, "cfs": CFS, "gfsplus": GFSPlus, "ifsplus": IFSPlus, "refs": REFS, "hafs": HAFS, "hafsb": HAFSB}
+           "ukmo": UKMO, "gfswave": GFSWave, "gfssat": GFSSat, "cfs": CFS, "gfsplus": GFSPlus, "ifsplus": IFSPlus, "rrfsplus": RRFSPlus, "refs": REFS, "hafs": HAFS, "hafsb": HAFSB}
 import ens as _ens
 import accum as _acc
 import change as _chg
