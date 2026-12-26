@@ -43,6 +43,15 @@ final class AppTests: XCTestCase {
         see("Feels like")
         sleep(6)
         shot("2 today")
+        app.webViews.buttons["Forecast"].firstMatch.tap()
+        see("Slide your finger across the chart")
+        shot("2b forecast hourly")
+        app.webViews.buttons["Daily"].firstMatch.tap()
+        see("The numbers")
+        shot("2c forecast daily")
+        app.webViews.buttons["Weekly"].firstMatch.tap()
+        see("The week ahead")
+        shot("2d forecast weekly")
         app.webViews.buttons["Radar"].firstMatch.tap()
         see("latest")   // only shown once the newest radar scan is in place
         sleep(6)
@@ -73,6 +82,7 @@ final class AppTests: XCTestCase {
 
     func test2UseMyLocation() {
         app.launch()
+        app.webViews.buttons["More"].firstMatch.tap()
         app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Places'")).firstMatch.tap()
         app.webViews.buttons["Use my location"].firstMatch.tap()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow While Using App"]

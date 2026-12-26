@@ -16,7 +16,10 @@ async function sureFor(c){const ms=(await manifest()).filter(m=>ENSM.includes(m.
   const days=weekD(c).map(([p],i)=>{const x=D[dk(p[6])];if(!x||x.t.length<20||x.q.length<20)return null;const lo=pctl(x.t,.1),hi=pctl(x.t,.9),wet=x.q.filter(v=>v>=.01).length/x.q.length,q1=pctl(x.q,.1),q9=pctl(x.q,.9),s1=x.s.length?pctl(x.s,.1):0,s9=x.s.length?pctl(x.s,.9):0;
     let n=hi-lo>12?2:hi-lo>6?1:0;n+=wet>.3&&wet<.7?2:wet>.15&&wet<.85?1:0;if(q9-q1>1)n++;if(s9-s1>4)n++;if(i>=5)n=Math.max(n,2);
     return{p,lo,hi,wet,s1,s9,lv:n<=1?0:n<=2?1:2}}).filter(Boolean);
-  if(!days.length)throw Error("no days");return{days,used,town,at:now}}
+  if(!days.length)throw Error("no days");
+  // days 8 to 14: only the range in the models. The last date is left out because the runs end partway through it.
+  const end=dk(Date.parse(weekD(c).at(-1)[0][6])),far=Object.keys(D).sort().slice(0,-1).filter(k=>k>end&&D[k].t.length>=20).slice(0,7).map(k=>({k,lo:pctl(D[k].t,.1),mid:pctl(D[k].t,.5),hi:pctl(D[k].t,.9),wet:D[k].q.length>=20?D[k].q.filter(v=>v>=.01).length/D[k].q.length:null}));
+  return{days,far,used,town,at:now}}
 const SURE=[["Very sure","g","The models agree"],["Fairly sure","y","Some models differ"],["Not sure yet","r","The models are far apart"]];
 const HOW={};   // by place id
 async function sureLoad(){const c=city(),id=S.city;if(!ok(c)||HOW[id]&&(HOW[id].busy||Date.now()-HOW[id].at<36e5))return;const old=HOW[id];HOW[id]={...old,busy:1,at:Date.now()};
