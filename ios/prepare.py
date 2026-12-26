@@ -3,7 +3,9 @@ Everything it runs is packed in, so it opens with no signal: Leaflet and the fon
 Each change below must match exactly once, so a change to the site that breaks one stops the build.
 
 python ios/prepare.py --web   makes communicatewx.com/iphone-test.html instead: the same app for a phone's browser, hidden from search,
-so it can be tried without an iPhone app. The site build runs it, so it always has the newest phone app. No real alerts from there."""
+so it can be tried without an iPhone app. The site build runs it, so it always has the newest phone app. No real alerts from there.
+
+python ios/prepare.py --android   makes the copy inside the Android app (android/) instead."""
 import hashlib, re, shutil, sys
 from pathlib import Path
 
@@ -15,6 +17,13 @@ CONNECT = "https://communicatewx.com/data/"
 CSP = ("default-src 'none'; script-src app: 'self'; style-src app: 'self' 'unsafe-inline'; font-src app: 'self'; "
        "img-src app: 'self' data: blob: https://server.arcgisonline.com https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov; "
        f"connect-src app: 'self' {CONNECT} https://api.weather.gov https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov")
+
+ANDROID = "--android" in sys.argv
+if ANDROID:
+    # There the app's address is https://communicatewx.com/_app/ (MainActivity.kt answers it from the packed files), so the map server answers it directly.
+    ROBOT = HERE.parent / "android"
+    WWW = ROBOT / "app/src/main/assets/www"
+    CSP = CSP.replace("app: 'self'", "https://communicatewx.com/_app/").replace("connect-src ", "connect-src https://maps.communicatewx.com ")
 
 
 def sub(pattern, new, text):
@@ -33,6 +42,20 @@ def app_script():
     t = sub(r"\?420:650\)", "?420:400)", t)   # an hour of future radar in 0.4 s: 48 hours in about 20
     t = sub(r'\["Rain","#40aa5d"\],\["Snow","#0080aa"\],\["Ice","#f7593f"\],\["Sleet","#8885be"\]', '["Rain","#0aa82c"],["Snow","#2896fa"],["Ice","#f05f82"],["Sleet","#9173d2"]', t)
     return sub(r"Your town stays on your phone\.", "Your town stays on your phone unless you turn on alerts.", t)
+
+
+def android_script():
+    """The same script with the words an Android phone uses, and android/android.js at the end of the block."""
+    t = app_script()
+    t = sub(r'const MAPS="/_maps"', 'const MAPS="https://maps.communicatewx.com"', t)
+    t = sub(r"Turn on Live Activities for this app in your iPhone's Settings\.", "Turn on notifications for this app in your phone's Settings.", t)
+    t = t.replace("your iPhone's", "your phone's")
+    t = sub(r"\nif\(\"serviceWorker\"in navigator[^\n]*", "", t)
+    t = sub(r"(?=\n// ---- start: a town already picked)", "\n" + (ROBOT / "android.js").read_text(), t)
+    for line in t.splitlines():
+        if "iPhone" in re.sub(r"(^|\s)//.*", "", line) and "only runs in the iPhone app" not in line:   # that one is for the test page
+            raise SystemExit(f"prepare.py: an iPhone line would be in the Android app: {line[:200]}")
+    return t
 
 
 if "--web" in sys.argv:
@@ -55,7 +78,7 @@ window.webkit={messageHandlers:{native:{postMessage:async o=>o.k==="push"?"0".re
     raise SystemExit
 
 shutil.rmtree(WWW, ignore_errors=True)
-WWW.mkdir()
+WWW.mkdir(parents=True)
 for f in FILES:
     shutil.copy(SITE / f, WWW / f)
 shutil.copytree(VENDOR, WWW, dirs_exist_ok=True)
@@ -68,10 +91,18 @@ h = sub(r'<link rel="stylesheet" href="https://cdnjs[^>]*>', '<link rel="stylesh
 h = sub(r'<script src="https://cdnjs[^>]*>', '<script src="leaflet.js">', h)
 h = sub(r'<link rel="icon" href="favicon.ico".*?<link rel="manifest"[^>]*>', "", h)
 h = sub(r'(?<=<link rel="stylesheet" href="phone.css">)', '<link rel="stylesheet" href="extras.css">', h)
+if ANDROID:
+    h = sub(r'(?<=<meta charset="utf-8">)', '<script src="bridge.js"></script>', h)
+    shutil.copy(ROBOT / "bridge.js", WWW / "bridge.js")
 (WWW / "index.html").write_text(h)
 
-(WWW / "phone.js").write_text(app_script())
+(WWW / "phone.js").write_text(android_script() if ANDROID else app_script())
 shutil.copy(HERE / "extras.css", WWW / "extras.css")
+if ANDROID:   # MainActivity.kt measures the status bar and the gesture bar, because older Android web views don't tell the page
+    for f in ("phone.css", "extras.css"):
+        t = (WWW / f).read_text()
+        (WWW / f).write_text(re.sub(r"env\(safe-area-inset-(top|bottom)\)", r"var(--safe-\1,0px)", t))
+    raise SystemExit
 
 for f in ("smooth.js", "forecast.js"):
     t = (WWW / f).read_text()

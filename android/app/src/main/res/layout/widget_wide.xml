@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_back" android:padding="14dp">
+    <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <TextView android:id="@+id/town" style="@style/WidgetText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="15sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/pic" android:layout_width="30dp" android:layout_height="30dp" android:importantForAccessibility="no" />
+        </LinearLayout>
+        <TextView android:id="@+id/temp" style="@style/WidgetText" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:autoSizeTextType="uniform" android:autoSizeMaxTextSize="48sp" android:autoSizeMinTextSize="20sp" android:gravity="center_vertical" android:textStyle="bold" />
+        <TextView android:id="@+id/sky" style="@style/WidgetText" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" />
+        <TextView android:id="@+id/flag" style="@style/WidgetText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/widget_flag" android:maxLines="2" android:paddingHorizontal="6dp" android:paddingVertical="2dp" android:textColor="#0a1b30" android:textSize="12sp" android:textStyle="bold" android:visibility="gone" />
+        <TextView android:id="@+id/highlow" style="@style/WidgetText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:alpha="0.85" android:textSize="13sp" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="16dp" android:layout_weight="1.25" android:orientation="vertical">
+        <LinearLayout android:id="@+id/row1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
+            <TextView android:id="@+id/hour1" style="@style/WidgetText" android:layout_width="50dp" android:layout_height="wrap_content" android:alpha="0.85" android:textSize="13sp" />
+            <ImageView android:id="@+id/pic1" android:layout_width="22dp" android:layout_height="22dp" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/chance1" style="@style/WidgetText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:alpha="0.85" android:gravity="end" android:textSize="13sp" />
+            <TextView android:id="@+id/temp1" style="@style/WidgetText" android:layout_width="44dp" android:layout_height="wrap_content" android:gravity="end" android:textSize="15sp" android:textStyle="bold" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/row2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
+            <TextView android:id="@+id/hour2" style="@style/WidgetText" android:layout_width="50dp" android:layout_height="wrap_content" android:alpha="0.85" android:textSize="13sp" />
+            <ImageView android:id="@+id/pic2" android:layout_width="22dp" android:layout_height="22dp" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/chance2" style="@style/WidgetText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:alpha="0.85" android:gravity="end" android:textSize="13sp" />
+            <TextView android:id="@+id/temp2" style="@style/WidgetText" android:layout_width="44dp" android:layout_height="wrap_content" android:gravity="end" android:textSize="15sp" android:textStyle="bold" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/row3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
+            <TextView android:id="@+id/hour3" style="@style/WidgetText" android:layout_width="50dp" android:layout_height="wrap_content" android:alpha="0.85" android:textSize="13sp" />
+            <ImageView android:id="@+id/pic3" android:layout_width="22dp" android:layout_height="22dp" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/chance3" style="@style/WidgetText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:alpha="0.85" android:gravity="end" android:textSize="13sp" />
+            <TextView android:id="@+id/temp3" style="@style/WidgetText" android:layout_width="44dp" android:layout_height="wrap_content" android:gravity="end" android:textSize="15sp" android:textStyle="bold" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/row4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
+            <TextView android:id="@+id/hour4" style="@style/WidgetText" android:layout_width="50dp" android:layout_height="wrap_content" android:alpha="0.85" android:textSize="13sp" />
+            <ImageView android:id="@+id/pic4" android:layout_width="22dp" android:layout_height="22dp" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/chance4" style="@style/WidgetText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:alpha="0.85" android:gravity="end" android:textSize="13sp" />
+            <TextView android:id="@+id/temp4" style="@style/WidgetText" android:layout_width="44dp" android:layout_height="wrap_content" android:gravity="end" android:textSize="15sp" android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
