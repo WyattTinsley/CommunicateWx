@@ -29,8 +29,12 @@ final class AppTests: XCTestCase {
         sleep(5)
         shot("1 first open")
         let box = app.webViews.textFields.firstMatch
-        box.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 60), "the keyboard didn't open")   // GitHub's Mac is slow: typing before this went nowhere
+        let keys = app.keyboards.firstMatch
+        for _ in 0..<4 {   // GitHub's Mac is slow, and Apple's typing tip can close the keyboard again
+            box.tap()
+            if keys.waitForExistence(timeout: 30) { sleep(5); if keys.exists { break } }
+        }
+        XCTAssertTrue(keys.exists, "the keyboard didn't open")
         sleep(3)
         app.typeText("14201")
         see("Buffalo, NY")
