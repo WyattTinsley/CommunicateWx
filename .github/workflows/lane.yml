@@ -27,8 +27,8 @@ jobs:
     outputs:
       run: ${{ steps.p.outputs.run }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - run: pip install -q requests boto3
       - id: p
@@ -56,10 +56,10 @@ jobs:
       fail-fast: false
       matrix: { i: [0, 1, 2, 3, 4] }      # 5 of the 20 machines GitHub gives this account, for about 2 hours a run
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ${{ env.pythonLocation }}
           key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-v1

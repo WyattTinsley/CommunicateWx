@@ -16,12 +16,12 @@ jobs:
       R2_BUCKET: wyattsweather
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11", cache: pip }
       - run: sudo apt-get update && sudo apt-get install -y libeccodes-dev
       - run: pip install -r requirements.txt
       - run: python scripts/checks/${{ inputs.script || 'probe_audit.py' }} 2>&1 | tee probe.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: probe-out, path: "probe-out/", if-no-files-found: ignore, retention-days: 2 }
