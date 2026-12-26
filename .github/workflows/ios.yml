@@ -32,6 +32,7 @@ jobs:
           echo "SIM=$ID" >> "$GITHUB_ENV"
           xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
           xcrun simctl location "$ID" set 39.7392,-104.9903
+          xcrun simctl status_bar "$ID" override --time 9:41 --wifiBars 3 --cellularBars 4 --batteryState charged --batteryLevel 100 || true   # tidy pictures for the store
       - name: Build and tap through it
         run: |
           set -o pipefail

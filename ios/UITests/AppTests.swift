@@ -4,7 +4,7 @@ import XCTest
 final class AppTests: XCTestCase {
     private let app = XCUIApplication()
 
-    override func setUp() { continueAfterFailure = false }
+    override func setUp() { continueAfterFailure = true }
 
     private func shot(_ name: String) {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -59,7 +59,7 @@ final class AppTests: XCTestCase {
         see("latest")   // only shown once the newest radar scan is in place
         sleep(6)
         shot("3 radar")
-        app.webViews.buttons["+12 hr"].firstMatch.tap()   // a test can't drag a web slider
+        app.webViews.buttons["12 hr ahead"].firstMatch.tap()   // a test can't drag a web slider
         see("model forecast")
         sleep(8)
         shot("3b future radar")
