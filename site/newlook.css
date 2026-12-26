@@ -597,7 +597,7 @@ html.nl .nl-abd summary{font-weight:700;cursor:pointer;font-size:14.5px}
 html.nl .nl-abd h3{font-size:15px;margin:12px 0 4px}
 html.nl .nl-abd p,html.nl .nl-abd li{font-size:13.5px}
 html.nl.phone .nl-ab3{grid-template-columns:1fr}
-html.nl.phone .nl-about .ab-give{flex-wrap:wrap}
+html.nl.phone .nl-about .ab-give{flex-wrap:wrap}html.nl.phone .nl-about .ab-give>div{flex:1 1 200px}
 html.nl .nl-about .ab-sec h2{border-top:0;padding-top:0;display:block}
 html.nl .nl-about .ab-hero{display:flex;flex-flow:row wrap;align-items:center;gap:24px 48px;background:var(--hd);color:#fff;border-radius:30px;padding:38px 30px;margin:4px 0 26px}
 html.nl .nl-about .ab-hero>div{flex:3 1 300px;min-width:0}
