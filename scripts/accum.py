@@ -59,7 +59,7 @@ def build(S, F, f):
     scale = float(getattr(S, "tp_scale", 1.0))
     T = get("tpacc")
     if T is not None and S.id == "gdps" and f >= 12 and float(np.nanmax(T)) < 1.0: scale = 1000.0   # metres, not mm
-    rec = {"lat": g.latitude.values.astype("float32"), "lon": g.longitude.values.astype("float32"), "f": np.int32(f)}
+    rec = {"lat": g.latitude.values.astype("float32"), "lon": g.longitude.values.astype("float32"), "f": np.int32(f), "hi": np.int8(1)}
     for k, src in (("T", "tpacc"), ("S", "sfacc"), ("I", "ipacc"), ("Z", "zracc")):
         v = get(src)
         if v is not None: rec[k] = np.clip(np.nan_to_num(v) * scale, 0, None).astype("float32")
@@ -80,11 +80,13 @@ def build(S, F, f):
     for k, src in (("d", "snod"), ("x", "tmax"), ("n", "tmin"), ("t", "t2m")):
         v = get(src)
         if v is not None: rec[k] = v.astype("float32")
-    temps = [get(k) for k in ("t925", "t850", "t700")]
-    temps = [t for t in temps if t is not None]
+    temps = {k: get(k) for k in ("t925", "t850", "t700")}
+    temps = {k: t + 273.15 if float(np.nanmean(t)) < 150 else t for k, t in temps.items() if t is not None}     # Celsius -> Kelvin
     if temps:
-        tmax = np.max(np.stack(temps), axis=0)
-        if float(np.nanmean(tmax)) < 150: tmax = tmax + 273.15              # Celsius -> Kelvin
+        import terrain                                                      # levels under the ground don't count (they made mountain snow far too wet)
+        z = terrain.height(rec["lat"], rec["lon"]); tmax = terrain.warmest(temps, z); t2 = get("t2m")
+        if t2 is None: t2 = temps[max(temps, key=terrain.LEVEL.get)]
+        tmax = np.where(z > terrain.LEVEL["t925"], np.maximum(tmax, t2), tmax)      # high ground: the air at the ground stands in for the levels under it
         rec["k"] = kuchera(np.nan_to_num(tmax, nan=273.15)).astype("float16")
     return rec
 
@@ -120,11 +122,11 @@ def load(mid, tag, f):
 
 
 def _whole(mid, f, src):
-    """Is this record complete? Until Dec 25 2026 an AI GFS hour whose download failed was kept without its precipitation or
+    """Is this record complete? (hi: made since Dec 26 2026, when mountain snow stopped being counted as ice.) Until Dec 25 2026 an AI GFS hour whose download failed was kept without its precipitation or
     temperature: the totals missed those 6 hours, and the 5 to 10-day averages kept every later 00Z hour off the site."""
     if mid != "aigfs" or f == 0: return True
     try:
-        with np.load(src) as z: return {"b", "t"} <= set(z.files)
+        with np.load(src) as z: return {"b", "t", "hi"} <= set(z.files)
     except Exception: return False
 
 

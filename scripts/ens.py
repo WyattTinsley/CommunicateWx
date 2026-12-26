@@ -530,7 +530,8 @@ def _wind(raw):
 def _snow_from_temps(apcp, t2m, t850):
     """No precipitation type in the file: call it snow when 850 mb is at or below 0 C and the surface at or below
     1.5 C, with a half share in a narrow band just above that (a simple, common rule of thumb)."""
-    t2 = t2m - 273.15; t8 = t850 - 273.15
+    import terrain
+    t2 = t2m - 273.15; t8 = terrain.warmest({"t850": t850}, terrain.height_like(t850.shape)) - 273.15    # (high ground: 850 mb is under it, so the surface decides)
     frac = np.where((t8 <= 0) & (t2 <= 1.5), 1.0, np.where((t8 <= 1) & (t2 <= 3), 0.5, 0.0))
     return apcp * frac
 

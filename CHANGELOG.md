@@ -3,6 +3,10 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 26, 2026
+
+- **Fixed: mountain snow shown as ice, rain or nothing.** The maps were using temperatures for heights that are under the ground out West. AI GFS and its ensemble (snowfall, precipitation type), Kuchera snowfall on the GFS, Euro, Euro AI, AI GFS and Canadian, and GFS / Euro precipitation that had just stopped are all fixed (scripts/terrain.py). It shows from each model's next run.
+
 ## December 25, 2026
 
 - The interactive map now has the same Forecast Time panel as the classic maps: which run you're on, how far in it is (like "Model run in progress: 24/384"), and every forecast hour marked loaded, not loaded or unavailable. Click an hour to jump to it. On a phone it's a fold-out under the map. Simple view shows just the progress. The Run menu now marks the latest run.
