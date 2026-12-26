@@ -19,7 +19,9 @@ def prefix(mid, tag): return f"acc/{mid}c/{tag}/"
 
 
 def _crop(da):
-    da = da.assign_coords(longitude=da.longitude % 360).sortby("longitude").sortby("latitude")
+    # Rounded, because the Canadian's 297.0 E arrives as 297.0000000000044 and fell off the edge: its heights, pressure and
+    # temperature then were one column narrower than its totals and were left out.
+    da = da.assign_coords(longitude=np.round(np.asarray(da.longitude, "float64") % 360, 3), latitude=np.round(np.asarray(da.latitude, "float64"), 3)).sortby("longitude").sortby("latitude")
     return da.sel(latitude=slice(*LAT), longitude=slice(*LON))
 
 
