@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: python3 ios/apple_key.py "$RUNNER_TEMP/key.p8" --ask
+      - run: python3 ios/apple_key.py check
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -38,6 +38,10 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
           cd ios && "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+      - name: Get this run's certificate and profiles from Apple
+        if: inputs.mode != 'check'
+        env: { TEAM: "${{ secrets.APPLE_TEAM_ID }}", KEY_ID: "${{ secrets.ASC_KEY_ID }}", ISSUER: "${{ secrets.ASC_ISSUER_ID }}", P8: "${{ secrets.ASC_KEY_P8 }}", SSL_CERT_FILE: /etc/ssl/cert.pem }
+        run: python3 ios/apple_key.py prepare
       - name: Build the app
         run: |
           set -o pipefail
@@ -59,24 +63,19 @@ jobs:
           done
           test -f "$APP/www/index.html" && test -f "$APP/Assets.car" && du -sh "$APP"
           lipo -archs "$APP/CommunicateWeather"
-      - name: Sign it${{ inputs.mode == 'upload' && ' and send it to Apple' || '' }}
+      - name: Sign it
         if: inputs.mode != 'check'
-        env:
-          TEAM: ${{ secrets.APPLE_TEAM_ID }}
-          KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
-          P8: ${{ secrets.ASC_KEY_P8 }}
-          MODE: ${{ inputs.mode }}
-          SSL_CERT_FILE: /etc/ssl/cert.pem
         run: |
-          set -o pipefail
-          KEY="$RUNNER_TEMP/key.p8"; trap 'rm -f "$KEY"' EXIT; python3 ios/apple_key.py "$KEY" --ask --register "$RUNNER_TEMP/team"
-          for v in TEAM KEY_ID ISSUER; do printf -v $v '%s' "$(tr -d '[:space:]' <<<"${!v}")"; done; TEAM=$(cat "$RUNNER_TEMP/team")
-          /usr/libexec/PlistBuddy -c "Set :ApplicationProperties:Team $TEAM" app.xcarchive/Info.plist || /usr/libexec/PlistBuddy -c "Add :ApplicationProperties:Team string $TEAM" app.xcarchive/Info.plist
-          DEST=export; [ "$MODE" = upload ] && DEST=upload
-          for kv in "method string app-store-connect" "destination string $DEST" "teamID string $TEAM" "signingStyle string automatic" "manageAppVersionAndBuildNumber bool false" "uploadSymbols bool true"; do /usr/libexec/PlistBuddy -c "Add :$kv" "$RUNNER_TEMP/export.plist"; done
-          xcodebuild -exportArchive -archivePath app.xcarchive -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath signed -allowProvisioningUpdates \
-            -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" || {
-            # what Apple answered is only in Xcode's own log. Anything that looks like a sign-in token is left out.
-            find "${TMPDIR:-/tmp}" -name 'IDEDistribution.*log' -path '*xcdistributionlogs*' -exec grep -ihE 'resultString|userString|errorMessage|detail|statusCode|Authentication failed|not a member|agreement' {} + 2>/dev/null | sed -E 's/eyJ[A-Za-z0-9._-]+/(token)/g' | sort -u | cut -c1-400 | head -n 40
-            exit 1; }
+          xcodebuild -exportArchive -archivePath app.xcarchive -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath signed
+          unzip -q signed/*.ipa -d look; codesign --verify --deep --strict look/Payload/*.app && codesign -dvv --entitlements - --xml look/Payload/*.app 2>/dev/null | plutil -convert json -o - - | tr , '\n'
+      - name: Send it to Apple
+        if: inputs.mode == 'upload'
+        env: { KEY_ID: "${{ secrets.ASC_KEY_ID }}", ISSUER: "${{ secrets.ASC_ISSUER_ID }}" }
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys; F=~/.appstoreconnect/private_keys/AuthKey_$KEY_ID.p8; trap 'rm -f "$F"' EXIT; (umask 077; cp "$RUNNER_TEMP/key.p8" "$F")
+          xcrun altool --upload-app -t ios -f signed/*.ipa --apiKey "$KEY_ID" --apiIssuer "$ISSUER" 2>&1 | tee sent.txt
+          grep -qi "no errors uploading\|UPLOAD SUCCEEDED" sent.txt
+      - name: Take the certificate and profiles away again
+        if: always() && inputs.mode != 'check'
+        env: { TEAM: "${{ secrets.APPLE_TEAM_ID }}", KEY_ID: "${{ secrets.ASC_KEY_ID }}", ISSUER: "${{ secrets.ASC_ISSUER_ID }}", P8: "${{ secrets.ASC_KEY_P8 }}", SSL_CERT_FILE: /etc/ssl/cert.pem }
+        run: python3 ios/apple_key.py done
