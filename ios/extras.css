@@ -27,3 +27,5 @@
 #tour .tc{position:absolute;left:14px;right:14px;max-width:440px;margin:0 auto;background:var(--card);color:var(--ink);border-radius:22px;padding:16px 18px;box-shadow:0 14px 40px #0008;outline:0;transition:top .28s ease}#tour .tc.mid{top:50%;transform:translateY(-50%)}
 #tour small{color:var(--mute);font-size:14px}#tour h2{margin:2px 0 6px}#tour p{margin:0 0 14px;font-size:17px;line-height:1.4}#tour .sp>span{display:flex;gap:8px}#tour .btn{width:auto;min-height:46px;margin:0;padding:0 18px}#tour .tq{border:0;background:none;color:var(--mute);font-size:16px;min-height:46px;padding:0 8px 0 0}
 @media(prefers-reduced-motion:reduce){#tour .th,#tour .tc{transition:none}}
+/* the county and state lines come in black; white shows on the dark map and on the rain */
+.wl{filter:invert(1)}
