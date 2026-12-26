@@ -502,6 +502,54 @@ try:
     (OUT / "obs.json").write_text(txt); keep_feed("obs.json", txt)
     print("observations:", len(rows), "stations,", round((OUT / "obs.json").stat().st_size / 1e3), "KB")
 except Exception as e: print("observations:", type(e).__name__, str(e)[:120]); keep_feed("obs.json")
+# NBM point forecasts for the Meteograms page's Short-range tab (data/nbm/{ST}.json, same layout as the map server's meteo files): the
+# National Weather Service's hourly text guidance for each airport for a day, then every 3 hours to day 3.
+def nbm_points():
+    import requests
+    from concurrent.futures import ThreadPoolExecutor
+    B = "https://noaa-nbm-grib2-pds.s3.amazonaws.com"; run = None
+    for k in range(1, 7):
+        r = (now - dt.timedelta(hours=k)).replace(minute=0, second=0, microsecond=0, tzinfo=None); u = f"{B}/blend.{r:%Y%m%d}/{r:%H}/text/blend_%s.t{r:%H}z"
+        if all(requests.head(u % p, timeout=20).status_code == 200 for p in ("nbhtx", "nbstx")): run = r; break
+    if not run: raise ValueError("no recent run")
+    AP_ = {a["id"]: st for st, s in AP.items() for a in s["airports"]}     # the airports the Meteograms page lists
+    def read(p):
+        out = {}; cur = None; r = requests.get(u % p, timeout=120); r.raise_for_status()
+        for ln in r.text.splitlines():
+            if " GUIDANCE " in ln: cur = out.setdefault(ln.split()[0], {}) if ln.split()[0] in AP_ else None
+            elif cur is not None and ln[1:4] in WANT: cur[ln[1:4]] = [None if not x.strip() or x.strip() == "-99" else int(x) for x in (ln[i:i + 3] for i in range(5, len(ln.rstrip()), 3))]
+        return out
+    WANT = {"FHR", "TMP", "DPT", "SKY", "WDR", "WSP", "GST", "Q01", "S01", "Q06", "S06", "PZR", "PSN", "PPL", "PRA"}
+    with ThreadPoolExecutor(2) as ex: H, S = ex.map(read, ("nbhtx", "nbstx"))
+    by = {}; hrs = None
+    for icao, h in H.items():
+        s = S.get(icao) or {}; n = len(h.get("TMP") or [])
+        if n < 20 or not s.get("FHR"): continue
+        far = [i for i, f in enumerate(s["FHR"]) if f and f > n]; HR = list(range(1, n + 1)) + [s["FHR"][i] for i in far]
+        if hrs is None: hrs = HR
+        if HR != hrs: continue
+        at = lambda d, k, i: (lambda L: L[i] if i < len(L) else None)(d.get(k) or [])
+        both = lambda k, m=1: [None if x is None else round(x * m, 1) for x in [at(h, k, i) for i in range(n)] + [at(s, k, i) for i in far]]
+        def total(k1, k6, m1, m6):                          # running total: hour by hour, then the 6-hour amounts (null in between)
+            c = 0.0; T = []; one = [(at(h, k1, i) or 0) * m1 for i in range(n)]
+            for x in one: c += x; T.append(round(c, 2))
+            for i in far:
+                x = at(s, k6, i); f = s["FHR"][i]
+                if x is None: T.append(None); continue
+                over = sum(one[max(0, f - 6):n]) if f - 6 < n else 0
+                c += max(0, x * m6 - over); T.append(round(c, 2))
+            return T
+        kinds = [both(k) for k in ("PRA", "PSN", "PPL", "PZR")]
+        v = {"t2m": both("TMP"), "d2m": both("DPT"), "tcc": both("SKY"), "wind": both("WSP", 1.15078), "gust": both("GST", 1.15078), "wdir": [None if x is None else x * 10 for x in both("WDR")],
+             "qpft": total("Q01", "Q06", .01, .01), "snow": total("S01", "S06", .1, .1),
+             "ty": [(lambda q: None if max(q) < 1 else q.index(max(q)))([x or 0 for x in z]) for z in zip(*kinds)]}
+        by.setdefault(AP_[icao], {})[icao] = {"v": v}
+    if sum(map(len, by.values())) < 500: raise ValueError(f"only {sum(map(len, by.values()))} airports")
+    d = OUT / "nbm"; d.mkdir(parents=True, exist_ok=True)
+    for st, aps in by.items(): (d / f"{st}.json").write_text(json.dumps({"model": "nbm", "run": run.isoformat(), "hours": hrs, "airports": aps}, separators=(",", ":")))
+    print("NBM points:", run, sum(map(len, by.values())), "airports", len(hrs), "hours")
+try: nbm_points()
+except Exception as e: print("NBM points:", type(e).__name__, str(e)[:120])
 # Map geometry for click-for-a-sounding on the Models page (data/geo/{region}.json)
 try:
     sys.path.insert(0, str(ROOT / "scripts")); import models
