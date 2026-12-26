@@ -70,12 +70,13 @@ const FU_ICE=[[8,[255,190,205]],[25,[240,95,130]],[45,[170,20,70]]],FU_SLT=[[8,[
 const FU_FS=`precision highp float;varying vec2 g;uniform sampler2D A,B,S,T,M,L;uniform vec4 e,k;uniform vec2 s,m;uniform float f,mx;
 float cub(sampler2D t,vec2 c){vec2 x=clamp(c,vec2(2.),s-2.)-.5,i=floor(x),r=x-i,e=r*r,d=e*r;vec2 w0=(1.-3.*r+3.*e-d)/6.,w1=(4.-6.*e+3.*d)/6.,w3=d/6.,w2=1.-w0-w1-w3,a=w0+w1,b=w2+w3,h=(i-.5+w1/a)/s,k=(i+1.5+w3/b)/s;
   return a.y*(a.x*texture2D(t,h).r+b.x*texture2D(t,vec2(k.x,h.y)).r)+b.y*(a.x*texture2D(t,vec2(h.x,k.y)).r+b.x*texture2D(t,k).r);}
+float smp(sampler2D t,vec2 c){return mix(cub(t,c),texture2D(t,clamp(c,vec2(2.),s-2.)/s).r,.9);}
 void main(){float la=(2.*atan(exp(g.y/57.29577951308232))-1.5707963267948966)*57.29577951308232;vec2 c=vec2((g.x-e.x)/e.z,(e.y-la)/e.w)+.5;
   vec2 mv=(texture2D(M,c/(8.*m)).rg*255.-128.)/127.*mx,a=c-mv*f,b=c+mv*(1.-f);
-  float x=cub(A,a),y=cub(B,b),d=mix(mix(x,y,f),max(x,y),f*(1.-f))*85.;
+  float x=smp(A,a),y=smp(B,b),d=mix(mix(x,y,f),max(x,y),f*(1.-f))*85.;
   vec3 w=mix(texture2D(S,(a-.5)*k.xy+k.zw).rgb,texture2D(T,(b-.5)*k.xy+k.zw).rgb,f);w=smoothstep(.2,.8,w);float n=w.r+w.g+w.b;w/=max(1.,n);n=min(1.,n);
   float q=(clamp(d,0.,75.)+.5)/76.;vec3 col=texture2D(L,vec2(q,.125)).rgb*(1.-n)+texture2D(L,vec2(q,.375)).rgb*w.r+texture2D(L,vec2(q,.625)).rgb*w.g+texture2D(L,vec2(q,.875)).rgb*w.b;
-  float lo=mix(12.,7.,n),al=smoothstep(lo,lo+7.,d)*.88;gl_FragColor=vec4(col*al,al);}`;
+  float lo=mix(12.,7.,n),al=smoothstep(lo,lo+2.5,d)*.88;gl_FragColor=vec4(col*al,al);}`;
 const FutureRadar=SmoothRadar.extend({
   initialize(o){L.setOptions(this,o);this._f=[];this._by=new Map();this._run=0;this._tx=new Map();this._mv=new Map();this._t=0;
     const cv=this._cv=document.createElement("canvas");cv.className="leaflet-zoom-animated rs-future";cv.style.pointerEvents="none";const gl=this._gl=cv.getContext("webgl",{premultipliedAlpha:true,antialias:false,depth:false});if(!gl)throw Error("no WebGL");
