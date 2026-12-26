@@ -26,11 +26,15 @@ final class AppTests: XCTestCase {
     func test1PickTownRadarAndReopen() {
         app.launch()
         see("Where are you?")
+        sleep(5)
         shot("1 first open")
         let box = app.webViews.textFields.firstMatch
         box.tap()
-        box.typeText("14201")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 60), "the keyboard didn't open")   // GitHub's Mac is slow: typing before this went nowhere
+        sleep(3)
+        app.typeText("14201")
         see("Buffalo, NY")
+        shot("1b town search")
         app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Buffalo, NY'")).firstMatch.tap()
         see("Hour by hour")
         see("Feels like")
