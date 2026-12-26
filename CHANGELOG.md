@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- The interactive map now has the same Forecast Time panel as the classic maps: which run you're on, how far in it is (like "Model run in progress: 24/384"), and every forecast hour marked loaded, not loaded or unavailable. Click an hour to jump to it. On a phone it's a fold-out under the map. Simple view shows just the progress. The Run menu now marks the latest run.
 - **Sharper, bolder radar on the site and in the app.** Crisp edges in place of soft ones, brighter rain and snow colors, and finer pictures on phone screens. The app no longer drops back to the old speckled radar for good after it sits in the background or a request fails (site/smooth.js, site/phone.js; future radar in ios/extras.js has the same look).
 - **Interactive map: Play, the step buttons and the hour slider are now above the map** (Wyatt asked), as on the classic page (site/imap.js, site/imap.css).
 - **RRFS: 22 more maps.** The RRFS has a More maps set like the GFS and Euro: storm energy, the cap, wind shear, spin, tornado and supercell indexes, updraft rotation, hail, the model's own snowfall, upper-air maps, simulated satellite and smoke. Drawn only after the normal RRFS run is finished (`RRFSPlus` in scripts/models.py).

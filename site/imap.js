@@ -44,7 +44,7 @@ mk("root","div",{class:"im nounits"},
   el("div",{class:"im-main"},
     el("div",{class:"im-card im-time"},el("div",{class:"im-btns"},btn("◀",()=>{stop();step(-1)},{"aria-label":"Back one map"}),mk("play","button",{type:"button",class:"im-play",text:"Play"}),btn("▶",()=>{stop();step(1)},{"aria-label":"Forward one map"})),
       mk("hr","input",{type:"range",min:"0",max:"1",value:"0","aria-label":"Forecast hour"}),mk("when","div",{class:"im-when"})),
-    el("div",{class:"im-card im-title"},mk("h","h2",{}),mk("sub","span",{})),
+    el("div",{class:"im-card im-title"},mk("h","h2",{}),mk("sub","span",{}),mk("prog","span",{class:"im-prog",hidden:""})),
     mk("map","div",{class:"im-map",tabindex:"0",role:"application","aria-label":"Interactive forecast map. Drag to move, scroll or pinch to zoom, click a spot for a 7-day chart."},
       mk("base","canvas"),mk("gl","canvas"),mk("wind","canvas"),mk("over","canvas"),mk("tip","div",{class:"im-tip",hidden:""}),el("div",{class:"im-mark",text:"communicatewx.com"}),mk("msg","div",{class:"im-msg",role:"status",text:"Loading the map"}),
       el("div",{class:"im-find"},mk("q","input",{type:"search",placeholder:"Find a town","aria-label":"Find a town",autocomplete:"off"}),mk("hits","div",{class:"im-hits"})),
@@ -56,6 +56,10 @@ mk("root","div",{class:"im nounits"},
   el("aside",{class:"im-side"},
     el("div",{class:"im-card im-maps"},el("h3",{text:"Product Selection"}),mk("mapq","input",{type:"search",class:"im-mapq",placeholder:"Find a map","aria-label":"Find a map",autocomplete:"off"}),mk("mapsel","select",{class:"im-mapsel","aria-label":"Map"}),mk("maps","div",{class:"im-list"}),mk("more","p",{class:"im-more"})),
     el("div",{class:"im-card im-lays"},mk("layh","button",{type:"button",class:"im-gh","aria-expanded":"false"},"Layers",mk("layn","span",{class:"im-n"}),el("i",{"aria-hidden":"true",text:"▸"})),mk("layb","div",{hidden:""},mk("lays","div",{class:"im-lb"}),el("label",{class:"im-rng"},"Color strength",mk("op","input",{type:"range",min:"20",max:"100",value:"85"}))))));
+$.root.append(mk("run","section",{class:"im-run","aria-label":"Model run and forecast hours",hidden:""},mk("runh","button",{type:"button",class:"im-gh","aria-expanded":"false"},"Forecast hours",el("span",{class:"im-n"}),el("i",{"aria-hidden":"true",text:"▸"})),
+  mk("runb","div",{class:"im-runb"},mk("rname","b",{class:"im-rn"}),el("span",{class:"im-rl",text:"Forecast time (local)"}),mk("rwhen","div",{class:"im-rw"}),mk("prog2","span",{class:"im-prog"}),
+    el("div",{class:"im-leg"},el("span",{class:"ld",text:"Loaded"}),el("span",{class:"nl",text:"Not loaded"}),el("span",{class:"un",text:"Unavailable"})),mk("hrs","div",{class:"im-hrs",role:"group","aria-label":"Forecast hours"}),mk("eun","div",{}))));
+$.runh.onclick=()=>{const o=$.run.classList.toggle("open");$.runh.setAttribute("aria-expanded",String(o));$.runh.lastChild.textContent=o?"▾":"▸"};
 host.append($.root);
 $.layh.onclick=()=>{$.layb.hidden=!$.layb.hidden;$.layh.setAttribute("aria-expanded",String(!$.layb.hidden));$.layh.lastChild.textContent=$.layb.hidden?"▸":"▾"};
 
@@ -281,7 +285,7 @@ $.pc.onclick=e=>{if(!CD)return;const x=(e.clientX-$.pc.getBoundingClientRect().l
 // ---------------------------------------------------------------- controls
 const loc=d=>d.toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric"}),runName=t=>{const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8)));return t.slice(8)+"Z "+d.toLocaleDateString([],{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"})};
 const nameOf=i=>({ifs:"Euro (ECMWF)"}[i]||((M.models||[]).find(m=>m.id===i)||{}).name||i);
-function labels(){const H=hoursOf(),i=H.indexOf(f);$.hr.max=Math.max(1,H.length-1);$.hr.value=Math.max(0,i);if(!run)return;const d=mapDay(map,run.run,f)||loc(vt(f));$.when.replaceChildren(d,el("small",{text:"Hour "+f}));$.hr.setAttribute("aria-valuetext",d)}
+function labels(){const H=hoursOf(),i=H.indexOf(f);$.hr.max=Math.max(1,H.length-1);$.hr.value=Math.max(0,i);if(!run)return;const d=mapDay(map,run.run,f)||loc(vt(f));$.when.replaceChildren(d,el("small",{text:"Hour "+f}));$.hr.setAttribute("aria-valuetext",d);runPanel()}
 function title(){if(!V)return;$.h.textContent=title1(V.map);$.sub.textContent=`${nameOf(V.id)}, ${runName(V.tag)} run, valid ${mapDay(V.map,run.run,V.f)||loc(vt(V.f))}`+(isSimple()||mapDay(V.map,run.run,V.f)?"":` (${vt(V.f).toISOString().slice(11,13)}Z)`)}
 const layerSets=(l,m)=>({press:["g_msl"],hl:["g_msl"],hgt:[spec(m).h],thk:["k_thk"],frz:["a_t2m"],wind:spec(m).w}[l]||[]);
 const fields=(m=map)=>[...new Set([...spec(m).f,...[...on].flatMap(l=>layerSets(l,m))])];
@@ -289,7 +293,7 @@ const canLayer=l=>!(area&&l==="county")&&(!run||run.hours.some(x=>layerSets(l,ma
 // Load everything the chosen map needs, then switch the screen over in one go
 async function refresh(){const n=++want;if(!run)return;const H=hoursOf();if(!H.length){V=null;draw();msg("This map isn't in for this run yet");return}
   if(!H.includes(f))f=H.reduce((a,b)=>Math.abs(b-f)<Math.abs(a-f)?b:a);labels();chart();const m=map,x=f,r=run,st=storm,late=setTimeout(()=>{if(n===want)msg("Loading "+title1(m))},180);
-  try{const g=await need(x,fields(m));if(n!==want)return;const G0=g[spec(m).f[0]];V={map:m,f:x,tag:r.tag,id:r.id,g};follow(G0,st);msg("");title();draw();windOn();if(hov)tip(...hov);if($.key.dataset.m!==id+m)keyBar();preload()}
+  try{const g=await need(x,fields(m));if(n!==want)return;const G0=g[spec(m).f[0]];V={map:m,f:x,tag:r.tag,id:r.id,g};follow(G0,st);msg("");title();draw();windOn();marks();if(hov)tip(...hov);if($.key.dataset.m!==id+m)keyBar();preload()}
   catch(e){if(n===want){console.error(e);msg("This map did not load. Tap it again to retry.")}}finally{clearTimeout(late)}}
 // The hurricane model's numbers move with the storm: keep the storm where it is on the screen
 let mid0=null;
@@ -297,7 +301,7 @@ function follow(g,st){if(!st){if(mid0){mid0=null;lim=LIM[area];view(home)}return
   if(!mid0||mid0.k!==k){lim=[lo-70,lo+70,-60,65];view([lo,la,g.dx*g.W*.8])}else{lim=[lo-70,lo+70,-60,65];S.x+=mx(lo)-mx(mid0.lo);S.y+=my(la)-my(mid0.la);clampS()}mid0={k,lo,la}}
 // Get the hours after this one ready. The 3 km models are big, so only a few hours ahead until someone presses Play.
 async function preload(){if(!V)return;const H=hoursOf(),i=H.indexOf(f),fs=fields(),per=Object.values(V.g).reduce((a,g)=>a+(g?g.v.length*2:0),0),n=Math.min(per>2.5e6&&!timer?3:999,Math.floor(ROOM*.7/per)),q=[...H.slice(i+1),...H.slice(0,i)].slice(0,n),big=per>2.5e6||n<H.length-1,me=run.tag+run.id+storm+map+fs+H.length+!!timer+(big?f:"");
-  if(preload.k===me)return;preload.k=me;const work=async()=>{while(q.length&&active&&preload.k===me)await need(q.shift(),fs).catch(()=>{})};await Promise.all([work(),work(),work(),work()])}
+  if(preload.k===me)return;preload.k=me;const work=async()=>{while(q.length&&active&&preload.k===me){await need(q.shift(),fs).catch(()=>{});marks()}};await Promise.all([work(),work(),work(),work()])}
 function go(x){const H=hoursOf();if(!H.length)return;f=H.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a);return refresh()}
 function step(d){const H=hoursOf();if(!H.length)return;return go(H[(H.indexOf(f)+d+H.length)%H.length])}
 function stop(){timer=0;$.play.textContent="Play"}
@@ -309,6 +313,17 @@ function keyBar(){const q=$.key.clientWidth;if(!q||!run)return;$.key.dataset.m=i
   else{const k=K.length>150?K.filter(e=>e[0]>=-30&&e[0]<110):K,fine=k.length>60;let r=-99;k.forEach((e,j)=>o+=`<rect x="${j*q/k.length}" width="${q/k.length+.4}" height="15" fill="${e[2]}"/>`);
     k.forEach((e,j)=>{const x=j*q/k.length,s=scaleNo(map,e[0]);if(x-r<Math.max(34,s.length*8+6)||x>q-18-8*unitOf(map).length||(fine&&e[0]%10)||(isSnow(map)&&j&&e[0]%1))return;r=x;o+=`<text x="${x}" y="31">${s}</text>`});o+=`<text x="${q}" y="31" text-anchor="end" class="im-v">${unitOf(map)}</text>`}
   $.key.innerHTML=`<svg width="${q}" height="36" role="img" aria-label="Color scale">${o}</svg>`}
+// ---- which run this is, how much of it is in, and every forecast hour, like the panel beside the classic maps
+// Only the newest run can still be coming in, so only it is held against the model's full list of hours.
+let hoursKey="";
+function runPanel(){$.run.hidden=!run||isSimple();$.prog.hidden=!run;if(!run)return;
+  const m=entry(),all=m&&m.tag===tag&&m.all&&m.all.length?[...m.all].sort((a,b)=>a-b):run.hours,end=all[all.length-1],last=run.hours[run.hours.length-1],done=last>=end&&run.hours.length>=all.length-1,have=new Set(hoursOf());
+  for(const p of[$.prog,$.prog2]){p.textContent=done?`Model run complete: ${last}/${end}`:`Model run in progress: ${last}/${end}`}
+  $.runh.children[0].textContent=`${last}/${end}`;$.rname.textContent=`${nameOf(id)} ${runName(tag)} run`;$.rwhen.replaceChildren(el("b",{text:`(+${f} hr) `}),mapDay(map,run.run,f)||loc(vt(f)));
+  const k=[id,area,tag,storm,map,all.length,have.size].join();if(k!==hoursKey){hoursKey=k;$.eun.replaceChildren(...(["ifs","eps"].includes(id)?[euroNote()]:[]));
+    $.hrs.replaceChildren(...[...new Set([...all,...have])].sort((a,b)=>a-b).map(x=>{const b=btn(String(x).padStart(3,"0"),()=>{stop();go(x)},{"data-f":x,title:have.has(x)?mapDay(map,run.run,x)||loc(vt(x)):"Not out yet"});b.disabled=!have.has(x);return b}))}
+  marks()}
+function marks(){if(!run||$.run.hidden)return;const F=spec(map).f;for(const b of $.hrs.children){const x=+b.dataset.f;b.className=b.disabled?"un":F.every(g=>(store.get(gk(x,g))||{}).n)?"ld":"nl";b.setAttribute("aria-current",String(x===f))}}
 // ---- the lists: models, maps, layers, places
 // Switch between North America and Europe. Pictures of one never mix with the other: the run is opened again for the new area.
 function setArea(a,place){area=a;spot=views()[place]?place:Object.keys(views())[0];home=views()[spot];lim=LIM[a];mid0=null;storm=null;pin=null;$.pt.hidden=true;run=null;V=null;tag=null;preload.k=null;hide();if(w)view(home);if(a&&!G.eu)europe()}
@@ -328,8 +343,8 @@ function regions(){const m=entry(),st=m&&run?(m.regions||[]).filter(r=>/^tc/.tes
   if(st.length)return $.area.replaceChildren(...st.map(r=>o("tc|"+r.id,r.label,r.id===storm)));
   const mine=o("","Your view",!spot),grp=(a,V,t)=>el("optgroup",{label:t},...Object.keys(V).map(n=>o(a+"|"+n,n,a===area&&n===spot)));mine.hidden=true;
   $.area.replaceChildren(mine,grp("",VIEWS,"US"),...(EU.has(id)?[grp("eu",VIEWS_EU,"Europe")]:[]))}
-function ui(){tabsOf.render();maps();regions();for(const i of $.lays.querySelectorAll("input")){const l=i.dataset.l;i.checked=on.has(l);i.parentElement.hidden=isSimple()&&!PLAIN.includes(l)||!canLayer(l);if(l==="hgt")i.nextSibling.textContent=HGT[spec().h][0]}$.layn.textContent=[...$.lays.querySelectorAll("input")].filter(i=>i.checked&&!i.parentElement.hidden).length+" on";$.map.classList.toggle("dk",on.has("dark"));
-  $.runs.replaceChildren(...tags().filter(t=>!none.has(area+id+t)).map(t=>{const o=el("option",{value:t,text:runName(t)});o.selected=t===tag;return o}));$.runs.disabled=!run;hash()}
+function ui(){tabsOf.render();maps();regions();runPanel();for(const i of $.lays.querySelectorAll("input")){const l=i.dataset.l;i.checked=on.has(l);i.parentElement.hidden=isSimple()&&!PLAIN.includes(l)||!canLayer(l);if(l==="hgt")i.nextSibling.textContent=HGT[spec().h][0]}$.layn.textContent=[...$.lays.querySelectorAll("input")].filter(i=>i.checked&&!i.parentElement.hidden).length+" on";$.map.classList.toggle("dk",on.has("dark"));
+  const newest=tags()[0];$.runs.replaceChildren(...tags().filter(t=>!none.has(area+id+t)).map(t=>{const o=el("option",{value:t,text:runName(t)+(t===newest?" · latest":"")});o.selected=t===tag;return o}));$.runs.disabled=!run;hash()}
 const hash=()=>{if(active)history.replaceState(null,"",`#interactive/${id}/${map}${area?"/"+area:""}`)};
 function setMap(m){map=m;on=new Set([...spec(m).on,...["county","dark"].filter(l=>on.has(l))])}
 function pick(m){asked0=m;setMap(m);ui();refresh();if(pin&&!$.pt.hidden&&(!isSimple()||CD&&CD.own))chartData()}
