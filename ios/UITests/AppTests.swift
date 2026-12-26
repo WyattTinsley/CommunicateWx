@@ -49,7 +49,7 @@ final class AppTests: XCTestCase {
         shot("2 today")
         app.webViews.buttons["Forecast"].firstMatch.tap()
         see("Slide your finger across the chart")
-        sleep(3)
+        sleep(10)
         shot("2b forecast hourly")
         app.webViews.descendants(matching: .any)["Daily"].firstMatch.tap()   // an on/off button isn't a "button" to the test
         see("The numbers")

@@ -36,7 +36,7 @@ BLK.splice(4,0,["sure","How sure is it?"]);
 // ---- Future radar: the HRRR model's own numbers from our map server, up to 48 hours ahead: every hour for the first 18, then every 3 hours.
 // The newest run first, the last long run (00, 06, 12 or 18Z) after that. Between two model hours the rain is slid along the motion worked out
 // here (flow) while one hour fades into the next, the way smooth.js does it for the real radar, so it glides instead of jumping.
-async function gridAt(run,hh,id){const[file,o,n]=run.at[hh][id],r=await fetch(`${MAPS}/h/hrrr/${run.tag}/${file}.pk`,{headers:{Range:`bytes=${o}-${o+n-1}`}});if(!r.ok)throw Error("future radar "+r.status);let b=new Uint8Array(await r.arrayBuffer());if(r.status!==206)b=b.subarray(o,o+n);
+async function gridAt(run,hh,id){const[file,o,n]=run.at[hh][id],r=await fetch(`${MAPS}/h/hrrr/${run.tag}/${file}.pk`,{headers:{Range:`bytes=${o}-${o+n-1}`},signal:AbortSignal.timeout?AbortSignal.timeout(15e3):undefined});if(!r.ok)throw Error("future radar "+r.status);let b=new Uint8Array(await r.arrayBuffer());if(r.status!==206)b=b.subarray(o,o+n);
   const d=new DataView(b.buffer,b.byteOffset),w=d.getUint16(4,true),h=d.getUint16(6,true),[west,north,dx,dy,off,sc]=[8,12,16,20,24,28].map(i=>d.getFloat32(i,true)),N=w*h,z=new Uint8Array(await new Response(new Blob([b.subarray(36)]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
   if(d.getUint8(32))return{w,h,west,north,dx,dy,v:z.slice(2*N)};                                   // kind of precipitation: 1 rain, 2 snow, 3 ice, 4 sleet
   const v=new Uint8Array(N);for(let y=0,i=0;y<h;y++){let a=0;for(let x=0;x<w;x++,i++){a=a+(z[i]<<8|z[N+i])&65535;if(a!==65535)v[i]=Math.max(0,Math.min(75,off+a*sc))*3}}
