@@ -102,6 +102,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     }
 
     private func open(_ url: URL) {
+        if url.scheme == "mailto" { return UIApplication.shared.open(url) }
         guard presentedViewController == nil else { return }
         let target = url.scheme == Self.home.scheme ? URL(string: Self.site + url.path) : url
         if let target, target.scheme == "https" { present(SFSafariViewController(url: target), animated: true) }
