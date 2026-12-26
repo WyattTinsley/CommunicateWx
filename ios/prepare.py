@@ -4,7 +4,7 @@ Each change below must match exactly once, so a change to the site that breaks o
 
 python ios/prepare.py --web   makes communicatewx.com/iphone-test.html instead: the same app for a phone's browser, hidden from search,
 so it can be tried without an iPhone app. The site build runs it, so it always has the newest phone app. No real alerts from there."""
-import re, shutil, sys
+import hashlib, re, shutil, sys
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -40,8 +40,38 @@ if "--web" in sys.argv:
     h = sub(r'<link rel="manifest"[^>]*>', "", h)
     h = sub(r"<title>.*?</title>", "<title>CommunicateWeather iPhone test</title>", h)
     h = sub(r"<!-- Cloudflare Web Analytics -->.*?<!-- End Cloudflare Web Analytics -->\n?", "", h)
-    h = sub(r'(?=</head>)', '<link rel="stylesheet" href="iphone-test.css">\n', h)
-    h = sub(r'<script src="phone\.js[^"]*"></script>', '<script src="iphone-test.js"></script>', h)
+    shim = """window.cwxTest=1;try{localStorage.setItem("cwxapp1.added","test")}catch(e){}
+window.webkit={messageHandlers:{native:{postMessage:async o=>o.k==="push"?"0".repeat(64):null}}};
+"""
+    js = shim + sub(r'const MAPS="/_maps"', 'const MAPS="https://maps.communicatewx.com"', app_script())
+    css = (HERE / "extras.css").read_text()
+    # Named by what is in them, or a phone keeps the old files for up to 4 hours after an update.
+    v = hashlib.sha256((js + css).encode()).hexdigest()[:10]
+    h = sub(r'(?=</head>)', f'<link rel="stylesheet" href="iphone-test.css?v={v}">\n', h)
+    h = sub(r'<script src="phone\.js[^"]*"></script>', f'<script src="iphone-test.js?v={v}"></script>', h)
+    (SITE / "iphone-test.html").write_text(h)
+    (SITE / "iphone-test.js").write_text(js)
+    (SITE / "iphone-test.css").write_text(css)
+    raise SystemExit(f"prepare.py: expected one match for {pattern!r}, found {n}")
+    return text
+
+
+def app_script():
+    """phone.js with extras.js, picks.js and forecast-tab.js inside its block, after its last function and before it starts drawing."""
+    t = (SITE / "phone.js").read_text()
+    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js"))
+    t = sub(r"(?=\n// ---- start: a town already picked)", "\n" + extras, t)
+    t = sub(r"\n    try\{const j=await J\(IEM\+\"/data/gis/images/4326/hrrr/refp_1080.*?(?=P\.now=P\.length-1;)", "\n    try{const F=await futureHours();", t)
+    t = sub(r"\?420:650\)", "?420:400)", t)   # an hour of future radar in 0.4 s: 48 hours in about 20
+    t = sub(r'\["Rain","#40aa5d"\],\["Snow","#0080aa"\],\["Ice","#f7593f"\],\["Sleet","#8885be"\]', '["Rain","#28a546"],["Snow","#56b0e8"],["Ice","#f05f82"],["Sleet","#9173d2"]', t)
+    return sub(r"Your town stays on your phone\.", "Your town stays on your phone unless you turn on alerts.", t)
+
+
+if "--web" in sys.argv:
+    h = (SITE / "phone.html").read_text()
+    h = sub(r'<link rel="manifest"[^>]*>', "", h)
+    h = sub(r"<title>.*?</title>", "<title>CommunicateWeather iPhone test</title>", h)
+    h = sub(r"<!-- Cloudflare Web Analytics -->.*?<!-- End Cloudflare Web Analytics -->\n?", "", h)
     shim = """window.cwxTest=1;try{localStorage.setItem("cwxapp1.added","test")}catch(e){}
 window.webkit={messageHandlers:{native:{postMessage:async o=>o.k==="push"?"0".repeat(64):null}}};
 """
