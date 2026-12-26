@@ -542,11 +542,13 @@ class GFS:
     def path(cls, run, f): return f"gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run:%H}z.pgrb2.0p25.f{f:03d}"
     @classmethod
     def ready(cls, run, f):
-        """Address of the first copy that has this hour (its index is written last, once the file is whole), or None. One small request."""
+        """Address of the first copy that has this hour, or None. Both the index and the file must be there: on Google's copy the
+        index can land up to 3 minutes before the file (Dec 26: hours 42, 108 and 348 used up their tries in that gap and came an hour late)."""
         import requests
         for b in cls.SOURCES:
             try:
-                if requests.head(f"{b}/{cls.path(run, f)}.idx", timeout=(4, 6)).status_code == 200: return f"{b}/{cls.path(run, f)}"
+                u = f"{b}/{cls.path(run, f)}"
+                if all(requests.head(u + x, timeout=(4, 6)).status_code == 200 for x in (".idx", "")): return u
             except Exception: pass
         return None
     @classmethod
