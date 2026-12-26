@@ -1,5 +1,6 @@
 name: iPhone app for Apple
 # Makes the real app (not the simulator one) and, once Wyatt has an Apple membership, signs it and sends it to TestFlight.
+#   key     only checks the four secrets below and signs in to Apple with them. Takes seconds.
 #   check   builds it and checks its contents. Needs no Apple account.
 #   setup   signs it too, which registers the app's name tags with Apple. Sends nothing.
 #   upload  signs it and sends it to App Store Connect. Needs the app's record there first.
@@ -7,13 +8,26 @@ name: iPhone app for Apple
 on:
   workflow_dispatch:
     inputs:
-      mode: { type: choice, options: [check, setup, upload], default: check }
+      mode: { type: choice, options: [key, check, setup, upload], default: check }
 permissions:
   contents: read
 concurrency: { group: ios-release }
 jobs:
+  key:      # a wrong key shows up here in seconds, not after the long build
+    if: github.ref == 'refs/heads/main' && inputs.mode != 'check'      # the key is only used on what is merged
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 ios/apple_key.py "$RUNNER_TEMP/key.p8" --ask
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
   build:
-    if: github.ref == 'refs/heads/main' || inputs.mode == 'check'      # the key is only used on what is merged
+    needs: key
+    if: ${{ !cancelled() && inputs.mode != 'key' && (inputs.mode == 'check' || needs.key.result == 'success') }}
     runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
@@ -55,8 +69,8 @@ jobs:
           MODE: ${{ inputs.mode }}
         run: |
           set -o pipefail
-          for v in TEAM KEY_ID ISSUER P8; do [ -n "${!v}" ] || { echo "::error::The secret for $v is missing (see the top of this file)"; exit 1; }; done
-          KEY="$RUNNER_TEMP/key.p8"; trap 'rm -f "$KEY"' EXIT; (umask 077; printf '%s\n' "$P8" > "$KEY")
+          KEY="$RUNNER_TEMP/key.p8"; trap 'rm -f "$KEY"' EXIT; python3 ios/apple_key.py "$KEY"
+          for v in TEAM KEY_ID ISSUER; do printf -v $v '%s' "$(tr -d '[:space:]' <<<"${!v}")"; done
           /usr/libexec/PlistBuddy -c "Add :ApplicationProperties:Team string $TEAM" app.xcarchive/Info.plist || true
           DEST=export; [ "$MODE" = upload ] && DEST=upload
           for kv in "method string app-store-connect" "destination string $DEST" "teamID string $TEAM" "signingStyle string automatic" "manageAppVersionAndBuildNumber bool false" "uploadSymbols bool true"; do /usr/libexec/PlistBuddy -c "Add :$kv" "$RUNNER_TEMP/export.plist"; done
