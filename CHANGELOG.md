@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 26, 2026
 
+- **Fixed: a few GFS hours came in more than an hour late.** On Google's copy of the GFS an hour's index can land up to 3 minutes before the maps' data. The fast lane started too soon, used up its tries and left the hour for the end (42, 108 and 348 of the 7 PM ET run on Dec 25). It now waits for both (`GFS.ready` in scripts/models.py).
 - **Fixed: mountain snow shown as ice, rain or nothing.** The maps were using temperatures for heights that are under the ground out West. AI GFS and its ensemble (snowfall, precipitation type), Kuchera snowfall on the GFS, Euro, Euro AI, AI GFS and Canadian, and GFS / Euro precipitation that had just stopped are all fixed (scripts/terrain.py). It shows from each model's next run.
 
 ## December 25, 2026
