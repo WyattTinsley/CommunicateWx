@@ -18,7 +18,25 @@ class Sky:
     def around(self, y, x, r):
         d = 5100 - x; n = 5; return np.full((n, n), 30.0 if self.m <= d <= self.m + self.w else -10.0), False
 
+class R2:
+    def __init__(self): self.f = {}
+    def put_object(self, Bucket, Key, Body, **k): self.f[Key] = Body
+    def get_object(self, Bucket, Key): import io; return {"Body": io.BytesIO(self.f[Key])}
+    def delete_object(self, Bucket, Key): self.f.pop(Key)
+    def list_objects_v2(self, Bucket, Prefix): return {"Contents": [1]} if Prefix in self.f else {}
+
 class T(unittest.TestCase):
+    def test_key_gets_there_sealed(self):
+        import subprocess, alerts_key as K
+        d, s3 = tempfile.mkdtemp(), R2(); self.assertIsNone(K.fetch(d, s3))
+        p8 = subprocess.run(["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256"], capture_output=True, text=True).stdout
+        K.r2, keep = (lambda: s3), K.r2; os.environ.update(P8="".join(x for x in p8.splitlines(True) if "---" not in x), KEY_ID="ABCDE12345", TEAM="ABCDE12346")
+        try: K.main()
+        finally: K.r2 = keep
+        self.assertNotIn(p8.splitlines()[1].encode(), s3.f[K.SEALED])
+        key = K.fetch(d, s3); self.assertEqual(key["p8"], p8); self.assertNotIn(K.SEALED, s3.f); self.assertEqual(K.fetch(d, s3), key)
+        self.assertEqual(oct(os.stat(d + "/apns.json").st_mode & 0o777), "0o600"); self.assertEqual(alerts.Apple(key).token().count("."), 2)
+
     def setUp(self): self.store = alerts.Store(":memory:")
 
     def test_warning_once_and_quiet_hours(self):
@@ -76,7 +94,7 @@ class T(unittest.TestCase):
         from cryptography.hazmat.primitives.asymmetric import ec, utils
         import base64
         k = ec.generate_private_key(ec.SECP256R1()); f = pathlib.Path(os.environ["CWX_STATE"]) / "k.p8"; f.write_bytes(k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
-        os.environ.update(APNS_KEY=str(f), APNS_KEY_ID="K", APNS_TEAM_ID="T"); h, b, s = alerts.Apple().token().split("."); s = base64.urlsafe_b64decode(s + "==")
+        h, b, s = alerts.Apple({"p8": f.read_text(), "kid": "K", "team": "T"}).token().split("."); s = base64.urlsafe_b64decode(s + "==")
         k.public_key().verify(utils.encode_dss_signature(int.from_bytes(s[:32], "big"), int.from_bytes(s[32:], "big")), f"{h}.{b}".encode(), ec.ECDSA(hashes.SHA256()))
 
 if __name__ == "__main__": unittest.main()
