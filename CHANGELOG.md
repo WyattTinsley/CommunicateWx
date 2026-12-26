@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **Sharper, bolder radar on the site and in the app.** Crisp edges in place of soft ones, brighter rain and snow colors, and finer pictures on phone screens. The app no longer drops back to the old speckled radar for good after it sits in the background or a request fails (site/smooth.js, site/phone.js; future radar in ios/extras.js has the same look).
 - **Interactive map: Play, the step buttons and the hour slider are now above the map** (Wyatt asked), as on the classic page (site/imap.js, site/imap.css).
 - **RRFS: 22 more maps.** The RRFS has a More maps set like the GFS and Euro: storm energy, the cap, wind shear, spin, tornado and supercell indexes, updraft rotation, hail, the model's own snowfall, upper-air maps, simulated satellite and smoke. Drawn only after the normal RRFS run is finished (`RRFSPlus` in scripts/models.py).
 - **New About page, with Jason Middleton.** Wyatt and Jason have matching cards side by side, under a headline about what the site is. Bigger buttons for the social accounts. The page is now laid out in site/about.html itself; `nlAbout` in site/app.js only folds the legal text. Jason's circle shows JM until there is a photo: add site/jason.jpg and swap the `photofb` div for an img like Wyatt's.
