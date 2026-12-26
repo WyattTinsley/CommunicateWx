@@ -31,7 +31,9 @@ jobs:
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'Pro Max' in x['name']][-1])")
           echo "SIM=$ID" >> "$GITHUB_ENV"
           xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
+          xcrun simctl spawn "$ID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true   # Apple's one-time typing tip closed the keyboard
           xcrun simctl location "$ID" set 39.7392,-104.9903
+          xcrun simctl status_bar "$ID" override --time 9:41 --wifiBars 3 --cellularBars 4 --batteryState charged --batteryLevel 100 || true   # tidy pictures for the store
       - name: Build and tap through it
         run: |
           set -o pipefail

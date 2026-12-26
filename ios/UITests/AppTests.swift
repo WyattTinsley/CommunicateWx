@@ -4,7 +4,7 @@ import XCTest
 final class AppTests: XCTestCase {
     private let app = XCUIApplication()
 
-    override func setUp() { continueAfterFailure = false }
+    override func setUp() { continueAfterFailure = true }
 
     private func shot(_ name: String) {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -29,8 +29,12 @@ final class AppTests: XCTestCase {
         sleep(5)
         shot("1 first open")
         let box = app.webViews.textFields.firstMatch
-        box.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 60), "the keyboard didn't open")   // GitHub's Mac is slow: typing before this went nowhere
+        let keys = app.keyboards.firstMatch
+        for _ in 0..<4 {   // GitHub's Mac is slow, and Apple's typing tip can close the keyboard again
+            box.tap()
+            if keys.waitForExistence(timeout: 30) { sleep(5); if keys.exists { break } }
+        }
+        XCTAssertTrue(keys.exists, "the keyboard didn't open")
         sleep(3)
         app.typeText("14201")
         see("Buffalo, NY")
@@ -59,7 +63,7 @@ final class AppTests: XCTestCase {
         see("latest")   // only shown once the newest radar scan is in place
         sleep(6)
         shot("3 radar")
-        app.webViews.buttons["+12 hr"].firstMatch.tap()   // a test can't drag a web slider
+        app.webViews.buttons["12 hr ahead"].firstMatch.tap()   // a test can't drag a web slider
         see("model forecast")
         sleep(8)
         shot("3b future radar")
