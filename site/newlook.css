@@ -578,26 +578,13 @@ html.nl .nl-trnone{background:var(--bg);border-radius:16px;padding:10px 12px;mar
 html.nl.phone .nl-trhero{padding:24px 20px}html.nl.phone .nl-trswirl{display:none}html.nl.phone .nl-trhero h1{font-size:40px}
 html.nl.phone .nl-trgrid{grid-template-columns:1fr}
 
-/* ===== About v2 (Final mockup AboutB) ===== */
+/* ===== About (Dec 25 2026 mock): headline, two people side by side, why, follow, coffee, data and legal ===== */
 html.nl .nl-about main{max-width:1500px}
-html.nl .nl-about .ab-hero{background:var(--hd);color:#fff;border-radius:30px;padding:30px 36px;margin:4px 0 16px;gap:30px}
-html.nl .nl-about .ab-hero .photo{width:150px;height:150px;border-radius:50%;box-shadow:0 0 0 5px var(--acc);object-fit:cover}
-html.nl .nl-about .ab-hero h1{color:#fff;font-size:46px}
-html.nl .nl-about .ab-kick{color:var(--acc);font-weight:700}
-html.nl .nl-about .ab-role{color:#fff;font-weight:700}
-html.nl .nl-about .ab-lede{color:#cfdbe8}
-html.nl .nl-about .ab-sec{max-width:none;padding:22px 24px;margin:0;background:var(--pn);border-radius:var(--r);box-shadow:var(--sh)}
-html.nl .nl-about .ab-sec h2{font:700 26px "Barlow Condensed",sans-serif;margin:0 0 10px}
+html.nl .nl-about .ab-sec{max-width:none;padding:28px 26px;margin:0 0 16px;background:var(--pn);border-radius:var(--r);box-shadow:var(--sh)}
+html.nl .nl-about .ab-sec h2{font:700 30px "Barlow Condensed",sans-serif;margin:0 0 10px}
 html.nl .nl-about .ab-sec h2::before{display:none}
-html.nl .nl-about .ab-sec p{font-size:14.5px;line-height:1.6}
-html.nl .nl-ab2{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:16px;align-items:start;margin-bottom:16px}
-html.nl .nl-abcol{display:grid;gap:16px}
+html.nl .nl-about .ab-sec p{font-size:16px;line-height:1.6}
 html.nl .nl-ab3{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;margin:16px 0 30px}
-html.nl .nl-about .ab-social{grid-template-columns:1fr;gap:6px}
-html.nl .nl-about .ab-social a{flex-direction:row;justify-content:space-between;align-items:center;border:0;border-radius:999px;background:var(--bg);padding:9px 16px}
-html.nl .nl-about .ab-social b{font:500 14px Barlow,sans-serif}
-html.nl .nl-about .ab-social span{font-size:13.5px;font-weight:700;color:var(--blue)}
-html.nl .nl-about .ab-social a.soon span{color:var(--mute);font-weight:500}
 html.nl .nl-about .ab-give{display:flex;align-items:center;gap:18px;background:var(--hd);color:#fff}
 html.nl .nl-about .ab-give>div{flex:1}
 html.nl .nl-about .ab-give h2{color:#fff;font-size:22px;margin:0 0 4px}
@@ -609,10 +596,43 @@ html.nl .nl-abd{background:var(--bg);border-radius:18px;padding:10px 16px;margin
 html.nl .nl-abd summary{font-weight:700;cursor:pointer;font-size:14.5px}
 html.nl .nl-abd h3{font-size:15px;margin:12px 0 4px}
 html.nl .nl-abd p,html.nl .nl-abd li{font-size:13.5px}
-html.nl.phone .nl-ab2,html.nl.phone .nl-ab3{grid-template-columns:1fr}
-html.nl.phone .nl-about .ab-give{flex-wrap:wrap}
-html.nl.phone .nl-about .ab-hero{flex-direction:column;align-items:flex-start;padding:24px 20px}
+html.nl.phone .nl-ab3{grid-template-columns:1fr}
+html.nl.phone .nl-about .ab-give{flex-wrap:wrap}html.nl.phone .nl-about .ab-give>div{flex:1 1 200px}
 html.nl .nl-about .ab-sec h2{border-top:0;padding-top:0;display:block}
+html.nl .nl-about .ab-hero{display:flex;flex-flow:row wrap;align-items:center;gap:24px 48px;background:var(--hd);color:#fff;border-radius:30px;padding:38px 30px;margin:4px 0 26px}
+html.nl .nl-about .ab-hero>div{flex:3 1 300px;min-width:0}
+html.nl .nl-about .ab-hero h1{color:#fff;font-size:64px;line-height:1;margin:0 0 14px}
+html.nl .nl-about .ab-lede{color:#d7e2ee;font-size:18px;line-height:1.55;max-width:58ch}
+html.nl .nl-about ul.ab-free,html.nl .nl-about ul.ab-facts{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px}
+html.nl .nl-about ul.ab-free{flex:1 1 260px;font:700 21px/1 "Barlow Condensed",sans-serif}
+html.nl .nl-about .ab-free li{background:var(--pill);border-radius:999px;padding:13px 20px;margin:0}
+html.nl .nl-about .ab-free li:first-child{background:var(--acc);color:#111}
+html.nl .nl-about .ab-team>h2{font:700 36px/1.1 "Barlow Condensed",sans-serif;margin:0 0 14px;padding-left:14px}
+html.nl .nl-about .ab-people{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:16px}
+html.nl .nl-about .ab-card{flex:1 1 340px;min-width:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;gap:16px;background:var(--pn);border-radius:var(--r);box-shadow:var(--sh);padding:28px 26px}
+html.nl .nl-about .ab-card p{font-size:16px;line-height:1.6;margin:0}
+html.nl .nl-about .ab-top{display:flex;flex-wrap:wrap;align-items:center;gap:20px 24px}
+html.nl .nl-about .ab-card .photo{width:148px;height:148px;margin:5px;border-radius:50%;box-shadow:0 0 0 5px var(--acc);object-fit:cover;object-position:50% 20%;flex:none}
+html.nl .nl-about .ab-card .photofb{display:grid;place-items:center;background:var(--hd);color:#fff;font:700 54px/1 "Barlow Condensed",sans-serif}
+html.nl .nl-about .ab-card h3{font:700 38px/1 "Barlow Condensed",sans-serif;margin:0}
+html.nl .nl-about .ab-card .ab-role{font:600 20px/1.2 "Barlow Condensed",sans-serif;color:var(--mute);margin:6px 0 0}
+html.nl .nl-about .ab-facts li{background:#fdeebf;color:#4d3500;border-radius:999px;padding:7px 14px;margin:0;font-weight:600;font-size:14.5px}
+html.nl .nl-about .ab-chip{display:flex;align-items:center;gap:9px;min-height:44px;box-sizing:border-box;padding:6px 16px 6px 7px;margin-top:auto;border-radius:999px;background:var(--bg);color:var(--blue);font-size:15px;text-decoration:none}
+html.nl .nl-about .ab-chip svg{box-sizing:border-box;width:32px;height:32px;padding:7.5px;border-radius:50%;background:var(--hd);color:#fff}
+html.nl .nl-about .ab-chip b{color:var(--ink);font-weight:600}
+html.nl .nl-about .ab-why{display:flex;flex-wrap:wrap;gap:14px 40px}
+html.nl .nl-about .ab-why h2{flex:1 1 240px}
+html.nl .nl-about .ab-why>div{flex:3 1 300px;min-width:0}
+html.nl .nl-about .ab-why p{max-width:78ch;margin:0 0 12px}
+html.nl .nl-about .ab-social{display:flex;flex-wrap:wrap;gap:10px}
+html.nl .nl-about .ab-social li{flex:1 1 190px;min-width:0;margin:0}
+html.nl .nl-about .ab-social a{display:flex;flex-direction:row;align-items:center;gap:12px;border:0;border-radius:22px;padding:14px 16px;background:var(--hd);color:#fff}
+html.nl .nl-about .ab-social svg{flex:none}
+html.nl .nl-about .ab-social a>span{display:grid;gap:2px;min-width:0;color:inherit}
+html.nl .nl-about .ab-social b{font:700 22px/1 "Barlow Condensed",sans-serif}
+html.nl .nl-about .ab-social span span{font-size:14.5px;line-height:1.25;color:inherit;overflow-wrap:anywhere}
+html.nl .nl-about .ab-social a.ab-yt{background:#c4271a}html.nl .nl-about .ab-social a.ab-fb{background:#1c5fa8}html.nl .nl-about .ab-social a.ab-x{background:var(--pill)}html.nl .nl-about .ab-social a.ab-mail{background:var(--acc);color:#111}
+html.nl.phone .nl-about .ab-hero{padding:30px 24px}html.nl.phone .nl-about .ab-hero h1{font-size:46px}
 html.nl .nl-trswirl{margin-left:auto;margin-right:30px}
 html.nl .tpick{display:flex!important;flex-wrap:wrap;align-items:center;gap:10px 24px}
 html.nl .tpick>.tprow:first-child{flex:1 1 auto;flex-wrap:nowrap}

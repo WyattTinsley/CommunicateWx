@@ -25,9 +25,9 @@ def sub(pattern, new, text):
 
 
 def app_script():
-    """phone.js with extras.js inside its block, after its last function and before it starts drawing."""
+    """phone.js with extras.js and picks.js inside its block, after its last function and before it starts drawing."""
     t = (SITE / "phone.js").read_text()
-    extras = (HERE / "extras.js").read_text()
+    extras = (HERE / "extras.js").read_text() + (HERE / "picks.js").read_text()
     t = sub(r"(?=\n// ---- start: a town already picked)", "\n" + extras, t)
     t = sub(r"\n    try\{const j=await J\(IEM\+\"/data/gis/images/4326/hrrr/refp_1080.*?(?=P\.now=P\.length-1;)", "\n    try{const F=await futureHours();", t)
     t = sub(r"\?420:650\)", "?420:400)", t)   # an hour of future radar in 0.4 s: 48 hours in about 20

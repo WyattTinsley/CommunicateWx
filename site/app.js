@@ -1346,10 +1346,10 @@ function nlModels(){const bar=document.querySelector(".modwrap .vbar"),vmid=docu
   // title row from the Final mockup: Models, the model groups, then Run and Region on the right
   const h1=document.querySelector("main>h1"),mt=document.querySelector(".mtabwrap"),sel=document.querySelector(".modwrap .selbar"),sw2=document.querySelector(".mapkind");
   if(h1&&mt){const row=h("div",{class:"nl-mtitle"});h1.before(row);row.append(...[h1,sw2,mt].filter(Boolean));if(sel)row.append(sel)}}
-// New look, About (Final mockup AboutB): same words, rearranged into cards; the legal text folds into sections
+// About: the legal text folds into sections, beside where the data comes from (the rest of the page is laid out in about.html)
 function nlAbout(){
-  const q=c=>document.querySelector(c),secs=[...document.querySelectorAll("main .ab-sec")],by=t=>secs.find(x=>(x.querySelector("h2")||{}).textContent===t);
-  const story=by("My story"),why=by("Why I built CommunicateWeather"),follow=by("Follow along"),give=q(".ab-give"),nw=q(".ab-new"),data=q(".ab-data"),legal=q(".ab-legal"),hero=q(".ab-hero");if(!story||!legal)return;
+  const q=c=>document.querySelector(c);
+  const give=q(".ab-give"),nw=q(".ab-new"),data=q(".ab-data"),legal=q(".ab-legal"),why=q(".ab-why");if(!why||!legal)return;
   document.body.classList.add("nl-about");
   const nwl=nw&&nw.querySelector("a");if(nwl&&data){nwl.textContent="What's new on the site →";data.append(h("p",{class:"nl-abnew"},[nwl]));nw.remove()}
   const G=[["Not an official forecast · No warranty",[]],["Data sources and credits",[]],["Privacy and copyright",[]]],map={"Not an official forecast":0,"No warranty":0,"Data sources and credits":1,"Privacy":2,"Copyright":2};
@@ -1358,8 +1358,7 @@ function nlAbout(){
   legal.replaceChildren(h2,...G.map(([t,els],i)=>h("details",{class:"nl-abd",...(i===0&&location.hash==="#legal"?{open:true}:{})},[h("summary",{text:t}),...els])),h("p",{class:"note",text:"For warnings, always go to the National Weather Service. In an emergency, call 911."}));
   const gp=give.querySelector("p:not(.note)"),gn=give.querySelector(".note"),gb=give.querySelector(".btn"),gh=give.querySelector("h2");
   give.replaceChildren(h("span",{class:"nl-abcup",text:"☕"}),h("div",{},[gh,gp,gn]),gb);
-  const two=h("div",{class:"nl-ab2"},[story,h("div",{class:"nl-abcol"},[why,follow])]),three=h("div",{class:"nl-ab3"},[data,legal]);
-  hero.after(two);two.after(give);give.after(three)}
+  give.after(h("div",{class:"nl-ab3"},[data,legal]))}
 // New look, Home (Final mockup): satellite in a rounded box beside the title, pill links, cards, dark footer card
 function nlHome(){
   const hero=document.querySelector(".home .hero"),sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");
@@ -1404,7 +1403,7 @@ async function init(){
   if(["obs","race","accuracy"].includes(D.page)){document.getElementById("tick")?.remove();({obs:window.obsPage,race:window.racePage,accuracy:window.accuracyPage})[D.page]();return}
   if(D.page==="guide"){document.getElementById("tick").remove();return}      // search landing pages (aigfs-maps.html etc.): plain text and links
   if(D.page==="whatsnew"){document.getElementById("tick").remove();whatsNew();return}
-  if(D.page==="about"){document.getElementById("tick").remove();photoFallback(".ab-hero .photo");
+  if(D.page==="about"){document.getElementById("tick").remove();photoFallback(".ab-people img.photo");
     document.querySelectorAll("a[data-todo]").forEach(a=>{if(a.getAttribute("href")!=="#")return;a.removeAttribute("href");a.classList.add("soon");a.setAttribute("aria-disabled","true");
       const sp=a.querySelector("span");if(sp)sp.textContent="Coming soon";else a.append(h("span",{text:"Coming soon"}))});nlAbout();return}
   if(D.page!=="mjo")document.getElementById("tick").remove();

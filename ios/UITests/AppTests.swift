@@ -26,12 +26,19 @@ final class AppTests: XCTestCase {
     func test1PickTownRadarAndReopen() {
         app.launch()
         see("Where are you?")
+        sleep(5)
         shot("1 first open")
         let box = app.webViews.textFields.firstMatch
         box.tap()
-        box.typeText("14201")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 60), "the keyboard didn't open")   // GitHub's Mac is slow: typing before this went nowhere
+        sleep(3)
+        app.typeText("14201")
         see("Buffalo, NY")
+        shot("1b town search")
         app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Buffalo, NY'")).firstMatch.tap()
+        see("You're all set")
+        shot("1c first setup")
+        app.webViews.buttons["See my weather"].firstMatch.tap()
         see("Hour by hour")
         see("Feels like")
         sleep(6)
@@ -71,6 +78,10 @@ final class AppTests: XCTestCase {
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow While Using App"]
         if allow.waitForExistence(timeout: 15) { allow.tap() }
         see("Denver")
+        let done = app.webViews.buttons["See my weather"].firstMatch   // only on a first open
+        if done.waitForExistence(timeout: 5) { done.tap() }
+        see("Hour by hour")
+        sleep(10)
         shot("8 my location")
     }
 
