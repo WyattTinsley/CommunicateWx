@@ -57,7 +57,7 @@ def clean(j):
         for p in j["places"][:12]:
             la, lo = float(p["la"]), float(p["lo"])
             if not (-20 < la < 75 and (-180 <= lo < -60 or 130 < lo <= 180)) or not re.fullmatch(r"[a-z0-9-]{1,80}", p["id"]) or not re.fullmatch(r"[A-Z]{2}", p["st"]): raise ValueError("place")
-            places.append({"id": p["id"], "n": str(p["n"])[:60], "st": p["st"], "la": round(la, 3), "lo": round(lo, 3)})
+            places.append({"id": p["id"], "n": str(p["n"])[:60], "st": p["st"], "la": round(la, 2), "lo": round(lo, 2)})
         q = j.get("quiet"); q = [int(q[0]) % 24, int(q[1]) % 24] if q else None
         return {"token": j["token"], "tz": j["tz"], "places": places, "soon": bool(j["soon"]), "types": [t for t in TYPES if t in j["types"]], "more": bool(j["more"]), "quiet": q}
     except ValueError: raise
