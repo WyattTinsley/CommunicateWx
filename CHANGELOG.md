@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **Full soundings.** The sounding window on the Models page has a Simple / Full switch. Full adds storm energy (CAPE) for three kinds of air, wind shear, spin, a hodograph with storm motion, the path of rising air, wet bulb and the snow growth zone, plus Save picture and Copy numbers (site/sounding.js; numbers checked against the MetPy library on nine real balloons).
+- **Weather balloons on Observations.** Every US balloon launch of the last five days on a map, each with a full sounding and a level table, and any of seven models' forecast drawn on top (`balloons` in site/sounding.js).
 - **Meteograms: a Short-range tab.** Hour-by-hour charts for the HRRR, RRFS and NBM at any airport, and one chart with all three together (`drawShort` in site/meteo.js). The NBM numbers come from the National Weather Service's own text guidance, read at every site build (`nbm_points` in scripts/build.py, data/nbm/).
 - **Your town on every model map, and a Layers menu.** The My town button marks your town on the classic maps and shows the map's value there, read from the map's own colors. Layers adds county lines, highways, numbers at cities, UTC times and more keyboard shortcuts (site/mapx.js, site/mapgeo/roads.json).
 - **Fixed: NWS Outlooks, Your town, said "No storms expected" for nearly every town**, and the flooding and long-range cards had the same fault. The step that makes the outlook shapes smaller threw away every shape bigger than a sliver (`_simplify` in scripts/build.py). A day whose feed is missing now says "Not available right now" instead of "none".
