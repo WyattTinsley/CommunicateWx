@@ -28,3 +28,31 @@ let FY=null,used=0;ACT.fold=()=>{if(Date.now()-used>700)fold(!FOLD)};   // a cli
 document.addEventListener("pointerdown",e=>{const h=e.target.closest&&e.target.closest(".fh");FY=h?e.clientY:null;if(h)try{h.setPointerCapture(e.pointerId)}catch(x){}});
 document.addEventListener("pointerup",e=>{if(FY==null)return;const d=e.clientY-FY;FY=null;used=Date.now();fold(Math.abs(d)>14?d>0:!FOLD)});
 document.addEventListener("pointercancel",()=>FY=null);
+
+// ---- The welcome tour, once, on the first Today screen with weather on it (the website has the same kind of tour). More can show it again.
+const TOUR=[["","Welcome to CommunicateWeather","Want a quick look around? It takes about 30 seconds."],
+  ["#screen .hero","Right now","What it's doing in your town this minute, and what's coming next in plain words."],
+  ["#screen .hs","Hour by hour","Swipe sideways to see the hours ahead. Rain and Wind switch what's under each temperature."],
+  ["#screen .hero [data-act=switch]","Your places","Tap the pin or the town's name to switch towns or add another one."],
+  ['#tabs [data-tab="forecast"]',"Forecast","Hourly, daily and weekly charts with every number. Slide your finger across a chart to read it."],
+  ['#tabs [data-tab="radar"]',"Radar","Live radar, and the future radar after it. Slide the timeline to go forward or back."],
+  ['#tabs [data-tab="alerts"]',"Alerts","Every warning for the towns you saved. You can also pick which alerts your phone gets."],
+  ['#tabs [data-tab="more"]',"More","Trip check, settings, help and more. You can watch this tour again from here."]];
+let TR=null;const tourSeen=()=>{try{return localStorage.getItem("cwxapp1.tour")}catch(e){return 1}};
+function tourPlace(){if(!TR)return;const a=$("#app").getBoundingClientRect(),el=TR.L[TR.i][0]&&$(TR.L[TR.i][0]),hole=TR.w.firstChild,card=TR.w.lastChild,H=a.height;card.classList.toggle("mid",!el);
+  if(!el){Object.assign(hole.style,{left:"50%",top:"50%",width:0,height:0});card.style.top="";return}
+  const r=el.getBoundingClientRect(),t=Math.max(0,r.top-a.top-5),b=Math.min(H,r.bottom-a.top+5),l=Math.max(0,r.left-a.left-5),ch=card.offsetHeight;
+  Object.assign(hole.style,{left:l+"px",top:t+"px",width:Math.min(a.width,r.right-a.left+5)-l+"px",height:b-t+"px"});
+  card.style.top=(b+14+ch<H-12?b+14:Math.max(54,t-14-ch))+"px"}
+function tourGo(d){const n=TR.i+d,L=TR.L;if(n>=L.length)return tourEnd();TR.i=Math.max(0,n);const[s,t,p]=L[TR.i],el=s&&$(s);if(el&&el.closest("#screen"))el.scrollIntoView({block:"center"});
+  TR.w.lastChild.innerHTML=`<small>${TR.i+1} of ${L.length}</small><h2 id="tour-t">${t}</h2><p>${p}</p><div class="sp"><button class="tq" data-act="tourend">${TR.i?"Close":"Skip tour"}</button><span>${TR.i?'<button class="btn q" data-act="tourback">Back</button>':""}<button class="btn" data-act="tournext">${TR.i===L.length-1?"Done":TR.i?"Next":"Show me around"}</button></span></div>`;
+  tourPlace();TR.w.lastChild.focus({preventScroll:true})}
+const tourRest=v=>["#screen","#tabs","#ws"].forEach(s=>{const e=$(s);if(e)e.inert=v});   // nothing behind the tour can be tapped or read aloud
+function tourStart(){if(TR)return;try{localStorage.setItem("cwxapp1.tour","1")}catch(e){}const w=document.createElement("div");w.id="tour";w.innerHTML='<div class="th"></div><section class="tc" role="dialog" aria-modal="true" aria-labelledby="tour-t" tabindex="-1"></section>';
+  $("#app").append(w);TR={w,i:0,L:TOUR.filter(x=>!x[0]||$(x[0]))};tourRest(true);tourGo(0)}
+function tourEnd(){if(!TR)return;TR.w.remove();TR=null;tourRest(false);$("#screen").scrollTop=0}
+ACT.tourend=tourEnd;ACT.tournext=()=>TR&&tourGo(1);ACT.tourback=()=>TR&&tourGo(-1);ACT.tour=()=>{go({tab:"today",sub:""});tourStart()};
+addEventListener("resize",tourPlace);addEventListener("popstate",tourEnd);
+{const d=draw;let t;const ready=()=>S.tab==="today"&&!S.sub&&S.mine.length&&ok(city())&&$("#sheet").hidden;
+  draw=k=>{d(k);if(TR)tourPlace();else if(!tourSeen()&&ready()){clearTimeout(t);t=setTimeout(()=>{if(!tourSeen()&&ready())tourStart()},700)}}}
+{const m=PG.more;PG.more=()=>m().replace(/(<section class="card" style="padding:4px 16px">)(<button class="row" data-(?:sub|act|go)="about")/,`$1${doRow("tour","info","y","Show me around","The 30-second tour of the app")}$2`)}
