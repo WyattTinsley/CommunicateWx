@@ -29,6 +29,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIViewControllerBasedStatusBarAppearance: true
         ITSAppUsesNonExemptEncryption: false
+        NSSupportsLiveActivities: true
         NSLocationWhenInUseUsageDescription: Finds the forecast, radar and warnings for where you are.
     entitlements:
       path: App/App.entitlements

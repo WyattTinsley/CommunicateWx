@@ -35,6 +35,13 @@ private struct FamilyView: View {
 }
 
 @main
+struct AllWidgets: WidgetBundle {
+    var body: some Widget {
+        TownWidget()
+        TimerWidget()
+    }
+}
+
 struct TownWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "town", provider: Provider()) { entry in
