@@ -37,7 +37,7 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(keys.exists, "the keyboard didn't open")
         sleep(3)
         app.typeText("14201")
-        see("Buffalo, NY")
+        see("Buffalo, NY", 150)   // typing has taken over 40 seconds on GitHub's Mac
         shot("1b town search")
         app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Buffalo, NY'")).firstMatch.tap()
         see("You're all set")
