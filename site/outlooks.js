@@ -106,6 +106,15 @@ function outlooksPage(){
 }
 // New look: every outlook for one town, in plain words. Shapes come from data/ol.json (built from SPC, WPC and CPC every 15 minutes).
 function olInside(pt,rings){let c=false;const[x,y]=pt;for(const r of rings)for(let i=0,j=r.length-1;i<r.length;j=i++){const[xi,yi]=r[i],[xj,yj]=r[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+// Snow and ice for the town, day by day, from the local National Weather Service office's own forecast grid (api.weather.gov)
+async function winterRows(lat,lon,a){
+  const p=(await nwsJ(`/points/${lat.toFixed(4)},${lon.toFixed(4)}`)).properties,g=(await nwsJ(p.forecastGridData.replace(NWS,""))).properties,tz=p.timeZone;
+  const key=t=>new Intl.DateTimeFormat("en-CA",{timeZone:tz}).format(new Date(t)),D=[0,1,2].map(i=>key(Date.now()+i*864e5));
+  const sum=k=>{const s=[0,0,0];let any=false;((g[k]||{}).values||[]).forEach(v=>{const[t,d]=v.validTime.split("/"),m=/P(?:(\d+)D)?T?(?:(\d+)H)?/.exec(d),n=(+(m[1]||0)*24+ +(m[2]||0))||1;any=true;
+    for(let i=0;i<n;i++){const T=Date.parse(t)+i*36e5,j=D.indexOf(key(T));if(j>=0&&T>Date.now()-36e5)s[j]+=(v.value||0)/n/25.4}});if(!any)throw 0;return s};      // hours already gone don't count, so "Today" is what is still to come
+  const sn=sum("snowfallAmount"),ic=sum("iceAccumulation");
+  return D.map((_,i)=>{const s=sn[i],z=ic[i],ice=z>=.01?`ice ${z<.1?"under 0.1":z.toFixed(1)} in`:"",r=s<.1?"":s<1?"under 1 in of snow":s<2?"about 1 in of snow":`about ${Math.round(s)} in of snow`;
+    return{t:r||ice?(x=>x[0].toUpperCase()+x.slice(1))([r,ice].filter(Boolean).join(", ")):"No snow or ice expected",c:z>=.25?"#c400c4":z>=.01?"#d8438f":s>=6?"#1b3f9c":s>=1?"#2467c9":s>=.1?"#6fa8e8":"#8aa0b3"}})}
 async function olTown(box,goTab){
   const DET=((typeof M!=="undefined"&&M.models)||[]).filter(m=>m.meteo&&m.meteo.length);
   if(!DET.length){box.replaceChildren(h("p",{class:"note",text:"Town data isn't loaded yet. Try again in a minute."}));return}
@@ -126,19 +135,26 @@ async function olTown(box,goTab){
     if(!OL||lat==null){cards.replaceChildren(h("p",{class:"note",text:"The town view isn't ready yet. The other tabs have the full maps."}));return}
     const pt=[lon,lat],hit=k=>(OL[k]||[]).filter(f=>olInside(pt,f.r));
     const SPC={TSTM:[0,"Thunderstorms possible","#55bb55"],MRGL:[1,"Level 1 of 5: Marginal","#2e8b57"],SLGT:[2,"Level 2 of 5: Slight","#e8c000"],ENH:[3,"Level 3 of 5: Enhanced","#ee8a00"],MDT:[4,"Level 4 of 5: Moderate","#e03a3a"],HIGH:[5,"Level 5 of 5: High","#c400c4"]};
-    const spc=d=>{const f=hit("spc"+d).map(x=>SPC[x.k]).filter(Boolean).sort((a,b)=>b[0]-a[0])[0];return f?{t:f[1],c:f[2],lv:f[0]}:{t:"No storms expected",c:"#8aa0b3",lv:-1}};
+    const spc=d=>{if(!OL["spc"+d])return {t:"Not available right now",c:"#8aa0b3",lv:-1};const f=hit("spc"+d).map(x=>SPC[x.k]).filter(Boolean).sort((a,b)=>b[0]-a[0])[0];return f?{t:f[1],c:f[2],lv:f[0]}:{t:"No storms expected",c:"#8aa0b3",lv:-1}};
     const ERO=[["High",4,"Level 4 of 4: High","#c400c4"],["Moderate",3,"Level 3 of 4: Moderate","#e03a3a"],["Slight",2,"Level 2 of 4: Slight","#e8c000"],["Marginal",1,"Level 1 of 4: Marginal","#2e8b57"]];
-    const ero=d=>{const ks=hit("ero"+d).map(x=>x.k||"");const r=ERO.find(([w])=>ks.some(k=>k.startsWith(w)));return r?{t:r[2],c:r[3],lv:r[1]}:{t:"No flooding rain expected",c:"#8aa0b3",lv:0}};
-    const cpc=(k,up,dn)=>{const f=hit(k).sort((a,b)=>(b.p||0)-(a.p||0))[0];if(!f||f.k==="Normal"||!f.p)return{t:f&&f.k==="Normal"?"Near normal":"No lean either way",c:"#8aa0b3"};
+    const ero=d=>{if(!OL["ero"+d])return {t:"Not available right now",c:"#8aa0b3",lv:-1};const ks=hit("ero"+d).map(x=>x.k||"");const r=ERO.find(([w])=>ks.some(k=>k.startsWith(w)));return r?{t:r[2],c:r[3],lv:r[1]}:{t:"No flooding rain expected",c:"#8aa0b3",lv:0}};
+    const cpc=(k,up,dn)=>{if(!OL[k])return {t:"Not available right now",c:"#8aa0b3",lv:-1};const f=hit(k).sort((a,b)=>(b.p||0)-(a.p||0))[0];if(!f||f.k==="Normal"||!f.p)return{t:f&&f.k==="Normal"?"Near normal":"No lean either way",c:"#8aa0b3"};
       const a=f.k==="Above";return{t:`Leaning ${a?up:dn} (${Math.round(f.p)}% chance)`,c:a?(up==="warmer"?"#e0562a":"#2f8f5b"):(up==="warmer"?"#2f6fe0":"#b07a2a")}};
     const days=["Today","Tomorrow","Day 3"],row=(lab,v)=>h("li",{},[h("i",{class:"nl-dot",style:"background:"+v.c}),h("span",{text:lab}),h("b",{text:v.t})]);
     const card=(title,k,icon,rows,note)=>h("button",{class:"nl-olc",onclick(){goTab(k)}},[h("div",{class:"nl-olh"},[h("span",{class:"nl-oli",text:icon}),h("b",{text:title}),h("span",{class:"nl-olgo",text:"Full map ›"})]),h("ul",{},rows),...(note?[h("p",{text:note})]:[])]);
     const sv=[1,2,3].map(spc),fl=[1,2,3].map(ero);
+    // fire weather: the day's worst area this town is in. A day the feed didn't have says so instead of "none".
+    const fire=d=>{if(!OL["fire"+d])return{t:"Not available right now",c:"#8aa0b3",lv:0};const n=hit("fire"+d).map(x=>`${x.k||""} ${x.n||""}`.toLowerCase());
+      return n.some(x=>/extreme/.test(x))?{t:"Extremely critical",c:"#c400c4",lv:3}:n.some(x=>/crit/.test(x))?{t:"Critical",c:"#e03a3a",lv:2}:n.some(x=>/dry|thunder|iso|sct|scatt/.test(x))?{t:"Dry lightning possible",c:"#a0622a",lv:1}:n.some(x=>/elev/.test(x))?{t:"Elevated",c:"#ee8a00",lv:1}:{t:"No fire weather concern",c:"#8aa0b3",lv:0}};
+    const fr=[1,2,3].map(fire),wBox=card("Winter","winter","❄",days.map(d=>row(d,{t:"Checking…",c:"#8aa0b3"})),null);
     cards.replaceChildren(
       card("Severe storms","severe","⚡",sv.map((v,i)=>row(days[i],v)),sv.some(v=>v.lv>=2)?"Level 2 or higher: keep an eye on watches and warnings that day.":null),
       card("Rain & flooding","rain","☔",fl.map((v,i)=>row(days[i],v)),fl.some(v=>v.lv>=2)?"Level 2 or higher: flash flooding is possible, mainly in low spots and along creeks.":null),
+      wBox,
+      card("Fire weather","fire","🔥",fr.map((v,i)=>row(days[i],v)),fr.some(v=>v.lv>=2)?"Critical or higher: a fire could spread fast. Skip burning and anything that throws sparks.":null),
       card("Warm or cold ahead","temps","🌡",[row("6–10 days",cpc("c610t","warmer","colder")),row("8–14 days",cpc("c814t","warmer","colder"))],"Compared with normal for this time of year, not exact temperatures."),
       card("Wet or dry ahead","temps","💧",[row("6–10 days",cpc("c610p","wetter","drier")),row("8–14 days",cpc("c814p","wetter","drier"))],null));
-    foot.replaceChildren("From the Storm Prediction Center, Weather Prediction Center and Climate Prediction Center. Checked ",new Date(Date.parse(OL.at)||Date.now()).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}),". Tap a card for the full map.")}
+    winterRows(lat,lon,a).then(W=>wBox.querySelector("ul").replaceChildren(...W.map((v,i)=>row(days[i],v)))).catch(()=>wBox.querySelector("ul").replaceChildren(...days.map(d=>row(d,{t:"Not available right now",c:"#8aa0b3"}))));
+    foot.replaceChildren("From the local National Weather Service office, the Storm Prediction Center, Weather Prediction Center and Climate Prediction Center. Checked ",new Date(Date.parse(OL.at)||Date.now()).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}),". Tap a card for the full map.")}
   run()}
 window.outlooksPage=outlooksPage;

@@ -229,6 +229,27 @@ const GUIDES=[
 // New look (Final mockup LearnB): search first, then six topic bubbles; the tools and guides open below when picked
 const NL_TOPICS=[["🧭","Start here",["maps","trust","meteograms","ensembles"]],["❄️","Winter",["snow","ptype","540","lake"]],["⛈️","Radar & storms",["radar","severe","qpf","dew"]],
   ["🖥️","Models",["models","ai","nbm","runs","spread"]],["🎈","Upper air",["500mb","vort","850t","sounding","barbs"]],["🏡","Your town",["@real","@sim","mslp","pattern"]]];
+// Progress: which guides were read and the best score on each topic's three questions. This device only: localStorage "cwx.learn".
+const LP={get(){try{const p=JSON.parse(localStorage.getItem("cwx.learn")||"{}");return{r:p.r||{},q:p.q||{}}}catch(e){return{r:{},q:{}}}},set(p){try{localStorage.setItem("cwx.learn",JSON.stringify(p))}catch(e){}}};
+// Three quick questions per topic: [question, answers, index of the right one, why]
+const QUIZ={"Start here":[["What does the \"valid time\" on a model map mean?",["When the model started","The moment the map is showing","When the map was uploaded"],1,"The init time is when the run started; the valid time is the moment the map is for."],
+    ["45 of 50 ensemble members show over an inch of rain. That means:",["High confidence in a wet day","A coin flip","The model is broken"],0,"When most members agree, you can be confident."],
+    ["What is a day 10 forecast good for?",["Exact snow totals","Hour-by-hour timing","The general pattern, like colder than normal"],2,"Past about a week, trust trends and patterns, not details."]],
+  "Winter":[["The Kuchera method usually shows less snow than 10:1 when the storm is:",["Close to freezing","Very cold","Very windy"],0,"Warm, wet snow has a low ratio, so Kuchera cuts the totals."],
+    ["Snow melts in a warm layer, then falls through a deep cold layer near the ground. What lands?",["Freezing rain","Sleet","Plain rain"],1,"A deep cold layer has time to refreeze the drops into ice pellets."],
+    ["What decides which town a lake-effect band buries?",["Wind direction","The time of day","The town's population"],0,"A small shift in the wind moves the whole band."]],
+  "Radar & storms":[["Why can radar show nothing while it is lightly snowing far from the radar?",["Snow is invisible to radar","The beam passes over the top of it","The radar is off in winter"],1,"The beam climbs as it travels, so it can overshoot low snow."],
+    ["Which mix best supports long-lived supercells?",["Low CAPE and calm winds","High CAPE and strong wind shear","Low dew points"],1,"Instability lifts the air, and shear keeps the storm organized."],
+    ["Which number best tells you how muggy it feels?",["Relative humidity","Dew point","Pressure"],1,"Dew point doesn't drop just because the afternoon warmed up."]],
+  "Models":[["12Z in winter is what time Eastern?",["7 a.m.","Noon","5 p.m."],0,"Eastern Standard Time is five hours behind UTC."],
+    ["Why does the National Blend rarely show a huge storm?",["It only covers summer","Blending many models smooths out extremes","It runs once a week"],1,"That makes it a good sanity check on one wild model run."],
+    ["Where the ensemble spread is large, the forecast is:",["Most certain","Least certain","Always too warm"],1,"Spread shows where the members disagree."]],
+  "Upper air":[["Lines dip south in a U shape on the 500 mb map. That is a:",["Trough","Ridge","Front"],0,"Troughs bring cooler air, clouds and storms, mostly on their east side."],
+    ["A wind barb has one triangle and two long flags. The speed is:",["25 knots","52 knots","70 knots"],2,"A triangle is 50 and each long flag is 10."],
+    ["On a sounding, the temperature and dew point lines touch. That layer is:",["Very dry","Saturated, usually cloud","Below freezing"],1,"When they meet, the air is holding all the water it can."]],
+  "Your town":[["Isobars packed close together mean:",["Strong wind","Fog","Calm weather"],0,"The tighter the lines, the bigger the pressure change and the stronger the wind."],
+    ["Around a low in the Northern Hemisphere, the air spins:",["Clockwise","Counterclockwise","Straight in"],1,"Clockwise is around highs."],
+    ["A strongly negative NAO makes what more likely in the eastern US?",["Cold air","Hurricanes","Drought"],0,"High pressure near Greenland lets Arctic air drop south."]]};
 function nlLearnHome(show){
   const tname=id=>id==="@sim"?"Rain, snow or ice? Try it":id==="@real"?"Why your town gets what it gets":((GUIDES.find(g=>g[0]===id)||[])[1]||id);
   const open=id=>{if(id[0]==="@"){show(id.slice(1));setTimeout(()=>document.getElementById(id.slice(1))?.scrollIntoView({behavior:"smooth"}),40);return}
@@ -242,9 +263,25 @@ function nlLearnHome(show){
   const quick=[["Rain or snow simulator","@sim"],["Why my town gets what it gets","@real"],["Snow ratios","snow"],["Reading radar","radar"]].map(([t,id])=>h("button",{text:t,onclick(){open(id)}}));
   const hero=h("section",{class:"nl-lhero"},[h("h1",{text:"What do you want to understand?"}),h("div",{class:"nl-lsearch"},[inp,h("button",{class:"nl-lgo",text:"Search",onclick(){find();inp.focus()}})]),h("div",{class:"nl-lquick"},quick),res]);
   const grid=h("div",{class:"nl-ltopics"},NL_TOPICS.map(([ic,t,ids])=>h("div",{class:"nl-ltopic"},[h("span",{class:"nl-lti",text:ic}),h("h2",{text:t}),
-    h("ul",{},ids.map(id=>h("li",{},[h("button",{text:tname(id),onclick(){open(id)}})]))),h("button",{class:"nl-lmore",text:`${ids.length} guides ›`,onclick(){open(ids[0])}})])));
+    h("ul",{},ids.map(id=>h("li",{},[h("button",{text:tname(id),"data-g":id,onclick(){open(id)}})]))),h("div",{class:"nl-lft"},[h("button",{class:"nl-lmore",text:`${ids.length} guides ›`,onclick(){open(ids[0])}}),h("button",{class:"nl-lqb","data-q":t,onclick(){quiz(t)}})])])));
+  const prog=h("div",{class:"nl-lprog"}),qbox=h("section",{class:"nl-lquiz",hidden:true});
+  // what's read, how far along, and each topic's quick check
+  function paint(){const p=LP.get(),n=GUIDES.filter(g=>p.r[g[0]]).length,tot=Object.values(p.q).reduce((a,b)=>a+b,0),pc=Math.round(n/GUIDES.length*100);
+    grid.querySelectorAll("[data-g]").forEach(b=>b.classList.toggle("read",!!p.r[b.dataset.g]));grid.querySelectorAll("[data-q]").forEach(b=>{const s=p.q[b.dataset.q];b.textContent=s==null?"Quick check":`${s} of 3 right`;b.classList.toggle("done",s===3)});
+    prog.replaceChildren(h("div",{},[h("b",{text:`${n} of ${GUIDES.length} guides read`}),h("span",{text:tot?`${tot} of ${NL_TOPICS.length*3} quick check answers right`:"Tap Mark as read at the end of a guide, then try a quick check."})]),h("div",{class:"nl-lbar",role:"progressbar","aria-valuenow":pc,"aria-valuemin":0,"aria-valuemax":100,"aria-label":"Guides read"},[h("i",{style:`width:${pc}%`})]),
+      n||tot?h("button",{text:"Start over",onclick(){if(this.dataset.s){LP.set({r:{},q:{}});dispatchEvent(new Event("cwx-learn"))}else{this.dataset.s=1;this.textContent="Tap again to clear"}}}):null)}
+  function quiz(t){const Q=QUIZ[t];let i=0,ok=0;qbox.hidden=false;
+    const ask=()=>{const[q,A,r,why]=Q[i],fb=h("div",{class:"nl-lfb","aria-live":"polite"}),B=A.map((x,k)=>h("button",{type:"button",text:x,onclick(){B.forEach((b,j)=>{b.disabled=true;if(j===r)b.classList.add("ok")});if(k===r)ok++;else this.classList.add("no");
+          fb.append(h("p",{},[h("b",{text:k===r?"Right. ":"Not quite. "}),why]),h("button",{class:"nl-lnext",type:"button",text:i<2?"Next question":"See my score",onclick(){i++;i<3?ask():end()}}))}}));
+        qbox.replaceChildren(h("div",{class:"nl-lqh"},[h("b",{text:`${t}: question ${i+1} of 3`}),h("button",{"aria-label":"Close",text:"×",onclick(){qbox.hidden=true}})]),h("h2",{text:q}),h("div",{class:"nl-lqa"},B),fb)};
+    const end=()=>{const p=LP.get();p.q[t]=Math.max(p.q[t]||0,ok);LP.set(p);paint();qbox.replaceChildren(h("h2",{text:`${ok} of 3 right`}),h("p",{text:ok===3?`You know your ${t.toLowerCase()==="start here"?"basics":t.toLowerCase()}. Pick another topic.`:"Read the guides in this topic and try again. Your best score is kept."}),h("div",{class:"nl-lqa"},[h("button",{type:"button",text:"Try again",onclick(){quiz(t)}}),h("button",{type:"button",text:"Close",onclick(){qbox.hidden=true}})]))};
+    ask();qbox.scrollIntoView({block:"center",behavior:"smooth"})}
+  addEventListener("cwx-learn",paint);paint();
   const path=h("div",{class:"nl-lpath"},[h("span",{class:"nl-lpi",text:"🎓"}),h("div",{},[h("b",{text:"New to weather maps?"}),h("span",{text:'Read the four "Start here" guides in order, about 10 minutes total.'})]),h("button",{text:document.documentElement.classList.contains("phone")?"Start":"Start the path",onclick(){open("maps")}})]);
-  app.append(hero,grid,path)}
+  app.append(hero,prog,qbox,grid,path)}
+function readBtn(id){const nx=NL_TOPICS.flatMap(t=>t[2]).filter(x=>x[0]!=="@"),n=nx[nx.indexOf(id)+1],nt=n&&(GUIDES.find(g=>g[0]===n)||[])[1];
+  const b=h("button",{type:"button",class:"nl-lread",onclick(){const p=LP.get();if(p.r[id])delete p.r[id];else p.r[id]=1;LP.set(p);dispatchEvent(new Event("cwx-learn"))}}),pt=()=>{const on=!!LP.get().r[id];b.textContent=on?"✓ Read":"Mark as read";b.setAttribute("aria-pressed",String(on))};pt();addEventListener("cwx-learn",pt);
+  return h("div",{class:"nl-lrow"},[b,nt?h("button",{type:"button",class:"nl-lnx",text:`Next: ${nt} ›`,onclick(){document.getElementById(n).scrollIntoView({behavior:"smooth"})}}):null])}
 function learnPage(){
   app.append(h("h1",{text:"Learn"}),glossify(h("p",{class:"lede",text:"Short, plain-English guides to reading weather maps and models, plus hands-on tools. The dotted words anywhere on the site have quick definitions: hover or tap them."})));
   const TABS=[["sim","Rain, snow or ice? Try it","Move two sliders and watch what falls"],["real","Why your town gets what it gets","Real model temperatures for your town"],["guides","Guides","24 short guides: maps, models, snow, severe weather and more"]];
@@ -280,7 +317,7 @@ function learnPage(){
   realProfile(panes.real);
   // ---- guides
   panes.guides=h("div",{id:"guides"},[h("nav",{class:"ltoc","aria-label":"Guides"},GUIDES.map(([id,t])=>h("a",{href:"#"+id,text:t,onclick(e){e.preventDefault();document.getElementById(id).scrollIntoView({behavior:"smooth"})}}))),
-    ...GUIDES.map(([id,t,ps])=>glossify(h("section",{class:"lsec",id},[h("h2",{text:t}),...ps.map(p=>h("p",{text:p}))])))]);
+    ...GUIDES.map(([id,t,ps])=>glossify(h("section",{class:"lsec",id},[h("h2",{text:t}),...ps.map(p=>h("p",{text:p})),readBtn(id)])))]);
   Object.values(panes).forEach(p=>app.append(p));
   const want=location.hash.slice(1);
   if(GUIDES.some(g=>g[0]===want)){show("guides");setTimeout(()=>document.getElementById(want).scrollIntoView(),60)}else if(nl&&!panes[want]){Object.values(panes).forEach(p=>p.hidden=true);bar.hidden=true}else show(panes[want]?want:"sim");

@@ -358,7 +358,9 @@ def _simplify(pts, tol=0.04):                                  # Douglas-Peucker
         a, b = stack.pop(); (ax, ay), (bx, by) = pts[a], pts[b]; dx, dy = bx - ax, by - ay; L = (dx * dx + dy * dy) ** .5 or 1e-9
         i, dm = 0, 0.0
         for k in range(a + 1, b):
-            d = abs(dy * (pts[k][0] - ax) - dx * (pts[k][1] - ay)) / L
+            # a closed shape starts and ends on the same point, so its first cut measures plain distance from there; the line formula
+            # gave 0 for every point, which threw away every shape bigger than a sliver ("No storms expected" for every town)
+            d = abs(dy * (pts[k][0] - ax) - dx * (pts[k][1] - ay)) / L if L > 1e-6 else ((pts[k][0] - ax) ** 2 + (pts[k][1] - ay) ** 2) ** .5
             if d > dm: i, dm = k, d
         if dm > tol: keep[i] = True; stack += [(a, i), (i, b)]
     return [q for q, k in zip(pts, keep) if k]
@@ -379,6 +381,13 @@ def outlook_shapes():
             j = get(f"https://www.spc.noaa.gov/products/outlook/day{d}otlk_cat.lyr.geojson").json()
             out[f"spc{d}"] = [{"k": f["properties"].get("LABEL"), "n": f["properties"].get("LABEL2"), "c": f["properties"].get("fill"), "r": _rings(f["geometry"])} for f in j["features"] if f.get("geometry")]
         except Exception as e: print("spc", d, e)
+        try:                                                      # fire weather: wind and dry air areas, and dry thunderstorm areas (days 1 and 2)
+            fw = []
+            for u in ([f"fire_wx/day{d}fw_windrh", f"fire_wx/day{d}fw_dryt"] if d < 3 else ["exper/fire_wx/day3fw_windrhcat"]):
+                j = get(f"https://www.spc.noaa.gov/products/{u}.lyr.geojson").json()
+                fw += [{"k": f["properties"].get("LABEL"), "n": f["properties"].get("LABEL2"), "r": _rings(f["geometry"])} for f in j["features"] if f.get("geometry") and f["properties"].get("DN")]
+            out[f"fire{d}"] = fw
+        except Exception as e: print("fire", d, e)
         try:
             j = get(f"https://www.wpc.ncep.noaa.gov/exper/eromap/geojson/Day{d}_Latest.geojson").json()
             out[f"ero{d}"] = [{"k": f["properties"].get("OUTLOOK"), "r": _rings(f["geometry"])} for f in j["features"] if f.get("geometry") and f["geometry"]["type"] != "Point"]
@@ -414,7 +423,33 @@ def keep_feed(name, txt=None, hours=6):
             (OUT / name).write_text(json.dumps(j, separators=(",", ":"))); print(f"{name}: IEM is down, using the copy from {s}"); return True
     except Exception as e: print(f"{name}: no saved copy:", type(e).__name__, str(e)[:100])
     return False
+# Today's normal and record temperatures at the ~600 towns with a daily climate report, for the Right now card. Last year's reports
+# for the same dates have every normal and record in them (this year's come out only after the day is under way); last year's own
+# high or low counts too, in case it set the record. Made once a day, saved copy reused by the day's other builds.
+def climate():
+    day = now.strftime("%Y-%m-%d")
+    try:
+        sys.path.insert(0, str(ROOT / "scripts")); import r2read
+        j = r2read.get_json("site/clim.json") or {}
+        if j.get("at") == day: (OUT / "clim.json").write_text(json.dumps(j, separators=(",", ":"))); return
+    except Exception as e: print("clim.json: no saved copy:", type(e).__name__, str(e)[:100])
+    days, st = [], {}; I = lambda v: v if isinstance(v, int) else None
+    for k in (-1, 0, 1):
+        d = now + dt.timedelta(days=k); days.append(d.strftime("%m-%d"))
+        ly = f"{d.year - 1}-{d.strftime('%m-%d')}" if d.strftime("%m-%d") != "02-29" else f"{d.year - 1}-02-28"
+        for f in get(f"https://mesonet.agron.iastate.edu/geojson/cli.py?dt={ly}").json()["features"]:
+            p = f["properties"]; nh, nl, rh, rl, hi, lo = (I(p.get(x)) for x in ("high_normal", "low_normal", "high_record", "low_record", "high", "low"))
+            if nh is None or nl is None: continue
+            ry, wy = ((p.get(x) or [None])[-1] for x in ("high_record_years", "low_record_years"))
+            if rh is not None and hi is not None and hi >= rh: rh, ry = hi, d.year - 1
+            if rl is not None and lo is not None and lo <= rl: rl, wy = lo, d.year - 1
+            s = st.setdefault(p["station"], [p["name"].title(), round(p["lat"], 3), round(p["lon"], 3), [None] * 3]); s[3][k + 1] = [nh, nl, rh, ry, rl, wy]
+    if len(st) < 200: raise RuntimeError(f"only {len(st)} climate stations")
+    keep_feed("clim.json", json.dumps({"at": day, "days": days, "st": list(st.values())}, separators=(",", ":")))
+    (OUT / "clim.json").write_text((ROOT / "packs" / "site" / "clim.json").read_text()); print("climate normals:", len(st), "towns")
 MARINE = {"SC", "GL", "SE", "SR", "HF", "MH", "UP", "BW", "SI", "LO", "MF", "MS", "RB", "SW"}
+try: climate()
+except Exception as e: print("climate normals:", type(e).__name__, str(e)[:120])
 try:
     import requests
     r = requests.get("https://mesonet.agron.iastate.edu/api/1/vtec/county_zone.geojson", timeout=60); r.raise_for_status()
@@ -457,7 +492,7 @@ try:
     for o in r.json().get("data", []):
         if o.get("lat") is None or o.get("tmpf") is None and o.get("sknt") is None: continue
         g = lambda k, d=1: (round(o[k], d) if isinstance(o.get(k), (int, float)) else None)
-        rows.append({"id": o["station"], "name": (o.get("name") or "").title(), "lat": round(o["lat"], 3), "lon": round(o["lon"], 3), "t": o.get("utc_valid"),
+        rows.append({"id": o["station"], "name": (o.get("name") or "").title(), "state": o.get("state"), "lat": round(o["lat"], 3), "lon": round(o["lon"], 3), "t": o.get("utc_valid"),
                      "tmpf": g("tmpf"), "dwpf": g("dwpf"), "feel": g("feel"), "sknt": g("sknt", 0), "gust": g("gust", 0), "drct": g("drct", 0),
                      "max_tmpf": g("max_tmpf"), "min_tmpf": g("min_tmpf"), "pday": g("pday", 2), "snow": g("snow"), "max_gust": g("max_gust", 0),
                      "mslp": g("mslp"), "vsby": g("vsby"), **({"big": 1} if o["station"] in big else {})})
@@ -467,6 +502,54 @@ try:
     (OUT / "obs.json").write_text(txt); keep_feed("obs.json", txt)
     print("observations:", len(rows), "stations,", round((OUT / "obs.json").stat().st_size / 1e3), "KB")
 except Exception as e: print("observations:", type(e).__name__, str(e)[:120]); keep_feed("obs.json")
+# NBM point forecasts for the Meteograms page's Short-range tab (data/nbm/{ST}.json, same layout as the map server's meteo files): the
+# National Weather Service's hourly text guidance for each airport for a day, then every 3 hours to day 3.
+def nbm_points():
+    import requests
+    from concurrent.futures import ThreadPoolExecutor
+    B = "https://noaa-nbm-grib2-pds.s3.amazonaws.com"; run = None
+    for k in range(1, 7):
+        r = (now - dt.timedelta(hours=k)).replace(minute=0, second=0, microsecond=0, tzinfo=None); u = f"{B}/blend.{r:%Y%m%d}/{r:%H}/text/blend_%s.t{r:%H}z"
+        if all(requests.head(u % p, timeout=20).status_code == 200 for p in ("nbhtx", "nbstx")): run = r; break
+    if not run: raise ValueError("no recent run")
+    AP_ = {a["id"]: st for st, s in AP.items() for a in s["airports"]}     # the airports the Meteograms page lists
+    def read(p):
+        out = {}; cur = None; r = requests.get(u % p, timeout=120); r.raise_for_status()
+        for ln in r.text.splitlines():
+            if " GUIDANCE " in ln: cur = out.setdefault(ln.split()[0], {}) if ln.split()[0] in AP_ else None
+            elif cur is not None and ln[1:4] in WANT: cur[ln[1:4]] = [None if not x.strip() or x.strip() == "-99" else int(x) for x in (ln[i:i + 3] for i in range(5, len(ln.rstrip()), 3))]
+        return out
+    WANT = {"FHR", "TMP", "DPT", "SKY", "WDR", "WSP", "GST", "Q01", "S01", "Q06", "S06", "PZR", "PSN", "PPL", "PRA"}
+    with ThreadPoolExecutor(2) as ex: H, S = ex.map(read, ("nbhtx", "nbstx"))
+    by = {}; hrs = None
+    for icao, h in H.items():
+        s = S.get(icao) or {}; n = len(h.get("TMP") or [])
+        if n < 20 or not s.get("FHR"): continue
+        far = [i for i, f in enumerate(s["FHR"]) if f and f > n]; HR = list(range(1, n + 1)) + [s["FHR"][i] for i in far]
+        if hrs is None: hrs = HR
+        if HR != hrs: continue
+        at = lambda d, k, i: (lambda L: L[i] if i < len(L) else None)(d.get(k) or [])
+        both = lambda k, m=1: [None if x is None else round(x * m, 1) for x in [at(h, k, i) for i in range(n)] + [at(s, k, i) for i in far]]
+        def total(k1, k6, m1, m6):                          # running total: hour by hour, then the 6-hour amounts (null in between)
+            c = 0.0; T = []; one = [(at(h, k1, i) or 0) * m1 for i in range(n)]
+            for x in one: c += x; T.append(round(c, 2))
+            for i in far:
+                x = at(s, k6, i); f = s["FHR"][i]
+                if x is None: T.append(None); continue
+                over = sum(one[max(0, f - 6):n]) if f - 6 < n else 0
+                c += max(0, x * m6 - over); T.append(round(c, 2))
+            return T
+        kinds = [both(k) for k in ("PRA", "PSN", "PPL", "PZR")]
+        v = {"t2m": both("TMP"), "d2m": both("DPT"), "tcc": both("SKY"), "wind": both("WSP", 1.15078), "gust": both("GST", 1.15078), "wdir": [None if x is None else x * 10 for x in both("WDR")],
+             "qpft": total("Q01", "Q06", .01, .01), "snow": total("S01", "S06", .1, .1),
+             "ty": [(lambda q: None if max(q) < 1 else q.index(max(q)))([x or 0 for x in z]) for z in zip(*kinds)]}
+        by.setdefault(AP_[icao], {})[icao] = {"v": v}
+    if sum(map(len, by.values())) < 500: raise ValueError(f"only {sum(map(len, by.values()))} airports")
+    d = OUT / "nbm"; d.mkdir(parents=True, exist_ok=True)
+    for st, aps in by.items(): (d / f"{st}.json").write_text(json.dumps({"model": "nbm", "run": run.isoformat(), "hours": hrs, "airports": aps}, separators=(",", ":")))
+    print("NBM points:", run, sum(map(len, by.values())), "airports", len(hrs), "hours")
+try: nbm_points()
+except Exception as e: print("NBM points:", type(e).__name__, str(e)[:120])
 # Map geometry for click-for-a-sounding on the Models page (data/geo/{region}.json)
 try:
     sys.path.insert(0, str(ROOT / "scripts")); import models
@@ -599,5 +682,5 @@ import re as _re
 _v = CODE_V
 for _f in (ROOT / "site").glob("*.html"):
     _t = _f.read_text()
-    _t2 = _re.sub(r'(src="(?:app|meteo|radar|smooth|learn|forecast|tools|outlooks|tropical|phone|getapp)\.js|href="(?:style|newlook|phone|getapp)\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
+    _t2 = _re.sub(r'(src="(?:app|airport|mapx|sounding|meteo|radar|smooth|learn|forecast|tools|outlooks|tropical|phone|getapp)\.js|href="(?:style|newlook|phone|getapp)\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
     if _t2 != _t: _f.write_text(_t2)
