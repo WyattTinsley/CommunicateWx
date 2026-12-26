@@ -111,11 +111,46 @@ function scope(box,sw){
       ...(roads?[L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",{maxZoom:13,maxNativeZoom:16,pane:"roads",opacity:dark?.55:.8})]:[]),
       L.tileLayer(ESRI+`World_${G}_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,{maxZoom:13,maxNativeZoom:16,pane:"labels"})];
     bmLayers.forEach(l=>l.addTo(map))}
-  baseMap();bmsel.onchange=()=>{S.bm=bmsel.value;save();baseMap()};
+  baseMap();bmsel.onchange=()=>{S.bm=bmsel.value;save();baseMap();VW.base()};
   map.createPane("zones");map.getPane("zones").style.zIndex=455;
   map.createPane("smooth");map.getPane("smooth").style.zIndex=300;map.getPane("smooth").style.pointerEvents="none";
   map.createPane("warn");map.getPane("warn").style.zIndex=460;
   map.createPane("sites");map.getPane("sites").style.zIndex=470;
+  // ---- Side by side: 2 or 4 maps that move together and play on one clock, each with its own product. This map is the first view; the
+  // others are plain Leaflet maps with the same tiles. Each shows its own newest picture at or before the time on the play bar.
+  const VW=(()=>{const KIND=[["N0B","Nearest radar"],["VEL","Velocity (wind)"],["MOSAIC","US radar"],["SAT","Satellite"],["N0C","Correlation (debris)"],["N0X","Differential reflectivity"]],
+      kinds=k=>KIND.filter(([c],i)=>i<4||c===k||(avail||[]).includes(c));       // the last two only while the tile service has them
+    let V={n:1,p:["VEL","N0B","SAT"]},panes=[],now=Date.now(),busy=false;try{V={...V,...JSON.parse(localStorage.getItem("cwx.rviews")||"{}")}}catch(e){}V.n=[1,2,4].includes(V.n)?V.n:1;
+    const keep=()=>{try{localStorage.setItem("cwx.rviews",JSON.stringify(V))}catch(e){}},code=k=>k==="VEL"?["N0U","N0G","N0S"].find(c=>(avail||["N0S"]).includes(c))||"N0S":k,one=k=>k!=="MOSAIC"&&k!=="SAT";
+    function base(p){p.bm.forEach(l=>p.map.removeLayer(l));const dark=S.bm.startsWith("dark"),G=dark?"Dark":"Light";p.el.classList.toggle("rs-pdark",dark);
+      p.bm=[L.tileLayer(ESRI+`World_${G}_Gray_Base/MapServer/tile/{z}/{y}/{x}`,{maxZoom:13,zIndex:1}),L.tileLayer(TILEC+"uscounties/{z}/{x}/{y}.png",{minZoom:6,maxZoom:13,maxNativeZoom:10,pane:"labels",opacity:dark?.35:.3}),L.tileLayer(ESRI+`World_${G}_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,{maxZoom:13,pane:"labels"})];p.bm.forEach(l=>l.addTo(p.map))}
+    async function fill(p){const g=++p.gen,k=code(p.k),sid=S.site;let fr=[];if(one(p.k)&&!S.site){if(!S.sites.length)return;S.site=nearestSite(map.getCenter());avail=null;products();return}
+      try{fr=await frameList(k)}catch(e){}if(g!==p.gen||!panes.includes(p))return;
+      if(fr.length>12){const st=Math.ceil(fr.length/12);fr=fr.filter((f,i)=>(fr.length-1-i)%st===0)}       // at most 12 pictures a view, so four loops stay light
+      const key=f=>f.key||f.url,old=new Map(p.fr.map(f=>[key(f),f]));p.fr=fr.map(f=>{const o=old.get(key(f));if(o){old.delete(key(f));return o}
+        const kind=(PRODS.find(x=>x[0]===k)||[])[2],opt={opacity:0,zIndex:300,maxZoom:13,maxNativeZoom:f.nz||(one(p.k)?11:8),keepBuffer:1,updateWhenZooming:false};
+        f.l=kind==="refl"&&!S.weak?new ReflLayer(f.url,opt):L.tileLayer(f.url,opt);f.l.on("loading",()=>{f.ok=false;f.got=0}).on("tileload",()=>f.got++).on("load",()=>{f.ok=true;f.bad=!f.got;p.on=null;turn(p)});f.l.addTo(p.map);return f});
+      old.forEach(f=>p.map.removeLayer(f.l));p.on=null;turn(p)}
+    function turn(p){if(!p.fr.length){p.cap.textContent=one(p.k)?"This radar isn't sending this right now":"Not available right now";return}
+      const L2=p.fr.filter(f=>f.ok&&!f.bad),L3=L2.length?L2:p.fr;let f=L3[0];for(const x of L3)if(+x.t<=now+6e4)f=x;if(f===p.on)return;p.on=f;p.fr.forEach(x=>x.l.setOpacity(x===f?S.op/100:0));
+      p.cap.textContent=p.fr.every(x=>x.bad)?"Not loading right now":`${one(p.k)?icao(site())+" · ":""}${f.t.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}${code(p.k)==="N0S"?" · storm-relative":""}${f.latestOnly?" · latest only":""}${one(p.k)&&map.getZoom()<5.5?" · zoom in to see it":""}`}
+    function warnP(p){p.w.clearLayers();if(S.warn)warnLayer.eachLayer(g=>g.eachLayer&&g.eachLayer(x=>{if(x.feature)L.geoJSON(x.feature,{interactive:false,style:{color:x.options.color,weight:2.5,fillOpacity:.06,fillColor:x.options.color}}).addTo(p.w)}))}
+    // one map moves, the rest follow; a dot on the others marks the spot under the mouse
+    const follow=(src)=>{if(busy)return;busy=true;const c=src.getCenter(),z=src.getZoom();[map,...panes.map(p=>p.map)].forEach(m=>{if(m!==src)m.setView(c,z,{animate:false})});busy=false;panes.forEach(p=>{p.on=null;turn(p)})},
+      point=(src,e)=>{const all=[{map,cur:mainCur},...panes];all.forEach(o=>{if(!o.cur)return;if(o.map===src||!e)o.map.removeLayer(o.cur);else o.cur.setLatLng(e.latlng).addTo(o.map)})};
+    const dot=()=>L.circleMarker([0,0],{radius:5,color:"#fff",weight:2,fillColor:"#0a1b30",fillOpacity:1,interactive:false,pane:"tooltipPane"}),mainCur=dot();
+    function build(){const box=mapEl.parentNode;panes.forEach(p=>{p.map.remove();p.el.remove()});panes=[];box.classList.toggle("rs-v2",V.n===2);box.classList.toggle("rs-v4",V.n===4);map.invalidateSize({animate:false});if(V.n===1){point(null,null);return}
+      const c=map.getCenter(),z=map.getZoom();
+      for(let i=0;i<V.n-1;i++){const me=h("div",{class:"rs-pmap"}),cap=h("span",{class:"rs-pcap"}),sel=h("select",{"aria-label":`View ${i+2}: what to show`},kinds(V.p[i]).map(([k,t])=>h("option",{value:k,text:t,selected:k===V.p[i]}))),el=h("div",{class:`rs-pane rs-p${i+2}`},[me,h("div",{class:"rs-phead"},[sel,cap])]);
+        mapEl.after(el);const m=L.map(me,{zoomSnap:.25,zoomControl:false,fadeAnimation:false,zoomAnimation:false,attributionControl:false,worldCopyJump:true,minZoom:3,maxZoom:13}).setView(c,z);wheelGuard(m,me);m.createPane("labels");m.getPane("labels").style.zIndex=450;m.getPane("labels").style.pointerEvents="none";
+        const p={el,map:m,cap,k:V.p[i],fr:[],bm:[],gen:0,on:null,cur:dot(),w:L.layerGroup().addTo(m)};panes.push(p);m.on("move zoomend",()=>follow(m));m.on("mousemove",e=>point(m,e));m.on("mouseout",()=>point(null,null));
+        sel.onchange=()=>{p.k=V.p[i]=sel.value;keep();cap.textContent="Loading…";fill(p)};base(p);cap.textContent="Loading…";fill(p);warnP(p)}
+      setTimeout(()=>panes.forEach(p=>p.map.invalidateSize({animate:false})),80)}
+    map.on("move zoomend",()=>{if(panes.length)follow(map)});map.on("mousemove",e=>{if(panes.length)point(map,e)});map.on("mouseout",()=>{if(panes.length)point(null,null)});map.on("resize",()=>panes.forEach(p=>p.map.invalidateSize({animate:false})));
+    const ic=n=>`<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="2" width="16" height="16" rx="3"/>${n>1?'<path d="M10 2v16"/>':""}${n>2?'<path d="M2 10h16"/>':""}</svg>`;
+    const btn=h("button",{class:"rs-tool rs-vb",title:"Side by side views",onclick(){V.n=V.n===1?2:V.n===2?4:1;keep();paint();build()}}),paint=()=>{btn.innerHTML=ic(V.n);btn.setAttribute("aria-pressed",String(V.n>1));btn.setAttribute("aria-label",`${V.n} ${V.n===1?"view":"views"}. Switch to ${V.n===1?"2 views":V.n===2?"4 views":"1 view"}`)};
+    paint();rbtn.after(btn);
+    return{start(){if(V.n>1)build()},sync(t){now=t;panes.forEach(turn)},reload(){panes.forEach(fill)},warn(){panes.forEach(warnP)},base(){panes.forEach(base)}}})();
   let sm=null,layers=[],timer=null,ring=null,siteLayer=L.layerGroup().addTo(map),warnLayer=L.layerGroup({pane:"warn"}),zoneLayer=L.layerGroup({pane:"zones"}),me=null;
   // Warning shapes on one canvas each instead of hundreds of SVG paths: SVG redraws every county outline on every pan and zoom.
   const zoneR=L.canvas({pane:"zones",padding:.3}),warnR=L.canvas({pane:"warn",padding:.3});
@@ -129,7 +164,7 @@ function scope(box,sw){
   const shown=()=>{const ok=k=>PROD_ORDER.includes(k)||!simple&&(avail?avail.includes(k):["N0U","N0S"].includes(k));
     const at=k=>{const i=PROD_ORDER.indexOf(k);return i<0?9:i},L2=PRODS.filter(p=>ok(p[0])).sort((a,b)=>at(a[0])-at(b[0]));return L2.filter((p,i)=>!(p[0]==="N0G"&&L2.some(q=>q[0]==="N0U")))};   // one "Velocity" button
   async function products(){if(!S.site)return;try{const j=await fetch(`${IEM}/json/radar.py?operation=products&radar=${S.site}&start=${iso(new Date(Date.now()-36e5))}`).then(r=>r.json());
-      if(_rmap!==map)return;avail=(Array.isArray(j)?j:(j.products||[])).map(p=>p.id);if(single()&&!avail.includes(S.prod)&&S.prod!=="N0B"){S.prod=avail.includes("N0U")&&P()[2]==="vel"?"N0U":avail.includes("N0S")&&P()[2]==="vel"?"N0S":"N0B";load()}drawProds()}catch(e){}}
+      if(_rmap!==map)return;avail=(Array.isArray(j)?j:(j.products||[])).map(p=>p.id);if(single()&&!avail.includes(S.prod)&&S.prod!=="N0B"){S.prod=avail.includes("N0U")&&P()[2]==="vel"?"N0U":avail.includes("N0S")&&P()[2]==="vel"?"N0S":"N0B";load()}drawProds();VW.reload()}catch(e){}}
   function drawProds(){prodBar.replaceChildren(...shown().map(([k,n])=>h("button",{text:n,"aria-pressed":String(k===S.prod),onclick(){S.prod=k;if(single()&&!S.site)S.site=nearestSite(map.getCenter());save();drawProds();drawSites();products();load();warnings()}})));
     const on=prodBar.querySelector("[aria-pressed=true]");if(on&&prodBar.scrollWidth>prodBar.clientWidth)prodBar.scrollLeft=on.offsetLeft-prodBar.offsetLeft-(prodBar.clientWidth-on.offsetWidth)/2}   // phones: keep the chosen product on screen
   const nearestSite=c=>{let best="",bd=1e9;S.sites.forEach(s=>{const d=(s.lat-c.lat)**2+((s.lon-c.lng)*Math.cos(c.lat*Math.PI/180))**2;if(d<bd){bd=d;best=s.id}});return best};
@@ -152,13 +187,13 @@ function scope(box,sw){
     if(layers.length&&layers.every(l=>l._bad)){loadEl.textContent="";when.textContent="Radar isn't loading right now. A blank map doesn't mean clear skies.";return}
     const nr=layers.filter(l=>l._ok).length;loadEl.textContent=nr<layers.length?`Loading ${nr}/${layers.length}`:"";
     [...ticks.children].forEach((t,j)=>t.classList.toggle("on",j===k));
-    when.textContent=S.prod==="HRRR"?`${f.label} · ${fmtT(f.t)} · from the ${f.run} run`:f.latestOnly&&S.prod==="SAT"?"Latest infrared picture · the loop isn't available right now":`${fmtT(f.t)} · ${ago(f.t)}`+(k===S.frames.length-1?" · latest":"")}
+    when.textContent=S.prod==="HRRR"?`${f.label} · ${fmtT(f.t)} · from the ${f.run} run`:f.latestOnly&&S.prod==="SAT"?"Latest infrared picture · the loop isn't available right now":`${fmtT(f.t)} · ${ago(f.t)}`+(k===S.frames.length-1?" · latest":"");VW.sync(+f.t)}
   // ~8 frames a second at 1× (16 at 2×); frames still downloading are skipped so the loop never flashes blank, and it pauses while you pan or zoom
   let moving=false;
   // Smooth US radar: S.i is minutes into the loop instead of a frame number, and the clock runs on every screen refresh
   const smAt=()=>sm.start()??sm.end();
   function showSmooth(k){const t0=S.frames[0].t,t=Math.max(smAt(),Math.min(sm.end(),+t0+k*6e4)),end=t>=sm.end()-1e3;S.i=(t-t0)/6e4;scrub.value=S.i;sm.draw(t);
-    const [n,all]=sm.progress();loadEl.textContent=n<all?`Loading ${Math.round(n/all*100)}%`:"";const d=new Date(t);when.textContent=`${fmtT(d)} · ${ago(d)}`+(end?" · latest":"")}
+    const [n,all]=sm.progress();loadEl.textContent=n<all?`Loading ${Math.round(n/all*100)}%`:"";const d=new Date(t);when.textContent=`${fmtT(d)} · ${ago(d)}`+(end?" · latest":"");VW.sync(t)}
   let last=0,hold=0;
   function glide(now){if(!sm||_rmap!==map||!S.playing)return;const len=(sm.end()-S.frames[0].t)/6e4,dt=Math.min(100,now-last);last=now;
     if(hold>0){hold-=dt;if(hold<=0)showSmooth(0)}else if(smAt()<sm.end()){const k=S.i+dt*S.speed*len/(2500+25*len);showSmooth(k);if(k>=len)hold=1200/S.speed}      // an hour takes 4 seconds
@@ -181,7 +216,7 @@ function scope(box,sw){
   function setPlay(p){S.playing=p;play.textContent=p?"❚❚":"▶";play.setAttribute("aria-label",p?"Pause loop":"Play loop");clearTimeout(timer);cancelAnimationFrame(timer);if(sm){hold=p&&S.i>=scrub.max-.05?700:0;last=performance.now();if(p)timer=requestAnimationFrame(glide);return}if(p)timer=setTimeout(tick,700/S.speed)}
   play.onclick=()=>setPlay(!S.playing);
   scrub.oninput=()=>{setPlay(false);show(+scrub.value)};
-  spd.onchange=()=>{S.speed=+spd.value;save();if(S.playing)setPlay(true)};nsel.onchange=()=>{S.n=+nsel.value;save();load()};
+  spd.onchange=()=>{S.speed=+spd.value;save();if(S.playing)setPlay(true)};nsel.onchange=()=>{S.n=+nsel.value;save();load();VW.reload()};
   op.oninput=()=>{S.op=+op.value;save();if(sm)sm.setOpacity(S.op/100);else show(S.i)};
   document.addEventListener("keydown",e=>{if(!mapEl.isConnected||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
     if(e.key===" "&&e.target.closest&&e.target.closest("button,a,summary"))return;      // Space presses the button that has the keyboard focus
@@ -196,22 +231,22 @@ function scope(box,sw){
     for(let k=0;k<12&&!ok;k++,last-=ok?0:6e5){try{const r=await fetch(`${base}${at(new Date(last))}/${Z}/4/${west?6:6}/${west?2:4}.png`);ok=r.ok;if(ok)break}catch(e){break}}
     if(!ok)return[{key:"satir"+Math.floor(Date.now()/6e5),url:`${TILE}goes_${west?"west":"east"}_conus_ch13/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/3e5)}`,t:new Date(),latestOnly:true,sat:true}];
     return Array.from({length:12},(_,k)=>{const t=new Date(last-(11-k)*6e5);return{key:lay+at(t),url:`${base}${at(t)}/${Z}/{z}/{y}/{x}.png`,t,sat:true,nz:7}})}
-  async function frameList(){
-    if(S.prod==="HRRR"){                  // the run's real start time comes from the tile provider, so each frame has its true hour
+  async function frameList(prod=S.prod){
+    if(prod==="HRRR"){                  // the run's real start time comes from the tile provider, so each frame has its true hour
       const j=await fetch(IEM+"/data/gis/images/4326/hrrr/refp_1080.json?t="+Math.floor(Date.now()/3e5)).then(r=>{if(!r.ok)throw 0;return r.json()}),init=Date.parse(j.model_init_utc),run=stamp(new Date(init).toISOString());
       const rn=new Date(init).toLocaleTimeString([],{hour:"numeric"});
       return Array.from({length:18},(_,i)=>({url:`${TILE}hrrr::REFP-F${String((i+1)*60).padStart(4,"0")}-${run}/{z}/{x}/{y}.png`,t:new Date(init+(i+1)*36e5),run:rn})).filter(f=>f.t>Date.now())
         .map(f=>({...f,label:"+"+(Math.round((f.t-Date.now())/36e5)||"under 1")+" h"}))}
-    if(S.prod==="SAT")return satFrames();
-    if(S.prod==="MOSAIC"){const now=Math.floor(Date.now()/3e5)*3e5,ms=Array.from({length:S.n},(_,k)=>(S.n-1-k)*5);
+    if(prod==="SAT")return satFrames();
+    if(prod==="MOSAIC"){const now=Math.floor(Date.now()/3e5)*3e5,ms=Array.from({length:S.n},(_,k)=>(S.n-1-k)*5);
       // the last 55 minutes have their own tile names; older frames are asked for by time
       return ms.map(m=>{const t=new Date(now-m*6e4);return{key:"us"+t.toISOString(),url:m>55?`${TILEC}ridge::USCOMP-N0Q-${stamp(t.toISOString())}/{z}/{x}/{y}.png`:`${TILE}nexrad-n0q-900913${m?"-m"+String(m).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${now}`,t}})}
     if(!S.site)return[];
     const end=new Date(),start=new Date(Date.now()-(S.n*5+15)*6e4);
-    try{const j=await fetch(`${IEM}/json/radar.py?operation=list&radar=${S.site}&product=${S.prod}&start=${iso(start)}&end=${iso(end)}`).then(r=>r.json());
+    try{const j=await fetch(`${IEM}/json/radar.py?operation=list&radar=${S.site}&product=${prod}&start=${iso(start)}&end=${iso(end)}`).then(r=>r.json());
       const sc=(j.scans||[]).slice(-S.n);
-      if(sc.length)return sc.map(s=>({url:`${TILEC}ridge::${S.site}-${S.prod}-${stamp(s.ts)}/{z}/{x}/{y}.png`,t:new Date(s.ts)}))}catch(e){}
-    return [{url:`${TILE}ridge::${S.site}-${S.prod}-0/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/12e4)}`,t:new Date(),latestOnly:true}]}
+      if(sc.length)return sc.map(s=>({url:`${TILEC}ridge::${S.site}-${prod}-${stamp(s.ts)}/{z}/{x}/{y}.png`,t:new Date(s.ts)}))}catch(e){}
+    return [{url:`${TILE}ridge::${S.site}-${prod}-0/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/12e4)}`,t:new Date(),latestOnly:true}]}
   let weakWas=S.weak;
   // Future and Satellite have one fixed loop
   function loopMenu(){const fix=S.prod==="HRRR"||S.prod==="SAT";nsel.hidden=fix;nsel.value=String(S.n)}
@@ -247,7 +282,7 @@ function scope(box,sw){
       const m=L.circleMarker([s.lat,s.lon],{pane:"sites",radius:on?(TOUCH?8:7):(TOUCH?5.5:4.5),color:on?"#f2b230":"#cfd8e3",weight:on?3:1.5,fillColor:on?"#f2b230":"#1b2633",fillOpacity:1,bubblingMouseEvents:false});
       m.bindTooltip(`${icao(s)} · ${s.name}`,{direction:"top",offset:[0,-6]});m.on("click",go(s));dots[s.id]=m;siteLayer.addLayer(m)})}
   async function sites(){try{const j=await fetch(`${IEM}/json/radar.py?operation=available&start=${iso(new Date())}`).then(r=>r.json());
-      if(_rmap!==map)return;S.sites=(j.radars||[]).filter(r=>r.type==="NEXRAD").map(r=>({id:r.id,name:r.name,lat:r.lat,lon:r.lon}));if(!S.site){const c=HOME?{lat:HOME[0],lng:HOME[1]}:map.getCenter();if(HOME||single()){S.site=nearestSite(c);avail=null;products();if(single())load()}}drawSites();head();drawRing()}catch(e){if(single()&&!S.site)when.textContent="The radar list isn't loading right now. US radar still works."}}
+      if(_rmap!==map)return;S.sites=(j.radars||[]).filter(r=>r.type==="NEXRAD").map(r=>({id:r.id,name:r.name,lat:r.lat,lon:r.lon}));if(!S.site){const c=HOME?{lat:HOME[0],lng:HOME[1]}:map.getCenter();if(HOME||single()){S.site=nearestSite(c);avail=null;products();if(single())load()}}drawSites();head();drawRing();VW.reload()}catch(e){if(single()&&!S.site)when.textContent="The radar list isn't loading right now. US radar still works."}}
   // NWS alerts: live storm-based warnings (tornado, severe thunderstorm, flash flood...) on top, and underneath every
   // watch, warning and advisory issued by county or zone (winter storms, floods, tornado/severe watches), which the
   // site's build slims into data/wawa.json. Tapping any of them shows the NWS statement itself.
@@ -289,7 +324,7 @@ function scope(box,sw){
       fs.forEach(f=>{const c=(WARN.find(w=>w[0]===f.properties.event)||[0,"#fff"])[1];put(f.properties.event,c);
         L.geoJSON(f,{pane:"warn",renderer:warnR,smoothFactor:1.5,style:{color:c,weight:2.5,fillOpacity:.08,fillColor:c}}).bindPopup(()=>{const p=f.properties;
           return popup(p.event,p.areaDesc,p.ends||p.expires,async()=>p._pid?{headline:"",description:cleanProduct(await iemText(p._pid))}:f,[...(p.parameters&&p.parameters.maxHailSize?[h("div",{text:"Hail up to "+p.parameters.maxHailSize[0]+" in"})]:[]),...(p.parameters&&p.parameters.maxWindGust?[h("div",{text:"Gusts to "+p.parameters.maxWindGust[0]})]:[])])},{maxWidth:340}).addTo(warnLayer)});
-      warnLayer.addTo(map)}
+      warnLayer.addTo(map);VW.warn()}
     const top=Object.entries(cnt).sort((a,b)=>priOf(a[0])-priOf(b[0])||evRank(a[0])-evRank(b[0])||b[1]-a[1]);
     wlist.hidden=!top.length;wlist.replaceChildren(...top.slice(0,6).map(([e,n])=>h("span",{},[h("i",{style:"background:"+col[e]}),`${n} ${e}`])),...(top.length>6?[h("span",{text:`+${top.length-6} more`})]:[]));if(nlList)nlList()}
   // New look: a full-screen button, and a "Warnings in view" list beside the map
@@ -338,7 +373,7 @@ function scope(box,sw){
         wnote?[]:[h("p",{class:"nl-wnone",text:S.warn?(wst?"No watches or warnings in this part of the map right now.":"Checking for warnings…"):"Warnings are turned off (the ⚠ button on the map)."})]),
         ...(S.warn&&hidMinor?[h("small",{class:"nl-wmore",text:"Zoom in to see advisories too."})]:[]))};
     map.on("moveend",()=>nlList())}
-  wbtn.onclick=()=>{S.warn=!S.warn;wbtn.setAttribute("aria-pressed",String(S.warn));save();warnings()};
+  wbtn.onclick=()=>{S.warn=!S.warn;wbtn.setAttribute("aria-pressed",String(S.warn));save();warnings();VW.warn()};
   // tap anywhere: where that is relative to the radar
   map.on("click",e=>{if(!single()||site().lat==null){info.hidden=true;return}const s=site(),R=3958.8,r=Math.PI/180,la1=s.lat*r,la2=e.latlng.lat*r,dl=(e.latlng.lng-s.lon)*r;
     const d=2*R*Math.asin(Math.sqrt(Math.sin((la2-la1)/2)**2+Math.cos(la1)*Math.cos(la2)*Math.sin(dl/2)**2)),b=(Math.atan2(Math.sin(dl)*Math.cos(la2),Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dl))/r+360)%360;
@@ -368,8 +403,8 @@ function scope(box,sw){
   map.on("moveend",lsrDraw);if(location.hash==="#reports")rbtn.click();
   // the panels beside and under the map changed its size after the first fit, which cut off the East Coast
   map.invalidateSize(false);if(!S.center&&!HOME)map.fitBounds([[24.5,-124.5],[49.5,-67]],{animate:false});
-  drawProds();drawKey();head();sites();products();load();warnings();
-  const iv=setInterval(()=>{if(!mapEl.isConnected){clearInterval(iv);return}if(!document.hidden){load(true);warnings();if(lsrOn&&++lsrN%3===0)lsrLoad()}},120000);
+  VW.start();drawProds();drawKey();head();sites();products();load();warnings();
+  const iv=setInterval(()=>{if(!mapEl.isConnected){clearInterval(iv);return}if(!document.hidden){load(true);warnings();VW.reload();if(lsrOn&&++lsrN%3===0)lsrLoad()}},120000);
 }
 
 // ---------- Satellite pictures: NOAA's full-size stills, played with the same bar as the radar. NOAA names every picture by
