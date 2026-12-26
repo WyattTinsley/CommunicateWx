@@ -43,11 +43,23 @@ final class AppTests: XCTestCase {
         see("Feels like")
         sleep(6)
         shot("2 today")
+        app.webViews.buttons["Forecast"].firstMatch.tap()
+        see("Slide your finger across the chart")
+        sleep(3)
+        shot("2b forecast hourly")
+        app.webViews.descendants(matching: .any)["Daily"].firstMatch.tap()   // an on/off button isn't a "button" to the test
+        see("The numbers")
+        sleep(3)
+        shot("2c forecast daily")
+        app.webViews.descendants(matching: .any)["Weekly"].firstMatch.tap()
+        see("The week ahead")
+        sleep(3)
+        shot("2d forecast weekly")
         app.webViews.buttons["Radar"].firstMatch.tap()
         see("latest")   // only shown once the newest radar scan is in place
         sleep(6)
         shot("3 radar")
-        app.webViews.sliders.firstMatch.adjust(toNormalizedSliderPosition: 0.8)
+        app.webViews.buttons["+12 hr"].firstMatch.tap()   // a test can't drag a web slider
         see("model forecast")
         sleep(8)
         shot("3b future radar")
@@ -73,6 +85,7 @@ final class AppTests: XCTestCase {
 
     func test2UseMyLocation() {
         app.launch()
+        app.webViews.buttons["More"].firstMatch.tap()
         app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Places'")).firstMatch.tap()
         app.webViews.buttons["Use my location"].firstMatch.tap()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow While Using App"]

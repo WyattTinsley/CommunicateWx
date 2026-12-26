@@ -16,7 +16,10 @@ async function sureFor(c){const ms=(await manifest()).filter(m=>ENSM.includes(m.
   const days=weekD(c).map(([p],i)=>{const x=D[dk(p[6])];if(!x||x.t.length<20||x.q.length<20)return null;const lo=pctl(x.t,.1),hi=pctl(x.t,.9),wet=x.q.filter(v=>v>=.01).length/x.q.length,q1=pctl(x.q,.1),q9=pctl(x.q,.9),s1=x.s.length?pctl(x.s,.1):0,s9=x.s.length?pctl(x.s,.9):0;
     let n=hi-lo>12?2:hi-lo>6?1:0;n+=wet>.3&&wet<.7?2:wet>.15&&wet<.85?1:0;if(q9-q1>1)n++;if(s9-s1>4)n++;if(i>=5)n=Math.max(n,2);
     return{p,lo,hi,wet,s1,s9,lv:n<=1?0:n<=2?1:2}}).filter(Boolean);
-  if(!days.length)throw Error("no days");return{days,used,town,at:now}}
+  if(!days.length)throw Error("no days");
+  // days 8 to 14: only the range in the models. The last date is left out because the runs end partway through it.
+  const end=dk(Date.parse(weekD(c).at(-1)[0][6])),far=Object.keys(D).sort().slice(0,-1).filter(k=>k>end&&D[k].t.length>=20).slice(0,7).map(k=>({k,lo:pctl(D[k].t,.1),mid:pctl(D[k].t,.5),hi:pctl(D[k].t,.9),wet:D[k].q.length>=20?D[k].q.filter(v=>v>=.01).length/D[k].q.length:null}));
+  return{days,far,used,town,at:now}}
 const SURE=[["Very sure","g","The models agree"],["Fairly sure","y","Some models differ"],["Not sure yet","r","The models are far apart"]];
 const HOW={};   // by place id
 async function sureLoad(){const c=city(),id=S.city;if(!ok(c)||HOW[id]&&(HOW[id].busy||Date.now()-HOW[id].at<36e5))return;const old=HOW[id];HOW[id]={...old,busy:1,at:Date.now()};
@@ -127,7 +130,7 @@ function futureOn(m){if(m.fu)return m.fu;const fu=m.fu=new FutureRadar({pane:"ra
 const ALM={on:false,soon:true,types:["storm","winter","flood","other"],more:true,quiet:false,from:22,to:7,off:[]};try{Object.assign(ALM,JSON.parse(localStorage.getItem("cwxapp1.push")||"{}"))}catch(e){}
 const KINDS=[["storm","warn","r","Tornado and thunderstorm","Tornadoes, severe thunderstorms and hurricanes"],["winter","snow","b","Winter","Snow, ice and blizzards"],["flood","drop","g","Flooding","Flash floods, rivers and coasts"],["other","wind","y","Everything else","Wind, heat, cold, fog and fire"]];
 const almPlaces=()=>S.mine.map(i=>S.places[i]).filter(p=>p&&!ALM.off.includes(p.id));
-const almBody=token=>({v:1,token,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,places:almPlaces().map(({id,n,st,la,lo})=>({id,n,st,la:+la.toFixed(3),lo:+lo.toFixed(3)})),soon:ALM.soon,types:ALM.types,more:ALM.more,quiet:ALM.quiet?[ALM.from,ALM.to]:null});
+const almBody=token=>({v:1,token,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,places:almPlaces().map(({id,n,st,la,lo})=>({id,n,st,la:+la.toFixed(2),lo:+lo.toFixed(2)})),soon:ALM.soon,types:ALM.types,more:ALM.more,quiet:ALM.quiet?[ALM.from,ALM.to]:null});
 let almT,almNote="";const almKeep=()=>{try{localStorage.setItem("cwxapp1.push",JSON.stringify(ALM))}catch(e){}};
 // what the server has is remembered as ALM.sent; anything different is sent again, also after a failed try
 async function almSync(ask){if(!ALM.on&&!ALM.sent)return;let t=ALM.token;const show=n=>{if(n!==almNote){almNote=n;if(S.sub==="alertset")draw(1)}};
@@ -153,7 +156,7 @@ document.addEventListener("change",e=>{const k=e.target.dataset.alm;if(k){ALM[k]
   const d0=draw;let mine="";draw=k=>{d0(k);const v=JSON.stringify(S.mine);if(v!==mine){mine=v;almSoon()}}}
 // ---- About, at the bottom of More: the short version of the website's About page
 ICONS.mail='<path d="M3 6h18v12H3zM3 7l9 6 9-6"></path>';ICONS.info='<circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7.5v.5"></path>';
-{const m=PG.more;PG.more=()=>m().replace('<p class="mu"><a href="privacy.html"',`<section class="card" style="padding:4px 16px">${item("about","info","b","About","Who makes this, and where the weather comes from")}</section>$&`)}
+{const m=PG.more;PG.more=()=>m().replace('<p class="mu"><a href="privacy.html"',`<section class="card" style="padding:4px 16px">${item("about","info","b","About","Who makes this, and where the weather comes from")}</section><p class="mu"><a href="app-support.html" style="color:inherit">Help</a> · <a href="app-privacy.html"`)}
 PG.about=()=>{const f=t=>`<p style="margin:0 0 12px">${t}</p>`;return head("About","CommunicateWeather","more")+`<div class="pg"><section class="card"><div style="display:flex;gap:14px;align-items:center;margin-bottom:14px"><img src="wyatt-sm.jpg" alt="Wyatt Tinsley" width="84" height="84" style="border-radius:50%;flex:none"><span><b class="c" style="font-size:24px">Wyatt Tinsley</b><br><span class="mu">Founder<br>Hampton, Virginia</span></span></div>
   ${f("I'm 20 years old and from Hampton, Virginia. Ever since I was 7, I've been fascinated by the weather. I'd sit and watch storms roll through and watch the snow come down every winter, and it turned into a passion that never went away. I'm working on a degree in meteorology and hope to have it by 2030.")}${f("When I'm not looking at the weather, I'm racing. I compete full time in the eNASCAR Coca-Cola iRacing Series for the Kansas City Pioneers. In 2024 I won the Clash at Daytona and the season opener at Daytona, and in 2026 I made the Championship 4 at the NASCAR Hall of Fame.")}${link("https://x.com/WyattTinsley20","share","","Wyatt's X","@WyattTinsley20")}</section>
   <section class="card"><div style="display:flex;gap:14px;align-items:center;margin-bottom:14px"><span class="c" aria-hidden="true" style="width:84px;height:84px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--navy);color:var(--onn);font-size:32px">JM</span><span><b class="c" style="font-size:24px">Jason Middleton</b><br><span class="mu">Frankfort, Kentucky</span></span></div>
