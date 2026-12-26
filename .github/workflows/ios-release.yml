@@ -67,12 +67,16 @@ jobs:
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
           P8: ${{ secrets.ASC_KEY_P8 }}
           MODE: ${{ inputs.mode }}
+          SSL_CERT_FILE: /etc/ssl/cert.pem
         run: |
           set -o pipefail
-          KEY="$RUNNER_TEMP/key.p8"; trap 'rm -f "$KEY"' EXIT; python3 ios/apple_key.py "$KEY"
-          for v in TEAM KEY_ID ISSUER; do printf -v $v '%s' "$(tr -d '[:space:]' <<<"${!v}")"; done
-          /usr/libexec/PlistBuddy -c "Add :ApplicationProperties:Team string $TEAM" app.xcarchive/Info.plist || true
+          KEY="$RUNNER_TEMP/key.p8"; trap 'rm -f "$KEY"' EXIT; python3 ios/apple_key.py "$KEY" --ask --register "$RUNNER_TEMP/team"
+          for v in TEAM KEY_ID ISSUER; do printf -v $v '%s' "$(tr -d '[:space:]' <<<"${!v}")"; done; TEAM=$(cat "$RUNNER_TEMP/team")
+          /usr/libexec/PlistBuddy -c "Set :ApplicationProperties:Team $TEAM" app.xcarchive/Info.plist || /usr/libexec/PlistBuddy -c "Add :ApplicationProperties:Team string $TEAM" app.xcarchive/Info.plist
           DEST=export; [ "$MODE" = upload ] && DEST=upload
           for kv in "method string app-store-connect" "destination string $DEST" "teamID string $TEAM" "signingStyle string automatic" "manageAppVersionAndBuildNumber bool false" "uploadSymbols bool true"; do /usr/libexec/PlistBuddy -c "Add :$kv" "$RUNNER_TEMP/export.plist"; done
           xcodebuild -exportArchive -archivePath app.xcarchive -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath signed -allowProvisioningUpdates \
-            -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+            -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" || {
+            # what Apple answered is only in Xcode's own log. Anything that looks like a sign-in token is left out.
+            find "${TMPDIR:-/tmp}" -name 'IDEDistribution.*log' -path '*xcdistributionlogs*' -exec grep -ihE 'resultString|userString|errorMessage|detail|statusCode|Authentication failed|not a member|agreement' {} + 2>/dev/null | sed -E 's/eyJ[A-Za-z0-9._-]+/(token)/g' | sort -u | cut -c1-400 | head -n 40
+            exit 1; }

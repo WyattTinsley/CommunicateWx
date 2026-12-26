@@ -1,6 +1,7 @@
 """Checks the four Apple secrets before the long Mac build. Never prints a value.
   apple_key.py FILE           writes the .p8 key to FILE, tidied up
-  apple_key.py FILE --ask     also signs in to App Store Connect with it"""
+  apple_key.py FILE --ask     also signs in to App Store Connect with it
+  apple_key.py FILE --ask --register TEAMFILE   also registers the app's two name tags and writes the team ID Apple gives them"""
 import base64, json, os, re, subprocess, sys, time, urllib.error, urllib.request
 
 def stop(msg): print("::error::" + msg); sys.exit(1)
@@ -28,9 +29,9 @@ if "--ask" in sys.argv:
     der, i, raw = subprocess.run(["openssl", "dgst", "-sha256", "-sign", path], input=msg.encode(), capture_output=True, check=True).stdout, 2, b""
     for _ in "rs":   # Apple wants the two numbers side by side, openssl wraps them
         n = der[i + 1]; raw += der[i + 2:i + 2 + n].lstrip(b"\0").rjust(32, b"\0"); i += 2 + n
-    def ask(what):
+    def ask(what, send=None):
         try:
-            with urllib.request.urlopen(urllib.request.Request("https://api.appstoreconnect.apple.com/v1/" + what, headers={"Authorization": f"Bearer {msg}.{b64(raw)}"}), timeout=30) as r: return 200, json.load(r)
+            with urllib.request.urlopen(urllib.request.Request("https://api.appstoreconnect.apple.com/v1/" + what, send and json.dumps({"data": send}).encode(), {"Authorization": f"Bearer {msg}.{b64(raw)}", "Content-Type": "application/json"}), timeout=30) as r: return r.status, json.load(r)
         except urllib.error.HTTPError as e:
             try: why = "; ".join(x.get("detail") or x.get("title", "") for x in json.load(e)["errors"])
             except Exception: why = ""
@@ -41,3 +42,16 @@ if "--ask" in sys.argv:
     code, ans = ask("users?limit=1")
     if code != 200: stop(f"The key works, but it doesn't have Admin access ({code}). {ans}")
     print("The key has Admin access.")
+    code, ans = ask("bundleIds?limit=200")
+    if code != 200: stop(f"Apple didn't list the name tags ({code}). {ans}")
+    tags = {x["attributes"]["identifier"]: x["attributes"] for x in ans["data"]}
+    if "--register" in sys.argv:
+        for name, tag in (("CommunicateWeather", "com.communicateweather.app"), ("CommunicateWeather widgets", "com.communicateweather.app.widgets")):
+            if tag not in tags:
+                code, ans = ask("bundleIds", {"type": "bundleIds", "attributes": {"identifier": tag, "name": name, "platform": "IOS"}})
+                if code not in (200, 201): stop(f"Apple didn't register {tag} ({code}). {ans}")
+                tags[tag] = ans["data"]["attributes"]; print("Registered", tag)
+    real = (tags.get("com.communicateweather.app") or {}).get("seedId") or ""
+    if real: print("APPLE_TEAM_ID", "matches Apple's." if real == team else "is NOT the one Apple has for this key. Using Apple's.")
+    if "--register" in sys.argv:
+        with open(sys.argv[sys.argv.index("--register") + 1], "w") as f: f.write(real or team)
