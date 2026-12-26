@@ -34,7 +34,7 @@ targets:
     entitlements:
       path: App/App.entitlements
       properties:
-        aps-environment: development
+        aps-environment: production
         com.apple.developer.usernotifications.time-sensitive: true
         com.apple.security.application-groups: [group.com.communicateweather.app]
     dependencies: [{ target: Widgets }]

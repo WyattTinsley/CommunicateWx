@@ -1,0 +1,64 @@
+name: iPhone app for Apple
+# Makes the real app (not the simulator one) and, once Wyatt has an Apple membership, signs it and sends it to TestFlight.
+#   check   builds it and checks its contents. Needs no Apple account.
+#   setup   signs it too, which registers the app's name tags with Apple. Sends nothing.
+#   upload  signs it and sends it to App Store Connect. Needs the app's record there first.
+# setup and upload need four repository secrets: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the whole .p8 file, Admin access).
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { type: choice, options: [check, setup, upload], default: check }
+permissions:
+  contents: read
+concurrency: { group: ios-release }
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' || inputs.mode == 'check'      # the key is only used on what is merged
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 ios/prepare.py
+      - name: Make the Xcode project
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          cd ios && "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+      - name: Build the app
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild archive -project ios/CommunicateWeather.xcodeproj -scheme CommunicateWeather -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath app.xcarchive CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error|warning: |ARCHIVE" | tail -n 60
+          # Signing while building needs a registered iPhone, so it is built unsigned. This puts each part's permissions on it, and the
+          # next step signs it with Apple's certificate and keeps them.
+          APP=app.xcarchive/Products/Applications/CommunicateWeather.app
+          codesign -f -s - --entitlements ios/Widgets/Widgets.entitlements --generate-entitlement-der "$APP/PlugIns/Widgets.appex"
+          codesign -f -s - --entitlements ios/App/App.entitlements --generate-entitlement-der "$APP"
+      - name: Check what is in it
+        run: |
+          APP=app.xcarchive/Products/Applications/CommunicateWeather.app
+          for p in "$APP" "$APP/PlugIns/Widgets.appex"; do
+            echo "== $p"; codesign -d --entitlements - --xml "$p" 2>/dev/null | plutil -convert json -o - -; echo
+            for k in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion MinimumOSVersion DTSDKName; do echo "$k $(/usr/libexec/PlistBuddy -c "Print $k" "$p/Info.plist")"; done
+            test -f "$p/PrivacyInfo.xcprivacy" && echo "privacy file ok"
+          done
+          test -f "$APP/www/index.html" && test -f "$APP/Assets.car" && du -sh "$APP"
+          lipo -archs "$APP/CommunicateWeather"
+      - name: Sign it${{ inputs.mode == 'upload' && ' and send it to Apple' || '' }}
+        if: inputs.mode != 'check'
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -o pipefail
+          for v in TEAM KEY_ID ISSUER P8; do [ -n "${!v}" ] || { echo "::error::The secret for $v is missing (see the top of this file)"; exit 1; }; done
+          KEY="$RUNNER_TEMP/key.p8"; trap 'rm -f "$KEY"' EXIT; (umask 077; printf '%s\n' "$P8" > "$KEY")
+          /usr/libexec/PlistBuddy -c "Add :ApplicationProperties:Team string $TEAM" app.xcarchive/Info.plist || true
+          DEST=export; [ "$MODE" = upload ] && DEST=upload
+          for kv in "method string app-store-connect" "destination string $DEST" "teamID string $TEAM" "signingStyle string automatic" "manageAppVersionAndBuildNumber bool false" "uploadSymbols bool true"; do /usr/libexec/PlistBuddy -c "Add :$kv" "$RUNNER_TEMP/export.plist"; done
+          xcodebuild -exportArchive -archivePath app.xcarchive -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath signed -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
