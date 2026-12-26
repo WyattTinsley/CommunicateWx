@@ -36,6 +36,9 @@ final class AppTests: XCTestCase {
         see("Buffalo, NY")
         shot("1b town search")
         app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Buffalo, NY'")).firstMatch.tap()
+        see("You're all set")
+        shot("1c first setup")
+        app.webViews.buttons["See my weather"].firstMatch.tap()
         see("Hour by hour")
         see("Feels like")
         sleep(6)
@@ -75,6 +78,10 @@ final class AppTests: XCTestCase {
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow While Using App"]
         if allow.waitForExistence(timeout: 15) { allow.tap() }
         see("Denver")
+        let done = app.webViews.buttons["See my weather"].firstMatch   // only on a first open
+        if done.waitForExistence(timeout: 5) { done.tap() }
+        see("Hour by hour")
+        sleep(10)
         shot("8 my location")
     }
 

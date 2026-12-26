@@ -53,6 +53,17 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         case "share":
             present(UIActivityViewController(activityItems: [value], applicationActivities: nil), animated: true)
             replyHandler(nil, nil)
+        case "file":   // a backup: {n: file name, t: its text}
+            guard let o = try? JSONDecoder().decode([String: String].self, from: Data(value.utf8)), let text = o["t"] else { return replyHandler(nil, "no file") }
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent((o["n"] ?? "backup.json").replacingOccurrences(of: "/", with: "-"))
+            do { try Data(text.utf8).write(to: file) } catch { return replyHandler(nil, "not saved") }
+            present(UIActivityViewController(activityItems: [file], applicationActivities: nil), animated: true)
+            replyHandler(nil, nil)
+        case "timer":
+            Timers.start(value) ? replyHandler(nil, nil) : replyHandler(nil, "not started")
+        case "timers":   // ids still in force, one per line
+            Timers.tidy(keep: value.components(separatedBy: "\n"))
+            replyHandler(nil, nil)
         case "town":
             let town = try? JSONDecoder().decode(Town.self, from: Data(value.utf8))
             if town != Town.saved {
