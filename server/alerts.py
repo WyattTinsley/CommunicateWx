@@ -1,6 +1,6 @@
 """Alerts to iPhones that have the app closed: National Weather Service alerts, and rain or snow about to start.
 
-Not running yet: it needs Apple's key (APNS_* below, see PROJECT_NOTES.md). Two parts in one process:
+watcher.py keeps it running; it waits for Apple's push key (server/alerts_key.py). Two parts in one process:
   sign-up   a small HTTPS server on port 8443, behind Cloudflare as alerts.communicatewx.com. The app posts the phone's
             address, its places and its choices to /v1/signup, and /v1/remove deletes them.
   sending   once a minute it reads every active US alert, and every new radar scan (server/radar.py's own files), and sends
@@ -13,6 +13,7 @@ import base64, collections, datetime as dt, http.server, io, json, os, pathlib, 
 from zoneinfo import ZoneInfo
 import numpy as np, requests
 from PIL import Image
+import alerts_key
 
 STATE = pathlib.Path(os.environ.get("CWX_STATE", "/var/lib/cwx"))
 PORT = int(os.environ.get("ALERTS_PORT", "8443"))
@@ -113,9 +114,9 @@ def serve(store):
 # ------------------------------------------------------------------ Apple
 class Apple:
     """Sends through Apple's push service. Needs the .p8 key from the developer account."""
-    def __init__(self):
+    def __init__(self, key):
         import httpx
-        self.key, self.kid, self.team = pathlib.Path(os.environ["APNS_KEY"]).read_bytes(), os.environ["APNS_KEY_ID"], os.environ["APNS_TEAM_ID"]
+        self.key, self.kid, self.team = key["p8"].encode(), key["kid"], key["team"]
         self.hosts = ["https://api.push.apple.com", "https://api.sandbox.push.apple.com"]     # the second one serves test installs
         self.http = httpx.Client(http2=True, timeout=20); self.jwt = ("", 0)
 
@@ -318,10 +319,16 @@ class Sender:
 
 
 def main():
-    store = Store(STATE / "alerts.db"); s = Sender(store, Apple()); serve(store); log("running,", len(store.phones()), "phones"); k = 0
+    s3 = alerts_key.r2(); key = alerts_key.fetch(STATE, s3)
+    if not key: log("waiting for Apple's push key")
+    while not key: time.sleep(60); key = alerts_key.fetch(STATE, s3) if alerts_key.sent(s3) else None
+    store = Store(STATE / "alerts.db"); s = Sender(store, Apple(key)); serve(store); log("running,", len(store.phones()), "phones"); k = 0
     while True:
         t = time.time(); s.step()
         if k % 720 == 0: store.tidy()
+        try:
+            if k % 10 == 9 and alerts_key.sent(s3): log("a new push key is here, starting again"); return
+        except Exception as e: log("couldn't look for a new key:", type(e).__name__)
         k += 1; time.sleep(max(5, 60 - (time.time() - t)))
 
 if __name__ == "__main__": main()

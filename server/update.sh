@@ -4,12 +4,14 @@
 set -e
 APP=/opt/cwx
 cd $APP
+# what the iPhone alerts need (server/requirements.txt); does nothing once they are there
+.venv/bin/python -c 'import httpx, h2, cryptography' 2>/dev/null || .venv/bin/pip install -q -r server/requirements.txt || true
 old=$(git rev-parse HEAD)
 git pull -q || exit 0
 new=$(git rev-parse HEAD)
 [ "$old" = "$new" ] && exit 0
 ch=$(git diff --name-only "$old" "$new")
 if echo "$ch" | grep -q '^requirements.txt$'; then $APP/.venv/bin/pip install -q -r requirements.txt boto3; fi
-if echo "$ch" | grep -qE '^(server/(watcher|radar)\.py|requirements\.txt|scripts/(models|pack|accum|change|grids|ens|terrain|airports)\.py)$'; then
+if echo "$ch" | grep -qE '^(server/(watcher|radar|alerts|alerts_key)\.py|requirements\.txt|scripts/(models|pack|accum|change|grids|ens|terrain|airports)\.py)$'; then
   systemctl restart cwx-watcher
 fi

@@ -1,0 +1,19 @@
+name: Send the alerts key to the server
+# Run once by hand after adding the secrets APNS_KEY_P8 (the whole .p8 file) and APNS_KEY_ID. See server/alerts_key.py.
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  send:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q cryptography boto3 && python server/alerts_key.py
+        env:
+          P8: ${{ secrets.APNS_KEY_P8 }}
+          KEY_ID: ${{ secrets.APNS_KEY_ID }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
