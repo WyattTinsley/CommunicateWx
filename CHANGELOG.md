@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **RRFS: 22 more maps.** The RRFS has a More maps set like the GFS and Euro: storm energy, the cap, wind shear, spin, tornado and supercell indexes, updraft rotation, hail, the model's own snowfall, upper-air maps, simulated satellite and smoke. Drawn only after the normal RRFS run is finished (`RRFSPlus` in scripts/models.py).
 - **Side-by-side radar.** A new button on the radar map switches between 1, 2 and 4 views. They move together and play on one clock, and each has its own product: US radar, nearest radar, velocity or satellite. A dot marks the same spot on every view (`VW` in site/radar.js).
 - **Full soundings.** The sounding window on the Models page has a Simple / Full switch. Full adds storm energy (CAPE) for three kinds of air, wind shear, spin, a hodograph with storm motion, the path of rising air, wet bulb and the snow growth zone, plus Save picture and Copy numbers (site/sounding.js; numbers checked against the MetPy library on nine real balloons).
 - **Weather balloons on Observations.** Every US balloon launch of the last five days on a map, each with a full sounding and a level table, and any of seven models' forecast drawn on top (`balloons` in site/sounding.js).

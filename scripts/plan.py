@@ -5,7 +5,7 @@ import datetime as dt, json, os, re, requests
 # goes first, then the slow CMC / AI GFS / Euro AI, then the rest, ensembles last.
 MODELS = {"hrrr": 6, "hafs": 2, "gdps": 7, "aigfs": 7, "aifs": 5, "gfs": 8, "ifs": 6, "rrfs": 5, "gefs": 4, "refs": 4, "ukmo": 4, "eps": 6, "aifsens": 6, "geps": 6, "aigefs": 8, "reps": 2, "gefsx": 3, "hafsb": 2,
           "rgem": 4, "nbm": 3, "icon": 4, "gfswave": 3, "gfssat": 2, "cfs": 1,
-          "gfsplus": 2, "ifsplus": 2}      # model id -> number of parallel shard jobs. The "More maps" companions go last and wait for their parent run (below)
+          "gfsplus": 2, "ifsplus": 2, "rrfsplus": 3}      # model id -> number of parallel shard jobs. The "More maps" companions go last and wait for their parent run (below)
 now = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None, minute=0, second=0, microsecond=0)
 
 def newest(step, lag, urls, tries=6):
@@ -54,14 +54,14 @@ FINDERS = {
     "rgem": lambda: newest(6, 3, lambda t: f"https://dd.weather.gc.ca/{t:%Y%m%d}/WXO-DD/model_rdps/10km/{t:%H}/000/{t:%Y%m%d}T{t:%H}Z_MSC_RDPS_AirTemp_AGL-2m_RLatLon0.09_PT000H.grib2"),
     "nbm": lambda: newest(6, 2, lambda t: f"https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.{t:%Y%m%d}/{t:%H}/core/blend.t{t:%H}z.core.f264.co.grib2.idx"),
     "gefsx": lambda: newest(24, 0, lambda t: f"https://noaa-gefs-pds.s3.amazonaws.com/gefs.{t:%Y%m%d}/00/atmos/pgrb2ap5/geavg.t00z.pgrb2a.0p50.f840"),   # day 35 is out about a day later
-    "gfsplus": lambda: FINDERS["gfs"](), "ifsplus": lambda: FINDERS["ifs"](),
+    "gfsplus": lambda: FINDERS["gfs"](), "ifsplus": lambda: FINDERS["ifs"](), "rrfsplus": lambda: FINDERS["rrfs"](),
     "icon": lambda: newest(6, 1, lambda t: f"https://opendata.dwd.de/weather/nwp/v1/m/icon/p/T_2M/r/{t:%Y-%m-%dT%H}%3A00/s/PT000H00M.grib2"),
 }
 
 # Ensembles are heavy (dozens of members per hour) and fill GitHub's 20 job slots; run them every other build
 # (the :11 and :41 ones) so the single models, which people check as each hour lands, never wait behind them.
 ENS = {"eps", "aifsens", "geps", "aigefs", "gefsx", "reps",       # (GEFS Extended: slow, one run a day, so it rides with them)
-       "refs", "ukmo", "gfswave", "gfssat", "cfs", "hafsb", "gfsplus", "ifsplus"}                                  # the models added Dec 19 ride with them too, so the quick builds stay as quick as before
+       "refs", "ukmo", "gfswave", "gfssat", "cfs", "hafsb", "gfsplus", "ifsplus", "rrfsplus"}                                  # the models added Dec 19 ride with them too, so the quick builds stay as quick as before
 # (Builds started by the previous build are workflow_dispatch too, so this can't depend on how the build started:
 # it used to, and every chained build ran all 26 ensemble jobs and crowded out the single models.)
 if (dt.datetime.now(dt.timezone.utc).minute // 10) % 2:
@@ -112,11 +112,11 @@ for m in ("gfs", "ifs", "aigfs", "gdps"):
     if not ln or m not in runs or ln.get("tag") != dt.datetime.fromisoformat(runs[m]).strftime("%Y%m%d%H"): continue
     age = (dt.datetime.utcnow() - dt.datetime.fromisoformat(ln["at"].rstrip("Z"))).total_seconds()
     if ln["nh"] < ln["all_n"] and age < 720: print("fast lane has", m, ln, "- left out of this build"); runs.pop(m); LANE_BUSY.append(m)
-# "More maps" companions (gfsplus, ifsplus: extra forecaster maps from the same files) must never slow the real maps down.
+# "More maps" companions (gfsplus, ifsplus, rrfsplus: extra forecaster maps from the same files) must never slow the real maps down.
 # They ride with the ensemble builds (ENS), start last (end of MODELS), use the short budget, are never drawn by the server
 # or the fast lanes, and are drawn only once their parent's newest run is complete on the site (or its fast lane is done).
 # If the parent is stuck for 9 hours they go ahead anyway. While any fast lane is busy with a new run they always wait.
-PARENT = {"gfsplus": "gfs", "ifsplus": "ifs"}
+PARENT = {"gfsplus": "gfs", "ifsplus": "ifs", "rrfsplus": "rrfs"}
 for m, par in PARENT.items():
     if m not in runs: continue
     t = dt.datetime.fromisoformat(runs[m]).strftime("%Y%m%d%H"); e = GHE.get(par) or {}
