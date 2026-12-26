@@ -635,6 +635,7 @@ class GFS:
                 if out.get(s10) is None: out.pop(k)
                 else: out[k] = out[k] - out[s10].values
         for k in extra: out.pop(k, None)
+        terrain.fill_type(out)
         return out
 
 def _dew_from_rh(t_k, rh):
@@ -872,6 +873,7 @@ class IFS(_ECMWFOpen):
         c = pt.values
         for key, codes in (("crain", (1, 11)), ("csnow", (5, 6)), ("cicep", (7, 8, 9)), ("cfrzr", (3, 12))):
             out[key] = pt.copy(data=np.isin(np.rint(c), codes).astype("float32"))
+        terrain.fill_type(out)
 
 class AIFS(_ECMWFOpen):
     id, name, run_step, path = "aifs", "ECMWF AIFS", 6, "aifs-single"
@@ -961,7 +963,7 @@ class AIGFS:
         if not rows["sfc"]: return None
         if not rows["pres"]: _ens.missed("pressure levels")
         out = {}
-        want = set(need) | ({"t925", "t850", "z500", "z1000", "t2m"} if any(k in need for k in cls.derived) else set())
+        want = set(need) | ({"t925", "t850", "t700", "z500", "z1000", "t2m"} if any(k in need for k in cls.derived) else set())
         for k in sorted(want):
             spec = cls.fields.get(k)
             if not spec or not rows.get(spec[0]): continue
@@ -984,10 +986,14 @@ class AIGFS:
     def ptype(out):
         """No precipitation type in AIGFS: derive it from the temperature profile. Snow when the column is below freezing;
         with a warm layer aloft (max of 925/850 hPa) above freezing and a cold surface: sleet if the warm layer is
-        marginal, freezing rain if it is strong; otherwise rain."""
-        t2 = out["t2m"].values - 273.15; warm = np.maximum(out["t850"].values, out["t925"].values) - 273.15
+        marginal, freezing rain if it is strong; otherwise rain. Levels under the ground don't count: where 850 hPa is, 700 hPa
+        stands in, and the 1000-500 hPa thickness (partly under the ground there too) is not asked."""
+        z = terrain.height(out["apcp"].latitude.values, out["apcp"].longitude.values)
+        T = {k: out[k].values for k in ("t925", "t850")}
+        if "t700" in out: T["t700"] = np.where(z > terrain.LEVEL["t850"], out["t700"].values, -np.inf)
+        t2 = out["t2m"].values - 273.15; warm = terrain.warmest(T, z) - 273.15
         th = (out["z500"].values - out["z1000"].values) / 10; wet = out["apcp"].values > 0.05
-        snow = wet & (warm <= 0) & (t2 <= 1.5) & (th <= 546)
+        snow = wet & (warm <= 0) & (t2 <= 1.5) & ((th <= 546) | (t2 <= 0) | (z > terrain.LEVEL["t925"]))
         sleet = wet & ~snow & (t2 <= 0) & (warm > 0) & (warm <= 2.5)
         frzr = wet & ~snow & (t2 <= 0) & (warm > 2.5)
         rain = wet & ~snow & ~sleet & ~frzr
@@ -1888,7 +1894,7 @@ class UKMO:
             rn = sum(np.clip(v.values, 0, None) for (h, n), v in rates.items() if v is not None and n.startswith("rain"))
             if any(v is not None for (h, n), v in rates.items() if h == f):
                 t = t2.values; tot = sn + rn
-                cold = (t <= 274.65) & ((out["t850"].values <= 273.15) if "t850" in out else True)     # nothing falling at those two moments: go by temperature
+                cold = (t <= 274.65) & ((terrain.warmest({"t850": out["t850"].values}, terrain.height(pr.latitude.values, pr.longitude.values)) <= 273.15) if "t850" in out else True)     # nothing falling at those two moments: go by temperature
                 frac = np.where(tot > 2e-9, sn / np.maximum(tot, 1e-12), cold.astype("float32"))    # (2e-9 m/s is about 0.007 mm an hour)
                 wet_ = p_mm > 0.05
                 out["snowb"] = pr.copy(data=(p_mm * frac).astype("float32"))    # melted snow in these 6 hours
@@ -2008,6 +2014,7 @@ AIFS.ai = True
 SOURCES = {"hrrr": HRRR, "rrfs": RRFS, "rgem": RGEM, "nbm": NBM, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "gefsx": GEFSX, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON,
            "ukmo": UKMO, "gfswave": GFSWave, "gfssat": GFSSat, "cfs": CFS, "gfsplus": GFSPlus, "ifsplus": IFSPlus, "rrfsplus": RRFSPlus, "refs": REFS, "hafs": HAFS, "hafsb": HAFSB}
 import ens as _ens
+import terrain
 import accum as _acc
 import change as _chg
 import grids as _grids
