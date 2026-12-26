@@ -1,6 +1,6 @@
 /* The smooth US radar: NOAA MRMS scans, saved as small gray tiles by server/radar.py (the file layout is described there) and
    drawn with WebGL. Between two scans the rain is slid along the motion measured by the server while one scan fades into the
-   next, so the loop glides. The newest scan is always shown exactly as it came in. radar.js uses it for "US radar" and goes
+   next, so the loop glides. Light rain is see-through so the map stays readable. The newest scan is always shown exactly as it came in. radar.js uses it for "US radar" and goes
    back to the Iowa State tiles when smoothScans() or the layer fails. */
 const SM_BASE="https://maps.communicatewx.com/radar/",SM_PAD=24,SM_STEP=64;
 const SM_LEVELS=[{k:4,w:1752,h:876,c:1,r:1},{k:2,w:1000,h:700,c:4,r:3},{k:1,w:1000,h:700,c:7,r:5}];   // same as LEVELS in radar.py
@@ -27,14 +27,17 @@ const SM_FS=`precision highp float;varying vec2 g;uniform sampler2D A,B,M,L;unif
 float cub(sampler2D t,vec2 c){vec2 n=vec2(s.x,s.y*1.25),x=clamp(c,vec2(2.),s-2.)-.5,i=floor(x),r=x-i,e=r*r,d=e*r;
   vec2 w0=(1.-3.*r+3.*e-d)/6.,w1=(4.-6.*e+3.*d)/6.,w3=d/6.,w2=1.-w0-w1-w3,a=w0+w1,b=w2+w3,h=(i-.5+w1/a)/n,k=(i+1.5+w3/b)/n;
   return a.y*(a.x*texture2D(t,h).r+b.x*texture2D(t,vec2(k.x,h.y)).r)+b.y*(a.x*texture2D(t,vec2(h.x,k.y)).r+b.x*texture2D(t,k).r);}
-// the rounded picture above, pulled back toward the scan's own numbers so edges and heavy cores stay crisp
-float smp(sampler2D t,vec2 c){return mix(cub(t,c),texture2D(t,clamp(c,vec2(2.),s-2.)/vec2(s.x,s.y*1.25)).r,1.05);}
-float sno(sampler2D t,vec2 c){return texture2D(t,(vec2(0.,s.y)+clamp(c*.25,vec2(.5),s*.25-.5))/vec2(s.x,s.y*1.25)).r;}
+float raw(sampler2D t,vec2 c){return texture2D(t,clamp(c,vec2(2.),s-2.)/vec2(s.x,s.y*1.25)).r;}
+// round shapes instead of the scan's ragged cells and specks: the average of a small circle (R cells). Heavy cores keep the scan's own numbers.
+float smp(sampler2D t,vec2 c){float R=o.z<1.5?2.4:1.6,q=R*.7071,e=cub(t,c),v=e*.28+(raw(t,c+vec2(R,0.))+raw(t,c-vec2(R,0.))+raw(t,c+vec2(0.,R))+raw(t,c-vec2(0.,R)))*.08+(raw(t,c+.55*vec2(q,q))+raw(t,c-.55*vec2(q,q))+raw(t,c+.55*vec2(q,-q))+raw(t,c-.55*vec2(q,-q)))*.10;
+  return mix(v,max(v,e),smoothstep(.5,.63,e));}
+float sn1(sampler2D t,vec2 c){return texture2D(t,(vec2(0.,s.y)+clamp(c*.25,vec2(.5),s*.25-.5))/vec2(s.x,s.y*1.25)).r;}
+float sno(sampler2D t,vec2 c){return(sn1(t,c+vec2(4.,2.))+sn1(t,c+vec2(-2.,4.))+sn1(t,c+vec2(-4.,-2.))+sn1(t,c+vec2(2.,-4.)))*.25;}
 void main(){vec2 c=vec2((g.x+130.)*100.,(55.-(2.*atan(exp(g.y/57.29577951308232))-1.5707963267948966)*57.29577951308232)*100.);
   vec2 mv=(texture2D(M,c/(${SM_STEP}.*m)).rg*255.-128.)/30.*o.w/o.z;mv=clamp(mv,-21.,21.);
   vec2 z=(c-o.xy)/o.z+${SM_PAD}.,a=z-mv*f,b=z+mv*(1.-f);
-  float d=mix(smp(A,a),smp(B,b),f)*255./3.5-10.,n=smoothstep(.35,.65,mix(sno(A,a),sno(B,b),f)),x=(clamp(d,0.,75.)+.5)/76.;
-  vec3 col=mix(texture2D(L,vec2(x,.25)).rgb,texture2D(L,vec2(x,.75)).rgb,n);float lo=mix(3.,1.,n)-weak*9.,al=smoothstep(lo,lo+2.,d)*op;gl_FragColor=vec4(col*al,al);}`;
+  float d=mix(smp(A,a),smp(B,b),f)*255./3.5-10.,n=smoothstep(.25,.75,mix(sno(A,a),sno(B,b),f)),x=(clamp(d,0.,75.)+.5)/76.;
+  vec3 col=mix(texture2D(L,vec2(x,.25)).rgb,texture2D(L,vec2(x,.75)).rgb,n);float lo=mix(3.,1.,n)-weak*9.,al=smoothstep(lo,lo+5.,d)*op*mix(.62,1.,smoothstep(12.,42.,d));gl_FragColor=vec4(col*al,al);}`;
 
 const SmoothRadar=L.Layer.extend({
   options:{pane:"overlayPane",opacity:.85,attribution:'US radar: <a href="https://www.nssl.noaa.gov/projects/mrms/">NOAA MRMS</a>'},
