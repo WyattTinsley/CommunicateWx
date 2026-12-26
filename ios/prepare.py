@@ -52,32 +52,6 @@ window.webkit={messageHandlers:{native:{postMessage:async o=>o.k==="push"?"0".re
     (SITE / "iphone-test.html").write_text(h)
     (SITE / "iphone-test.js").write_text(js)
     (SITE / "iphone-test.css").write_text(css)
-    raise SystemExit(f"prepare.py: expected one match for {pattern!r}, found {n}")
-    return text
-
-
-def app_script():
-    """phone.js with extras.js, picks.js and forecast-tab.js inside its block, after its last function and before it starts drawing."""
-    t = (SITE / "phone.js").read_text()
-    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js"))
-    t = sub(r"(?=\n// ---- start: a town already picked)", "\n" + extras, t)
-    t = sub(r"\n    try\{const j=await J\(IEM\+\"/data/gis/images/4326/hrrr/refp_1080.*?(?=P\.now=P\.length-1;)", "\n    try{const F=await futureHours();", t)
-    t = sub(r"\?420:650\)", "?420:400)", t)   # an hour of future radar in 0.4 s: 48 hours in about 20
-    t = sub(r'\["Rain","#40aa5d"\],\["Snow","#0080aa"\],\["Ice","#f7593f"\],\["Sleet","#8885be"\]', '["Rain","#28a546"],["Snow","#56b0e8"],["Ice","#f05f82"],["Sleet","#9173d2"]', t)
-    return sub(r"Your town stays on your phone\.", "Your town stays on your phone unless you turn on alerts.", t)
-
-
-if "--web" in sys.argv:
-    h = (SITE / "phone.html").read_text()
-    h = sub(r'<link rel="manifest"[^>]*>', "", h)
-    h = sub(r"<title>.*?</title>", "<title>CommunicateWeather iPhone test</title>", h)
-    h = sub(r"<!-- Cloudflare Web Analytics -->.*?<!-- End Cloudflare Web Analytics -->\n?", "", h)
-    shim = """window.cwxTest=1;try{localStorage.setItem("cwxapp1.added","test")}catch(e){}
-window.webkit={messageHandlers:{native:{postMessage:async o=>o.k==="push"?"0".repeat(64):null}}};
-"""
-    (SITE / "iphone-test.html").write_text(h)
-    (SITE / "iphone-test.js").write_text(shim + sub(r'const MAPS="/_maps"', 'const MAPS="https://maps.communicatewx.com"', app_script()))
-    shutil.copy(HERE / "extras.css", SITE / "iphone-test.css")
     raise SystemExit
 
 shutil.rmtree(WWW, ignore_errors=True)
