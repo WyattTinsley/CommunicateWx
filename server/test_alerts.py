@@ -80,6 +80,10 @@ class T(unittest.TestCase):
         go(20, 9000); self.assertEqual(len(a.out), 2)
 
     def test_signup_server(self):
+        import pathlib, subprocess
+        s3 = R2(); alerts.request(s3); alerts.request(s3); d = str(alerts.STATE); self.assertIn(b"BEGIN CERTIFICATE REQUEST", s3.f["srv/alerts/request.pem"])
+        self.assertEqual(oct(os.stat(d + "/alerts-tls.pem").st_mode & 0o777), "0o600"); alerts.CERT = pathlib.Path(d) / "cert.pem"
+        subprocess.run(["openssl", "x509", "-req", "-in", d + "/alerts-tls.csr", "-signkey", d + "/alerts-tls.pem", "-out", str(alerts.CERT)], check=True, capture_output=True)
         alerts.serve(self.store); c = ssl.create_default_context(); c.check_hostname = False; c.verify_mode = ssl.CERT_NONE
         def post(path, j):
             try: return urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=c)).open(urllib.request.Request(f"https://127.0.0.1:18443/v1/{path}", json.dumps(j).encode())).status

@@ -100,14 +100,20 @@ class Signup(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass                       # no addresses in the log
 
 
+CERT = pathlib.Path(__file__).with_name("alerts-cert.pem")
+
+def request(s3):
+    """Makes this server's own key, and puts the request for its certificate on R2 (nothing secret in it). Cloudflare's Origin CA signs that, and
+    the answer is kept in the repository as server/alerts-cert.pem."""
+    k, r = STATE / "alerts-tls.pem", STATE / "alerts-tls.csr"
+    if not r.exists():
+        subprocess.run(["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=alerts.communicatewx.com", "-keyout", str(k), "-out", str(r)], check=True, capture_output=True, umask=0o077)
+    s3.put_object(Bucket=alerts_key.BUCKET, Key="srv/alerts/request.pem", Body=r.read_bytes(), ContentType="text/plain", CacheControl="no-store")
+
 def serve(store):
-    """Cloudflare talks to this over HTTPS and accepts a home-made certificate (its "Full" setting)."""
-    pem = STATE / "alerts.pem"
-    if not pem.exists():
-        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "3650", "-subj", "/CN=alerts.communicatewx.com", "-keyout", str(pem), "-out", str(pem) + ".crt"], check=True, capture_output=True)
-        pem.write_text(pem.read_text() + pathlib.Path(str(pem) + ".crt").read_text()); pem.chmod(0o600)
+    """Cloudflare talks to this over HTTPS and checks the certificate (its "Full (strict)" setting)."""
     Signup.store = store; web = http.server.ThreadingHTTPServer(("", PORT), Signup)
-    c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(pem); web.socket = c.wrap_socket(web.socket, server_side=True, do_handshake_on_connect=False)
+    c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(CERT, STATE / "alerts-tls.pem"); web.socket = c.wrap_socket(web.socket, server_side=True, do_handshake_on_connect=False)
     threading.Thread(target=web.serve_forever, daemon=True).start()
 
 
@@ -319,9 +325,11 @@ class Sender:
 
 
 def main():
-    s3 = alerts_key.r2(); key = alerts_key.fetch(STATE, s3)
+    s3 = alerts_key.r2(); request(s3); key = alerts_key.fetch(STATE, s3)
     if not key: log("waiting for Apple's push key")
     while not key: time.sleep(60); key = alerts_key.fetch(STATE, s3) if alerts_key.sent(s3) else None
+    if not CERT.exists(): log("waiting for the certificate")
+    while not CERT.exists(): time.sleep(60)
     store = Store(STATE / "alerts.db"); s = Sender(store, Apple(key)); serve(store); log("running,", len(store.phones()), "phones"); k = 0
     while True:
         t = time.time(); s.step()
