@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 25, 2026
 
+- **Meteograms: a Short-range tab.** Hour-by-hour charts for the HRRR, RRFS and NBM at any airport, and one chart with all three together (`drawShort` in site/meteo.js). The NBM numbers come from the National Weather Service's own text guidance, read at every site build (`nbm_points` in scripts/build.py, data/nbm/).
 - **Your town on every model map, and a Layers menu.** The My town button marks your town on the classic maps and shows the map's value there, read from the map's own colors. Layers adds county lines, highways, numbers at cities, UTC times and more keyboard shortcuts (site/mapx.js, site/mapgeo/roads.json).
 - **Fixed: NWS Outlooks, Your town, said "No storms expected" for nearly every town**, and the flooding and long-range cards had the same fault. The step that makes the outlook shapes smaller threw away every shape bigger than a sliver (`_simplify` in scripts/build.py). A day whose feed is missing now says "Not available right now" instead of "none".
 - **Your town (NWS Outlooks): Winter and Fire weather cards.** Snow and ice for today, tomorrow and day 3 come from the local National Weather Service office's forecast (`winterRows` in site/outlooks.js); fire weather comes from the Storm Prediction Center (`fire1` to `fire3` in data/ol.json).
