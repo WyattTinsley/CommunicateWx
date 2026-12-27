@@ -99,7 +99,7 @@ const strip2=document.createElement("button");strip2.id="ws";strip2.hidden=true;
   const mb=$(".mb");if(mb&&pin)mb.insertAdjacentHTML("beforeend",pin);
   const w=S.mine.flatMap(id=>(by(id).a||[]).map((a,i)=>({a,i,id}))).filter(x=>/Warning/.test(x.a.e)&&(!x.a.x||Date.parse(x.a.x)>Date.now())&&!(S.tab==="today"&&!S.sub&&x.id===S.city)).sort((x,y)=>(y.id===S.city)-(x.id===S.city)),on=w.length&&S.tab!=="alerts"&&S.sub!=="setup";
   strip2.hidden=!on;$("#app").classList.toggle("ws",!!on);if(on){const x=w[0],c=by(x.id);strip2.dataset.alert=`${x.id}|${x.i}|raw`;strip2.innerHTML=`${ic("warn",18)}<span><b>${esc(x.a.e)}</b> · ${esc(c.n)}${w.length>1?` and ${w.length-1} more`:""}</span>${ic("chev",16)}`}if(M)M.map.invalidateSize()}}
-ACT.find=()=>go({sub:"find",q:""});
+{const f=ACT.find;ACT.find=()=>S.tab==="radar"&&!S.sub?f():go({sub:"find",q:""})}   // on the radar the same button goes back to your town
 
 // ---- one-tap jumps from Today
 {const h=B.hours;B.hours=c=>h(c).replace("</section>",`<button class="btn q" data-act="fall" style="margin-top:12px;min-height:44px">Every hour, every number</button></section>`);const w=B.week;B.week=c=>{const K=weekD(c).map(([p])=>dkey(p[6],c.tz));let i=0;return w(c).replace(/<\/p><\/details>/g,()=>`</p><button class="btn q" data-fg="${K[i++]}" style="margin-bottom:12px;min-height:44px">See this day</button></details>`)}}
