@@ -23,15 +23,17 @@ jobs:
       - run: cd "$RUNNER_TEMP" && npm init -y >/dev/null && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i playwright@1.57.0
       - name: Let the simulated phone use the machine's fast mode
         run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - uses: ReactiveCircus/android-emulator-runner@e93c997dcab69054e999e3924af3d21c4a736e13   # v2.9.0
-        with:
-          api-level: 36
-          target: google_apis
-          arch: x86_64
-          profile: pixel_7
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
-          script: NODE_PATH="$RUNNER_TEMP/node_modules" node android/test.js
+      - name: Start a simulated phone
+        run: |
+          B="$ANDROID_HOME/cmdline-tools/latest/bin"; echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"; export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          yes | "$B/sdkmanager" --licenses >/dev/null || true
+          "$B/sdkmanager" --install platform-tools emulator "system-images;android-36;google_apis;x86_64" | grep -v '%' || true
+          echo no | "$B/avdmanager" create avd -n phone -d pixel_7 -k "system-images;android-36;google_apis;x86_64"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -memory 4096 > "$RUNNER_TEMP/emulator.txt" 2>&1 &
+          timeout 400 sh -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { cat "$RUNNER_TEMP/emulator.txt"; exit 1; }
+          for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
+      - name: Tap through the app
+        run: NODE_PATH="$RUNNER_TEMP/node_modules" node android/test.js
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: android-pictures, path: android/shots, retention-days: 7, if-no-files-found: ignore }
