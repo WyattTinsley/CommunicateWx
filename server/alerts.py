@@ -51,23 +51,23 @@ class Store:
 
     def report(self, r):
         """What someone sees outside. Sending again replaces it, and an empty kind takes it back."""
-        if r["kind"] and ref(r["id"]) in self.gone: return      # people said it was wrong
+        if r["kind"] and r["id"] in self.gone: return      # people said it was wrong
         if r["kind"]: self.run("INSERT OR REPLACE INTO seen VALUES(?,?,?,?,?)", r["id"], r["kind"], r["la"], r["lo"], int(time.time()))
         else: self.run("DELETE FROM seen WHERE id=?", r["id"])
 
     def flag(self, x, who):
         """Someone says a report looks wrong. The third person takes it off everyone's map. Who said so is only kept in memory, until the report is gone."""
         with self.lock:
-            up = {ref(i): i for (i,) in self.run("SELECT id FROM seen")}; self.flags = {k: v for k, v in self.flags.items() if k in up}
+            up = {ref(i, at): i for i, at in self.run("SELECT id, at FROM seen")}; self.flags = {k: v for k, v in self.flags.items() if k in up.values()}
             if x not in up: return
-            s = self.flags.setdefault(x, set()); s.add(who)
-            if len(s) >= FLAGS: self.run("DELETE FROM seen WHERE id=?", up[x]); self.gone[x] = 1; log("a report was taken down after", len(s), "people said it was wrong")
+            i = up[x]; s = self.flags.setdefault(i, set()); s.add(who)      # counted for the report through all its changes, so picking again doesn't start over
+            if len(s) >= FLAGS: self.run("DELETE FROM seen WHERE id=?", i); self.gone[i] = 1; log("a report was taken down after", len(s), "people said it was wrong")
             while len(self.gone) > 5000: self.gone.pop(next(iter(self.gone)))
 
     def reports(self):
         """[lat, lon, kind, minutes ago, its public name] of the last hour and a half, newest first. Older ones are deleted."""
         now = int(time.time()); self.run("DELETE FROM seen WHERE at<?", now - REPORTS_KEPT)
-        return [[la, lo, k, (now - at) // 60, ref(i)] for la, lo, k, at, i in self.run("SELECT la, lo, kind, at, id FROM seen ORDER BY at DESC LIMIT 4000")]
+        return [[la, lo, k, (now - at) // 60, ref(i, at)] for la, lo, k, at, i in self.run("SELECT la, lo, kind, at, id FROM seen ORDER BY at DESC LIMIT 4000")]
 
     def tidy(self):
         now = int(time.time()); self.run("DELETE FROM sent WHERE at<? AND what<>'hello'", now - 14 * 86400); self.run("DELETE FROM zone WHERE at<?", now - 30 * 86400)
@@ -93,7 +93,8 @@ def clean(j):
 
 # ------------------------------------------------------------------ "What's it doing outside?"
 OUTSIDE = ("none", "rain", "snow", "sleet", "ice", "hail"); REPORTS_KEPT = 90 * 60; FLAGS = 3
-def ref(i): return hashlib.sha256(i.encode()).hexdigest()[:16]      # the made-up number itself stays private: whoever has it can change the report
+def ref(i, at): return hashlib.sha256(f"{i} {at}".encode()).hexdigest()[:16]      # the made-up number itself stays private: whoever has it can change the report.
+# It is new each time someone picks again, because a phone hides what it flagged by this name and has to see the next pick
 
 def clean_report(j):
     """A report with only what is expected in it: a number the phone made up for it, one of six choices and the middle of a town."""

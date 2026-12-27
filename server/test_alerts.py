@@ -141,6 +141,11 @@ class T(unittest.TestCase):
         s.flag(x, "p3"); self.assertEqual(s.reports(), []); s.report(r); self.assertEqual(s.reports(), [])
         s.report({**r, "id": "c" * 32}); self.assertEqual(len(s.reports()), 1)
 
+    def test_flagged_then_picked_again(self):
+        s = self.store; r = {"id": "d" * 32, "kind": "rain", "la": 42.89, "lo": -78.88}; s.report(r); x = s.reports()[0][4]; self.assertEqual(x, s.reports()[0][4]); s.flag(x, "p1")
+        s.run("UPDATE seen SET at=at-60"); s.report({**r, "kind": "snow"}); y = s.reports()[0][4]; self.assertNotEqual(x, y)      # phones that hid the first pick show this one
+        s.flag(x, "p2"); s.flag(y, "p2"); self.assertEqual(len(s.reports()), 1); s.flag(y, "p3"); self.assertEqual(s.reports(), [])      # but the count goes on
+
     def test_apple_signature(self):
         from cryptography.hazmat.primitives import hashes, serialization
         from cryptography.hazmat.primitives.asymmetric import ec, utils
