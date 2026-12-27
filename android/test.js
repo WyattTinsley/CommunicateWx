@@ -3,7 +3,7 @@ const { _android } = require("playwright"), { execFileSync } = require("child_pr
 const PKG = "com.communicateweather.app", OUT = path.join(__dirname, "shots");
 const adb = (...a) => execFileSync("adb", ["shell", ...a], { encoding: "utf8" }), sleep = s => new Promise(r => setTimeout(r, s * 1000));
 const STORE = process.env.MAPS_FROM;   // GitHub's machines get Cloudflare's robot check at the map server (real phones don't), so test_maps.py answers instead
-const problems = [];
+const problems = [], reports = [];
 let n = 0;
 
 (async () => {
@@ -26,6 +26,8 @@ let n = 0;
         await route.fulfill({ status: r.status, headers: { ...Object.fromEntries(r.headers), "access-control-allow-origin": "*" }, body: Buffer.from(await r.arrayBuffer()) });
       } catch (e) { await route.abort().catch(() => {}); }
     });
+    // Never put a made-up report on everyone's radar: the test answers for the report server
+    await p.route(/^https:\/\/alerts\.communicatewx\.com:8443\/v1\/report$/, (route, req) => { reports.push(JSON.parse(req.postData())); return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, body: "{}" }); });
     return p;
   };
   // A button on one of Android's own screens, by its words
@@ -86,6 +88,37 @@ let n = 0;
     adb("input", "keyevent", "BACK"); await sleep(2); if (!top().includes(PKG)) adb("am", "start", "-n", `${PKG}/.MainActivity`);
     await see("Race weather", 10000);
   });
+  const tool = async (k, title) => {
+    await tab("more"); await page.locator('#screen [data-sub="tools"]').first().click(); await page.locator(`#screen [data-sub="${k}"]`).first().click();
+    await page.getByRole("heading", { name: title }).first().waitFor();
+  };
+  const driveTo = async town => {
+    await page.locator('[data-act="drvb"]').click(); await page.locator("#dq").fill(town); await page.locator("#dr [data-dt]").first().click();
+    await see("Each stretch, when you get there"); await sleep(3);
+  };
+  await step("a report from outside", async () => {
+    await tab("radar"); await page.locator("#repb").click(); await see("You're reporting from"); await see("Terms of Use"); await sleep(1); await shot("outside");
+    await page.locator('[data-rep="snow"]').click(); await see(/Thanks\. Snow in /, 15000); await sleep(1); await shot("outside sent");
+    if (reports.length !== 1 || reports[0].kind !== "snow" || Math.abs(reports[0].la - 42.89) > .1) throw Error("it sent " + JSON.stringify(reports));
+    await page.locator(".rpm.me").first().dispatchEvent("click"); await see("Report a problem with this", 15000); await sleep(1); await shot("somebody's report"); await page.locator('#sheet [data-act="close"]').click();
+    await page.locator("#repb").click(); await page.getByRole("button", { name: "Take my report back" }).click(); await see("Your report is off the map", 15000);
+    if (reports.length !== 2 || reports[1].kind !== "" || reports[1].id !== reports[0].id) throw Error("taking it back sent " + JSON.stringify(reports));
+  });
+  await fetch("https://alerts.communicatewx.com:8443/v1/reports").then(r => console.log("report server:", r.status, "robot check:", r.headers.get("cf-mitigated") || "no", "open to the app:", r.headers.get("access-control-allow-origin") || "no")).catch(e => console.log("report server:", e.message));   // a robot check here is GitHub's problem, not the app's
+  await step("storm brief", async () => {
+    await tool("brief", "Storm brief"); await page.getByRole("button", { name: "Send a link" }).waitFor(); await sleep(3); await shot("storm brief");
+    await page.getByRole("button", { name: "Send a link" }).click(); await sleep(4); await shot("sharing the brief");
+    const t = top(); if (t.includes(`${PKG}/.MainActivity`)) throw Error("Android's share screen didn't open: " + t);
+    adb("input", "keyevent", "BACK"); await sleep(2); if (!top().includes(PKG)) throw Error("Back didn't return to the app");
+  });
+  await step("weather along the drive", async () => { await tool("drive", "Weather along your drive"); await driveTo("Rochester"); await shot("drive"); });
+  await step("what changed", async () => { await tool("changed", "What changed"); await sleep(3); await shot("what changed"); });
+  await step("report card", async () => { await tool("score", "Report card"); await sleep(5); await shot("report card"); });   // its numbers come from the site's data, which GitHub's machines may be refused
+  await step("beach, sun and visibility", async () => {
+    await tool("beach", "Beach and tides"); await sleep(5); await shot("beach");
+    for (const [k, title] of [["sun", "Sunrise and sunset"], ["vis", "Visibility"]]) { await tab("today"); await page.locator(`#screen [data-sub="${k}"]`).first().click(); await page.getByRole("heading", { name: title }).first().waitFor(); await sleep(4); await shot(k); }
+    await tab("more");
+  });
   await step("timer", async () => {
     const asked = page.evaluate(end => webkit.messageHandlers.native.postMessage({ k: "timer", v: JSON.stringify({ id: "test|Test", title: "Test of the storm timer", town: "Buffalo, NY", label: "Ends in", done: "", end }) }), Date.now() + 42 * 60000);
     if (!await system(/^Allow$/)) throw Error("Android didn't ask about notifications");
@@ -105,6 +138,29 @@ let n = 0;
     await see("Hour by hour"); await sleep(2); await shot("opened again");
     if (STORE) await page.reload();   // what it asked for before the test could answer
     await page.getByRole("button", { name: /How sure is the forecast/ }).first().click(); await see("Highs in the models"); await sleep(1); await shot("how sure");
+  });
+  // Pictures for the store, when android.yml is started by hand with towns that have weather: "Memphis,TN,35.15,-90.05;..."
+  if (process.env.STORMS) await step("store pictures", async () => {
+    adb("settings", "put", "global", "sysui_demo_allowed", "1");
+    const demo = (...a) => adb("am", "broadcast", "-a", "com.android.systemui.demo", "-e", "command", ...a);
+    demo("enter"); demo("clock", "-e", "hhmm", "0941"); demo("notifications", "-e", "visible", "false"); demo("battery", "-e", "level", "100", "-e", "plugged", "false");
+    const at = async (n, st, la, lo) => {
+      await page.evaluate(c => localStorage.setItem("cwxapp1", JSON.stringify({ city: "x", mine: ["x"], places: { x: { id: "x", ...c } } })), { n, st, la: +la, lo: +lo });
+      await page.reload(); await see("Hour by hour"); await sleep(6);
+    };
+    const from = async k => { await tab("today"); await page.locator(`#screen [data-sub="${k}"]`).first().click(); await sleep(4); };
+    await at("Truckee", "CA", 39.33, -120.18); await shot("store today"); await from("snow"); await shot("store snow");
+    await at("Sacramento", "CA", 38.58, -121.49); await tool("drive", "Weather along your drive"); await driveTo("Reno"); await shot("store drive");
+    await at("Miami Beach", "FL", 25.79, -80.13); await tool("beach", "Beach and tides"); await sleep(6); await shot("store beach");
+    await at("Dallas", "TX", 32.78, -96.8); await tab("forecast"); await see("The week on one chart"); await sleep(5); await shot("store week");
+    for (const c of process.env.STORMS.split(";")) {
+      const [n, st, la, lo] = c.split(","); await at(n, st, la, lo);
+      await tab("radar"); await see(/latest/); await sleep(12); await shot(`store storm ${n}`);
+      if (await page.locator(".stp").count()) { await page.locator(".stp").first().dispatchEvent("click"); await sleep(2); await shot(`store tap ${n}`); await page.locator('#sheet [data-act="close"]').first().click(); }
+      await page.getByText("Radar + future").first().click(); await sleep(8);
+      for (const h of [3, 12]) { await page.getByRole("button", { name: `${h} hr ahead` }).click(); await see(/model forecast/); await sleep(8); await shot(`store future ${h} ${n}`); }
+    }
+    demo("exit");
   });
   await step("my location", async () => {
     await tab("more"); await page.getByRole("button", { name: /^Places/ }).first().click();

@@ -2,6 +2,8 @@ name: Android app
 # Builds the Android app and taps through it on a simulated phone. The pictures and an installable test copy are in the run's artifacts.
 on:
   workflow_dispatch:
+    inputs:
+      storms: { description: "Also take the store pictures, with these towns for the radar ones: Memphis,TN,35.15,-90.05;Jackson,TN,35.61,-88.81", required: false }
   pull_request:
     paths: ["android/**", "ios/*.js", "ios/*.css", "ios/prepare.py", "ios/vendor/**", "site/phone.*", "site/smooth.js", ".github/workflows/android.yml"]
 permissions:
@@ -19,6 +21,7 @@ jobs:
       - name: Build it
         run: cd android && ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
       - name: The size of the real thing
+        env: { VERSION_CODE: "${{ github.run_number }}" }   # Google Play wants a higher number for every upload
         run: cd android && ./gradlew --no-daemon bundleRelease && ls -l app/build/outputs/bundle/release
       - run: cd "$RUNNER_TEMP" && npm init -y >/dev/null && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i playwright@1.57.0
       - name: Let the simulated phone use the machine's fast mode
@@ -37,6 +40,7 @@ jobs:
           for i in $(seq 40); do [ "$(adb shell cat /proc/loadavg | cut -d. -f1)" -lt 4 ] && break; sleep 3; done   # let it settle
       - name: Tap through the app
         env:
+          STORMS: ${{ inputs.storms }}
           MAPS_FROM: http://127.0.0.1:8099
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -58,3 +62,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: android-test-copy, path: android/app/build/outputs/apk/debug/*.apk, retention-days: 7, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: android-for-google-play-unsigned, path: android/app/build/outputs/bundle/release/*.aab, retention-days: 30 }

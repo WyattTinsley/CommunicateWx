@@ -13,3 +13,10 @@ window.cwxBack=()=>{if(TR){tourEnd();return true}if(!$("#sheet").hidden){close()
 // Android can put the widget on the home screen from inside the app
 ACT.widget=()=>native("widget").catch(()=>sheet("<h2>Add the widget</h2><p>Touch and hold an empty spot on your home screen, tap Widgets, and look for CommunicateWeather.</p>"));
 {const m=PG.more;PG.more=()=>m().replace('<section class="card" style="padding:4px 16px">',`$&${doRow("widget","addsq","y","Add the widget","Your town's weather on your home screen")}`)}
+
+// Google Play's rules for things people post that others see: agree to the terms first, and a way to report one
+{const s=sheet;sheet=h=>{const m=/^<h2>(.*?)<\/h2><p>(Reported .*?) by someone using the app\./.exec(h);
+  if(m)h=h.replace('Add my report</button>',b=>`${b}<a class="btn q" href="mailto:CommunicateWx@gmail.com?subject=${encodeURIComponent("Problem with a report in the app")}&body=${encodeURIComponent(`${m[1].replace(/&amp;/g,"&")}. ${m[2]}, as of ${new Date().toUTCString()}.\n\nWhat's wrong with it: `)}">Report a problem with this</a>`);
+  h=h.replace("Nobody checks these reports, so one can be wrong.","Reports aren't checked before they show, so one can be wrong.");
+  if(h.includes("data-rep="))h+='<p class="mu">Only add what you really see. By adding a report you agree to the <a href="https://communicatewx.com/terms.html" target="_blank" rel="noopener">Terms of Use</a>.</p>';
+  s(h)}}
