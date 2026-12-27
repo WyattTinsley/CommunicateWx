@@ -46,7 +46,7 @@ class Store:
     def mark(self, token, what): self.run("INSERT OR REPLACE INTO sent VALUES(?,?,?)", token, what, int(time.time()))
 
     def tidy(self):
-        now = int(time.time()); self.run("DELETE FROM sent WHERE at<?", now - 14 * 86400); self.run("DELETE FROM zone WHERE at<?", now - 30 * 86400)
+        now = int(time.time()); self.run("DELETE FROM sent WHERE at<? AND what<>'hello'", now - 14 * 86400); self.run("DELETE FROM zone WHERE at<?", now - 30 * 86400)
         for (t,) in self.run("SELECT token FROM phone WHERE seen<?", now - 60 * 86400): self.forget(t)
 
 
@@ -225,6 +225,14 @@ def alert_notes(store, prefs, A, now):
 NX, NY, TW, TH, PAD, STEP = 7000, 3500, 1000, 700, 24, 64      # as in radar.py
 FIRST, COLS = 1 + 2 * 1 + 4 * 3, 7                            # where its full-detail tiles start in a scan's file
 
+S3 = None                                                     # set by main()
+
+def stored(name, a=None, b=None):
+    """A radar file, or its bytes a to b. This server reads the storage itself: its own requests to maps.communicatewx.com come back as something other than the file."""
+    part = {} if a is None else {"Range": f"bytes={a}-{b - 1}"}
+    if S3: return S3.get_object(Bucket=alerts_key.BUCKET, Key=f"radar/{name}", **part)["Body"].read()
+    r = WEB.get(RADAR + name, headers=part, timeout=20); r.raise_for_status(); return r.content[a:b] if part and r.status_code != 206 else r.content
+
 class Radar:
     """The newest scan, read tile by tile from the same file the app's radar uses."""
     def __init__(self, scan, get=None):
@@ -233,7 +241,7 @@ class Radar:
         m = np.asarray(Image.open(io.BytesIO(self.get(int(self.at[0]), int(self.at[1])))).convert("RGB")).astype("f4"); self.mv = (m[..., :2] - 128) / 30
 
     def _web(self, name, a, b):
-        r = WEB.get(f"{RADAR}{name}.pk", headers={"Range": f"bytes={a}-{b - 1}"}, timeout=20); r.raise_for_status(); return r.content if r.status_code == 206 else r.content[a:b]
+        return stored(f"{name}.pk", a, b)
 
     def tile(self, c, r):
         if (c, r) not in self.tiles:
@@ -274,6 +282,11 @@ def soon_note(p, hit, now):
     return {"title": f"{k} starting soon", "body": f"Within about {m} minutes in {p['n']}, {p['st']}, going by radar.", "place": p["id"], "urgent": False, "until": now + 1200, "what": None}
 
 
+def hello_note(p, now):
+    more = len(p["places"]) - 1; where = f"{p['places'][0]['n']}, {p['places'][0]['st']}" + (f" and {more} more place{'s' * (more > 1)}" if more else "")
+    return {"title": "Alerts are on", "body": f"You'll hear from us here about {where}, even when the app is closed.", "place": p["places"][0]["id"], "urgent": False, "until": now + 86400, "what": "hello"}
+
+
 # ------------------------------------------------------------------ the loop
 class Sender:
     def __init__(self, store, apple): self.store, self.apple, self.scan = store, apple, 0
@@ -283,6 +296,10 @@ class Sender:
         if ok is None: self.store.forget(token)
         elif ok: self.store.mark(token, what)
         return ok
+
+    def hello(self, now):
+        """Once for a phone, right after alerts are turned on, so its owner sees that they work."""
+        return sum(bool(self.deliver(f["token"], hello_note(f, now), "hello")) for f in self.store.phones() if f["places"] and not self.store.was_sent(f["token"], "hello"))
 
     def alerts(self, A, now):
         n = 0
@@ -313,11 +330,15 @@ class Sender:
         now = time.time()
         if not self.store.run("SELECT 1 FROM phone LIMIT 1"): return
         try:
+            n = self.hello(now)
+            if n: log(n, "new phones told that alerts are on")
+        except Exception as e: log("first message failed:", type(e).__name__, str(e)[:200])
+        try:
             n = self.alerts(active(), now)
             if n: log(n, "alerts sent")
         except Exception as e: log("alerts failed:", type(e).__name__, str(e)[:200])
         try:
-            S = WEB.get(RADAR + "index.json", timeout=20).json()["s"]
+            S = json.loads(stored("index.json"))["s"]
             if S and S[-1][0] != self.scan and now - S[-1][0] < 900:
                 self.scan = S[-1][0]; n = self.soon(Radar(S[-1]), now)
                 if n: log(n, "rain or snow soon sent")
@@ -325,7 +346,8 @@ class Sender:
 
 
 def main():
-    s3 = alerts_key.r2(); request(s3); key = alerts_key.fetch(STATE, s3)
+    global S3
+    s3 = S3 = alerts_key.r2(); request(s3); key = alerts_key.fetch(STATE, s3)
     if not key: log("waiting for Apple's push key")
     while not key: time.sleep(60); key = alerts_key.fetch(STATE, s3) if alerts_key.sent(s3) else None
     if not CERT.exists(): log("waiting for the certificate")

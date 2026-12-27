@@ -40,9 +40,6 @@ def app_script():
     extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "scope.js"))
     t = sub(r"(?=\n// ---- start: a town already picked)", "\n" + extras, t)
     t = sub(r"\n    try\{const j=await J\(IEM\+\"/data/gis/images/4326/hrrr/refp_1080.*?(?=P\.now=P\.length-1;)", "\n    try{const F=await futureHours();", t)
-    t = sub(r"(?<=M\.c\.lo\],)7(?=,\{animate:false\}\);)", "8", t)   # My town opens close in, on the nearest radar's own scan
-    t = sub(r"await smoothScans\(60\)", "await radarScans(m);sm=m.sm", t)   # it may have taken the other kind of radar off the map
-    t = sub(r"new SmoothRadar\(\{pane:\"rad\",opacity:\.88\}\)", "radarLayer(m)", t)
     t = sub(r"\?420:650\)", "?420:400)", t)   # an hour of future radar in 0.4 s: 48 hours in about 20
     t = sub(r'\["Rain","#40aa5d"\],\["Snow","#0080aa"\],\["Ice","#f7593f"\],\["Sleet","#8885be"\]', '["Rain","#0aa82c"],["Snow","#2896fa"],["Ice","#f05f82"],["Sleet","#9173d2"]', t)
     return sub(r"Your town stays on your phone\.", "Your town stays on your phone unless you turn on alerts.", t)

@@ -45,6 +45,7 @@ let n = 0;
   const see = (t, ms = 60000) => page.getByText(t).first().waitFor({ timeout: ms }), tab = t => page.locator(`#tabs [data-tab="${t}"]`).click();
 
   await step("pick a town", async () => {
+    if (!await system(/^Don.t allow$/i, 30)) throw Error("a new phone wasn't asked for its location");
     await see("Where are you?");
     await sleep(3); await shot("first open");
     await page.locator("#q").click(); await sleep(3);
@@ -64,6 +65,8 @@ let n = 0;
   });
   await step("radar", async () => {
     await tab("radar"); await see(/latest/); await sleep(8); await shot("radar");
+    await page.getByRole("button", { name: "Velocity" }).click(); await sleep(5); await shot("velocity");
+    await page.getByText("Radar + future").first().click(); await sleep(8); await shot("radar and future");
     await page.getByRole("button", { name: "12 hr ahead" }).click(); await see(/model forecast/); await sleep(8); await shot("future radar");
   });
   await step("alerts", async () => {

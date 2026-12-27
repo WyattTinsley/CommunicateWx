@@ -24,7 +24,12 @@ final class AppTests: XCTestCase {
     }
 
     func test1PickTownRadarAndReopen() {
+        app.resetAuthorizationStatus(for: .location)
         app.launch()
+        let no = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Don’t Allow"]   // a new phone is asked by itself
+        XCTAssertTrue(no.waitForExistence(timeout: 60), "the app didn't ask for the location")
+        shot("0 asks for location")
+        no.tap()
         see("Where are you?")
         sleep(5)
         shot("1 first open")
@@ -67,6 +72,11 @@ final class AppTests: XCTestCase {
         see("latest")   // only shown once the newest radar scan is in place
         sleep(6)
         shot("3 radar")
+        app.webViews.buttons["Velocity"].firstMatch.tap()
+        sleep(6)
+        shot("3a velocity")
+        app.webViews.descendants(matching: .any)["Radar + future"].firstMatch.tap()
+        sleep(12)
         app.webViews.buttons["12 hr ahead"].firstMatch.tap()   // a test can't drag a web slider
         see("model forecast")
         sleep(8)
@@ -92,6 +102,7 @@ final class AppTests: XCTestCase {
     }
 
     func test2UseMyLocation() {
+        app.resetAuthorizationStatus(for: .location)
         app.launch()
         app.webViews.buttons["More"].firstMatch.tap()
         app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Places'")).firstMatch.tap()
