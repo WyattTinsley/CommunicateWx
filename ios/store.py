@@ -40,7 +40,7 @@ def look():
     print("category", (get(f"appInfos/{info['id']}/primaryCategory") or {}).get("id")); print("age", info["attributes"].get("appStoreAgeRating"), json.dumps((get(f"appInfos/{info['id']}/ageRatingDeclaration") or {}).get("attributes")))
     for s in get(f"appStoreVersionLocalizations/{vl['id']}/appScreenshotSets") or []:
         print("pictures", s["attributes"]["screenshotDisplayType"], [(x["attributes"]["fileName"], (x["attributes"].get("assetDeliveryState") or {}).get("state")) for x in get(f"appScreenshotSets/{s['id']}/appScreenshots?limit=50") or []])
-    print("header", [(x["attributes"]["placementGroup"], x["attributes"]["state"]) for x in get(f"appStoreVersionLocalizations/{vl['id']}/placements?filter[placementType]=PRODUCT_PAGE_HEADER_ASSET") or []])
+    print("placed", [(x["attributes"]["placementType"], x["attributes"]["placementGroup"], x["attributes"]["state"]) for x in get(f"appStoreVersionLocalizations/{vl['id']}/placements?limit=50") or []])
     b = get(f"appStoreVersions/{ver['id']}/build"); print("build", b and b["attributes"]["version"])
     print("builds", [(x["attributes"]["version"], x["attributes"]["processingState"]) for x in get(f"builds?filter[app]={app['id']}&sort=-uploadedDate&limit=4") or []])
     r = get(f"appStoreVersions/{ver['id']}/appStoreReviewDetail"); a = r["attributes"] if r else {}
@@ -69,15 +69,17 @@ def pictures(vl):
         patch("appScreenshots", r["data"]["id"], {"uploaded": True, "sourceFileChecksum": hashlib.md5(b).hexdigest()}); ids.append(r["data"]["id"])
     api(f"appScreenshotSets/{sid}/relationships/appScreenshots", {"data": [{"type": "appScreenshots", "id": i} for i in ids]}, "PATCH")
 
-def header(app, vl):
-    """The wide picture at the top of the page (iOS 27 and later): goes in Apple's picture library first, then on the page."""
-    f = HERE / "header.png"
+def wide(app, vl, what, word):
+    """header.png (the top of the page) or search.png (search results), for iOS 27 and later: goes in Apple's picture library first, then on the page."""
+    f = HERE / (what + ".png")
     if not f.exists(): return
-    P = "PRODUCT_PAGE_HEADER_ASSET"; b = f.read_bytes(); name = "header " + hashlib.md5(b).hexdigest()[:12]
+    b = f.read_bytes(); name = what + " " + hashlib.md5(b).hexdigest()[:12]
     lib = get(f"apps/{app['id']}/assetLibrary", must=True); ref = (get("appAssetLibraryRefData?fields[appAssetLibraryRefData]=placementTypes", must=True) or [None])[0]
     if not lib or not ref: return
-    kind = next((x for x in ref["attributes"]["placementTypes"] if P in x.values()), None); groups = [next(v for k, v in m.items() if k != "specs") for m in (kind or {}).get("specMappings", [])]
-    print("header places:", groups)
+    P, kind = next(((v, x) for x in ref["attributes"]["placementTypes"] for v in x.values() if isinstance(v, str) and word in v), (None, None))
+    if not P: print("::error::Apple's list has no place for", what, [[v for v in x.values() if isinstance(v, str)] for x in ref["attributes"]["placementTypes"]]); return BAD.append(what)
+    groups = [next(v for k, v in m.items() if k != "specs") for m in (kind or {}).get("specMappings", [])]
+    print(what, "goes in", P, groups)
     img = next((x for x in get(f"appAssetLibraries/{lib['id']}/images?limit=200", must=True) or [] if x["attributes"].get("referenceName") == name and x["attributes"]["state"] not in ("AWAITING_UPLOAD", "FAILED")), None)
     if not img:
         r = api("appAssetLibraryImages", {"data": {"type": "appAssetLibraryImages", "attributes": {"fileName": f.name, "fileSize": len(b), "category": "CREATIVE_ASSETS", "referenceName": name}, "relationships": {"assetLibrary": ak.link("appAssetLibraries", lib["id"])}}})
@@ -90,14 +92,14 @@ def header(app, vl):
         a = get(f"appAssetLibraryImages/{img['id']}", must=True)["attributes"]
         if a["state"] != "UPLOAD_COMPLETE": break
         time.sleep(5)
-    print("header picture:", a["state"], a.get("stateDetails") or "")
-    if a["state"] in ("FAILED", "AWAITING_UPLOAD"): return BAD.append("header")
+    print(what, "picture:", a["state"], a.get("stateDetails") or "")
+    if a["state"] in ("FAILED", "AWAITING_UPLOAD"): return BAD.append(what)
     old = get(f"appStoreVersionLocalizations/{vl['id']}/placements?filter[placementType]={P}&include=image&limit=50", must=True) or []; there = {}
     for x in old:
         if ((x.get("relationships", {}).get("image") or {}).get("data") or {}).get("id") == img["id"]: there[x["attributes"]["placementGroup"]] = 1
         else: api(f"appAssetLibraryPlacements/{x['id']}", method="DELETE")      # takes the old one off the page, it stays in the library
     for g in groups:
-        if g not in there: print("header on", g, bool(api("appAssetLibraryPlacements", {"data": {"type": "appAssetLibraryPlacements", "attributes": {"placementType": P, "placementGroup": g}, "relationships": {"image": ak.link("appAssetLibraryImages", img["id"]), "appStoreVersionLocalization": ak.link("appStoreVersionLocalizations", vl["id"])}}})))
+        if g not in there: print(what, "on", g, bool(api("appAssetLibraryPlacements", {"data": {"type": "appAssetLibraryPlacements", "attributes": {"placementType": P, "placementGroup": g}, "relationships": {"image": ak.link("appAssetLibraryImages", img["id"]), "appStoreVersionLocalization": ak.link("appStoreVersionLocalizations", vl["id"])}}})))
 
 def fill(build):
     app, info, ver, il, vl = page(); t = lambda *k: {x: TEXT[x] for x in k}
@@ -123,7 +125,7 @@ def fill(build):
         r = api("appAvailabilities", {"data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": False}, "relationships": {"app": ak.link("apps", app["id"]), "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${%s}" % c} for c in all_]}}},
             "included": [{"type": "territoryAvailabilities", "id": "${%s}" % c, "attributes": {"available": c == "USA"}, "relationships": {"territory": ak.link("territories", c)}} for c in all_]}, v="v2")
         print("country: United States" if r else "country NOT saved")
-    pictures(vl); header(app, vl)
+    pictures(vl); wide(app, vl, "header", "PRODUCT_PAGE_HEADER"); wide(app, vl, "search", "SEARCH")
     if build:
         b = get(f"builds?filter[app]={app['id']}&filter[version]={build}&filter[processingState]=VALID", must=True)
         if b: print("build attached:", api(f"appStoreVersions/{ver['id']}/relationships/build", {"data": {"type": "builds", "id": b[0]["id"]}}, "PATCH") is not None)
