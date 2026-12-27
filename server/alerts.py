@@ -10,7 +10,7 @@ watcher.py keeps it running; it waits for Apple's push key (server/alerts_key.py
 Everything it keeps is in one SQLite file, STATE/alerts.db: no names, no accounts. A phone that deleted the app is removed
 when Apple says so, and one that hasn't checked in for 60 days is removed too.
 Tests: python server/test_alerts.py"""
-import base64, collections, datetime as dt, http.server, io, json, os, pathlib, re, sqlite3, ssl, struct, subprocess, sys, threading, time, traceback
+import base64, collections, datetime as dt, hashlib, http.server, io, json, os, pathlib, re, sqlite3, ssl, struct, subprocess, sys, threading, time, traceback
 from zoneinfo import ZoneInfo
 import numpy as np, requests
 from PIL import Image
@@ -31,7 +31,7 @@ def log(*a): print(dt.datetime.now(dt.timezone.utc).strftime("%H:%M:%S"), "alert
 # ------------------------------------------------------------------ what is kept
 class Store:
     def __init__(self, path):
-        self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None); self.lock = threading.RLock()
+        self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None); self.lock = threading.RLock(); self.flags, self.gone = {}, {}
         self.db.executescript("""PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON;
             CREATE TABLE IF NOT EXISTS phone(token TEXT PRIMARY KEY, prefs TEXT NOT NULL, seen INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS sent(token TEXT, what TEXT, at INTEGER, PRIMARY KEY(token, what));
@@ -51,13 +51,23 @@ class Store:
 
     def report(self, r):
         """What someone sees outside. Sending again replaces it, and an empty kind takes it back."""
+        if r["kind"] and ref(r["id"]) in self.gone: return      # people said it was wrong
         if r["kind"]: self.run("INSERT OR REPLACE INTO seen VALUES(?,?,?,?,?)", r["id"], r["kind"], r["la"], r["lo"], int(time.time()))
         else: self.run("DELETE FROM seen WHERE id=?", r["id"])
 
+    def flag(self, x, who):
+        """Someone says a report looks wrong. The third person takes it off everyone's map. Who said so is only kept in memory, until the report is gone."""
+        with self.lock:
+            up = {ref(i): i for (i,) in self.run("SELECT id FROM seen")}; self.flags = {k: v for k, v in self.flags.items() if k in up}
+            if x not in up: return
+            s = self.flags.setdefault(x, set()); s.add(who)
+            if len(s) >= FLAGS: self.run("DELETE FROM seen WHERE id=?", up[x]); self.gone[x] = 1; log("a report was taken down after", len(s), "people said it was wrong")
+            while len(self.gone) > 5000: self.gone.pop(next(iter(self.gone)))
+
     def reports(self):
-        """[lat, lon, kind, minutes ago] of the last hour and a half, newest first. Older ones are deleted."""
+        """[lat, lon, kind, minutes ago, its public name] of the last hour and a half, newest first. Older ones are deleted."""
         now = int(time.time()); self.run("DELETE FROM seen WHERE at<?", now - REPORTS_KEPT)
-        return [[la, lo, k, (now - at) // 60] for la, lo, k, at in self.run("SELECT la, lo, kind, at FROM seen ORDER BY at DESC LIMIT 4000")]
+        return [[la, lo, k, (now - at) // 60, ref(i)] for la, lo, k, at, i in self.run("SELECT la, lo, kind, at, id FROM seen ORDER BY at DESC LIMIT 4000")]
 
     def tidy(self):
         now = int(time.time()); self.run("DELETE FROM sent WHERE at<? AND what<>'hello'", now - 14 * 86400); self.run("DELETE FROM zone WHERE at<?", now - 30 * 86400)
@@ -82,7 +92,8 @@ def clean(j):
 
 
 # ------------------------------------------------------------------ "What's it doing outside?"
-OUTSIDE = ("none", "rain", "snow", "sleet", "ice", "hail"); REPORTS_KEPT = 90 * 60
+OUTSIDE = ("none", "rain", "snow", "sleet", "ice", "hail"); REPORTS_KEPT = 90 * 60; FLAGS = 3
+def ref(i): return hashlib.sha256(i.encode()).hexdigest()[:16]      # the made-up number itself stays private: whoever has it can change the report
 
 def clean_report(j):
     """A report with only what is expected in it: a number the phone made up for it, one of six choices and the middle of a town."""
@@ -109,7 +120,7 @@ class Signup(http.server.BaseHTTPRequestHandler):
 
     def answer(self, code, text=b"{}"):
         self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(text)))
-        if self.path.startswith("/v1/report"): self.send_header("Access-Control-Allow-Origin", "*"); self.send_header("Cache-Control", "no-store")      # the app's page reads these itself
+        if self.path.startswith(("/v1/report", "/v1/flag")): self.send_header("Access-Control-Allow-Origin", "*"); self.send_header("Cache-Control", "no-store")      # the app's page reads these itself
         self.end_headers(); self.wfile.write(text)
 
     def do_GET(self):
@@ -130,6 +141,10 @@ class Signup(http.server.BaseHTTPRequestHandler):
             elif self.path == "/v1/report":
                 if self.busy(12, "report "): return self.answer(429)
                 self.store.report(clean_report(j)); Signup.list = (0, b"")
+            elif self.path == "/v1/flag":
+                if self.busy(30, "flag "): return self.answer(429)
+                if not re.fullmatch(r"[0-9a-f]{16}", j["ref"]): raise ValueError("ref")
+                self.store.flag(j["ref"], self.headers.get("CF-Connecting-IP") or self.client_address[0]); Signup.list = (0, b"")
             elif self.path == "/v1/remove": self.store.forget(str(j["token"]))
             else: return self.answer(404)
         except (ValueError, KeyError, TypeError): return self.answer(400)
