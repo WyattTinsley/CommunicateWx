@@ -67,6 +67,11 @@ final class AppTests: XCTestCase {
         see("latest")   // only shown once the newest radar scan is in place
         sleep(6)
         shot("3 radar")
+        app.webViews.buttons["Velocity"].firstMatch.tap()
+        sleep(6)
+        shot("3a velocity")
+        app.webViews.descendants(matching: .any)["Radar + future"].firstMatch.tap()
+        sleep(12)
         app.webViews.buttons["12 hr ahead"].firstMatch.tap()   // a test can't drag a web slider
         see("model forecast")
         sleep(8)
