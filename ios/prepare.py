@@ -23,6 +23,7 @@ CSP = ("default-src 'none'; script-src app: 'self'; style-src app: 'self' 'unsaf
        f"connect-src app: 'self' {CONNECT} https://api.weather.gov https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov {SCANS} {EPA} {TIDES} {REPORTS}")
 
 ANDROID = "--android" in sys.argv
+FILES += ["visnorm.json"]   # each month's usual visibility (more.js)
 if ANDROID:
     # There the app's address is https://communicatewx.com/_app/ (MainActivity.kt answers it from the packed files), so the map server answers it directly.
     ROBOT = HERE.parent / "android"
@@ -38,9 +39,9 @@ def sub(pattern, new, text):
 
 
 def app_script():
-    """phone.js with extras.js, picks.js, forecast-tab.js, touch.js, week.js, scope.js, more.js, beach.js, score.js, outside.js, brief.js and drive.js inside its block, after its last function and before it starts drawing."""
+    """phone.js with extras.js, picks.js, forecast-tab.js, touch.js, week.js, scope.js, more.js, beach.js, sun.js, score.js, outside.js, brief.js and drive.js inside its block, after its last function and before it starts drawing."""
     t = (SITE / "phone.js").read_text()
-    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "scope.js", "more.js", "beach.js", "score.js", "outside.js", "brief.js", "drive.js"))
+    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "scope.js", "more.js", "beach.js", "sun.js", "score.js", "outside.js", "brief.js", "drive.js"))
     t = sub(r"(?=\n// ---- start: a town already picked)", "\n" + extras, t)
     t = sub(r"\n    try\{const j=await J\(IEM\+\"/data/gis/images/4326/hrrr/refp_1080.*?(?=P\.now=P\.length-1;)", "\n    try{const F=await futureHours();", t)
     t = sub(r"\?420:650\)", "?420:400)", t)   # an hour of future radar in 0.4 s: 48 hours in about 20
