@@ -6,7 +6,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.text.format.DateFormat
 import org.json.JSONObject
+import java.util.Date
 
 /** The storm timer: a notification that counts down by itself, on the lock screen too. One at a time; Android removes it when the time is up. */
 object Timers {
@@ -22,7 +24,7 @@ object Timers {
         val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         notes.notify(o.getString("id"), 1, Notification.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.ic_warning).setColor(c.getColor(R.color.navy))
-            .setContentTitle(o.getString("title")).setContentText("${o.getString("town")} · ${o.getString("label").lowercase()} the time shown")
+            .setContentTitle(o.getString("title")).setContentText("${o.getString("town")} · ${o.getString("label").removeSuffix(" in").lowercase()} about ${DateFormat.getTimeFormat(c).format(Date(end))}")
             .setWhen(end).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
             .setOngoing(true).setVisibility(Notification.VISIBILITY_PUBLIC).setTimeoutAfter(left).setContentIntent(open).build())
         tidy(c, listOf(o.getString("id")))

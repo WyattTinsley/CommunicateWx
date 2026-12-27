@@ -34,7 +34,16 @@ jobs:
           timeout 300 sh -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' 2>/dev/null || { cat "$RUNNER_TEMP/emulator.txt"; exit 1; }
           for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
       - name: Tap through the app
-        run: NODE_PATH="$RUNNER_TEMP/node_modules" node android/test.js
+        env:
+          MAPS_FROM: http://127.0.0.1:8099
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+          R2_BUCKET: wyattsweather
+        run: |
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install -q boto3
+          "$RUNNER_TEMP/v/bin/python" android/test_maps.py &
+          sleep 3; NODE_PATH="$RUNNER_TEMP/node_modules" node android/test.js
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: android-pictures, path: android/shots, retention-days: 7, if-no-files-found: ignore }

@@ -2,6 +2,7 @@
 const { _android } = require("playwright"), { execFileSync } = require("child_process"), fs = require("fs"), path = require("path");
 const PKG = "com.communicateweather.app", OUT = path.join(__dirname, "shots");
 const adb = (...a) => execFileSync("adb", ["shell", ...a], { encoding: "utf8" }), sleep = s => new Promise(r => setTimeout(r, s * 1000));
+const STORE = process.env.MAPS_FROM;   // GitHub's machines get Cloudflare's robot check at the map server (real phones don't), so test_maps.py answers instead
 const problems = [];
 let n = 0;
 
@@ -14,10 +15,18 @@ let n = 0;
   const shot = async name => fs.writeFileSync(path.join(OUT, `${++n} ${name}.png`), await device.screenshot());
   const open = async () => {
     adb("am", "start", "-W", "-n", `${PKG}/.MainActivity`);
-    const p = await (await device.webView({ pkg: PKG })).page();
+    let w; const pid = Number(adb("pidof", PKG));
+    for (let i = 0; i < 30 && !(w = device.webViews().find(x => x.pid() === pid)); i++) await sleep(1);   // not the one of an app that was closed
+    const p = await w.page();
     p.setDefaultTimeout(60000);
     p.on("console", m => { if (m.type() === "error" || m.type() === "warning") console.log("page:", m.text()); });
     p.on("pageerror", e => problems.push("page error: " + e.message));
+    if (STORE) await p.route(/^https:\/\/(maps\.communicatewx\.com\/|communicatewx\.com\/data\/manifest\.json)/, async (route, req) => {
+      try {
+        const r = await fetch(STORE + req.url().split("communicatewx.com")[1].replace(/^\/data\/manifest/, "/site/manifest"), { headers: req.headers().range ? { range: req.headers().range } : {} });
+        await route.fulfill({ status: r.status, headers: { ...Object.fromEntries(r.headers), "access-control-allow-origin": "*" }, body: Buffer.from(await r.arrayBuffer()) });
+      } catch (e) { await route.abort().catch(() => {}); }
+    });
     return p;
   };
   // A button on one of Android's own screens, by its words
@@ -65,8 +74,8 @@ let n = 0;
   await step("the Back button", async () => {
     await tab("more"); await see("Race weather"); await shot("more");
     if (await page.locator('#tabs [data-tab="coffee"]').count()) throw Error("the Coffee tab is there");
-    await page.locator('[data-sub="settings"]').first().click(); await see("Dark mode"); await shot("settings");
-    adb("input", "keyevent", "BACK"); await see("Race weather", 10000);
+    await page.locator('[data-sub="settings"]').first().click(); const dark = page.getByRole("switch", { name: "Dark mode" }); await dark.waitFor(); await shot("settings");
+    adb("input", "keyevent", "BACK"); await dark.waitFor({ state: "detached", timeout: 10000 }); await see("Race weather", 10000);
   });
   await step("a website page", async () => {
     await page.getByText("Race weather").first().click(); await sleep(8); await shot("website page");
@@ -91,6 +100,7 @@ let n = 0;
   await step("opened again", async () => {
     adb("am", "force-stop", PKG); page = await open();
     await see("Hour by hour"); await sleep(2); await shot("opened again");
+    if (STORE) await page.reload();   // what it asked for before the test could answer
     await page.getByRole("button", { name: /How sure is the forecast/ }).first().click(); await see("Highs in the models"); await sleep(1); await shot("how sure");
   });
   await step("my location", async () => {
