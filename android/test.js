@@ -9,7 +9,6 @@ let n = 0;
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   execFileSync("adb", ["install", "-r", path.join(__dirname, "app/build/outputs/apk/debug/app-debug.apk")]);
-  execFileSync("adb", ["emu", "geo", "fix", "-104.9903", "39.7392"]);
   const [device] = await _android.devices();
   device.setDefaultTimeout(60000);
   const shot = async name => fs.writeFileSync(path.join(OUT, `${++n} ${name}.png`), await device.screenshot());
@@ -74,7 +73,7 @@ let n = 0;
   await step("the Back button", async () => {
     await tab("more"); await see("Race weather"); await shot("more");
     if (await page.locator('#tabs [data-tab="coffee"]').count()) throw Error("the Coffee tab is there");
-    await page.locator('[data-sub="settings"]').first().click(); const dark = page.getByRole("switch", { name: "Dark mode" }); await dark.waitFor(); await shot("settings");
+    await page.locator('[data-sub="settings"]').first().click(); const dark = page.getByRole("switch", { name: "Dark mode" }); await dark.waitFor(); await sleep(2); await shot("settings");
     adb("input", "keyevent", "BACK"); await dark.waitFor({ state: "detached", timeout: 10000 }); await see("Race weather", 10000);
   });
   await step("a website page", async () => {
@@ -107,7 +106,8 @@ let n = 0;
     await tab("more"); await page.getByRole("button", { name: /^Places/ }).first().click();
     await page.getByRole("button", { name: "Use my location" }).first().click();
     if (!await system(/While using the app/i)) throw Error("Android didn't ask about location");
-    await see(/Denver/); await see("Hour by hour"); await sleep(6); await shot("my location");
+    const gps = setInterval(() => execFileSync("adb", ["emu", "geo", "fix", "-104.9903", "39.7392"]), 2000);   // a simulated phone only has a place while it is told one
+    try { await see(/Denver/); } finally { clearInterval(gps); } await see("Hour by hour"); await sleep(6); await shot("my location");
   });
   await step("dark mode", async () => {
     await page.evaluate(() => document.querySelector('#tabs [data-tab="more"]').click()); await page.locator('[data-sub="settings"]').first().click();

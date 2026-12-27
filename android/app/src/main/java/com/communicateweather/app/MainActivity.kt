@@ -12,7 +12,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
 import android.webkit.MimeTypeMap
 import android.webkit.RenderProcessGoneDetail
@@ -102,6 +101,7 @@ class MainActivity : ComponentActivity() {
             settings.domStorageEnabled = true
             settings.allowFileAccess = false
             settings.allowContentAccess = false
+            settings.setGeolocationEnabled(false)   // the page asks Locator.kt instead
             settings.setSupportMultipleWindows(true)   // target=_blank links come to onCreateWindow
             settings.textZoom = (resources.configuration.fontScale * 100).toInt().coerceIn(85, 130)   // bigger than this breaks the layout
             addJavascriptInterface(Bridge(), "Android")
@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() { box.removeAllViews(); web.destroy(); super.onDestroy() }
 
     private fun js(code: String) { if (::web.isInitialized) web.evaluateJavascript(code, null) }
-    private fun reply(id: Int, good: Boolean) = js("cwxReply($id,$good,null)")
+    private fun reply(id: Int, good: Boolean, value: String = "null") = js("window.cwxReply&&cwxReply($id,$good,$value)")
     private fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
     /** Only the packed page can reach this: every link opens outside the app, and the page's own rules allow no frames and no outside scripts. */
@@ -129,6 +129,9 @@ class MainActivity : ComponentActivity() {
 
     private fun answer(what: String, value: String, id: Int) {
         when (what) {
+            "gps" -> withPlace { yes ->
+                if (!yes) reply(id, false) else Locator.find(this) { p -> reply(id, p != null, p?.let { "[${it.latitude},${it.longitude}]" } ?: "null") }
+            }
             "share" -> {
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, value), null))
                 reply(id, true)
@@ -162,6 +165,12 @@ class MainActivity : ComponentActivity() {
             }
             else -> reply(id, false)
         }
+    }
+
+    private fun withPlace(then: (Boolean) -> Unit) {
+        if (has(permission.ACCESS_COARSE_LOCATION)) return then(true)
+        wantsPlace = then
+        askPlace.launch(arrayOf(permission.ACCESS_COARSE_LOCATION, permission.ACCESS_FINE_LOCATION))
     }
 
     private fun withNotes(then: (Boolean) -> Unit) {
@@ -203,12 +212,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private inner class Chrome : WebChromeClient() {
-        override fun onGeolocationPermissionsShowPrompt(origin: String, done: GeolocationPermissions.Callback) {
-            if (has(permission.ACCESS_COARSE_LOCATION)) return done.invoke(origin, true, false)
-            wantsPlace = { done.invoke(origin, it, false) }
-            askPlace.launch(arrayOf(permission.ACCESS_COARSE_LOCATION, permission.ACCESS_FINE_LOCATION))
-        }
-
         override fun onShowFileChooser(v: WebView, done: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
             wantsFile?.onReceiveValue(null)
             wantsFile = done

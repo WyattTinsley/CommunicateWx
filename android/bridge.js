@@ -6,6 +6,7 @@ window.cwxReply=(id,good,value)=>{const w=waiting.get(id);waiting.delete(id);if(
 window.cwxInsets=(top,bottom)=>{const s=document.documentElement.style;s.setProperty("--safe-top",top+"px");s.setProperty("--safe-bottom",bottom+"px")};
 cwxInsets(...Android.insets().split(",").map(Number));
 const ask=(k,v)=>webkit.messageHandlers.native.postMessage({k,v});
+Object.defineProperty(navigator,"geolocation",{value:{getCurrentPosition:(ok,no)=>ask("gps","").then(p=>ok({coords:{latitude:p[0],longitude:p[1]}}),()=>no&&no({code:1}))}});
 navigator.share=d=>ask("share",[d.text,d.url].filter(Boolean).join(" "));
 addEventListener("DOMContentLoaded",()=>{const a=document.querySelector("#app"),
   bar=()=>ask("bar",`${a.dataset.dark==="1"||["today","radar"].includes(a.dataset.scr)?"light":"dark"} ${a.dataset.dark==="1"?"light":"dark"}`);
