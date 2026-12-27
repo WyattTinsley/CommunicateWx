@@ -4,7 +4,8 @@ watcher.py keeps it running; it waits for Apple's push key (server/alerts_key.py
   sign-up   a small HTTPS server on port 8443, behind Cloudflare as alerts.communicatewx.com. The app posts the phone's
             address, its places and its choices to /v1/signup, and /v1/remove deletes them.
   sending   once a minute it reads every active US alert, and every new radar scan (server/radar.py's own files), and sends
-            what each phone asked for, once.
+            what each phone asked for, once. A second loop beside it, so it can never hold up a warning, sends the morning
+            summary and says when tomorrow's forecast has changed a lot.
 
 Everything it keeps is in one SQLite file, STATE/alerts.db: no names, no accounts. A phone that deleted the app is removed
 when Apple says so, and one that hasn't checked in for 60 days is removed too.
@@ -34,19 +35,22 @@ class Store:
         self.db.executescript("""PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON;
             CREATE TABLE IF NOT EXISTS phone(token TEXT PRIMARY KEY, prefs TEXT NOT NULL, seen INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS sent(token TEXT, what TEXT, at INTEGER, PRIMARY KEY(token, what));
-            CREATE TABLE IF NOT EXISTS zone(spot TEXT PRIMARY KEY, codes TEXT NOT NULL, at INTEGER NOT NULL);""")
+            CREATE TABLE IF NOT EXISTS zone(spot TEXT PRIMARY KEY, codes TEXT NOT NULL, at INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS grid(spot TEXT PRIMARY KEY, url TEXT NOT NULL, at INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS told(token TEXT, place TEXT, day TEXT, hi REAL, snow REAL, at INTEGER, PRIMARY KEY(token, place, day));""")
 
     def run(self, sql, *a):
         with self.lock: return self.db.execute(sql, a).fetchall()
 
     def save(self, p): self.run("INSERT INTO phone VALUES(?,?,?) ON CONFLICT(token) DO UPDATE SET prefs=excluded.prefs, seen=excluded.seen", p["token"], json.dumps(p), int(time.time()))
-    def forget(self, token): self.run("DELETE FROM phone WHERE token=?", token); self.run("DELETE FROM sent WHERE token=?", token)
+    def forget(self, token): self.run("DELETE FROM phone WHERE token=?", token); self.run("DELETE FROM sent WHERE token=?", token); self.run("DELETE FROM told WHERE token=?", token)
     def phones(self): return [json.loads(x[0]) for x in self.run("SELECT prefs FROM phone")]
     def was_sent(self, token, what): return bool(self.run("SELECT 1 FROM sent WHERE token=? AND what=?", token, what))
     def mark(self, token, what): self.run("INSERT OR REPLACE INTO sent VALUES(?,?,?)", token, what, int(time.time()))
 
     def tidy(self):
         now = int(time.time()); self.run("DELETE FROM sent WHERE at<? AND what<>'hello'", now - 14 * 86400); self.run("DELETE FROM zone WHERE at<?", now - 30 * 86400)
+        self.run("DELETE FROM grid WHERE at<?", now - 30 * 86400); self.run("DELETE FROM told WHERE at<?", now - 4 * 86400)
         for (t,) in self.run("SELECT token FROM phone WHERE seen<?", now - 60 * 86400): self.forget(t)
 
 
@@ -60,7 +64,8 @@ def clean(j):
             if not (-20 < la < 75 and (-180 <= lo < -60 or 130 < lo <= 180)) or not re.fullmatch(r"[a-z0-9-]{1,80}", p["id"]) or not re.fullmatch(r"[A-Z]{2}", p["st"]): raise ValueError("place")
             places.append({"id": p["id"], "n": str(p["n"])[:60], "st": p["st"], "la": round(la, 2), "lo": round(lo, 2)})
         q = j.get("quiet"); q = [int(q[0]) % 24, int(q[1]) % 24] if q else None
-        return {"token": j["token"], "tz": j["tz"], "places": places, "soon": bool(j["soon"]), "types": [t for t in TYPES if t in j["types"]], "more": bool(j["more"]), "quiet": q}
+        return {"token": j["token"], "tz": j["tz"], "places": places, "soon": bool(j["soon"]), "types": [t for t in TYPES if t in j["types"]], "more": bool(j["more"]), "quiet": q,
+                "daily": int(j["daily"]) % 24 if j.get("daily") is not None else None, "shift": bool(j.get("shift")), "c": bool(j.get("c"))}      # an app from before these leaves them out
     except ValueError: raise
     except Exception as e: raise ValueError(type(e).__name__)
 
@@ -138,7 +143,7 @@ class Apple:
 
     def send(self, token, note):
         """True when Apple took it, None when the phone is gone, False to try again later."""
-        body = {"aps": {"alert": {"title": note["title"], "body": note["body"]}, "sound": "default", "interruption-level": "time-sensitive" if note["urgent"] else "active", "thread-id": note["place"]}, "place": note["place"]}
+        body = {"aps": {"alert": {"title": note["title"], "body": note["body"]}, "sound": "default", "interruption-level": "time-sensitive" if note["urgent"] else "active", "thread-id": note["place"]}, "place": note["place"] + note.get("open", "")}
         head = {"authorization": "bearer " + self.token(), "apns-topic": TOPIC, "apns-push-type": "alert", "apns-priority": "10", "apns-expiration": str(int(note["until"]))}
         for host in self.hosts:
             r = self.http.post(f"{host}/3/device/{token}", json=body, headers=head)
@@ -287,7 +292,64 @@ def hello_note(p, now):
     return {"title": "Alerts are on", "body": f"You'll hear from us here about {where}, even when the app is closed.", "place": p["places"][0]["id"], "urgent": False, "until": now + 86400, "what": "hello"}
 
 
-# ------------------------------------------------------------------ the loop
+# ------------------------------------------------------------------ the morning summary, and "tomorrow's forecast changed"
+class Forecasts:
+    """The weather service's forecast for a place, kept a while so phones in one town share a request."""
+    def __init__(self, store): self.store, self.kept = store, {}
+
+    def _json(self, url, keep):
+        got = self.kept.get(url); now = time.time()
+        if got and now - got[0] < keep: return got[1]
+        if len(self.kept) > 3000: self.kept.clear()
+        for last in (0, 1):                                  # weather.gov often fails once, then answers
+            try: r = WEB.get(url, timeout=20); r.raise_for_status(); break
+            except Exception:
+                if last: raise
+                time.sleep(1)
+        q = r.json()["properties"]; q = {"periods": q["periods"]} if "periods" in q else {k: q.get(k, {}).get("values", []) for k in ("maxTemperature", "snowfallAmount")}
+        self.kept[url] = (now, q); return q
+
+    def url(self, p):
+        spot = f"{p['la']},{p['lo']}"; got = self.store.run("SELECT url FROM grid WHERE spot=?", spot)
+        if got: return got[0][0]
+        r = WEB.get(f"{NWS}/points/{spot}", timeout=20); r.raise_for_status(); u = r.json()["properties"]["forecastGridData"]
+        self.store.run("INSERT OR REPLACE INTO grid VALUES(?,?,?)", spot, u, int(time.time())); return u
+
+    def periods(self, p): return self._json(self.url(p) + "/forecast", 1200)["periods"]
+
+    def day(self, p, day, tz):
+        """(high in F, snow in inches) for one local day; None for what the forecast doesn't reach."""
+        q = self._json(self.url(p), 3000); a = dt.datetime.combine(day, dt.time(), tz).timestamp(); b = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), tz).timestamp()
+        hi = next((v["value"] * 1.8 + 32 for v in q["maxTemperature"] if v["value"] is not None and dt.datetime.fromtimestamp(span(v)[0], tz).date() == day), None)
+        S = [(*span(v), v["value"] or 0) for v in q["snowfallAmount"]]
+        snow = sum(v * max(0, min(y, b) - max(x, a)) / (y - x) for x, y, v in S) / 25.4 if S and max(s[1] for s in S) >= b else None
+        return hi, snow
+
+def span(v):
+    """(start, end) of "2026-12-27T06:00:00+00:00/PT6H"."""
+    t, d = v["validTime"].split("/"); m = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?", d); a = dt.datetime.fromisoformat(t).timestamp()
+    return a, a + int(m[1] or 0) * 86400 + int(m[2] or 0) * 3600 + int(m[3] or 0) * 60
+
+def deg(f, c): return f"{round((f - 32) / 1.8 if c else f)}°"
+
+def daily_note(p, periods, c, now):
+    """Today and tonight in two short sentences; from the evening on it's tonight and tomorrow."""
+    L = [x for x in periods if dt.datetime.fromisoformat(x["endTime"]).timestamp() > now + 5400][:2]
+    if not L: return None
+    def say(x):
+        w = x["shortForecast"]; pop = (x.get("probabilityOfPrecipitation") or {}).get("value") or 0
+        return f"{x['name']}: {w[:1].lower() + w[1:].lower()}, {'high' if x['isDaytime'] else 'low'} {deg(x['temperature'], c)}" + (f", {pop}% chance of rain or snow." if pop >= 20 else ".")
+    a = L[0]; return {"title": f"{p['n']}: {'high' if a['isDaytime'] else 'low'} {deg(a['temperature'], c)} {'today' if a['isDaytime'] else 'tonight'}", "body": " ".join(map(say, L))[:230], "place": p["id"], "open": "#forecast", "urgent": False, "until": now + 7200}
+
+def shift_note(p, was, new, c, now):
+    """A note when tomorrow's high moved 8°F or more, or its snow by 2 inches or more; None when it didn't."""
+    say = []; amount = lambda s: "none" if s < .1 else (f"{s * 2.54:.0f} cm" if s * 2.54 >= 1 else "under 1 cm") if c else "under 1 in" if s < 1 else f"{s:.0f} in"
+    if None not in (was[0], new[0]) and abs(new[0] - was[0]) >= 8: say.append(f"High {deg(new[0], c)}, was {deg(was[0], c)}.")
+    if None not in (was[1], new[1]) and abs(new[1] - was[1]) >= 2: say.append(f"Snow {amount(new[1])}, was {amount(was[1])}.")
+    return {"title": f"Tomorrow's forecast changed: {p['n']}, {p['st']}", "body": " ".join(say), "place": p["id"], "open": "#forecast", "urgent": False, "until": now + 10800} if say else None
+
+
+# ------------------------------------------------------------------ the loops
 class Sender:
     def __init__(self, store, apple): self.store, self.apple, self.scan = store, apple, 0
 
@@ -326,6 +388,52 @@ class Sender:
                 if self.deliver(f["token"], soon_note(p, hit, now), what): n += 1
         return n
 
+    def daily(self, F, now):
+        """Once a day, in the hour the phone asked for, about its first place."""
+        n = 0
+        for f in self.store.phones():
+            if f.get("daily") is None or not f["places"]: continue
+            t = dt.datetime.fromtimestamp(now, ZoneInfo(f["tz"])); what = f"daily|{t.date()}"
+            if t.hour != f["daily"] or self.store.was_sent(f["token"], what): continue
+            try: note = daily_note(f["places"][0], F.periods(f["places"][0]), f.get("c"), now)
+            except Exception as e: log("summary forecast failed:", type(e).__name__); continue       # tried again a minute later, for the rest of the hour
+            if note: n += bool(self.deliver(f["token"], note, what))
+        return n
+
+    def shift(self, F, now):
+        """Compares tomorrow with what this phone was last told, or with the first forecast seen for that day. From 7 AM to 9 PM only."""
+        n = 0
+        for f in self.store.phones():
+            if not f.get("shift") or not f["places"] or quiet(f, now): continue
+            tz = ZoneInfo(f["tz"]); t = dt.datetime.fromtimestamp(now, tz); p = f["places"][0]
+            if not 7 <= t.hour < 21: continue
+            for ahead in (1, 2):                              # the day after tomorrow is only remembered, so a change overnight counts
+                day = t.date() + dt.timedelta(days=ahead)
+                try: new = F.day(p, day, tz)
+                except Exception as e: log("tomorrow's forecast failed:", type(e).__name__); break
+                spot = f"{p['id']}|{p['la']},{p['lo']}"; got = self.store.run("SELECT hi, snow FROM told WHERE token=? AND place=? AND day=?", f["token"], spot, str(day)); was = got[0] if got else (None, None)
+                note = shift_note(p, was, new, f.get("c"), now) if ahead == 1 else None
+                if note:
+                    ok = self.deliver(f["token"], note, f"shift|{day}"); n += bool(ok)
+                    if ok is None: break
+                    if not ok: continue
+                keep = new if note else tuple(a if a is not None else b for a, b in zip(was, new))
+                if keep != tuple(was): self.store.run("INSERT OR REPLACE INTO told VALUES(?,?,?,?,?,?)", f["token"], spot, str(day), *keep, int(now))
+        return n
+
+    def calm(self):
+        """The loop for what isn't urgent."""
+        F = Forecasts(self.store); k = 0
+        while True:
+            t = time.time()
+            for name, go in (("morning summaries", self.daily), ("forecast changes", self.shift if k % 20 == 0 else None)):
+                if not go: continue
+                try:
+                    n = go(F, t)
+                    if n: log(n, name, "sent")
+                except Exception as e: log(name, "failed:", type(e).__name__, str(e)[:200]); traceback.print_exc()
+            k += 1; time.sleep(max(5, 60 - (time.time() - t)))
+
     def step(self):
         now = time.time()
         if not self.store.run("SELECT 1 FROM phone LIMIT 1"): return
@@ -352,7 +460,7 @@ def main():
     while not key: time.sleep(60); key = alerts_key.fetch(STATE, s3) if alerts_key.sent(s3) else None
     if not CERT.exists(): log("waiting for the certificate")
     while not CERT.exists(): time.sleep(60)
-    store = Store(STATE / "alerts.db"); s = Sender(store, Apple(key)); serve(store); log("running,", len(store.phones()), "phones"); k = 0
+    store = Store(STATE / "alerts.db"); s = Sender(store, Apple(key)); serve(store); threading.Thread(target=s.calm, daemon=True).start(); log("running,", len(store.phones()), "phones"); k = 0
     while True:
         t = time.time(); s.step()
         if k % 720 == 0: store.tidy()

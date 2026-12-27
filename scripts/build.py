@@ -474,11 +474,26 @@ def normals14():
                     if near: s[3][k][i] = have[near[0]][i]
     keep_feed("norm14.json", json.dumps({"at": day, "days": days, "st": list(st.values())}, separators=(",", ":")))
     (OUT / "norm14.json").write_text((ROOT / "packs" / "site" / "norm14.json").read_text()); print("two weeks of normals:", len(st), "towns")
+def air():
+    """AirNow's newest readings and forecasts for about 850 areas, for the app: [name, lat, lon, hour (epoch), [[day, AQI, category], ...], AQI, what]."""
+    r = requests.get("https://s3-us-west-1.amazonaws.com//files.airnowtech.org/airnow/today/reportingarea.dat", timeout=60); r.raise_for_status(); A = {}
+    H = {"EST": 5, "EDT": 4, "CST": 6, "CDT": 5, "MST": 7, "MDT": 6, "PST": 8, "PDT": 7, "AKST": 9, "AKDT": 8, "AKS": 9, "AKD": 8, "HST": 10, "AST": 4, "ADT": 3}; WHAT = {"PM2.5": "p", "OZONE": "o", "PM10": "d", "NO2": "n", "CO": "c"}; CAT = ["Good", "Moderate", "Unhealthy for Sensitive Groups", "Unhealthy", "Very Unhealthy", "Hazardous"]
+    for x in (l.split("|") for l in r.content.decode("latin-1").splitlines()):
+        if len(x) < 14 or x[5] not in "OF" or x[6] != "Y" or not x[9] or x[11] not in WHAT: continue      # Y: the pollutant that sets the area's number
+        a = A.setdefault((x[7], x[8]), [x[7], round(float(x[9]), 2), round(float(x[10]), 2), 0, [], None, None]); v = int(x[12]) if x[12].isdigit() else None; d = dt.datetime.strptime(x[1], "%m/%d/%y")
+        if x[5] == "F": a[4].append([d.strftime("%Y-%m-%d"), v, CAT.index(x[13]) + 1 if x[13] in CAT else 0])
+        elif v is not None and x[3] in H: a[3] = int((d.replace(tzinfo=dt.timezone.utc) + dt.timedelta(hours=int(x[2][:2]) + H[x[3]])).timestamp()); a[5:] = [v, WHAT[x[11]]]
+    L = [a for a in A.values() if a[3] or any(f[1] is not None or f[2] for f in a[4])]
+    if len(L) < 200: raise RuntimeError(f"only {len(L)} areas")
+    for a in L: a[4] = sorted(f for f in a[4] if f[1] is not None or f[2])[:6]
+    (OUT / "air.json").write_text(json.dumps({"at": now.strftime("%Y-%m-%dT%H:%MZ"), "a": L}, separators=(",", ":"))); print("air quality:", len(L), "areas")
 MARINE = {"SC", "GL", "SE", "SR", "HF", "MH", "UP", "BW", "SI", "LO", "MF", "MS", "RB", "SW"}
 try: climate()
 except Exception as e: print("climate normals:", type(e).__name__, str(e)[:120])
 try: normals14()
 except Exception as e: print("two weeks of normals:", type(e).__name__, str(e)[:120])
+try: air()
+except Exception as e: print("air quality:", type(e).__name__, str(e)[:120])
 try:
     import requests
     r = requests.get("https://mesonet.agron.iastate.edu/api/1/vtec/county_zone.geojson", timeout=60); r.raise_for_status()

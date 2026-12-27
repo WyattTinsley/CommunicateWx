@@ -84,6 +84,33 @@ class T(unittest.TestCase):
         self.assertEqual((s.hello(now), s.hello(now)), (1, 0)); self.assertEqual(a.out[0]["title"], "Alerts are on")
         self.store.run("UPDATE sent SET at=0"); self.store.tidy(); self.store.save(phone()); self.assertEqual(s.hello(now), 0)      # saving again, or two weeks later
 
+    def test_daily(self):
+        import datetime as dt
+        z = alerts.ZoneInfo("America/New_York"); at = lambda h, m=5, d=27: dt.datetime(2026, 12, d, h, m, tzinfo=z).timestamp()
+        per = lambda n, day, t, a, b, w, pop: {"name": n, "isDaytime": day, "temperature": t, "endTime": dt.datetime(2026, 12, b, 18 if day else 6, tzinfo=z).isoformat(), "shortForecast": w, "probabilityOfPrecipitation": {"value": pop}}
+        class F: periods = staticmethod(lambda p: [per("Today", True, 43, 27, 27, "Partly Sunny", 5), per("Tonight", False, 29, 27, 28, "Rain And Snow Likely", 66), per("Monday", True, 39, 28, 28, "Cloudy", None)])
+        self.store.save(alerts.clean(phone(daily=7))); a = Fake(); s = alerts.Sender(self.store, a)
+        self.assertEqual([s.daily(F, at(*x)) for x in ((6, 59), (7, 0), (7, 1), (8, 0), (7, 0, 28))], [0, 1, 0, 0, 1])
+        self.assertEqual(a.out[0]["title"], "Buffalo: high 43° today"); self.assertEqual(a.out[0]["body"], "Today: partly sunny, high 43°. Tonight: rain and snow likely, low 29°, 66% chance of rain or snow.")
+        self.assertEqual(alerts.daily_note(phone()["places"][0], F.periods(0), True, at(18))["title"], "Buffalo: low -2° tonight")
+        self.store.save(alerts.clean(phone())); self.assertEqual(s.daily(F, at(7, 0, 29)), 0)      # an older app doesn't send the choice
+
+    def test_shift(self):
+        import datetime as dt
+        z = alerts.ZoneInfo("America/New_York"); at = lambda h, d=27: dt.datetime(2026, 12, d, h, 5, tzinfo=z).timestamp(); D = {27: (40, 0), 28: (40, 0), 29: (30, None)}
+        class F: day = staticmethod(lambda p, day, tz: D[day.day])
+        self.store.save(alerts.clean(phone(shift=True))); a = Fake(); s = alerts.Sender(self.store, a)
+        self.assertEqual(s.shift(F, at(9)), 0); D[28] = (34, 1.5); self.assertEqual(s.shift(F, at(10)), 0); D[28] = (31, 5.2); self.assertEqual(s.shift(F, at(6)), 0)
+        self.assertEqual((s.shift(F, at(11)), s.shift(F, at(12))), (1, 0)); self.assertEqual(a.out[0]["body"], "High 31°, was 40°. Snow 5 in, was none.")
+        D[29] = (30, 3.0); s.shift(F, at(13)); D[29] = (30, .5); D[30] = (30, 0); self.assertEqual(s.shift(F, at(8, 28)), 1); self.assertEqual(a.out[1]["body"], "Snow under 1 in, was 3 in.")
+        a.answer = False; D[29] = (45, .5); s.shift(F, at(9, 28)); a.answer = True; self.assertEqual(s.shift(F, at(10, 28)), 1)      # a failed send is tried again
+
+    def test_forecast_grid(self):
+        import datetime as dt
+        z = alerts.ZoneInfo("America/New_York"); f = alerts.Forecasts(self.store); f.url = lambda p: "u"; v = lambda t, x: {"validTime": t, "value": x}
+        f.kept["u"] = (time.time(), {"maxTemperature": [v("2026-12-27T12:00:00+00:00/PT13H", 0), v("2026-12-28T12:00:00+00:00/PT13H", 5)], "snowfallAmount": [v("2026-12-28T00:00:00+00:00/PT10H", 50.8), v("2026-12-28T10:00:00+00:00/P1DT2H", 0)]})
+        hi, snow = f.day(None, dt.date(2026, 12, 28), z); self.assertAlmostEqual(hi, 41); self.assertAlmostEqual(snow, 1); self.assertEqual(f.day(None, dt.date(2026, 12, 29), z), (None, None))
+
     def test_signup_server(self):
         import pathlib, subprocess
         s3 = R2(); alerts.request(s3); alerts.request(s3); d = str(alerts.STATE); self.assertIn(b"BEGIN CERTIFICATE REQUEST", s3.f["srv/alerts/request.pem"])
