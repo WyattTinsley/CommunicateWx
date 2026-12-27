@@ -3,6 +3,10 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 27, 2026
+
+- **A stats page for our own social accounts.** Followers, views and the newest videos from Facebook, YouTube and TikTok in one place, checked every minute (site/stats.html, server/social.py). It isn't linked from the site or shown to search engines.
+
 ## December 26, 2026
 
 - **Phone app: five new features.** A forecast report card (what the forecast said and what happened, for your town), What changed since this morning, a one-tap report of rain, sleet or snow on the radar, a storm brief to send to a school, team or crew (it opens at brief.html), and the weather along your drive with the best time to leave. App only, except the page a shared brief opens.
