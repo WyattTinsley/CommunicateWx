@@ -31,8 +31,8 @@ let n = 0;
   // A button on one of Android's own screens, by its words
   const system = async (words, seconds = 15) => {
     for (let i = 0; i < seconds; i++) {
-      try { adb("uiautomator", "dump", "/sdcard/ui.xml"); } catch (e) { await sleep(1); continue; }   // it fails while something on the screen is moving
-      const m = [...adb("cat", "/sdcard/ui.xml").matchAll(/<node [^>]*>/g)].map(x => x[0]).find(x => words.test((/ text="([^"]*)"/.exec(x) || [])[1] || ""));
+      let ui; try { adb("uiautomator", "dump", "/sdcard/ui.xml"); ui = adb("cat", "/sdcard/ui.xml"); } catch (e) { await sleep(1); continue; }   // it fails while something on the screen is moving
+      const m = [...ui.matchAll(/<node [^>]*>/g)].map(x => x[0]).find(x => words.test((/ text="([^"]*)"/.exec(x) || [])[1] || ""));
       if (m) { const [, a, b, c, d] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(m).map(Number); adb("input", "tap", String((a + c) >> 1), String((b + d) >> 1)); return true; }
       await sleep(1);
     }

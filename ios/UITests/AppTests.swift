@@ -92,6 +92,11 @@ final class AppTests: XCTestCase {
         app.webViews.buttons["More"].firstMatch.tap()
         see("Race weather")
         shot("5 more")
+        app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tools'")).firstMatch.tap()
+        app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Beach and tides'")).firstMatch.tap()
+        see("Water temperature is a NOAA reading")   // Buffalo has a water gauge and no tides
+        shot("5b beach")
+        app.webViews.buttons["More"].firstMatch.tap()
         text("Race weather").tap()
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 20) || app.buttons["Close"].waitForExistence(timeout: 5), "website page didn't open")
         shot("6 website page")
