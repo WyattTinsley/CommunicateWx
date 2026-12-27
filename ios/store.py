@@ -99,7 +99,7 @@ def fill(build):
 def ages(now):
     """No to everything, except what the outside reports do. Goes by the questions Apple's own answer lists."""
     flags = {"advertising", "gambling", "healthOrWellnessTopics", "lootBox", "messagingAndChat", "parentalControls", "ageAssurance", "unrestrictedWebAccess", "socialMedia", "socialMediaAgeRestricted", *YES}
-    skip = {"kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl", "gamblingAndContests", "seventeenPlus"}
+    skip = {"kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "gracRatingClassificationNumber", "developerAgeRatingInfoUrl", "gamblingAndContests", "seventeenPlus"}
     return {k: (k in YES) if k in flags or isinstance(v, bool) else "NONE" for k, v in now.items() if k not in skip}
 
 if __name__ == "__main__":
