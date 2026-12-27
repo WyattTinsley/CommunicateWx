@@ -447,9 +447,38 @@ def climate():
     if len(st) < 200: raise RuntimeError(f"only {len(st)} climate stations")
     keep_feed("clim.json", json.dumps({"at": day, "days": days, "st": list(st.values())}, separators=(",", ":")))
     (OUT / "clim.json").write_text((ROOT / "packs" / "site" / "clim.json").read_text()); print("climate normals:", len(st), "towns")
+# Normal high, low, rain and snow for yesterday to two weeks out, at the same towns, for the phone app's week (ios/week.js).
+# Its own file, so a slow night at IEM can't cost the Right now card its numbers.
+def normals14():
+    day = now.strftime("%Y-%m-%d")
+    try:
+        sys.path.insert(0, str(ROOT / "scripts")); import r2read
+        j = r2read.get_json("site/norm14.json") or {}
+        if j.get("at") == day: (OUT / "norm14.json").write_text(json.dumps(j, separators=(",", ":"))); return
+    except Exception as e: print("norm14.json: no saved copy:", type(e).__name__, str(e)[:100])
+    N, days, st = 17, [], {}; num = lambda v: v if isinstance(v, (int, float)) else 0 if v == "T" else None
+    for k in range(N):
+        d = now + dt.timedelta(days=k - 1); days.append(d.strftime("%Y-%m-%d"))
+        ly = f"{d.year - 1}-{d.strftime('%m-%d')}" if d.strftime("%m-%d") != "02-29" else f"{d.year - 1}-02-28"
+        for f in get(f"https://mesonet.agron.iastate.edu/geojson/cli.py?dt={ly}").json()["features"]:
+            p = f["properties"]; v = [num(p.get(x)) for x in ("high_normal", "low_normal", "precip_normal", "snow_normal")]
+            if any(x is not None for x in v):
+                st.setdefault(p["station"], [p["name"].title(), round(p["lat"], 2), round(p["lon"], 2), [[None] * 4 for _ in range(N)]])[3][k] = v
+    if len(st) < 200: raise RuntimeError(f"only {len(st)} climate stations")
+    for s in st.values():                                     # a day with no report takes the closest day's normal, up to 3 days away
+        have = [list(v) for v in s[3]]
+        for k in range(N):
+            for i in range(4):
+                if have[k][i] is None:
+                    near = [q for q in sorted(range(N), key=lambda q: abs(q - k)) if have[q][i] is not None and abs(q - k) <= 3]
+                    if near: s[3][k][i] = have[near[0]][i]
+    keep_feed("norm14.json", json.dumps({"at": day, "days": days, "st": list(st.values())}, separators=(",", ":")))
+    (OUT / "norm14.json").write_text((ROOT / "packs" / "site" / "norm14.json").read_text()); print("two weeks of normals:", len(st), "towns")
 MARINE = {"SC", "GL", "SE", "SR", "HF", "MH", "UP", "BW", "SI", "LO", "MF", "MS", "RB", "SW"}
 try: climate()
 except Exception as e: print("climate normals:", type(e).__name__, str(e)[:120])
+try: normals14()
+except Exception as e: print("two weeks of normals:", type(e).__name__, str(e)[:120])
 try:
     import requests
     r = requests.get("https://mesonet.agron.iastate.edu/api/1/vtec/county_zone.geojson", timeout=60); r.raise_for_status()

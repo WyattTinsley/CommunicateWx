@@ -2,7 +2,8 @@
 
 // ---- Follow my location: a place called "here" that moves with the phone. It is checked when the app opens or comes back, never in the background.
 const spot=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok(p.coords),no,{timeout:12000,maximumAge:0}):no());
-let finding=0;async function locate(quiet,auto){if(finding)return;finding=1;try{if(!quiet)toast("Finding you…");let p;try{p=await spot()}catch(e){return quiet||toast("No location. Type your town instead.")}
+let finding=0;async function locate(quiet,auto){if(finding)return;finding=1;try{if(!quiet)toast("Finding you…");let p;try{p=await spot()}catch(e){if(quiet)return;if(!e||e.code!==1)return toast("No location. Type your town instead.");
+      try{localStorage.setItem("cwxapp1.asked","no")}catch(x){}toast("");if(!auto)return sheet("<h2>The app can't see your location</h2><p>If you turned location off for this app, turn it on in your phone's Settings. Or type your town instead.</p>");if(!S.mine.length&&!busy())draw(1);return}
     if(auto&&(S.mine.length||($("#q")||{}).value))return;                                       // a town was typed or picked while the question was up
     const la=+p.latitude.toFixed(3),lo=+p.longitude.toFixed(3),was=S.places.here,far=(a,b)=>Math.hypot(a-la,(b-lo)*Math.cos(la*Math.PI/180));if(quiet&&(!was||far(was.la,was.lo)<.04))return;
     let b=null;try{await script("learn.js");for(const x of await loadPlaces()){const d=far(x[2]/100,x[3]/100);if(!b||d<b.d)b={d,x}}}catch(e){return quiet||toast("The town list didn't load. Try again.")}
