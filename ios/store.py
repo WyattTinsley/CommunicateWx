@@ -40,6 +40,7 @@ def look():
     print("category", (get(f"appInfos/{info['id']}/primaryCategory") or {}).get("id")); print("age", info["attributes"].get("appStoreAgeRating"), json.dumps((get(f"appInfos/{info['id']}/ageRatingDeclaration") or {}).get("attributes")))
     for s in get(f"appStoreVersionLocalizations/{vl['id']}/appScreenshotSets") or []:
         print("pictures", s["attributes"]["screenshotDisplayType"], [(x["attributes"]["fileName"], (x["attributes"].get("assetDeliveryState") or {}).get("state")) for x in get(f"appScreenshotSets/{s['id']}/appScreenshots?limit=50") or []])
+    print("header", [(x["attributes"]["placementGroup"], x["attributes"]["state"]) for x in get(f"appStoreVersionLocalizations/{vl['id']}/placements?filter[placementType]=PRODUCT_PAGE_HEADER_ASSET") or []])
     b = get(f"appStoreVersions/{ver['id']}/build"); print("build", b and b["attributes"]["version"])
     print("builds", [(x["attributes"]["version"], x["attributes"]["processingState"]) for x in get(f"builds?filter[app]={app['id']}&sort=-uploadedDate&limit=4") or []])
     r = get(f"appStoreVersions/{ver['id']}/appStoreReviewDetail"); a = r["attributes"] if r else {}
@@ -68,6 +69,36 @@ def pictures(vl):
         patch("appScreenshots", r["data"]["id"], {"uploaded": True, "sourceFileChecksum": hashlib.md5(b).hexdigest()}); ids.append(r["data"]["id"])
     api(f"appScreenshotSets/{sid}/relationships/appScreenshots", {"data": [{"type": "appScreenshots", "id": i} for i in ids]}, "PATCH")
 
+def header(app, vl):
+    """The wide picture at the top of the page (iOS 27 and later): goes in Apple's picture library first, then on the page."""
+    f = HERE / "header.png"
+    if not f.exists(): return
+    P = "PRODUCT_PAGE_HEADER_ASSET"; b = f.read_bytes(); name = "header " + hashlib.md5(b).hexdigest()[:12]
+    lib = get(f"apps/{app['id']}/assetLibrary", must=True); ref = (get("appAssetLibraryRefData?fields[appAssetLibraryRefData]=placementTypes", must=True) or [None])[0]
+    if not lib or not ref: return
+    kind = next((x for x in ref["attributes"]["placementTypes"] if P in x.values()), None); groups = [next(v for k, v in m.items() if k != "specs") for m in (kind or {}).get("specMappings", [])]
+    print("header places:", groups)
+    img = next((x for x in get(f"appAssetLibraries/{lib['id']}/images?limit=200", must=True) or [] if x["attributes"].get("referenceName") == name and x["attributes"]["state"] not in ("AWAITING_UPLOAD", "FAILED")), None)
+    if not img:
+        r = api("appAssetLibraryImages", {"data": {"type": "appAssetLibraryImages", "attributes": {"fileName": f.name, "fileSize": len(b), "category": "CREATIVE_ASSETS", "referenceName": name}, "relationships": {"assetLibrary": ak.link("appAssetLibraries", lib["id"])}}})
+        if not r: return
+        img = r["data"]
+        for o in img["attributes"]["uploadOperations"]:
+            urllib.request.urlopen(urllib.request.Request(o["url"], b[o["offset"]:o["offset"] + o["length"]], {h["name"]: h["value"] for h in o["requestHeaders"]}, method=o["method"]), timeout=120).read()
+        patch("appAssetLibraryImages", img["id"], {"uploaded": True})
+    for _ in range(12):
+        a = get(f"appAssetLibraryImages/{img['id']}", must=True)["attributes"]
+        if a["state"] != "UPLOAD_COMPLETE": break
+        time.sleep(5)
+    print("header picture:", a["state"], a.get("stateDetails") or "")
+    if a["state"] in ("FAILED", "AWAITING_UPLOAD"): return BAD.append("header")
+    old = get(f"appStoreVersionLocalizations/{vl['id']}/placements?filter[placementType]={P}&include=image&limit=50", must=True) or []; there = {}
+    for x in old:
+        if ((x.get("relationships", {}).get("image") or {}).get("data") or {}).get("id") == img["id"]: there[x["attributes"]["placementGroup"]] = 1
+        else: api(f"appAssetLibraryPlacements/{x['id']}", method="DELETE")      # takes the old one off the page, it stays in the library
+    for g in groups:
+        if g not in there: print("header on", g, bool(api("appAssetLibraryPlacements", {"data": {"type": "appAssetLibraryPlacements", "attributes": {"placementType": P, "placementGroup": g}, "relationships": {"image": ak.link("appAssetLibraryImages", img["id"]), "appStoreVersionLocalization": ak.link("appStoreVersionLocalizations", vl["id"])}}})))
+
 def fill(build):
     app, info, ver, il, vl = page(); t = lambda *k: {x: TEXT[x] for x in k}
     if ver["attributes"].get("appStoreState") not in ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED"): ak.stop("the version can't be edited now")
@@ -77,7 +108,8 @@ def fill(build):
     patch("appStoreVersions", ver["id"], {**t("copyright"), "releaseType": "MANUAL"})
     patch("appStoreVersionLocalizations", vl["id"], t("description", "keywords", "promotionalText", "supportUrl", "marketingUrl"))
     r = get(f"appStoreVersions/{ver['id']}/appStoreReviewDetail"); note = {"notes": TEXT["notes"], "demoAccountRequired": False}
-    if r: patch("appStoreReviewDetails", r["id"], note)
+    if r and r["attributes"].get("notes") == note["notes"]: print("reviewer's note: already there")
+    elif r: patch("appStoreReviewDetails", r["id"], note)
     else: print("reviewer's note saved" if api("appStoreReviewDetails", {"data": {"type": "appStoreReviewDetails", "attributes": note, "relationships": {"appStoreVersion": ak.link("appStoreVersions", ver["id"])}}}) else "reviewer's note NOT saved")
     age = get(f"appInfos/{info['id']}/ageRatingDeclaration", must=True)
     if age: patch("ageRatingDeclarations", age["id"], ages(age["attributes"]))
@@ -91,7 +123,7 @@ def fill(build):
         r = api("appAvailabilities", {"data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": False}, "relationships": {"app": ak.link("apps", app["id"]), "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${%s}" % c} for c in all_]}}},
             "included": [{"type": "territoryAvailabilities", "id": "${%s}" % c, "attributes": {"available": c == "USA"}, "relationships": {"territory": ak.link("territories", c)}} for c in all_]}, v="v2")
         print("country: United States" if r else "country NOT saved")
-    pictures(vl)
+    pictures(vl); header(app, vl)
     if build:
         b = get(f"builds?filter[app]={app['id']}&filter[version]={build}&filter[processingState]=VALID", must=True)
         if b: print("build attached:", api(f"appStoreVersions/{ver['id']}/relationships/build", {"data": {"type": "builds", "id": b[0]["id"]}}, "PATCH") is not None)
