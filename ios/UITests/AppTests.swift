@@ -41,7 +41,11 @@ final class AppTests: XCTestCase {
         }
         XCTAssertTrue(keys.exists, "the keyboard didn't open")
         sleep(3)
-        app.typeText("14201")
+        for _ in 0..<3 {   // the slow Mac has lost all the typing before, with the box still empty
+            app.typeText("14201")
+            if text("Buffalo, NY").waitForExistence(timeout: 60) || (box.value as? String ?? "").contains("14201") { break }
+            box.tap(); sleep(3)
+        }
         see("Buffalo, NY", 150)   // typing has taken over 40 seconds on GitHub's Mac
         shot("1b town search")
         app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Buffalo, NY'")).firstMatch.tap()
