@@ -1,0 +1,187 @@
+"""The public numbers of CommunicateWeather's social accounts, read once a minute for the page communicatewx.com/stats.html.
+
+watcher.py starts this next to the radar and the alerts and starts it again if it stops. It opens the same public pages any
+visitor sees, without signing in, so there are no keys here and nothing private in what it writes:
+
+  R2 social/now.json    every minute: followers and views of each account, when each was last read, and the newest videos
+  R2 social/past.json   every 10 minutes: {"yt": [[time, followers, views or null], ...], "fb": ..., "tt": ...}, oldest first
+
+What "views" is differs by site. YouTube shows a total for the whole channel. Facebook and TikTok only show the ten newest
+videos, and Facebook rounds them (25K). A site that stops answering keeps its last numbers and their time, and is asked less
+and less often until it answers again. X and Instagram turn away anyone who isn't signed in, so they aren't read.
+
+This file watches itself: when an update changes it, it stops, and watcher.py starts the new one.
+Try it without R2:  SOCIAL_OUT=/tmp/x SOCIAL_ONCE=1 python server/social.py        Tests: python server/test_social.py"""
+import datetime as dt, html, json, os, pathlib, re, time, traceback
+import requests
+
+STATE = pathlib.Path(os.environ.get("CWX_STATE", "/var/lib/cwx"))
+OUT = os.environ.get("SOCIAL_OUT")                        # write to this folder instead of R2 (tests)
+ONCE = os.environ.get("SOCIAL_ONCE") == "1"
+PREFIX = os.environ.get("CWX_PREFIX", "") + "social/"
+BUCKET = os.environ.get("R2_BUCKET", "wyattsweather")
+YT_CHANNEL = "UCZEMFHjVHOe25Yrnn6oNW6A"
+HEAD = {"User-Agent": "Mozilla/5.0", "Accept": "text/html", "Accept-Language": "en-US,en;q=0.9"}
+EVERY, FEED_EVERY, PAST_EVERY = 60, 300, 600              # seconds between: account numbers, YouTube's video list, history points
+SLOWEST = 1800                                            # a site that keeps failing is asked this often
+DAY = 86400
+
+# Follower counts written down by hand before this started (UTC)
+BEFORE = {"fb": [("2026-12-23T02:00", 1113), ("2026-12-24T06:35", 1156), ("2026-12-25T19:02", 1203)],
+          "yt": [("2026-12-22T09:00", 28), ("2026-12-23T02:00", 32), ("2026-12-24T06:35", 53), ("2026-12-25T19:02", 81), ("2026-12-27T17:52", 149)],
+          "tt": [("2026-12-22T09:00", 8), ("2026-12-23T02:00", 11), ("2026-12-24T06:35", 20), ("2026-12-25T19:02", 25)]}
+
+
+def log(*a): print(dt.datetime.now(dt.timezone.utc).strftime("%H:%M:%S"), "social:", *a, flush=True)
+def stamp(s): return int(dt.datetime.fromisoformat(s).replace(tzinfo=dt.timezone.utc).timestamp()) if len(s) == 16 else int(dt.datetime.fromisoformat(s).timestamp())
+
+
+# ------------------------------------------------------------------ reading the pages
+def num(s):
+    """'67,993' -> 67993, '25K' -> 25000, '1.2M' -> 1200000"""
+    m = re.fullmatch(r"([\d.,]+)\s*([KMB]?)", s.strip(), re.I)
+    if not m: raise ValueError(f"not a number: {s[:20]!r}")
+    return round(float(m[1].replace(",", "")) * {"": 1, "K": 1e3, "M": 1e6, "B": 1e9}[m[2].upper()])
+
+def find(pattern, text):
+    m = re.search(pattern, text, re.S)
+    if not m: raise ValueError("the page has changed or was refused")
+    return m[1]
+
+def walk(o, key):
+    """Every value stored under `key`, anywhere inside."""
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k == key: yield v
+            yield from walk(v, key)
+    elif isinstance(o, list):
+        for v in o: yield from walk(v, key)
+
+def title(s, n=110):
+    s = re.sub(r"\s*#\w+", "", html.unescape(s or "")).strip().split("\n")[0].strip()
+    return s if len(s) <= n else s[:n].rsplit(" ", 1)[0].rstrip(".,…!") + "…"
+
+def read_youtube(t):
+    return {"f": num(find(r'"subscriberCountText":"([\d.,KMB]+) subscribers?"', t)), "v": num(find(r'"viewCountText":"([\d.,KMB]+) views?"', t)),
+            "n": num(find(r'"videoCountText":"([\d.,KMB]+) videos?"', t))}
+
+def read_feed(t):
+    out = []
+    for e in t.split("<entry>")[1:]:
+        out.append({"id": find(r"<yt:videoId>([\w-]+)<", e), "t": title(find(r"<title>(.*?)</title>", e)), "u": find(r'<link rel="alternate" href="(https://www\.youtube\.com/[^"]+)"', e),
+                    "at": stamp(find(r"<published>([^<]+)<", e)), "v": int(find(r'<media:statistics views="(\d+)"', e))})
+    if not out: raise ValueError("no videos in the feed")
+    return out
+
+def read_facebook(t):
+    vids = []
+    for s in re.findall(r'<script type="application/json"[^>]*>(.*?)</script>', t, re.S):
+        if "play_count_reduced" not in s: continue
+        for reel in walk(json.loads(s), "profile_reel_node"):
+            n = reel["node"]; c = n["short_form_video_context"]
+            words = next((m["text"] for m in walk(reel, "message") if isinstance(m, dict) and m.get("text")), "")
+            vids.append({"id": c["video"]["id"], "t": title(words), "u": f'https://www.facebook.com/reel/{int(c["video"]["id"])}', "at": n["creation_time"], "v": num(c["play_count_reduced"])})
+    r = {"f": num(find(r"([\d.,]+[KMB]?) followers", t))}
+    if vids: r.update(v=sum(x["v"] for x in vids), vids=vids)
+    return r
+
+def read_tiktok(t):
+    d = json.loads(find(r'<script id="__FRONTITY[^>]*>(.*?)</script>', t))
+    u = next(walk(d, "userInfo")); vids = []
+    for x in next(walk(d, "videoList"), []):
+        if x.get("privateItem"): continue
+        # the first half of a TikTok video's id is the time it was made
+        vids.append({"id": x["id"], "t": title(x.get("desc")), "u": f'https://www.tiktok.com/@communicatewx/video/{int(x["id"])}', "at": int(x["id"]) >> 32, "v": x["playCount"]})
+    r = {"f": u["followerCount"], "l": u["heartCount"]}
+    if vids: r.update(v=sum(x["v"] for x in vids), vids=vids)
+    return r
+
+SITES = {  # name: (address, reader, seconds between reads)
+    "yt": ("https://www.youtube.com/@CommunicateWeather/about?hl=en&gl=US", read_youtube, EVERY),
+    "ytv": (f"https://www.youtube.com/feeds/videos.xml?channel_id={YT_CHANNEL}", lambda t: {"vids": read_feed(t)}, FEED_EVERY),
+    "fb": ("https://www.facebook.com/CommunicateWeather/reels/", read_facebook, EVERY),
+    "tt": ("https://www.tiktok.com/embed/@communicatewx", read_tiktok, EVERY)}
+
+
+# ------------------------------------------------------------------ what is kept
+def thin(pts, now):
+    """History points: all of them for 3 days, one an hour for 60 days, then one a day."""
+    out, last = [], None
+    for p in pts:
+        age = now - p[0]; slot = p[0] if age < 3 * DAY else (p[0] // 3600, "h") if age < 60 * DAY else (p[0] // DAY, "d")
+        if slot != last: out.append(p)
+        last = slot
+    return out
+
+def gain(v, now):
+    """Views a video got in the last day: all of them if it's younger than that, None until it has been watched for a day."""
+    if now - v["at"] <= DAY: return v["v"]
+    old = [p for p in v["pts"] if now - DAY - 7200 <= p[0] <= now - DAY]
+    return v["v"] - old[-1][1] if old else None
+
+def fresh():
+    return {"now": {}, "past": {k: [[stamp(t), f, None] for t, f in v] for k, v in BEFORE.items()}, "vids": {}}
+
+def take(S, name, r, now):
+    """Put one site's new numbers into the state."""
+    site = name[:2]
+    for x in r.pop("vids", []):
+        k = f'{site}:{x["id"]}'; v = S["vids"].setdefault(k, {"pts": []})
+        v.update(s=site, t=x["t"] or v.get("t", ""), u=x["u"], at=x["at"], v=x["v"], seen=now)
+        if not v["pts"] or now - v["pts"][-1][0] >= 1800: v["pts"].append([now, x["v"]])
+        v["pts"] = [p for p in v["pts"] if p[0] > now - 2 * DAY]
+    if r: S["now"][site] = {**S["now"].get(site, {}), **r, "at": now}
+
+def page(S, now):
+    vids = sorted((v for v in S["vids"].values() if now - v["seen"] < 3 * DAY), key=lambda v: -v["at"])
+    return {"at": now, "sites": S["now"],
+            "vids": [{"s": v["s"], "t": v["t"], "u": v["u"], "at": v["at"], "v": v["v"], "d": gain(v, now)} for v in vids]}
+
+
+# ------------------------------------------------------------------ storage
+_s3 = None
+def put(name, obj):
+    global _s3
+    body = json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode()
+    if OUT: (pathlib.Path(OUT) / name).write_bytes(body); return
+    if _s3 is None:
+        import boto3
+        from botocore.config import Config
+        _s3 = boto3.client("s3", endpoint_url=os.environ["R2_ENDPOINT"], aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"], aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"],
+                           region_name="auto", config=Config(connect_timeout=10, read_timeout=30, retries={"max_attempts": 2}))
+    _s3.put_object(Bucket=BUCKET, Key=PREFIX + name, Body=body, ContentType="application/json", CacheControl="no-store")
+
+def main():
+    folder = pathlib.Path(OUT) if OUT else STATE; folder.mkdir(parents=True, exist_ok=True); keep = folder / "social-state.json"
+    try: S = json.loads(keep.read_text())
+    except FileNotFoundError: S = fresh()
+    me = pathlib.Path(__file__); mine = me.stat().st_mtime
+    due = {k: 0 for k in SITES}; fails = dict.fromkeys(SITES, 0); web = requests.Session(); web.headers.update(HEAD); last_past = 0
+    while True:
+        t0 = time.time()
+        if me.stat().st_mtime != mine: log("updated, starting again"); return
+        for name, (url, reader, every) in SITES.items():
+            if t0 < due[name] - 5: continue
+            try:
+                r = web.get(url, timeout=20); r.raise_for_status(); r.encoding = "utf-8"
+                take(S, name, reader(r.text), int(time.time())); fails[name] = 0; due[name] = t0 + every
+            except Exception as e:
+                fails[name] += 1; due[name] = t0 + min(SLOWEST, every * 2 ** fails[name])
+                if fails[name] in (1, 5) or fails[name] % 24 == 0: log(name, "failed", fails[name], "times:", type(e).__name__, str(e)[:100])
+        try:
+            now = int(time.time())
+            if now - last_past >= PAST_EVERY - 5:
+                for k, x in S["now"].items():
+                    P = S["past"].setdefault(k, [])
+                    if not P or x["at"] > P[-1][0]: P.append([x["at"], x["f"], x.get("v")])
+                    S["past"][k] = thin(P, now)
+                S["vids"] = {k: v for k, v in S["vids"].items() if now - v["seen"] < 30 * DAY}
+                put("past.json", S["past"]); last_past = now
+            put("now.json", page(S, now))
+            tmp = keep.with_suffix(".new"); tmp.write_text(json.dumps(S)); tmp.replace(keep)
+        except Exception: log("saving failed"); traceback.print_exc()
+        if ONCE: return
+        time.sleep(max(5, EVERY - (time.time() - t0)))
+
+
+if __name__ == "__main__": main()
