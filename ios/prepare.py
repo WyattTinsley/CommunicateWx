@@ -22,6 +22,7 @@ CSP = ("default-src 'none'; script-src app: 'self'; style-src app: 'self' 'unsaf
        f"connect-src app: 'self' {CONNECT} https://api.weather.gov https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov {SCANS} {EPA} {TIDES}")
 
 ANDROID = "--android" in sys.argv
+FILES += ["visnorm.json"]   # each month's usual visibility (more.js)
 if ANDROID:
     # There the app's address is https://communicatewx.com/_app/ (MainActivity.kt answers it from the packed files), so the map server answers it directly.
     ROBOT = HERE.parent / "android"
