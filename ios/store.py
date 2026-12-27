@@ -20,7 +20,7 @@ def api(what, body=None, method=None, v="v1", must=True):
     except urllib.error.HTTPError as e:
         try: why = "; ".join((x.get("detail") or x.get("title", "")) + " " + (x.get("source") or {}).get("pointer", "") for x in json.load(e)["errors"])
         except Exception: why = ""
-        if must: BAD.append(what.split("?")[0]); print(f"::error::{method or 'GET'} {what.split('?')[0]}: {e.code} {why}")
+        if must: BAD.append(what.split("?")[0]); print(f"::error::{method or 'GET'} {what.split('?')[0]}: {e.code} {why[:600]}")
         return None
 def get(what, v="v1", must=False): r = api(what, v=v, must=must); return r and r.get("data")
 def patch(kind, id, attrs=None, rel=None):
@@ -87,8 +87,9 @@ def fill(build):
             "included": [{"type": "appPrices", "id": "${free}", "attributes": {"startDate": None}, "relationships": {"appPricePoint": ak.link("appPricePoints", free[0]["id"])}}]})
         print("price: free" if r else "price NOT saved")
     if not get(f"apps/{app['id']}/appAvailabilityV2"):
-        r = api("appAvailabilities", {"data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": False}, "relationships": {"app": ak.link("apps", app["id"]), "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${usa}"}]}}},
-            "included": [{"type": "territoryAvailabilities", "id": "${usa}", "attributes": {"available": True}, "relationships": {"territory": ak.link("territories", "USA")}}]}, v="v2")
+        all_ = [x["id"] for x in get("territories?limit=200", must=True) or []]      # Apple wants every country named
+        r = api("appAvailabilities", {"data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": False}, "relationships": {"app": ak.link("apps", app["id"]), "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${%s}" % c} for c in all_]}}},
+            "included": [{"type": "territoryAvailabilities", "id": "${%s}" % c, "attributes": {"available": c == "USA"}, "relationships": {"territory": ak.link("territories", c)}} for c in all_]}, v="v2")
         print("country: United States" if r else "country NOT saved")
     pictures(vl)
     if build:
@@ -98,7 +99,7 @@ def fill(build):
 
 def ages(now):
     """No to everything, except what the outside reports do. Goes by the questions Apple's own answer lists."""
-    flags = {"advertising", "gambling", "healthOrWellnessTopics", "lootBox", "messagingAndChat", "parentalControls", "ageAssurance", "unrestrictedWebAccess", "socialMedia", "socialMediaAgeRestricted", *YES}
+    flags = {"advertising", "gambling", "datingAndRelationships", "healthOrWellnessTopics", "lootBox", "messagingAndChat", "parentalControls", "ageAssurance", "unrestrictedWebAccess", "socialMedia", "socialMediaAgeRestricted", *YES}
     skip = {"kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "gracRatingClassificationNumber", "developerAgeRatingInfoUrl", "gamblingAndContests", "seventeenPlus"}
     return {k: (k in YES) if k in flags or isinstance(v, bool) else "NONE" for k, v in now.items() if k not in skip}
 
