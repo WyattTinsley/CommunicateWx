@@ -46,6 +46,12 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install -q boto3
           "$RUNNER_TEMP/v/bin/python" android/test_maps.py &
           sleep 3; NODE_PATH="$RUNNER_TEMP/node_modules" node android/test.js
+      - name: What the simulated phone said
+        if: failure()
+        run: |
+          tail -n 60 "$RUNNER_TEMP/emulator.txt" || true; free -m; pgrep -af qemu | cut -c1-120 || echo "the simulated phone is gone"
+          sudo dmesg | grep -iE 'oom|killed|segfault' | tail || true
+          timeout 20 adb logcat -d -b crash | tail -n 60 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: android-pictures, path: android/shots, retention-days: 7, if-no-files-found: ignore }
