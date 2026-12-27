@@ -19,7 +19,7 @@ async function sureFor(c){const ms=(await manifest()).filter(m=>ENSM.includes(m.
   if(!days.length)throw Error("no days");
   // days 8 to 14: only the range in the models. The last date is left out because the runs end partway through it.
   const end=dk(Date.parse(weekD(c).at(-1)[0][6])),far=Object.keys(D).sort().slice(0,-1).filter(k=>k>end&&D[k].t.length>=20).slice(0,7).map(k=>({k,lo:pctl(D[k].t,.1),mid:pctl(D[k].t,.5),hi:pctl(D[k].t,.9),wet:D[k].q.length>=20?D[k].q.filter(v=>v>=.01).length/D[k].q.length:null}));
-  return{days,far,used,town,at:now}}
+  return{days,far,used,town,at:now,raw:D}}   // raw: every run's day, for the week's totals (week.js)
 const SURE=[["Very sure","g","The models agree"],["Fairly sure","y","Some models differ"],["Not sure yet","r","The models are far apart"]];
 const HOW={};   // by place id
 async function sureLoad(){const c=city(),id=S.city;if(!ok(c)||HOW[id]&&(HOW[id].busy||Date.now()-HOW[id].at<36e5))return;const old=HOW[id];HOW[id]={...old,busy:1,at:Date.now()};
