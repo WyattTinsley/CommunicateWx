@@ -167,7 +167,7 @@ jobs:
       - name: Test copy (hidden, at communicatewx.com/test/)   # edits waiting for Wyatt's OK; delete this step to stop publishing it
         continue-on-error: true
         timeout-minutes: 3
-        env: { TEST_BRANCH: claude/project-thread-scfu03 }
+        env: { TEST_BRANCH: claude/project-thread-jt7efs }
         run: |
           git fetch -q --depth 1 origin "$TEST_BRANCH" || { echo "no test branch"; exit 0; }
           mkdir -p /tmp/tb && git archive FETCH_HEAD site | tar -x -C /tmp/tb
