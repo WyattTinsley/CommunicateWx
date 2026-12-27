@@ -2,12 +2,15 @@
 
 // ---- Follow my location: a place called "here" that moves with the phone. It is checked when the app opens or comes back, never in the background.
 const spot=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok(p.coords),no,{timeout:12000,maximumAge:0}):no());
-let finding=0;async function locate(quiet){if(finding)return;finding=1;try{if(!quiet)toast("Finding you…");let p;try{p=await spot()}catch(e){return quiet||toast("No location. Type your town instead.")}
+let finding=0;async function locate(quiet,auto){if(finding)return;finding=1;try{if(!quiet)toast("Finding you…");let p;try{p=await spot()}catch(e){return quiet||toast("No location. Type your town instead.")}
+    if(auto&&(S.mine.length||($("#q")||{}).value))return;                                       // a town was typed or picked while the question was up
     const la=+p.latitude.toFixed(3),lo=+p.longitude.toFixed(3),was=S.places.here,far=(a,b)=>Math.hypot(a-la,(b-lo)*Math.cos(la*Math.PI/180));if(quiet&&(!was||far(was.la,was.lo)<.04))return;
     let b=null;try{await script("learn.js");for(const x of await loadPlaces()){const d=far(x[2]/100,x[3]/100);if(!b||d<b.d)b={d,x}}}catch(e){return quiet||toast("The town list didn't load. Try again.")}
     if(!b||b.d>1.5)return quiet||toast("The app covers the US only for now.");
     const first=!S.mine.length;if(LD.here)await LD.here.catch(()=>{});if(quiet&&!S.places.here)return;delete W.here;S.places.here={id:"here",n:b.x[0],st:b.x[1],la,lo};S.mine=["here",...S.mine.filter(i=>i!=="here")];if(S.mine.length>12)drop(S.mine.at(-1));save();
     if(quiet){if(!busy())draw(1);load("here").then(()=>{if(!busy())draw(1)})}else{go({city:"here",tab:"today",sub:"",q:""});if(first)hello();refresh()}}finally{finding=0}}
+// a new phone is asked for its location once, right after the first screen is up (Wyatt, Dec 26 2026). A no leaves the town box, and it isn't asked again by itself.
+setTimeout(()=>{if(S.mine.length)return;try{if(localStorage.getItem("cwxapp1.asked"))return;localStorage.setItem("cwxapp1.asked","1")}catch(e){return}locate(0,1)},900);
 ACT.gps=()=>locate();const follow=()=>{if(S.places.here&&!document.hidden)locate(1)};document.addEventListener("visibilitychange",follow);setTimeout(follow,1500);
 {const p=PG.places;PG.places=()=>p().replace(/(data-city="here"[\s\S]*?<span class="n">)/,`$1${ic("locate",16)} `)+(S.places.here?`<div class="pg" style="padding-top:0"><p class="mu">${ic("locate",14)} moves with you. It updates each time you open the app.</p></div>`:"")}
 
