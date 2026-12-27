@@ -46,7 +46,8 @@ let n = 0;
 
   await step("pick a town", async () => {
     if (!await system(/^Don.t allow$/i, 30)) throw Error("a new phone wasn't asked for its location");
-    await see("Where are you?");
+    for (let i = 0; i < 4 && await system(/^Don.t allow$/i, 3); i++);   // a tap while the question is still sliding in does nothing
+    await see("Pick a town");
     await sleep(3); await shot("first open");
     await page.locator("#q").click(); await sleep(3);
     adb("input", "text", "14201");

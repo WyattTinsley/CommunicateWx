@@ -3,7 +3,7 @@ import WebKit
 import WidgetKit
 
 /// Shows the phone app packed in www/ and gives it the iPhone parts a web page can't use here.
-final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply {
+final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate, UIScrollViewDelegate, WKScriptMessageHandlerWithReply {
     private static let home = URL(string: "app://local/index.html")!
     private static let site = "https://communicatewx.com"
     private let locator = Locator()
@@ -36,11 +36,15 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         web.backgroundColor = view.backgroundColor
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.scrollView.bounces = false
+        web.scrollView.delegate = self
         web.navigationDelegate = self
         web.uiDelegate = self
         view.addSubview(web)
         web.load(URLRequest(url: Self.home))
     }
+
+    /// The page never moves as a whole; its parts scroll by themselves. Without this the keyboard pushes the town box off the top of the screen.
+    func scrollViewDidScroll(_ s: UIScrollView) { if s.contentOffset != .zero { s.contentOffset = .zero } }
 
     func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         let body = message.body as? [String: String]

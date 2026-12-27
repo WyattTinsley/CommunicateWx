@@ -143,6 +143,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-fx],[data-
   const g=e.target.closest("[data-fg]");if(g&&!g.disabled){FC.x=g.dataset.fg;draw();showRow(FC.x)}});   // forecast-tab.js has already opened Daily
 
 // ---- no town yet: after a no to the location question it asks for a town, and the country's radar can be seen without one
+document.addEventListener("focusin",e=>{const h=e.target.id==="q"&&$("#screen .hero");if(h)h.classList.add("typing")});   // room for the keyboard on a small phone
 const first=()=>{let no=0;try{no=localStorage.getItem("cwxapp1.asked")==="no"}catch(e){}return start().replace("Where are you?",no?"Pick a town":"$&").replace("Pick your town once. The app remembers it on this phone.",no?"Type a town or ZIP code. You only do this once.":"Share your location and your forecast opens by itself. Or type your town.")
   .replace('<p class="mu">No account',`<button class="btn q" data-act="look" style="background:var(--card)">${ic("radar",20)}Look at the US radar first</button>$&`)};
 for(const k of["today","forecast"]){const f=PG[k];PG[k]=()=>city()?f():first()}
