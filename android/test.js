@@ -145,7 +145,7 @@ let n = 0;
     const demo = (...a) => adb("am", "broadcast", "-a", "com.android.systemui.demo", "-e", "command", ...a);
     demo("enter"); demo("clock", "-e", "hhmm", "0941"); demo("notifications", "-e", "visible", "false"); demo("battery", "-e", "level", "100", "-e", "plugged", "false");
     const at = async (n, st, la, lo) => {
-      await page.evaluate(c => localStorage.setItem("cwxapp1", JSON.stringify({ city: "x", mine: ["x"], places: { x: { id: "x", ...c } } })), { n, st, la: +la, lo: +lo });
+      await page.evaluate(c => { localStorage.removeItem("cwxapp1.drive"); localStorage.setItem("cwxapp1", JSON.stringify({ city: c.n, mine: [c.n], places: { [c.n]: { id: c.n, ...c } } })); }, { n, st, la: +la, lo: +lo });
       await page.reload(); await see("Hour by hour"); await sleep(6);
     };
     const from = async k => { await tab("today"); await page.locator(`#screen [data-sub="${k}"]`).first().click(); await sleep(4); };
@@ -155,7 +155,7 @@ let n = 0;
     await at("Dallas", "TX", 32.78, -96.8); await tab("forecast"); await see("The week on one chart"); await sleep(5); await shot("store week");
     for (const c of process.env.STORMS.split(";")) {
       const [n, st, la, lo] = c.split(","); await at(n, st, la, lo);
-      await tab("radar"); await see(/latest/); await sleep(12); await shot(`store storm ${n}`);
+      await tab("radar"); await page.getByText("Storm view").first().click(); await see(/latest/); await sleep(12); await shot(`store storm ${n}`);
       if (await page.locator(".stp").count()) { await page.locator(".stp").first().dispatchEvent("click"); await sleep(2); await shot(`store tap ${n}`); await page.locator('#sheet [data-act="close"]').first().click(); }
       await page.getByText("Radar + future").first().click(); await sleep(8);
       for (const h of [3, 12]) { await page.getByRole("button", { name: `${h} hr ahead` }).click(); await see(/model forecast/); await sleep(8); await shot(`store future ${h} ${n}`); }
