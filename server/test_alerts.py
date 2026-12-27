@@ -127,13 +127,19 @@ class T(unittest.TestCase):
         import json as js
         def get(): r = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=c)).open("https://127.0.0.1:18443/v1/reports"); self.assertEqual(r.headers["Access-Control-Allow-Origin"], "*"); return js.loads(r.read())["r"]
         rep = lambda **k: {"id": "a" * 32, "kind": "snow", "la": 42.8864, "lo": -78.8784, **k}
-        self.assertEqual(get(), []); self.assertEqual(post("report", rep(name="Wyatt")), 200); self.assertEqual(get(), [[42.89, -78.88, "snow", 0]])
+        self.assertEqual(get(), []); self.assertEqual(post("report", rep(name="Wyatt")), 200); self.assertEqual([x[:4] for x in get()], [[42.89, -78.88, "snow", 0]])
         self.assertEqual(post("report", rep(kind="rain")), 200); self.assertEqual([x[2] for x in get()], ["rain"])      # a change replaces it
         for bad in (rep(kind="tornado"), rep(id="x"), rep(la=52, lo=0), rep(la="a"), {"kind": "snow"}): self.assertEqual(post("report", bad), 400)
         self.assertEqual(post("report", rep(kind="")), 200); self.assertEqual(get(), [])
         post("report", rep()); self.store.run("UPDATE seen SET at=at-6000"); alerts.Signup.list = (0, b""); self.assertEqual(get(), []); self.assertEqual(self.store.run("SELECT * FROM seen"), [])
         self.assertEqual([post("report", rep()) for _ in range(6)][-1], 429); self.assertEqual(post("signup", phone()), 200)
         self.assertEqual([post("signup", phone()) for _ in range(45)][-1], 429)
+
+    def test_flagged_report(self):
+        s = self.store; r = {"id": "b" * 32, "kind": "hail", "la": 42.89, "lo": -78.88}; s.report(r); x = s.reports()[0][4]
+        self.assertNotIn(x, r["id"]); s.flag("0" * 16, "p"); s.flag(x, "p1"); s.flag(x, "p1"); s.flag(x, "p2"); self.assertEqual(len(s.reports()), 1)      # the same person twice counts once
+        s.flag(x, "p3"); self.assertEqual(s.reports(), []); s.report(r); self.assertEqual(s.reports(), [])
+        s.report({**r, "id": "c" * 32}); self.assertEqual(len(s.reports()), 1)
 
     def test_apple_signature(self):
         from cryptography.hazmat.primitives import hashes, serialization
