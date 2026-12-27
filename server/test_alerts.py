@@ -79,6 +79,11 @@ class T(unittest.TestCase):
         go(10, 480); go(0, 900); go(20, 3000); self.assertEqual(len(a.out), 1)      # the same rain, or a short break in it
         go(20, 9000); self.assertEqual(len(a.out), 2)
 
+    def test_hello_once(self):
+        now = time.time(); self.store.save(phone()); a = Fake(); s = alerts.Sender(self.store, a)
+        self.assertEqual((s.hello(now), s.hello(now)), (1, 0)); self.assertEqual(a.out[0]["title"], "Alerts are on")
+        self.store.run("UPDATE sent SET at=0"); self.store.tidy(); self.store.save(phone()); self.assertEqual(s.hello(now), 0)      # saving again, or two weeks later
+
     def test_signup_server(self):
         import pathlib, subprocess
         s3 = R2(); alerts.request(s3); alerts.request(s3); d = str(alerts.STATE); self.assertIn(b"BEGIN CERTIFICATE REQUEST", s3.f["srv/alerts/request.pem"])

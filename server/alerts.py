@@ -46,7 +46,7 @@ class Store:
     def mark(self, token, what): self.run("INSERT OR REPLACE INTO sent VALUES(?,?,?)", token, what, int(time.time()))
 
     def tidy(self):
-        now = int(time.time()); self.run("DELETE FROM sent WHERE at<?", now - 14 * 86400); self.run("DELETE FROM zone WHERE at<?", now - 30 * 86400)
+        now = int(time.time()); self.run("DELETE FROM sent WHERE at<? AND what<>'hello'", now - 14 * 86400); self.run("DELETE FROM zone WHERE at<?", now - 30 * 86400)
         for (t,) in self.run("SELECT token FROM phone WHERE seen<?", now - 60 * 86400): self.forget(t)
 
 
@@ -274,6 +274,11 @@ def soon_note(p, hit, now):
     return {"title": f"{k} starting soon", "body": f"Within about {m} minutes in {p['n']}, {p['st']}, going by radar.", "place": p["id"], "urgent": False, "until": now + 1200, "what": None}
 
 
+def hello_note(p, now):
+    more = len(p["places"]) - 1; where = f"{p['places'][0]['n']}, {p['places'][0]['st']}" + (f" and {more} more place{'s' * (more > 1)}" if more else "")
+    return {"title": "Alerts are on", "body": f"You'll hear from us here about {where}, even when the app is closed.", "place": p["places"][0]["id"], "urgent": False, "until": now + 86400, "what": "hello"}
+
+
 # ------------------------------------------------------------------ the loop
 class Sender:
     def __init__(self, store, apple): self.store, self.apple, self.scan = store, apple, 0
@@ -283,6 +288,10 @@ class Sender:
         if ok is None: self.store.forget(token)
         elif ok: self.store.mark(token, what)
         return ok
+
+    def hello(self, now):
+        """Once for a phone, right after alerts are turned on, so its owner sees that they work."""
+        return sum(bool(self.deliver(f["token"], hello_note(f, now), "hello")) for f in self.store.phones() if f["places"] and not self.store.was_sent(f["token"], "hello"))
 
     def alerts(self, A, now):
         n = 0
@@ -312,6 +321,10 @@ class Sender:
     def step(self):
         now = time.time()
         if not self.store.run("SELECT 1 FROM phone LIMIT 1"): return
+        try:
+            n = self.hello(now)
+            if n: log(n, "new phones told that alerts are on")
+        except Exception as e: log("first message failed:", type(e).__name__, str(e)[:200])
         try:
             n = self.alerts(active(), now)
             if n: log(n, "alerts sent")
