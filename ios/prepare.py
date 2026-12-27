@@ -10,11 +10,12 @@ from pathlib import Path
 HERE = Path(__file__).parent
 SITE, WWW, VENDOR = HERE.parent / "site", HERE / "www", HERE / "vendor"
 FILES = ["phone.css", "phone.js", "smooth.js", "forecast.js", "learn.js", "places.json", "zips.json", "logo-app.svg", "wyatt-sm.jpg"]
+SCANS = "https://unidata-nexrad-level3.s3.amazonaws.com"   # the nearest radar's own scans (scope.js)
 CONNECT = "https://communicatewx.com/data/"
 # "app:" is the app's own address (Web.swift). Its /_maps/ path is fetched by Swift, because the map server only answers web pages from communicatewx.com.
 CSP = ("default-src 'none'; script-src app: 'self'; style-src app: 'self' 'unsafe-inline'; font-src app: 'self'; "
        "img-src app: 'self' data: blob: https://server.arcgisonline.com https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov; "
-       f"connect-src app: 'self' {CONNECT} https://api.weather.gov https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov")
+       f"connect-src app: 'self' {CONNECT} https://api.weather.gov https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov {SCANS}")
 
 
 def sub(pattern, new, text):
@@ -25,11 +26,14 @@ def sub(pattern, new, text):
 
 
 def app_script():
-    """phone.js with extras.js, picks.js, forecast-tab.js and touch.js inside its block, after its last function and before it starts drawing."""
+    """phone.js with extras.js, picks.js, forecast-tab.js, touch.js and scope.js inside its block, after its last function and before it starts drawing."""
     t = (SITE / "phone.js").read_text()
-    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js"))
+    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "scope.js"))
     t = sub(r"(?=\n// ---- start: a town already picked)", "\n" + extras, t)
     t = sub(r"\n    try\{const j=await J\(IEM\+\"/data/gis/images/4326/hrrr/refp_1080.*?(?=P\.now=P\.length-1;)", "\n    try{const F=await futureHours();", t)
+    t = sub(r"(?<=M\.c\.lo\],)7(?=,\{animate:false\}\);)", "8", t)   # My town opens close in, on the nearest radar's own scan
+    t = sub(r"await smoothScans\(60\)", "await radarScans(m);sm=m.sm", t)   # it may have taken the other kind of radar off the map
+    t = sub(r"new SmoothRadar\(\{pane:\"rad\",opacity:\.88\}\)", "radarLayer(m)", t)
     t = sub(r"\?420:650\)", "?420:400)", t)   # an hour of future radar in 0.4 s: 48 hours in about 20
     t = sub(r'\["Rain","#40aa5d"\],\["Snow","#0080aa"\],\["Ice","#f7593f"\],\["Sleet","#8885be"\]', '["Rain","#0aa82c"],["Snow","#2896fa"],["Ice","#f05f82"],["Sleet","#9173d2"]', t)
     return sub(r"Your town stays on your phone\.", "Your town stays on your phone unless you turn on alerts.", t)
@@ -43,12 +47,14 @@ if "--web" in sys.argv:
     shim = """window.cwxTest=1;try{localStorage.setItem("cwxapp1.added","test")}catch(e){}
 window.webkit={messageHandlers:{native:{postMessage:async o=>o.k==="push"?"0".repeat(64):null}}};
 """
+    h = sub(r"connect-src 'self'", f"connect-src 'self' {SCANS}", h)
     js = shim + sub(r'const MAPS="/_maps"', 'const MAPS="https://maps.communicatewx.com"', app_script())
     css = (HERE / "extras.css").read_text()
     # Named by what is in them, or a phone keeps the old files for up to 4 hours after an update.
     v = hashlib.sha256((js + css).encode()).hexdigest()[:10]
     h = sub(r'(?=</head>)', f'<link rel="stylesheet" href="iphone-test.css?v={v}">\n', h)
     h = sub(r'<script src="phone\.js[^"]*"></script>', f'<script src="iphone-test.js?v={v}"></script>', h)
+    shutil.copy(VENDOR / "lines.json", SITE / "iphone-test.lines.json")
     (SITE / "iphone-test.html").write_text(h)
     (SITE / "iphone-test.js").write_text(js)
     (SITE / "iphone-test.css").write_text(css)
