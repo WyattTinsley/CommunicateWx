@@ -97,9 +97,10 @@ let n = 0;
     await see("Each stretch, when you get there"); await sleep(3);
   };
   await step("a report from outside", async () => {
-    await tab("radar"); await page.locator("#repb").click(); await see("You're reporting from"); await sleep(1); await shot("outside");
+    await tab("radar"); await page.locator("#repb").click(); await see("You're reporting from"); await see("Terms of Use"); await sleep(1); await shot("outside");
     await page.locator('[data-rep="snow"]').click(); await see(/Thanks\. Snow in /, 15000); await sleep(1); await shot("outside sent");
     if (reports.length !== 1 || reports[0].kind !== "snow" || Math.abs(reports[0].la - 42.89) > .1) throw Error("it sent " + JSON.stringify(reports));
+    await page.locator(".rpm.me").first().dispatchEvent("click"); await see("Report a problem with this", 15000); await sleep(1); await shot("somebody's report"); await page.locator('#sheet [data-act="close"]').click();
     await page.locator("#repb").click(); await page.getByRole("button", { name: "Take my report back" }).click(); await see("Your report is off the map", 15000);
     if (reports.length !== 2 || reports[1].kind !== "" || reports[1].id !== reports[0].id) throw Error("taking it back sent " + JSON.stringify(reports));
   });
