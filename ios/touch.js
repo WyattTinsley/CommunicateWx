@@ -10,10 +10,9 @@ ACT.tcolors=()=>{const L=[[5,"Bitter cold"],[25,"Below freezing"],[40,"Cold"],[5
 // the map stops where the fingers stop, glides further after a flick, and can't be dragged past its edge
 {const f=mapInit;mapInit=()=>{f();const m=M&&M.map;if(!m)return;Object.assign(m.options,{zoomSnap:0,maxBoundsViscosity:1,inertiaDeceleration:1900,inertiaMaxSpeed:2600,easeLinearity:.16,bounceAtZoomLimits:false});m.setMaxBounds([[-32,-180],[82,-30]])}}
 
-// roads, county and state lines on top of the rain, so the map can still be read under it
+// county and state lines on top of the rain (scope.js puts our own lines and roads in their place where it has them), so the map can still be read under it
 {const f=mapInit;mapInit=()=>{f();const m=M&&M.map;if(!m||m.getPane("lines"))return;const p=m.createPane("lines").style;p.zIndex=440;p.pointerEvents="none";
   const add=(u,o)=>L.tileLayer(u,{pane:"lines",maxZoom:13,detectRetina:true,updateWhenZooming:false,...o}).addTo(m);
-  add("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",{minZoom:7,maxNativeZoom:16,opacity:.38});
   add(IEM+"/c/tile.py/1.0.0/uscounties/{z}/{x}/{y}.png",{minZoom:6,maxNativeZoom:10,opacity:.34,className:"wl"});add(IEM+"/c/tile.py/1.0.0/usstates/{z}/{x}/{y}.png",{maxNativeZoom:10,opacity:.75,className:"wl"})}}
 
 // the timeline: put a thumb anywhere on it and slide

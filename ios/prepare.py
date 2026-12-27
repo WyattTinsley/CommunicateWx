@@ -19,7 +19,7 @@ REPORTS = "https://alerts.communicatewx.com:8443"           # what people see ou
 CONNECT = "https://communicatewx.com/data/"
 # "app:" is the app's own address (Web.swift). Its /_maps/ path is fetched by Swift, because the map server only answers web pages from communicatewx.com.
 CSP = ("default-src 'none'; script-src app: 'self'; style-src app: 'self' 'unsafe-inline'; font-src app: 'self'; "
-       "img-src app: 'self' data: blob: https://server.arcgisonline.com https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov; "
+       "img-src app: 'self' data: blob: https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov; "
        f"connect-src app: 'self' {CONNECT} https://api.weather.gov https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov {SCANS} {EPA} {TIDES} {REPORTS}")
 
 ANDROID = "--android" in sys.argv
@@ -44,6 +44,9 @@ def app_script():
     extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "scope.js", "more.js", "beach.js", "sun.js", "score.js", "outside.js", "brief.js", "drive.js"))
     t = sub(r"(?=\n// ---- start: a town already picked)", "\n" + extras, t)
     t = sub(r"\n    try\{const j=await J\(IEM\+\"/data/gis/images/4326/hrrr/refp_1080.*?(?=P\.now=P\.length-1;)", "\n    try{const F=await futureHours();", t)
+    # The website's map pictures are Esri's, which need a paid plan in an app: here the background is a plain color with state and county lines.
+    t = sub(r',ESRI="https://server\.arcgisonline\.com[^"]*"', "", t)
+    t = sub(r'L\.tileLayer\(ESRI\+"Base.*?pane:"lab"\}\)\.addTo\(m\)', 'if(!cr)for(const[k,o]of[["uscounties",.3],["usstates",.75]])L.tileLayer(TILE.replace("cache","c")+k+"/{z}/{x}/{y}.png",{maxZoom:12,pane:"lab",opacity:o,className:"wl"}).addTo(m)', t)
     t = sub(r"\?420:650\)", "?420:400)", t)   # an hour of future radar in 0.4 s: 48 hours in about 20
     t = sub(r'\["Rain","#40aa5d"\],\["Snow","#0080aa"\],\["Ice","#f7593f"\],\["Sleet","#8885be"\]', '["Rain","#0aa82c"],["Snow","#2896fa"],["Ice","#f05f82"],["Sleet","#9173d2"]', t)
     return sub(r"Your town stays on your phone\.", "Your town stays on your phone unless you turn on alerts or report what it's doing outside.", t)
