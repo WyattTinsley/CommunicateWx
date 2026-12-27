@@ -104,6 +104,7 @@ let n = 0;
     await page.locator("#repb").click(); await page.getByRole("button", { name: "Take my report back" }).click(); await see("Your report is off the map", 15000);
     if (reports.length !== 2 || reports[1].kind !== "" || reports[1].id !== reports[0].id) throw Error("taking it back sent " + JSON.stringify(reports));
   });
+  await fetch("https://alerts.communicatewx.com:8443/v1/reports").then(r => console.log("report server:", r.status, "robot check:", r.headers.get("cf-mitigated") || "no", "open to the app:", r.headers.get("access-control-allow-origin") || "no")).catch(e => console.log("report server:", e.message));   // a robot check here is GitHub's problem, not the app's
   await step("storm brief", async () => {
     await tool("brief", "Storm brief"); await page.getByRole("button", { name: "Send a link" }).waitFor(); await sleep(3); await shot("storm brief");
     await page.getByRole("button", { name: "Send a link" }).click(); await sleep(4); await shot("sharing the brief");
