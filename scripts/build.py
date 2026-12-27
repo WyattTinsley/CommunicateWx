@@ -482,18 +482,18 @@ def air():
         if len(x) < 14 or x[5] not in "OF" or x[6] != "Y" or not x[9] or x[11] not in WHAT: continue      # Y: the pollutant that sets the area's number
         a = A.setdefault((x[7], x[8]), [x[7], round(float(x[9]), 2), round(float(x[10]), 2), 0, [], None, None]); v = int(x[12]) if x[12].isdigit() else None; d = dt.datetime.strptime(x[1], "%m/%d/%y")
         if x[5] == "F": a[4].append([d.strftime("%Y-%m-%d"), v, CAT.index(x[13]) + 1 if x[13] in CAT else 0])
-        elif v is not None and x[3] in H: a[3] = int((d.replace(tzinfo=dt.timezone.utc) + dt.timedelta(hours=int(x[2][:2]) + H[x[3]])).timestamp()); a[5:] = [v, WHAT[x[11]]]
+        elif v is not None and x[3] in H: a[3] = int((d.replace(tzinfo=dt.timezone.utc) + dt.timedelta(hours=int(x[2].split(":")[0]) + H[x[3]])).timestamp()); a[5:] = [v, WHAT[x[11]]]
     L = [a for a in A.values() if a[3] or any(f[1] is not None or f[2] for f in a[4])]
     if len(L) < 200: raise RuntimeError(f"only {len(L)} areas")
     for a in L: a[4] = sorted(f for f in a[4] if f[1] is not None or f[2])[:6]
-    (OUT / "air.json").write_text(json.dumps({"at": now.strftime("%Y-%m-%dT%H:%MZ"), "a": L}, separators=(",", ":"))); print("air quality:", len(L), "areas")
+    txt = json.dumps({"at": now.strftime("%Y-%m-%dT%H:%MZ"), "a": L}, separators=(",", ":")); (OUT / "air.json").write_text(txt); keep_feed("air.json", txt); print("air quality:", len(L), "areas")
 MARINE = {"SC", "GL", "SE", "SR", "HF", "MH", "UP", "BW", "SI", "LO", "MF", "MS", "RB", "SW"}
 try: climate()
 except Exception as e: print("climate normals:", type(e).__name__, str(e)[:120])
 try: normals14()
 except Exception as e: print("two weeks of normals:", type(e).__name__, str(e)[:120])
 try: air()
-except Exception as e: print("air quality:", type(e).__name__, str(e)[:120])
+except Exception as e: print("air quality:", type(e).__name__, str(e)[:120]); keep_feed("air.json")
 try:                                                           # the app's forecast report card
     sys.path.insert(0, str(ROOT / "scripts")); import r2read, report
     t = report.make(get, r2read.get_json, keep_feed, now)
