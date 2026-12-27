@@ -41,7 +41,7 @@ const TOUR=[["","Welcome to CommunicateWeather","Want a quick look around? It ta
   ["#screen .hs","Hour by hour","Swipe sideways to see the hours ahead. Rain and Wind switch what's under each temperature."],
   ["#screen .hero [data-act=switch]","Your places","Tap the pin or the town's name to switch towns or add another one."],
   ['#tabs [data-tab="forecast"]',"Forecast","Hourly, daily and weekly charts with every number. Slide your finger across a chart to read it."],
-  ['#tabs [data-tab="radar"]',"Radar","Live radar, and the future radar after it. Slide the timeline to go forward or back."],
+  ['#tabs [data-tab="radar"]',"Radar","Storm view shows the nearest radar up close. Radar + future shows the whole country, and what's coming next."],
   ['#tabs [data-tab="alerts"]',"Alerts","Every warning for the towns you saved. You can also pick which alerts your phone gets."],
   ['#tabs [data-tab="more"]',"More","Trip check, settings, help and more. You can watch this tour again from here."]];
 let TR=null;const tourSeen=()=>{try{return localStorage.getItem("cwxapp1.tour")}catch(e){return 1}};

@@ -265,9 +265,9 @@ const ACT={close,zin:()=>M&&M.map.zoomIn(1),zout:()=>M&&M.map.zoomOut(1),find:()
   share:async()=>{const u="https://communicatewx.com/app";if(navigator.share){try{await navigator.share({title:"CommunicateWeather",text:"Free weather app, no ads",url:u})}catch(e){}}else copy(u)}};
 // which Iowa State network the airport is in (needed to look up its high later)
 async function net(){const g=S.guess;if(!g||!g.sid)return;try{const r=((await J(`${IEM}/api/1/currents.json?station=${g.sid}`)).data||[]).find(x=>/_ASOS/.test(x.network));if(r){g.net=r.network;save()}}catch(e){}}
-const modes=()=>document.querySelectorAll("[data-mode]").forEach(x=>x.setAttribute("aria-pressed",modeOn(x.dataset.mode)));
+const modes=()=>document.querySelectorAll("button[data-mode]").forEach(x=>x.setAttribute("aria-pressed",modeOn(x.dataset.mode)));
 const flip=k=>{S[k]=!S[k];save();draw(1)};
-document.addEventListener("click",e=>{if(e.target.id==="sheet")return close();const b=e.target.closest("[data-tab],[data-sub],[data-back],[data-act],[data-city],[data-add],[data-rm],[data-alert],[data-mode],[data-hide],[data-kit],[data-plan]");if(!b)return;const d=b.dataset,tog=(k,v)=>{S[k]=S[k].includes(v)?S[k].filter(x=>x!==v):[...S[k],v];save();draw(1)};
+document.addEventListener("click",e=>{if(e.target.id==="sheet")return close();const b=e.target.closest("[data-tab],[data-sub],[data-back],[data-act],[data-city],[data-add],[data-rm],[data-alert],button[data-mode],[data-hide],[data-kit],[data-plan]");if(!b)return;const d=b.dataset,tog=(k,v)=>{S[k]=S[k].includes(v)?S[k].filter(x=>x!==v):[...S[k],v];save();draw(1)};
   if(d.plan){S.act=d.plan;save();return draw(1)}if(d.hide)return tog("hide",d.hide);if(d.kit)return tog("kit",d.kit);
   if(d.tab)return go({tab:d.tab,sub:"",q:""});if(d.sub)return go({from:S.sub||S.tab,sub:d.sub});
   if(d.back)return go(TABS.some(t=>t[0]===d.back)?{tab:d.back,sub:""}:{sub:d.back});
