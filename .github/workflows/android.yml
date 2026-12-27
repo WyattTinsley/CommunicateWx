@@ -30,7 +30,7 @@ jobs:
           "$B/sdkmanager" --install platform-tools emulator "system-images;android-36;google_apis;x86_64" | grep -v '%' || true
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME"   # the two tools look in different places by default
           echo no | "$B/avdmanager" create avd -n phone -d pixel_7 -k "system-images;android-36;google_apis;x86_64"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.txt" 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.txt" 2>&1 &
           timeout 300 sh -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' 2>/dev/null || { cat "$RUNNER_TEMP/emulator.txt"; exit 1; }
           for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
           adb shell settings put global hide_error_dialogs 1   # a freshly started phone is slow, and "System UI isn't responding" covered the app; test.js still looks for our own app freezing

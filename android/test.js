@@ -61,8 +61,8 @@ let n = 0;
     await see("Hour by hour"); await see("Feels like"); await sleep(5); await shot("today");
   });
   await step("forecast", async () => {
-    await tab("forecast"); await see("Slide your finger across the chart"); await sleep(6); await shot("forecast hourly");
-    await page.getByText("Weekly", { exact: true }).first().click(); await see("The week ahead"); await sleep(2); await shot("forecast weekly");
+    await tab("forecast"); await see("The week on one chart"); await sleep(6); await shot("forecast weekly");   // Weekly opens first
+    await page.getByText("Hourly", { exact: true }).first().click(); await see("Slide your finger across the chart"); await sleep(2); await shot("forecast hourly");
   });
   await step("radar", async () => {
     await tab("radar"); await see(/latest/); await sleep(8); await shot("radar");

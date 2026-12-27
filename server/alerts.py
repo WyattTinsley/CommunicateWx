@@ -37,7 +37,8 @@ class Store:
             CREATE TABLE IF NOT EXISTS sent(token TEXT, what TEXT, at INTEGER, PRIMARY KEY(token, what));
             CREATE TABLE IF NOT EXISTS zone(spot TEXT PRIMARY KEY, codes TEXT NOT NULL, at INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS grid(spot TEXT PRIMARY KEY, url TEXT NOT NULL, at INTEGER NOT NULL);
-            CREATE TABLE IF NOT EXISTS told(token TEXT, place TEXT, day TEXT, hi REAL, snow REAL, at INTEGER, PRIMARY KEY(token, place, day));""")
+            CREATE TABLE IF NOT EXISTS told(token TEXT, place TEXT, day TEXT, hi REAL, snow REAL, at INTEGER, PRIMARY KEY(token, place, day));
+            CREATE TABLE IF NOT EXISTS seen(id TEXT PRIMARY KEY, kind TEXT NOT NULL, la REAL NOT NULL, lo REAL NOT NULL, at INTEGER NOT NULL);""")
 
     def run(self, sql, *a):
         with self.lock: return self.db.execute(sql, a).fetchall()
@@ -47,6 +48,16 @@ class Store:
     def phones(self): return [json.loads(x[0]) for x in self.run("SELECT prefs FROM phone")]
     def was_sent(self, token, what): return bool(self.run("SELECT 1 FROM sent WHERE token=? AND what=?", token, what))
     def mark(self, token, what): self.run("INSERT OR REPLACE INTO sent VALUES(?,?,?)", token, what, int(time.time()))
+
+    def report(self, r):
+        """What someone sees outside. Sending again replaces it, and an empty kind takes it back."""
+        if r["kind"]: self.run("INSERT OR REPLACE INTO seen VALUES(?,?,?,?,?)", r["id"], r["kind"], r["la"], r["lo"], int(time.time()))
+        else: self.run("DELETE FROM seen WHERE id=?", r["id"])
+
+    def reports(self):
+        """[lat, lon, kind, minutes ago] of the last hour and a half, newest first. Older ones are deleted."""
+        now = int(time.time()); self.run("DELETE FROM seen WHERE at<?", now - REPORTS_KEPT)
+        return [[la, lo, k, (now - at) // 60] for la, lo, k, at in self.run("SELECT la, lo, kind, at FROM seen ORDER BY at DESC LIMIT 4000")]
 
     def tidy(self):
         now = int(time.time()); self.run("DELETE FROM sent WHERE at<? AND what<>'hello'", now - 14 * 86400); self.run("DELETE FROM zone WHERE at<?", now - 30 * 86400)
@@ -70,23 +81,42 @@ def clean(j):
     except Exception as e: raise ValueError(type(e).__name__)
 
 
+# ------------------------------------------------------------------ "What's it doing outside?"
+OUTSIDE = ("none", "rain", "snow", "sleet", "ice", "hail"); REPORTS_KEPT = 90 * 60
+
+def clean_report(j):
+    """A report with only what is expected in it: a number the phone made up for it, one of six choices and the middle of a town."""
+    try:
+        la, lo = float(j["la"]), float(j["lo"])
+        if not re.fullmatch(r"[0-9a-f]{32}", j["id"]) or j["kind"] not in ("", *OUTSIDE) or not (-20 < la < 75 and (-180 <= lo < -60 or 130 < lo <= 180)): raise ValueError("report")
+        return {"id": j["id"], "kind": j["kind"], "la": round(la, 2), "lo": round(lo, 2)}
+    except ValueError: raise
+    except Exception as e: raise ValueError(type(e).__name__)
+
+
 # ------------------------------------------------------------------ sign-up
 class Signup(http.server.BaseHTTPRequestHandler):
-    store = None; hits = collections.defaultdict(collections.deque); lock = threading.Lock(); timeout = 15
+    store = None; hits = collections.defaultdict(collections.deque); lock = threading.Lock(); timeout = 15; list = (0, b"")
 
-    def busy(self):
+    def busy(self, most=40, what=""):
         """More than 40 posts an hour from one address."""
-        who = self.headers.get("CF-Connecting-IP") or self.client_address[0]; now = time.time()
+        who = what + (self.headers.get("CF-Connecting-IP") or self.client_address[0]); now = time.time()
         with self.lock:
             if len(self.hits) > 20000: self.hits.clear()
             q = self.hits[who]
             while q and q[0] < now - 3600: q.popleft()
-            q.append(now); return len(q) > 40
+            q.append(now); return len(q) > most
 
     def answer(self, code, text=b"{}"):
-        self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(text))); self.end_headers(); self.wfile.write(text)
+        self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(text)))
+        if self.path.startswith("/v1/report"): self.send_header("Access-Control-Allow-Origin", "*"); self.send_header("Cache-Control", "no-store")      # the app's page reads these itself
+        self.end_headers(); self.wfile.write(text)
 
-    def do_GET(self): self.answer(200 if self.path == "/v1/ok" else 404)
+    def do_GET(self):
+        if self.path != "/v1/reports": return self.answer(200 if self.path == "/v1/ok" else 404)
+        with self.lock:                                       # one answer serves everyone for 15 seconds
+            if time.time() - Signup.list[0] > 15: Signup.list = (time.time(), json.dumps({"r": self.store.reports()}, separators=(",", ":")).encode())
+        self.answer(200, Signup.list[1])
 
     def do_POST(self):
         try: n = int(self.headers.get("Content-Length", 0))
@@ -97,6 +127,9 @@ class Signup(http.server.BaseHTTPRequestHandler):
         try:
             j = json.loads(body)
             if self.path == "/v1/signup": self.store.save(clean(j))
+            elif self.path == "/v1/report":
+                if self.busy(12, "report "): return self.answer(429)
+                self.store.report(clean_report(j)); Signup.list = (0, b"")
             elif self.path == "/v1/remove": self.store.forget(str(j["token"]))
             else: return self.answer(404)
         except (ValueError, KeyError, TypeError): return self.answer(400)
@@ -346,7 +379,7 @@ def shift_note(p, was, new, c, now):
     say = []; amount = lambda s: "none" if s < .1 else (f"{s * 2.54:.0f} cm" if s * 2.54 >= 1 else "under 1 cm") if c else "under 1 in" if s < 1 else f"{s:.0f} in"
     if None not in (was[0], new[0]) and abs(new[0] - was[0]) >= 8: say.append(f"High {deg(new[0], c)}, was {deg(was[0], c)}.")
     if None not in (was[1], new[1]) and abs(new[1] - was[1]) >= 2: say.append(f"Snow {amount(new[1])}, was {amount(was[1])}.")
-    return {"title": f"Tomorrow's forecast changed: {p['n']}, {p['st']}", "body": " ".join(say), "place": p["id"], "open": "#forecast", "urgent": False, "until": now + 10800} if say else None
+    return {"title": f"Tomorrow's forecast changed: {p['n']}, {p['st']}", "body": " ".join(say), "place": p["id"], "open": "#forecast#changed", "urgent": False, "until": now + 10800} if say else None
 
 
 # ------------------------------------------------------------------ the loops

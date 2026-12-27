@@ -123,6 +123,16 @@ class T(unittest.TestCase):
         self.assertEqual(post("signup", {**phone(), "extra": 1}), 200); self.assertNotIn("extra", self.store.phones()[0])
         for bad in ({**phone(), "token": "x"}, {**phone(), "tz": "Nowhere"}, {**phone(), "places": [{"id": "a b", "n": "", "st": "NY", "la": 1, "lo": -70}]}, [], {}): self.assertEqual(post("signup", bad), 400)
         self.assertEqual(post("remove", {"token": TOK}), 200); self.assertEqual(self.store.phones(), [])
+        # what people see outside
+        import json as js
+        def get(): r = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=c)).open("https://127.0.0.1:18443/v1/reports"); self.assertEqual(r.headers["Access-Control-Allow-Origin"], "*"); return js.loads(r.read())["r"]
+        rep = lambda **k: {"id": "a" * 32, "kind": "snow", "la": 42.8864, "lo": -78.8784, **k}
+        self.assertEqual(get(), []); self.assertEqual(post("report", rep(name="Wyatt")), 200); self.assertEqual(get(), [[42.89, -78.88, "snow", 0]])
+        self.assertEqual(post("report", rep(kind="rain")), 200); self.assertEqual([x[2] for x in get()], ["rain"])      # a change replaces it
+        for bad in (rep(kind="tornado"), rep(id="x"), rep(la=52, lo=0), rep(la="a"), {"kind": "snow"}): self.assertEqual(post("report", bad), 400)
+        self.assertEqual(post("report", rep(kind="")), 200); self.assertEqual(get(), [])
+        post("report", rep()); self.store.run("UPDATE seen SET at=at-6000"); alerts.Signup.list = (0, b""); self.assertEqual(get(), []); self.assertEqual(self.store.run("SELECT * FROM seen"), [])
+        self.assertEqual([post("report", rep()) for _ in range(6)][-1], 429); self.assertEqual(post("signup", phone()), 200)
         self.assertEqual([post("signup", phone()) for _ in range(45)][-1], 429)
 
     def test_apple_signature(self):
