@@ -29,3 +29,8 @@
 @media(prefers-reduced-motion:reduce){#tour .th,#tour .tc{transition:none}}
 /* the county and state lines come in black; white shows on the dark map and on the rain */
 .wl{filter:invert(1)}
+/* the nearest radar's scan: a black map with our own lines and names (scope.js) */
+#map.nx{background:#000}.nx .leaflet-tile-pane,.nx .leaflet-lab-pane,.nx .leaflet-lines-pane{display:none}
+.nxt{color:#fff;font:500 15px/1 Barlow,Arial,sans-serif;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 4px #000;white-space:nowrap}.nxt i{display:inline-block;width:7px;height:7px;border-radius:9px;background:#fff;margin-right:5px;box-shadow:0 0 3px #000}
+#trk[aria-pressed=true]{background:var(--gold);color:var(--ong)}
+#trk[hidden]{display:none}
