@@ -115,6 +115,7 @@ let n = 0;
   });
   const crash = execFileSync("adb", ["logcat", "-d", "-b", "crash"], { encoding: "utf8" });
   if (crash.includes(PKG)) problems.push("the app crashed:\n" + crash);
+  if (execFileSync("adb", ["logcat", "-d", "-s", "ActivityManager:E"], { encoding: "utf8", maxBuffer: 1e8 }).includes("ANR in " + PKG)) problems.push("the app froze");
   await device.close();
   if (problems.length) { console.log("\nPROBLEMS\n" + problems.join("\n")); process.exit(1); }
   console.log("All good.");
