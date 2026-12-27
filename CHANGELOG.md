@@ -3,6 +3,11 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 27, 2026
+
+- **The website, condensed (test page only until the iPhone app is out).** Home opens with the app, then big buttons for Radar, Models, Meteograms and Forecast, one line for your town, and the latest maps. The 18-hour, week and "what changed" boxes moved to My Forecast, which is now five tabs. Models and Meteograms have fewer rows of buttons. The top bar is the same as before.
+- **My Forecast: the rain timeline says when the models disagree.** It used to say "No rain" when the newest hourly model was dry, even if most other model runs had rain that day.
+
 ## December 26, 2026
 
 - **Phone app: five new features.** A forecast report card (what the forecast said and what happened, for your town), What changed since this morning, a one-tap report of rain, sleet or snow on the radar, a storm brief to send to a school, team or crew (it opens at brief.html), and the weather along your drive with the best time to leave. App only, except the page a shared brief opens.
