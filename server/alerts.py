@@ -225,6 +225,14 @@ def alert_notes(store, prefs, A, now):
 NX, NY, TW, TH, PAD, STEP = 7000, 3500, 1000, 700, 24, 64      # as in radar.py
 FIRST, COLS = 1 + 2 * 1 + 4 * 3, 7                            # where its full-detail tiles start in a scan's file
 
+S3 = None                                                     # set by main()
+
+def stored(name, a=None, b=None):
+    """A radar file, or its bytes a to b. This server reads the storage itself: its own requests to maps.communicatewx.com come back as something other than the file."""
+    part = {} if a is None else {"Range": f"bytes={a}-{b - 1}"}
+    if S3: return S3.get_object(Bucket=alerts_key.BUCKET, Key=f"radar/{name}", **part)["Body"].read()
+    r = WEB.get(RADAR + name, headers=part, timeout=20); r.raise_for_status(); return r.content[a:b] if part and r.status_code != 206 else r.content
+
 class Radar:
     """The newest scan, read tile by tile from the same file the app's radar uses."""
     def __init__(self, scan, get=None):
@@ -233,7 +241,7 @@ class Radar:
         m = np.asarray(Image.open(io.BytesIO(self.get(int(self.at[0]), int(self.at[1])))).convert("RGB")).astype("f4"); self.mv = (m[..., :2] - 128) / 30
 
     def _web(self, name, a, b):
-        r = WEB.get(f"{RADAR}{name}.pk", headers={"Range": f"bytes={a}-{b - 1}"}, timeout=20); r.raise_for_status(); return r.content if r.status_code == 206 else r.content[a:b]
+        return stored(f"{name}.pk", a, b)
 
     def tile(self, c, r):
         if (c, r) not in self.tiles:
@@ -330,7 +338,7 @@ class Sender:
             if n: log(n, "alerts sent")
         except Exception as e: log("alerts failed:", type(e).__name__, str(e)[:200])
         try:
-            S = WEB.get(RADAR + "index.json", timeout=20).json()["s"]
+            S = json.loads(stored("index.json"))["s"]
             if S and S[-1][0] != self.scan and now - S[-1][0] < 900:
                 self.scan = S[-1][0]; n = self.soon(Radar(S[-1]), now)
                 if n: log(n, "rain or snow soon sent")
@@ -338,7 +346,8 @@ class Sender:
 
 
 def main():
-    s3 = alerts_key.r2(); request(s3); key = alerts_key.fetch(STATE, s3)
+    global S3
+    s3 = S3 = alerts_key.r2(); request(s3); key = alerts_key.fetch(STATE, s3)
     if not key: log("waiting for Apple's push key")
     while not key: time.sleep(60); key = alerts_key.fetch(STATE, s3) if alerts_key.sent(s3) else None
     if not CERT.exists(): log("waiting for the certificate")

@@ -260,7 +260,7 @@ def keep(name):
         try:
             p = subprocess.Popen([sys.executable, "-u", str(ROOT / "server" / f"{name}.py")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             for line in p.stdout:                              # its log goes to the journal, and its problems to the status log too
-                if re.search(r"failed|[Ee]rror|alerts: (running|waiting|Apple said)", line): log(line.strip()[:200])
+                if re.search(r"failed|[Ee]rror|alerts: ", line): log(line.strip()[:200])
                 else: print(line, end="", flush=True)
             log(name, "stopped, code", p.wait())
         except Exception as e: log(name, "didn't start:", type(e).__name__, e)
