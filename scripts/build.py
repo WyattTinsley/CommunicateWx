@@ -494,6 +494,12 @@ try: normals14()
 except Exception as e: print("two weeks of normals:", type(e).__name__, str(e)[:120])
 try: air()
 except Exception as e: print("air quality:", type(e).__name__, str(e)[:120])
+try:                                                           # the app's forecast report card
+    sys.path.insert(0, str(ROOT / "scripts")); import r2read, report
+    t = report.make(get, r2read.get_json, keep_feed, now)
+    if t: (OUT / "report.json").write_text(t)
+    print("report card:", "made" if t else "not enough days yet")
+except Exception as e: print("report card:", type(e).__name__, str(e)[:120])
 try:
     import requests
     r = requests.get("https://mesonet.agron.iastate.edu/api/1/vtec/county_zone.geojson", timeout=60); r.raise_for_status()

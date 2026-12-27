@@ -15,6 +15,8 @@ PG.snow=()=>{const c=city(),hd=head("Snow chances",c?`${esc(c.n)}, ${c.st}`:"",S
   ${mm!=null?`<section class="card sp"><b>Official forecast, next 3 days</b><span>${mm<.25?"No snow":amt(mm,1)}</span></section>`:""}
   <p class="mu">Each number is the share of ${x.used} runs of the European, European AI and Canadian models that reach that much snow near ${esc(x.town)}. Mountains, lake effect and small towns can get very different amounts. The official forecast is from the National Weather Service.</p></div>`};
 
+PG.snow.of=c=>{const x=snowOf(c);return x&&{...x,amts:AMTS().map(a=>a[1])}};   // for the storm brief
+
 // ---- Air: AirNow's readings and forecasts by area (data/air.json, made by scripts/build.py) and smoke near the ground from the HRRR model on our map server
 const AIR={at:0,busy:0,d:null},SMK={},AQ=[[50,"Good","#2a9d57","The air is clean."],[100,"Moderate","#e0a100","Fine for most people. If you're very sensitive to air pollution, take it easier."],[150,"Unhealthy for some","#e8730c","Kids, older adults and people with asthma or heart trouble should cut back on hard outdoor activity."],[200,"Unhealthy","#d9483b","Everyone should cut back on hard outdoor activity."],[300,"Very unhealthy","#8f3f97","Everyone should avoid hard outdoor activity."],[1e9,"Hazardous","#7e0023","Stay inside and keep the windows closed if you can."]];
 const aq=v=>AQ.find(a=>v<=a[0]),POL={p:"Fine particles",o:"Ozone",d:"Dust and larger particles",n:"Nitrogen dioxide",c:"Carbon monoxide"};
