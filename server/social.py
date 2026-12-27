@@ -22,6 +22,7 @@ PREFIX = os.environ.get("CWX_PREFIX", "") + "social/"
 BUCKET = os.environ.get("R2_BUCKET", "wyattsweather")
 YT_CHANNEL = "UCZEMFHjVHOe25Yrnn6oNW6A"
 HEAD = {"User-Agent": "Mozilla/5.0", "Accept": "text/html", "Accept-Language": "en-US,en;q=0.9"}
+NO_COOKIES = {"SOCS": "CAI"}                             # the map server is in Europe, where YouTube asks about cookies first: this answers "reject all"
 EVERY, FEED_EVERY, PAST_EVERY = 60, 300, 600              # seconds between: account numbers, YouTube's video list, history points
 SLOWEST = 1800                                            # a site that keeps failing is asked this often
 DAY = 86400
@@ -156,18 +157,19 @@ def main():
     try: S = json.loads(keep.read_text())
     except FileNotFoundError: S = fresh()
     me = pathlib.Path(__file__); mine = me.stat().st_mtime
-    due = {k: 0 for k in SITES}; fails = dict.fromkeys(SITES, 0); web = requests.Session(); web.headers.update(HEAD); last_past = 0
+    due = {k: 0 for k in SITES}; fails = dict.fromkeys(SITES, 0); web = requests.Session(); web.headers.update(HEAD); web.cookies.update(NO_COOKIES); last_past = 0
     while True:
         t0 = time.time()
         if me.stat().st_mtime != mine: log("updated, starting again"); return
         for name, (url, reader, every) in SITES.items():
             if t0 < due[name] - 5: continue
+            r = None
             try:
                 r = web.get(url, timeout=20); r.raise_for_status(); r.encoding = "utf-8"
                 take(S, name, reader(r.text), int(time.time())); fails[name] = 0; due[name] = t0 + every
             except Exception as e:
                 fails[name] += 1; due[name] = t0 + min(SLOWEST, every * 2 ** fails[name])
-                if fails[name] in (1, 5) or fails[name] % 24 == 0: log(name, "failed", fails[name], "times:", type(e).__name__, str(e)[:100])
+                if fails[name] in (1, 5) or fails[name] % 24 == 0: log(name, "failed", fails[name], "times:", type(e).__name__, str(e)[:60], f"[{r.status_code} {r.url.split('?')[0][:60]}]" if r is not None else "")
         try:
             now = int(time.time())
             if now - last_past >= PAST_EVERY - 5:
