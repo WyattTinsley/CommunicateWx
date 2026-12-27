@@ -30,7 +30,7 @@
 /* the county and state lines come in black; white shows on the dark map and on the rain */
 .wl{filter:invert(1)}
 /* Storm view and Radar + future (scope.js) */
-#map.nx{background:#0b1420}.sv #map.nx{background:#070e1a}
+#map,#map.nx,#mini{background:#0b1420}.sv #map.nx{background:#070e1a}
 .nxt{color:#fff;font:500 14px/1 Barlow,Arial,sans-serif;text-shadow:0 0 3px #070e1a,0 0 3px #070e1a,0 1px 4px #000;white-space:nowrap}.nxt i{display:inline-block;width:6px;height:6px;border-radius:9px;background:#fff;margin-right:5px;box-shadow:0 0 3px #000}
 .rtabs{position:absolute;z-index:1000;left:12px;right:12px;top:calc(14px + env(safe-area-inset-top));display:flex;gap:4px;padding:4px;border-radius:99px;background:var(--navy)}.rtabs button{flex:1;min-height:44px;border:0;border-radius:99px;background:none;color:var(--onn);font-weight:600;font-size:16px}.rtabs button[aria-selected=true]{background:var(--gold);color:var(--ong)}
 #screen>.mt{top:calc(74px + env(safe-area-inset-top))!important}#screen>.mb{top:calc(74px + env(safe-area-inset-top))!important}#map .leaflet-bottom{top:calc(140px + env(safe-area-inset-top))}
