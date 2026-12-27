@@ -12,7 +12,7 @@ import datetime as dt, json, re, time
 
 S3 = "https://noaa-ndfd-pds.s3.amazonaws.com"
 AREAS = "URS"             # the lower 48, Alaska, Hawaii: the third letter of the file names
-DAYS, LEADS, FILL = 30, (3, 5, 7), 3   # days shown, days ahead scored, evenings read per build
+DAYS, LEADS, FILL = 30, (3, 5, 7), 10   # days shown, days ahead scored, evenings read per build
 STEP = dt.timedelta(days=1)
 D = lambda s: dt.date.fromisoformat(s)
 
