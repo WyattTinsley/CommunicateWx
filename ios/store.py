@@ -1,0 +1,109 @@
+"""Fills in the App Store page through Apple's web API (used by .github/workflows/ios-store.yml), from ios/store/listing.json and the pictures beside it.
+  store.py look          says what the page has now, changes nothing
+  store.py fill [build]  texts, pictures, category, age rating, price, country and the reviewer's note, and attaches that build
+It can't send the app to Apple's reviewers: that click is Wyatt's. The reviewer's contact details are never printed, because these logs are public.
+The privacy answers and the trader question can't be set this way."""
+import hashlib, json, pathlib, sys, time, urllib.error, urllib.request
+import apple_key as ak
+
+HERE = pathlib.Path(__file__).parent / "store"
+TEXT = json.loads((HERE / "listing.json").read_text())
+SHOTS = "APP_IPHONE_67"      # Apple's name for the slot that takes 6.7 and 6.9 inch pictures
+YES = {"userGeneratedContent", "sharedLocation"}      # the reports on the radar
+BAD = []
+
+def api(what, body=None, method=None, v="v1", must=True):
+    q = urllib.request.Request(f"https://api.appstoreconnect.apple.com/{v}/{what}", json.dumps(body).encode() if body else None,
+                               {"Authorization": "Bearer " + TOKEN, "Content-Type": "application/json"}, method=method)
+    try:
+        with urllib.request.urlopen(q, timeout=60) as r: b = r.read(); return json.loads(b) if b else {}
+    except urllib.error.HTTPError as e:
+        try: why = "; ".join((x.get("detail") or x.get("title", "")) + " " + (x.get("source") or {}).get("pointer", "") for x in json.load(e)["errors"])
+        except Exception: why = ""
+        if must: BAD.append(what.split("?")[0]); print(f"::error::{method or 'GET'} {what.split('?')[0]}: {e.code} {why}")
+        return None
+def get(what, v="v1", must=False): r = api(what, v=v, must=must); return r and r.get("data")
+def patch(kind, id, attrs=None, rel=None):
+    d = {"type": kind, "id": id, **({"attributes": attrs} if attrs else {}), **({"relationships": rel} if rel else {})}
+    r = api(f"{kind}/{id}", {"data": d}, "PATCH"); print(kind, "saved:" if r is not None else "NOT saved:", ", ".join([*(attrs or {}), *(rel or {})])); return r
+
+def page():
+    app = get(f"apps?filter[bundleId]={ak.APP}", must=True)[0]
+    info = [x for x in get(f"apps/{app['id']}/appInfos", must=True)][0]
+    ver = get(f"apps/{app['id']}/appStoreVersions?filter[platform]=IOS&limit=1", must=True)[0]
+    return app, info, ver, get(f"appInfos/{info['id']}/appInfoLocalizations", must=True)[0], get(f"appStoreVersions/{ver['id']}/appStoreVersionLocalizations", must=True)[0]
+
+def look():
+    app, info, ver, il, vl = page(); short = lambda a: {k: (v[:60] + "…" if isinstance(v, str) and len(v) > 60 else v) for k, v in a.items()}
+    print("app", app["attributes"]["name"], app["attributes"].get("contentRightsDeclaration")); print("version", {k: ver["attributes"].get(k) for k in ("versionString", "appStoreState", "appVersionState", "releaseType", "copyright")})
+    print("info", short(il["attributes"])); print("texts", short(vl["attributes"]))
+    print("category", (get(f"appInfos/{info['id']}/primaryCategory") or {}).get("id")); print("age", info["attributes"].get("appStoreAgeRating"), json.dumps((get(f"appInfos/{info['id']}/ageRatingDeclaration") or {}).get("attributes")))
+    for s in get(f"appStoreVersionLocalizations/{vl['id']}/appScreenshotSets") or []:
+        print("pictures", s["attributes"]["screenshotDisplayType"], [(x["attributes"]["fileName"], (x["attributes"].get("assetDeliveryState") or {}).get("state")) for x in get(f"appScreenshotSets/{s['id']}/appScreenshots?limit=50") or []])
+    b = get(f"appStoreVersions/{ver['id']}/build"); print("build", b and b["attributes"]["version"])
+    print("builds", [(x["attributes"]["version"], x["attributes"]["processingState"]) for x in get(f"builds?filter[app]={app['id']}&sort=-uploadedDate&limit=4") or []])
+    r = get(f"appStoreVersions/{ver['id']}/appStoreReviewDetail"); a = r["attributes"] if r else {}
+    print("reviewer: note", len(a.get("notes") or ""), "letters, sign-in", a.get("demoAccountRequired"), "contact filled in:", {k: bool(a.get(k)) for k in ("contactFirstName", "contactLastName", "contactPhone", "contactEmail")})
+    print("price", [(x["attributes"].get("customerPrice")) for x in (api(f"appPriceSchedules/{app['id']}/manualPrices?include=appPricePoint", must=False) or {}).get("included", [])])
+    av = get(f"apps/{app['id']}/appAvailabilityV2"); T = (api(f"appAvailabilities/{av['id']}/territoryAvailabilities?limit=200&include=territory", v="v2", must=False) or {}).get("data", []) if av else []
+    print("countries", av and av["attributes"], [x["relationships"]["territory"]["data"]["id"] for x in T if x["attributes"]["available"]][:10], "of", len(T))
+
+def pictures(vl):
+    sets = [s for s in get(f"appStoreVersionLocalizations/{vl['id']}/appScreenshotSets") or [] if s["attributes"]["screenshotDisplayType"] == SHOTS]
+    files = sorted(HERE.glob("*.jpg")); sid = sets[0]["id"] if sets else None
+    old = get(f"appScreenshotSets/{sid}/appScreenshots?limit=50") or [] if sid else []
+    if [(x["attributes"]["fileName"], x["attributes"].get("sourceFileChecksum")) for x in old] == [(f.name, hashlib.md5(f.read_bytes()).hexdigest()) for f in files]: return print("pictures: already there")
+    if any(x["attributes"]["fileName"] not in {f.name for f in files} for x in old): return BAD.append("pictures") or print("::error::there are other pictures in the slot, so nothing was replaced")
+    for x in old: api(f"appScreenshots/{x['id']}", method="DELETE")      # only ones this script put there
+    if not sid:
+        r = api("appScreenshotSets", {"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": SHOTS}, "relationships": {"appStoreVersionLocalization": ak.link("appStoreVersionLocalizations", vl["id"])}}})
+        if not r: return
+        sid = r["data"]["id"]
+    ids = []
+    for f in files:
+        b = f.read_bytes(); r = api("appScreenshots", {"data": {"type": "appScreenshots", "attributes": {"fileName": f.name, "fileSize": len(b)}, "relationships": {"appScreenshotSet": ak.link("appScreenshotSets", sid)}}})
+        if not r: return
+        for o in r["data"]["attributes"]["uploadOperations"]:
+            urllib.request.urlopen(urllib.request.Request(o["url"], b[o["offset"]:o["offset"] + o["length"]], {h["name"]: h["value"] for h in o["requestHeaders"]}, method=o["method"]), timeout=120).read()
+        patch("appScreenshots", r["data"]["id"], {"uploaded": True, "sourceFileChecksum": hashlib.md5(b).hexdigest()}); ids.append(r["data"]["id"])
+    api(f"appScreenshotSets/{sid}/relationships/appScreenshots", {"data": [{"type": "appScreenshots", "id": i} for i in ids]}, "PATCH")
+
+def fill(build):
+    app, info, ver, il, vl = page(); t = lambda *k: {x: TEXT[x] for x in k}
+    if ver["attributes"].get("appStoreState") not in ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED"): ak.stop("the version can't be edited now")
+    patch("appInfoLocalizations", il["id"], t("subtitle", "privacyPolicyUrl"))
+    patch("appInfos", info["id"], rel={"primaryCategory": ak.link("appCategories", "WEATHER")})
+    patch("apps", app["id"], {"contentRightsDeclaration": "USES_THIRD_PARTY_CONTENT"})
+    patch("appStoreVersions", ver["id"], {**t("copyright"), "releaseType": "MANUAL"})
+    patch("appStoreVersionLocalizations", vl["id"], t("description", "keywords", "promotionalText", "supportUrl", "marketingUrl"))
+    r = get(f"appStoreVersions/{ver['id']}/appStoreReviewDetail"); note = {"notes": TEXT["notes"], "demoAccountRequired": False}
+    if r: patch("appStoreReviewDetails", r["id"], note)
+    else: print("reviewer's note saved" if api("appStoreReviewDetails", {"data": {"type": "appStoreReviewDetails", "attributes": note, "relationships": {"appStoreVersion": ak.link("appStoreVersions", ver["id"])}}}) else "reviewer's note NOT saved")
+    age = get(f"appInfos/{info['id']}/ageRatingDeclaration", must=True)
+    if age: patch("ageRatingDeclarations", age["id"], ages(age["attributes"]))
+    if not (api(f"appPriceSchedules/{app['id']}/manualPrices", must=False) or {}).get("data"):
+        free = [p for p in get(f"apps/{app['id']}/appPricePoints?filter[territory]=USA&limit=20", must=True) or [] if float(p["attributes"]["customerPrice"]) == 0]
+        r = free and api("appPriceSchedules", {"data": {"type": "appPriceSchedules", "relationships": {"app": ak.link("apps", app["id"]), "baseTerritory": ak.link("territories", "USA"), "manualPrices": {"data": [{"type": "appPrices", "id": "${free}"}]}}},
+            "included": [{"type": "appPrices", "id": "${free}", "attributes": {"startDate": None}, "relationships": {"appPricePoint": ak.link("appPricePoints", free[0]["id"])}}]})
+        print("price: free" if r else "price NOT saved")
+    if not get(f"apps/{app['id']}/appAvailabilityV2"):
+        r = api("appAvailabilities", {"data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": False}, "relationships": {"app": ak.link("apps", app["id"]), "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${usa}"}]}}},
+            "included": [{"type": "territoryAvailabilities", "id": "${usa}", "attributes": {"available": True}, "relationships": {"territory": ak.link("territories", "USA")}}]}, v="v2")
+        print("country: United States" if r else "country NOT saved")
+    pictures(vl)
+    if build:
+        b = get(f"builds?filter[app]={app['id']}&filter[version]={build}&filter[processingState]=VALID", must=True)
+        if b: print("build attached:", api(f"appStoreVersions/{ver['id']}/relationships/build", {"data": {"type": "builds", "id": b[0]["id"]}}, "PATCH") is not None)
+        else: BAD.append("build"); print("::error::Apple hasn't finished with build", build)
+
+def ages(now):
+    """No to everything, except what the outside reports do. Goes by the questions Apple's own answer lists."""
+    flags = {"advertising", "gambling", "healthOrWellnessTopics", "lootBox", "messagingAndChat", "parentalControls", "ageAssurance", "unrestrictedWebAccess", "socialMedia", "socialMediaAgeRestricted", *YES}
+    skip = {"kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl", "gamblingAndContests", "seventeenPlus"}
+    return {k: (k in YES) if k in flags or isinstance(v, bool) else "NONE" for k, v in now.items() if k not in skip}
+
+if __name__ == "__main__":
+    team, kid, iss = ak.four(); TOKEN = ak.TOKEN = ak.token(kid, iss)
+    if sys.argv[1] == "fill": fill(sys.argv[2] if len(sys.argv) > 2 else ""); print("---- now it has"); time.sleep(20)
+    look()
+    if BAD: ak.stop("not saved or not read: " + ", ".join(BAD))
