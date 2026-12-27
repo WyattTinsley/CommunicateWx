@@ -24,7 +24,12 @@ final class AppTests: XCTestCase {
     }
 
     func test1PickTownRadarAndReopen() {
+        app.resetAuthorizationStatus(for: .location)
         app.launch()
+        let no = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Don’t Allow"]   // a new phone is asked by itself
+        XCTAssertTrue(no.waitForExistence(timeout: 60), "the app didn't ask for the location")
+        shot("0 asks for location")
+        no.tap()
         see("Where are you?")
         sleep(5)
         shot("1 first open")
@@ -97,6 +102,7 @@ final class AppTests: XCTestCase {
     }
 
     func test2UseMyLocation() {
+        app.resetAuthorizationStatus(for: .location)
         app.launch()
         app.webViews.buttons["More"].firstMatch.tap()
         app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Places'")).firstMatch.tap()
