@@ -1,0 +1,27 @@
+name: App Store page
+# Fills in the app's page in App Store Connect from ios/store (ios/store.py). It never sends the app to Apple's reviewers.
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { type: choice, options: [look, fill], default: look }
+      build: { description: "fill: the build number to attach (empty for none)", default: "" }
+permissions:
+  contents: read
+concurrency: { group: ios-store }
+jobs:
+  page:
+    if: github.ref == 'refs/heads/main'      # the key is only used on what is merged
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 ios/store.py "$MODE" "$BUILD"
+        env:
+          MODE: ${{ inputs.mode }}
+          BUILD: ${{ inputs.build }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+      - run: rm -f "$RUNNER_TEMP/key.p8"
+        if: always()
