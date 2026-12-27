@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="navy">#0a1b30</color>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/navy</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <!-- One weather picture and the words next to it in the widget -->
+    <style name="WidgetText"><item name="android:textColor">#ffffff</item><item name="android:maxLines">1</item><item name="android:ellipsize">end</item></style>
+</resources>

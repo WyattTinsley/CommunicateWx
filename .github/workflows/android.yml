@@ -1,0 +1,60 @@
+name: Android app
+# Builds the Android app and taps through it on a simulated phone. The pictures and an installable test copy are in the run's artifacts.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["android/**", "ios/*.js", "ios/*.css", "ios/prepare.py", "ios/vendor/**", "site/phone.*", "site/smooth.js", ".github/workflows/android.yml"]
+permissions:
+  contents: read
+concurrency: { group: "android-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - run: python3 ios/prepare.py --android
+      - name: Build it
+        run: cd android && ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+      - name: The size of the real thing
+        run: cd android && ./gradlew --no-daemon bundleRelease && ls -l app/build/outputs/bundle/release
+      - run: cd "$RUNNER_TEMP" && npm init -y >/dev/null && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i playwright@1.57.0
+      - name: Let the simulated phone use the machine's fast mode
+        run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Start a simulated phone
+        run: |
+          B="$ANDROID_HOME/cmdline-tools/latest/bin"; echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"; export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          yes | "$B/sdkmanager" --licenses >/dev/null || true
+          "$B/sdkmanager" --install platform-tools emulator "system-images;android-36;google_apis;x86_64" | grep -v '%' || true
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME"   # the two tools look in different places by default
+          echo no | "$B/avdmanager" create avd -n phone -d pixel_7 -k "system-images;android-36;google_apis;x86_64"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.txt" 2>&1 &
+          timeout 300 sh -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' 2>/dev/null || { cat "$RUNNER_TEMP/emulator.txt"; exit 1; }
+          for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
+          adb shell settings put global hide_error_dialogs 1   # a freshly started phone is slow, and "System UI isn't responding" covered the app; test.js still looks for our own app freezing
+          for i in $(seq 40); do [ "$(adb shell cat /proc/loadavg | cut -d. -f1)" -lt 4 ] && break; sleep 3; done   # let it settle
+      - name: Tap through the app
+        env:
+          MAPS_FROM: http://127.0.0.1:8099
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+          R2_BUCKET: wyattsweather
+        run: |
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install -q boto3
+          "$RUNNER_TEMP/v/bin/python" android/test_maps.py &
+          sleep 3; NODE_PATH="$RUNNER_TEMP/node_modules" node android/test.js
+      - name: What the simulated phone said
+        if: failure()
+        run: |
+          tail -n 60 "$RUNNER_TEMP/emulator.txt" || true; free -m; pgrep -af qemu | cut -c1-120 || echo "the simulated phone is gone"
+          sudo dmesg | grep -iE 'oom|killed|segfault' | tail || true
+          timeout 20 adb logcat -d -b crash | tail -n 60 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-pictures, path: android/shots, retention-days: 7, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-test-copy, path: android/app/build/outputs/apk/debug/*.apk, retention-days: 7, if-no-files-found: ignore }

@@ -7,3 +7,7 @@ ios/*.xcodeproj/
 ios/*/Info.plist
 ios/*/*.entitlements
 site/iphone-test.*
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/
