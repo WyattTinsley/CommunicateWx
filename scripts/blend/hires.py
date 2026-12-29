@@ -96,6 +96,7 @@ def step(h):
     v = run + timedelta(hours=h); doy = v.timetuple().tm_yday; o = {}; F = feat.step(value, where.P, h, v.hour, doy, False); N = list(F)
     mean = lambda q: np.nanmean(np.stack([F[m + q] for m in "hgai"]), 0)
     for k, base, own in (("t2", F["tm"], "ht"), ("d2", mean("d"), "hd"), ("gust", np.nanmean(np.stack([F["hg"], F["gg"]]), 0), "hg")): o["c_" + k] = (base + ask(k, F, N) - F[own]).astype("f4")
+    hi = base + ask("gusthi", F, learned("gusthi").feature_name()); r = np.clip((hi * 2.237 - 25) / 15, 0, 1); o["c_gust"] = (o["c_gust"] * (1 - r) + (hi - F["hg"]) * r).astype("f4")      # the best guess alone misses 7 in 10 strong gusts: lean to the high side from 25 mph up
     if h % 6 == 0:
         F = feat.step(value, where.P, h, v.hour, doy, True); N = list(F); q = np.maximum(ask("pr", F, N), 0) ** 2; o["q"] = q.astype("f4"); W = [n for n in N if n not in feat.PLAIN]
         o["snow"] = (np.clip(ask("snow", F, W), 0, 40) * np.nan_to_num(F["px"]) / 25.4).astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hga" if np.isfinite(F[m + "p"]).any()])
