@@ -36,9 +36,12 @@ def feats(k, F, h, v, B):
     if k == "t2":
         c = normal(v); G = [f + b for f, b in zip(F, B[v.hour])]; base = np.mean(G, 0)
         X += [g - base for g in G] + [g - c for g in G] + [c, base - c, sm(base - c, 17), np.std(G, 0)] + [f - base for f in F] + [base - sm(base, 9)]
+        X += [np.full(la.size, a[i * 40:(i + 1) * 40 + 1, j * 63:(j + 1) * 63].mean(), "f4") for a in (base - c, G[0] - G[-1]) for i in range(3) for j in range(4)]      # the weather pattern: how warm each twelfth of the map is, and how far apart the first and last model are there
     else:
         base = np.mean(F, 0); X += list(F) + [sm(f, 5) for f in F] + [sm(f, 17) for f in F] + [base, np.min(F, 0), np.max(F, 0)]
     return np.stack([np.asarray(x, "f4").ravel() for x in X], 1), base
+
+def guess(g, X): return g.predict(X[:, :g.num_feature()], num_threads=1)      # trees trained without the pattern leave it out
 
 def pmm(b, F):
     """Keep b's placement, give it the models' own mix of light and heavy amounts."""
@@ -49,7 +52,7 @@ def corrected(M, R, h, v):
     """Temperature and precipitation from LightGBM, inside the trained area."""
     trees, B, _ = learned("-".join(M)); o = {}
     for k in trees:
-        F = [R[m][k][IN] for m in M]; X, base = feats(k, F, h, v, B); p = trees[k].predict(X, num_threads=1).reshape(base.shape); o[k] = base + p if k == "t2" else sm(pmm(sm(np.maximum(p, 0), 3), F), 3)
+        F = [R[m][k][IN] for m in M]; X, base = feats(k, F, h, v, B); p = guess(trees[k], X).reshape(base.shape); o[k] = base + p if k == "t2" else sm(pmm(sm(np.maximum(p, 0), 3), F), 3)
     return o
 
 def ease(ok):

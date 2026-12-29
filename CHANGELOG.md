@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 29, 2026
 
+- **Our own AI model now looks at the whole weather pattern** when it decides how far to trust each model's temperatures from day 3 on. In a test on 135 runs since July it took about 4% off the temperature miss on days 3 to 5 and about 7% after that.
 - **Our short-range model shows strong gusts better.** Its gust map was the closest on average but caught only 28% of gusts of 40 mph or more. It now catches 51% of them in our test, with fewer false alarms than the HRRR.
 - **Our short-range model is better at rain, snow and freezing rain.** It now learns the type from what 758 eastern airports reported in the last two winters. In our test it was right 88% of the time near freezing (the HRRR 72%) and caught about half of the freezing rain reports. It still can't pick out sleet reliably, there are too few reports to learn from.
 - **Our own MJO forecast.** The MJO page has an "Our AI" tab with a 30-day forecast next to the plain GEFS average, made once a day (scripts/blend/mjo.py, .github/workflows/mjo.yml, site/mjo-ai.js). In a test on 746 past runs it stayed useful about 25 days, the plain GEFS about 17. US temperature and precipitation for weeks 3 to 5 did not beat the GEFS in our test, so we don't show those.

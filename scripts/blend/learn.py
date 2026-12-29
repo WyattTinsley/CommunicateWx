@@ -38,12 +38,12 @@ def one(a):
                 if not os.path.exists(g := f"{new}/{k}-{n}.txt"): continue
                 w = (WT * ok); t = np.where(ok, t, 0)
                 for who, g in (("old", model.learned(n)[0][k]), ("new", loaded(g))):
-                    p = g.predict(X, num_threads=1).reshape(b.shape); p = b + p if k == "t2" else model.sm(model.pmm(model.sm(np.maximum(p, 0), 3), F), 3); A, B = (p >= 1.27) & ok, (t >= 1.27) & ok
+                    p = model.guess(g, X).reshape(b.shape); p = b + p if k == "t2" else model.sm(model.pmm(model.sm(np.maximum(p, 0), 3), F), 3); A, B = (p >= 1.27) & ok, (t >= 1.27) & ok
                     R.append((n, k, who, float((w * abs(p - t)).sum()), float(w.sum()), int((A & B).sum()), int((A | B).sum())))
     return R
 def grow(old, k, D):
     """The model in use plus TREES more, fitted to what it still misses."""
-    X, y = D[:, :-1], D[:, -1]; p = dict(OBJ[k], learning_rate=.03, min_child_samples=2000, subsample=.6, subsample_freq=1, colsample_bytree=.5, reg_lambda=50, verbose=-1, num_threads=4, max_bin=127)
+    X, y = D[:, :old.num_feature()], D[:, -1]; p = dict(OBJ[k], learning_rate=.03, min_child_samples=2000, subsample=.6, subsample_freq=1, colsample_bytree=.5, reg_lambda=50, verbose=-1, num_threads=4, max_bin=127)
     return lgb.train(p, lgb.Dataset(X, y, free_raw_data=False), TREES, init_model=old)
 def fresh(st, folder):
     """Fetch the models learned since (run.py calls this too). Without them the repo's own are used."""
