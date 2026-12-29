@@ -66,6 +66,13 @@ class Place:
 
 run = where = None; Z = {}; SET = "hga"; DIR = ""
 def read(h):
+    """NOAA puts HRRR hours online out of order, so an early hour can come after the last one: wait up to 10 minutes for it."""
+    for i in range(21):
+        try: return read1(h)
+        except Exception as e:
+            if i == 20: raise
+            print("  hour", h, "not there yet:", type(e).__name__, str(e)[:80], flush=True); time.sleep(30)
+def read1(h):
     """Everything about one hour, on our grid. The HRRR has to be there; the others when they are out."""
     f = f"{DIR}/in{h}.npz"
     if os.path.exists(f): return
