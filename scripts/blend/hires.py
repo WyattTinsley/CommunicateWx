@@ -1,0 +1,189 @@
+"""Our short-range model: every hour to 48 h on a 2-mile grid. It corrects and combines the HRRR (3 km) with the GFS and
+Euro AI from the same run time. Trained on past runs against NOAA's 2.5 km maps of what was measured (URMA) and measured
+24 h snowfall. It looks for what the global version can't see: valleys and ridges, how dry the air is before the
+precipitation starts (that is what cools it), and one model with much more precipitation than the others.
+
+python hires.py [YYYYMMDDHH] [test/ folder prefix]      what it learned is in data/hr-*.txt.gz; how: PROJECT_NOTES.md"""
+import os, sys, json, gzip, time, numpy as np, eccodes
+from datetime import datetime, timedelta
+from concurrent.futures import ThreadPoolExecutor
+from multiprocessing import Pool
+from scipy.ndimage import uniform_filter as uf, maximum_filter as mf, minimum_filter as nf
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import feeds, extra, hires_feat as feat
+from feeds import get, gfs_url, ec_url
+DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"
+LAT = np.arange(29.1, 48.61, .03); LON = np.arange(-93.6, -64.99, .03); LAST = 48; SHOW = [*range(1, 25), *range(27, 49, 3)]      # the eastern US
+S = {("TMP", "2 m above ground"): "t2", ("DPT", "2 m above ground"): "d2", ("UGRD", "10 m above ground"): "u", ("VGRD", "10 m above ground"): "v", ("GUST", "surface"): "gu", ("CAPE", "surface"): "cape", ("TCDC", "entire atmosphere"): "cl", ("HPBL", "surface"): "pbl", ("REFC", "entire atmosphere"): "refc", ("MSLMA", "mean sea level"): "msl", ("HGT", "500 mb"): "z5", ("HGT", "1000 mb"): "z10"}
+A = {("TMP", "925 mb"): "t925", ("DPT", "925 mb"): "d925", ("TMP", "850 mb"): "t850", ("DPT", "850 mb"): "d850", ("TMP", "700 mb"): "t700", ("DPT", "700 mb"): "d700", ("UGRD", "850 mb"): "u850", ("VGRD", "850 mb"): "v850", ("DZDT", "700 mb"): "w700"}
+G = {("TMP", "2 m above ground"): "t2", ("DPT", "2 m above ground"): "d2", ("GUST", "surface"): "gu", ("TMP", "925 mb"): "t925", ("RH", "925 mb"): "r925", ("TMP", "850 mb"): "t850", ("RH", "850 mb"): "r850", ("TMP", "700 mb"): "t700", ("RH", "700 mb"): "r700"}
+HACC = {"APCP": "tp", "WEASD": "we", "FRZR": "fz", "ASNOW": "as"}
+
+def grid(b):
+    """A 3 km field as it comes, NaN where it has none."""
+    h = eccodes.codes_new_from_message(b)
+    try:
+        eccodes.codes_set(h, "missingValue", 9.999e20); v = eccodes.codes_get_values(h).reshape(eccodes.codes_get(h, "Nj"), -1); v[v > 9e20] = np.nan; return v.astype("f4")
+    finally: eccodes.codes_release(h)
+def pieces(u, h, want, acc):
+    """{field: message} of one NOAA file. Pieces next to each other are read together."""
+    L = extra.index(u); W = {}; o = {}; R = []; total = f"0-{h // 24} day acc fcst" if h % 24 == 0 else f"0-{h} hour acc fcst"
+    for a, l in enumerate(L):
+        k = acc.get(l[3]) if l[4] == "surface" and l[5] == total else "cs" if acc is not HACC and l[3] == "CSNOW" and "ave" in l[5] else want.get((l[3], l[4]))
+        if k: W.setdefault(k, a)
+    for k, a in sorted(W.items(), key=lambda x: x[1]):
+        s = int(L[a][1]); e = int(L[a + 1][1]) if a + 1 < len(L) else s + 8000000
+        if R and s - R[-1][1] < 200000: R[-1][1] = e; R[-1][2].append((k, s, e))
+        else: R.append([s, e, [(k, s, e)]])
+    for s, e, ks in R:
+        b = get(u, (s, e - 1))
+        if b is None: continue
+        for k, x, y in ks: o[k] = b[x - s:y - s]
+    return o
+def euro_ai(d, h):
+    u = ec_url(d, h, "aifs-single", "fc"); ix = get(u + ".index"); o = {}
+    for l in (ix or b"").decode().strip().split("\n") if ix else []:
+        q = json.loads(l); p = q["param"]; lv = str(q.get("levelist", "")); k = p if p in ("tp", "sf") else {"2t": "t2", "2d": "d2"}.get(p) or (p + lv if p in ("t", "q") and q["levtype"] == "pl" and lv in ("925", "850", "700") else None)
+        if k and k not in o: o[k] = get(u + ".grib2", (q["_offset"], q["_offset"] + q["_length"] - 1))
+    return o
+
+class Place:
+    """Where our grid's points are on the other grids, and what the ground is like there."""
+    def __init__(s, run):
+        from scipy.spatial import cKDTree
+        u = extra.url("hrrr", run, 6); L = extra.index(u); b = extra.piece(u, L, "HGT", "surface"); oro = grid(b); land = grid(extra.piece(u, L, "LAND", "surface"))
+        h = eccodes.codes_new_from_message(b); la, lo = eccodes.codes_get_array(h, "latitudes"), (eccodes.codes_get_array(h, "longitudes") + 180) % 360 - 180; eccodes.codes_release(h)
+        LA, LO = np.meshgrid(LAT, LON, indexing="ij"); s.shape = LA.shape; c = np.cos(np.deg2rad(39)); far, i = cKDTree(np.c_[la, lo * c]).query(np.c_[LA.ravel(), LO.ravel() * c], workers=-1); s.none = far > .06
+        s.i, s.j = np.unravel_index(i, oro.shape); s.lat, s.lon = la[i], lo[i]; a = lambda v: v[s.i, s.j].astype("f4"); gy, gx = np.gradient(uf(oro, 9), 3000.)
+        s.P = dict(oro=a(oro), oromax=a(mf(oro, 21)), oromin=a(nf(oro, 21)), land=a(uf(land, 9)), gx=a(gx), gy=a(gy), lat=s.lat.astype("f4"), lon=s.lon.astype("f4"), **{f"oro{n}": a(uf(oro, n)) for n in (5, 15, 41)})
+    def fine(s, b, wide=False):
+        v = grid(b); a = lambda x: x[s.i, s.j].astype("f4")
+        if not wide: return a(v)
+        z = np.nan_to_num(v); return a(v), a(uf(z, 9)), a(uf(z, 41)), a(mf(z, 9))
+    def coarse(s, b):
+        v, l0 = feeds.values(b); y = (90 - s.lat) * 4; x = ((s.lon - l0) % 360) * 4; i = y.astype(int); j = x.astype(int); a = y - i; c = x - j; n = v.shape[1]
+        return (v[i, j % n] * (1 - a) * (1 - c) + v[i + 1, j % n] * a * (1 - c) + v[i, (j + 1) % n] * (1 - a) * c + v[i + 1, (j + 1) % n] * a * c).astype("f4")
+
+run = where = None; Z = {}; SET = "hga"; DIR = ""
+def read(h):
+    """Everything about one hour, on our grid. The HRRR has to be there; the others when they are out."""
+    f = f"{DIR}/in{h}.npz"
+    if os.path.exists(f): return
+    o = {}; full = h % 6 == 0; H = pieces(extra.url("hrrr", run, h), h, {**S, **(A if full else {})}, HACC)
+    if "t2" not in H or "tp" not in H: raise IOError(f"HRRR hour {h} isn't complete")
+    for k, b in H.items():
+        if k in ("t2", "tp", "as", "refc") and h % 3 == 0: o[f"h_{k}"], o[f"h_{k}m"], o[f"h_{k}w"], x = where.fine(b, True); o.update({"h_tpx": x} if k == "tp" else {})
+        else: o[f"h_{k}"] = where.fine(b)
+    if "g" in SET:
+        for k, b in pieces(gfs_url(run, h), h, (G if full else {q: n for q, n in G.items() if n in ("t2", "d2", "gu")}) if h % 3 == 0 else {}, {"APCP": "tp"}).items(): o[f"g_{k}"] = where.coarse(b)
+    if "a" in SET and full:
+        for k, b in euro_ai(run, h).items(): o[f"a_{k}"] = where.coarse(b)
+    np.savez(f + ".t.npz", **o); os.replace(f + ".t.npz", f)
+def value(k, h):
+    if h not in Z:
+        with np.load(f"{DIR}/in{h}.npz") as z: Z[h] = {q: z[q] for q in z.files}
+    return Z[h].get(k)
+
+_m = {}
+def learned(k):
+    import lightgbm as lgb
+    if k not in _m: _m[k] = lgb.Booster(model_str=gzip.open(f"{DATA}hr-{k}-{SET}.txt.gz", "rt").read())
+    return _m[k]
+def ask(k, F, names, n=1):
+    m = learned(k); X = np.stack([F[q] for q in names], 1); return m.predict(X, num_threads=n)
+def step(h):
+    """Our own temperature, dew point and gust every 3 hours, and the 6 hours' precipitation and snowfall."""
+    v = run + timedelta(hours=h); doy = v.timetuple().tm_yday; o = {}; F = feat.step(value, where.P, h, v.hour, doy, False); N = list(F)
+    mean = lambda q: np.nanmean(np.stack([F[m + q] for m in "hgai"]), 0)
+    for k, base, own in (("t2", F["tm"], "ht"), ("d2", mean("d"), "hd"), ("gust", np.nanmean(np.stack([F["hg"], F["gg"]]), 0), "hg")): o["c_" + k] = (base + ask(k, F, N) - F[own]).astype("f4")
+    if h % 6 == 0:
+        F = feat.step(value, where.P, h, v.hour, doy, True); N = list(F); q = np.maximum(ask("pr", F, N), 0) ** 2; o["q"] = q.astype("f4"); W = [n for n in N if n not in feat.PLAIN]
+        o["snow"] = (np.clip(ask("snow", F, W), 0, 40) * np.nan_to_num(F["px"]) / 25.4).astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hga" if np.isfinite(F[m + "p"]).any()])
+        o["nose"] = np.nan_to_num(np.nanmax(np.stack([np.where(where.P["oro"] > z, -99, F[f"tm{l}"]) for l, z in ((925, 760), (850, 1450), (700, 3000))]), 0)).astype("f4")
+        o["sum"] = {k: F[k] for k in feat.SUM}
+    Z.clear(); return h, o
+def odds(a):
+    """The high end (1 in 10 chance of more, inches) and the chance of 3, 6 and 12 inches in the 24 hours ending at e, from past storms where the models looked like this."""
+    e, S, ours = a; have = [m for m in "hga" if m in SET]; F = feat.odds(lambda k: np.stack([s[k] for s in S], 1), ours, where.P["oro"], where.P["oro"] - where.P["oro41"], e, have); N = list(F)
+    o = {k: ask("o" + k, F, N).astype("f4") for k in feat.ODDS}; dry = np.maximum(ours, F["mx"]) < .05
+    for k in o: o[k] = np.where(dry, 0, np.maximum(o[k], ours) if k == "hi" else np.clip(o[k], 0, 1))
+    o["p6"] = np.minimum(o["p6"], o["p3"]); o["p12"] = np.minimum(o["p12"], o["p6"]); return e, o
+
+def spread(q, parts):
+    """The amounts single forecasts have, laid out where ours puts the precipitation: an average is too flat."""
+    s = np.sort(parts.ravel())[::-1]; n = len(parts); a = s[n // 2::n][:q.size]; o = np.argsort(-(q + 1e-6 * parts.mean(0)), kind="stable"); r = np.empty(q.size, "f4"); r[o] = a; return .5 * r + .5 * q * float(a.mean() / max(q.mean(), 1e-6))
+def make():
+    """{hour: fields} for hours 1 to 48."""
+    with Pool(4, feeds.fresh) as P: P.map(read, range(1, LAST + 1), chunksize=1)
+    with Pool(2) as P: C = dict(P.map(step, range(3, LAST + 1, 3), chunksize=1))
+    ends = [e for e in range(24, LAST + 1, 6)]; w4 = lambda e: range(e - 18, e + 1, 6)
+    with Pool(2) as P: O = dict(P.map(odds, [(e, [C[x]["sum"] for x in w4(e)], sum(C[x]["snow"] for x in w4(e))) for e in ends], chunksize=1))
+    T = {}; tot = snow = ice = 0; z = lambda k, h: value(k, h)
+    for e in range(6, LAST + 1, 6):
+        P6 = spread(C[e]["q"], C[e]["parts"]); hrs = range(e - 5, e + 1); H = {h: np.maximum(z("h_tp", h) - (z("h_tp", h - 1) if h > 1 else 0), 0) for h in hrs}
+        w = {h: uf(H[h].reshape(where.shape), 5).ravel() + .15 * P6 / 6 + 1e-4 for h in hrs}; s = sum(w.values()); near = np.clip(C[e]["snow"] / np.maximum(P6 / 25.4 * 5, 1e-3), 0, 1)       # how much of it falls as snow
+        for h in hrs:
+            a = min(max(h, 3), LAST) // 3 * 3; b = min(a + 3, LAST); f = 0 if a == b else np.clip((h - a) / 3, 0, 1); cor = lambda k: (1 - f) * C[a]["c_" + k] + f * C[b]["c_" + k]
+            t = z("h_t2", h) + cor("t2"); d = np.minimum(z("h_d2", h) + cor("d2"), t); g = np.maximum(z("h_gu", h) + cor("gust"), np.hypot(z("h_u", h), z("h_v", h))); p = P6 * w[h] / s; wb = feat.wet(t - 273.15, d - 273.15)
+            sn = C[e]["snow"] * w[h] / s; frz = (near < .35) & (t < 273.15) & (wb < 0) & (C[e]["nose"] > 0); c = np.where(near >= .35, 1, np.where(frz, 2, 0)); wetp = p > .1; tot = tot + p; snow = snow + sn * 2.54; ice = ice + p * frz
+            T[h] = {k: np.where(where.none, np.nan, x).reshape(where.shape).astype("f4") for k, x in dict(t2m=t, d2m=d, gust=g, u10=z("h_u", h), v10=z("h_v", h), msl=z("h_msl", h), refc=z("h_refc", h), cape=z("h_cape", h), z500=z("h_z5", h), z1000=z("h_z10", h), apcp=6 * p, apcp1=p, crain=(c == 0) & wetp, csnow=(c == 1) & wetp, cfrzr=(c == 2) & wetp, cicep=0 * p, qpf_tot=tot, snow_ai=snow, frzr_tot=ice).items() if x is not None}
+        if e in O:
+            g = lambda v: np.where(where.none, np.nan, v).reshape(where.shape).astype("f4"); T[e].update(snow24_ai=g(sum(C[x]["snow"] for x in w4(e)) * 2.54), snow_hi24=g(O[e]["hi"] * 2.54), **{f"ps{n}_24": g(O[e][f"p{n}"]) for n in (3, 6, 12)})
+        for h in hrs: Z.pop(h - 1, None)
+    return T
+
+# ---- maps, drawn with the site's own map code, and putting them online (aimodel-hr/ in the map storage)
+REG = ["east", "midatl", "shenandoah", "carolinas", "sapps", "ohvalley", "neast", "newengland", "glakes"]; KEEP = 3
+def source(T):
+    import maps
+    class HR:
+        id, name, res, ai, ens, meteo, short, hours = "cwxhr", "CommunicateWeather AI Short Range", "2 mi", True, False, False, True, sorted(T); extras = True
+        params_only = ["refc", "t2m", "d2m", "ptype", "ptype_d", "precip1", "wind10", "gust", "mslp", "wchill", "qpf_tot", "snow_ai", "snow24_ai", "snow_hi24", "ps3_24", "ps6_24", "ps12_24", "frzr_tot"]; regions_only = REG
+        fields = {k: 1 for k in ("t2m", "d2m", "gust", "u10", "v10", "msl", "refc", "z500", "z1000", "apcp", "apcp1", "crain", "csnow", "cfrzr", "cicep", "qpf_tot", "snow_ai", "snow24_ai", "snow_hi24", "ps3_24", "ps6_24", "ps12_24", "frzr_tot")}
+        @classmethod
+        def load(cls, r, f, need):
+            import xarray as xr
+            return {k: xr.DataArray(v, coords={"latitude": LAT, "longitude": LON + 360}, dims=("latitude", "longitude")) for k, v in T[f].items() if k in cls.fields}
+    maps.models.REGION_PARAMS.extend(p for p in HR.params_only if p not in maps.models.REGION_PARAMS)      # the regions show all of them
+    maps.models.SOURCES["cwxhr"] = HR; return HR
+def draw(T, stage):
+    import maps
+    from pathlib import Path
+    class J: pass
+    J.run, J.dir, J.stage, J.hours = run, DIR, stage, sorted(T); maps.J = J; maps.SKIP0 = {k for k in maps.models.BASE_REGIONS if k not in REG}
+    return maps.make(source(T), J.hours, states=False)
+def online(st): return (json.loads(st.get("live.json") or b'{"models":[]}')["models"] + [None])[0]
+def publish(st, e, stage):
+    """Upload the new maps, point the page at them, then delete runs nobody can open any more."""
+    from run import now; order = SETS; cur = online(st)
+    if cur and (cur["tag"], order.index(cur["stage"])) > (e["tag"], order.index(stage)): print("something newer is online already", flush=True); return
+    root = f"{DIR}/out"; F = [os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if f.endswith(".pk")]
+    with ThreadPoolExecutor(8) as X: list(X.map(lambda f: st.put(f, open(f"{root}/{f}", "rb").read(), "application/octet-stream", "public, max-age=31536000, immutable"), F))
+    k = f"h/cwxhr/{e['tag']}/"; body = open(f"{root}/{k}index.json", "rb").read(); st.put(k + "index.json", body, cache="public, max-age=60"); e["base"] = f"{os.environ.get('R2_PUBLIC_URL', 'https://maps.communicatewx.com')}/{st.p[:-1]}"
+    back = [{q: cur.get(q) for q in ("tag", "run", "init", "v", "nh", "base")}] + cur.get("prev", []) if cur else []; e["prev"] = [p for p in back if p["tag"] != e["tag"]][:KEEP - 1]
+    st.put("live.json", json.dumps({"generated": f"{now():%Y-%m-%dT%H:%M:%SZ}", "models": [e]}, separators=(",", ":"))); live = {v[0] for v in json.loads(body)["h"].values()}; tags = {e["tag"], *(p["tag"] for p in e["prev"])}
+    st.drop([x for x in st.keys("h/") if x.split("/")[2] not in tags or (x.startswith(k) and x.endswith(".pk") and x[len(k):-3] not in live)]); print(f"{now():%H:%M:%S}Z online: {e['tag']} {stage}", flush=True)
+SETS = ("h", "hg", "hga")                                       # what a version is made from: HRRR alone, + GFS, + Euro AI
+def ready(r, s):
+    U = [extra.url("hrrr", r, LAST) + ".idx"] + ([gfs_url(r, LAST) + ".idx"] if "g" in s else []) + ([ec_url(r, LAST, "aifs-single", "fc") + ".index"] if "a" in s else []); return feeds.there(U)
+def main():
+    global run, where, SET, DIR
+    from run import Store, now
+    a = sys.argv[1:] + ["", "", ""]; st = None
+    if os.environ.get("R2_ENDPOINT"): st = Store(a[1]); st.p = a[1] + "aimodel-hr/"
+    cur = online(st) if st else None; t = now(); c = t.replace(minute=0, second=0, microsecond=0); c -= timedelta(hours=c.hour % 6); todo = None
+    for r in [datetime.strptime(a[0], "%Y%m%d%H")] if a[0] else (c, c - timedelta(hours=6)):
+        have = -1 if not cur or cur["tag"] < f"{r:%Y%m%d%H}" else 9 if cur["tag"] > f"{r:%Y%m%d%H}" else SETS.index(cur["stage"]); S_ = [s for i, s in enumerate(SETS) if i > have and os.path.exists(f"{DATA}hr-op12-{s}.txt.gz") and (not a[2] or s == a[2]) and ready(r, s)]
+        if S_: todo = r, S_[-1]; break
+    if not todo: return False
+    run, SET = todo; DIR = os.environ.get("BLEND_DIR") or f"/tmp/aimodel/{run:%Y%m%d%H}-hr-{SET}"; os.makedirs(f"{DIR}/out", exist_ok=True); b = time.time(); print("making", run, SET, flush=True); where = Place(run)
+    T = make(); print("made", round(time.time() - b), "s", flush=True); e = draw({h: T[h] for h in SHOW}, SET); print("drawn", round(time.time() - b), "s", flush=True)
+    if st:
+        publish(st, e, SET); import grade; p6 = lambda h: sum(T[x]["apcp1"] for x in range(h - 5, h + 1)) if h % 6 == 0 else None
+        grade.save(st, "cwxhr", run, SET, sorted(T), LAT, LON, lambda h: {"t": T[h]["t2m"], "u": T[h]["u10"], "v": T[h]["v10"], "p": p6(h)})
+    return True
+if __name__ == "__main__":
+    end = time.time() + (1500 if len(sys.argv) > 3 and sys.argv[3] else 0)      # a version asked for by name waits up to 25 minutes for its data
+    while not main():
+        if time.time() > end: print("nothing new"); break
+        time.sleep(45)

@@ -169,7 +169,10 @@ def main():
         if ok and not parts: maps.add_states(maps.Run); new = [maps.make(maps.Run, J.hours)]; print("states drawn", round(time.time() - t), "s", flush=True); ok = not st or publish(st, new)
         if J.fam and ok: maps.member_totals(); new.append(maps.make(maps.Ens, J.hours)); print("ensemble drawn", round(time.time() - t), "s", flush=True); st and publish(st, new[1:])
         json.dump(new, open(f"{J.dir}/new.json", "w"))
-    if st and len(R) == len(J.hours): st.put(f"score/{run:%Y%m%d%H}-{stage}.npz", score.pack(J, R), "application/octet-stream"); score.update(st)
+    if st and len(R) == len(J.hours):
+        st.put(f"score/{run:%Y%m%d%H}-{stage}.npz", score.pack(J, R), "application/octet-stream"); score.update(st)
+        try: import grade; M = {h: more.final(h) for h in J.hours}; grade.save(st, "cwxai", run, stage, J.hours, maps.LAT, maps.LON, lambda h: {"t": R[h]["t2"], "u": M[h].get("u10"), "v": M[h].get("v10"), "p": R[h]["pr"]})
+        except Exception as e: print("not handed to the scorecard:", type(e).__name__, str(e)[:100], flush=True)
     print("done in", round(time.time() - t), "s", flush=True)
 
 def live(st, maps, end):

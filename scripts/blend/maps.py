@@ -130,7 +130,7 @@ def draw(S, hours, procs=4, states=True):
     """Draws some hours of one model. Hours already drawn are kept. states=False leaves out the single states, which are more than half of the work; the ensemble never has them."""
     models.build_regions(); models._SKIP_REGIONS = SKIP0 | ({k for k, g in models.REGIONS.items() if g["group"] == "States"} if S is Ens or not states else set())
     models.SOURCES[S.id] = S; work = Path(J.dir) / "maps"
-    S.params_only = [p["id"] for p in models.PARAMS if S is Run or p["id"] not in SKIP]
+    if S in (Run, Ens): S.params_only = [p["id"] for p in models.PARAMS if S is Run or p["id"] not in SKIP]
     for n in models.render_hours(S.id, work / "frames", J.run, list(hours), work / "cache", procs=procs)[:12]: print("  ", S.id, n, flush=True)
 def add_states(S):
     """The next draw() goes over every hour again and adds what isn't there yet."""

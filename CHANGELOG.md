@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 29, 2026
 
+- **A short-range version of our own AI model.** CommunicateWeather AI Short Range (Models, Short-range) covers the eastern US for 2 days, every hour for the first and every 3 hours after, about every 2 miles, from the HRRR, GFS and Euro AI of the same run time. In our test on storms it had not seen it beat each of them on temperature and snowfall. New maps: the high end for snow (1 in 10 chance of more) and the chance of 3, 6 and 12 inches in 24 hours (scripts/blend/hires.py).
+- **Our own AI models are graded too.** The Model accuracy page now checks them against airport reports like every other model (scripts/blend/grade.py).
 - **Our own AI model now uses Google's WeatherNext 3** in the last version of each run, about 8 hours after the run time. In our test it took about 6% off the temperature miss for the next two days and placed heavy precipitation better. Google's credit line is under those maps, and our model is not shown in countries where Google doesn't allow it.
 - **Our own AI model starts before the GFS.** The first 7 days of each run (5 days at 06Z and 18Z) now come out about 3 hours after the run time, half an hour ahead of the first GFS hour, from Germany's AI model AICON and the HRRR, both from the same run time (scripts/blend/aicon.py). AICON also helps every later version. In our test of 46 runs the early version beat the GFS on temperature through day 4.
 - **Our own AI model trained on four times as many runs.** Its temperature and precipitation models now also learned from 392 past 06Z, 12Z and 18Z runs, not only 00Z ones.
