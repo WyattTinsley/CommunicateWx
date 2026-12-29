@@ -1,0 +1,27 @@
+/* The model scoreboard (scoreboard.html). Always dark, whatever the site's theme. */
+body[data-page=scoreboard]{background:#050d18!important;color:#f4f8fc}
+.sb{--c1:#f4f8fc;--c2:#b3c3d5;--c3:#9db0c5;--y:#f2a900;max-width:1460px;margin:0 auto;padding:40px 20px 24px;display:flex;flex-direction:column;gap:88px;font-family:Barlow,sans-serif;color:var(--c1);box-sizing:border-box}
+.sb *{box-sizing:border-box}
+html.nl .sb h1,html.nl .sb h2,html.nl .sb h3{font-family:"Barlow Condensed",sans-serif;font-weight:700;margin:0;color:var(--c1);text-wrap:balance;letter-spacing:0;text-transform:none}
+html.nl .sb h1{font-size:66px;line-height:1;letter-spacing:-.01em}html.nl .sb h2{font-size:48px;line-height:1.05}html.nl .sb h3{font-size:28px;line-height:1.15}
+.sb p{margin:0;font-size:18px;line-height:1.55;color:var(--c2)}.sb p.nt{font-size:15px;line-height:1.5;color:var(--c3)}
+.sb a{color:var(--c2)}.sb a:hover{color:#fff}
+.sb a:focus-visible,.sb button:focus-visible,.sb input:focus-visible,.sb select:focus-visible{outline:3px solid var(--y);outline-offset:3px}
+.sb-two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:44px;align-items:center}.sb-two.r{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+.sb-say{display:flex;flex-direction:column;gap:18px;align-items:flex-start;padding:0 0 0 22px}.sb-two.r .sb-say{padding:0 22px 0 0}
+.sb-card{background:#0b1a2c;border:1px solid rgba(165,200,235,.13);border-radius:28px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 18px 40px rgba(0,0,0,.35);padding:32px 36px 28px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.sb-pills{display:flex;flex-wrap:wrap;gap:8px}
+.sb-pills button{min-height:44px;padding:0 18px;border-radius:999px;border:0;font:600 16px Barlow,sans-serif;cursor:pointer;background:#16304f;color:#f4f8fc}.sb-pills button[aria-pressed=true]{background:var(--y);color:#0a1b30}
+.sb-bars{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.sb-bars li{display:grid;grid-template-columns:210px minmax(0,1fr) 78px;gap:16px;align-items:center;min-height:54px}
+.sb-bars li>span:first-child{font-size:18px;font-weight:600;line-height:1.2}.sb-bars li.me>span:first-child{color:var(--y)}
+.sb-tr{position:relative;height:22px;border-radius:7px;background:#11243a;overflow:hidden}.sb-tr i{position:absolute;top:0;bottom:0;left:0;border-radius:7px;background:#5f7f9f}.sb-bars li.me i{background:var(--y)}.sb-bars li.obs i{background:#f4f8fc}
+.sb-bars b{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:26px;text-align:right;white-space:nowrap}
+.sb-btn{background:var(--y);color:#0a1b30!important;border:0;border-radius:999px;min-height:52px;padding:0 24px;display:inline-flex;align-items:center;justify-content:center;font:600 18px Barlow,sans-serif;text-decoration:none;cursor:pointer}.sb-btn.q{background:#16304f;color:#f4f8fc!important}
+.sb select{min-height:48px;border-radius:999px;border:0;padding:0 18px;background:#16304f;color:#f4f8fc;font:600 17px Barlow,sans-serif;max-width:100%}
+.sb input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--y);cursor:pointer}
+.sb-g{display:flex;align-items:center;justify-content:space-between;gap:20px}.sb-g b{font-family:"Barlow Condensed",sans-serif;font-size:88px;line-height:1}.sb-g p{text-align:right}
+.sb-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.sb-steps li{gap:10px;padding:28px 28px 30px}html.nl .sb .sb-steps h3{font-size:30px}
+.sb-sec{display:flex;flex-direction:column;gap:28px}.sb-in{padding:0 22px;display:flex;flex-direction:column;gap:14px;max-width:84ch}
+@media (max-width:1100px){.sb-two,.sb-two.r,.sb-steps{grid-template-columns:minmax(0,1fr);gap:28px}.sb-two.r .sb-say{order:-1}}
+@media (max-width:760px){.sb{padding:28px 10px 20px;gap:56px}html.nl .sb h1{font-size:44px}html.nl .sb h2{font-size:36px}.sb-say,.sb-two.r .sb-say,.sb-in{padding:0 10px}.sb-card{padding:24px 20px}.sb-bars li{grid-template-columns:112px minmax(0,1fr) 60px;gap:12px}.sb-bars li>span:first-child{font-size:16px}.sb-bars b{font-size:22px}}
