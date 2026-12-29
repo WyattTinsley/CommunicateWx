@@ -5,7 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 29, 2026
 
-- **Our own AI model is more accurate.** It now also uses the HRRR, RRFS, Canadian and UK models and the first hours' measured temperatures, stays on its best estimate all the way to day 16, and decides rain, snow, sleet or freezing rain from what airports really reported in past storms.
+- **Our own AI model is more accurate.** It now also uses the HRRR, RRFS and Canadian models and the first hours' measured temperatures, stays on its best estimate all the way to day 16, and decides rain, snow, sleet or freezing rain from what airports really reported in past storms.
 - **More maps for our own AI model.** Wind, gusts, dew point, wind chill, clouds, moisture, storm energy, shear, jet stream, vorticity, freezing rain and Kuchera snow, for every region and lower 48 state the site draws. Gust and storm maps stop at hour 72 because the AI models don't make them.
 - **Models menu tidied up.** GFS More Maps and Euro More Maps are in an Other section at the bottom of the Global menu, and GFS Satellite moved to Ocean.
 - **Our own AI model is on the Models page.** CommunicateWeather AI is under Global and its ensemble is under Ensembles, with a note under each map saying it is experimental. It is also in the search box and the update schedule.

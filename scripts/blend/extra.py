@@ -1,6 +1,6 @@
 """The other models our AI listens to, and what the weather is doing right now.
 
-HRRR and RRFS (NOAA, 3 km, hours 6 to 48 and 6 to 84), Canada's GDPS and the UK Met Office global model (to 240 and 168; read from
+HRRR and RRFS (NOAA, 3 km, hours 6 to 48 and 6 to 84), Canada's GDPS (to 240, read from
 Open-Meteo's open archive, CC BY 4.0), all from the same run time as ours. Readings: NOAA's hourly map of measured temperatures (RTMA)
 from the first hours after the run time. All of it is best effort: what isn't out in time is left out and the run goes on."""
 import json, os, subprocess, tempfile, time, numpy as np, eccodes
@@ -10,7 +10,7 @@ from feeds import get, gfs_url, crop, LAT, LON
 from model import D
 J = None                                                        # set by run.py
 HRRR = "https://noaa-hrrr-bdp-pds.s3.amazonaws.com"; RRFS = "https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod"; OM = "https://openmeteo.s3.amazonaws.com/data_run"; RTMA = "https://noaa-rtma-pds.s3.amazonaws.com"
-LAST = {"hrrr": 48, "rrfs": 84}; WORLD = {"gdps": ("cmc_gem_gdps_15km", .15, .15), "ukmo": ("ukmo_global_deterministic_10km", .09375, .140625)}
+LAST = {"hrrr": 48, "rrfs": 84}; WORLD = {"gdps": ("cmc_gem_gdps_15km", .15, .15)}
 _c = {}
 def mean(la, lo, v):
     """Average of a finer grid's points in each of our quarter-degree squares; NaN where it has none."""
@@ -50,7 +50,7 @@ def read(a):
     except Exception as e: print("extra", m, h, type(e).__name__, str(e)[:100], flush=True); return
     if "t2" in o: np.savez(path(m, h), **o)
 def world(m):
-    """The Canadian or British run, all hours at once. True if it's there. Never raises."""
+    """The Canadian run, all hours at once. True if it's there. Never raises."""
     if os.path.exists(f"{J.dir}/d/x-{m}.ok"): return True
     try:
         import omfiles

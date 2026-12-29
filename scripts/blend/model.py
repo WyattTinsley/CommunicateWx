@@ -82,7 +82,7 @@ def blend(R, h, v, X={}, E=None):
         if M == ["gfs", "aigfs"]: c["t2"] = (1 - AG[0]) * c["t2"] + AG[0] * (R["aigfs"]["t2"] + bias("aigfs", v.hour))[IN]; a = R["aigfs"]["pr"][IN]; c["pr"] = sm(pmm(sm((1 - AG[1]) * c["pr"] + AG[1] * a, 3), [R["gfs"]["pr"][IN], f["pr"][IN], a]), 3)
         for k in ("t2", "pr"): b = o[k].copy(); b[IN] = g * c[k] + (1 - g) * b[IN]; o[k] = out(b[IN], o[k])
     if X:
-        o["t2"] = other(X, o["t2"], v); W = [X[m]["pr"] for m in ("gdps", "ukmo") if "pr" in X.get(m, {})]
+        o["t2"] = other(X, o["t2"], v); W = [X[m]["pr"] for m in ("gdps",) if "pr" in X.get(m, {})]
         if W: o["pr"] = pmm(.8 * o["pr"] + .2 * np.mean([np.nan_to_num(w) for w in W], 0), [o["pr"]])
     if E is not None and h in NOW: o["t2"] = o["t2"] + now_fix(E, h, v)
     return {k: a.astype("f4") for k, a in o.items()}
