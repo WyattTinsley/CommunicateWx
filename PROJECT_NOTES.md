@@ -39,7 +39,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - Wyatt's browser pane for live checks (ask first if heavy; it uses a lot of usage).
 
 ## Our own AI model (hidden page site/aimodel.html, Dec 28 2026)
-- `scripts/blend/run.py` makes each run three times: live (GFS + AI GFS, hour by hour), first (+ Euro AI), full (+ ensembles, + Euro at 00Z/12Z). Only data from the run's own time (Wyatt's rule), never an older run. Started by `aimodel.yml`, one machine at a time per version.
+- `scripts/blend/run.py` makes each run three times: live (GFS + AI GFS, hour by hour), first (+ Euro AI), full (+ ensembles, + Euro at 00Z/12Z). Only data from the run's own time (Wyatt's rule), never an older run. Started by `aimodel.yml`, one machine at a time per version. GitHub's timer can be 2 hours late, so the site builds start each version when it's due (last job of `update.yml`). GFS hours missing from NOAA's cloud copy are read from NOMADS.
 - `scripts/blend/data/` is what it learned: LightGBM for temperature and 6 h precipitation, usual misses by hour of day, weights for pressure and 500 mb. Trained on 131 runs from Mar 2025 to Dec 2026 (every 5 days, 00Z) against NOAA URMA. The AI GFS archive starts in April 2026, so it only gets a usual-miss fix. Training scripts are not in the repo; they are in the project files, ai-blend/run360/src.
 - Maps are drawn by scripts/models.py (`scripts/blend/maps.py` hands it our fields), so a map style change there changes ours too. R2: `aimodel/live.json` (what the page reads), `aimodel/h/` (maps, last 5 runs), `aimodel/score/` + `aimodel/scores.json` (grades).
 - After day 3 to 7 the run eases onto one single forecast so storms stay sharp; the ensemble average is the better guide after about day 5.
