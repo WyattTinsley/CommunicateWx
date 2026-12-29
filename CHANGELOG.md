@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 29, 2026
 
+- **Our own AI model now uses Google's WeatherNext 3** in the last version of each run, about 8 hours after the run time. In our test it took about 6% off the temperature miss for the next two days and placed heavy precipitation better. Google's credit line is under those maps, and our model is not shown in countries where Google doesn't allow it.
 - **Our own AI model starts before the GFS.** The first 7 days of each run (5 days at 06Z and 18Z) now come out about 3 hours after the run time, half an hour ahead of the first GFS hour, from Germany's AI model AICON and the HRRR, both from the same run time (scripts/blend/aicon.py). AICON also helps every later version. In our test of 46 runs the early version beat the GFS on temperature through day 4.
 - **Our own AI model learns from its own misses.** On the 1st of each month it studies its last month against measured temperatures and precipitation, and a new version only goes live if it did better on a week it hadn't seen (scripts/blend/learn.py).
 - **Our own AI model has its own snow map.** "Total Snowfall (AI-Trained)", and a 24 hour one, learned how much snow piles up per inch of water from 1.7 million US snow measurements. In our test it beat the GFS, Euro, Euro AI and HRRR for the next day and the GFS, Euro and Euro AI for day 3 (scripts/blend/ptype.py). It is a choice in the Snow ratio menu.

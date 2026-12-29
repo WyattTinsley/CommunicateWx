@@ -4,12 +4,17 @@ Read with our service account (GitHub secret WEATHERNEXT_KEY; never printed) fro
 cost money per download: never read those. Terms: https://storage.googleapis.com/weathernext-public/terms-of-use.pdf. Our maps may
 only show it mixed with other models, need Google's credit line under them, and must not be offered in some countries (site/app.js, NO_AI)."""
 import json, os, time, numpy as np
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from feeds import LAT, LON
 STORE = "weathernext_3_0_0_statistics/zarr/predictions.zarr"; T0 = datetime(2024, 1, 1); LAST = 360
-VARS = {"t2": ("res_0p05", "station_head_temperature_2m_mean"), "pr": ("res_0p1", "total_precipitation_1hr_mean")}
+VARS = {"t2": ("res_0p05", "station_head_temperature_2m_mean"), "px": ("res_0p1", "experimental_tp_1hr_mean"), "pi": ("res_0p1", "imerg_tp_1hr_mean")}      # px and pi: its precipitation learned from rain gauges and radar, and from satellites
 _s = {}
 def on(): return bool(os.environ.get("WEATHERNEXT_KEY"))
+def apart(f, *a):
+    """In a process of its own: Google's reader leaves threads behind that would hang the ones started later."""
+    from multiprocessing import Pool
+    with Pool(1) as P: return P.apply(f, a)
 def group(g):
     if g not in _s:
         import gcsfs, zarr
@@ -25,15 +30,15 @@ def box(c, v):
 def where(run, k):
     z, T, i, j, c = group(VARS[k][0]); n = np.flatnonzero(T == round((run - T0).total_seconds() / 3600)); return (z[VARS[k][1]], int(n[0]), i, j, c) if len(n) else None
 def out(run):
-    """Is the whole run there? Its last hour has numbers in both fields."""
+    """Is the whole run there? Its last hour has numbers in every field."""
     try:
         _s.clear(); A = [where(run, k) for k in VARS]; return all(a and np.isfinite(np.asarray(a[0][a[1], LAST - 1, a[2].start:a[2].start + 4, a[3].start:a[3].start + 4])).all() for a in A)
     except Exception as e: print("WeatherNext not readable:", type(e).__name__, flush=True); return False
 def read(run, folder, hours):
-    """Saves x-wn-{h}.npz (t2 in K, pr in mm in 6 hours) for our hours up to 360. True if it all worked. Never raises."""
+    """Saves x-wn-{h}.npz (t2 in K, px and pi in mm in 6 hours) for our hours up to 360. True if it all worked. Never raises."""
     t = time.time(); O = {h: {} for h in hours if h <= LAST}
     try:
-        for k in VARS:
+        def one(k):
             z, n, i, j, c = where(run, k)
             for s in range(0, LAST, 48):                       # lead_time starts at hour 1 and is stored 48 hours at a time
                 A = np.asarray(z[n, s:min(s + 48, LAST), i, j])
@@ -42,6 +47,8 @@ def read(run, folder, hours):
                     a = A[h - s - 1] if k == "t2" else A[h - s - 6:h - s].sum(0) * 1000
                     if not np.isfinite(a).mean() > .99: raise IOError(f"{k} {h} has holes")
                     O[h][k] = box(c, a)
+        [group(g) for g, _ in VARS.values()]
+        with ThreadPoolExecutor(3) as X: list(X.map(one, VARS))
         for h, o in O.items(): np.savez(f"{folder}/x-wn-{h}.npz", **o)
         print("WeatherNext read", round(time.time() - t), "s", flush=True); return True
     except Exception as e: print("going on without WeatherNext:", type(e).__name__, str(e)[:120], flush=True); return False

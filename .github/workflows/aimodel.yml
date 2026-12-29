@@ -8,8 +8,7 @@ on:
     - cron: "40 2,8,14,20 * * *"    # early: Germany's AI model and the HRRR, out just before 3 h after the run time, ahead of the GFS
     - cron: "5 3,9,15,21 * * *"     # live: hour by hour with the GFS and AI GFS, out from about 3 h 31 min after the run time
     - cron: "20 5,11,17,23 * * *"   # first: with the Euro AI, out about 5 h 25 min to 5 h 50 min after
-    - cron: "25 0,12 * * *"         # full, 18Z and 06Z: with the GFS and Euro AI ensembles, out about 6 h 35 min after
-    - cron: "55 7,19 * * *"         # full, 00Z and 12Z: with the Euro and its ensemble too, out about 8 h 25 min after
+    - cron: "50 1,7,13,19 * * *"    # full: with Google's WeatherNext and the ensembles (the Euro's own at 00Z and 12Z), from about 7 h 50 min after
   workflow_dispatch:
     inputs:
       stage: { description: "early, live, first or full (empty: whatever is due)", default: "" }
@@ -37,6 +36,7 @@ jobs:
       RUN: ${{ inputs.run }}
       PREFIX: ${{ inputs.prefix }}
       PART: ${{ inputs.part }}
+      WEATHERNEXT_KEY: ${{ secrets.WEATHERNEXT_KEY }}      # Google's WeatherNext 3 (scripts/blend/wnext.py), full versions only
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +45,6 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ${{ env.pythonLocation }}
-          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-ai1
-      - run: pip install -q -r requirements.txt lightgbm omfiles
+          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-ai2
+      - run: pip install -q -r requirements.txt lightgbm omfiles google-auth "zarr>=3"
       - run: python -u scripts/blend/run.py "$STAGE" "$RUN" "$PREFIX"

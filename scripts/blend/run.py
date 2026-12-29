@@ -15,7 +15,7 @@ import multiprocessing; from multiprocessing import Pool
 multiprocessing.set_start_method("fork"); os.environ.setdefault("OMP_NUM_THREADS", "1")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from feeds import *
-import extra, model, more, ptype
+import extra, model, more, ptype, wnext
 from model import blend, bias, pmm, sm
 WT = np.cos(np.deg2rad(LAT))[:, None]; STAGES = ("early", "live", "first", "full"); FMOD = ("gfs", "ifs", "aifs")
 now = lambda: datetime.now(timezone.utc).replace(tzinfo=None)
@@ -30,7 +30,8 @@ class Job:
     def missing(s):
         """What isn't out yet, by each model's last hour."""
         E = {0: [gefs_url(s.run, 384, n) + x for n in (1, 15, 30) for x in (".idx", "")], 1: [ec_url(s.run, 360, "ifs", "ef") + x for x in (".index", ".grib2")], 2: [ec_url(s.run, 360, "aifs-ens", "pf") + x for x in (".index", ".grib2")]}
-        return [m for m, h in s.last.items() if not out(s.run, h, m)] + [("GEFS", "Euro ensemble", "Euro AI ensemble")[f] for f in s.fam if not there(E[f])]
+        return [m for m, h in s.last.items() if not out(s.run, h, m)] + [("GEFS", "Euro ensemble", "Euro AI ensemble")[f] for f in s.fam if not there(E[f])] + (["WeatherNext"] if s.google() and (now() - s.run) < timedelta(hours=8.5) and not wnext.apart(wnext.out, s.run) else [])
+    def google(s): return s.stage == "full" and wnext.on()      # Google's model: waited for until 8.5 h after the run time
     def single(s, h):
         z = np.load(f"{s.dir}/d/det{h}.npz"); R = {}
         for q in z.files: m, k = q.split("_"); R.setdefault(m, {})[k] = z[q]
@@ -70,7 +71,7 @@ def estimate(h):
     B = blend(S, h, v, extra.saved(h), extra.now()) if h <= 360 else G
     if G and h <= 360: a = (366 - h) / 36; B = {k: a * B[k] + (1 - a) * G[k] for k in KEYS}; B["pr"] = pmm(B["pr"], [S[m]["pr"] for m in S])
     if J.fam:
-        o, ok = J.ens(h); A = everyone(o, ok, h); w = .8 * min(h / 336, 1); C = {k: (1 - w) * B[k] + w * A[k] for k in KEYS}; M = np.flatnonzero(ok)[::7]
+        o, ok = J.ens(h); A = everyone(o, ok, h); g = extra.saved(h).get("wn"); A.update({} if g is None else {"t2": (2.5 * A["t2"] + 1.5 * model.google(g, v)) / 4, "pr": (2.5 * A["pr"] + 1.5 * (g["px"] + g["pi"]) / 2) / 4}); w = .8 * min(h / 336, 1); C = {k: (1 - w) * B[k] + w * A[k] for k in KEYS}; M = np.flatnonzero(ok)[::7]
         for k in ("msl", "z5"): C[k] = lively(C[k], o[k][M]) if h > 72 else C[k]
         e = min(h / 192, .5) if h <= 240 else .5 + .3 * min((h - 240) / 96, 1); q = lambda a: a / max(float(a.mean()), 1e-6); p = (1 - e) * q(B["pr"]) + e * q(A["pr"]); g = .5 * float(np.clip((h - 120) / 120, 0, 1))      # late in the run the heaviest amounts are toned down: nobody knows them that well
         C["pr"] = (1 - g) * pmm(p, o["pr"][M]) + g * p * float(o["pr"][M].mean()) if h > 48 else B["pr"]; B = C
@@ -119,14 +120,14 @@ def publish(st, new):
     st.drop(gone + [k for k in st.keys("h/") if tuple(k.split("/")[1:3]) not in used and k.split("/")[2] < top])
     print(f"{now():%H:%M:%S}Z online: {new[0]['tag']} {J.stage}, {new[0]['nh']} of {new[0]['all_n']} hours", flush=True); return True
 
-AGE = {"early": 2.5, "live": 3.0, "first": 5.2, "full": 6.3}                 # hours after the run time a version is worth waiting for (00Z and 12Z full: 7.8)
+AGE = {"early": 2.5, "live": 3.0, "first": 5.2, "full": 6.3}                 # hours after the run time a version is worth waiting for (full: 7.8 at 00Z and 12Z, and always with WeatherNext)
 def pick(st, stage, run):
     """The newest version that's due and not online yet."""
     if stage and run: return stage, run
     E = next((e for e in json.loads((st and st.get("live.json")) or b'{"models":[]}')["models"] if e["id"] == "cwxai"), None); t = now(); c = t.replace(minute=0, second=0, microsecond=0); c -= timedelta(hours=c.hour % 6)
     for r in (c, c - timedelta(hours=6), c - timedelta(hours=12)):
         have = -1 if not E or E["tag"] < f"{r:%Y%m%d%H}" else 9 if E["tag"] > f"{r:%Y%m%d%H}" else STAGES.index(E["stage"]) - (E["stage"] != "early" and E["nh"] < E["all_n"])
-        due = [q for i, q in enumerate(STAGES) if i > have and (t - r).total_seconds() / 3600 >= (7.8 if q == "full" and r.hour in (0, 12) else AGE[q]) and (not stage or q == stage)]
+        due = [q for i, q in enumerate(STAGES) if i > have and (t - r).total_seconds() / 3600 >= (7.8 if q == "full" and (wnext.on() or r.hour in (0, 12)) else AGE[q]) and (not stage or q == stage)]
         if due: return due[-1], r
     return None, None
 
@@ -154,7 +155,7 @@ def main():
             print(f"{now():%H:%M}Z waiting for", m, flush=True); time.sleep(60)
         t = time.time()
         with Pool(4, fresh) as P:
-            P.map(read, J.hours, chunksize=1); print("read", round(time.time() - t), "s", flush=True); extra.readings(); beside(P, J.hours, list(extra.WORLD))
+            P.map(read, J.hours, chunksize=1); print("read", round(time.time() - t), "s", flush=True); extra.readings(); beside(P, J.hours, list(extra.WORLD)); J.google() and wnext.apart(wnext.read, J.run, f"{J.dir}/d", J.hours)
         print("extras read", round(time.time() - t), "s", flush=True)
         with Pool(4) as P: R = build(P, J.hours); P.map(more.combine, [(h, R[h]["t2"]) for h in J.hours])
         print("built", round(time.time() - t), "s", flush=True)

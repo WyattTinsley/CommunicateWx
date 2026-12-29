@@ -72,7 +72,7 @@ def world(m):
     except Exception as e: print("extra", m, type(e).__name__, str(e)[:120], flush=True); return False
 def saved(h):
     o = {}
-    for m in (*LAST, *WORLD):
+    for m in (*LAST, *WORLD, "wn"):
         if os.path.exists(path(m, h)):
             with np.load(path(m, h)) as z: o[m] = {k: z[k] for k in z.files}
     return o
