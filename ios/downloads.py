@@ -15,16 +15,26 @@ def count(raw):
     return sum(int(float(r["Units"])) for r in csv.DictReader(io.StringIO(gzip.decompress(raw).decode()), delimiter="\t")
                if r["Apple Identifier"].strip() == APP and r["Product Type Identifier"].startswith("1"))
 
-def report(day, vendor, token):
-    """That day's number, or None while Apple has no report for it."""
-    q = urllib.parse.urlencode({"filter[frequency]": "DAILY", "filter[reportType]": "SALES", "filter[reportSubType]": "SUMMARY", "filter[version]": "1_0", "filter[vendorNumber]": vendor, "filter[reportDate]": day})
+def ask(day, vendor, token, version):
+    """Apple's answer: the report, or the error number and its reason with the vendor number taken out."""
+    q = {"frequency": "DAILY", "reportType": "SALES", "reportSubType": "SUMMARY", "vendorNumber": vendor, "reportDate": day, **({"version": version} if version else {})}
+    q = "&".join(f"filter%5B{k}%5D={urllib.parse.quote(v)}" for k, v in q.items())
     try:
-        with urllib.request.urlopen(urllib.request.Request("https://api.appstoreconnect.apple.com/v1/salesReports?" + q, headers={"Authorization": "Bearer " + token, "Accept": "application/a-gzip"}), timeout=60) as r: return count(r.read())
+        with urllib.request.urlopen(urllib.request.Request("https://api.appstoreconnect.apple.com/v1/salesReports?" + q, headers={"Authorization": "Bearer " + token, "Accept": "application/a-gzip"}), timeout=60) as r: return r.read(), ""
     except urllib.error.HTTPError as e:
-        if e.code == 404: return None
         try: why = "; ".join(x.get("detail") or x.get("title", "") for x in json.load(e)["errors"])
         except Exception: why = ""
-        ak.stop(f"Apple's report for {day}: {e.code} {why.replace(vendor, '(vendor number)')[:300]}")
+        return e.code, why.replace(vendor, "(vendor number)")[:300]
+
+def report(day, vendor, token):
+    """That day's number, or None while Apple has no report for it."""
+    got, why = ask(day, vendor, token, "1_0")
+    if got == 404: return None
+    if isinstance(got, bytes): return count(got)
+    # Apple blames the vendor number for other mistakes too, so say what each form of the question gets
+    for v in ("1_1", ""): c, w = ask(day, vendor, token, v); print(f"  version {v or 'left out'}:", c if isinstance(c, int) else "a report", w)
+    c, w = ask(day, "10000000", token, "1_0"); print("  a made-up number:", c, w); print("  the saved number has", len(vendor), "digits; vendor numbers normally have 8")
+    ak.stop(f"Apple's report for {day}: {got} {why}")
 
 def merge(days, got):
     """Kept days plus the ones just read. A day with no report counts as 0 only once a later day has one."""
