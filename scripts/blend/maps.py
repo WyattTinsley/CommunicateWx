@@ -124,9 +124,11 @@ def own(a):
     pid, h, root = a; import matplotlib.pyplot as plt
     d = Path(root) / Ens.id / "conus" / pid; d.mkdir(parents=True, exist_ok=True); fig = {"lows": lows, "mem24": mem24}[pid](h); models.to_webp(fig, d / f"{h:03d}.webp"); plt.close(fig)
 
+SKIP0 = set(models._SKIP_REGIONS)
 INDEX = {}                                                      # what this machine has packed so far (a live run comes in parts)
 def make(S, hours, procs=4):
     """Draws one model's hours and packs them the way the site reads them. Hours already drawn are kept. Returns its entry for the page."""
+    models.build_regions(); models._SKIP_REGIONS = SKIP0 | ({k for k, g in models.REGIONS.items() if g["group"] == "States"} if S is Ens else set())      # the ensemble without single states: they'd add half an hour
     S.hours = list(hours); models.SOURCES[S.id] = S; work = Path(J.dir) / "maps"; fr, cache = work / "frames", work / "cache"; tag = f"{J.run:%Y%m%d%H}"
     S.params_only = [p["id"] for p in models.PARAMS if S is Run or p["id"] not in SKIP]
     for n in models.render_hours(S.id, fr, J.run, S.hours, cache, procs=procs)[:12]: print("  ", S.id, n, flush=True)

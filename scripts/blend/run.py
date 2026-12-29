@@ -92,7 +92,7 @@ KEEP = 3                                                       # runs kept onlin
 def publish(st, new):
     """Uploads the new maps, then points the page at them (live.json), then deletes what nobody can open any more."""
     from concurrent.futures import ThreadPoolExecutor
-    online = lambda: {e["id"]: e for e in json.loads(st.get("live.json") or b'{"models":[]}')["models"]}; L = online(); cur = L.get("cwxai"); mine = (new[0]["tag"], STAGES.index(J.stage))
+    online = lambda: {e["id"]: e for e in json.loads(st.get("live.json") or b'{"models":[]}')["models"]}; L = online(); cur = L.get(new[0]["id"]); mine = (new[0]["tag"], STAGES.index(J.stage))
     if cur and cur["tag"] > mine[0]:                           # a full version can finish after the next run's first maps: it goes in behind them
         if J.stage == "full": print("a newer run is online, this one goes in behind it", flush=True)
         else: print("something newer is online already", flush=True); return False
@@ -100,7 +100,7 @@ def publish(st, new):
     root = f"{J.dir}/out"; F = [os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if f.endswith(".pk")]
     def up(f): st.put(f, open(f"{root}/{f}", "rb").read(), "application/octet-stream", "public, max-age=31536000, immutable"); os.remove(f"{root}/{f}")
     with ThreadPoolExecutor(8) as X: list(X.map(up, F))
-    L = online(); cur = L.get("cwxai")                         # again: the upload takes a while and another version may have gone online meanwhile
+    L = online(); cur = L.get(new[0]["id"])                    # again: the upload takes a while and another version may have gone online meanwhile
     if cur and cur["tag"] == mine[0] and STAGES.index(cur["stage"]) > mine[1]: print("something newer went online", flush=True); return False
     base = f"{os.environ.get('R2_PUBLIC_URL', 'https://maps.communicatewx.com')}/{st.p[:-1]}"; gone = []
     for e in new:
@@ -111,8 +111,8 @@ def publish(st, new):
         back = [brief(old)] + old.get("prev", []) if old else []
         e["prev"] = [p for p in back if p["tag"] != e["tag"]][:KEEP - 1]; L[e["id"]] = e
     st.put("live.json", json.dumps({"generated": f"{now():%Y-%m-%dT%H:%M:%SZ}", "models": [L[i] for i in ("cwxai", "cwxaiens") if i in L]}, separators=(",", ":")))
-    used = {(i, x["tag"]) for i, e in L.items() for x in [e] + e["prev"]}; top = max(t for _, t in used)      # a newer run may be uploading its first maps right now: leave those
-    st.drop(gone + [k for k in st.keys("h/") if tuple(k.split("/")[1:3]) not in used and k.split("/")[2] <= top])
+    used = {(i, x["tag"]) for i, e in L.items() for x in [e] + e["prev"]}; top = f"{datetime.strptime(max(t for _, t in used), '%Y%m%d%H') - timedelta(hours=12):%Y%m%d%H}"      # another version of a recent run may be uploading its maps right now: leave those
+    st.drop(gone + [k for k in st.keys("h/") if tuple(k.split("/")[1:3]) not in used and k.split("/")[2] < top])
     print(f"{now():%H:%M:%S}Z online: {new[0]['tag']} {J.stage}, {new[0]['nh']} of {new[0]['all_n']} hours", flush=True); return True
 
 AGE = {"live": 3.0, "first": 5.2, "full": 6.3}                 # hours after the run time a version is worth waiting for (00Z and 12Z full: 7.8)
@@ -151,9 +151,9 @@ def main():
         with Pool(4) as P: R = build(P, J.hours); P.map(more.combine, [(h, R[h]["t2"]) for h in J.hours])
         print("built", round(time.time() - t), "s", flush=True)
         maps.R = R; maps.totals(); new = [maps.make(maps.Run, J.hours)]; print("run drawn", round(time.time() - t), "s", flush=True)
-        if J.fam: maps.member_totals(); new.append(maps.make(maps.Ens, J.hours)); print("ensemble drawn", round(time.time() - t), "s", flush=True)
+        ok = not st or publish(st, new)                        # the run first: the ensemble's maps take a while
+        if J.fam and ok: maps.member_totals(); new.append(maps.make(maps.Ens, J.hours)); print("ensemble drawn", round(time.time() - t), "s", flush=True); st and publish(st, new[1:])
         json.dump(new, open(f"{J.dir}/new.json", "w"))
-        if st: publish(st, new)
     if st and len(R) == len(J.hours): st.put(f"score/{run:%Y%m%d%H}-{stage}.npz", score.pack(J, R), "application/octet-stream"); score.update(st)
     print("done in", round(time.time() - t), "s", flush=True)
 
