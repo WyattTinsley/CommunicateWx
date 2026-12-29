@@ -11,6 +11,7 @@ HERE = pathlib.Path(__file__).parent / "store"
 TEXT = json.loads((HERE / "listing.json").read_text())
 SHOTS = "APP_IPHONE_67"      # Apple's name for the slot that takes 6.7 and 6.9 inch pictures
 YES = {"userGeneratedContent", "sharedLocation"}      # the reports on the radar
+STILL = "00:00:08:00"      # the frame shown when a video isn't playing: the radar 48 hours ahead
 BAD = []
 
 def api(what, body=None, method=None, v="v1", must=True):
@@ -71,36 +72,37 @@ def pictures(vl):
     api(f"appScreenshotSets/{sid}/relationships/appScreenshots", {"data": [{"type": "appScreenshots", "id": i} for i in ids]}, "PATCH")
 
 def wide(app, vl, what, word):
-    """header.png (the top of the page) or search.png (search results), for iOS 27 and later: goes in Apple's picture library first, then on the page."""
-    f = HERE / (what + ".png")
+    """header.mp4 (loops at the top of the page) or search.mp4 (loops in search results), for iOS 27 and later: goes in Apple's library first, then on the page."""
+    f = HERE / (what + ".mp4")
     if not f.exists(): return
-    b = f.read_bytes(); name = what + " " + hashlib.md5(b).hexdigest()[:12]
+    b = f.read_bytes(); name = what + " " + hashlib.md5(b).hexdigest()[:12]; kind = "appAssetLibraryVideos"
     lib = get(f"apps/{app['id']}/assetLibrary", must=True); ref = (get("appAssetLibraryRefData?fields[appAssetLibraryRefData]=placementTypes", must=True) or [None])[0]
     if not lib or not ref: return
-    P, kind = next(((v, x) for x in ref["attributes"]["placementTypes"] for v in x.values() if isinstance(v, str) and word in v), (None, None))
-    if not P: print("::error::Apple's list has no place for", what, [[v for v in x.values() if isinstance(v, str)] for x in ref["attributes"]["placementTypes"]]); return BAD.append(what)
-    groups = [next(v for k, v in m.items() if k != "specs") for m in (kind or {}).get("specMappings", [])]
+    P, spec = next(((v, x) for x in ref["attributes"]["placementTypes"] for v in x.values() if isinstance(v, str) and word in v), (None, None))
+    if not P: print("::error::Apple's list has no place for", what); return BAD.append(what)
+    groups = [next(v for k, v in m.items() if k != "specs") for m in spec.get("specMappings", [])]
     print(what, "goes in", P, groups)
-    img = next((x for x in get(f"appAssetLibraries/{lib['id']}/images?limit=200", must=True) or [] if x["attributes"].get("referenceName") == name and x["attributes"]["state"] not in ("AWAITING_UPLOAD", "FAILED")), None)
-    if not img:
-        r = api("appAssetLibraryImages", {"data": {"type": "appAssetLibraryImages", "attributes": {"fileName": f.name, "fileSize": len(b), "category": "CREATIVE_ASSETS", "referenceName": name}, "relationships": {"assetLibrary": ak.link("appAssetLibraries", lib["id"])}}})
+    vid = next((x for x in get(f"appAssetLibraries/{lib['id']}/videos?limit=200", must=True) or [] if x["attributes"].get("referenceName") == name and x["attributes"]["state"] not in ("AWAITING_UPLOAD", "FAILED")), None)
+    if not vid:
+        r = api(kind, {"data": {"type": kind, "attributes": {"fileName": f.name, "fileSize": len(b), "category": "CREATIVE_ASSETS", "referenceName": name}, "relationships": {"assetLibrary": ak.link("appAssetLibraries", lib["id"])}}})
         if not r: return
-        img = r["data"]
-        for o in img["attributes"]["uploadOperations"]:
+        vid = r["data"]
+        for o in vid["attributes"]["uploadOperations"]:
             urllib.request.urlopen(urllib.request.Request(o["url"], b[o["offset"]:o["offset"] + o["length"]], {h["name"]: h["value"] for h in o["requestHeaders"]}, method=o["method"]), timeout=120).read()
-        patch("appAssetLibraryImages", img["id"], {"uploaded": True})
-    for _ in range(12):
-        a = get(f"appAssetLibraryImages/{img['id']}", must=True)["attributes"]
-        if a["state"] != "UPLOAD_COMPLETE": break
-        time.sleep(5)
-    print(what, "picture:", a["state"], a.get("stateDetails") or "")
-    if a["state"] in ("FAILED", "AWAITING_UPLOAD"): return BAD.append(what)
-    old = get(f"appStoreVersionLocalizations/{vl['id']}/placements?filter[placementType]={P}&include=image&limit=50", must=True) or []; there = {}
+        patch(kind, vid["id"], {"uploaded": True})
+    for _ in range(20):
+        a = get(f"{kind}/{vid['id']}", must=True)["attributes"]
+        if a["state"] not in ("AWAITING_UPLOAD", "UPLOAD_COMPLETE", "PROCESSING"): break
+        time.sleep(8)
+    print(what, "video:", a["state"], a.get("stateDetails") or "")
+    if a["state"] in ("FAILED", "AWAITING_UPLOAD", "UPLOAD_COMPLETE", "PROCESSING"): return BAD.append(what)
+    if a.get("previewFrameTimeCode") != STILL and a["state"] in ("COMPLETE", "PREPARE_FOR_SUBMISSION"): patch(kind, vid["id"], {"previewFrameTimeCode": STILL})
+    old = get(f"appStoreVersionLocalizations/{vl['id']}/placements?filter[placementType]={P}&include=image,video&limit=50", must=True) or []; there = {}
     for x in old:
-        if ((x.get("relationships", {}).get("image") or {}).get("data") or {}).get("id") == img["id"]: there[x["attributes"]["placementGroup"]] = 1
-        else: api(f"appAssetLibraryPlacements/{x['id']}", method="DELETE")      # takes the old one off the page, it stays in the library
+        if ((x.get("relationships", {}).get("video") or {}).get("data") or {}).get("id") == vid["id"]: there[x["attributes"]["placementGroup"]] = 1
+        else: api(f"appAssetLibraryPlacements/{x['id']}", method="DELETE")      # takes the old one off this version, it stays in the library
     for g in groups:
-        if g not in there: print(what, "on", g, bool(api("appAssetLibraryPlacements", {"data": {"type": "appAssetLibraryPlacements", "attributes": {"placementType": P, "placementGroup": g}, "relationships": {"image": ak.link("appAssetLibraryImages", img["id"]), "appStoreVersionLocalization": ak.link("appStoreVersionLocalizations", vl["id"])}}})))
+        if g not in there: print(what, "on", g, bool(api("appAssetLibraryPlacements", {"data": {"type": "appAssetLibraryPlacements", "attributes": {"placementType": P, "placementGroup": g}, "relationships": {"video": ak.link(kind, vid["id"]), "appStoreVersionLocalization": ak.link("appStoreVersionLocalizations", vl["id"])}}})))
 
 def new(v):
     app, _, ver, _, _ = page(); a = ver["attributes"]
