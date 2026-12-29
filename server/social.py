@@ -129,13 +129,16 @@ def take(S, name, r, now):
     for x in r.pop("vids", []):
         k = f'{site}:{x["id"]}'; v = S["vids"].setdefault(k, {"pts": []})
         v.update(s=site, t=x["t"] or v.get("t", ""), u=x["u"], at=x["at"], v=x["v"], seen=now)
-        if not v["pts"] or now - v["pts"][-1][0] >= 1800: v["pts"].append([now, x["v"]])
+        if not v["pts"] or now - v["pts"][-1][0] >= (590 if now - x["at"] < DAY else 1790): v["pts"].append([now, x["v"]])
         v["pts"] = [p for p in v["pts"] if p[0] > now - 2 * DAY]
     if r: S["now"][site] = {**S["now"].get(site, {}), **r, "at": now}
 
 def page(S, now):
     vids = sorted((v for v in S["vids"].values() if now - v["seen"] < 3 * DAY), key=lambda v: -v["at"])
-    return {"at": now, "sites": S["now"],
+    newest = {}                                           # each site's newest video (on YouTube the newest Short) also gets its views so far, for growth.html
+    for v in vids:
+        if "watch?v=" not in v["u"]: newest.setdefault(v["s"], {"u": v["u"], "pts": v["pts"] + ([[v["seen"], v["v"]]] if v["seen"] > v["pts"][-1][0] else [])})
+    return {"at": now, "sites": S["now"], "newest": newest,
             "vids": [{"s": v["s"], "t": v["t"], "u": v["u"], "at": v["at"], "v": v["v"], "d": gain(v, now)} for v in vids]}
 
 
