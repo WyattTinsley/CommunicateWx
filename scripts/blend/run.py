@@ -187,7 +187,7 @@ def live(st, maps, end):
         def stuck(*_): raise TimeoutError("this batch is stuck")
         signal.signal(signal.SIGALRM, stuck); signal.alarm(1500)         # a frozen helper must never hold up the rest of the run
         try:
-            with Pool(4, fresh) as P: P.map(read, H, chunksize=1); H[0] <= 24 and extra.readings(); beside(P, H)
+            with Pool(4, fresh) as P: b = time.time(); P.map(read, H, chunksize=1); c = time.time(); H[0] <= 24 and extra.readings(); beside(P, H); print(f"  hours {H[0]} to {H[-1]}: read {c - b:.0f} s, extras {time.time() - c:.0f} s", flush=True)
             with Pool(4) as P: r = build(P, H); P.map(more.combine, [(h, r[h]["t2"]) for h in H])
             Q = {**R, **r}; maps.R = Q; maps.totals(); e = maps.make(maps.Run, list(Q), states=False)      # the single states are half of the work: they come when the whole run is in
             if st and not publish(st, [e]): break
