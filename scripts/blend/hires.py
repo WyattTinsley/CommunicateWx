@@ -260,7 +260,9 @@ def main():
     if not todo: return False
     run, SET = todo; DIR = os.environ.get("BLEND_DIR") or f"/tmp/aimodel/{run:%Y%m%d%H}-hr-{SET}"; os.makedirs(f"{DIR}/out", exist_ok=True); b = time.time(); print("making", run, SET, flush=True); where = Place(run)
     part = int(os.environ.get("PART") or 0); parts = ask_help(st, a[1]) if st and not part else []
-    T = make(); print("made", round(time.time() - b), "s", flush=True); e = draw({h: T[h] for h in SHOW}, SET, st, parts, part); print("drawn", round(time.time() - b), "s", flush=True)
+    T = make(); print("made", round(time.time() - b), "s", flush=True)
+    if st and not part and not parts: parts = ask_help(st, a[1])                          # GitHub was busy at the start: maybe not any more
+    e = draw({h: T[h] for h in SHOW}, SET, st, parts, part); print("drawn", round(time.time() - b), "s", flush=True)
     if st and not part:
         publish(st, e, SET); import grade; p6 = lambda h: sum(T[x]["apcp1"] for x in range(h - 5, h + 1)) if h % 6 == 0 else None
         grade.save(st, "cwxhr", run, SET, sorted(T), LAT, LON, lambda h: {"t": T[h]["t2m"], "u": T[h]["u10"], "v": T[h]["v10"], "p": p6(h)})
