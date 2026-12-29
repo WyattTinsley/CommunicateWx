@@ -1,0 +1,43 @@
+name: Our AI model
+# Makes CommunicateWeather's own AI model (scripts/blend/run.py) and its maps for the hidden page aimodel.html.
+# One machine at a time per version, so the other models' maps keep theirs. Each start waits for the data it needs.
+on:
+  schedule:
+    - cron: "5 3,9,15,21 * * *"     # live: hour by hour with the GFS and AI GFS, out from about 3 h 31 min after the run time
+    - cron: "20 5,11,17,23 * * *"   # first: with the Euro AI, out about 5 h 25 min to 5 h 50 min after
+    - cron: "25 0,12 * * *"         # full, 18Z and 06Z: with the GFS and Euro AI ensembles, out about 6 h 35 min after
+    - cron: "55 7,19 * * *"         # full, 00Z and 12Z: with the Euro and its ensemble too, out about 8 h 25 min after
+  workflow_dispatch:
+    inputs:
+      stage: { description: "live, first or full (empty: whatever is due)", default: "" }
+      run: { description: "run time, like 2026122900 (empty: the newest)", default: "" }
+      prefix: { description: "test only: storage folder, like ltest/ (the page is left alone)", default: "" }
+concurrency:
+  group: aimodel-${{ inputs.prefix }}${{ inputs.stage || github.event.schedule }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 230
+    env:
+      R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+      R2_BUCKET: wyattsweather
+      R2_PUBLIC_URL: https://maps.communicatewx.com
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      STAGE: ${{ inputs.stage || (github.event.schedule == '5 3,9,15,21 * * *' && 'live') || (github.event.schedule == '20 5,11,17,23 * * *' && 'first') || (github.event_name == 'schedule' && 'full') || '' }}
+      RUN: ${{ inputs.run }}
+      PREFIX: ${{ inputs.prefix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.pythonLocation }}
+          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-ai1
+      - run: pip install -q -r requirements.txt lightgbm
+      - run: python -u scripts/blend/run.py "$STAGE" "$RUN" "$PREFIX"

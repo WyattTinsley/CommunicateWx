@@ -39,6 +39,7 @@ function addLane(P,L){const e=L&&L.models&&L.models[0],ms=P.models||[],i=e?ms.fi
   else if(a===b&&(e.nh||0)>(g.nh||0))ms[i]={...g,...e,prev:g.prev}}
 // Europe (scripts/europe.py): its own copy of a run, drawn after the US maps of that run. The page asks for it only once the
 // US map is on screen, or when a link opens a Europe map, so it never holds up the US ones.
+const ownGet=()=>fetch("https://maps.communicatewx.com/aimodel/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);   // our own AI model (scripts/blend/)
 const EU_IDS=["gfs","ifs"],isEu=r=>/^eu(_|$)/.test(r||""),euGet=(id,x="")=>fetch(`https://maps.communicatewx.com/eu/live/lane-${id}${x}.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
 // Until a real photo.jpg is added, show initials in the photo's frame instead of an empty box
 function photoFallback(sel){document.querySelectorAll(sel).forEach(i=>{i.loading="eager";const sw=()=>{if(!i.isConnected)return;const d=h("div",{class:i.className+" photofb","aria-label":i.alt,role:"img",text:(i.alt||"").split(/\s+/).map(w=>w[0]||"").join("").slice(0,2)});i.replaceWith(d)};
@@ -50,11 +51,12 @@ async function loadManifest(){
   if(R&&R.models)R.models.forEach(e=>{const ms=P.models||(P.models=[]),i=ms.findIndex(x=>x.id===e.id);if(i<0){ms.push(e);return}const g=ms[i];
     if(e.hp&&g.hp&&e.tag===g.tag&&e.base!==g.base)ms[i]=mergeSrc(e,g);              // same run: server's big maps + GitHub's close-ups
     else if(!g.tag||(e.tag||"")>g.tag||(e.tag===g.tag&&(e.nh||0)>=(g.nh||0))){if((e.tag||"")>g.tag&&g.hp)e.older=g;ms[i]=e}});   // .older: the last run with every region, used until the new run's close-ups are drawn
+  if(document.body.dataset.own){const X=await ownGet();if(X)P.models=[...X.models,...(P.models||[])]}                     // aimodel.html (hidden test page): our own AI model next to the others
   const AP=P.ap||{};(P.models||[]).forEach(m=>["meteo","hourly"].forEach(k=>{const v=m[k];        // airports are stored once per state; models list state codes
     if(Array.isArray(v)&&typeof v[0]==="string")m[k]=v.filter(st=>AP[st]).map(st=>({st,name:AP[st].name,airports:AP[st].airports}))}));
   return P}
 async function liveStamp(){const [a,b,...c]=await Promise.all([fetch("data/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).catch(()=>null),
-  HAS_SERVER?fetch(LIVE+"/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null,...LANES.map(id=>laneGet(id,"-v"))]);return JSON.stringify([a&&a.v,b&&b.v,c.map(x=>x&&x.v)])}
+  HAS_SERVER?fetch(LIVE+"/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null,...LANES.map(id=>laneGet(id,"-v")),document.body.dataset.own?ownGet().then(X=>X&&{v:X.models.map(m=>m.v+m.nh).join()}):null]);return JSON.stringify([a&&a.v,b&&b.v,c.map(x=>x&&x.v)])}
 // ---- Phone view: on automatically for small screens; anyone can switch it on or off (remembered on this device)
 const PHONE_MQ=matchMedia("(max-width: 760px)");
 const phoneSetting=()=>{try{return localStorage.getItem("cwxPhone")||"auto"}catch(e){return"auto"}};
@@ -237,7 +239,7 @@ async function models(){
   const hp=decodeURIComponent(location.hash.slice(1)).split("/");
   const nowF=m=>{const r=Date.parse((m&&m.run||"")+"Z");return isFinite(r)?Math.max(0,Math.round((Date.now()-r)/3600e3)):0};   // open on the hour closest to now, not the run start
   const IM={on:false,stale:false};                                  // the interactive map (imap.js), a second way to look at every model
-  const S={m:MS.find(x=>x.id===hp[0])||MS.find(x=>x.id==="gfs")||MS[0],r:hp[1],p:hp[2],f:0,pop:false,speed:1,open:{},q:"",playing:false,gen:0};
+  const S={m:MS.find(x=>x.id===hp[0])||D.own&&MS.find(x=>x.id==="cwxai")||MS.find(x=>x.id==="gfs")||MS[0],r:hp[1],p:hp[2],f:0,pop:false,speed:1,open:{},q:"",playing:false,gen:0};
   S.f=nowF(S.m);
   const wantF=/^f(\d+)$/.exec(hp[3]||""),wantRun=/^\d{10}$/.test(hp[4]||"")?hp[4]:null;
   if(wantF)S.f=+wantF[1];

@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 28, 2026
 
+- **Our own AI weather model, test page.** site/aimodel.html shows CommunicateWeather AI with the same maps and controls as the Models page. It corrects and combines the new GFS, AI GFS, Euro AI, Euro and their ensembles of each run, four runs a day, hour by hour with the GFS and better as the Euro models arrive (scripts/blend/, .github/workflows/aimodel.yml). Every run is graded against NOAA's measured temperatures and precipitation. It isn't linked from the site or shown to search engines.
 - **Posting plan page and drop-downs for our social stats.** site/plan.html says when to post next on each site, a week of times, and the hours our own numbers grow the most. Stats and Projected growth now have drop-downs for what to show (followers, new followers, views, likes and more), the site and the time. The totals stay on top.
 - **Projected growth page** next to the social stats page (site/growth.html): where each account's followers could be in 7, 30 and 90 days, when it could reach the next goals, and how close the projection was a day, a week and a month ago.
 
