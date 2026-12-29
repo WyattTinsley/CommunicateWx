@@ -147,7 +147,7 @@ def main():
         try: import learn; learn.fresh(st, f"{J.dir}/learned")  # what it learned from its own misses since (once a month)
         except Exception as e: model.NEW = None; model.learned.cache_clear(); print("using the models in the repo:", type(e).__name__, str(e)[:100], flush=True)
     if os.environ.get("PART"): return team.help_out(st, J, int(os.environ["PART"]))
-    if stage in ("early", "live"): R = live(st, maps, time.time() + 190 * 60)
+    if stage == "live": R = live(st, maps, time.time() + 190 * 60)
     else:
         while m := J.missing():
             if time.time() - t > 100 * 60: raise SystemExit(f"still not out after 100 minutes: {m}")
@@ -160,8 +160,9 @@ def main():
         print("built", round(time.time() - t), "s", flush=True)
         maps.R = R; maps.totals(); parts = team.ask(st, J, R, a[2]) if st else []
         if parts: maps.Run.hours = J.hours; maps.draw(maps.Run, team.share(J, 0)); print("own share drawn", round(time.time() - t), "s", flush=True); print("not delivered:", team.collect(st, J, parts), flush=True)
-        new = [maps.make(maps.Run, J.hours)]; print("run drawn", round(time.time() - t), "s", flush=True)
-        ok = not st or publish(st, new)                        # the run first: the ensemble's maps take a while
+        new = [maps.make(maps.Run, J.hours, states=bool(parts))]; print("run drawn", round(time.time() - t), "s", flush=True)
+        ok = not st or publish(st, new)                        # the country and its regions first, then the single states, then the ensemble
+        if ok and not parts: maps.add_states(maps.Run); new = [maps.make(maps.Run, J.hours)]; print("states drawn", round(time.time() - t), "s", flush=True); ok = not st or publish(st, new)
         if J.fam and ok: maps.member_totals(); new.append(maps.make(maps.Ens, J.hours)); print("ensemble drawn", round(time.time() - t), "s", flush=True); st and publish(st, new[1:])
         json.dump(new, open(f"{J.dir}/new.json", "w"))
     if st and len(R) == len(J.hours): st.put(f"score/{run:%Y%m%d%H}-{stage}.npz", score.pack(J, R), "application/octet-stream"); score.update(st)

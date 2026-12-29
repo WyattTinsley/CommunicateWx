@@ -39,7 +39,10 @@ function addLane(P,L){const e=L&&L.models&&L.models[0],ms=P.models||[],i=e?ms.fi
   else if(a===b&&(e.nh||0)>(g.nh||0))ms[i]={...g,...e,prev:g.prev}}
 // Europe (scripts/europe.py): its own copy of a run, drawn after the US maps of that run. The page asks for it only once the
 // US map is on screen, or when a link opens a Europe map, so it never holds up the US ones.
-const ownGet=()=>fetch("https://maps.communicatewx.com/aimodel/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);   // our own AI model (scripts/blend/)
+// Our AI model may use Google's WeatherNext 3, whose terms don't allow offering it in these countries, so it isn't on the page there. Cloudflare says which country the visitor is in.
+const NO_AI=["JP","KR","ID","CU","IR","KP","UA"];let ownAt;
+const ownGet=async()=>{const c=await(ownAt=ownAt||fetch("/cdn-cgi/trace").then(r=>r.ok?r.text():"").then(t=>(/^loc=(\w+)/m.exec(t)||[])[1]).catch(()=>""));if(NO_AI.includes(c))return null;
+  return fetch("https://maps.communicatewx.com/aimodel/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)};   // our own AI model (scripts/blend/)
 const ownOn=()=>document.body.dataset.page==="models";
 const EU_IDS=["gfs","ifs"],isEu=r=>/^eu(_|$)/.test(r||""),euGet=(id,x="")=>fetch(`https://maps.communicatewx.com/eu/live/lane-${id}${x}.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
 // Until a real photo.jpg is added, show initials in the photo's frame instead of an empty box
