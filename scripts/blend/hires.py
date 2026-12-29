@@ -99,7 +99,7 @@ def step(h):
     if h % 6 == 0:
         F = feat.step(value, where.P, h, v.hour, doy, True); N = list(F); q = np.maximum(ask("pr", F, N), 0) ** 2; o["q"] = q.astype("f4"); W = [n for n in N if n not in feat.PLAIN]
         o["snow"] = (np.clip(ask("snow", F, W), 0, 40) * np.nan_to_num(F["px"]) / 25.4).astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hga" if np.isfinite(F[m + "p"]).any()])
-        o["nose"] = np.nan_to_num(np.nanmax(np.stack([np.where(where.P["oro"] > z, -99, F[f"tm{l}"]) for l, z in ((925, 760), (850, 1450), (700, 3000))]), 0)).astype("f4")
+        o["type"] = ask("type", F, learned("type").feature_name()).astype("f4")       # odds of rain, snow, freezing rain, sleet, from airports' reports
         o["sum"] = {k: F[k] for k in feat.SUM}
     Z.clear(); return h, o
 def odds(a):
@@ -112,6 +112,10 @@ def odds(a):
 def spread(q, parts):
     """The amounts single forecasts have, laid out where ours puts the precipitation: an average is too flat."""
     s = np.sort(parts.ravel())[::-1]; n = len(parts); a = s[n // 2::n][:q.size]; o = np.argsort(-(q + 1e-6 * parts.mean(0)), kind="stable"); r = np.empty(q.size, "f4"); r[o] = a; return .5 * r + .5 * q * float(a.mean() / max(q.mean(), 1e-6))
+def kind(a, b, f, t):
+    """0 rain, 1 snow, 2 freezing rain, 3 sleet, for an hour a share f of the way between two 6-hourly looks. t: our 2 m temperature (K)."""
+    c = ((b if a is None else (1 - f) * a + f * b) * np.array([1, 1, 1.5, 1], "f4")).argmax(1)
+    return np.where((c == 2) & (t > 273.65), 0, np.where((c == 0) & (t < 272.6), 2, c))      # freezing rain needs freezing air, and rain at 31 F and below freezes
 def make():
     """{hour: fields} for hours 1 to 48."""
     with Pool(4, feeds.fresh) as P: P.map(read, range(1, LAST + 1), chunksize=1)
@@ -121,12 +125,12 @@ def make():
     T = {}; tot = snow = ice = 0; z = lambda k, h: value(k, h)
     for e in range(6, LAST + 1, 6):
         P6 = spread(C[e]["q"], C[e]["parts"]); hrs = range(e - 5, e + 1); H = {h: np.maximum(z("h_tp", h) - (z("h_tp", h - 1) if h > 1 else 0), 0) for h in hrs}
-        w = {h: uf(H[h].reshape(where.shape), 5).ravel() + .15 * P6 / 6 + 1e-4 for h in hrs}; s = sum(w.values()); near = np.clip(C[e]["snow"] / np.maximum(P6 / 25.4 * 5, 1e-3), 0, 1)       # how much of it falls as snow
+        w = {h: uf(H[h].reshape(where.shape), 5).ravel() + .15 * P6 / 6 + 1e-4 for h in hrs}; s = sum(w.values())
         for h in hrs:
             a = min(max(h, 3), LAST) // 3 * 3; b = min(a + 3, LAST); f = 0 if a == b else np.clip((h - a) / 3, 0, 1); cor = lambda k: (1 - f) * C[a]["c_" + k] + f * C[b]["c_" + k]
-            t = z("h_t2", h) + cor("t2"); d = np.minimum(z("h_d2", h) + cor("d2"), t); g = np.maximum(z("h_gu", h) + cor("gust"), np.hypot(z("h_u", h), z("h_v", h))); p = P6 * w[h] / s; wb = feat.wet(t - 273.15, d - 273.15)
-            sn = C[e]["snow"] * w[h] / s; frz = (near < .35) & (t < 273.15) & (wb < 0) & (C[e]["nose"] > 0); c = np.where(near >= .35, 1, np.where(frz, 2, 0)); wetp = p > .1; tot = tot + p; snow = snow + sn * 2.54; ice = ice + p * frz
-            T[h] = {k: np.where(where.none, np.nan, x).reshape(where.shape).astype("f4") for k, x in dict(t2m=t, d2m=d, gust=g, u10=z("h_u", h), v10=z("h_v", h), msl=z("h_msl", h), refc=z("h_refc", h), cape=z("h_cape", h), z500=z("h_z5", h), z1000=z("h_z10", h), apcp=6 * p, apcp1=p, crain=(c == 0) & wetp, csnow=(c == 1) & wetp, cfrzr=(c == 2) & wetp, cicep=0 * p, qpf_tot=tot, snow_ai=snow, frzr_tot=ice).items() if x is not None}
+            t = z("h_t2", h) + cor("t2"); d = np.minimum(z("h_d2", h) + cor("d2"), t); g = np.maximum(z("h_gu", h) + cor("gust"), np.hypot(z("h_u", h), z("h_v", h))); p = P6 * w[h] / s
+            sn = C[e]["snow"] * w[h] / s; c = kind(C[e - 6]["type"] if e > 6 else None, C[e]["type"], (h - e + 6) / 6, t); frz = c == 2; wetp = p > .1; tot = tot + p; snow = snow + sn * 2.54; ice = ice + p * frz
+            T[h] = {k: np.where(where.none, np.nan, x).reshape(where.shape).astype("f4") for k, x in dict(t2m=t, d2m=d, gust=g, u10=z("h_u", h), v10=z("h_v", h), msl=z("h_msl", h), refc=z("h_refc", h), cape=z("h_cape", h), z500=z("h_z5", h), z1000=z("h_z10", h), apcp=6 * p, apcp1=p, crain=(c == 0) & wetp, csnow=(c == 1) & wetp, cfrzr=(c == 2) & wetp, cicep=(c == 3) & wetp, qpf_tot=tot, snow_ai=snow, frzr_tot=ice).items() if x is not None}
         if e in O:
             g = lambda v: np.where(where.none, np.nan, v).reshape(where.shape).astype("f4"); T[e].update(snow24_ai=g(sum(C[x]["snow"] for x in w4(e)) * 2.54), snow_hi24=g(O[e]["hi"] * 2.54), **{f"ps{n}_24": g(O[e][f"p{n}"]) for n in (3, 6, 12)})
         for h in hrs: Z.pop(h - 1, None)
