@@ -126,12 +126,15 @@ def own(a):
 
 SKIP0 = set(models._SKIP_REGIONS)
 INDEX = {}                                                      # what this machine has packed so far (a live run comes in parts)
+def draw(S, hours, procs=4):
+    """Draws some hours of one model. Hours already drawn are kept."""
+    models.build_regions(); models._SKIP_REGIONS = SKIP0 | ({k for k, g in models.REGIONS.items() if g["group"] == "States"} if S is Ens else set())      # the ensemble without single states: they'd add half an hour
+    models.SOURCES[S.id] = S; work = Path(J.dir) / "maps"
+    S.params_only = [p["id"] for p in models.PARAMS if S is Run or p["id"] not in SKIP]
+    for n in models.render_hours(S.id, work / "frames", J.run, list(hours), work / "cache", procs=procs)[:12]: print("  ", S.id, n, flush=True)
 def make(S, hours, procs=4):
     """Draws one model's hours and packs them the way the site reads them. Hours already drawn are kept. Returns its entry for the page."""
-    models.build_regions(); models._SKIP_REGIONS = SKIP0 | ({k for k, g in models.REGIONS.items() if g["group"] == "States"} if S is Ens else set())      # the ensemble without single states: they'd add half an hour
-    S.hours = list(hours); models.SOURCES[S.id] = S; work = Path(J.dir) / "maps"; fr, cache = work / "frames", work / "cache"; tag = f"{J.run:%Y%m%d%H}"
-    S.params_only = [p["id"] for p in models.PARAMS if S is Run or p["id"] not in SKIP]
-    for n in models.render_hours(S.id, fr, J.run, S.hours, cache, procs=procs)[:12]: print("  ", S.id, n, flush=True)
+    S.hours = list(hours); draw(S, S.hours, procs); work = Path(J.dir) / "maps"; fr, cache = work / "frames", work / "cache"; tag = f"{J.run:%Y%m%d%H}"
     entry, _ = models.assemble(S.id, work / "site", J.run, cache, S.hours)
     if S is Ens: entry.get("grid", {}).pop("k_thk", None)                    # thickness lines on the Interactive map would need the real 1000 mb heights
     if S is Ens:

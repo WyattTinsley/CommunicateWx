@@ -1,5 +1,5 @@
 name: Our AI model
-run-name: "Our AI model: ${{ inputs.stage || (github.event.schedule == '40 2,8,14,20 * * *' && 'early') || (github.event.schedule == '5 3,9,15,21 * * *' && 'live') || (github.event.schedule == '20 5,11,17,23 * * *' && 'first') || (github.event_name == 'schedule' && 'full') || 'whatever is due' }}${{ inputs.prefix && ' (test)' || '' }}"
+run-name: "Our AI model: ${{ inputs.stage || (github.event.schedule == '40 2,8,14,20 * * *' && 'early') || (github.event.schedule == '5 3,9,15,21 * * *' && 'live') || (github.event.schedule == '20 5,11,17,23 * * *' && 'first') || (github.event_name == 'schedule' && 'full') || 'whatever is due' }}${{ inputs.prefix && ' (test)' || '' }}${{ inputs.part && ', help with drawing' || '' }}"
 # Makes CommunicateWeather's own AI model (scripts/blend/run.py) and its maps for the hidden page aimodel.html.
 # One machine at a time per version, so the other models' maps keep theirs. Each start waits for the data it needs.
 # GitHub's timer often runs late (Dec 29 2026: 1 h 52 min), so the site builds start it too (update.yml). A second start finds nothing due and stops.
@@ -15,11 +15,13 @@ on:
       stage: { description: "early, live, first or full (empty: whatever is due)", default: "" }
       run: { description: "run time, like 2026122900 (empty: the newest)", default: "" }
       prefix: { description: "test only: storage folder, like ltest/ (the page is left alone)", default: "" }
+      part: { description: "leave empty. A run in the making asks for help with its drawing (team.py)", default: "" }
 concurrency:
-  group: aimodel-${{ inputs.prefix }}${{ inputs.stage || (github.event.schedule == '40 2,8,14,20 * * *' && 'early') || (github.event.schedule == '5 3,9,15,21 * * *' && 'live') || (github.event.schedule == '20 5,11,17,23 * * *' && 'first') || (github.event_name == 'schedule' && 'full') }}
+  group: aimodel-${{ inputs.part }}${{ inputs.prefix }}${{ inputs.stage || (github.event.schedule == '40 2,8,14,20 * * *' && 'early') || (github.event.schedule == '5 3,9,15,21 * * *' && 'live') || (github.event.schedule == '20 5,11,17,23 * * *' && 'first') || (github.event_name == 'schedule' && 'full') }}
   cancel-in-progress: false
 permissions:
   contents: read
+  actions: write        # to ask for two helpers
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -34,6 +36,8 @@ jobs:
       STAGE: ${{ inputs.stage || (github.event.schedule == '40 2,8,14,20 * * *' && 'early') || (github.event.schedule == '5 3,9,15,21 * * *' && 'live') || (github.event.schedule == '20 5,11,17,23 * * *' && 'first') || (github.event_name == 'schedule' && 'full') || '' }}
       RUN: ${{ inputs.run }}
       PREFIX: ${{ inputs.prefix }}
+      PART: ${{ inputs.part }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

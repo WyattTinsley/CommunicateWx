@@ -142,10 +142,11 @@ def main():
     a = sys.argv[1:] + ["", "", ""]; run = datetime.strptime(a[1], "%Y%m%d%H") if a[1] else None; st = Store(a[2]) if os.environ.get("R2_ENDPOINT") else None
     stage, run = pick(st, a[0], run)
     if not stage: print("nothing due"); return
-    J = Job(stage, run); print("making", stage, run, flush=True); import maps, score; maps.J = more.J = extra.J = ptype.J = J; t = time.time()
+    J = Job(stage, run); print("making", stage, run, flush=True); import maps, score, team; maps.J = more.J = extra.J = ptype.J = J; t = time.time()
     if st:
         try: import learn; learn.fresh(st, f"{J.dir}/learned")  # what it learned from its own misses since (once a month)
         except Exception as e: model.NEW = None; model.learned.cache_clear(); print("using the models in the repo:", type(e).__name__, str(e)[:100], flush=True)
+    if os.environ.get("PART"): return team.help_out(st, J, int(os.environ["PART"]))
     if stage in ("early", "live"): R = live(st, maps, time.time() + 190 * 60)
     else:
         while m := J.missing():
@@ -157,7 +158,9 @@ def main():
         print("extras read", round(time.time() - t), "s", flush=True)
         with Pool(4) as P: R = build(P, J.hours); P.map(more.combine, [(h, R[h]["t2"]) for h in J.hours])
         print("built", round(time.time() - t), "s", flush=True)
-        maps.R = R; maps.totals(); new = [maps.make(maps.Run, J.hours)]; print("run drawn", round(time.time() - t), "s", flush=True)
+        maps.R = R; maps.totals(); parts = team.ask(st, J, R, a[2]) if st else []
+        if parts: maps.Run.hours = J.hours; maps.draw(maps.Run, team.share(J, 0)); print("own share drawn", round(time.time() - t), "s", flush=True); print("not delivered:", team.collect(st, J, parts), flush=True)
+        new = [maps.make(maps.Run, J.hours)]; print("run drawn", round(time.time() - t), "s", flush=True)
         ok = not st or publish(st, new)                        # the run first: the ensemble's maps take a while
         if J.fam and ok: maps.member_totals(); new.append(maps.make(maps.Ens, J.hours)); print("ensemble drawn", round(time.time() - t), "s", flush=True); st and publish(st, new[1:])
         json.dump(new, open(f"{J.dir}/new.json", "w"))
