@@ -2,7 +2,7 @@
 
 Every version of a run writes the same file, verif/own/<model>/<run>.json, so the last one counts, like the finished run of the other models."""
 import json, os, numpy as np
-P = [tuple(x) for x in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "towns.json")))]
+P = [tuple(x[:3]) for x in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "towns.json")))]
 def save(st, mid, run, stage, H, lat, lon, field):
     """field(h) -> {"t": K, "u": m/s, "v": m/s, "p": mm in the 6 hours ending at h}, on the grid lat x lon. What's missing stays empty."""
     at = [(n, int(np.abs(lat - a).argmin()), int(np.abs(lon - o).argmin())) for n, a, o in P if min(lat) <= a <= max(lat) and min(lon) <= o <= max(lon)]
