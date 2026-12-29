@@ -42,7 +42,7 @@ def main():
     except s3.exceptions.NoSuchKey: days = {}
     _, kid, iss = ak.four(); token = ak.token(kid, iss)
     last = dt.datetime.now(ZoneInfo("America/Los_Angeles")).date() - dt.timedelta(1)
-    want = [str(FIRST + dt.timedelta(i)) for i in range((last - FIRST).days + 1)]
+    want = [str(FIRST + dt.timedelta(i)) for i in range((last - FIRST).days + 1)] or [str(last)]      # before the first full day this only checks that Apple takes the key and the number
     days = merge(days, {d: report(d, vendor, token) for d in want if d not in days or d in want[-FRESH:]})
     if not days: print("Apple has no report yet."); return
     s3.put_object(Bucket=B, Key=OUT, Body=json.dumps({"at": int(time.time()), "days": list(days.items())}).encode(), ContentType="application/json", CacheControl="no-store")
