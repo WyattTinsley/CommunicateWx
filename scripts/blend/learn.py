@@ -6,6 +6,7 @@ used as the exam: a model only goes live (R2 aimodel/learned/, read by run.py) i
 data/ in the repo stays the starting point; deleting aimodel/learned/ goes back to it."""
 import gzip, io, json, os, sys, tempfile, time, numpy as np, lightgbm as lgb
 from datetime import datetime, timedelta
+from functools import lru_cache
 from multiprocessing import Pool
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 import model, score
@@ -22,6 +23,8 @@ def cases(z, h, k, T):
         M = n.split("-")
         if any(m not in ens for m in M) or (n == "gfs" and k == "pr"): continue
         F = [ens[m].astype("f4") for m in M]; ok = np.isfinite(t) & (F[-1] > -1 if k == "pr" else F[-1] > 100); F = [np.where(ok, f, F[0]) for f in F]; X, b = model.feats(k, F, h, v, model.learned(n)[1]); yield n, X, b, F, ok, t
+@lru_cache(None)
+def loaded(f): return lgb.Booster(model_file=f)
 def one(a):
     """Training rows of one run, or its exam marks when the new trees are given."""
     f, truths, new = a; tag = datetime.strptime(os.path.basename(f)[:10], "%Y%m%d%H"); z = dict(np.load(f)); R = []
@@ -32,9 +35,9 @@ def one(a):
             for n, X, b, F, ok, t in cases(z, h, k, T):
                 if new is None:
                     i = np.flatnonzero(ok.ravel() & (np.random.default_rng(int(tag.timestamp()) + h).random(ok.size) < KEEP)); R.append((n, k, np.c_[X[i], (t - b).ravel()[i] if k == "t2" else t.ravel()[i]].astype("f4"))); continue
-                if (n, k) not in new: continue
+                if not os.path.exists(g := f"{new}/{k}-{n}.txt"): continue
                 w = (WT * ok); t = np.where(ok, t, 0)
-                for who, g in (("old", model.learned(n)[0][k]), ("new", new[n, k])):
+                for who, g in (("old", model.learned(n)[0][k]), ("new", loaded(g))):
                     p = g.predict(X, num_threads=1).reshape(b.shape); p = b + p if k == "t2" else model.sm(model.pmm(model.sm(np.maximum(p, 0), 3), F), 3); A, B = (p >= 1.27) & ok, (t >= 1.27) & ok
                     R.append((n, k, who, float((w * abs(p - t)).sum()), float(w.sum()), int((A & B).sum()), int((A | B).sum())))
     return R
@@ -54,14 +57,13 @@ def study(files, truths):
     days = sorted({os.path.basename(f)[:10] for f in files}); cut = datetime.strptime(days[-1], "%Y%m%d%H") - timedelta(days=EXAM); at = lambda f: datetime.strptime(os.path.basename(f)[:10], "%Y%m%d%H")
     gap = timedelta(days=2); early = [f for f in files if at(f) < cut - gap]; late = [f for f in files if at(f) >= cut]; print(len(early), "runs to learn from,", len(late), "for the exam", flush=True)
     before = {v: T for v, T in truths.items() if v < cut}      # nothing measured during the exam week may be learned from
-    D = {}
-    with Pool(4) as P:
+    D = {}; S = {}; tmp = tempfile.mkdtemp()
+    with Pool(4) as P:                                         # one pool for both halves: LightGBM hangs in processes started after it has trained
         for R in P.imap_unordered(one, [(f, {v: T for v, T in before.items() if timedelta(0) < v - at(f) <= timedelta(days=15)}, None) for f in early]):
             for n, k, d in R: D.setdefault((n, k), []).append(d)
-    new = {q: grow(model.learned(q[0])[0][q[1]], q[1], np.concatenate(d)) for q, d in D.items() if sum(map(len, d)) > 60000 and q[1] in model.learned(q[0])[0]}
-    S = {}
-    with Pool(4) as P:
-        for R in P.imap_unordered(one, [(f, {v: T for v, T in truths.items() if timedelta(0) < v - at(f) <= timedelta(days=15)}, new) for f in late]):
+        new = {q: grow(model.learned(q[0])[0][q[1]], q[1], np.concatenate(d)) for q, d in D.items() if sum(map(len, d)) > 60000 and q[1] in model.learned(q[0])[0]}
+        for (n, k), g in new.items(): g.save_model(f"{tmp}/{k}-{n}.txt")
+        for R in P.imap_unordered(one, [(f, {v: T for v, T in truths.items() if timedelta(0) < v - at(f) <= timedelta(days=15)}, tmp) for f in late]):
             for n, k, who, *x in R: S[n, k, who] = S.get((n, k, who), 0) + np.array(x)
     out = {}
     for q, g in new.items():
