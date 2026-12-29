@@ -193,6 +193,7 @@ N = 3                                                           # machines that 
 def ask_help(st, prefix):
     """Two more machines make the same forecast and draw a third of the hours each."""
     try:
+        import team
         if "GH_TOKEN" not in os.environ: return []
         busy = sum(team.api(f"actions/runs?status={s}&per_page=1")["total_count"] for s in ("queued", "requested")); print("runs waiting for a machine:", busy, flush=True)
         if busy: return []
