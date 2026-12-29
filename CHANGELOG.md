@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 29, 2026
 
+- **A new share picture for communicatewx.com/app.** It said "No app store". Now it says the app is on the App Store.
 - **An Android section on Home and the get-the-app page.** It says the Android app is being tested and points to the web app until it's on Google Play. On Android phones it comes first. The tester link goes in `ANDROID_TEST` (site/app.js).
 - **The iPhone app is out.** The CommunicateWeather iPhone app is on the App Store. It's free, with no ads and no sign-up.
 - **The website, condensed.** Home opens with the app, then big buttons for Radar, Models, Meteograms and Forecast, one line for your town, and the latest maps. The 18-hour, week and "what changed" boxes moved to My Forecast, which is now five tabs. Models and Meteograms have fewer rows of buttons. The top bar is the same as before.
