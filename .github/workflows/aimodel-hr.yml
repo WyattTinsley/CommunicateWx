@@ -1,6 +1,6 @@
 name: Our short-range AI model
-run-name: "Our short-range AI model: ${{ inputs.set || 'whatever is due' }}${{ inputs.prefix && ' (test)' || '' }}"
-# Makes CommunicateWeather AI Short Range (scripts/blend/hires.py): the eastern US, hour by hour to 48 h on a 2-mile grid.
+run-name: "Our short-range AI model: ${{ inputs.set || 'whatever is due' }}${{ inputs.prefix && ' (test)' || '' }}${{ inputs.part && ', help with drawing' || '' }}"
+# Makes CommunicateWeather AI Short Range (scripts/blend/hires.py): the lower 48 states, hour by hour to 48 h on a 2-mile grid.
 # Three versions of each run: h (HRRR), hg (+ GFS), hga (+ Euro AI). The site builds start each one when it's due
 # (update.yml); the timer here is the backup, and a second start finds nothing due and stops.
 on:
@@ -13,11 +13,13 @@ on:
       set: { description: "h, hg or hga (empty: whatever is due)", default: "" }
       run: { description: "run time, like 2026122900 (empty: the newest)", default: "" }
       prefix: { description: "test only: storage folder, like ltest/ (the page is left alone)", default: "" }
+      part: { description: "leave empty. A run in the making asks for help with its drawing", default: "" }
 concurrency:
-  group: aimodel-hr-${{ inputs.prefix }}
+  group: aimodel-hr-${{ inputs.prefix }}${{ inputs.part }}
   cancel-in-progress: false
 permissions:
   contents: read
+  actions: write        # to ask for helpers
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -32,6 +34,8 @@ jobs:
       SET: ${{ inputs.set }}
       RUN: ${{ inputs.run }}
       PREFIX: ${{ inputs.prefix }}
+      PART: ${{ inputs.part }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

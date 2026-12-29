@@ -2696,9 +2696,13 @@ def ptype_fields(A, lon, lat, R):
         n = max(5, int(round(7.0 / res)) | 1)
         x0, x1, y0, y1 = R["ext"]; LOs = np.where(lon > 180, lon - 360, lon)
         mf = np.where(np.isfinite(msl), msl, np.nanmean(msl) if np.isfinite(msl).any() else 1013.0)
+        mean_ = gaussian_filter(mf, n / 2.0) if n < 60 else None
+        if mean_ is None:                                      # a very fine grid: the same smooth average from every st-th point, far quicker
+            st = n // 20; m_ = gaussian_filter(mf[::st, ::st], n / 2.0 / st)
+            gi, gj = np.arange(mf.shape[0]) / st, np.arange(mf.shape[1]) / st; mean_ = np.apply_along_axis(lambda r_: np.interp(gj, np.arange(m_.shape[1]), r_), 1, m_)
+            mean_ = np.apply_along_axis(lambda c_: np.interp(gi, np.arange(m_.shape[0]), c_), 0, mean_)
         for kind, fn, cmp in (("H", maximum_filter, 1), ("L", minimum_filter, -1)):
             ext_ = fn(mf, size=n, mode="nearest")
-            mean_ = gaussian_filter(mf, n / 2.0)
             ii, jj = np.where(np.isfinite(msl) & (mf == ext_) & (cmp * (mf - mean_) > 2.0))
             for i, j in zip(ii, jj):
                 if x0 + .5 < LOs[j] < x1 - .5 and y0 + .5 < lat[i] < y1 - .5: hl.append((kind, float(LOs[j]), float(lat[i]), float(msl[i, j])))
