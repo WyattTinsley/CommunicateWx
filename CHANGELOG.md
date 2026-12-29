@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 29, 2026
 
+- **Our short-range model learned from more snowstorms.** Its snowfall now also trained on 181 runs from the winters of 2021 to 2024. It was a little closer in our test, most of all on 10 inches or more.
 - **A public scoreboard for our AI models.** site/scoreboard.html grades our models, the big ones and the National Weather Service on the same airports, with test results, live grades by day, storm reports (starting with the Virginia snow our models missed), the closest model by town and a guess-tomorrow's-high game that stays on your device. The NWS hourly forecast is now saved four times a day for grading, and our short-range model is compared on eastern airports only (scripts/verify.py, site/scoreboard.js, site/storms.json).
 - **A short-range version of our own AI model.** CommunicateWeather AI Short Range (Models, Short-range) covers the eastern US for 2 days, every hour for the first and every 3 hours after, about every 2 miles, from the HRRR, GFS and Euro AI of the same run time. In our test on storms it had not seen it beat each of them on temperature and snowfall. New maps: the high end for snow (1 in 10 chance of more) and the chance of 3, 6 and 12 inches in 24 hours (scripts/blend/hires.py).
 - **Our own AI models are graded too.** The Model accuracy page now checks them against airport reports like every other model (scripts/blend/grade.py).
