@@ -1,7 +1,7 @@
 [
  {
   "date": "2026-12-29",
-  "items": [["new", "CommunicateWeather AI: our own AI weather model is now on the Models page, under Global, with its ensemble under Ensembles. It combines and corrects the newest GFS, Euro and AI model runs, four times a day out to 16 days. It is experimental and not an official forecast."]]
+  "items": [["new", "CommunicateWeather AI: our own AI weather model is now on the Models page, under Global, with its ensemble under Ensembles. It combines and corrects the newest GFS, Euro and AI model runs, four times a day out to 16 days. It is experimental and not an official forecast."], ["improved", "Models menu: GFS More Maps and Euro More Maps moved to their own Other section under Global, and GFS Satellite is now under Ocean."]]
  },
  {
   "date": "2026-12-26",

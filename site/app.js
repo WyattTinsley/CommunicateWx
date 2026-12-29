@@ -758,7 +758,8 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
 // (AI Single, Ensembles) that opens a second row with that group's models.
 // Three dropdowns: short-range (hours to 2–3 days), global (out to 1–2 weeks, AI models at the end) and ensembles.
 const MGROUPS=[{k:"short",label:"Short-range",soon:[]},{k:"global",label:"Global",soon:[]},{k:"ocean",label:"Ocean",soon:[]},{k:"trop",label:"Tropical",soon:[],always:true,empty:"No storms active right now. The HAFS hurricane model shows up here when one forms."},{k:"ens",label:"Ensembles",soon:["ECMWF EPS","ECMWF AIFS Ens","CMC GEPS","NOAA AIGEFS"]},{k:"long",label:"Long Range",soon:[]}];
-const SHORT_IDS=["hrrr","rrfs","rrfsplus","rgem","nbm","nam","nam3k","hrw"],TROP_IDS=["hafs","hafsb"],LONG_IDS=["gefsx","cfs"],OCEAN_IDS=["gfswave"];
+const SHORT_IDS=["hrrr","rrfs","rrfsplus","rgem","nbm","nam","nam3k","hrw"],TROP_IDS=["hafs","hafsb"],LONG_IDS=["gefsx","cfs"],OCEAN_IDS=["gfswave","gfssat"],OTHER_IDS=["gfsplus","ifsplus"];
+const mrank=m=>OTHER_IDS.includes(m.id)?2:m.ai?1:0,MHEAD=["","AI models","Other"];                                    // order inside a menu: physics models, AI models, then the "More maps" sets
 const mgroup=m=>OCEAN_IDS.includes(m.id)?"ocean":m.long||LONG_IDS.includes(m.id)?"long":(m.tropical||TROP_IDS.includes(m.id))?"trop":m.ens?"ens":(m.short||SHORT_IDS.includes(m.id))?"short":"global";
 function modelTabs(MS,cur,pick,soon=[]){
   if(D.page==="meteo")return nlModelTabs(MS,cur,pick);
@@ -775,8 +776,8 @@ function modelTabs(MS,cur,pick,soon=[]){
   const btn=(m,c)=>h("button",{text:m.name,"aria-current":c&&m.id===c.id?"true":false,onclick(){pick(m)}});
   function open(G){
     const c=cur();openK=G.k;
-    const gm=MS.filter(m=>mgroup(m)===G.k).sort((a,b)=>(!!a.ai)-(!!b.ai));   // physics models first, then AI
-    menu.replaceChildren(h("div",{class:"mmh",text:G.label}),...gm.flatMap((m,i)=>[...(m.ai&&!(gm[i-1]||{}).ai&&i>0?[h("div",{class:"mmh",text:"AI models"})]:[]),h("button",{role:"menuitemradio","aria-checked":m.id===c.id?"true":"false",text:m.name,onclick(){openK=null;menu.hidden=true;if(m!==cur())pick(m);render()}})]),
+    const gm=MS.filter(m=>mgroup(m)===G.k).sort((a,b)=>mrank(a)-mrank(b));   // physics models first, then AI, then Other
+    menu.replaceChildren(h("div",{class:"mmh",text:G.label}),...gm.flatMap((m,i)=>[...(i>0&&mrank(m)>mrank(gm[i-1])?[h("div",{class:"mmh",text:MHEAD[mrank(m)]})]:[]),h("button",{role:"menuitemradio","aria-checked":m.id===c.id?"true":"false",text:m.name,onclick(){openK=null;menu.hidden=true;if(m!==cur())pick(m);render()}})]),
       ...G.soon.filter(n=>!MS.some(m=>m.name===n)).map(n=>h("button",{role:"menuitem",disabled:true,text:n+" · coming soon"})),
       ...(!gm.length&&G.empty?[h("p",{class:"mmempty",text:G.empty})]:[]));
     if(typeof isPhone==="function"&&isPhone()){menu.classList.add("msheet");menu.style.left=menu.style.top="";if(menu.parentElement!==document.body)document.body.append(scrim,menu);
@@ -802,8 +803,8 @@ function nlModelTabs(MS,cur,pick){
   const seg=h("div",{class:"nl-seg",role:"tablist","aria-label":"Model groups"}),chips=h("div",{class:"nl-chips",role:"group","aria-label":"Models"}),el=h("div",{class:"mtabwrap nl-mt"},[seg,chips]);
   let showK=null;
   function render(){const c=cur(),g=mgroup(c);if(!showK)showK=g;
-    seg.replaceChildren(...MGROUPS.filter(G=>MS.some(m=>mgroup(m)===G.k)).map(G=>h("button",{role:"tab","aria-selected":String(showK===G.k),"data-k":G.k,onclick(){showK=G.k;render();if(mgroup(cur())!==G.k){const f=MS.filter(m=>mgroup(m)===G.k).sort((a,b)=>(!!a.ai)-(!!b.ai))[0];if(f)pick(f)}}},[G.label])));
-    const gm=MS.filter(m=>mgroup(m)===showK).sort((a,b)=>(!!a.ai)-(!!b.ai)),G=MGROUPS.find(x=>x.k===showK)||{soon:[]};
+    seg.replaceChildren(...MGROUPS.filter(G=>MS.some(m=>mgroup(m)===G.k)).map(G=>h("button",{role:"tab","aria-selected":String(showK===G.k),"data-k":G.k,onclick(){showK=G.k;render();if(mgroup(cur())!==G.k){const f=MS.filter(m=>mgroup(m)===G.k).sort((a,b)=>mrank(a)-mrank(b))[0];if(f)pick(f)}}},[G.label])));
+    const gm=MS.filter(m=>mgroup(m)===showK).sort((a,b)=>mrank(a)-mrank(b)),G=MGROUPS.find(x=>x.k===showK)||{soon:[]};
     chips.replaceChildren(...gm.map(m=>h("button",{text:m.name,"aria-current":m.id===c.id?"true":false,onclick(){if(m!==cur())pick(m);showK=mgroup(m);render()}})),
       ...G.soon.filter(n=>!MS.some(m=>m.name===n)).map(n=>h("button",{text:n,disabled:true,title:"Coming soon"})))}
   render();return {el,render}}
