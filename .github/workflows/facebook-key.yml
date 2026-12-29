@@ -1,0 +1,17 @@
+name: Send the Facebook key to the server
+# Run by hand after adding or changing the secret FB_TOKEN. See server/facebook.py.
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  send:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q cryptography boto3 requests && python server/facebook.py
+        env:
+          FB_TOKEN: ${{ secrets.FB_TOKEN }}
+          R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
