@@ -170,7 +170,7 @@ class MainActivity : ComponentActivity() {
     private fun withPlace(then: (Boolean) -> Unit) {
         if (has(permission.ACCESS_COARSE_LOCATION)) return then(true)
         wantsPlace = then
-        askPlace.launch(arrayOf(permission.ACCESS_COARSE_LOCATION, permission.ACCESS_FINE_LOCATION))
+        askPlace.launch(arrayOf(permission.ACCESS_COARSE_LOCATION))   // Google allows exact location only where an app truly needs it, and names weather as one that does not
     }
 
     private fun withNotes(then: (Boolean) -> Unit) {

@@ -1,0 +1,26 @@
+name: App downloads
+# Puts Apple's daily download count where stats.html can read it (ios/downloads.py). Apple's report is out about 16:00 UTC.
+on:
+  schedule: [{ cron: "23 16,18,21 * * *" }]
+  workflow_dispatch: {}
+permissions: { contents: read }
+concurrency: { group: app-downloads }
+jobs:
+  read:
+    if: github.ref == 'refs/heads/main'      # the key is only used on what is merged
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q boto3 && python3 ios/downloads.py
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_VENDOR: ${{ secrets.ASC_VENDOR }}
+          R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      - run: rm -f "$RUNNER_TEMP/key.p8"
+        if: always()

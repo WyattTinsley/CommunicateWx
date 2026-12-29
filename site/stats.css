@@ -1,5 +1,5 @@
 /* communicatewx.com/stats.html, growth.html and plan.html */
-:root{color-scheme:dark;--card:#12263f;--line:#2a4262;--dim:#a9bbd0;--fb:#338ced;--yt:#e76624;--tt:#00a888}
+:root{color-scheme:dark;--card:#12263f;--line:#2a4262;--dim:#a9bbd0;--fb:#338ced;--yt:#e76624;--tt:#00a888;--app:#8a6fe8}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:#0a1b30;color:#fff;font:16px/1.4 Barlow,Arial,sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:1180px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}

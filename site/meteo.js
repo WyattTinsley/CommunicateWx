@@ -839,7 +839,7 @@ function meteo(){
     // Final mockup: title row with the airport and run as pills; the airport list opens under its pill
     const apBtn=h("button",{class:"nl-apbtn","aria-expanded":"false",onclick(e){e.stopPropagation();const o=!right.classList.contains("nl-open");right.classList.toggle("nl-open",o);apBtn.setAttribute("aria-expanded",String(o));if(o)setTimeout(()=>right.querySelector("input")?.focus(),30)}}),runSlot=h("div",{class:"nl-runslot"});
     const apWrap=h("div",{class:"nl-apwrap"},[apBtn,right]),h1=app.querySelector("main h1, #app>h1")||app.querySelector("h1"),row=h("div",{class:"nl-mtitle nl-meteotitle"});
-    h1.before(row);row.append(h1,apWrap,runSlot);
+    h1.before(row);row.append(h1,apWrap,MT.el,runSlot);
     document.addEventListener("pointerdown",e=>{if(!apWrap.contains(e.target)){right.classList.remove("nl-open");apBtn.setAttribute("aria-expanded","false")}});
     right.addEventListener("click",e=>{if(e.target.closest(".pi")){right.classList.remove("nl-open");apBtn.setAttribute("aria-expanded","false")}});
     nlSync=()=>{const a=find(S.ap);apBtn.textContent=a?`${a.n} (${a.id}) ▾`:"Pick an airport ▾";const rl=left.querySelector(".mrunl");runSlot.replaceChildren(...(rl?[rl]:[]))}}

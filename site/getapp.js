@@ -13,6 +13,11 @@ else{
   addEventListener("beforeinstallprompt",e=>{e.preventDefault();bip=e;if(and&&!inapp)show("prompt")});
   addEventListener("appinstalled",()=>show("done"));
   $("inst").onclick=async()=>{const e=bip;if(!e)return show("");bip=null;e.prompt();const r=await e.userChoice.catch(()=>({}));if(r.outcome!=="accepted")show("")};
-  $("copy").onclick=()=>(navigator.clipboard?navigator.clipboard.writeText("https://communicatewx.com/app"):Promise.reject()).then(()=>$("copy").textContent="Copied",()=>$("copy").textContent="communicatewx.com/app")}
+  $("copy").onclick=()=>(navigator.clipboard?navigator.clipboard.writeText("https://communicatewx.com/app"):Promise.reject()).then(()=>$("copy").textContent="Copied",()=>$("copy").textContent="communicatewx.com/app");
+  // Counts this visit and a tap on the App Store button, once each per visit: which of the two and what kind of site it came from, nothing else (server/alerts.py, for stats.html)
+  const h=(document.referrer.match(/^[\w-]+:\/\/([^/:]+)/)||[])[1]||"",is=d=>h===d||h.endsWith("."+d);
+  const from=/Instagram/i.test(ua)||is("instagram.com")?"ig":/FBAN|FBAV|FB_IAB/.test(ua)||is("facebook.com")||is("fb.com")?"fb":/TikTok|musical_ly|Bytedance/i.test(ua)||is("tiktok.com")?"tt":is("youtube.com")||h==="com.google.android.youtube"?"yt":/Twitter/i.test(ua)||is("t.co")||is("x.com")?"x":is("communicatewx.com")?"site":/(^|\.)google\./.test(h)?"google":"other";
+  const tell=w=>{if(navigator.webdriver||!navigator.sendBeacon)return;try{if(sessionStorage.getItem("cwx."+w))return;sessionStorage.setItem("cwx."+w,"1")}catch(e){}navigator.sendBeacon("https://alerts.communicatewx.com:8443/v1/tap",JSON.stringify({w,f:from}))};
+  tell("visit");all('a[href*="apps.apple.com"]').forEach(a=>a.addEventListener("click",()=>tell("store")))}
 if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 }

@@ -7,6 +7,9 @@ watcher.py keeps it running; it waits for Apple's push key (server/alerts_key.py
             what each phone asked for, once. A second loop beside it, so it can never hold up a warning, sends the morning
             summary and says when tomorrow's forecast has changed a lot.
 
+It also counts visits to communicatewx.com/app and taps on its App Store button (/v1/tap): totals an hour and nothing about who,
+put on R2 as social/clicks.json for communicatewx.com/stats.html.
+
 Everything it keeps is in one SQLite file, STATE/alerts.db: no names, no accounts. A phone that deleted the app is removed
 when Apple says so, and one that hasn't checked in for 60 days is removed too.
 Tests: python server/test_alerts.py"""
@@ -38,7 +41,8 @@ class Store:
             CREATE TABLE IF NOT EXISTS zone(spot TEXT PRIMARY KEY, codes TEXT NOT NULL, at INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS grid(spot TEXT PRIMARY KEY, url TEXT NOT NULL, at INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS told(token TEXT, place TEXT, day TEXT, hi REAL, snow REAL, at INTEGER, PRIMARY KEY(token, place, day));
-            CREATE TABLE IF NOT EXISTS seen(id TEXT PRIMARY KEY, kind TEXT NOT NULL, la REAL NOT NULL, lo REAL NOT NULL, at INTEGER NOT NULL);""")
+            CREATE TABLE IF NOT EXISTS seen(id TEXT PRIMARY KEY, kind TEXT NOT NULL, la REAL NOT NULL, lo REAL NOT NULL, at INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS tap(hour INTEGER, what TEXT, src TEXT, n INTEGER NOT NULL, PRIMARY KEY(hour, what, src));""")
 
     def run(self, sql, *a):
         with self.lock: return self.db.execute(sql, a).fetchall()
@@ -68,6 +72,12 @@ class Store:
         """[lat, lon, kind, minutes ago, its public name] of the last hour and a half, newest first. Older ones are deleted."""
         now = int(time.time()); self.run("DELETE FROM seen WHERE at<?", now - REPORTS_KEPT)
         return [[la, lo, k, (now - at) // 60, ref(i, at)] for la, lo, k, at, i in self.run("SELECT la, lo, kind, at, id FROM seen ORDER BY at DESC LIMIT 4000")]
+
+    def tap(self, what, src): self.run("INSERT INTO tap VALUES(?,?,?,1) ON CONFLICT(hour, what, src) DO UPDATE SET n=n+1", int(time.time()) // 3600 * 3600, what, src)
+    def taps(self):
+        """{"hours": [[hour, visits, App Store taps], ...], "from": {where visits came from: how many}}, everything since counting began."""
+        return {"hours": [list(x) for x in self.run("SELECT hour, SUM(CASE WHEN what='visit' THEN n ELSE 0 END), SUM(CASE WHEN what='store' THEN n ELSE 0 END) FROM tap GROUP BY hour ORDER BY hour")],
+                "from": dict(self.run("SELECT src, SUM(n) FROM tap WHERE what='visit' GROUP BY src"))}
 
     def tidy(self):
         now = int(time.time()); self.run("DELETE FROM sent WHERE at<? AND what<>'hello'", now - 14 * 86400); self.run("DELETE FROM zone WHERE at<?", now - 30 * 86400)
@@ -106,6 +116,15 @@ def clean_report(j):
     except Exception as e: raise ValueError(type(e).__name__)
 
 
+# ------------------------------------------------------------------ the get-the-app page
+FROM = ("fb", "ig", "yt", "tt", "x", "google", "site", "other")
+def publish(store, s3, last):
+    """The page's counts, on R2 whenever they changed. Returns what was put there."""
+    now = store.taps()
+    if now != last: s3.put_object(Bucket=alerts_key.BUCKET, Key="social/clicks.json", Body=json.dumps({"at": int(time.time()), **now}, separators=(",", ":")).encode(), ContentType="application/json", CacheControl="no-store")
+    return now
+
+
 # ------------------------------------------------------------------ sign-up
 class Signup(http.server.BaseHTTPRequestHandler):
     store = None; hits = collections.defaultdict(collections.deque); lock = threading.Lock(); timeout = 15; list = (0, b"")
@@ -135,6 +154,12 @@ class Signup(http.server.BaseHTTPRequestHandler):
         except ValueError: n = 0
         if not 0 < n <= 8192: return self.answer(413)
         body = self.rfile.read(n)
+        if self.path == "/v1/tap":                            # its own limit, so visits never use up an address's sign-ups
+            if self.busy(60, "tap "): return self.answer(429)
+            try: j = json.loads(body); what, src = j["w"], j["f"]
+            except (ValueError, KeyError, TypeError): return self.answer(400)
+            if what not in ("visit", "store") or src not in FROM: return self.answer(400)
+            self.store.tap(what, src); return self.answer(200)
         if self.busy(): return self.answer(429)
         try:
             j = json.loads(body)
@@ -509,10 +534,12 @@ def main():
     while not key: time.sleep(60); key = alerts_key.fetch(STATE, s3) if alerts_key.sent(s3) else None
     if not CERT.exists(): log("waiting for the certificate")
     while not CERT.exists(): time.sleep(60)
-    store = Store(STATE / "alerts.db"); s = Sender(store, Apple(key)); serve(store); threading.Thread(target=s.calm, daemon=True).start(); log("running,", len(store.phones()), "phones"); k = 0
+    store = Store(STATE / "alerts.db"); s = Sender(store, Apple(key)); serve(store); threading.Thread(target=s.calm, daemon=True).start(); log("running,", len(store.phones()), "phones"); k = 0; put = None
     while True:
         t = time.time(); s.step()
         if k % 720 == 0: store.tidy()
+        try: put = publish(store, s3, put)
+        except Exception as e: log("couldn't save the app page's counts:", type(e).__name__)
         try:
             if k % 10 == 9 and alerts_key.sent(s3): log("a new push key is here, starting again"); return
         except Exception as e: log("couldn't look for a new key:", type(e).__name__)
