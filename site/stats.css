@@ -45,3 +45,4 @@ option{background:#16304f;color:#fff}
 .tag{display:inline-block;background:#16304f;border-radius:99px;padding:4px 12px;font-size:15px;margin-top:10px}
 @media(max-width:560px){.drops label{flex:1 1 140px}.week td b{font-size:16px}.next .big{font-size:34px}nav.pick a{padding:0 13px}.sites{grid-template-columns:minmax(0,1fr)}}
 .why .do{display:block;font-size:18px;margin-top:8px}.site.next .big{margin-top:10px}
+.vid{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.8em;margin-top:8px;color:#fff}.range b{color:#fff;font-size:18px}

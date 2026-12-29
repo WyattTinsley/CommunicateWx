@@ -32,6 +32,9 @@ s.take(S, "ytv", {"vids": [{**old, "v": 160}]}, NOW + D + 60)
 assert [v["d"] for v in s.page(S, NOW + D + 60)["vids"] if v["v"] == 160] == [60]
 assert S["now"]["yt"]["f"] == 5 and S["now"]["yt"]["at"] == NOW               # the video list alone doesn't make the followers look newer
 
+new = s.page(S, NOW + D + 60)["newest"]["yt"]
+assert new["u"] == "u" and new["pts"][-1] == [NOW, 7], new
+
 P = [[t, 1, None] for t in range(NOW - 100 * D, NOW, 600)]; T = s.thin(P, NOW)
 assert T[-1] == P[-1] and T[0] == P[0] and 1700 < len(T) < 2000, len(T); assert s.thin(T, NOW) == T
 print("social: all good")

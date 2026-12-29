@@ -3,7 +3,7 @@ const SOCIAL=(()=>{
 const BASE="https://maps.communicatewx.com/social/",EVERY=60e3,DAY=86400,ET="America/New_York",$=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),n=x=>x==null?"–":Math.round(x).toLocaleString("en-US");
 const short=x=>x==null?"–":x<1e4?n(x):new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:1}).format(x);
-const near=x=>{const m=x<1000?10:x<1e4?100:x<1e5?1000:x<1e6?1e4:1e5;return x<1e5?n(Math.round(x/m)*m):short(Math.round(x/m)*m)};     // a guess isn't good to the last digit
+const near=x=>{const m=x<1000?10:x<1e4?100:x<1e5?1000:x<1e6?1e4:1e5;return x<1e6?n(Math.round(x/m)*m):short(Math.round(x/m)*m)};     // a guess isn't good to the last digit
 const day=t=>new Date(t*1e3).toLocaleDateString("en-US",{month:"short",day:"numeric"}),clock=t=>new Date(t*1e3).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}),full=t=>`${day(t)}, ${clock(t)}`;
 const east=(t,o)=>new Date(t*1e3).toLocaleString("en-US",{timeZone:ET,...o}),hourET=t=>+east(t,{hour:"numeric",hourCycle:"h23"}),hr=h=>`${h%12||12} ${h<12?"AM":"PM"}`;
 const SITES=[["fb","Facebook","followers"],["yt","YouTube","subscribers"],["tt","TikTok","followers"]];
