@@ -1,5 +1,6 @@
 """Fills in the App Store page through Apple's web API (used by .github/workflows/ios-store.yml), from ios/store/listing.json and the pictures beside it.
   store.py look          says what the page has now, changes nothing
+  store.py new 1.0.1     starts that version when the newest one is already out, then says what the page has
   store.py fill [build]  texts, pictures, category, age rating, price, country and the reviewer's note, and attaches that build
 It can't send the app to Apple's reviewers: that click is Wyatt's. The reviewer's contact details are never printed, because these logs are public.
 The privacy answers and the trader question can't be set this way."""
@@ -29,7 +30,7 @@ def patch(kind, id, attrs=None, rel=None):
 
 def page():
     app = get(f"apps?filter[bundleId]={ak.APP}", must=True)[0]
-    info = [x for x in get(f"apps/{app['id']}/appInfos", must=True)][0]
+    info = sorted(get(f"apps/{app['id']}/appInfos", must=True), key=lambda x: x["attributes"].get("appStoreState") == "READY_FOR_SALE")[0]      # the one being worked on, before the one that's out
     ver = get(f"apps/{app['id']}/appStoreVersions?filter[platform]=IOS&limit=1", must=True)[0]
     return app, info, ver, get(f"appInfos/{info['id']}/appInfoLocalizations", must=True)[0], get(f"appStoreVersions/{ver['id']}/appStoreVersionLocalizations", must=True)[0]
 
@@ -51,10 +52,10 @@ def look():
 
 def pictures(vl):
     sets = [s for s in get(f"appStoreVersionLocalizations/{vl['id']}/appScreenshotSets") or [] if s["attributes"]["screenshotDisplayType"] == SHOTS]
-    files = sorted(HERE.glob("*.jpg")); sid = sets[0]["id"] if sets else None
+    files = sorted(HERE.glob("[0-9][0-9].png")); sid = sets[0]["id"] if sets else None
     old = get(f"appScreenshotSets/{sid}/appScreenshots?limit=50") or [] if sid else []
     if [(x["attributes"]["fileName"], x["attributes"].get("sourceFileChecksum")) for x in old] == [(f.name, hashlib.md5(f.read_bytes()).hexdigest()) for f in files]: return print("pictures: already there")
-    if any(x["attributes"]["fileName"] not in {f.name for f in files} for x in old): return BAD.append("pictures") or print("::error::there are other pictures in the slot, so nothing was replaced")
+    if any(x["attributes"]["fileName"].split(".")[0] not in {f.stem for f in files} for x in old): return BAD.append("pictures") or print("::error::there are other pictures in the slot, so nothing was replaced")
     for x in old: api(f"appScreenshots/{x['id']}", method="DELETE")      # only ones this script put there
     if not sid:
         r = api("appScreenshotSets", {"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": SHOTS}, "relationships": {"appStoreVersionLocalization": ak.link("appStoreVersionLocalizations", vl["id"])}}})
@@ -101,6 +102,13 @@ def wide(app, vl, what, word):
     for g in groups:
         if g not in there: print(what, "on", g, bool(api("appAssetLibraryPlacements", {"data": {"type": "appAssetLibraryPlacements", "attributes": {"placementType": P, "placementGroup": g}, "relationships": {"image": ak.link("appAssetLibraryImages", img["id"]), "appStoreVersionLocalization": ak.link("appStoreVersionLocalizations", vl["id"])}}})))
 
+def new(v):
+    app, _, ver, _, _ = page(); a = ver["attributes"]
+    if a["versionString"] == v: return print("version", v, "is already there")
+    if a.get("appStoreState") != "READY_FOR_SALE": ak.stop(f"version {a['versionString']} isn't out yet, so {v} wasn't started")
+    r = api("appStoreVersions", {"data": {"type": "appStoreVersions", "attributes": {"platform": "IOS", "versionString": v, "releaseType": "MANUAL"}, "relationships": {"app": ak.link("apps", app["id"])}}})
+    print("version", v, "started" if r else "NOT started")
+
 def fill(build):
     app, info, ver, il, vl = page(); t = lambda *k: {x: TEXT[x] for x in k}
     if ver["attributes"].get("appStoreState") not in ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED"): ak.stop("the version can't be edited now")
@@ -108,7 +116,7 @@ def fill(build):
     patch("appInfos", info["id"], rel={"primaryCategory": ak.link("appCategories", "WEATHER")})
     patch("apps", app["id"], {"contentRightsDeclaration": "USES_THIRD_PARTY_CONTENT"})
     patch("appStoreVersions", ver["id"], {**t("copyright"), "releaseType": "MANUAL"})
-    patch("appStoreVersionLocalizations", vl["id"], t("description", "keywords", "promotionalText", "supportUrl", "marketingUrl"))
+    patch("appStoreVersionLocalizations", vl["id"], t("description", "keywords", "promotionalText", "supportUrl", "marketingUrl", *(["whatsNew"] if ver["attributes"]["versionString"] != "1.0" else [])))      # the first version has no "What's New"
     r = get(f"appStoreVersions/{ver['id']}/appStoreReviewDetail"); note = {"notes": TEXT["notes"], "demoAccountRequired": False}
     if r and r["attributes"].get("notes") == note["notes"]: print("reviewer's note: already there")
     elif r: patch("appStoreReviewDetails", r["id"], note)
@@ -139,6 +147,7 @@ def ages(now):
 
 if __name__ == "__main__":
     team, kid, iss = ak.four(); TOKEN = ak.TOKEN = ak.token(kid, iss)
+    if sys.argv[1] == "new": new(sys.argv[2])
     if sys.argv[1] == "fill": fill(sys.argv[2] if len(sys.argv) > 2 else ""); print("---- now it has"); time.sleep(20)
     look()
     if BAD: ak.stop("not saved or not read: " + ", ".join(BAD))
