@@ -2,11 +2,14 @@
 temperature and precipitation maps). Trained once for each set of models that can be there at one time.
 data/ holds what was learned; how it was trained is in PROJECT_NOTES.md."""
 import os, gzip, numpy as np, lightgbm as lgb
+from datetime import timedelta
 from functools import lru_cache
 from scipy.ndimage import uniform_filter
 from feeds import LAT, LON, IN
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"
 SETS = [s.split("-") for s in ("gfs-ifs-aifs", "gfs-aifs", "gfs-aigfs", "gfs")]        # each trained on its own; the first one whose models are all there is used
+# To hour 48 there is a set with the HRRR in it too (gfs-hrrr when the AI GFS is the second model).
+HR = ("gfs-ifs-aifs-hrrr", "gfs-aifs-hrrr", "gfs-hrrr"); AG = (.35, .4)       # AG: the AI GFS's part of temperature and precipitation next to gfs-hrrr
 sm = lambda a, n: uniform_filter(a, n, mode="nearest")
 _g = np.load(D + "grid.npz"); DOY = _g["doy"]; ORO = _g["oro"].astype("f4"); _n = _g["normal"]      # normals 1990-2019: (day, 00/06/12/18Z, lat, lon)
 la, lo = [a.ravel() for a in np.meshgrid(LAT[IN[0]], LON[IN[1]], indexing="ij")]
@@ -17,7 +20,7 @@ def out(a, like): b = like.copy(); b[IN] = a; return EDGE * b + (1 - EDGE) * lik
 def learned(n):
     """What was learned for one set of models: the two temperature/precipitation models, usual temperature misses, weights."""
     z = np.load(f"{D}fix-{n}.npz"); trees = {k: lgb.Booster(model_str=gzip.open(f, "rt").read()) for k in ("t2", "pr") if os.path.exists(f := f"{D}{k}-{n}.txt.gz")}
-    return trees, {h: z[f"b{h}"].astype("f4") / 100 for h in (0, 6, 12, 18)}, {k: [z[f"{k}{b}"] for b in range(8)] for k in ("msl", "z5")}
+    return trees, {h: z[f"b{h}"].astype("f4") / 100 for h in (0, 6, 12, 18)}, {k: [z[f"{k}{b}"] for b in range(8)] for k in ("msl", "z5") if f"{k}0" in z}
 def bias(m, hour):
     """Model m's usual temperature miss at this hour of the day, from the first set it is in."""
     s = next(s for s in SETS if m in s); b = np.zeros(EDGE.shape, "f4"); b[IN] = learned("-".join(s))[1][hour][s.index(m)]; return b * EDGE
@@ -48,15 +51,40 @@ def corrected(M, R, h, v):
         F = [R[m][k][IN] for m in M]; X, base = feats(k, F, h, v, B); p = trees[k].predict(X, num_threads=1).reshape(base.shape); o[k] = base + p if k == "t2" else sm(pmm(sm(np.maximum(p, 0), 3), F), 3)
     return o
 
-def blend(R, h, v):
-    """R: {model: fields}. The best estimate at hour h (valid time v) from whichever models are there."""
+def ease(ok):
+    """1 well inside an area, 0 outside it."""
+    return np.clip(sm(np.minimum(sm(ok.astype("f4"), 7) * 2 - 1, 1).clip(0), 5), 0, 1) * ok
+def other(X, b, v):
+    """The models our AI wasn't trained with, their usual misses taken out, averaged in: (2 of them count 40%)."""
+    x = np.load(D + "fix-extra.npz") if not hasattr(other, "x") else other.x; other.x = x; n = 0; t = 0
+    for m, f in X.items():
+        if m == "hrrr" or f"{m}{v.hour}" not in x: continue
+        a = f["t2"].copy(); a[IN] += x[f"{m}{v.hour}"] / 100; k = ease(np.isfinite(a)); t = t + k * np.where(np.isfinite(a), a, 0); n = n + k
+    return b if isinstance(n, int) else (3 * b + t) / (3 + n)
+NOW = {6: (.34, .16, -.2), 12: (.19, .02, 0), 18: (.15, .02, 0), 24: (.11, 0, 0)}
+def now_fix(E, h, v):
+    """What the first hours' measured temperatures say about the rest of the day: the GFS and HRRR miss beyond their usual one, fading by hour 24."""
+    e, at = E; _, B, _ = learned("gfs-hrrr"); q = (v - timedelta(hours=h) + timedelta(hours=at)).hour; a, w = q // 6 * 6, q % 6 / 6; u = np.full(e.shape, np.nan, "f4"); u[IN] = ((1 - w) * B[a] + w * B[(a + 6) % 24]).mean(0)
+    d = e - u; k = ease(np.isfinite(d)); d = np.clip(np.where(np.isfinite(d), d, 0), -8, 8); return k * sum(c * (sm(d, n) if n > 1 else d) for c, n in zip(NOW[h], (1, 5, 21)))
+
+def blend(R, h, v, X={}, E=None):
+    """R: {model: fields}. The best estimate at hour h (valid time v) from whichever models are there. X: extra models (extra.py), E: readings from the first hours."""
     M = next(s for s in SETS if all(q in R for q in s)); W = learned("-".join(M))[2]; o = {}
     for k in ("msl", "z5"):
         x = h / 48 - .5; a = x - np.floor(x); w = [W[k][int(np.clip(np.floor(x) + q, 0, 7))] for q in (0, 1)]; o[k] = sum(((1 - a) * p + a * q) * R[m][k] for p, q, m in zip(*w, M))
     o["t85"] = np.mean([R[m]["t85"] for m in M], 0); t = np.mean([R[m]["t2"] for m in M], 0)
     if M == ["gfs", "aigfs"]:        # the AI GFS archive starts in April 2026: too short to train on, and this did better in the Sep-Dec 2026 test
         o["t2"] = out((corrected(["gfs"], R, h, v)["t2"] + (R["aigfs"]["t2"] + bias("aigfs", v.hour))[IN]) / 2, t); o["pr"] = sm(pmm(sm(.3 * R["gfs"]["pr"] + .7 * R["aigfs"]["pr"], 3), [R["gfs"]["pr"], R["aigfs"]["pr"]]), 3)
-    else: c = corrected(M, R, h, v); o["t2"] = out(c["t2"], t); o["pr"] = out(c["pr"], np.mean([R[m]["pr"] for m in M], 0))
+    else: c = corrected(M, R, h, v); o["t2"] = out(c["t2"], t); p = np.mean([R[m]["pr"] for m in M], 0); o["pr"] = out(c["pr"], p) if "pr" in c else p      # the GFS alone: only its temperature was trained
+    H = X.get("hrrr", {}); T = ["gfs", "hrrr"] if M == ["gfs", "aigfs"] else M + ["hrrr"]
+    if h <= 48 and "pr" in H and "-".join(T) in HR:
+        ok = np.isfinite(H["t2"]) & np.isfinite(H["pr"]); f = {k: np.where(ok, H[k], R["gfs"][k]) for k in ("t2", "pr")}; c = corrected(T, {**R, "hrrr": f}, h, v); g = ease(ok)[IN]
+        if M == ["gfs", "aigfs"]: c["t2"] = (1 - AG[0]) * c["t2"] + AG[0] * (R["aigfs"]["t2"] + bias("aigfs", v.hour))[IN]; a = R["aigfs"]["pr"][IN]; c["pr"] = sm(pmm(sm((1 - AG[1]) * c["pr"] + AG[1] * a, 3), [R["gfs"]["pr"][IN], f["pr"][IN], a]), 3)
+        for k in ("t2", "pr"): b = o[k].copy(); b[IN] = g * c[k] + (1 - g) * b[IN]; o[k] = out(b[IN], o[k])
+    if X:
+        o["t2"] = other(X, o["t2"], v); W = [X[m]["pr"] for m in ("gdps",) if "pr" in X.get(m, {})]
+        if W: o["pr"] = pmm(.8 * o["pr"] + .2 * np.mean([np.nan_to_num(w) for w in W], 0), [o["pr"]])
+    if E is not None and h in NOW: o["t2"] = o["t2"] + now_fix(E, h, v)
     return {k: a.astype("f4") for k, a in o.items()}
 
 def kind(t2, t85):

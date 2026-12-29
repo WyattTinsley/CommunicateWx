@@ -41,5 +41,5 @@ jobs:
         with:
           path: ${{ env.pythonLocation }}
           key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-ai1
-      - run: pip install -q -r requirements.txt lightgbm
+      - run: pip install -q -r requirements.txt lightgbm omfiles
       - run: python -u scripts/blend/run.py "$STAGE" "$RUN" "$PREFIX"

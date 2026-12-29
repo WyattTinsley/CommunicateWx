@@ -1,7 +1,7 @@
 [
  {
   "date": "2026-12-29",
-  "items": [["new", "CommunicateWeather AI: our own AI weather model is now on the Models page, under Global, with its ensemble under Ensembles. It combines and corrects the newest GFS, Euro and AI model runs, four times a day out to 16 days. It is experimental and not an official forecast."], ["improved", "Models menu: GFS More Maps and Euro More Maps moved to their own Other section under Global, and GFS Satellite is now under Ocean."]]
+  "items": [["new", "CommunicateWeather AI: our own AI weather model is now on the Models page, under Global, with its ensemble under Ensembles. It combines and corrects the newest GFS, Euro and AI model runs, four times a day out to 16 days. It is experimental and not an official forecast."], ["improved", "Models menu: GFS More Maps and Euro More Maps moved to their own Other section under Global, and GFS Satellite is now under Ocean."], ["new", "CommunicateWeather AI has more maps: wind, gusts, dew point, clouds, storm energy, jet stream, Kuchera snow and more, for every region and state in the lower 48. They arrive with its next runs."], ["improved", "CommunicateWeather AI now also uses the HRRR, RRFS and Canadian models and live temperature readings, and it learned rain, snow, sleet and freezing rain from what airports reported in past storms."], ["new", "CommunicateWeather AI has its own snowfall maps, trained on 1.7 million real snow measurements across the US. Pick AI-trained in the Snow ratio menu."]]
  },
  {
   "date": "2026-12-26",

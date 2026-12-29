@@ -6,11 +6,16 @@ import os, sys, json, numpy as np, xarray as xr
 from datetime import timedelta
 from multiprocessing import Pool
 from pathlib import Path
-os.environ.setdefault("MODEL_REGIONS", "conus,neast,midatl,seast,glakes,umidwest,central,scentral,ohvalley")
+os.environ.setdefault("MODEL_SKIP_REGIONS", "na,nh,s_ak,s_hi")              # past the edge of our map
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import models, pack                                             # noqa: E402  (the site's map code)
 from feeds import LAT, LON, FAM
-from model import kind, sm
+from model import kind, sm, ORO
+import more, ptype, terrain
+models._acc.load = lambda mid, tag, h, _f=models._acc.load: {"t": R[h]["t2"], "lat": LAT, "lon": LON + 360} if mid == "cwxai" else _f(mid, tag, h)      # for the 5, 7 and 10 day averages
+models.AVG_MODELS.add("cwxai")
+BIG = ("tadv850", "fgen700", "pwat_anom", "heatidx", "lapse75")
+for _p in BIG: models.PBYID[_p]["only"] = ["conus"]
 J = None; R = {}                                                # set by run.py; R = {hour: fields of the main run}
 TOT = {}; CREDIT = "Made from NOAA GFS / GEFS and ECMWF IFS / AIFS open data (CC BY 4.0), modified"
 
@@ -19,12 +24,18 @@ def shared(t2, msl, z5, t85, pr): return {"t2m": t2, "msl": msl, "z500": z5, "t8
 
 class Run:
     id, name, res, ai, ens, meteo, hours = "cwxai", "CommunicateWeather AI", "0.25°", True, False, False, []
-    fields = {k: 1 for k in ("t2m", "msl", "z500", "z1000", "t850", "apcp", "crain", "csnow", "cicep", "cfrzr", "qpf_tot", "snow_tot", "qpf24", "snow24", "snow6")}
+    fields = {k: 1 for k in ("t2m", "msl", "z500", "z1000", "t850", "apcp", "crain", "csnow", "cicep", "cfrzr", "qpf_tot", "snow_tot", "qpf24", "snow24", "snow6", "snow_kuch", "snow_ai", "snow24_ai", "frzr_tot", "qpf7d", "snow7d", "d2m", "u10", "v10", "gust", "pwat", "cape", "tcc", "t500", "t700", "z700", "z850", "ushr6", "vshr6", "hlcy3", *(c + l for c in "uv" for l in ("250", "500", "700", "850")))}
+    extras = True
     @classmethod
     def load(cls, run, f, need):
-        r = R[f]; F = shared(r["t2"], r["msl"], r["z5"], r["t85"], r["pr"]); s, ice = kind(r["t2"], r["t85"]); wet = r["pr"] > .05
-        F.update(csnow=s & wet, cfrzr=ice & wet, cicep=0 * r["pr"], crain=~s & ~ice & wet, qpf_tot=TOT[f][0], snow_tot=TOT[f][1], snow6=r["pr"] * s)
+        r = R[f]; F = shared(r["t2"], r["msl"], r["z5"], r["t85"], r["pr"]); P = ptype.shares(f, r["t2"], r["t85"]); top = P.argmax(0); s = P[1]; wet = r["pr"] > .05
+        F.update(crain=(top == 0) & wet, csnow=(top == 1) & wet, cfrzr=(top == 2) & wet, cicep=(top == 3) & wet, qpf_tot=TOT[f][0], snow_tot=TOT[f][1], snow6=r["pr"] * s)
         if f - 24 in TOT or f == 24: a = TOT.get(f - 24, (0, 0)); F.update(qpf24=TOT[f][0] - a[0], snow24=TOT[f][1] - a[1])
+        if f - 168 in TOT or f == 168: a = TOT.get(f - 168, (0, 0)); F.update(qpf7d=TOT[f][0] - a[0], snow7d=TOT[f][1] - a[1])
+        M = more.final(f); M["z1000"] = M.get("z1000", F["z1000"]); F.update({k: v for k, v in M.items() if k in need}); F.update(frzr_tot=TOT[f][3])
+        if TOT[f][2] is not None: F["snow_kuch"] = TOT[f][2]
+        F["snow_ai"] = TOT[f][4]
+        if f - 24 in TOT or f == 24: F["snow24_ai"] = TOT[f][4] - (TOT[f - 24][4] if f > 24 else 0)
         return {k: da(v) for k, v in F.items()}
 
 class Ens:
@@ -42,8 +53,25 @@ OWN = [dict(id="lows", group="Ensemble · Members", label="Where Each Member Put
        dict(id="mem24", group="Ensemble · Members", label="Every Member, Past 24 Hours", units="", popular=True)]
 
 def totals():
-    q = s = 0
-    for h in sorted(R): r = R[h]; q = q + r["pr"]; s = s + r["pr"] * kind(r["t2"], r["t85"])[0]; TOT[h] = (q.copy(), s.copy())
+    q = s = ku = z = ai = 0
+    for h in sorted(R):
+        r = R[h]; P = [ptype.shares(x, R[x]["t2"], R[x]["t85"]) for x in (h - 6, h) if x in R]; a, ice = sum(p[1] for p in P) / len(P), sum(p[2] * (p.argmax(0) == 2) for p in P) / len(P); q = q + r["pr"]; s = s + r["pr"] * a; z = z + r["pr"] * ice; k = ratio(h, r)
+        ku = None if ku is None or k is None else ku + r["pr"] * a * k / 10; n = inches(h, r)
+        ai = ai + r["pr"] * (a if n is None else n / 10); TOT[h] = (q.copy(), s.copy(), ku, z.copy(), ai)
+_K = {}; _I = {}
+def inches(h, r):
+    """Inches of snow for each inch of water, learned from measurements (ptype.py). None, and so 10:1 for that hour, if it can't be worked out."""
+    if h not in _I:
+        try: _I[h] = ptype.inches(h, r, more.final(h))
+        except Exception as e: print("snow ratio", h, type(e).__name__, str(e)[:100], flush=True); _I[h] = None
+    return _I[h]
+def ratio(h, r):
+    """Kuchera snow ratio, like the site's other models (scripts/accum.py): from the warmest air between the ground and 700 mb. None if the temperatures up there couldn't be read."""
+    if h not in _K:
+        m = more.final(h)
+        if "t925" not in m or "t700" not in m: return None
+        t = terrain.warmest({"t925": m["t925"], "t850": r["t85"], "t700": m["t700"]}, ORO); _K[h] = models._acc.kuchera(np.where(ORO > terrain.LEVEL["t925"], np.maximum(t, r["t2"]), t)).astype("f4")
+    return _K[h]
 def member_totals():
     """Every member's precipitation and snow since the start, saved per hour (too big to keep in memory)."""
     q = s = 0
@@ -96,15 +124,16 @@ def own(a):
     pid, h, root = a; import matplotlib.pyplot as plt
     d = Path(root) / Ens.id / "conus" / pid; d.mkdir(parents=True, exist_ok=True); fig = {"lows": lows, "mem24": mem24}[pid](h); models.to_webp(fig, d / f"{h:03d}.webp"); plt.close(fig)
 
-def who(i): return {"gfs": "GFS", "aigfs": "AI GFS", "aifs": "Euro AI"}[i] if isinstance(i, str) else f"GFS member {i - 99}" if i > 99 else f"Euro AI member {i - 49}" if i > 49 else f"Euro member {i + 1}"
+SKIP0 = set(models._SKIP_REGIONS)
 INDEX = {}                                                      # what this machine has packed so far (a live run comes in parts)
 def make(S, hours, procs=4):
     """Draws one model's hours and packs them the way the site reads them. Hours already drawn are kept. Returns its entry for the page."""
+    models.build_regions(); models._SKIP_REGIONS = SKIP0 | ({k for k, g in models.REGIONS.items() if g["group"] == "States"} if S is Ens else set())      # the ensemble without single states: they'd add half an hour
     S.hours = list(hours); models.SOURCES[S.id] = S; work = Path(J.dir) / "maps"; fr, cache = work / "frames", work / "cache"; tag = f"{J.run:%Y%m%d%H}"
-    S.params_only = [p["id"] for p in models.PARAMS if p["id"] not in SKIP]
+    S.params_only = [p["id"] for p in models.PARAMS if S is Run or p["id"] not in SKIP]
     for n in models.render_hours(S.id, fr, J.run, S.hours, cache, procs=procs)[:12]: print("  ", S.id, n, flush=True)
     entry, _ = models.assemble(S.id, work / "site", J.run, cache, S.hours)
-    entry.get("grid", {}).pop("k_thk", None)                    # thickness lines on the Interactive map would need the real 1000 mb heights
+    if S is Ens: entry.get("grid", {}).pop("k_thk", None)                    # thickness lines on the Interactive map would need the real 1000 mb heights
     if S is Ens:
         L = [("lows", h) for h in S.hours if h % 12 == 0] + [("mem24", h) for h in S.hours if h % 24 == 0]
         with Pool(procs) as P: P.map(own, [(p, h, str(fr)) for p, h in L], chunksize=1)
