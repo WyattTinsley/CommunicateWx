@@ -7,39 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<style>
-:root{color-scheme:dark;--card:#12263f;--line:#2a4262;--dim:#a9bbd0;--fb:#338ced;--yt:#e76624;--tt:#00a888}
-*{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:#0a1b30;color:#fff;font:16px/1.4 Barlow,Arial,sans-serif;-webkit-text-size-adjust:100%}
-main{max-width:1180px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
-h1,h2,.big{font-family:"Barlow Condensed",Arial,sans-serif;font-weight:700;line-height:1.05;margin:0}
-h1{font-size:34px}h2{font-size:24px}
-header{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;justify-content:space-between;margin-bottom:16px}
-#when{color:var(--dim);font-variant-numeric:tabular-nums}
-.note{background:#3a2a08;border:1px solid #f2a900;border-radius:14px;padding:10px 14px;margin:0 0 14px}
-.card{background:var(--card);border-radius:20px;padding:18px;min-width:0}
-.sum{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:14px}.sum div+div{border-left:1px solid var(--line);padding-left:18px}
-.sum span,.lab{color:var(--dim);font-size:15px;display:block}.big{font-size:44px;display:block}.sum .big{font-size:38px}
-.sites{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.site h2{display:flex;align-items:center;gap:9px}.dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}
-.site .big{margin-top:12px}.up{color:#7fe0a3;font-weight:600}.gain{min-height:22px;color:var(--dim)}
-.more{display:flex;gap:26px;margin:12px 0 4px}.more b{display:block;font-size:20px}
-.plot{position:relative;height:150px;margin:8px 0;touch-action:pan-y}.plot svg{display:block;width:100%;height:100%;overflow:visible}.plot text{fill:var(--dim);font:13px Barlow,Arial,sans-serif}
-.tip{position:absolute;top:0;pointer-events:none;background:#0a1b30;border:1px solid var(--line);border-radius:10px;padding:5px 9px;font-size:14px;white-space:nowrap}
-.wait{display:grid;place-items:center;height:100%;color:var(--dim);text-align:center;font-size:15px}
-.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:15px;color:var(--dim)}a{color:#9cccff}
-.old{color:#ffc94d}
-.pick{display:flex;flex-wrap:wrap;gap:6px}.pick button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:99px;background:none;color:#fff;font:600 15px Barlow,Arial,sans-serif;cursor:pointer}.pick button[aria-pressed=true]{background:#f2a900;border-color:#f2a900;color:#0a1b30}
-.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;margin:26px 0 12px}
-table{width:100%;border-collapse:collapse}th{text-align:right;color:var(--dim);font-weight:500;font-size:15px;padding:0 0 8px 14px}th:first-child{text-align:left;padding-left:0}
-td{border-top:1px solid var(--line);padding:11px 0 11px 14px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;vertical-align:top}td:first-child{text-align:left;white-space:normal;padding-left:0;width:100%}
-td a{color:#fff;text-decoration:none;overflow-wrap:anywhere}td a:hover{text-decoration:underline}td small{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:14px;margin-top:2px}td small .dot{width:9px;height:9px}
-.about{color:var(--dim);font-size:15px;max-width:70ch;margin:22px 0 0}
-:focus-visible{outline:3px solid #f2a900;outline-offset:2px}
-@media(max-width:860px){.sites{grid-template-columns:1fr}}
-@media(max-width:560px){h1{font-size:30px}.sum{padding:14px}.sum .big{font-size:28px}.sum div+div{padding-left:12px}.sum span{font-size:14px}.pick button{padding:0 13px}td,th{padding-left:10px}}
-</style></head>
+<link rel="stylesheet" href="stats.css"></head>
 <body><main>
+<nav class="pick" aria-label="Pages"><a href="stats.html" aria-current="page">Stats</a><a href="growth.html">Projected growth</a></nav>
 <header><h1>Social stats</h1><div id="when">Loading</div></header>
 <p class="note" id="note" hidden></p>
 <section class="card sum" aria-label="All accounts together"><div><span>Followers</span><b class="big" id="all">–</b></div><div><span>Views</span><b class="big" id="views">–</b></div><div><span>New in 24 h</span><b class="big" id="day">–</b></div></section>
