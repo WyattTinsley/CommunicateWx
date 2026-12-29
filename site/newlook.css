@@ -1449,3 +1449,6 @@ html.nl .vbar .mx-t,html.nl .vbar .mx-b{white-space:nowrap}html.nl .vbar .mx-t[a
 .rs-phead{position:absolute;top:14px;left:14px;z-index:800;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:calc(100% - 90px)}.rs-phead select{max-width:100%;font:600 15px Barlow,sans-serif;padding:8px 12px;border-radius:999px;border:0;background:rgba(10,20,34,.92);color:#fff;cursor:pointer}.rs-pcap{background:rgba(10,20,34,.85);color:#e8eef5;font-size:12.5px;border-radius:999px;padding:3px 10px}
 html.nl .rscope:is(.rs-v2,.rs-v4) .rs-top{right:calc(50% + 14px)}.rscope:is(.rs-v2,.rs-v4) .rsmap .leaflet-control-zoom{display:none}
 html.nl.phone .rscope.rs-v2 .rsmap{right:0;bottom:50%}html.nl.phone .rs-v2 .rs-pane{left:0;top:50%;border-left:0;border-top:3px solid #0a1b30}html.nl.phone .rs-phead{top:8px;left:8px;max-width:calc(100% - 16px)}html.nl.phone .rs-phead select{font-size:13px;padding:6px 10px}html.nl.phone .rs-v2 .rs-phead{max-width:calc(100% - 70px)}html.nl.phone .rscope.rs-v2 .rs-top{right:70px}html.nl.phone .rscope.rs-v4 .nl-bm{display:none}html.nl.phone .rs-v4 .rs-p2 .rs-phead{max-width:calc(100% - 66px)}
+
+/* the note under our own AI model (aimodel.html) */
+.ownote{max-width:900px;margin:18px auto 40px;padding:0 16px}

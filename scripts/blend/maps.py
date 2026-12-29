@@ -101,9 +101,10 @@ INDEX = {}                                                      # what this mach
 def make(S, hours, procs=4):
     """Draws one model's hours and packs them the way the site reads them. Hours already drawn are kept. Returns its entry for the page."""
     S.hours = list(hours); models.SOURCES[S.id] = S; work = Path(J.dir) / "maps"; fr, cache = work / "frames", work / "cache"; tag = f"{J.run:%Y%m%d%H}"
-    ids = [p["id"] for p in models.model_params(S) if p["id"] not in SKIP]
-    for n in models.render_hours(S.id, fr, J.run, S.hours, cache, only=ids, procs=procs)[:12]: print("  ", S.id, n, flush=True)
+    S.params_only = [p["id"] for p in models.PARAMS if p["id"] not in SKIP]
+    for n in models.render_hours(S.id, fr, J.run, S.hours, cache, procs=procs)[:12]: print("  ", S.id, n, flush=True)
     entry, _ = models.assemble(S.id, work / "site", J.run, cache, S.hours)
+    entry.get("grid", {}).pop("k_thk", None)                    # thickness lines on the Interactive map would need the real 1000 mb heights
     if S is Ens:
         L = [("lows", h) for h in S.hours if h % 12 == 0] + [("mem24", h) for h in S.hours if h % 24 == 0]
         with Pool(procs) as P: P.map(own, [(p, h, str(fr)) for p, h in L], chunksize=1)
