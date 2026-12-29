@@ -9,15 +9,15 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="stats.css"></head>
 <body><main>
-<nav class="pick" aria-label="Pages"><a href="stats.html" aria-current="page">Stats</a><a href="growth.html">Projected growth</a></nav>
+<nav class="pick" aria-label="Pages"><a href="stats.html" aria-current="page">Stats</a><a href="growth.html">Growth</a><a href="plan.html">Posting plan</a></nav>
 <header><h1>Social stats</h1><div id="when">Loading</div></header>
 <p class="note" id="note" hidden></p>
 <section class="card sum" aria-label="All accounts together"><div><span>Followers</span><b class="big" id="all">–</b></div><div><span>Views</span><b class="big" id="views">–</b></div><div><span>New in 24 h</span><b class="big" id="day">–</b></div></section>
-<div class="bar"><h2>Accounts</h2><div class="pick" id="span" role="group" aria-label="Chart length"><button data-d="1">24 h</button><button data-d="7" aria-pressed="true">7 days</button><button data-d="30">30 days</button><button data-d="9999">All</button></div></div>
+<div class="bar"><h2>Accounts</h2></div>
+<div class="drops"><label>Show<select id="metric"><option value="f" selected>Followers</option><option value="nf">New followers</option><option value="v">Total views</option><option value="nv">New views</option><option value="pv">Views per video</option><option value="l">Likes</option></select></label><label>Site<select id="site"><option value="" selected>All sites</option><option value="fb">Facebook</option><option value="yt">YouTube</option><option value="tt">TikTok</option></select></label><label>Time<select id="time"><option value="1">24 hours</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="9999">All</option></select></label></div>
 <section class="sites" id="sites"></section>
-<div class="bar"><h2>Videos</h2><div class="pick" id="only" role="group" aria-label="Which account"><button data-s="" aria-pressed="true">All</button><button data-s="fb">Facebook</button><button data-s="yt">YouTube</button><button data-s="tt">TikTok</button></div>
-<div class="pick" id="sort" role="group" aria-label="Order"><button data-k="at" aria-pressed="true">Newest</button><button data-k="v">Most views</button><button data-k="d">Hottest</button></div></div>
+<div class="bar"><h2>Videos</h2><div class="drops"><label>Order<select id="sort"><option value="at" selected>Newest</option><option value="v">Most views</option><option value="d">Hottest</option></select></label></div></div>
 <section class="card"><table><thead><tr><th scope="col">Video</th><th scope="col">Views</th><th scope="col">24 h</th></tr></thead><tbody id="vids"></tbody></table></section>
 <p class="about">These are the public numbers on each profile, checked every minute. Each site updates its own counts at its own pace. YouTube shows views for the whole channel; Facebook and TikTok only show their newest 10 videos, and Facebook rounds big counts. A video's 24 h number fills in after it has been watched here for a day.</p>
 <p class="about">X and Instagram don't show their numbers without signing in, so open them here: <a href="https://x.com/CommunicateWx" target="_blank" rel="noopener">X</a>, <a href="https://www.instagram.com/" target="_blank" rel="noopener">Instagram</a>.</p>
-</main><script src="stats.js"></script></body></html>
+</main><script src="social-lib.js"></script><script src="stats.js"></script></body></html>
