@@ -5,6 +5,10 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 29, 2026
 
+- **An Android section on Home and the get-the-app page.** It says the Android app is being tested and points to the web app until it's on Google Play. On Android phones it comes first. The tester link goes in `ANDROID_TEST` (site/app.js).
+- **The iPhone app is out.** The CommunicateWeather iPhone app is on the App Store. It's free, with no ads and no sign-up.
+- **The website, condensed.** Home opens with the app, then big buttons for Radar, Models, Meteograms and Forecast, one line for your town, and the latest maps. The 18-hour, week and "what changed" boxes moved to My Forecast, which is now five tabs. Models and Meteograms have fewer rows of buttons. The top bar is the same as before.
+- **My Forecast: the rain timeline says when the models disagree.** It used to say "No rain" when the newest hourly model was dry, even if most other model runs had rain that day.
 - **Social stats: ready for Facebook's official access.** Once the Page's own key is added, its numbers come straight from Facebook every minute (server/facebook.py).
 - **Our short-range model now covers the whole lower 48.** CommunicateWeather AI Short Range has maps for the country and four new western regions (Northwest, California and Nevada, Southwest, Rockies) as well as the Plains. In our test on days it had not seen, its western temperatures missed by about 2 degrees, less than the HRRR, GFS and Euro AI. Rain and snow types now learned from 1,194 airports instead of 758. The scoreboard's 48-hour test chart was labeled eastern US by mistake, its numbers were always for the whole country.
 - **Social stats: Facebook numbers.** Facebook began turning the server away when asked every minute, so it is now asked every 3 minutes, and at most 15 minutes pass between tries after a refusal (server/social.py).
