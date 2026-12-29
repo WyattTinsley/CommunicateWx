@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 29, 2026
 
+- **Fixed our AI model stopping at 5 days.** The part that follows the GFS hour by hour froze after its first maps in the 12Z and 18Z runs (two pieces of the program waited on each other forever), so the short early version stayed up for hours. It no longer freezes, a stuck step is restarted, and the page now says "in progress" until all 384 hours are in.
 - **Social stats: the app.** The stats page has a new part for communicatewx.com/app: visits, taps on the App Store button, where visits came from, and Apple's download numbers once they arrive. Our own server counts them as hourly totals, with nothing about who (server/alerts.py, site/getapp.js). The privacy page says so.
 - **A new share picture for communicatewx.com/app.** It said "No app store". Now it says the app is on the App Store.
 - **An Android section on Home and the get-the-app page.** It says the Android app is being tested and points to the web app until it's on Google Play. On Android phones it comes first. The tester link goes in `ANDROID_TEST` (site/app.js).

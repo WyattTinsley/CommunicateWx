@@ -104,7 +104,7 @@ def inches(h, r, m):
         with np.load(f) as q: z = {k: q[k] for k in ("ec", "gfs", "hrrr") if k in q.files}
     s = shares(h, r["t2"], r["t85"])[1]; warm = np.max([t2] + [np.where(ORO > terrain.LEVEL[l], -99, T[l]) for l in T], 0)
     X = np.stack([np.broadcast_to(a, ORO.shape).ravel() for a in (t2, T["t925"], T["t850"], T["t700"], warm, ORO, 0, z.get("ec", s if not z else no), z.get("gfs", s), z.get("hrrr", no), np.log1p(r["pr"]), day if day < 200 else day - 365)], 1).astype("f4")
-    k = np.clip(_m["snow"].predict(X, num_threads=4), 0, 40).reshape(ORO.shape); return np.where((k < .5) | (t2 > 6), 0, k).astype("f4")
+    k = np.clip(_m["snow"].predict(X, num_threads=1), 0, 40).reshape(ORO.shape); return np.where((k < .5) | (t2 > 6), 0, k).astype("f4")
 def shares(h, t2, t85):
     """Share of the precipitation that is rain, snow, freezing rain and sleet, on our temperatures."""
     s, i = kind(t2, t85); o = np.stack([~s & ~i, s, i, np.zeros_like(s)]).astype("f4"); f = f"{J.dir}/d/type{h}.npz"
