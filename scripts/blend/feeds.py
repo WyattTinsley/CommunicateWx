@@ -6,6 +6,7 @@ import json, time, numpy as np, requests, eccodes
 from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
 GFS = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"; GEFS = "https://noaa-gefs-pds.s3.amazonaws.com"; EC = "https://storage.googleapis.com/ecmwf-open-data"
+NOMADS = "https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod"         # NOAA's own server, for GFS hours the cloud copy is late with
 def fresh():
     """New connections (each worker process needs its own)."""
     global S
@@ -53,7 +54,7 @@ def noaa(u, h, cut, keys=KEYS):
             b = get(u, (l[1], int(L[a + 1][1]) - 1 if a + 1 < len(L) else ""))
             if b: o[k] = cut(b)
     return o
-def gfs_url(d, h): return f"{GFS}/gfs.{d:%Y%m%d}/{d:%H}/atmos/gfs.t{d:%H}z.pgrb2.0p25.f{h:03d}"
+def gfs_url(d, h, src=0): return f"{(GFS, NOMADS)[src]}/gfs.{d:%Y%m%d}/{d:%H}/atmos/gfs.t{d:%H}z.pgrb2.0p25.f{h:03d}"
 def gefs_url(d, h, n): return f"{GEFS}/gefs.{d:%Y%m%d}/{d:%H}/atmos/pgrb2ap5/gep{n:02d}.t{d:%H}z.pgrb2a.0p50.f{h:03d}"
 def ec_url(d, h, m, kind): return f"{EC}/{d:%Y%m%d}/{d:%H}z/{m}/0p25/{'oper' if kind == 'fc' else 'enfo'}/{d:%Y%m%d%H}0000-{h}h-{'oper' if kind == 'fc' else 'enfo'}-{kind}"
 
@@ -74,7 +75,7 @@ def there(urls):
     except requests.RequestException: return False
 def out(d, h, m):
     """Is this model's hour h out? Index and data, because the index can land first."""
-    if m == "gfs": return there([gfs_url(d, h) + x for x in (".idx", "")])
+    if m == "gfs": return any(there([gfs_url(d, h, s) + x for x in (".idx", "")]) for s in (0, 1))
     if m == "aigfs": return there([aig_url(d, h, k) + x for k in ("sfc", "pres") for x in (".idx", "")]) or there([aig_url(d, h, k, 1) + x for k in ("sfc", "pres") for x in (".idx", "")])
     return there([ec_url(d, h, DET[m], "fc") + x for x in (".index", ".grib2")])
 
@@ -103,7 +104,7 @@ def aigfs(d, h):
 def single(d, h, m):
     """One model's fields at hour h. pr = rain and melted snow of the last 6 hours, in mm."""
     if m == "aigfs": return need(aigfs(d, h), f"aigfs {h}")
-    if m == "gfs": return need(noaa(gfs_url(d, h), h, crop), f"gfs {h}")
+    if m == "gfs": return need(noaa(gfs_url(d, h), h, crop) or noaa(gfs_url(d, h, 1), h, crop), f"gfs {h}")
     def read(hh, only=None): return {k: crop(get(u, r)) * s for k, _, u, r, s in ec_list(d, hh, DET[m], "fc") if not only or k == only}
     o = read(h)
     if "tp" in o:
