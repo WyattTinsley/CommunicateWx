@@ -1,7 +1,7 @@
 """The public numbers of CommunicateWeather's social accounts, read once a minute for the page communicatewx.com/stats.html.
 
 watcher.py starts this next to the radar and the alerts and starts it again if it stops. It opens the same public pages any
-visitor sees, without signing in, so there are no keys here and nothing private in what it writes:
+visitor sees, without signing in, and writes nothing private. Facebook goes through its own API once Wyatt's Page key is here (facebook.py):
 
   R2 social/now.json    every minute (Facebook is read every 3): followers and views of each account, when each was last read, and the newest videos
   R2 social/past.json   every 10 minutes: {"yt": [[time, followers, views or null], ...], "fb": ..., "tt": ...}, oldest first;
@@ -13,8 +13,9 @@ and less often until it answers again. X and Instagram turn away anyone who isn'
 
 This file watches itself: when an update changes it, it stops, and watcher.py starts the new one.
 Try it without R2:  SOCIAL_OUT=/tmp/x SOCIAL_ONCE=1 python server/social.py        Tests: python server/test_social.py"""
-import datetime as dt, html, json, os, pathlib, re, time, traceback
+import datetime as dt, html, json, os, pathlib, re, sys, time, traceback
 import requests
+import facebook
 
 STATE = pathlib.Path(os.environ.get("CWX_STATE", "/var/lib/cwx"))
 OUT = os.environ.get("SOCIAL_OUT")                        # write to this folder instead of R2 (tests)
@@ -25,6 +26,7 @@ YT_CHANNEL = "UCZEMFHjVHOe25Yrnn6oNW6A"
 HEAD = {"User-Agent": "Mozilla/5.0", "Accept": "text/html", "Accept-Language": "en-US,en;q=0.9"}
 NO_COOKIES = {"SOCS": "CAI"}                             # the map server is in Europe, where YouTube asks about cookies first: this answers "reject all"
 EVERY, FB_EVERY, FEED_EVERY, PAST_EVERY = 60, 180, 300, 600   # seconds between: account numbers, Facebook's (asked every minute, it began answering with its sign-in page on Dec 29), YouTube's video list, history points
+KEY_EVERY = 600                                           # looking for a new Facebook key
 SLOWEST = 900                                             # a site that keeps failing is asked this often
 DAY = 86400
 
@@ -144,35 +146,48 @@ def page(S, now):
 
 # ------------------------------------------------------------------ storage
 _s3 = None
-def put(name, obj):
+def r2():
     global _s3
-    body = json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode()
-    if OUT: (pathlib.Path(OUT) / name).write_bytes(body); return
     if _s3 is None:
         import boto3
         from botocore.config import Config
         _s3 = boto3.client("s3", endpoint_url=os.environ["R2_ENDPOINT"], aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"], aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"],
                            region_name="auto", config=Config(connect_timeout=10, read_timeout=30, retries={"max_attempts": 2}))
-    _s3.put_object(Bucket=BUCKET, Key=PREFIX + name, Body=body, ContentType="application/json", CacheControl="no-store")
+    return _s3
+
+def put(name, obj):
+    body = json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode()
+    if OUT: (pathlib.Path(OUT) / name).write_bytes(body); return
+    r2().put_object(Bucket=BUCKET, Key=PREFIX + name, Body=body, ContentType="application/json", CacheControl="no-store")
+
+def made(): return [pathlib.Path(m.__file__).stat().st_mtime for m in (sys.modules[__name__], facebook)]
 
 def main():
     folder = pathlib.Path(OUT) if OUT else STATE; folder.mkdir(parents=True, exist_ok=True); keep = folder / "social-state.json"
     try: S = json.loads(keep.read_text())
     except FileNotFoundError: S = fresh()
-    me = pathlib.Path(__file__); mine = me.stat().st_mtime
-    due = {k: 0 for k in SITES}; fails = dict.fromkeys(SITES, 0); web = requests.Session(); web.headers.update(HEAD); web.cookies.update(NO_COOKIES); last_past = 0
+    mine = made()
+    due = {k: 0 for k in SITES}; fails = dict.fromkeys(SITES, 0); web = requests.Session(); web.headers.update(HEAD); web.cookies.update(NO_COOKIES); last_past = 0; key, last_key = None, 0
     while True:
         t0 = time.time()
-        if me.stat().st_mtime != mine: log("updated, starting again"); return
+        if made() != mine: log("updated, starting again"); return
+        if not OUT and t0 - last_key >= KEY_EVERY:                 # a new Facebook key may be waiting
+            last_key = t0
+            try:
+                new = facebook.fetch(STATE, r2())
+                if new != key: key = new; due["fb"] = fails["fb"] = 0; log("fb: the Page's own key is in use")
+            except Exception as e: log("fb: looking for the key failed:", type(e).__name__)
         for name, (url, reader, every) in SITES.items():
             if t0 < due[name] - 5: continue
             r = None
             try:
+                if name == "fb" and key:
+                    every = EVERY; take(S, name, facebook.read(key, title), int(time.time())); fails[name] = 0; due[name] = t0 + every; continue
                 r = web.get(url, timeout=20); r.raise_for_status(); r.encoding = "utf-8"
                 take(S, name, reader(r.text), int(time.time())); fails[name] = 0; due[name] = t0 + every
             except Exception as e:
                 fails[name] += 1; due[name] = t0 + min(SLOWEST, every * 2 ** fails[name])
-                if fails[name] in (1, 5) or fails[name] % 24 == 0: log(name, "failed", fails[name], "times:", type(e).__name__, str(e)[:60], f"[{r.status_code} {r.url.split('?')[0][:60]}]" if r is not None else "")
+                if fails[name] in (1, 5) or fails[name] % 24 == 0: log(name, "failed", fails[name], "times:", type(e).__name__, str(e)[:80], f"[{r.status_code} {r.url.split('?')[0][:60]}]" if r is not None else "")
         try:
             now = int(time.time())
             if now - last_past >= PAST_EVERY - 5:

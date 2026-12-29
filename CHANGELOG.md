@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 29, 2026
 
+- **Social stats: ready for Facebook's official access.** Once the Page's own key is added, its numbers come straight from Facebook every minute (server/facebook.py).
 - **Our short-range model now covers the whole lower 48.** CommunicateWeather AI Short Range has maps for the country and four new western regions (Northwest, California and Nevada, Southwest, Rockies) as well as the Plains. In our test on days it had not seen, its western temperatures missed by about 2 degrees, less than the HRRR, GFS and Euro AI. Rain and snow types now learned from 1,194 airports instead of 758. The scoreboard's 48-hour test chart was labeled eastern US by mistake, its numbers were always for the whole country.
 - **Social stats: Facebook numbers.** Facebook began turning the server away when asked every minute, so it is now asked every 3 minutes, and at most 15 minutes pass between tries after a refusal (server/social.py).
 - **Our own AI model now looks at the whole weather pattern** when it decides how far to trust each model's temperatures from day 3 on. In a test on 135 runs since July it took about 4% off the temperature miss on days 3 to 5 and about 7% after that.
