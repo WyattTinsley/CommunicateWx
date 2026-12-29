@@ -150,4 +150,5 @@ def make(S, hours, procs=4, states=True):
     lost = [h for h in S.hours if str(h) not in index["h"]]
     if lost: raise RuntimeError(f"{S.id}: hours not drawn: {lost}")
     d = out / "h" / S.id / tag; d.mkdir(parents=True, exist_ok=True); (d / "index.json").write_text(json.dumps(index, separators=(",", ":"))); n = len(S.hours)
-    entry.update(hp=True, tag=tag, stage=J.stage, nh=n, all=J.hours, all_n=len(J.hours), v=f"{tag}-{J.stage}-{n}-{models.RENDER_VERSION}{'' if states else 'a'}", src="aimodel", wn=S is Run and (Path(J.dir) / "d" / "x-wn-24.npz").exists()); return entry
+    whole = getattr(J, "whole", J.hours)                         # an early version has fewer hours than the whole run: the page says the rest is still coming
+    entry.update(hp=True, tag=tag, stage=J.stage, nh=n, all=whole, all_n=len(whole), v=f"{tag}-{J.stage}-{n}-{models.RENDER_VERSION}{'' if states else 'a'}", src="aimodel", wn=S is Run and (Path(J.dir) / "d" / "x-wn-24.npz").exists()); return entry

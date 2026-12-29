@@ -9,7 +9,7 @@ A run only ever uses data from its own run time, nothing older. Each 00/06/12/18
          stop at hour 144 and their ensemble isn't used). This is the one with ensemble maps.
 
 python run.py [early|live|first|full] [YYYYMMDDHH] [test/ folder prefix]"""
-import os, sys, json, time, numpy as np
+import os, sys, json, signal, time, numpy as np
 from datetime import datetime, timedelta, timezone
 import multiprocessing; from multiprocessing import Pool
 multiprocessing.set_start_method("fork"); os.environ.setdefault("OMP_NUM_THREADS", "1")
@@ -22,7 +22,7 @@ now = lambda: datetime.now(timezone.utc).replace(tzinfo=None)
 
 class Job:
     def __init__(s, stage, run):
-        s.stage, s.run = stage, run; big = run.hour in (0, 12); s.hours = list(range(6, 385, 6)); s.fam = () if stage != "full" else (0, 1, 2) if big else (0, 2)
+        s.stage, s.run = stage, run; big = run.hour in (0, 12); s.hours = s.whole = list(range(6, 385, 6)); s.fam = () if stage != "full" else (0, 1, 2) if big else (0, 2)
         s.last = {"early": {"aicon": 180 if big else 120}, "live": {"gfs": 384, "aigfs": 384}, "first": {"gfs": 384, "aifs": 360}, "full": {"gfs": 384, "aifs": 360, "ifs": 360 if big else 144}}[stage]      # each model's last hour
         if stage == "early": s.hours = [h for h in s.hours if h <= s.last["aicon"]]
         s.dir = os.environ.get("BLEND_DIR") or f"/tmp/aimodel/{run:%Y%m%d%H}-{stage}"
@@ -184,15 +184,19 @@ def live(st, maps, end):
             if not all(out(J.run, h, m) for m in J.last): break
             H.append(h)
         if not H: time.sleep(30); continue
+        def stuck(*_): raise TimeoutError("this batch is stuck")
+        signal.signal(signal.SIGALRM, stuck); signal.alarm(1500)         # a frozen helper must never hold up the rest of the run
         try:
             with Pool(4, fresh) as P: P.map(read, H, chunksize=1); H[0] <= 24 and extra.readings(); beside(P, H)
             with Pool(4) as P: r = build(P, H); P.map(more.combine, [(h, r[h]["t2"]) for h in H])
             Q = {**R, **r}; maps.R = Q; maps.totals(); e = maps.make(maps.Run, list(Q))
             if st and not publish(st, [e]): break
-        except Exception as x:                                 # one bad batch is made again, not the end of the run
+        except Exception as x:
+            signal.alarm(0)                                    # one bad batch is made again, not the end of the run
             bad += 1; print("batch failed", bad, type(x).__name__, str(x)[:200], flush=True)
             if bad > 5: raise
             time.sleep(20); continue
+        finally: signal.alarm(0)
         R = Q
         json.dump([e], open(f"{J.dir}/new.json", "w")); print(f"{now():%H:%M:%S}Z drawn to hour {H[-1]}", flush=True)
     if len(R) < len(J.hours): print("stopped at", len(R), "hours", flush=True)
