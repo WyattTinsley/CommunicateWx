@@ -22,6 +22,8 @@ for f in (s.read_youtube, s.read_facebook, s.read_tiktok, s.read_feed):       # 
     try: f("<html>Log in</html>"); raise SystemExit(f"{f.__name__} accepted a sign-in page")
     except (ValueError, StopIteration): pass
 
+V = {"at": NOW - D - 600, "v": 50, "pts": [[NOW - D + 60, 3]]}
+assert s.gain(V, NOW) == 50 and s.gain({**V, "at": NOW - 2 * D}, NOW) is None
 S = s.fresh(); old = {"id": "1", "t": "old", "u": "u", "at": NOW - 5 * D, "v": 100}
 s.take(S, "yt", {"f": 5, "v": 9, "n": 1}, NOW); s.take(S, "ytv", {"vids": [dict(old), {**old, "id": "2", "at": NOW - H, "v": 7}]}, NOW)
 d = {v["t"] + str(v["v"]): v["d"] for v in s.page(S, NOW)["vids"]}

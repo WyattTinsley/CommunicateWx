@@ -1,4 +1,4 @@
-/* communicatewx.com/stats.html and growth.html */
+/* communicatewx.com/stats.html, growth.html and plan.html */
 :root{color-scheme:dark;--card:#12263f;--line:#2a4262;--dim:#a9bbd0;--fb:#338ced;--yt:#e76624;--tt:#00a888}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:#0a1b30;color:#fff;font:16px/1.4 Barlow,Arial,sans-serif;-webkit-text-size-adjust:100%}
@@ -33,3 +33,15 @@ td a{color:#fff;text-decoration:none;overflow-wrap:anywhere}td a:hover{text-deco
 :focus-visible{outline:3px solid #f2a900;outline-offset:2px}
 @media(max-width:860px){.sites{grid-template-columns:1fr}}
 @media(max-width:560px){h1{font-size:30px}.sum{padding:14px}.sum .big{font-size:28px}.sum div+div{padding-left:12px}.sum span{font-size:14px}.pick button{padding:0 13px}td,th{padding-left:10px}}
+.drops{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}
+.drops label{display:grid;gap:4px;font-size:15px;color:var(--dim);flex:0 1 220px}
+select{appearance:none;width:100%;min-height:48px;padding:0 42px 0 18px;border:1px solid #47658b;border-radius:99px;background:#16304f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23f2a900' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 18px center;color:#fff;font:600 17px Barlow,Arial,sans-serif;cursor:pointer}
+option{background:#16304f;color:#fff}
+.sites{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.next .big{font-size:40px}.next p{margin:4px 0 0;color:var(--dim)}
+.week th,.week td{text-align:left;white-space:normal;padding:11px 8px 11px 0;width:27%}.week td:first-child,.week th:first-child{width:19%;font-weight:600}.week td b{display:block;font-size:18px}.week td span{color:var(--dim);font-size:15px}.week tr.now td{background:#1c3a5e}.week tr.now td:first-child{border-radius:12px 0 0 12px;padding-left:10px}.week tr.now td:last-child{border-radius:0 12px 12px 0}
+.why ul{margin:10px 0 0;padding-left:20px}.why li{margin:5px 0}.why h3{font-size:16px;margin:16px 0 2px;font-weight:600}.why .plot{height:130px}
+.slots td,.slots th{padding:7px 0 7px 10px}.slots td:first-child,.slots th:first-child{padding-left:0}select:disabled{opacity:.45}.none{display:grid;place-items:center;height:150px;color:var(--dim);text-align:center;font-size:15px;padding:0 10px}
+.tag{display:inline-block;background:#16304f;border-radius:99px;padding:4px 12px;font-size:15px;margin-top:10px}
+@media(max-width:560px){.drops label{flex:1 1 140px}.week td b{font-size:16px}.next .big{font-size:34px}nav.pick a{padding:0 13px}.sites{grid-template-columns:minmax(0,1fr)}}
+.why .do{display:block;font-size:18px;margin-top:8px}.site.next .big{margin-top:10px}

@@ -4,7 +4,8 @@ watcher.py starts this next to the radar and the alerts and starts it again if i
 visitor sees, without signing in, so there are no keys here and nothing private in what it writes:
 
   R2 social/now.json    every minute: followers and views of each account, when each was last read, and the newest videos
-  R2 social/past.json   every 10 minutes: {"yt": [[time, followers, views or null], ...], "fb": ..., "tt": ...}, oldest first
+  R2 social/past.json   every 10 minutes: {"yt": [[time, followers, views or null], ...], "fb": ..., "tt": ...}, oldest first;
+                         TikTok's have a fourth number, likes, since Dec 28
 
 What "views" is differs by site. YouTube shows a total for the whole channel. Facebook and TikTok only show the ten newest
 videos, and Facebook rounds them (25K). A site that stops answering keeps its last numbers and their time, and is asked less
@@ -116,9 +117,8 @@ def thin(pts, now):
 
 def gain(v, now):
     """Views a video got in the last day: all of them if it's younger than that, None until it has been watched for a day."""
-    if now - v["at"] <= DAY: return v["v"]
     old = [p for p in v["pts"] if now - DAY - 7200 <= p[0] <= now - DAY]
-    return v["v"] - old[-1][1] if old else None
+    return v["v"] - old[-1][1] if old else v["v"] if now - v["at"] <= DAY + 3600 else None      # the hour: a new video's first count comes a while after it is posted
 
 def fresh():
     return {"now": {}, "past": {k: [[stamp(t), f, None] for t, f in v] for k, v in BEFORE.items()}, "vids": {}}
@@ -175,7 +175,7 @@ def main():
             if now - last_past >= PAST_EVERY - 5:
                 for k, x in S["now"].items():
                     P = S["past"].setdefault(k, [])
-                    if not P or x["at"] > P[-1][0]: P.append([x["at"], x["f"], x.get("v")])
+                    if not P or x["at"] > P[-1][0]: P.append([x["at"], x["f"], x.get("v")] + ([x["l"]] if "l" in x else []))
                     S["past"][k] = thin(P, now)
                 S["vids"] = {k: v for k, v in S["vids"].items() if now - v["seen"] < 30 * DAY}
                 put("past.json", S["past"]); last_past = now

@@ -9,17 +9,18 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="stats.css"></head>
 <body><main>
-<nav class="pick" aria-label="Pages"><a href="stats.html">Stats</a><a href="growth.html" aria-current="page">Projected growth</a></nav>
+<nav class="pick" aria-label="Pages"><a href="stats.html">Stats</a><a href="growth.html" aria-current="page">Growth</a><a href="plan.html">Posting plan</a></nav>
 <header><h1>Projected growth</h1><div id="when">Loading</div></header>
 <p class="note" id="note" hidden></p>
-<div class="bar"><h2 id="head">In 30 days</h2><div class="pick" id="span" role="group" aria-label="How far ahead"><button data-d="7">7 days</button><button data-d="30" aria-pressed="true">30 days</button><button data-d="90">90 days</button></div></div>
+<div class="drops"><label>Show<select id="metric"><option value="f" selected>Followers</option><option value="v">Views</option></select></label><label>Site<select id="site"><option value="" selected>All sites</option><option value="fb">Facebook</option><option value="yt">YouTube</option><option value="tt">TikTok</option></select></label><label>How far ahead<select id="ahead"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label></div>
+<div class="bar"><h2 id="head">In 30 days</h2></div>
 <section class="card sum" aria-label="All accounts together"><div><span>Slow</span><b class="big" id="lo">–</b></div><div><span>Likely</span><b class="big" id="mid">–</b></div><div><span>Fast</span><b class="big" id="hi">–</b></div></section>
 <p class="about" id="says"></p>
 <div class="bar"><h2>Accounts</h2><div class="key"><span><svg><line x1="0" x2="28" y1="6" y2="6" stroke="#fff" stroke-width="2"/></svg>Counted</span><span><svg><line x1="0" x2="28" y1="6" y2="6" stroke="#fff" stroke-width="2" stroke-dasharray="5 4"/></svg>Likely</span><span><svg><rect width="28" height="12" rx="3" fill="#fff" opacity=".25"/></svg>Slow to fast</span></div></div>
 <section class="sites" id="sites"></section>
-<div class="bar"><h2>When you could reach</h2></div>
+<div id="more"><div class="bar"><h2>When you could reach</h2></div>
 <section class="card goals"><table><thead><tr><th scope="col">Goal</th><th scope="col">Fast</th><th scope="col">Likely</th><th scope="col">Slow</th></tr></thead><tbody id="goals"></tbody></table></section>
 <div class="bar"><h2>How close was it?</h2></div>
-<section class="card goals"><table><thead><tr><th scope="col">Account</th><th scope="col">Said</th><th scope="col">Real</th><th scope="col">Off by</th></tr></thead><tbody id="check"></tbody></table></section>
-<p class="about">This is an estimate, not a promise. It uses only the follower counts recorded so far, and one big video can change everything. <b>Slow</b> means no more hits: growth drops back to your quietest days. <b>Likely</b> means today's burst fades over a few days, then an occasional video does well. <b>Fast</b> means hits keep coming as often as they have lately. It recalculates from the newest counts every minute and gets better as more days are recorded.</p>
-</main><script src="growth.js"></script></body></html>
+<section class="card goals"><table><thead><tr><th scope="col">Account</th><th scope="col">Said</th><th scope="col">Real</th><th scope="col">Off by</th></tr></thead><tbody id="check"></tbody></table></section></div>
+<p class="about">This is an estimate, not a promise. It uses only the counts recorded so far, and one big video can change everything. <b>Slow</b> means no more hits: growth drops back to your quietest days. <b>Likely</b> means today's burst fades over a few days, then an occasional video does well. <b>Fast</b> means hits keep coming as often as they have lately. It recalculates from the newest counts every minute and gets better as more days are recorded.</p>
+</main><script src="social-lib.js"></script><script src="growth.js"></script></body></html>
