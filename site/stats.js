@@ -8,7 +8,7 @@ const FROM={fb:"Facebook",yt:"YouTube",tt:"TikTok",ig:"Instagram",x:"X",google:"
 // The app: visits and App Store taps on communicatewx.com/app (server/alerts.py counts them), and Apple's downloads by day: {"at", "days": [["2026-12-28", downloads], ...]}
 function app(D,{clicks:C,store:S}){
   const days=+$("apptime").value,show=+$("appshow").value,from=D.at-days*DAY,H=C?C.hours.filter(h=>h[0]+3600>from):[],eday=t=>new Date(t*1e3).toLocaleDateString("en-CA",{timeZone:"America/New_York"});
-  const soon=D.at<Date.parse("2026-12-30T17:00:00Z")/1e3?"Downloads: Apple's first number should come Dec 30, about 11 AM ET.":"No download numbers from Apple yet.";
+  const soon="Waiting for Apple's first download report.";
   const total=i=>H.reduce((t,h)=>t+h[i],0),noon=d=>Date.parse(d+"T17:00:00Z")/1e3,A=S&&S.days&&S.days.length?S.days.filter(d=>days>1?noon(d[0])>from:d===S.days[S.days.length-1]):null;
   $("avisit").textContent=C?n(total(1)):"–";$("atap").textContent=C?n(total(2)):"–";$("adown").textContent=A?n(A.reduce((t,d)=>t+d[1],0)):"–";
   const begun=C&&C.hours.length?C.hours[0][0]:0,last=A&&A.length?day(noon(A[A.length-1][0])):"";
