@@ -1,7 +1,7 @@
 """The other models our AI listens to, and what the weather is doing right now.
 
 HRRR and RRFS (NOAA, 3 km, hours 6 to 48 and 6 to 84), Canada's GDPS (to 240, read from
-Open-Meteo's open archive, CC BY 4.0), all from the same run time as ours. Readings: NOAA's hourly map of measured temperatures (RTMA)
+Open-Meteo's open archive, CC BY 4.0), all and Germany's AI model AICON (to 180, aicon.py), all from the same run time as ours. Readings: NOAA's hourly map of measured temperatures (RTMA)
 from the first hours after the run time. All of it is best effort: what isn't out in time is left out and the run goes on."""
 import json, os, subprocess, tempfile, time, numpy as np, eccodes
 from datetime import datetime, timedelta
@@ -10,7 +10,7 @@ from feeds import get, gfs_url, crop, LAT, LON
 from model import D
 J = None                                                        # set by run.py
 HRRR = "https://noaa-hrrr-bdp-pds.s3.amazonaws.com"; RRFS = "https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod"; OM = "https://openmeteo.s3.amazonaws.com/data_run"; RTMA = "https://noaa-rtma-pds.s3.amazonaws.com"
-LAST = {"hrrr": 48, "rrfs": 84}; WORLD = {"gdps": ("cmc_gem_gdps_15km", .15, .15)}
+LAST = {"hrrr": 48, "rrfs": 84, "aicon": 180}; WORLD = {"gdps": ("cmc_gem_gdps_15km", .15, .15)}
 _c = {}
 def mean(la, lo, v):
     """Average of a finer grid's points in each of our quarter-degree squares; NaN where it has none."""
@@ -35,6 +35,7 @@ def url(m, d, h): return f"{HRRR}/hrrr.{d:%Y%m%d}/conus/hrrr.t{d:%H}z.wrfsfcf{h:
 def total(m, d, h):
     u = url(m, d, h); b = piece(u, index(u), "APCP", "surface", f"0-{h // 24} day acc fcst" if h % 24 == 0 else f"0-{h} hour acc fcst"); return None if b is None else fine(b)
 def noaa(m, d, h):
+    if m == "aicon": import aicon; return {k: a for k, a in aicon.hour(d, h).items() if k in ("t2", "pr")} if h <= aicon.last(d) and aicon.out(d, h) else {}
     u = url(m, d, h); L = index(u); b = piece(u, L, "TMP", "2 m above ground") if L else None; o = {}
     if b is None: return o
     o["t2"] = fine(b); a = total(m, d, h); p = 0 if h == 6 else total(m, d, h - 6)

@@ -61,7 +61,7 @@ def read(h):
     f = f"{J.dir}/d/type{h}.npz"
     if os.path.exists(f) or h > 360: return
     try:
-        M = [m for m, e in J.last.items() if h <= e and m != "aigfs"] + ["hrrr"] * (h <= 48); Z = {}; p = None; sn = {}
+        M = [m for m, e in J.last.items() if h <= e and m not in ("aigfs", "aicon")] + ["hrrr"] * (h <= 48); Z = {}; p = None; sn = {}
         for m in M:
             try: Z[m] = feats(fields(J.run, h, m), m, h)
             except Exception as e: print("type", m, h, type(e).__name__, str(e)[:80], flush=True)

@@ -17,7 +17,7 @@ models.AVG_MODELS.add("cwxai")
 BIG = ("tadv850", "fgen700", "pwat_anom", "heatidx", "lapse75")
 for _p in BIG: models.PBYID[_p]["only"] = ["conus"]
 J = None; R = {}                                                # set by run.py; R = {hour: fields of the main run}
-TOT = {}; CREDIT = "Made from NOAA GFS / GEFS and ECMWF IFS / AIFS open data (CC BY 4.0), modified"
+TOT = {}; CREDIT = "Made from NOAA GFS / GEFS and ECMWF IFS / AIFS and DWD AICON open data (CC BY 4.0), modified"
 
 def da(a): return xr.DataArray(np.asarray(a, "float32"), coords={"latitude": LAT, "longitude": LON + 360}, dims=("latitude", "longitude"))
 def shared(t2, msl, z5, t85, pr): return {"t2m": t2, "msl": msl, "z500": z5, "t850": t85, "apcp": pr, "z1000": (msl - 1e5) / 12}      # z1000: close enough; the map only needs it to be there

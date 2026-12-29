@@ -41,7 +41,8 @@ def ecmwf(d, h, m, kind, num=None):
 
 def one(d, h, who):
     """The extra fields of one forecast: a model's name, or an ensemble member's number (0-49 Euro, 50-99 Euro AI, 100-129 GFS)."""
-    if who == "gfs":
+    if who == "aicon": import aicon; o = {k: a for k, a in aicon.hour(d, h).items() if k not in feeds.KEYS}
+    elif who == "gfs":
         s = 0 if there([gfs_url(d, h) + x for x in (".idx", "")]) else 1; o = ncep(gfs_url(d, h, s), h, crop, () if h <= 72 else SHORT)
     elif who == "aigfs":
         o = {}
