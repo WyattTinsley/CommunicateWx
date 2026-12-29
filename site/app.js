@@ -39,7 +39,10 @@ function addLane(P,L){const e=L&&L.models&&L.models[0],ms=P.models||[],i=e?ms.fi
   else if(a===b&&(e.nh||0)>(g.nh||0))ms[i]={...g,...e,prev:g.prev}}
 // Europe (scripts/europe.py): its own copy of a run, drawn after the US maps of that run. The page asks for it only once the
 // US map is on screen, or when a link opens a Europe map, so it never holds up the US ones.
-const ownGet=()=>fetch("https://maps.communicatewx.com/aimodel/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);   // our own AI model (scripts/blend/)
+// Our AI model may use Google's WeatherNext 3, whose terms don't allow offering it in these countries, so it isn't on the page there. Cloudflare says which country the visitor is in.
+const NO_AI=["JP","KR","ID","CU","IR","KP","UA"];let ownAt;
+const ownGet=async()=>{const c=await(ownAt=ownAt||fetch("/cdn-cgi/trace").then(r=>r.ok?r.text():"").then(t=>(/^loc=(\w+)/m.exec(t)||[])[1]).catch(()=>""));if(NO_AI.includes(c))return null;
+  return fetch("https://maps.communicatewx.com/aimodel/live.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)};   // our own AI model (scripts/blend/)
 const ownOn=()=>document.body.dataset.page==="models";
 const EU_IDS=["gfs","ifs"],isEu=r=>/^eu(_|$)/.test(r||""),euGet=(id,x="")=>fetch(`https://maps.communicatewx.com/eu/live/lane-${id}${x}.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
 // Until a real photo.jpg is added, show initials in the photo's frame instead of an empty box
@@ -665,7 +668,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     const p=cur(),H=hrs(),f=S.f;slider.setIdx(H.indexOf(f));hsel.value=f;slider.setAttribute("aria-valuetext",dayLab(f)||"Hour "+f);runPanel();options();
     lab.textContent=`Init: ${S.m.init}   Hour: ${f} / ${H[H.length-1]}`;
     const vt=new Date(Date.parse(S.m.run+"Z")+f*3600e3),rg=S.m.regions.find(r=>r.id===S.r);
-    cap.replaceChildren(h("span",{text:`${S.m.name} ${S.m.res} · ${p.label} · ${rg.label}`}),h("span",{text:dayLab(f)||"Valid "+vt.toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"})+(isSimple()?"":" ("+vt.toUTCString().slice(17,22)+"Z)")}),h("a",{href:srcUrl(S.m.id),target:"_blank",rel:"noopener",text:"Data source"}),h("a",{href:"accuracy.html",text:"Which model has been closest lately?"}),...(S.m.src==="aimodel"?[h("span",{class:"owncap",text:"Our own experimental model, not an official forecast. Made from NOAA, ECMWF and Canadian open data (CC BY 4.0), modified."})]:[]));
+    cap.replaceChildren(h("span",{text:`${S.m.name} ${S.m.res} · ${p.label} · ${rg.label}`}),h("span",{text:dayLab(f)||"Valid "+vt.toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"})+(isSimple()?"":" ("+vt.toUTCString().slice(17,22)+"Z)")}),h("a",{href:srcUrl(S.m.id),target:"_blank",rel:"noopener",text:"Data source"}),h("a",{href:"accuracy.html",text:"Which model has been closest lately?"}),...(S.m.src==="aimodel"?[h("span",{class:"owncap",text:"Our own experimental model, not an official forecast. Made from NOAA, ECMWF, DWD and Canadian open data (CC BY 4.0), modified."+(S.m.wn?" Includes Google WeatherNext 3, © 2024-6 Google LLC: experimental data, not validated or approved for real world use.":"")}),...(S.m.wn?[h("a",{class:"owncap",href:"aimodel.html#google",text:"About Google's data"})]:[])]:[]));
     if(S.cmp!=null)renderB(f);
     if(S.trend&&trMode!=="change")renderTrend(f);
     memUI();
@@ -845,7 +848,7 @@ const SCHED=[
   ["ECMWF IFS","Planned",[0,12],[8,0],"Out to day 15; 06z and 18z runs reach day 6"],
   ["ECMWF AIFS","Planned",[0,6,12,18],[7,0],"AI model, out to day 15"],
   ["NOAA AIGFS","Planned",[0,6,12,18],[4,30],"AI model, out to day 16"],
-  ["CommunicateWeather AI","Live",[0,6,12,18],[3,40],"Our own AI model, out to day 16. Hour by hour with the GFS, then updated with the Euro models"],
+  ["CommunicateWeather AI","Live",[0,6,12,18],[3,5],"Our own AI model, out to day 16. The first 7 days come out ahead of the GFS, from Germany's AI model and the HRRR. Then hour by hour with the GFS, then updated with the Euro models"],
   ["CMC GDPS","Planned",[0,12],[4,30],"Out to day 10"],
   ["HRRR","Planned",[...Array(24).keys()],[1,0],"Hourly; 00/06/12/18z reach 48 h, others 18 h"],
   ["RRFS","Planned",[0,6,12,18],[2,0],"Replaces NAM (retired Aug 31, 2026). 3 km; maps out to 60 h from the 00/06/12/18z runs"],

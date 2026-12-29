@@ -1,34 +1,37 @@
 """Makes our AI model's run and puts it online for site/aimodel.html (R2 aimodel/live.json and aimodel/h/).
 Started by .github/workflows/aimodel.yml.
 
-A run only ever uses data from its own run time, nothing older. Each 00/06/12/18Z run goes out three times:
+A run only ever uses data from its own run time, nothing older. Each 00/06/12/18Z run goes out four times:
+  early  half an hour before the first GFS hour: Germany's AI model AICON to hour 180 (120 at 06Z and 18Z) with the HRRR to 48
   live   hour by hour while the GFS and NOAA's AI GFS come out (3.5 to 5.2 hours after the run time)
   first  adds the Euro AI, about 5 h 50 min after the run time
   full   adds the GFS and Euro AI ensembles, and at 00Z and 12Z the Euro and its ensemble (the Euro's 06Z and 18Z runs
          stop at hour 144 and their ensemble isn't used). This is the one with ensemble maps.
 
-python run.py [live|first|full] [YYYYMMDDHH] [test/ folder prefix]"""
+python run.py [early|live|first|full] [YYYYMMDDHH] [test/ folder prefix]"""
 import os, sys, json, time, numpy as np
 from datetime import datetime, timedelta, timezone
 import multiprocessing; from multiprocessing import Pool
 multiprocessing.set_start_method("fork"); os.environ.setdefault("OMP_NUM_THREADS", "1")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from feeds import *
-import extra, more, ptype
+import extra, model, more, ptype, wnext
 from model import blend, bias, pmm, sm
-WT = np.cos(np.deg2rad(LAT))[:, None]; STAGES = ("live", "first", "full"); FMOD = ("gfs", "ifs", "aifs")
+WT = np.cos(np.deg2rad(LAT))[:, None]; STAGES = ("early", "live", "first", "full"); FMOD = ("gfs", "ifs", "aifs")
 now = lambda: datetime.now(timezone.utc).replace(tzinfo=None)
 
 class Job:
     def __init__(s, stage, run):
         s.stage, s.run = stage, run; big = run.hour in (0, 12); s.hours = list(range(6, 385, 6)); s.fam = () if stage != "full" else (0, 1, 2) if big else (0, 2)
-        s.last = {"live": {"gfs": 384, "aigfs": 384}, "first": {"gfs": 384, "aifs": 360}, "full": {"gfs": 384, "aifs": 360, "ifs": 360 if big else 144}}[stage]      # each model's last hour
+        s.last = {"early": {"aicon": 180 if big else 120}, "live": {"gfs": 384, "aigfs": 384}, "first": {"gfs": 384, "aifs": 360}, "full": {"gfs": 384, "aifs": 360, "ifs": 360 if big else 144}}[stage]      # each model's last hour
+        if stage == "early": s.hours = [h for h in s.hours if h <= s.last["aicon"]]
         s.dir = os.environ.get("BLEND_DIR") or f"/tmp/aimodel/{run:%Y%m%d%H}-{stage}"
         for q in ("d", "out"): os.makedirs(f"{s.dir}/{q}", exist_ok=True)
     def missing(s):
         """What isn't out yet, by each model's last hour."""
         E = {0: [gefs_url(s.run, 384, n) + x for n in (1, 15, 30) for x in (".idx", "")], 1: [ec_url(s.run, 360, "ifs", "ef") + x for x in (".index", ".grib2")], 2: [ec_url(s.run, 360, "aifs-ens", "pf") + x for x in (".index", ".grib2")]}
-        return [m for m, h in s.last.items() if not out(s.run, h, m)] + [("GEFS", "Euro ensemble", "Euro AI ensemble")[f] for f in s.fam if not there(E[f])]
+        return [m for m, h in s.last.items() if not out(s.run, h, m)] + [("GEFS", "Euro ensemble", "Euro AI ensemble")[f] for f in s.fam if not there(E[f])] + (["WeatherNext"] if s.google() and (now() - s.run) < timedelta(hours=8.5) and not wnext.apart(wnext.out, s.run) else [])
+    def google(s): return s.stage == "full" and wnext.on()      # Google's model: waited for until 8.5 h after the run time
     def single(s, h):
         z = np.load(f"{s.dir}/d/det{h}.npz"); R = {}
         for q in z.files: m, k = q.split("_"); R.setdefault(m, {})[k] = z[q]
@@ -68,7 +71,7 @@ def estimate(h):
     B = blend(S, h, v, extra.saved(h), extra.now()) if h <= 360 else G
     if G and h <= 360: a = (366 - h) / 36; B = {k: a * B[k] + (1 - a) * G[k] for k in KEYS}; B["pr"] = pmm(B["pr"], [S[m]["pr"] for m in S])
     if J.fam:
-        o, ok = J.ens(h); A = everyone(o, ok, h); w = .8 * min(h / 336, 1); C = {k: (1 - w) * B[k] + w * A[k] for k in KEYS}; M = np.flatnonzero(ok)[::7]
+        o, ok = J.ens(h); A = everyone(o, ok, h); g = extra.saved(h).get("wn"); A.update({} if g is None else {"t2": (2.5 * A["t2"] + 1.5 * model.google(g, v)) / 4, "pr": (2.5 * A["pr"] + 1.5 * (g["px"] + g["pi"]) / 2) / 4}); w = .8 * min(h / 336, 1); C = {k: (1 - w) * B[k] + w * A[k] for k in KEYS}; M = np.flatnonzero(ok)[::7]
         for k in ("msl", "z5"): C[k] = lively(C[k], o[k][M]) if h > 72 else C[k]
         e = min(h / 192, .5) if h <= 240 else .5 + .3 * min((h - 240) / 96, 1); q = lambda a: a / max(float(a.mean()), 1e-6); p = (1 - e) * q(B["pr"]) + e * q(A["pr"]); g = .5 * float(np.clip((h - 120) / 120, 0, 1))      # late in the run the heaviest amounts are toned down: nobody knows them that well
         C["pr"] = (1 - g) * pmm(p, o["pr"][M]) + g * p * float(o["pr"][M].mean()) if h > 48 else B["pr"]; B = C
@@ -96,6 +99,8 @@ def publish(st, new):
     if cur and cur["tag"] > mine[0]:                           # a full version can finish after the next run's first maps: it goes in behind them
         if J.stage == "full": print("a newer run is online, this one goes in behind it", flush=True)
         else: print("something newer is online already", flush=True); return False
+    elif cur and cur["tag"] == mine[0] and cur["stage"] == "early" and J.stage == "live" and new[0]["nh"] <= cur["nh"]:
+        print("the early version still reaches further", flush=True); return True
     elif cur and (cur["tag"], STAGES.index(cur["stage"])) > mine: print("something newer is online already", flush=True); return False
     root = f"{J.dir}/out"; F = [os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if f.endswith(".pk")]
     def up(f): st.put(f, open(f"{root}/{f}", "rb").read(), "application/octet-stream", "public, max-age=31536000, immutable"); os.remove(f"{root}/{f}")
@@ -115,14 +120,14 @@ def publish(st, new):
     st.drop(gone + [k for k in st.keys("h/") if tuple(k.split("/")[1:3]) not in used and k.split("/")[2] < top])
     print(f"{now():%H:%M:%S}Z online: {new[0]['tag']} {J.stage}, {new[0]['nh']} of {new[0]['all_n']} hours", flush=True); return True
 
-AGE = {"live": 3.0, "first": 5.2, "full": 6.3}                 # hours after the run time a version is worth waiting for (00Z and 12Z full: 7.8)
+AGE = {"early": 2.5, "live": 3.0, "first": 5.2, "full": 6.3}                 # hours after the run time a version is worth waiting for (full: 7.8 at 00Z and 12Z, and always with WeatherNext)
 def pick(st, stage, run):
     """The newest version that's due and not online yet."""
     if stage and run: return stage, run
     E = next((e for e in json.loads((st and st.get("live.json")) or b'{"models":[]}')["models"] if e["id"] == "cwxai"), None); t = now(); c = t.replace(minute=0, second=0, microsecond=0); c -= timedelta(hours=c.hour % 6)
     for r in (c, c - timedelta(hours=6), c - timedelta(hours=12)):
-        have = -1 if not E or E["tag"] < f"{r:%Y%m%d%H}" else 9 if E["tag"] > f"{r:%Y%m%d%H}" else STAGES.index(E["stage"]) - (E["nh"] < E["all_n"])
-        due = [q for i, q in enumerate(STAGES) if i > have and (t - r).total_seconds() / 3600 >= (7.8 if q == "full" and r.hour in (0, 12) else AGE[q]) and (not stage or q == stage)]
+        have = -1 if not E or E["tag"] < f"{r:%Y%m%d%H}" else 9 if E["tag"] > f"{r:%Y%m%d%H}" else STAGES.index(E["stage"]) - (E["stage"] != "early" and E["nh"] < E["all_n"])
+        due = [q for i, q in enumerate(STAGES) if i > have and (t - r).total_seconds() / 3600 >= (7.8 if q == "full" and (wnext.on() or r.hour in (0, 12)) else AGE[q]) and (not stage or q == stage)]
         if due: return due[-1], r
     return None, None
 
@@ -138,7 +143,11 @@ def main():
     a = sys.argv[1:] + ["", "", ""]; run = datetime.strptime(a[1], "%Y%m%d%H") if a[1] else None; st = Store(a[2]) if os.environ.get("R2_ENDPOINT") else None
     stage, run = pick(st, a[0], run)
     if not stage: print("nothing due"); return
-    J = Job(stage, run); print("making", stage, run, flush=True); import maps, score; maps.J = more.J = extra.J = ptype.J = J; t = time.time()
+    J = Job(stage, run); print("making", stage, run, flush=True); import maps, score, team; maps.J = more.J = extra.J = ptype.J = J; t = time.time()
+    if st:
+        try: import learn; learn.fresh(st, f"{J.dir}/learned")  # what it learned from its own misses since (once a month)
+        except Exception as e: model.NEW = None; model.learned.cache_clear(); print("using the models in the repo:", type(e).__name__, str(e)[:100], flush=True)
+    if os.environ.get("PART"): return team.help_out(st, J, int(os.environ["PART"]))
     if stage == "live": R = live(st, maps, time.time() + 190 * 60)
     else:
         while m := J.missing():
@@ -146,12 +155,18 @@ def main():
             print(f"{now():%H:%M}Z waiting for", m, flush=True); time.sleep(60)
         t = time.time()
         with Pool(4, fresh) as P:
-            P.map(read, J.hours, chunksize=1); print("read", round(time.time() - t), "s", flush=True); extra.readings(); beside(P, J.hours, list(extra.WORLD))
+            P.map(read, J.hours, chunksize=1); print("read", round(time.time() - t), "s", flush=True); extra.readings(); beside(P, J.hours, list(extra.WORLD)); J.google() and wnext.apart(wnext.read, J.run, f"{J.dir}/d", J.hours)
         print("extras read", round(time.time() - t), "s", flush=True)
         with Pool(4) as P: R = build(P, J.hours); P.map(more.combine, [(h, R[h]["t2"]) for h in J.hours])
         print("built", round(time.time() - t), "s", flush=True)
-        maps.R = R; maps.totals(); new = [maps.make(maps.Run, J.hours)]; print("run drawn", round(time.time() - t), "s", flush=True)
-        ok = not st or publish(st, new)                        # the run first: the ensemble's maps take a while
+        maps.R = R; maps.totals(); parts = team.ask(st, J, R, a[2]) if st and stage != "early" else []
+        for n in range(8, len(J.hours), 8) if stage == "early" else ():      # this one is about being first: online 8 hours at a time
+            e = maps.make(maps.Run, J.hours[:n], states=False); print("drawn to hour", J.hours[n - 1], round(time.time() - t), "s", flush=True)
+            if st and not publish(st, [e]): break
+        if parts: maps.Run.hours = J.hours; maps.draw(maps.Run, team.share(J, 0)); print("own share drawn", round(time.time() - t), "s", flush=True); print("not delivered:", team.collect(st, J, parts), flush=True)
+        new = [maps.make(maps.Run, J.hours, states=bool(parts))]; print("run drawn", round(time.time() - t), "s", flush=True)
+        ok = not st or publish(st, new)                        # the country and its regions first, then the single states, then the ensemble
+        if ok and not parts: maps.add_states(maps.Run); new = [maps.make(maps.Run, J.hours)]; print("states drawn", round(time.time() - t), "s", flush=True); ok = not st or publish(st, new)
         if J.fam and ok: maps.member_totals(); new.append(maps.make(maps.Ens, J.hours)); print("ensemble drawn", round(time.time() - t), "s", flush=True); st and publish(st, new[1:])
         json.dump(new, open(f"{J.dir}/new.json", "w"))
     if st and len(R) == len(J.hours): st.put(f"score/{run:%Y%m%d%H}-{stage}.npz", score.pack(J, R), "application/octet-stream"); score.update(st)

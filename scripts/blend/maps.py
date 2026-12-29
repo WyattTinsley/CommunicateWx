@@ -17,7 +17,7 @@ models.AVG_MODELS.add("cwxai")
 BIG = ("tadv850", "fgen700", "pwat_anom", "heatidx", "lapse75")
 for _p in BIG: models.PBYID[_p]["only"] = ["conus"]
 J = None; R = {}                                                # set by run.py; R = {hour: fields of the main run}
-TOT = {}; CREDIT = "Made from NOAA GFS / GEFS and ECMWF IFS / AIFS open data (CC BY 4.0), modified"
+TOT = {}; CREDIT = "Made from NOAA GFS / GEFS and ECMWF IFS / AIFS and DWD AICON open data (CC BY 4.0), modified"
 
 def da(a): return xr.DataArray(np.asarray(a, "float32"), coords={"latitude": LAT, "longitude": LON + 360}, dims=("latitude", "longitude"))
 def shared(t2, msl, z5, t85, pr): return {"t2m": t2, "msl": msl, "z500": z5, "t850": t85, "apcp": pr, "z1000": (msl - 1e5) / 12}      # z1000: close enough; the map only needs it to be there
@@ -126,12 +126,19 @@ def own(a):
 
 SKIP0 = set(models._SKIP_REGIONS)
 INDEX = {}                                                      # what this machine has packed so far (a live run comes in parts)
-def make(S, hours, procs=4):
-    """Draws one model's hours and packs them the way the site reads them. Hours already drawn are kept. Returns its entry for the page."""
-    models.build_regions(); models._SKIP_REGIONS = SKIP0 | ({k for k, g in models.REGIONS.items() if g["group"] == "States"} if S is Ens else set())      # the ensemble without single states: they'd add half an hour
-    S.hours = list(hours); models.SOURCES[S.id] = S; work = Path(J.dir) / "maps"; fr, cache = work / "frames", work / "cache"; tag = f"{J.run:%Y%m%d%H}"
+def draw(S, hours, procs=4, states=True):
+    """Draws some hours of one model. Hours already drawn are kept. states=False leaves out the single states, which are more than half of the work; the ensemble never has them."""
+    models.build_regions(); models._SKIP_REGIONS = SKIP0 | ({k for k, g in models.REGIONS.items() if g["group"] == "States"} if S is Ens or not states else set())
+    models.SOURCES[S.id] = S; work = Path(J.dir) / "maps"
     S.params_only = [p["id"] for p in models.PARAMS if S is Run or p["id"] not in SKIP]
-    for n in models.render_hours(S.id, fr, J.run, S.hours, cache, procs=procs)[:12]: print("  ", S.id, n, flush=True)
+    for n in models.render_hours(S.id, work / "frames", J.run, list(hours), work / "cache", procs=procs)[:12]: print("  ", S.id, n, flush=True)
+def add_states(S):
+    """The next draw() goes over every hour again and adds what isn't there yet."""
+    for f in (Path(J.dir) / "maps" / "cache" / S.id / "pts").glob("*.npz"): f.unlink()
+    INDEX.pop(S.id, None)
+def make(S, hours, procs=4, states=True):
+    """Draws one model's hours and packs them the way the site reads them. Hours already drawn are kept. Returns its entry for the page."""
+    S.hours = list(hours); draw(S, S.hours, procs, states); work = Path(J.dir) / "maps"; fr, cache = work / "frames", work / "cache"; tag = f"{J.run:%Y%m%d%H}"
     entry, _ = models.assemble(S.id, work / "site", J.run, cache, S.hours)
     if S is Ens: entry.get("grid", {}).pop("k_thk", None)                    # thickness lines on the Interactive map would need the real 1000 mb heights
     if S is Ens:
@@ -143,4 +150,4 @@ def make(S, hours, procs=4):
     lost = [h for h in S.hours if str(h) not in index["h"]]
     if lost: raise RuntimeError(f"{S.id}: hours not drawn: {lost}")
     d = out / "h" / S.id / tag; d.mkdir(parents=True, exist_ok=True); (d / "index.json").write_text(json.dumps(index, separators=(",", ":"))); n = len(S.hours)
-    entry.update(hp=True, tag=tag, stage=J.stage, nh=n, all=J.hours, all_n=len(J.hours), v=f"{tag}-{J.stage}-{n}-{models.RENDER_VERSION}", src="aimodel"); return entry
+    entry.update(hp=True, tag=tag, stage=J.stage, nh=n, all=J.hours, all_n=len(J.hours), v=f"{tag}-{J.stage}-{n}-{models.RENDER_VERSION}{'' if states else 'a'}", src="aimodel", wn=S is Run and (Path(J.dir) / "d" / "x-wn-24.npz").exists()); return entry

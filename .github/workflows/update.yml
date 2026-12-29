@@ -270,9 +270,10 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           m=$(( ( $(date -u +%s) % 43200 ) / 60 )); a=$(( m % 360 )); due=""      # minutes into the 12-hour and 6-hour cycles
-          if [ "$a" -ge 192 ] && [ "$a" -le 300 ]; then due="live"; fi
+          if [ "$a" -ge 155 ] && [ "$a" -le 210 ]; then due="early"; fi      # ahead of the GFS
+          if [ "$a" -ge 192 ] && [ "$a" -le 300 ]; then due="$due live"; fi
           if [ "$a" -ge 320 ] || [ "$a" -le 15 ]; then due="$due first"; fi
-          if { [ "$m" -ge 30 ] && [ "$m" -le 130 ]; } || { [ "$m" -ge 500 ] && [ "$m" -le 620 ]; }; then due="$due full"; fi      # 06Z/18Z, then 00Z/12Z
+          if [ "$a" -ge 110 ] && [ "$a" -le 230 ] ; then due="$due full"; fi      # 7 h 50 min after the run time: Google's WeatherNext and the Euro ensemble
           since=$(date -u -d "-150 minutes" +%Y-%m-%dT%H:%M:%SZ)
           for s in $due; do       # one start per version; a start that failed is made again
             n=$(gh api "repos/$REPO/actions/workflows/aimodel.yml/runs?per_page=30&created=%3E$since" -q "[.workflow_runs[] | select(.display_title == \"Our AI model: $s\" and (.conclusion == null or .conclusion == \"success\"))] | length")

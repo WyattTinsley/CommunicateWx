@@ -1,15 +1,17 @@
 """Grades every run against NOAA's measured temperature and precipitation maps (URMA) once the day has passed.
 Kept in R2: aimodel/score/{run}-{stage}.npz (what was forecast) and aimodel/scores.json (the grades)."""
-import io, json, time, numpy as np, eccodes
+import io, json, time, numpy as np, eccodes, extra
 from datetime import datetime, timedelta
 from feeds import get, LAT, LON
-HOURS = (24, 48, 72, 120, 168, 240, 336); URMA = "https://noaa-urma-pds.s3.amazonaws.com"; WHO = ("ours", "ens", "gfs", "aigfs", "ifs", "aifs")
+HOURS = (24, 48, 72, 120, 168, 240, 336); URMA = "https://noaa-urma-pds.s3.amazonaws.com"; WHO = ("ours", "ens", "gfs", "aigfs", "ifs", "aifs", "aicon")
 _cell = {}
 def pack(J, R):
     """Our run, our ensemble's average, and the raw models it was made from, at a few hours."""
     o = {}
     for h in HOURS:
-        F = {"ours": R[h], **J.single(h)}
+        if h not in R: continue                                # the early version stops at 180
+        F = {"ours": R[h], **J.single(h)}; H = extra.saved(h).get("hrrr", {})
+        if "pr" in H: F["hrrr"] = {k: np.where(np.isfinite(H["t2"]) & np.isfinite(H["pr"]), H[k], -300.) for k in ("t2", "pr")}      # -300 and below: outside its area
         if J.fam: e, ok = J.ens(h); F["ens"] = {k: e[k][ok].mean(0) for k in ("t2", "pr")}
         for w, f in F.items(): o[f"{w}_{h}_t2"] = np.round((f["t2"] - 273.15) * 50).astype("i2"); o[f"{w}_{h}_pr"] = np.round(np.minimum(f["pr"], 600) * 50).astype("i2")
     b = io.BytesIO(); np.savez_compressed(b, **o); return b.getvalue()
@@ -36,10 +38,12 @@ def grade(z, h, T):
 def update(st, minutes=8):
     """Grade whatever can be graded now. Never stops a run from going out."""
     try:
-        end = time.time() + minutes * 60; S = json.loads(st.get("scores.json") or b"{}"); now = datetime.utcnow(); seen = {}; old = []
-        for k in st.keys("score/"):
+        end = time.time() + minutes * 60; S = json.loads(st.get("scores.json") or b"{}"); now = datetime.utcnow(); seen = {}; old = []; have = set(st.keys("score/"))
+        for k in sorted(have):
             tag = k[6:-4]; run = datetime.strptime(tag[:10], "%Y%m%d%H"); z = None
-            if now - run > timedelta(days=17): old.append(k); continue
+            if now - run > timedelta(days=17):           # graded; learn.py uses the fullest version of each run until day 45
+                if now - run > timedelta(days=45) or tag.endswith(("live", "early")) or (tag.endswith("first") and f"score/{tag[:10]}-full.npz" in have): old.append(k)
+                continue
             for h in HOURS:
                 v = run + timedelta(hours=h)
                 if str(h) in S.get(tag, {}) or now - v < timedelta(hours=9) or time.time() > end: continue
