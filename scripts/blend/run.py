@@ -159,7 +159,10 @@ def main():
         print("extras read", round(time.time() - t), "s", flush=True)
         with Pool(4) as P: R = build(P, J.hours); P.map(more.combine, [(h, R[h]["t2"]) for h in J.hours])
         print("built", round(time.time() - t), "s", flush=True)
-        maps.R = R; maps.totals(); parts = team.ask(st, J, R, a[2]) if st else []
+        maps.R = R; maps.totals(); parts = team.ask(st, J, R, a[2]) if st and stage != "early" else []
+        for n in range(8, len(J.hours), 8) if stage == "early" else ():      # this one is about being first: online 8 hours at a time
+            e = maps.make(maps.Run, J.hours[:n], states=False); print("drawn to hour", J.hours[n - 1], round(time.time() - t), "s", flush=True)
+            if st and not publish(st, [e]): break
         if parts: maps.Run.hours = J.hours; maps.draw(maps.Run, team.share(J, 0)); print("own share drawn", round(time.time() - t), "s", flush=True); print("not delivered:", team.collect(st, J, parts), flush=True)
         new = [maps.make(maps.Run, J.hours, states=bool(parts))]; print("run drawn", round(time.time() - t), "s", flush=True)
         ok = not st or publish(st, new)                        # the country and its regions first, then the single states, then the ensemble
