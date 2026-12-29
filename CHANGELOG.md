@@ -3,6 +3,10 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 28, 2026
+
+- **Projected growth page** next to the social stats page (site/growth.html): where each account's followers could be in 7, 30 and 90 days, when it could reach the next goals, and how close the projection was a day, a week and a month ago.
+
 ## December 27, 2026
 
 - **A stats page for our own social accounts.** Followers, views and the newest videos from Facebook, YouTube and TikTok in one place, checked every minute (site/stats.html, server/social.py). It isn't linked from the site or shown to search engines.
