@@ -13,9 +13,10 @@ verCheck();setInterval(verCheck,5*60*1000);document.addEventListener("visibility
 
 // ---- Home screen app: register the small offline helper (sw.js) so pages work better on a home screen
 if("serviceWorker" in navigator&&document.body?.dataset.page!=="box"&&location.protocol==="https:")addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
-// The iPhone app's address on the App Store. Empty until Apple releases it: Home then says "coming soon" and its button opens the web
-// app. (?store=1 shows the finished version early, for checking.) When it's out, run scripts/app_release.py with the address: it fills this in and changes the words on the pages.
-const APP_STORE="";
+// The iPhone app's address on the App Store. The same address and words are in index.html and app.html.
+const APP_STORE="https://apps.apple.com/us/app/communicate-weather/id6852573990";
+// The page where people join the Android test (Google Play closed test). Empty hides the button on Home.
+const ANDROID_TEST="";
 const LIVE="https://maps.communicatewx.com/live";
 // Optional pieces are often null/false; never let the DOM print them as the words "null" or "false".
 for(const fn of ["append","prepend","replaceChildren"]){const o=Element.prototype[fn];Element.prototype[fn]=function(...a){return o.apply(this,a.filter(x=>x!=null&&x!==false))}}
@@ -1378,7 +1379,9 @@ function nlAbout(){
   give.after(h("div",{class:"nl-ab3"},[data,legal]))}
 // Home: the app first (index.html has the words), icons on the pill links, and the App Store version of the top once the app is out
 function nlHome(){
-  const q=c=>document.querySelector(c),store=APP_STORE||(/[?&]store=1/.test(location.search)?"app.html":"");
+  const an=document.getElementById("android"),jt=document.getElementById("anTest");if(ANDROID_TEST){jt.href=ANDROID_TEST;jt.hidden=false}
+  if(/Android/.test(navigator.userAgent))document.querySelector(".ha").before(an);                      // on an Android phone its own section comes first
+  const q=c=>document.querySelector(c),store=APP_STORE;
   if(store){q(".ha-soon")?.remove();q("#hero-h").textContent="Weather you can actually understand, now in your pocket.";q(".ha-sub").textContent="Live radar, your forecast and weather alerts in the free iPhone app. No ads, no sign-up.";
     const b=q("#haBtn");b.href=store;b.className="ha-badge";b.replaceChildren(h("img",{src:"app-store-badge.svg",alt:"Download on the App Store",width:168,height:56}));q("#haAlt").hidden=false}
   const K={"snow.html":"snow","obs.html":"obs","outlooks.html":"outlooks","tropical.html":"tropical","race.html":"race","learn.html":"learn","accuracy.html":"accuracy"};
