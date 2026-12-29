@@ -1,6 +1,8 @@
 name: Our AI model
+run-name: "Our AI model: ${{ inputs.stage || (github.event.schedule == '5 3,9,15,21 * * *' && 'live') || (github.event.schedule == '20 5,11,17,23 * * *' && 'first') || (github.event_name == 'schedule' && 'full') || 'whatever is due' }}${{ inputs.prefix && ' (test)' || '' }}"
 # Makes CommunicateWeather's own AI model (scripts/blend/run.py) and its maps for the hidden page aimodel.html.
 # One machine at a time per version, so the other models' maps keep theirs. Each start waits for the data it needs.
+# GitHub's timer often runs late (Dec 29 2026: 1 h 52 min), so the site builds start it too (update.yml). A second start finds nothing due and stops.
 on:
   schedule:
     - cron: "5 3,9,15,21 * * *"     # live: hour by hour with the GFS and AI GFS, out from about 3 h 31 min after the run time
