@@ -213,7 +213,7 @@ def score_day(D, snaps, obs0, obs1):
     d0 = dt.datetime.strptime(D, "%Y%m%d"); out = {}
     add = lambda box, k, vals: box.__setitem__(k, [a + b for a, b in zip(box.get(k, [0] * len(vals)), vals)])
     for S in snaps:
-        run = dt.datetime.fromisoformat(S["run"]); M = out.setdefault(S["model"], {"t": {}, "w": {}, "p": {}, "e": {}, "town": {}}); part = S["model"] == "cwxhr"      # e: temperature in the East only, so the short-range model is compared on the same towns
+        run = dt.datetime.fromisoformat(S["run"]); M = out.setdefault(S["model"], {"t": {}, "w": {}, "p": {}, "e": {}, "town": {}}); part = S["model"] == "cwxhr" and len(S["ap"]) < 90      # e: temperature in the East only, so the short-range model is compared on the same towns
         hrs = S["hours"]; pos = {h: i for i, h in enumerate(hrs)}
         for i, f in enumerate(hrs):
             vt = run + dt.timedelta(hours=f)
