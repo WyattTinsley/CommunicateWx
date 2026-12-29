@@ -132,8 +132,17 @@ class T(unittest.TestCase):
         for bad in (rep(kind="tornado"), rep(id="x"), rep(la=52, lo=0), rep(la="a"), {"kind": "snow"}): self.assertEqual(post("report", bad), 400)
         self.assertEqual(post("report", rep(kind="")), 200); self.assertEqual(get(), [])
         post("report", rep()); self.store.run("UPDATE seen SET at=at-6000"); alerts.Signup.list = (0, b""); self.assertEqual(get(), []); self.assertEqual(self.store.run("SELECT * FROM seen"), [])
+        self.assertEqual([post("tap", {"w": "visit", "f": "tt"}), post("tap", {"w": "store", "f": "tt"}), post("tap", {"w": "x", "f": "tt"}), post("tap", {"w": "visit", "f": "<b>"}), post("tap", [])], [200, 200, 400, 400, 400])
+        self.assertEqual(self.store.taps()["from"], {"tt": 1})
         self.assertEqual([post("report", rep()) for _ in range(6)][-1], 429); self.assertEqual(post("signup", phone()), 200)
         self.assertEqual([post("signup", phone()) for _ in range(45)][-1], 429)
+
+    def test_app_page_taps(self):
+        s, put = self.store, {}
+        class Box: put_object = staticmethod(lambda **k: put.update({k["Key"]: json.loads(k["Body"])}))
+        for w, f in (("visit", "fb"), ("visit", "fb"), ("visit", "yt"), ("store", "fb")): s.tap(w, f)
+        a = alerts.publish(s, Box, None); h = int(time.time()) // 3600 * 3600; self.assertEqual(a, {"hours": [[h, 3, 1]], "from": {"fb": 2, "yt": 1}})
+        self.assertEqual(put["social/clicks.json"]["from"], {"fb": 2, "yt": 1}); put.clear(); alerts.publish(s, Box, a); self.assertEqual(put, {})      # nothing new, nothing written
 
     def test_flagged_report(self):
         s = self.store; r = {"id": "b" * 32, "kind": "hail", "la": 42.89, "lo": -78.88}; s.report(r); x = s.reports()[0][4]
