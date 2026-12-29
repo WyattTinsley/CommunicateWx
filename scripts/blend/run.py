@@ -157,17 +157,23 @@ def main():
 
 def live(st, maps, end):
     """Draws the hours as the GFS and AI GFS post them, a few at a time, and puts each batch online."""
-    R = {}
+    R = {}; bad = 0
     while len(R) < len(J.hours) and time.time() < end:
         H = []
         for h in J.hours[len(R):len(R) + 8]:                   # in order: the totals need every hour before
             if not all(out(J.run, h, m) for m in J.last): break
             H.append(h)
         if not H: time.sleep(30); continue
-        with Pool(2, fresh) as P: P.map(read, H, chunksize=1)
-        with Pool(4) as P: r, who, _ = build(P, H)
-        R.update(r); maps.R = R; maps.totals(); e = maps.make(maps.Run, list(R)); e.update(follows=maps.who(who), tail=maps.who(who))
-        if st and not publish(st, [e]): break
+        try:
+            with Pool(2, fresh) as P: P.map(read, H, chunksize=1)
+            with Pool(4) as P: r, who, _ = build(P, H)
+            Q = {**R, **r}; maps.R = Q; maps.totals(); e = maps.make(maps.Run, list(Q)); e.update(follows=maps.who(who), tail=maps.who(who))
+            if st and not publish(st, [e]): break
+        except Exception as x:                                 # one bad batch is made again, not the end of the run
+            bad += 1; print("batch failed", bad, type(x).__name__, str(x)[:200], flush=True)
+            if bad > 5: raise
+            time.sleep(20); continue
+        R = Q
         json.dump([e], open(f"{J.dir}/new.json", "w")); print(f"{now():%H:%M:%S}Z drawn to hour {H[-1]}", flush=True)
     if len(R) < len(J.hours): print("stopped at", len(R), "hours", flush=True)
     return R
