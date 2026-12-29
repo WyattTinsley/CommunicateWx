@@ -189,7 +189,7 @@ def live(st, maps, end):
         try:
             with Pool(4, fresh) as P: P.map(read, H, chunksize=1); H[0] <= 24 and extra.readings(); beside(P, H)
             with Pool(4) as P: r = build(P, H); P.map(more.combine, [(h, r[h]["t2"]) for h in H])
-            Q = {**R, **r}; maps.R = Q; maps.totals(); e = maps.make(maps.Run, list(Q))
+            Q = {**R, **r}; maps.R = Q; maps.totals(); e = maps.make(maps.Run, list(Q), states=False)      # the single states are half of the work: they come when the whole run is in
             if st and not publish(st, [e]): break
         except Exception as x:
             signal.alarm(0)                                    # one bad batch is made again, not the end of the run
@@ -200,5 +200,7 @@ def live(st, maps, end):
         R = Q
         json.dump([e], open(f"{J.dir}/new.json", "w")); print(f"{now():%H:%M:%S}Z drawn to hour {H[-1]}", flush=True)
     if len(R) < len(J.hours): print("stopped at", len(R), "hours", flush=True)
+    else:
+        maps.add_states(maps.Run); e = maps.make(maps.Run, J.hours); print(f"{now():%H:%M:%S}Z states drawn", flush=True); st and publish(st, [e]); json.dump([e], open(f"{J.dir}/new.json", "w"))
     return R
 if __name__ == "__main__": main()
