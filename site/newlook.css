@@ -1380,6 +1380,7 @@ html.nl .ha h1{font:700 clamp(38px,4.6vw,50px)/1.04 "Barlow Condensed",sans-seri
 .ha-sub{color:#d7e2ee;font-size:18px;line-height:1.5;margin:12px 0 16px}
 .ha-go{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
 .ha-btn{display:flex;align-items:center;gap:11px;background:#fff;color:#0a1b30;text-decoration:none;border-radius:16px;padding:8px 20px 8px 14px;min-height:40px}
+.ha-badge{display:block;border-radius:10px}.ha-badge img{display:block;width:auto;height:56px}
 .ha-btn:hover{background:#f2a900}.ha-btn>span{display:grid}.ha-btn small{font:600 12.5px/1.2 Barlow,sans-serif}.ha-btn b{font:700 25px/1.05 "Barlow Condensed",sans-serif}
 .ha-qr{display:flex;align-items:center;gap:12px;font:600 14px/1.35 Barlow,sans-serif}.ha-qr img{border-radius:12px;display:block}
 .ha-alt{display:inline-block;margin-top:14px;color:#c3d0e0;font-size:14px;text-underline-offset:3px}.ha-alt[hidden]{display:none}
@@ -1482,3 +1483,7 @@ html.nl .nl-mtitle .mtabwrap .tabs{margin:0}
 html.nl:not(.phone) .fp-today .fc-nws{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:12px}html.nl:not(.phone) .fp-today .fc-nws>.yw-now{grid-row:1/3}html.nl .fp-today .fc-nws>.n2{margin:0!important}
 html.nl .fp-today .rn-more{grid-template-columns:repeat(3,minmax(0,1fr))}html.nl .fp-today .n2 h3{font-size:22px}html.nl .fp-today .n2 .ptl-say{font-size:20px}.fp-today .n2 .ptl-sub{display:none}
 html.nl.phone .fc-top h1{display:none}html.nl.phone .fc-top .myp-wrap{flex:1 1 100%;max-width:100%}
+
+/* the note under our own AI model (aimodel.html) */
+.ownote{max-width:900px;margin:18px auto 40px;padding:0 16px}
+.meta .owncap{flex-basis:100%}

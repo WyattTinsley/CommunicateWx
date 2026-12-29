@@ -25,6 +25,7 @@ KEEP_FC_DAYS = 11                   # a run's copy is needed until its last scor
 KEEP_AGG_DAYS = 60
 MAX_DAY = 10                        # score forecasts up to 10 days ahead
 SKIP = {"gefsx", "nbm"}             # no airport data, or not a model run in the usual sense
+OWN = {"cwxai": "CommunicateWeather AI", "cwxhr": "CommunicateWeather AI Short Range"}; OWN_FINAL = {"cwxai": 11, "cwxhr": 8}      # hours until a run's last version is in
 IEM = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
 
 # ----------------------------------------------------------------------------- storage
@@ -128,11 +129,47 @@ def save_forecasts(now, index, read=None):
             if not snap or len(snap["hours"]) < 4: print(f"  {mid} {tag}: no airport data on storage yet"); continue
             put_json(f"{PRE}fc/{mid}/{tag}.json", snap, cache="public, max-age=86400")
             index.setdefault(mid, []).append(tag); print(f"  saved {mid} {tag}: {len(snap['hours'])} hours, {len(snap['ap'])} airports", flush=True)
+    for mid, name in OWN.items():                                              # our own models write their copy themselves (scripts/blend/grade.py)
+        ents[mid] = {"name": name, "tags": {}, "newest": "", "done": True}; now6 = now.replace(minute=0, second=0, microsecond=0) - dt.timedelta(hours=now.hour % 6)
+        for k in range(KEEP_FC_DAYS * 4):
+            tag = (now6 - dt.timedelta(hours=6 * k)).strftime("%Y%m%d%H"); age = (now - tag_time(tag)).total_seconds() / 3600
+            if tag in index.get(mid, []) or age < OWN_FINAL[mid]: continue     # its last version isn't in yet
+            snap = get_json(f"{PRE}own/{mid}/{tag}.json")
+            if snap: put_json(f"{PRE}fc/{mid}/{tag}.json", snap, cache="public, max-age=86400"); delete(f"{PRE}own/{mid}/{tag}.json"); index.setdefault(mid, []).append(tag); print(f"  saved {mid} {tag}", flush=True)
     for mid in list(index):                                                    # drop copies too old to be scored again
         old = [t for t in index[mid] if (now - tag_time(t)).total_seconds() > KEEP_FC_DAYS * 86400]
         for t in old: delete(f"{PRE}fc/{mid}/{t}.json")
         index[mid] = sorted(set(index[mid]) - set(old))
     return ents, meta
+
+def save_nws(now, index, get=None):
+    """The National Weather Service's own hourly forecast for the same airports (api.weather.gov), saved once every 6 hours.
+    Its run time is the hour it was saved, so "1 day ahead" means the same as for the models. Temperature and wind only."""
+    from concurrent.futures import ThreadPoolExecutor
+    run = now.replace(minute=0, second=0, microsecond=0); tag = (run - dt.timedelta(hours=run.hour % 6)).strftime("%Y%m%d%H")
+    if tag in index.get("nws", []): return
+    if get is None:
+        import requests
+        S = requests.Session(); S.headers["User-Agent"] = "model-scorecard"
+        def get(grid):
+            for k in range(3):
+                try:
+                    r = S.get(f"https://api.weather.gov/gridpoints/{grid}/forecast/hourly", timeout=30)
+                    if r.status_code == 200: return r.json()["properties"]["periods"]
+                except Exception: pass
+                time.sleep(3)
+    towns = json.load(open(TOWNS)); H = list(range(1, 157)); ap = {}
+    with ThreadPoolExecutor(4) as X: got = list(X.map(lambda t: get(t[3]), towns))
+    for t, per in zip(towns, got):
+        v = {}
+        for p in per or []:
+            h = int(round((dt.datetime.fromisoformat(p["startTime"]).astimezone(dt.timezone.utc).replace(tzinfo=None) - run).total_seconds() / 3600))
+            try: v[h] = (p["temperature"] * 1.8 + 32 if p.get("temperatureUnit") == "C" else p["temperature"], sum(int(x) for x in p["windSpeed"].split() if x.isdigit()) / max(sum(x.isdigit() for x in p["windSpeed"].split()), 1))
+            except Exception: continue
+        if len(v) > 24: ap[t[0]] = {"t": [v.get(h, (None, None))[0] for h in H], "w": [v.get(h, (None, None))[1] for h in H], "p": [None] * len(H)}
+    if len(ap) < 60: print(f"  National Weather Service: only {len(ap)} airports answered; will try again"); return
+    put_json(f"{PRE}fc/nws/{tag}.json", {"model": "nws", "tag": tag, "run": run.isoformat(), "hours": H, "ap": ap}, cache="public, max-age=86400")
+    index.setdefault("nws", []).append(tag); print(f"  saved nws {tag}: {len(ap)} airports", flush=True)
 
 # ----------------------------------------------------------------------------- 2. observations
 def fetch_obs(day0, day1, fetch=None):
@@ -167,6 +204,8 @@ def fetch_obs(day0, day1, fetch=None):
     return out
 
 # ----------------------------------------------------------------------------- 3. scoring
+TOWNS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "blend", "data", "towns.json")
+EAST = {t[0] for t in json.load(open(TOWNS)) if 29.1 <= t[1] <= 48.6 and -93.6 <= t[2] <= -65} if os.path.exists(TOWNS) else set()      # where our short-range model reaches
 def score_day(D, snaps, obs0, obs1):
     """Sums for the UTC date D. snaps: forecast copies; obs1: observations of D, obs0: of the day before.
     Returns {model: {"t": {day: [sum |err|, sum err, n]}, "w": {...}, "p": {day: [sum |err|, sum err, n, right]},
@@ -174,7 +213,7 @@ def score_day(D, snaps, obs0, obs1):
     d0 = dt.datetime.strptime(D, "%Y%m%d"); out = {}
     add = lambda box, k, vals: box.__setitem__(k, [a + b for a, b in zip(box.get(k, [0] * len(vals)), vals)])
     for S in snaps:
-        run = dt.datetime.fromisoformat(S["run"]); M = out.setdefault(S["model"], {"t": {}, "w": {}, "p": {}, "town": {}})
+        run = dt.datetime.fromisoformat(S["run"]); M = out.setdefault(S["model"], {"t": {}, "w": {}, "p": {}, "e": {}, "town": {}}); part = S["model"] == "cwxhr" and len(S["ap"]) < 90      # e: temperature in the East only, so the short-range model is compared on the same towns
         hrs = S["hours"]; pos = {h: i for i, h in enumerate(hrs)}
         for i, f in enumerate(hrs):
             vt = run + dt.timedelta(hours=f)
@@ -187,14 +226,15 @@ def score_day(D, snaps, obs0, obs1):
                 if A["t"][i] is not None and ob[0] is not None:
                     e = A["t"][i] - ob[0]
                     if abs(e) < 60:                                           # a wildly wrong sensor or grid point is not a forecast miss
-                        add(M["t"], str(day), [abs(e), e, 1])
+                        if icao in EAST: add(M["e"], str(day), [abs(e), e, 1])
+                        if not part: add(M["t"], str(day), [abs(e), e, 1])
                         if day <= 3: add(M["town"], icao, [abs(e), 1])
-                if A["w"][i] is not None and ob[1] is not None: add(M["w"], str(day), [abs(A["w"][i] - ob[1]), A["w"][i] - ob[1], 1])
+                if A["w"][i] is not None and ob[1] is not None and not part: add(M["w"], str(day), [abs(A["w"][i] - ob[1]), A["w"][i] - ob[1], 1])
         # 24 h precipitation ending 12 UTC on D (6-hourly models only: four whole 6 h buckets)
         fe = int(round((d0 + dt.timedelta(hours=12) - run).total_seconds() / 3600))
         need = [fe - 18, fe - 12, fe - 6, fe]
-        if fe - 24 >= 0 and all(h in pos for h in need) and (fe - 24 == 0 or fe - 24 in pos) and (fe - 1) // 24 + 1 <= MAX_DAY \
-                and not any(fe - 24 < h < fe and h not in need for h in hrs):
+        if not part and fe - 24 >= 0 and all(h in pos for h in need) and (fe - 24 == 0 or fe - 24 in pos) and (fe - 1) // 24 + 1 <= MAX_DAY \
+                and (S.get("p6") or not any(fe - 24 < h < fe and h not in need for h in hrs)):
             day = (fe - 1) // 24 + 1
             for icao, A in S["ap"].items():
                 fc = [A["p"][pos[h]] for h in need]
@@ -204,7 +244,7 @@ def score_day(D, snaps, obs0, obs1):
                 if len(got) < 21: continue                                    # too many hours missing at the station
                 o = sum(got); f_ = sum(fc)
                 add(M["p"], str(day), [abs(f_ - o), f_ - o, 1, int((f_ >= 0.01) == (o >= 0.01))])
-    return {m: v for m, v in out.items() if v["t"] or v["p"]}
+    return {m: v for m, v in out.items() if v["t"] or v["p"] or v["e"]}
 
 def summarize(agg, names, meta, now):
     """The page's file from the per-day sums."""
@@ -213,15 +253,15 @@ def summarize(agg, names, meta, now):
         ds = days[-n:]; M = {}
         for d in ds:
             for mid, v in agg[d].items():
-                o = M.setdefault(mid, {"t": {}, "w": {}, "p": {}})
-                for k in "twp":
+                o = M.setdefault(mid, {"t": {}, "w": {}, "p": {}, "e": {}})
+                for k in "twpe":
                     for day, s in v.get(k, {}).items(): o[k][day] = [a + b for a, b in zip(o[k].get(day, [0] * len(s)), s)]
         res = {}
         for mid, o in M.items():
             r = {}
-            for k in "tw": r[k] = {day: [round(s[0] / s[2], 2), round(s[1] / s[2], 2), s[2]] for day, s in o[k].items() if s[2] >= 20}
+            for k in "twe": r[k] = {day: [round(s[0] / s[2], 2), round(s[1] / s[2], 2), s[2]] for day, s in o[k].items() if s[2] >= 20}
             r["p"] = {day: [round(s[0] / s[2], 3), round(s[1] / s[2], 3), s[2], round(100 * s[3] / s[2])] for day, s in o["p"].items() if s[2] >= 20}
-            if r["t"] or r["p"]: res[mid] = r
+            if r["t"] or r["p"] or r["e"]: res[mid] = r
         return {"days": len(ds), "from": ds[0] if ds else None, "to": ds[-1] if ds else None, "models": res}
     towns = {}
     for d in days[-30:]:
@@ -245,6 +285,8 @@ def main(now=None, read=None, fetch=None):
     now = now or dt.datetime.utcnow()
     index = get_json(f"{PRE}index.json") or {}
     ents, meta = save_forecasts(now, index, read)
+    try: save_nws(now, index)
+    except Exception as e: print("  National Weather Service:", type(e).__name__, str(e)[:100])
     put_json(f"{PRE}index.json", index)
     agg = get_json(f"{PRE}agg.json") or {}
     # observations: the last 3 days are fetched again each time (late reports), and stored per day
@@ -279,7 +321,7 @@ def main(now=None, read=None, fetch=None):
         elif now > dt.datetime.strptime(D, "%Y%m%d") + dt.timedelta(days=3): agg[D] = {}      # nothing to score it with: stop asking
     for d in sorted(agg)[:-KEEP_AGG_DAYS]: del agg[d]
     put_json(f"{PRE}agg.json", agg, cache="no-cache")
-    names = {mid: e["name"] for mid, e in ents.items()}
+    names = {"nws": "National Weather Service", **{mid: e["name"] for mid, e in ents.items()}}
     old = get_json(f"{PRE}score.json") or {}
     names = {**(old.get("names") or {}), **names}
     score = summarize(agg, names, meta or {t["id"]: t for t in old.get("towns", [])}, now)

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Projected growth | CommunicateWeather</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://maps.communicatewx.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0a1b30">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Projected growth"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="stats.css"></head>
+<body><main>
+<nav class="pick" aria-label="Pages"><a href="stats.html">Stats</a><a href="growth.html" aria-current="page">Growth</a><a href="plan.html">Posting plan</a></nav>
+<header><h1>Projected growth</h1><div id="when">Loading</div></header>
+<p class="note" id="note" hidden></p>
+<div class="drops"><label>Show<select id="metric"><option value="f" selected>Followers</option><option value="v">Views</option></select></label><label>Site<select id="site"><option value="" selected>All sites</option><option value="fb">Facebook</option><option value="yt">YouTube</option><option value="tt">TikTok</option></select></label><label>How far ahead<select id="ahead"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label></div>
+<div class="bar"><h2 id="head">In 30 days</h2></div>
+<section class="card sum" aria-label="All accounts together"><div><span>Slow</span><b class="big" id="lo">–</b></div><div><span>Likely</span><b class="big" id="mid">–</b></div><div><span>Fast</span><b class="big" id="hi">–</b></div></section>
+<p class="about" id="says"></p>
+<div class="bar"><h2>Newest video</h2><span class="lab" id="nhead">Where its views could be in 24 hours</span></div>
+<section class="sites" id="newest"></section>
+<div class="bar"><h2>Accounts</h2><div class="key"><span><svg><line x1="0" x2="28" y1="6" y2="6" stroke="#fff" stroke-width="2"/></svg>Counted</span><span><svg><line x1="0" x2="28" y1="6" y2="6" stroke="#fff" stroke-width="2" stroke-dasharray="5 4"/></svg>Likely</span><span><svg><rect width="28" height="12" rx="3" fill="#fff" opacity=".25"/></svg>Slow to fast</span></div></div>
+<section class="sites" id="sites"></section>
+<div id="more"><div class="bar"><h2>When you could reach</h2></div>
+<section class="card goals"><table><thead><tr><th scope="col">Goal</th><th scope="col">Fast</th><th scope="col">Likely</th><th scope="col">Slow</th></tr></thead><tbody id="goals"></tbody></table></section>
+<div class="bar"><h2>How close was it?</h2></div>
+<section class="card goals"><table><thead><tr><th scope="col">Account</th><th scope="col">Said</th><th scope="col">Real</th><th scope="col">Off by</th></tr></thead><tbody id="check"></tbody></table></section></div>
+<p class="about">A video's projection takes its views an hour over the last 3 hours and lets them fade. How fast comes from your own videos on December 27 and 28, which gained about 3 to 18 hours' worth of that pace over the next day. In its first 3 hours a video is too new for that, so it shows how your recent videos did instead. Public counts can lag, most of all on YouTube.</p>
+<p class="about">This is an estimate, not a promise. It uses only the counts recorded so far, and one big video can change everything. <b>Slow</b> means no more hits: growth drops back to your quietest days. <b>Likely</b> means today's burst fades over a few days, then an occasional video does well. <b>Fast</b> means hits keep coming as often as they have lately. It recalculates from the newest counts every minute and gets better as more days are recorded.</p>
+</main><script src="social-lib.js"></script><script src="growth.js"></script></body></html>

@@ -1,0 +1,48 @@
+name: Our short-range AI model
+run-name: "Our short-range AI model: ${{ inputs.set || 'whatever is due' }}${{ inputs.prefix && ' (test)' || '' }}${{ inputs.part && ', help with drawing' || '' }}"
+# Makes CommunicateWeather AI Short Range (scripts/blend/hires.py): the lower 48 states, hour by hour to 48 h on a 2-mile grid.
+# Three versions of each run: h (HRRR), hg (+ GFS), hga (+ Euro AI). The site builds start each one when it's due
+# (update.yml); the timer here is the backup, and a second start finds nothing due and stops.
+on:
+  schedule:
+    - cron: "10 2,8,14,20 * * *"
+    - cron: "55 3,9,15,21 * * *"
+    - cron: "35 5,11,17,23 * * *"
+  workflow_dispatch:
+    inputs:
+      set: { description: "h, hg or hga (empty: whatever is due)", default: "" }
+      run: { description: "run time, like 2026122900 (empty: the newest)", default: "" }
+      prefix: { description: "test only: storage folder, like ltest/ (the page is left alone)", default: "" }
+      part: { description: "leave empty. A run in the making asks for help with its drawing", default: "" }
+concurrency:
+  group: aimodel-hr-${{ inputs.prefix }}${{ inputs.part }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: write        # to ask for helpers
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+      R2_BUCKET: wyattsweather
+      R2_PUBLIC_URL: https://maps.communicatewx.com
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      SET: ${{ inputs.set }}
+      RUN: ${{ inputs.run }}
+      PREFIX: ${{ inputs.prefix }}
+      PART: ${{ inputs.part }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.pythonLocation }}
+          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-ai2
+      - run: pip install -q -r requirements.txt lightgbm omfiles google-auth "zarr>=3"
+      - run: python -u scripts/blend/hires.py "$RUN" "$PREFIX" "$SET"

@@ -263,6 +263,38 @@ jobs:
             if [ "$n" -gt 0 ]; then echo "the Canadian fast lane is already on"; exit 0; fi
           done
           gh api -X POST "repos/$REPO/actions/workflows/lane-cmc.yml/dispatches" -f ref=main && echo "Canadian fast lane started"
+      - name: Start our own AI model when a version of it is due
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          m=$(( ( $(date -u +%s) % 43200 ) / 60 )); a=$(( m % 360 )); due=""      # minutes into the 12-hour and 6-hour cycles
+          if [ "$a" -ge 155 ] && [ "$a" -le 210 ]; then due="early"; fi      # ahead of the GFS
+          if [ "$a" -ge 192 ] && [ "$a" -le 300 ]; then due="$due live"; fi
+          if [ "$a" -ge 320 ] || [ "$a" -le 15 ]; then due="$due first"; fi
+          if [ "$a" -ge 110 ] && [ "$a" -le 230 ] ; then due="$due full"; fi      # 7 h 50 min after the run time: Google's WeatherNext and the Euro ensemble
+          since=$(date -u -d "-150 minutes" +%Y-%m-%dT%H:%M:%SZ)
+          for s in $due; do       # one start per version; a start that failed is made again
+            n=$(gh api "repos/$REPO/actions/workflows/aimodel.yml/runs?per_page=30&created=%3E$since" -q "[.workflow_runs[] | select(.display_title == \"Our AI model: $s\" and (.conclusion == null or .conclusion == \"success\"))] | length")
+            if [ "$n" -gt 0 ]; then echo "$s was already started"; continue; fi
+            gh api -X POST "repos/$REPO/actions/workflows/aimodel.yml/dispatches" -f ref=main -f "inputs[stage]=$s" && echo "$s started"
+          done
+      - name: Start our own short-range AI model when a version of it is due
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          a=$(( ( $(date -u +%s) % 21600 ) / 60 )); due=""      # minutes into the 6-hour cycle
+          if [ "$a" -ge 107 ] && [ "$a" -le 200 ]; then due="h"; fi          # the HRRR is all out at 1 h 47 min
+          if [ "$a" -ge 226 ] && [ "$a" -le 300 ]; then due="hg"; fi         # GFS hour 48
+          if [ "$a" -ge 325 ] || [ "$a" -le 40 ]; then due="hga"; fi         # Euro AI
+          if [ -z "$due" ]; then echo "nothing due"; exit 0; fi
+          since=$(date -u -d "-110 minutes" +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh api "repos/$REPO/actions/workflows/aimodel-hr.yml/runs?per_page=20&created=%3E$since" -q "[.workflow_runs[] | select(.display_title == \"Our short-range AI model: $due\" and (.conclusion == null or .conclusion == \"success\"))] | length")
+          if [ "$n" -gt 0 ]; then echo "$due was already started"; exit 0; fi
+          gh api -X POST "repos/$REPO/actions/workflows/aimodel-hr.yml/dispatches" -f ref=main -f "inputs[set]=$due" && echo "$due started"
       - name: Queue the next build
         env:
           GH_TOKEN: ${{ github.token }}

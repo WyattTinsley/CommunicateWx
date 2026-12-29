@@ -352,7 +352,7 @@ window.accuracyPage=async function(){
     p:{name:"Rain & snow",unit:met?"mm":"in",k:met?25.4:1,dec:met?1:2,hi:.35,what:"How far off the 24-hour rain and melted-snow total was, and how often the model was right about wet or dry."}};
   const S={win:"7",kind:"t"};
   const box=h("div",{class:"acc nounits"}),ctl=h("div",{class:"acc-ctl"});
-  app.append(h("h1",{text:"Model accuracy"}),h("p",{class:"lede tl-lede",text:"Which model has been closest lately? Every day, each model's forecasts for about 115 US cities are checked against what the airport weather stations then measured. Smaller numbers are better."}),ctl,box);
+  app.append(h("h1",{text:"Model accuracy"}),h("p",{class:"lede tl-lede",text:"Which model has been closest lately? Every day, each model's forecasts for about 115 US cities are checked against what the airport weather stations then measured. Smaller numbers are better."}),h("p",{},[h("a",{href:"scoreboard.html",text:"See our own AI models graded next to the rest"})]),ctl,box);
   let J=null;
   let fetched=false;try{const r=await fetch("https://maps.communicatewx.com/verif/score.json?t="+Math.floor(Date.now()/6e5));fetched=r.ok||r.status===404;if(r.ok)J=await r.json()}catch(e){}
   const fmtD=d=>d?new Date(Date.UTC(+d.slice(0,4),+d.slice(4,6)-1,+d.slice(6,8),12)).toLocaleDateString([],{month:"short",day:"numeric"}):"";

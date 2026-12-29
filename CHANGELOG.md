@@ -3,10 +3,43 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
-## December 27, 2026
+## December 29, 2026
 
 - **The website, condensed (test page only until the iPhone app is out).** Home opens with the app, then big buttons for Radar, Models, Meteograms and Forecast, one line for your town, and the latest maps. The 18-hour, week and "what changed" boxes moved to My Forecast, which is now five tabs. Models and Meteograms have fewer rows of buttons. The top bar is the same as before.
 - **My Forecast: the rain timeline says when the models disagree.** It used to say "No rain" when the newest hourly model was dry, even if most other model runs had rain that day.
+- **Social stats: ready for Facebook's official access.** Once the Page's own key is added, its numbers come straight from Facebook every minute (server/facebook.py).
+- **Our short-range model now covers the whole lower 48.** CommunicateWeather AI Short Range has maps for the country and four new western regions (Northwest, California and Nevada, Southwest, Rockies) as well as the Plains. In our test on days it had not seen, its western temperatures missed by about 2 degrees, less than the HRRR, GFS and Euro AI. Rain and snow types now learned from 1,194 airports instead of 758. The scoreboard's 48-hour test chart was labeled eastern US by mistake, its numbers were always for the whole country.
+- **Social stats: Facebook numbers.** Facebook began turning the server away when asked every minute, so it is now asked every 3 minutes, and at most 15 minutes pass between tries after a refusal (server/social.py).
+- **Our own AI model now looks at the whole weather pattern** when it decides how far to trust each model's temperatures from day 3 on. In a test on 135 runs since July it took about 4% off the temperature miss on days 3 to 5 and about 7% after that.
+- **Our short-range model shows strong gusts better.** Its gust map was the closest on average but caught only 28% of gusts of 40 mph or more. It now catches 51% of them in our test, with fewer false alarms than the HRRR.
+- **Our short-range model is better at rain, snow and freezing rain.** It now learns the type from what 758 eastern airports reported in the last two winters. In our test it was right 88% of the time near freezing (the HRRR 72%) and caught about half of the freezing rain reports. It still can't pick out sleet reliably, there are too few reports to learn from.
+- **Our own MJO forecast.** The MJO page has an "Our AI" tab with a 30-day forecast next to the plain GEFS average, made once a day (scripts/blend/mjo.py, .github/workflows/mjo.yml, site/mjo-ai.js). In a test on 746 past runs it stayed useful about 25 days, the plain GEFS about 17. US temperature and precipitation for weeks 3 to 5 did not beat the GEFS in our test, so we don't show those.
+- **Our short-range model learned from more snowstorms.** Its snowfall now also trained on 181 runs from the winters of 2021 to 2024. It was a little closer in our test, most of all on 10 inches or more.
+- **Our AI model leans more on Google's WeatherNext from day 3 on.** In our test on 66 runs WeatherNext took 10 to 13% off the temperature miss for days 3 to 10.
+- **A public scoreboard for our AI models.** site/scoreboard.html grades our models, the big ones and the National Weather Service on the same airports, with test results, live grades by day, storm reports (starting with the Virginia snow our models missed), the closest model by town and a guess-tomorrow's-high game that stays on your device. The NWS hourly forecast is now saved four times a day for grading, and our short-range model is compared on eastern airports only (scripts/verify.py, site/scoreboard.js, site/storms.json).
+- **A short-range version of our own AI model.** CommunicateWeather AI Short Range (Models, Short-range) covers the eastern US for 2 days, every hour for the first and every 3 hours after, about every 2 miles, from the HRRR, GFS and Euro AI of the same run time. In our test on storms it had not seen it beat each of them on temperature and snowfall. New maps: the high end for snow (1 in 10 chance of more) and the chance of 3, 6 and 12 inches in 24 hours (scripts/blend/hires.py).
+- **Our own AI models are graded too.** The Model accuracy page now checks them against airport reports like every other model (scripts/blend/grade.py).
+- **Our own AI model now uses Google's WeatherNext 3** in the last version of each run, about 8 hours after the run time. In our test it took about 6% off the temperature miss for the next two days and placed heavy precipitation better. Google's credit line is under those maps, and our model is not shown in countries where Google doesn't allow it.
+- **Our own AI model starts before the GFS.** The first 7 days of each run (5 days at 06Z and 18Z) now come out about 3 hours after the run time, half an hour ahead of the first GFS hour, from Germany's AI model AICON and the HRRR, both from the same run time (scripts/blend/aicon.py). AICON also helps every later version. In our test of 46 runs the early version beat the GFS on temperature through day 4.
+- **Our own AI model trained on four times as many runs.** Its temperature and precipitation models now also learned from 392 past 06Z, 12Z and 18Z runs, not only 00Z ones.
+- **Our own AI model learns from its own misses.** On the 1st of each month it studies its last month against measured temperatures and precipitation, and a new version only goes live if it did better on a week it hadn't seen (scripts/blend/learn.py).
+- **Our own AI model has its own snow map.** "Total Snowfall (AI-Trained)", and a 24 hour one, learned how much snow piles up per inch of water from 1.7 million US snow measurements. In our test it beat the GFS, Euro, Euro AI and HRRR for the next day and the GFS, Euro and Euro AI for day 3 (scripts/blend/ptype.py). It is a choice in the Snow ratio menu.
+- **Our own AI model is more accurate.** It now also uses the HRRR, RRFS and Canadian models and the first hours' measured temperatures, stays on its best estimate all the way to day 16, and decides rain, snow, sleet or freezing rain from what airports really reported in past storms.
+- **More maps for our own AI model.** Wind, gusts, dew point, wind chill, clouds, moisture, storm energy, shear, jet stream, vorticity, freezing rain and Kuchera snow, for every region and lower 48 state the site draws. Gust and storm maps stop at hour 72 because the AI models don't make them.
+- **Models menu tidied up.** GFS More Maps and Euro More Maps are in an Other section at the bottom of the Global menu, and GFS Satellite moved to Ocean.
+- **Our own AI model is on the Models page.** CommunicateWeather AI is under Global and its ensemble is under Ensembles, with a note under each map saying it is experimental. It is also in the search box and the update schedule.
+
+## December 28, 2026
+
+- **Our own AI model starts on time.** The site builds now start each run when it's due, because GitHub's timer was almost 2 hours late. A dropped connection or a late GFS file no longer stops a run.
+- **Our own AI weather model, test page.** site/aimodel.html shows CommunicateWeather AI with the same maps and controls as the Models page. It corrects and combines the new GFS, AI GFS, Euro AI, Euro and their ensembles of each run, four runs a day, hour by hour with the GFS and better as the Euro models arrive (scripts/blend/, .github/workflows/aimodel.yml). Every run is graded against NOAA's measured temperatures and precipitation. It isn't linked from the site or shown to search engines.
+- **Projected growth: the newest video.** Each site's newest video with its latest views, and where they could be in 24 hours and in a week (site/growth.js).
+- **Posting plan page and drop-downs for our social stats.** site/plan.html says when to post next on each site, a week of times, and the hours our own numbers grow the most. Stats and Projected growth now have drop-downs for what to show (followers, new followers, views, likes and more), the site and the time. The totals stay on top.
+- **Projected growth page** next to the social stats page (site/growth.html): where each account's followers could be in 7, 30 and 90 days, when it could reach the next goals, and how close the projection was a day, a week and a month ago.
+
+## December 27, 2026
+
+- **A stats page for our own social accounts.** Followers, views and the newest videos from Facebook, YouTube and TikTok in one place, checked every minute (site/stats.html, server/social.py). It isn't linked from the site or shown to search engines.
 
 ## December 26, 2026
 

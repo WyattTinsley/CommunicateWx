@@ -125,8 +125,12 @@ PARAMS = [
     P("ptype_d", "Surface · Precipitation", "Precipitation Type & Rate \u2022 MSLP \u2022 1000\u2013500 mb Thickness", "in/hr", ["apcp", "crain", "csnow", "cicep", "cfrzr", "msl", "z500", "z1000"], None, PT_LV, None, ptype=True, detail=True, extend="max"),
     P("qpf24", "Surface · Precipitation", "24 hr Precipitation", "in", ["qpf24"], lambda f: f["qpf24"] / 25.4, QPF_LV, ListedColormap(QPF_C), extend="max", na=True),
     P("qpf_tot", "Surface · Precipitation", "Total Precipitation", "in", ["qpf_tot"], lambda f: f["qpf_tot"] / 25.4, QPF_LV, ListedColormap(QPF_C), extend="max", na=True),
+    P("snow_ai", "Surface · Winter", "Total Snowfall (AI-Trained)", "in", ["snow_ai"], lambda f: f["snow_ai"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),      # only our own AI model has it (scripts/blend/ptype.py)
+    P("snow24_ai", "Surface · Winter", "24 hr Snowfall (AI-Trained)", "in", ["snow24_ai"], lambda f: f["snow24_ai"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("snow_tot", "Surface · Winter", "Total Snowfall (10:1)", "in", ["snow_tot"], lambda f: f["snow_tot"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("snow_kuch", "Surface · Winter", "Total Snowfall (Kuchera)", "in", ["snow_kuch"], lambda f: f["snow_kuch"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
+    P("snow_hi24", "Surface · Winter", "24 hr Snowfall, High End (1 in 10 Chance of More)", "in", ["snow_hi24"], lambda f: f["snow_hi24"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
+    *[P(f"ps{n}_24", "Surface · Winter", f'Chance of {n}"+ Snow in 24 Hours', "%", [f"ps{n}_24"], (lambda k: lambda f: f[k] * 100)(f"ps{n}_24"), lv(10, 100, 10), ramp(CH_SNOW, lv(10, 100, 10)), extend="max") for n in (3, 6, 12)],
     P("snow24", "Surface · Winter", "24 hr Snowfall (10:1)", "in", ["snow24"], lambda f: f["snow24"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("snow6", "Surface · Winter", "6 hr Snowfall (10:1)", "in", ["snow6"], lambda f: f["snow6"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("snow7d", "Surface · Winter", "7 Day Snowfall (10:1)", "in", ["snow7d"], lambda f: f["snow7d"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
@@ -315,7 +319,7 @@ EXTRA_PARAMS = [
 EXTRA_IDS = {p["id"] for p in EXTRA_PARAMS}
 PARAMS += EXTRA_PARAMS
 PBYID.update({p["id"]: p for p in PARAMS})
-POPULAR = {"t2m_a7", "hiday", "loday", "smoke", "t2m_mon", "simir", "wave_h", "tcwind", "pr_refc40", "pr_s24", "stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
+POPULAR = {"t2m_a7", "hiday", "loday", "smoke", "t2m_mon", "simir", "wave_h", "tcwind", "pr_refc40", "pr_s24", "stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
 
 # ----------------------------------------------------------------------------- regions
 BASE_REGIONS = {
@@ -345,9 +349,9 @@ US_REGIONS = {  # id: (label, [west, east, south, north]) -- East Coast and cent
     "umidwest": ("Upper Midwest", [-98, -84, 41.5, 49.5]),
     "ak": ("Alaska", [-170, -130, 53, 72]), "hi": ("Hawaii", [-161, -154, 18.5, 22.5]),
 }
-REGION_PARAMS = ["d_snow_tot", "d_qpf_tot", "simir", "ps1", "ps3", "ps6", "pq05", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "wind10", "z500_anom", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot",
+REGION_PARAMS = ["snow_hi24", "ps3_24", "ps6_24", "ps12_24", "d_snow_tot", "d_qpf_tot", "simir", "ps1", "ps3", "ps6", "pq05", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "wind10", "z500_anom", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "frzr_tot",
                  "stp", "uh", "wchill", "snod_chg", "hiday", "loday", "smoke", "vort500", "wave_h", "wave_p", "swell_h", "pr_refc40", "pr_uh75", "pr_wind35", "pr_q24", "pr_s24"]; REGION_MAXH = 999
-STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10", "qpf_tot", "snow_tot"]; STATE_MAXH = 999
+STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10", "qpf_tot", "snow_ai", "snow_tot"]; STATE_MAXH = 999
 CITY_PARAMS = ["snow_tot", "ptype", "t2m"]; CITY_MODELS = ("hrrr",)      # city close-ups: only the 3 km HRRR has the detail for them
 STATE_SHORT = {}   # (frames now live on R2 in bundles, so states get every product to the end of the run)
 STATE_OVERRIDE = {"ak": [-170, -130, 53, 72], "hi": [-161, -154, 18.5, 22.5]}
@@ -2692,9 +2696,13 @@ def ptype_fields(A, lon, lat, R):
         n = max(5, int(round(7.0 / res)) | 1)
         x0, x1, y0, y1 = R["ext"]; LOs = np.where(lon > 180, lon - 360, lon)
         mf = np.where(np.isfinite(msl), msl, np.nanmean(msl) if np.isfinite(msl).any() else 1013.0)
+        mean_ = gaussian_filter(mf, n / 2.0) if n < 60 else None
+        if mean_ is None:                                      # a very fine grid: the same smooth average from every st-th point, far quicker
+            st = n // 20; m_ = gaussian_filter(mf[::st, ::st], n / 2.0 / st)
+            gi, gj = np.arange(mf.shape[0]) / st, np.arange(mf.shape[1]) / st; mean_ = np.apply_along_axis(lambda r_: np.interp(gj, np.arange(m_.shape[1]), r_), 1, m_)
+            mean_ = np.apply_along_axis(lambda c_: np.interp(gi, np.arange(m_.shape[0]), c_), 0, mean_)
         for kind, fn, cmp in (("H", maximum_filter, 1), ("L", minimum_filter, -1)):
             ext_ = fn(mf, size=n, mode="nearest")
-            mean_ = gaussian_filter(mf, n / 2.0)
             ii, jj = np.where(np.isfinite(msl) & (mf == ext_) & (cmp * (mf - mean_) > 2.0))
             for i, j in zip(ii, jj):
                 if x0 + .5 < LOs[j] < x1 - .5 and y0 + .5 < lat[i] < y1 - .5: hl.append((kind, float(LOs[j]), float(lat[i]), float(msl[i, j])))
