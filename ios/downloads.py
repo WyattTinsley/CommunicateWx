@@ -37,7 +37,7 @@ def main():
     if not vendor: print("::notice::No vendor number yet (the secret ASC_VENDOR), so there is nothing to read."); return
     if not vendor.isdigit(): ak.stop("ASC_VENDOR should be numbers only")
     import boto3
-    s3 = boto3.client("s3", endpoint_url=os.environ["R2_ENDPOINT"], region_name="auto"); B = ""
+    s3 = boto3.client("s3", endpoint_url=os.environ["R2_ENDPOINT"], region_name="auto"); B = os.environ.get("R2_BUCKET", "wyattsweather")
     try: days = dict(json.loads(s3.get_object(Bucket=B, Key=OUT)["Body"].read())["days"])
     except s3.exceptions.NoSuchKey: days = {}
     _, kid, iss = ak.four(); token = ak.token(kid, iss)
