@@ -214,10 +214,12 @@ def draw(T, stage, st=None, parts=(), part=0):
     S = source(T); S.hours = J.hours; work = maps.Path(DIR) / "maps"; key = f"team/{run:%Y%m%d%H}-{stage}/"
     if part or parts: maps.draw(S, J.hours[part::N], states=False)
     if part: st.put(f"{key}{part}.tar", team.pack([f for f in work.rglob("*") if f.is_file() and f.name != "run.txt"], work), "application/x-tar"); return None
-    end = time.time() + 720
-    while parts and time.time() < end:                              # what a helper doesn't deliver is drawn here
+    left = {p: J.hours[p::N][::-1] for p in parts}; patience = time.time() + 90
+    while parts:                                                    # a slow helper's hours get drawn here too, last ones first, until it delivers
         for p in [p for p in parts if st.keys(f"{key}{p}.tar")]: team.unpack(st.get(f"{key}{p}.tar"), work); parts.remove(p); print("got part", p, flush=True)
-        if parts: time.sleep(10)
+        if parts and time.time() < patience: time.sleep(10); continue
+        if parts: p = parts[0]; h, left[p] = left[p][:4], left[p][4:]; print("drawing for part", p, h, flush=True); maps.draw(S, sorted(h), states=False)
+        parts = [p for p in parts if left[p]]
     if st: st.drop(st.keys("team/"))
     return maps.make(S, J.hours, states=False)
 N = 4                                                           # machines that draw one run, when GitHub has room
