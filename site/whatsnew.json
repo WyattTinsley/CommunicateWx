@@ -1,5 +1,9 @@
 [
  {
+  "date": "2026-12-29",
+  "items": [["new", "CommunicateWeather AI: our own AI weather model is now on the Models page, under Global, with its ensemble under Ensembles. It combines and corrects the newest GFS, Euro and AI model runs, four times a day out to 16 days. It is experimental and not an official forecast."]]
+ },
+ {
   "date": "2026-12-26",
   "items": [["fixed", "Snowfall and precipitation type maps: snow in the mountains out West no longer shows as ice or goes missing. New model runs have the fix."]]
  },

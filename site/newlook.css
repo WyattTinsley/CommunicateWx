@@ -1452,3 +1452,4 @@ html.nl.phone .rscope.rs-v2 .rsmap{right:0;bottom:50%}html.nl.phone .rs-v2 .rs-p
 
 /* the note under our own AI model (aimodel.html) */
 .ownote{max-width:900px;margin:18px auto 40px;padding:0 16px}
+.meta .owncap{flex-basis:100%}
