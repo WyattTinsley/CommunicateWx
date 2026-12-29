@@ -3,7 +3,7 @@
 watcher.py starts this next to the radar and the alerts and starts it again if it stops. It opens the same public pages any
 visitor sees, without signing in, so there are no keys here and nothing private in what it writes:
 
-  R2 social/now.json    every minute: followers and views of each account, when each was last read, and the newest videos
+  R2 social/now.json    every minute (Facebook is read every 3): followers and views of each account, when each was last read, and the newest videos
   R2 social/past.json   every 10 minutes: {"yt": [[time, followers, views or null], ...], "fb": ..., "tt": ...}, oldest first;
                          TikTok's have a fourth number, likes, since Dec 28
 
@@ -24,8 +24,8 @@ BUCKET = os.environ.get("R2_BUCKET", "wyattsweather")
 YT_CHANNEL = "UCZEMFHjVHOe25Yrnn6oNW6A"
 HEAD = {"User-Agent": "Mozilla/5.0", "Accept": "text/html", "Accept-Language": "en-US,en;q=0.9"}
 NO_COOKIES = {"SOCS": "CAI"}                             # the map server is in Europe, where YouTube asks about cookies first: this answers "reject all"
-EVERY, FEED_EVERY, PAST_EVERY = 60, 300, 600              # seconds between: account numbers, YouTube's video list, history points
-SLOWEST = 1800                                            # a site that keeps failing is asked this often
+EVERY, FB_EVERY, FEED_EVERY, PAST_EVERY = 60, 180, 300, 600   # seconds between: account numbers, Facebook's (asked every minute, it began answering with its sign-in page on Dec 29), YouTube's video list, history points
+SLOWEST = 900                                             # a site that keeps failing is asked this often
 DAY = 86400
 
 # Follower counts written down by hand before this started (UTC)
@@ -101,7 +101,7 @@ def read_tiktok(t):
 SITES = {  # name: (address, reader, seconds between reads)
     "yt": ("https://www.youtube.com/@CommunicateWeather/about?hl=en&gl=US", read_youtube, EVERY),
     "ytv": (f"https://www.youtube.com/feeds/videos.xml?channel_id={YT_CHANNEL}", lambda t: {"vids": read_feed(t)}, FEED_EVERY),
-    "fb": ("https://www.facebook.com/CommunicateWeather/reels/", read_facebook, EVERY),
+    "fb": ("https://www.facebook.com/CommunicateWeather/reels/", read_facebook, FB_EVERY),
     "tt": ("https://www.tiktok.com/embed/@communicatewx", read_tiktok, EVERY)}
 
 
