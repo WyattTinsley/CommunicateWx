@@ -4,7 +4,26 @@ const{DAY,$,esc,n,short,day,clock,full,hr,SITES,chosen,lines,bars,hist,gained,co
 const LINKS={fb:["https://www.facebook.com/CommunicateWeather","https://www.facebook.com/professional_dashboard/"],yt:["https://www.youtube.com/@CommunicateWeather","https://studio.youtube.com/"],tt:["https://www.tiktok.com/@communicatewx","https://www.tiktok.com/tiktokstudio/analytics"]};
 const ago=s=>s<5400?`${Math.round(s/60)} min ago`:s<129600?`${Math.round(s/3600)} h ago`:`${Math.round(s/DAY)} days ago`;
 
-start(D=>{
+const FROM={fb:"Facebook",yt:"YouTube",tt:"TikTok",ig:"Instagram",x:"X",google:"Google",site:"our website",other:"typed in, scanned or unknown"};
+// The app: visits and App Store taps on communicatewx.com/app (server/alerts.py counts them), and Apple's downloads by day: {"at", "days": [["2026-12-28", downloads], ...]}
+function app(D,{clicks:C,store:S}){
+  const days=+$("apptime").value,show=+$("appshow").value,from=D.at-days*DAY,H=C?C.hours.filter(h=>h[0]+3600>from):[],eday=t=>new Date(t*1e3).toLocaleDateString("en-CA",{timeZone:"America/New_York"});
+  const soon=D.at<Date.parse("2026-12-30T17:00:00Z")/1e3?"Downloads: Apple's first number should come Dec 30, about 11 AM ET.":"No download numbers from Apple yet.";
+  const total=i=>H.reduce((t,h)=>t+h[i],0),noon=d=>Date.parse(d+"T17:00:00Z")/1e3,A=S&&S.days&&S.days.length?S.days.filter(d=>days>1?noon(d[0])>from:d===S.days[S.days.length-1]):null;
+  $("avisit").textContent=C?n(total(1)):"–";$("atap").textContent=C?n(total(2)):"–";$("adown").textContent=A?n(A.reduce((t,d)=>t+d[1],0)):"–";
+  const begun=C&&C.hours.length?C.hours[0][0]:0,last=A&&A.length?day(noon(A[A.length-1][0])):"";
+  $("anote").textContent=[begun?begun>from?`Visits and taps counted since ${full(begun)}.`:"":"Visits and taps are counted from the first one on.",last?days===1?`Downloads are for ${last}, Apple's newest day.`:`Downloads go through ${last}. Apple reports them a day or so late.`:soon].filter(Boolean).join(" ");
+  const src=C?Object.entries(C.from).sort((p,q)=>q[1]-p[1]):[];$("afrom").textContent=src.length?"All visits so far came from: "+src.map(([k,x])=>`${FROM[k]||k} ${n(x)}`).join(", ")+".":"";
+  let b=[];const w=["","visits","taps","downloads"][show];
+  if(show===3)b=(A||[]).map(d=>[`<b>${n(d[1])}</b> ${w}<br>${day(noon(d[0]))}`,d[1],day(noon(d[0]))]);
+  else if(H.length&&(days===1||D.at-begun<2*DAY)){const m=new Map(H.map(h=>[h[0],h[show]])),end=Math.floor(D.at/3600)*3600;for(let t=Math.max(begun,end-(days===1?23:47)*3600);t<=end;t+=3600)b.push([`<b>${n(m.get(t)||0)}</b> ${w}<br>${day(t)}, ${clock(t)} to ${clock(t+3600)}`,m.get(t)||0,hr(new Date(t*1e3).getHours())])}
+  else if(H.length){const m=new Map();for(let t=Math.max(begun,from);t<=D.at+3600;t+=3600)m.set(eday(Math.min(t,D.at)),0);for(const h of H)m.set(eday(h[0]),(m.get(eday(h[0]))||0)+h[show]);for(const[d,x]of m)b.push([`<b>${n(x)}</b> ${w}<br>${day(noon(d))}`,x,day(noon(d))])}
+  const every=Math.ceil(b.length/4);b.forEach((q,i)=>{if(i%every!==every>>1)q[2]=""});
+  if(b.length)bars($("aplot"),"app",b,150,`${w} of the app page`);else $("aplot").innerHTML=`<div class="wait">${show===3?soon:"No visits counted yet."}</div>`;
+}
+
+start((D,A)=>{
+  app(D,A);
   const S=D.sites,sum=f=>SITES.reduce((t,[k])=>S[k]&&S[k][f]!=null?t+S[k][f]:t,0),known=D.vids.filter(v=>v.d!=null);
   $("all").textContent=n(sum("f"));$("views").textContent=short(sum("v"));$("day").textContent=known.length?short(known.reduce((t,v)=>t+v.d,0)):"–";
   const show=$("metric").value,days=+$("time").value,from=D.at-days*DAY,jobs=[];

@@ -33,7 +33,7 @@ function bars(box,k,b,H=150,label=""){
 
 
 /* ---------- numbers. A history is [[time, value], ...], oldest first */
-let D=null,P={},pastAt=0,nextAt=0,busy=false,failed=false,paint=()=>{};
+let D=null,P={},A={},pastAt=0,nextAt=0,busy=false,failed=false,paint=()=>{};
 function hist(k,i=1){                                   // i: 1 followers, 2 views, 3 likes
   const a=(P[k]||[]).filter(p=>p[i]!=null).map(p=>[p[0],p[i]]),s=D.sites[k],v=s&&s[["","f","v","l"][i]];
   if(v!=null&&(!a.length||s.at>a[a.length-1][0]))a.push([s.at,v]);return a}
@@ -45,15 +45,15 @@ function per(a,from,step){const out=[],end=a[a.length-1][0];from=Math.max(from,a
 const get=async f=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),20e3);try{const r=await fetch(BASE+f,{cache:"no-store",signal:c.signal});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}};
 async function load(){
   if(busy)return;busy=true;
-  try{D=await get("now.json");if(Date.now()-pastAt>6e5){P=await get("past.json");pastAt=Date.now()}failed=false}catch(e){failed=true}
+  try{D=await get("now.json");if(document.getElementById("app"))[A.clicks,A.store]=await Promise.all(["clicks.json","app.json"].map((f,i)=>get(f).catch(()=>[A.clicks,A.store][i])));if(Date.now()-pastAt>6e5){P=await get("past.json");pastAt=Date.now()}failed=false}catch(e){failed=true}
   busy=false;nextAt=Date.now()+EVERY;
   const stale=D&&Date.now()/1e3-D.at>600,note=$("note");note.hidden=!failed&&!stale;
   note.textContent=failed?D?"Couldn't get new numbers just now, so these are the last ones. Trying again every minute.":"The numbers can't be reached right now. Trying again every minute.":stale?`No new numbers since ${full(D.at)}. The server that reads them may be down.`:"";
   redraw();tick();
 }
-const redraw=()=>{if(D&&pastAt)paint(D)};
+const redraw=()=>{if(D&&pastAt)paint(D,A)};
 const tick=()=>{$("when").textContent=(D?`Updated ${clock(D.at)}, `:"")+(busy?"checking now":`next check in ${Math.max(0,Math.ceil((nextAt-Date.now())/1e3))} s`)};
-function start(f){                                       // f(D) draws the page: after each check, a drop-down change or a new window size
+function start(f){                                       // f(D,A) draws the page: after each check, a drop-down change or a new window size
   paint=f;for(const s of document.querySelectorAll("select"))s.addEventListener("change",redraw);
   addEventListener("resize",redraw);setInterval(()=>{if(document.hidden)return;if(Date.now()>=nextAt)load();tick()},1e3);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()>=nextAt)load()});load();

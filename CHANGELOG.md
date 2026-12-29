@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 29, 2026
 
+- **Social stats: the app.** The stats page has a new part for communicatewx.com/app: visits, taps on the App Store button, where visits came from, and Apple's download numbers once they arrive. Our own server counts them as hourly totals, with nothing about who (server/alerts.py, site/getapp.js). The privacy page says so.
 - **A new share picture for communicatewx.com/app.** It said "No app store". Now it says the app is on the App Store.
 - **An Android section on Home and the get-the-app page.** It says the Android app is being tested and points to the web app until it's on Google Play. On Android phones it comes first. The tester link goes in `ANDROID_TEST` (site/app.js).
 - **The iPhone app is out.** The CommunicateWeather iPhone app is on the App Store. It's free, with no ads and no sign-up.
