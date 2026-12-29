@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feeds, extra, hires_feat as feat
 from feeds import get, gfs_url, ec_url
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"
-LAT = np.arange(29.1, 48.61, .03); LON = np.arange(-93.6, -64.99, .03); LAST = 48; SHOW = [*range(1, 25), *range(27, 49, 3)]      # the eastern US
+LAT = np.arange(24, 50.01, .03); LON = np.arange(-126, -64.99, .03); LAST = 48; SHOW = [*range(1, 25), *range(27, 49, 3)]      # the lower 48 states
 S = {("TMP", "2 m above ground"): "t2", ("DPT", "2 m above ground"): "d2", ("UGRD", "10 m above ground"): "u", ("VGRD", "10 m above ground"): "v", ("GUST", "surface"): "gu", ("CAPE", "surface"): "cape", ("TCDC", "entire atmosphere"): "cl", ("HPBL", "surface"): "pbl", ("REFC", "entire atmosphere"): "refc", ("MSLMA", "mean sea level"): "msl", ("HGT", "500 mb"): "z5", ("HGT", "1000 mb"): "z10"}
 A = {("TMP", "925 mb"): "t925", ("DPT", "925 mb"): "d925", ("TMP", "850 mb"): "t850", ("DPT", "850 mb"): "d850", ("TMP", "700 mb"): "t700", ("DPT", "700 mb"): "d700", ("UGRD", "850 mb"): "u850", ("VGRD", "850 mb"): "v850", ("DZDT", "700 mb"): "w700"}
 G = {("TMP", "2 m above ground"): "t2", ("DPT", "2 m above ground"): "d2", ("GUST", "surface"): "gu", ("TMP", "925 mb"): "t925", ("RH", "925 mb"): "r925", ("TMP", "850 mb"): "t850", ("RH", "850 mb"): "r850", ("TMP", "700 mb"): "t700", ("RH", "700 mb"): "r700"}
@@ -97,7 +97,7 @@ def learned(k):
     if k not in _m: _m[k] = lgb.Booster(model_str=gzip.open(f"{DATA}hr-{k}-{SET}.txt.gz", "rt").read())
     return _m[k]
 def ask(k, F, names, n=1):
-    m = learned(k); X = np.stack([F[q] for q in names], 1); return m.predict(X, num_threads=n)
+    m = learned(k); size = len(F[names[0]]); return np.concatenate([m.predict(np.stack([F[q][i:i + 250000] for q in names], 1), num_threads=n) for i in range(0, size, 250000)])
 def step(h):
     """Our own temperature, dew point and gust every 3 hours, and the 6 hours' precipitation and snowfall."""
     v = run + timedelta(hours=h); doy = v.timetuple().tm_yday; o = {}; F = feat.step(value, where.P, h, v.hour, doy, False); N = list(F)
@@ -120,6 +120,16 @@ def odds(a):
 def spread(q, parts):
     """The amounts single forecasts have, laid out where ours puts the precipitation: an average is too flat."""
     s = np.sort(parts.ravel())[::-1]; n = len(parts); a = s[n // 2::n][:q.size]; o = np.argsort(-(q + 1e-6 * parts.mean(0)), kind="stable"); r = np.empty(q.size, "f4"); r[o] = a; return .5 * r + .5 * q * float(a.mean() / max(q.mean(), 1e-6))
+def halves(q, parts):
+    """The same for the East and the West on their own, eased together over the Plains: mountain precipitation has other amounts."""
+    lon = where.lon; e, w = lon >= -103, lon <= -97; o = np.zeros(q.size, "f4"); f = np.clip((lon + 103) / 6, 0, 1); o[e] += f[e] * spread(q[e], parts[:, e]); o[w] += (1 - f[w]) * spread(q[w], parts[:, w]); return o
+def keep(h, F):
+    """An hour's finished fields go to disk: all of them don't fit in memory. Hours without maps keep what the grading needs."""
+    o = {}
+    for k, v in F.items():
+        if v is None or not (h in SHOW or k in ("t2m", "u10", "v10", "apcp1")): continue
+        f = f"{DIR}/{k}-{h}.npy"; np.save(f, np.where(where.none, np.nan, v).reshape(where.shape).astype("f4")); o[k] = np.load(f, mmap_mode="r")
+    return o
 def kind(a, b, f, t):
     """0 rain, 1 snow, 2 freezing rain, 3 sleet, for an hour a share f of the way between two 6-hourly looks. t: our 2 m temperature (K)."""
     c = ((b if a is None else (1 - f) * a + f * b) * np.array([1, 1, 1.5, 1], "f4")).argmax(1)
@@ -132,20 +142,23 @@ def make():
     with Pool(2) as P: O = dict(P.map(odds, [(e, [C[x]["sum"] for x in w4(e)], sum(C[x]["snow"] for x in w4(e))) for e in ends], chunksize=1))
     T = {}; tot = snow = ice = 0; z = lambda k, h: value(k, h)
     for e in range(6, LAST + 1, 6):
-        P6 = spread(C[e]["q"], C[e]["parts"]); hrs = range(e - 5, e + 1); H = {h: np.maximum(z("h_tp", h) - (z("h_tp", h - 1) if h > 1 else 0), 0) for h in hrs}
+        P6 = halves(C[e]["q"], C[e]["parts"]); hrs = range(e - 5, e + 1); H = {h: np.maximum(z("h_tp", h) - (z("h_tp", h - 1) if h > 1 else 0), 0) for h in hrs}
         w = {h: uf(H[h].reshape(where.shape), 5).ravel() + .15 * P6 / 6 + 1e-4 for h in hrs}; s = sum(w.values())
         for h in hrs:
             a = min(max(h, 3), LAST) // 3 * 3; b = min(a + 3, LAST); f = 0 if a == b else np.clip((h - a) / 3, 0, 1); cor = lambda k: (1 - f) * C[a]["c_" + k] + f * C[b]["c_" + k]
             t = z("h_t2", h) + cor("t2"); d = np.minimum(z("h_d2", h) + cor("d2"), t); g = np.maximum(z("h_gu", h) + cor("gust"), np.hypot(z("h_u", h), z("h_v", h))); p = P6 * w[h] / s
             sn = C[e]["snow"] * w[h] / s; c = kind(C[e - 6]["type"] if e > 6 else None, C[e]["type"], (h - e + 6) / 6, t); frz = c == 2; wetp = p > .1; tot = tot + p; snow = snow + sn * 2.54; ice = ice + p * frz
-            T[h] = {k: np.where(where.none, np.nan, x).reshape(where.shape).astype("f4") for k, x in dict(t2m=t, d2m=d, gust=g, u10=z("h_u", h), v10=z("h_v", h), msl=z("h_msl", h), refc=z("h_refc", h), cape=z("h_cape", h), z500=z("h_z5", h), z1000=z("h_z10", h), apcp=6 * p, apcp1=p, crain=(c == 0) & wetp, csnow=(c == 1) & wetp, cfrzr=(c == 2) & wetp, cicep=(c == 3) & wetp, qpf_tot=tot, snow_ai=snow, frzr_tot=ice).items() if x is not None}
+            T[h] = keep(h, dict(t2m=t, d2m=d, gust=g, u10=z("h_u", h), v10=z("h_v", h), msl=z("h_msl", h), refc=z("h_refc", h), cape=z("h_cape", h), z500=z("h_z5", h), z1000=z("h_z10", h), apcp=6 * p, apcp1=p, crain=(c == 0) & wetp, csnow=(c == 1) & wetp, cfrzr=(c == 2) & wetp, cicep=(c == 3) & wetp, qpf_tot=tot, snow_ai=snow, frzr_tot=ice))
         if e in O:
-            g = lambda v: np.where(where.none, np.nan, v).reshape(where.shape).astype("f4"); T[e].update(snow24_ai=g(sum(C[x]["snow"] for x in w4(e)) * 2.54), snow_hi24=g(O[e]["hi"] * 2.54), **{f"ps{n}_24": g(O[e][f"p{n}"]) for n in (3, 6, 12)})
-        for h in hrs: Z.pop(h - 1, None)
+            T[e].update(keep(e, dict(snow24_ai=sum(C[x]["snow"] for x in w4(e)) * 2.54, snow_hi24=O[e]["hi"] * 2.54, **{f"ps{n}_24": O[e][f"p{n}"] for n in (3, 6, 12)})))
+        for h in hrs:
+            Z.pop(h - 1, None)
+            if h > 1: os.remove(f"{DIR}/in{h - 1}.npz")
     return T
 
 # ---- maps, drawn with the site's own map code, and putting them online (aimodel-hr/ in the map storage)
-REG = ["east", "midatl", "shenandoah", "carolinas", "sapps", "ohvalley", "neast", "newengland", "glakes"]; KEEP = 3
+WEST = {"nwest": ("North West", [-125, -110, 41.5, 49.5]), "calnev": ("California and Nevada", [-125, -113.5, 32, 42.5]), "swest": ("South West", [-117, -102, 30.5, 42]), "rockies": ("Rockies", [-115, -102, 36.5, 49.5])}      # only this model has these
+REG = ["conus", "east", "neast", "newengland", "midatl", "shenandoah", "carolinas", "sapps", "ohvalley", "seast", "deepsouth", "glakes", "umidwest", "central", "nplains", "scentral", *WEST]; KEEP = 3
 def source(T):
     import maps
     class HR:
@@ -158,12 +171,33 @@ def source(T):
             return {k: xr.DataArray(v, coords={"latitude": LAT, "longitude": LON + 360}, dims=("latitude", "longitude")) for k, v in T[f].items() if k in cls.fields}
     maps.models.REGION_PARAMS.extend(p for p in HR.params_only if p not in maps.models.REGION_PARAMS)      # the regions show all of them
     maps.models.SOURCES["cwxhr"] = HR; return HR
-def draw(T, stage):
-    import maps
+def draw(T, stage, st=None, parts=(), part=0):
+    import maps, team; parts = list(parts)
     from pathlib import Path
     class J: pass
     J.run, J.dir, J.stage, J.hours = run, DIR, stage, sorted(T); maps.J = J; maps.SKIP0 = {k for k in maps.models.BASE_REGIONS if k not in REG}
-    return maps.make(source(T), J.hours, states=False)
+    if not hasattr(maps.models, "plain_regions"):
+        maps.models.plain_regions = maps.models.build_regions
+        def more(): maps.models.plain_regions(); maps.models.REGIONS.update({k: dict(label=l, group="US Regions", ext=x, proj="lcc", size=(9, 6.9), params=maps.models.REGION_PARAMS, maxh=maps.models.REGION_MAXH) for k, (l, x) in WEST.items()})
+        maps.models.build_regions = more
+    S = source(T); S.hours = J.hours; work = maps.Path(DIR) / "maps"; key = f"team/{run:%Y%m%d%H}-{stage}/"
+    if part or parts: maps.draw(S, J.hours[part::N], states=False)
+    if part: st.put(f"{key}{part}.tar", team.pack([f for f in work.rglob("*") if f.is_file() and f.name != "run.txt"], work), "application/x-tar"); return None
+    end = time.time() + 720
+    while parts and time.time() < end:                              # what a helper doesn't deliver is drawn here
+        for p in [p for p in parts if st.keys(f"{key}{p}.tar")]: team.unpack(st.get(f"{key}{p}.tar"), work); parts.remove(p); print("got part", p, flush=True)
+        if parts: time.sleep(10)
+    if st: st.drop(st.keys("team/"))
+    return maps.make(S, J.hours, states=False)
+N = 3                                                           # machines that draw one run, when GitHub has room
+def ask_help(st, prefix):
+    """Two more machines make the same forecast and draw a third of the hours each."""
+    try:
+        if "GH_TOKEN" not in os.environ: return []
+        busy = sum(team.api(f"actions/runs?status={s}&per_page=1")["total_count"] for s in ("queued", "requested")); print("runs waiting for a machine:", busy, flush=True)
+        if busy: return []
+        st.drop(st.keys("team/")); [team.api("actions/workflows/aimodel-hr.yml/dispatches", ref=os.environ.get("GITHUB_REF_NAME", "main"), inputs=dict(set=SET, run=f"{run:%Y%m%d%H}", prefix=prefix, part=str(p))) for p in range(1, N)]; return list(range(1, N))
+    except Exception as e: print("drawing alone:", type(e).__name__, str(e)[:150], flush=True); return []
 def online(st): return (json.loads(st.get("live.json") or b'{"models":[]}')["models"] + [None])[0]
 def publish(st, e, stage):
     """Upload the new maps, point the page at them, then delete runs nobody can open any more."""
@@ -184,13 +218,16 @@ def main():
     a = sys.argv[1:] + ["", "", ""]; st = None
     if os.environ.get("R2_ENDPOINT"): st = Store(a[1]); st.p = a[1] + "aimodel-hr/"
     cur = online(st) if st else None; t = now(); c = t.replace(minute=0, second=0, microsecond=0); c -= timedelta(hours=c.hour % 6); todo = None
-    for r in [datetime.strptime(a[0], "%Y%m%d%H")] if a[0] else (c, c - timedelta(hours=6)):
+    if os.environ.get("PART"): todo = datetime.strptime(a[0], "%Y%m%d%H"), a[2]
+    else:
+      for r in [datetime.strptime(a[0], "%Y%m%d%H")] if a[0] else (c, c - timedelta(hours=6)):
         have = -1 if not cur or cur["tag"] < f"{r:%Y%m%d%H}" else 9 if cur["tag"] > f"{r:%Y%m%d%H}" else SETS.index(cur["stage"]); S_ = [s for i, s in enumerate(SETS) if i > have and os.path.exists(f"{DATA}hr-op12-{s}.txt.gz") and (not a[2] or s == a[2]) and ready(r, s)]
         if S_: todo = r, S_[-1]; break
     if not todo: return False
     run, SET = todo; DIR = os.environ.get("BLEND_DIR") or f"/tmp/aimodel/{run:%Y%m%d%H}-hr-{SET}"; os.makedirs(f"{DIR}/out", exist_ok=True); b = time.time(); print("making", run, SET, flush=True); where = Place(run)
-    T = make(); print("made", round(time.time() - b), "s", flush=True); e = draw({h: T[h] for h in SHOW}, SET); print("drawn", round(time.time() - b), "s", flush=True)
-    if st:
+    part = int(os.environ.get("PART") or 0); parts = ask_help(st, a[1]) if st and not part else []
+    T = make(); print("made", round(time.time() - b), "s", flush=True); e = draw({h: T[h] for h in SHOW}, SET, st, parts, part); print("drawn", round(time.time() - b), "s", flush=True)
+    if st and not part:
         publish(st, e, SET); import grade; p6 = lambda h: sum(T[x]["apcp1"] for x in range(h - 5, h + 1)) if h % 6 == 0 else None
         grade.save(st, "cwxhr", run, SET, sorted(T), LAT, LON, lambda h: {"t": T[h]["t2m"], "u": T[h]["u10"], "v": T[h]["v10"], "p": p6(h)})
     return True
