@@ -101,23 +101,31 @@ class Store:
     def drop(s, K):
         for i in range(0, len(K), 900): s.c.delete_objects(Bucket=s.b, Delete={"Objects": [{"Key": s.p + k} for k in K[i:i + 900]], "Quiet": True})
 
-KEEP = 5                                                       # runs kept online
+KEEP = 3                                                       # runs kept online
 def publish(st, new):
     """Uploads the new maps, then points the page at them (live.json), then deletes what nobody can open any more."""
     from concurrent.futures import ThreadPoolExecutor
-    L = {e["id"]: e for e in json.loads(st.get("live.json") or b'{"models":[]}')["models"]}; cur = L.get("cwxai"); mine = (new[0]["tag"], STAGES.index(J.stage))
-    if cur and (cur["tag"], STAGES.index(cur["stage"])) > mine: print("something newer is online already", flush=True); return False
+    online = lambda: {e["id"]: e for e in json.loads(st.get("live.json") or b'{"models":[]}')["models"]}; L = online(); cur = L.get("cwxai"); mine = (new[0]["tag"], STAGES.index(J.stage))
+    if cur and cur["tag"] > mine[0]:                           # a full version can finish after the next run's first maps: it goes in behind them
+        if J.stage == "full": print("a newer run is online, this one goes in behind it", flush=True)
+        else: print("something newer is online already", flush=True); return False
+    elif cur and (cur["tag"], STAGES.index(cur["stage"])) > mine: print("something newer is online already", flush=True); return False
     root = f"{J.dir}/out"; F = [os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if f.endswith(".pk")]
     def up(f): st.put(f, open(f"{root}/{f}", "rb").read(), "application/octet-stream", "public, max-age=31536000, immutable"); os.remove(f"{root}/{f}")
     with ThreadPoolExecutor(8) as X: list(X.map(up, F))
+    L = online(); cur = L.get("cwxai")                         # again: the upload takes a while and another version may have gone online meanwhile
+    if cur and cur["tag"] == mine[0] and STAGES.index(cur["stage"]) > mine[1]: print("something newer went online", flush=True); return False
     base = f"{os.environ.get('R2_PUBLIC_URL', 'https://maps.communicatewx.com')}/{st.p[:-1]}"; gone = []
     for e in new:
         k = f"h/{e['id']}/{e['tag']}/"; body = open(f"{root}/{k}index.json", "rb").read(); st.put(k + "index.json", body, cache="public, max-age=60"); live = {v[0] for v in json.loads(body)["h"].values()}
         if e["nh"] == e["all_n"]: gone += [x for x in st.keys(k) if x.endswith(".pk") and x[len(k):-3] not in live]
-        old = L.get(e["id"]); e["base"] = base; back = [{q: old.get(q) for q in ("tag", "run", "init", "v", "nh", "base")}] + old.get("prev", []) if old else []
+        old = L.get(e["id"]); e["base"] = base; brief = lambda x: {q: x.get(q) for q in ("tag", "run", "init", "v", "nh", "base")}
+        if old and old["tag"] > e["tag"]: old["prev"] = sorted([p for p in old.get("prev", []) if p["tag"] != e["tag"]] + [brief(e)], key=lambda p: p["tag"], reverse=True)[:KEEP - 1]; continue
+        back = [brief(old)] + old.get("prev", []) if old else []
         e["prev"] = [p for p in back if p["tag"] != e["tag"]][:KEEP - 1]; L[e["id"]] = e
     st.put("live.json", json.dumps({"generated": f"{now():%Y-%m-%dT%H:%M:%SZ}", "models": [L[i] for i in ("cwxai", "cwxaiens") if i in L]}, separators=(",", ":")))
-    used = {(i, x["tag"]) for i, e in L.items() for x in [e] + e["prev"]}; st.drop(gone + [k for k in st.keys("h/") if tuple(k.split("/")[1:3]) not in used])
+    used = {(i, x["tag"]) for i, e in L.items() for x in [e] + e["prev"]}; top = max(t for _, t in used)      # a newer run may be uploading its first maps right now: leave those
+    st.drop(gone + [k for k in st.keys("h/") if tuple(k.split("/")[1:3]) not in used and k.split("/")[2] <= top])
     print(f"{now():%H:%M:%S}Z online: {new[0]['tag']} {J.stage}, {new[0]['nh']} of {new[0]['all_n']} hours", flush=True); return True
 
 AGE = {"live": 3.0, "first": 5.2, "full": 6.3}                 # hours after the run time a version is worth waiting for (00Z and 12Z full: 7.8)
@@ -136,18 +144,21 @@ def main():
     a = sys.argv[1:] + ["", "", ""]; run = datetime.strptime(a[1], "%Y%m%d%H") if a[1] else None; st = Store(a[2]) if os.environ.get("R2_ENDPOINT") else None
     stage, run = pick(st, a[0], run)
     if not stage: print("nothing due"); return
-    J = Job(stage, run); print("making", stage, run, flush=True); import maps, score; maps.J = J; t = time.time()
+    J = Job(stage, run); print("making", stage, run, flush=True); import maps, score, more; maps.J = more.J = J; t = time.time()
     if stage == "live": R = live(st, maps, time.time() + 190 * 60)
     else:
         while m := J.missing():
             if time.time() - t > 100 * 60: raise SystemExit(f"still not out after 100 minutes: {m}")
             print(f"{now():%H:%M}Z waiting for", m, flush=True); time.sleep(60)
         t = time.time()
-        with Pool(4, fresh) as P: P.map(read, J.hours, chunksize=1)
+        with Pool(4, fresh) as P: P.map(read, J.hours, chunksize=1); P.map(more.read, [(h, m) for h in J.hours for m, e in J.last.items() if h <= e], chunksize=1)
         print("read", round(time.time() - t), "s", flush=True)
         with Pool(4) as P: R, who, tail = build(P, J.hours)
         print("built", round(time.time() - t), "s, follows", maps.who(who), "then", maps.who(tail), flush=True)
-        maps.R = R; maps.totals(); new = [maps.make(maps.Run, J.hours)]; print("run drawn", round(time.time() - t), "s", flush=True)
+        with Pool(4, fresh) as P:
+            P.map(more.read, [(h, who) for h in J.hours if 72 < h <= 360 and who not in J.last] + [(h, tail) for h in J.hours if h >= 336], chunksize=1)
+            P.map(more.combine, [(h, who, tail, R[h]["t2"], 360) for h in J.hours])
+        print("extra maps read", round(time.time() - t), "s", flush=True); maps.R = R; maps.totals(); new = [maps.make(maps.Run, J.hours)]; print("run drawn", round(time.time() - t), "s", flush=True)
         if J.fam: maps.member_totals(); new.append(maps.make(maps.Ens, J.hours)); print("ensemble drawn", round(time.time() - t), "s", flush=True)
         for e in new: e.update(follows=maps.who(who), tail=maps.who(tail))
         json.dump(new, open(f"{J.dir}/new.json", "w"))
@@ -157,16 +168,18 @@ def main():
 
 def live(st, maps, end):
     """Draws the hours as the GFS and AI GFS post them, a few at a time, and puts each batch online."""
+    import more
     R = {}; bad = 0
     while len(R) < len(J.hours) and time.time() < end:
         H = []
-        for h in J.hours[len(R):len(R) + 8]:                   # in order: the totals need every hour before
+        for h in J.hours[len(R):len(R) + 4]:                   # in order: the totals need every hour before
             if not all(out(J.run, h, m) for m in J.last): break
             H.append(h)
         if not H: time.sleep(30); continue
         try:
-            with Pool(2, fresh) as P: P.map(read, H, chunksize=1)
+            with Pool(2, fresh) as P: P.map(read, H, chunksize=1); P.map(more.read, [(h, m) for h in H for m in J.last], chunksize=1)
             with Pool(4) as P: r, who, _ = build(P, H)
+            with Pool(4) as P: P.map(more.combine, [(h, who, who, r[h]["t2"], 384) for h in H])
             Q = {**R, **r}; maps.R = Q; maps.totals(); e = maps.make(maps.Run, list(Q)); e.update(follows=maps.who(who), tail=maps.who(who))
             if st and not publish(st, [e]): break
         except Exception as x:                                 # one bad batch is made again, not the end of the run
