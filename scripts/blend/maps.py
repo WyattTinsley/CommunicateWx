@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import models, pack                                             # noqa: E402  (the site's map code)
 from feeds import LAT, LON, FAM
 from model import kind, sm, ORO
-import more, terrain
+import more, ptype, terrain
 models._acc.load = lambda mid, tag, h, _f=models._acc.load: {"t": R[h]["t2"], "lat": LAT, "lon": LON + 360} if mid == "cwxai" else _f(mid, tag, h)      # for the 5, 7 and 10 day averages
 models.AVG_MODELS.add("cwxai")
 BIG = ("tadv850", "fgen700", "pwat_anom", "heatidx", "lapse75")
@@ -28,8 +28,8 @@ class Run:
     extras = True
     @classmethod
     def load(cls, run, f, need):
-        r = R[f]; F = shared(r["t2"], r["msl"], r["z5"], r["t85"], r["pr"]); s, ice = kind(r["t2"], r["t85"]); wet = r["pr"] > .05
-        F.update(csnow=s & wet, cfrzr=ice & wet, cicep=0 * r["pr"], crain=~s & ~ice & wet, qpf_tot=TOT[f][0], snow_tot=TOT[f][1], snow6=r["pr"] * s)
+        r = R[f]; F = shared(r["t2"], r["msl"], r["z5"], r["t85"], r["pr"]); P = ptype.shares(f, r["t2"], r["t85"]); top = P.argmax(0); s = P[1]; wet = r["pr"] > .05
+        F.update(crain=(top == 0) & wet, csnow=(top == 1) & wet, cfrzr=(top == 2) & wet, cicep=(top == 3) & wet, qpf_tot=TOT[f][0], snow_tot=TOT[f][1], snow6=r["pr"] * s)
         if f - 24 in TOT or f == 24: a = TOT.get(f - 24, (0, 0)); F.update(qpf24=TOT[f][0] - a[0], snow24=TOT[f][1] - a[1])
         if f - 168 in TOT or f == 168: a = TOT.get(f - 168, (0, 0)); F.update(qpf7d=TOT[f][0] - a[0], snow7d=TOT[f][1] - a[1])
         M = more.final(f); M["z1000"] = M.get("z1000", F["z1000"]); F.update({k: v for k, v in M.items() if k in need}); F.update(frzr_tot=TOT[f][3])
@@ -53,7 +53,7 @@ OWN = [dict(id="lows", group="Ensemble · Members", label="Where Each Member Put
 def totals():
     q = s = ku = z = 0
     for h in sorted(R):
-        r = R[h]; a, ice = kind(r["t2"], r["t85"]); q = q + r["pr"]; s = s + r["pr"] * a; z = z + r["pr"] * ice; k = ratio(h, r)
+        r = R[h]; P = [ptype.shares(x, R[x]["t2"], R[x]["t85"]) for x in (h - 6, h) if x in R]; a, ice = sum(p[1] for p in P) / len(P), sum(p[2] * (p.argmax(0) == 2) for p in P) / len(P); q = q + r["pr"]; s = s + r["pr"] * a; z = z + r["pr"] * ice; k = ratio(h, r)
         ku = None if ku is None or k is None else ku + r["pr"] * a * k / 10; TOT[h] = (q.copy(), s.copy(), ku, z.copy())
 _K = {}
 def ratio(h, r):
@@ -115,7 +115,6 @@ def own(a):
     pid, h, root = a; import matplotlib.pyplot as plt
     d = Path(root) / Ens.id / "conus" / pid; d.mkdir(parents=True, exist_ok=True); fig = {"lows": lows, "mem24": mem24}[pid](h); models.to_webp(fig, d / f"{h:03d}.webp"); plt.close(fig)
 
-def who(i): return {"gfs": "GFS", "aigfs": "AI GFS", "aifs": "Euro AI"}[i] if isinstance(i, str) else f"GFS member {i - 99}" if i > 99 else f"Euro AI member {i - 49}" if i > 49 else f"Euro member {i + 1}"
 INDEX = {}                                                      # what this machine has packed so far (a live run comes in parts)
 def make(S, hours, procs=4):
     """Draws one model's hours and packs them the way the site reads them. Hours already drawn are kept. Returns its entry for the page."""

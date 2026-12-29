@@ -1,8 +1,6 @@
 """The fields behind the maps our AI wasn't trained on: wind, dew point, moisture, clouds, jet stream, vorticity and more.
 
-They come from the same runs as the forecast itself and nothing older, combined the same way over time: the average of the
-models to hour 72, easing onto the forecast our run follows by hour 168 (and onto the GFS one from 336), so the wind fits
-the storm on the map. Gusts, CAPE and storm rotation aren't in the AI models, so those maps stop at hour 72.
+They come from the same runs as the forecast itself and nothing older: the average of the models, with the wind's average speed. Gusts, CAPE and storm rotation aren't in the AI models, so those maps stop at hour 72.
 A field that can't be read only costs its own maps."""
 import json, os, time, numpy as np
 from concurrent.futures import ThreadPoolExecutor
@@ -85,13 +83,9 @@ def mix(P):
 
 def combine(a):
     """The extra fields of our run at one hour, saved for the maps. t2: our temperature (the dew point can't be above it)."""
-    h, who, tail, t2, last = a
-    if h > last: o = saved(h, tail)
-    else:
-        D = [saved(h, m) for m, e in J.last.items() if h <= e]; B = {}
-        for g in PAIRS + [(k,) for k in sorted({k for x in D for k in x} - {k for p in PAIRS for k in p})]: B.update(mix([(1, {k: x[k] for k in g}) for x in D if all(k in x for k in g)]))
-        w = float(np.clip((168 - h) / 96, 0, 1)); o = mix([(w, B), (1 - w, saved(h, who))])
-        if tail != who and h >= 336: o = mix([((366 - h) / 36, o), ((h - 330) / 36, saved(h, tail))])
+    h, t2 = a; D = [saved(h, m) for m, e in J.last.items() if h <= e]; o = {}
+    for g in PAIRS + [(k,) for k in sorted({k for x in D for k in x} - {k for p in PAIRS for k in p})]: o.update(mix([(1, {k: x[k] for k in g}) for x in D if all(k in x for k in g)]))
+    if h > 336 and "aigfs" not in J.last: o = mix([(max(366 - h, 0) / 36, o), (min(h - 330, 36) / 36, saved(h, "gfs"))])      # the Euro models stop at 360
     if "rh" in o:
         e = np.clip(o.pop("rh"), 1, 100) / 100 * np.exp(17.67 * (t2 - 273.15) / (t2 - 29.65)); g = np.log(e); o.setdefault("d2m", 243.5 * g / (17.67 - g) + 273.15)
     if "d2m" in o: o["d2m"] = np.minimum(o["d2m"], t2)

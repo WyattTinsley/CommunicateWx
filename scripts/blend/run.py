@@ -14,14 +14,15 @@ import multiprocessing; from multiprocessing import Pool
 multiprocessing.set_start_method("fork"); os.environ.setdefault("OMP_NUM_THREADS", "1")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from feeds import *
-from model import blend, bias, pmm
+import extra, more, ptype
+from model import blend, bias, pmm, sm
 WT = np.cos(np.deg2rad(LAT))[:, None]; STAGES = ("live", "first", "full"); FMOD = ("gfs", "ifs", "aifs")
 now = lambda: datetime.now(timezone.utc).replace(tzinfo=None)
 
 class Job:
     def __init__(s, stage, run):
         s.stage, s.run = stage, run; big = run.hour in (0, 12); s.hours = list(range(6, 385, 6)); s.fam = () if stage != "full" else (0, 1, 2) if big else (0, 2)
-        s.last = {"live": {"gfs": 384, "aigfs": 384}, "first": {"gfs": 384, "aifs": 360}, "full": {"gfs": 360, "aifs": 360, "ifs": 360 if big else 144}}[stage]      # each model's last hour
+        s.last = {"live": {"gfs": 384, "aigfs": 384}, "first": {"gfs": 384, "aifs": 360}, "full": {"gfs": 384, "aifs": 360, "ifs": 360 if big else 144}}[stage]      # each model's last hour
         s.dir = os.environ.get("BLEND_DIR") or f"/tmp/aimodel/{run:%Y%m%d%H}-{stage}"
         for q in ("d", "out"): os.makedirs(f"{s.dir}/{q}", exist_ok=True)
     def missing(s):
@@ -51,42 +52,28 @@ def read(h):
         except Exception as e: print("retry", h, type(e).__name__, str(e)[:120], flush=True); time.sleep(20 * (k + 1))
     raise RuntimeError(f"hour {h} couldn't be read")
 
+def everyone(o, ok, h):
+    """The ensembles' average (GFS members count half; the Euro ones stop at 360, so they fade out from 336)."""
+    f = float(np.clip((366 - h) / 36, 0, 1)); W = {0: .5 + .5 * (1 - f), 1: f, 2: f}; W = {q: w for q, w in W.items() if w > 0 and ((FAM == q) & ok).any()}; n = sum(W.values())
+    return {k: sum(w * o[k][(FAM == q) & ok].mean(0) for q, w in W.items()) / n for k in KEYS}
+def lively(a, M):
+    """An average is flatter than any single forecast. Give highs and lows half of the members' own strength back."""
+    d = a - sm(a, 61); s = np.mean([(m - sm(m, 61)).std() for m in M]); return a + d * (float(np.clip((s / max(d.std(), 1e-6)) ** .5, 1, 1.5)) - 1)
 def estimate(h):
-    """The best estimate, and how far every member is from it and the ensemble means."""
-    B = blend(J.single(h), h, J.run + timedelta(hours=h))
-    if not J.fam: return h, B, None
-    o, ok = J.ens(h); D = 0
-    for k in ("msl", "z5"):
-        t = np.mean([B[k]] + [o[k][(FAM == f) & ok].mean(0) for f in J.fam if f], 0); r = ((o[k] - t) ** 2 * WT).mean((1, 2)) ** .5; D = D + r / r[ok].mean() / (1 if h <= 240 else 2)
-    return h, B, np.where(ok, D, 1e6)
-
-def follow(h, who):
-    """The single forecast our run follows: a model's name, or an ensemble member's number."""
-    if not isinstance(who, str): o, ok = J.ens(h); assert ok[who], f"member {who} missing at {h}"; return {k: o[k][who] for k in KEYS}
-    o = dict(J.single(h)[who]); o["t2"] = o["t2"] + bias(who, (J.run + timedelta(hours=h)).hour); return o
-
-def ease(a, x, y):
-    r = {k: (a * x[k] + (1 - a) * y[k]).astype("f4") for k in KEYS}
-    if 0 < a < 1: r["pr"] = pmm(r["pr"], [y["pr"], x["pr"], y["pr"]])
-    return r
-
-def build(P, H):
-    """{hour: fields} of the main run for hours H. The blend to hour 72, easing onto one single forecast by 168 so storms
-    stay sharp. The Euro models stop at 360, so with those it eases onto a GFS one from 336."""
-    end = 384 if J.stage == "live" else 360; E = P.map(estimate, [h for h in H if h <= end], chunksize=1); B = {h: b for h, b, _ in E}
-    who = int(np.argmin(sum(d for *_, d in E))) if J.fam else "aigfs" if J.stage == "live" else "aifs"
-    R = {h: ease(float(np.clip((168 - h) / 96, 0, 1)), B[h], follow(h, who)) for h in B}
-    if J.stage == "live": return R, who, who
-    raw = {h: R[h] for h in range(330, 361, 6)}; tail = "gfs"
+    """Our run at one hour. Every hour is the best estimate from everything that's there: the trained blend, and with the
+    ensembles their average more and more with time. Precipitation keeps the amounts of single forecasts, so storms aren't washed out."""
+    v = J.run + timedelta(hours=h); S = J.single(h); G = None
+    if h > 336 and J.stage != "live":                                                # the Euro and Euro AI stop at 360: ease onto the GFS
+        G = blend({"gfs": S["gfs"], **({"aigfs": S["aigfs"]} if "aigfs" in S else {})}, h, v)
+    B = blend(S, h, v, extra.saved(h), extra.now()) if h <= 360 else G
+    if G and h <= 360: a = (366 - h) / 36; B = {k: a * B[k] + (1 - a) * G[k] for k in KEYS}; B["pr"] = pmm(B["pr"], [S[m]["pr"] for m in S])
     if J.fam:
-        D = 0
-        for h in J.hours[-10:]:
-            o, ok = J.ens(h); D = D + np.where(ok[100:], 0, 1e6)
-            for k in ("msl", "z5") if h <= 360 else (): r = ((o[k][100:] - raw[h][k]) ** 2 * WT).mean((1, 2)) ** .5; D = D + r / r.mean()
-        tail = 100 + int(np.argmin(D))
-    for h in range(336, 361, 6): R[h] = ease((366 - h) / 36, raw[h], follow(h, tail))
-    for h in range(366, 385, 6): R[h] = follow(h, tail)
-    return R, who, tail
+        o, ok = J.ens(h); A = everyone(o, ok, h); w = .8 * min(h / 336, 1); C = {k: (1 - w) * B[k] + w * A[k] for k in KEYS}; M = np.flatnonzero(ok)[::7]
+        for k in ("msl", "z5"): C[k] = lively(C[k], o[k][M]) if h > 72 else C[k]
+        e = min(h / 192, .5) if h <= 240 else .5 + .3 * min((h - 240) / 96, 1); q = lambda a: a / max(float(a.mean()), 1e-6); p = (1 - e) * q(B["pr"]) + e * q(A["pr"]); g = .5 * float(np.clip((h - 120) / 120, 0, 1))      # late in the run the heaviest amounts are toned down: nobody knows them that well
+        C["pr"] = (1 - g) * pmm(p, o["pr"][M]) + g * p * float(o["pr"][M].mean()) if h > 48 else B["pr"]; B = C
+    return h, {k: B[k].astype("f4") for k in KEYS}
+def build(P, H): return dict(P.map(estimate, H, chunksize=1))
 
 class Store:
     def __init__(s, prefix):
@@ -139,28 +126,32 @@ def pick(st, stage, run):
         if due: return due[-1], r
     return None, None
 
+def beside(P, H, far=()):
+    """Everything that makes the run better but must not hold it up: the extra models, precipitation type, the other maps' fields."""
+    A = [P.map_async(extra.world, far, chunksize=1), P.map_async(ptype.read, H, chunksize=1), P.map_async(extra.read, [(h, m) for h in H for m in extra.LAST], chunksize=1), P.map_async(more.read, [(h, m) for h in H for m, e in J.last.items() if h <= e], chunksize=1)]; end = time.time() + 1200
+    try:
+        for x in A: x.get(timeout=max(1, end - time.time()))
+    except multiprocessing.TimeoutError: print("some extras took too long, going on without them", flush=True)
+
 def main():
     global J
     a = sys.argv[1:] + ["", "", ""]; run = datetime.strptime(a[1], "%Y%m%d%H") if a[1] else None; st = Store(a[2]) if os.environ.get("R2_ENDPOINT") else None
     stage, run = pick(st, a[0], run)
     if not stage: print("nothing due"); return
-    J = Job(stage, run); print("making", stage, run, flush=True); import maps, score, more; maps.J = more.J = J; t = time.time()
+    J = Job(stage, run); print("making", stage, run, flush=True); import maps, score; maps.J = more.J = extra.J = ptype.J = J; t = time.time()
     if stage == "live": R = live(st, maps, time.time() + 190 * 60)
     else:
         while m := J.missing():
             if time.time() - t > 100 * 60: raise SystemExit(f"still not out after 100 minutes: {m}")
             print(f"{now():%H:%M}Z waiting for", m, flush=True); time.sleep(60)
         t = time.time()
-        with Pool(4, fresh) as P: P.map(read, J.hours, chunksize=1); P.map(more.read, [(h, m) for h in J.hours for m, e in J.last.items() if h <= e], chunksize=1)
-        print("read", round(time.time() - t), "s", flush=True)
-        with Pool(4) as P: R, who, tail = build(P, J.hours)
-        print("built", round(time.time() - t), "s, follows", maps.who(who), "then", maps.who(tail), flush=True)
         with Pool(4, fresh) as P:
-            P.map(more.read, [(h, who) for h in J.hours if 72 < h <= 360 and who not in J.last] + [(h, tail) for h in J.hours if h >= 336], chunksize=1)
-            P.map(more.combine, [(h, who, tail, R[h]["t2"], 360) for h in J.hours])
-        print("extra maps read", round(time.time() - t), "s", flush=True); maps.R = R; maps.totals(); new = [maps.make(maps.Run, J.hours)]; print("run drawn", round(time.time() - t), "s", flush=True)
+            P.map(read, J.hours, chunksize=1); print("read", round(time.time() - t), "s", flush=True); extra.readings(); beside(P, J.hours, list(extra.WORLD))
+        print("extras read", round(time.time() - t), "s", flush=True)
+        with Pool(4) as P: R = build(P, J.hours); P.map(more.combine, [(h, R[h]["t2"]) for h in J.hours])
+        print("built", round(time.time() - t), "s", flush=True)
+        maps.R = R; maps.totals(); new = [maps.make(maps.Run, J.hours)]; print("run drawn", round(time.time() - t), "s", flush=True)
         if J.fam: maps.member_totals(); new.append(maps.make(maps.Ens, J.hours)); print("ensemble drawn", round(time.time() - t), "s", flush=True)
-        for e in new: e.update(follows=maps.who(who), tail=maps.who(tail))
         json.dump(new, open(f"{J.dir}/new.json", "w"))
         if st: publish(st, new)
     if st and len(R) == len(J.hours): st.put(f"score/{run:%Y%m%d%H}-{stage}.npz", score.pack(J, R), "application/octet-stream"); score.update(st)
@@ -168,7 +159,6 @@ def main():
 
 def live(st, maps, end):
     """Draws the hours as the GFS and AI GFS post them, a few at a time, and puts each batch online."""
-    import more
     R = {}; bad = 0
     while len(R) < len(J.hours) and time.time() < end:
         H = []
@@ -177,10 +167,9 @@ def live(st, maps, end):
             H.append(h)
         if not H: time.sleep(30); continue
         try:
-            with Pool(2, fresh) as P: P.map(read, H, chunksize=1); P.map(more.read, [(h, m) for h in H for m in J.last], chunksize=1)
-            with Pool(4) as P: r, who, _ = build(P, H)
-            with Pool(4) as P: P.map(more.combine, [(h, who, who, r[h]["t2"], 384) for h in H])
-            Q = {**R, **r}; maps.R = Q; maps.totals(); e = maps.make(maps.Run, list(Q)); e.update(follows=maps.who(who), tail=maps.who(who))
+            with Pool(4, fresh) as P: P.map(read, H, chunksize=1); H[0] <= 24 and extra.readings(); beside(P, H)
+            with Pool(4) as P: r = build(P, H); P.map(more.combine, [(h, r[h]["t2"]) for h in H])
+            Q = {**R, **r}; maps.R = Q; maps.totals(); e = maps.make(maps.Run, list(Q))
             if st and not publish(st, [e]): break
         except Exception as x:                                 # one bad batch is made again, not the end of the run
             bad += 1; print("batch failed", bad, type(x).__name__, str(x)[:200], flush=True)
