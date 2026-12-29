@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 29, 2026
 
+- **Our own AI model has its own snow map.** "Total Snowfall (AI-Trained)", and a 24 hour one, learned how much snow piles up per inch of water from 1.7 million US snow measurements. In our test it beat the GFS, Euro, Euro AI and HRRR for the next day and the GFS, Euro and Euro AI for day 3 (scripts/blend/ptype.py). It is a choice in the Snow ratio menu.
 - **Our own AI model is more accurate.** It now also uses the HRRR, RRFS and Canadian models and the first hours' measured temperatures, stays on its best estimate all the way to day 16, and decides rain, snow, sleet or freezing rain from what airports really reported in past storms.
 - **More maps for our own AI model.** Wind, gusts, dew point, wind chill, clouds, moisture, storm energy, shear, jet stream, vorticity, freezing rain and Kuchera snow, for every region and lower 48 state the site draws. Gust and storm maps stop at hour 72 because the AI models don't make them.
 - **Models menu tidied up.** GFS More Maps and Euro More Maps are in an Other section at the bottom of the Global menu, and GFS Satellite moved to Ocean.

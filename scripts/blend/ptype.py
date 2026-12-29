@@ -4,6 +4,7 @@ It reads the air from the ground to 700 mb in each model (temperature and wet bu
 can't be read, and everything past hour 360, fall back on the temperature rule in model.py (kind)."""
 import gzip, json, os, numpy as np
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 import extra
 from feeds import get, crop, there, gfs_url, ec_url, DET
 from model import D, ORO, kind, sm
@@ -60,7 +61,7 @@ def read(h):
     f = f"{J.dir}/d/type{h}.npz"
     if os.path.exists(f) or h > 360: return
     try:
-        M = [m for m, e in J.last.items() if h <= e and m != "aigfs"] + ["hrrr"] * (h <= 48); Z = {}; p = None
+        M = [m for m, e in J.last.items() if h <= e and m != "aigfs"] + ["hrrr"] * (h <= 48); Z = {}; p = None; sn = {}
         for m in M:
             try: Z[m] = feats(fields(J.run, h, m), m, h)
             except Exception as e: print("type", m, h, type(e).__name__, str(e)[:80], flush=True)
@@ -70,8 +71,40 @@ def read(h):
             if "hrrr" in n: ok = np.isfinite(Z["hrrr"]["hrrr_t850"]) & np.isfinite(Z["hrrr"]["hrrr_t2"])
             P = np.where(ok, P, np.nan); p = P if p is None else np.where(np.isfinite(p), p, P)
             if np.isfinite(p).all(): break
-        if p is not None: np.savez(f, p=p.astype("f4"))
+        try: sn = snow_said(h, Z)
+        except Exception as e: print("snow", h, type(e).__name__, str(e)[:80], flush=True)
+        if p is not None: np.savez(f, p=p.astype("f4"), **sn)
     except Exception as e: print("type", h, type(e).__name__, str(e)[:120], flush=True)
+def snow_said(h, Z):
+    """What the models themselves say about the snow in the 6 hours before h: the share of the precipitation the Euro models call snow, the GFS's snow flag, the HRRR's snow share."""
+    import warnings
+    o = {}; e = [Z[m][f"{m}_sfr"] for m in ("ifs", "aifs") if f"{m}_sfr" in Z.get(m, {})]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        if e: o["ec"] = np.clip(np.nanmean(e, 0), 0, 1).astype("f4")
+    if "gfs" in Z:
+        u = gfs_url(J.run, h, 0 if there([gfs_url(J.run, h) + ".idx"]) else 1); L = extra.index(u)
+        for a, l in enumerate(L):
+            if l[3] == "CSNOW" and l[5] == f"{h - 6}-{h} hour ave fcst": o["gfs"] = crop(get(u, (int(l[1]), int(L[a + 1][1]) - 1 if a + 1 < len(L) else ""))).astype("f4")
+    if "hrrr" in Z:
+        def total(k):
+            if k == 0: return 0, 0
+            u = extra.url("hrrr", J.run, k); L = extra.index(u); t = f"0-{k // 24} day acc fcst" if k % 24 == 0 else f"0-{k} hour acc fcst"
+            return [extra.fine(get(u, (int(l[1]), int(L[a + 1][1]) - 1 if a + 1 < len(L) else ""))) for n in ("APCP", "WEASD") for a, l in enumerate(L) if l[3] == n and l[4] == "surface" and l[5] == t][:2]
+        a, b = total(h - 6), total(h); q = b[0] - a[0]; o["hrrr"] = np.where(q > .1, np.clip((b[1] - a[1]) / np.maximum(q, .1), 0, 1), np.nan).astype("f4")
+    return o
+def inches(h, r, m):
+    """Inches of snow for each inch of water in the 6 hours before h: learned from 1.7 million snow measurements (194 days, March 2025 to December 2026).
+    r: our run's fields; m: the averages behind the other maps (more.final). None if the temperatures up there couldn't be read."""
+    import lightgbm as lgb, terrain
+    if "t925" not in m or "t700" not in m: return None
+    if "snow" not in _m: _m["snow"] = lgb.Booster(model_str=gzip.open(D + "snow.txt.gz", "rt").read())
+    T = {"t925": m["t925"] - 273.15, "t850": r["t85"] - 273.15, "t700": m["t700"] - 273.15}; t2 = r["t2"] - 273.15; no = np.full(ORO.shape, np.nan); z = {}; f = f"{J.dir}/d/type{h}.npz"; day = (J.run + timedelta(hours=h)).timetuple().tm_yday
+    if os.path.exists(f):
+        with np.load(f) as q: z = {k: q[k] for k in ("ec", "gfs", "hrrr") if k in q.files}
+    s = shares(h, r["t2"], r["t85"])[1]; warm = np.max([t2] + [np.where(ORO > terrain.LEVEL[l], -99, T[l]) for l in T], 0)
+    X = np.stack([np.broadcast_to(a, ORO.shape).ravel() for a in (t2, T["t925"], T["t850"], T["t700"], warm, ORO, 0, z.get("ec", s if not z else no), z.get("gfs", s), z.get("hrrr", no), np.log1p(r["pr"]), day if day < 200 else day - 365)], 1).astype("f4")
+    k = np.clip(_m["snow"].predict(X, num_threads=4), 0, 40).reshape(ORO.shape); return np.where((k < .5) | (t2 > 6), 0, k).astype("f4")
 def shares(h, t2, t85):
     """Share of the precipitation that is rain, snow, freezing rain and sleet, on our temperatures."""
     s, i = kind(t2, t85); o = np.stack([~s & ~i, s, i, np.zeros_like(s)]).astype("f4"); f = f"{J.dir}/d/type{h}.npz"
