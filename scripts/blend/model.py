@@ -62,7 +62,7 @@ def other(X, b, v):
         if m in ("hrrr", "wn") or f"{m}{v.hour}" not in x: continue
         a = f["t2"].copy(); a[IN] += x[f"{m}{v.hour}"] / 100; k = ease(np.isfinite(a)); t = t + k * np.where(np.isfinite(a), a, 0); n = n + k
     return b if isinstance(n, int) else (3 * b + t) / (3 + n)
-WN = (.45, .5)                                                  # Google's WeatherNext 3: its part of temperature and precipitation
+WN = (.45, .5)                                                  # Google's WeatherNext 3: its part of temperature (60% from day 3 on) and precipitation
 def google(a, v):
     """Its temperature with the usual miss taken out."""
     other({}, 0, v); t = a["t2"].copy(); t[IN] += other.x[f"wn{v.hour}"] / 100; return t
@@ -94,7 +94,7 @@ def blend(R, h, v, X={}, E=None):
     if X:
         o["t2"] = other(X, o["t2"], v); W = [X[m]["pr"] for m in ("gdps", "aicon") if "pr" in X.get(m, {})]
         if W: o["pr"] = pmm(.8 * o["pr"] + .2 * np.mean([np.nan_to_num(w) for w in W], 0), [o["pr"]])
-    if "wn" in X: a = X["wn"]; o["t2"] = (1 - WN[0]) * o["t2"] + WN[0] * google(a, v); o["pr"] = pmm((1 - WN[1]) * o["pr"] + WN[1] * (a["px"] + a["pi"]) / 2, [o["pr"]])
+    if "wn" in X: a = X["wn"]; w = WN[0] + .15 * min(max(h - 48, 0) / 24, 1); o["t2"] = (1 - w) * o["t2"] + w * google(a, v); o["pr"] = pmm((1 - WN[1]) * o["pr"] + WN[1] * (a["px"] + a["pi"]) / 2, [o["pr"]])
     if E is not None and h in NOW: o["t2"] = o["t2"] + now_fix(E, h, v)
     return {k: a.astype("f4") for k, a in o.items()}
 
