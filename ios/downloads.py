@@ -1,0 +1,51 @@
+"""How many people got the iPhone app, for stats.html (run each day by .github/workflows/app-downloads.yml).
+Apple's daily sales report comes out the next morning, about 8 AM Pacific, and a day runs midnight to midnight Pacific. It can't be live.
+  R2 social/app.json   {"at": unix time, "days": [["2026-12-29", first-time downloads], ...]}, only days Apple has finished
+Needs the App Store key's four secrets plus ASC_VENDOR (the vendor number). Neither the key nor that number is printed: these logs are public."""
+import csv, datetime as dt, gzip, io, json, os, sys, time, urllib.error, urllib.parse, urllib.request
+from zoneinfo import ZoneInfo
+import apple_key as ak
+
+APP, OUT = "6852573990", "social/app.json"
+FIRST = dt.date(2026, 12, 29)      # the day it came out
+FRESH = 4      # days read again each time, in case Apple corrects one
+
+def count(raw):
+    """First-time downloads of the app in one report. Types that start with 1 are first downloads; 3 is getting it again, 7 is an update."""
+    return sum(int(float(r["Units"])) for r in csv.DictReader(io.StringIO(gzip.decompress(raw).decode()), delimiter="\t")
+               if r["Apple Identifier"].strip() == APP and r["Product Type Identifier"].startswith("1"))
+
+def report(day, vendor, token):
+    """That day's number, or None while Apple has no report for it."""
+    q = urllib.parse.urlencode({"filter[frequency]": "DAILY", "filter[reportType]": "SALES", "filter[reportSubType]": "SUMMARY", "filter[version]": "1_0", "filter[vendorNumber]": vendor, "filter[reportDate]": day})
+    try:
+        with urllib.request.urlopen(urllib.request.Request("https://api.appstoreconnect.apple.com/v1/salesReports?" + q, headers={"Authorization": "Bearer " + token, "Accept": "application/a-gzip"}), timeout=60) as r: return count(r.read())
+    except urllib.error.HTTPError as e:
+        if e.code == 404: return None
+        try: why = "; ".join(x.get("detail") or x.get("title", "") for x in json.load(e)["errors"])
+        except Exception: why = ""
+        ak.stop(f"Apple's report for {day}: {e.code} {why.replace(vendor, '(vendor number)')[:300]}")
+
+def merge(days, got):
+    """Kept days plus the ones just read. A day with no report counts as 0 only once a later day has one."""
+    days = {**days, **{d: n for d, n in got.items() if n is not None}}
+    if days: days.update({d: 0 for d, n in got.items() if n is None and d not in days and d < max(days)})
+    return dict(sorted(days.items()))
+
+def main():
+    vendor = os.environ.get("ASC_VENDOR", "").strip()
+    if not vendor: print("::notice::No vendor number yet (the secret ASC_VENDOR), so there is nothing to read."); return
+    if not vendor.isdigit(): ak.stop("ASC_VENDOR should be numbers only")
+    import boto3
+    s3 = boto3.client("s3", endpoint_url=os.environ["R2_ENDPOINT"], region_name="auto"); B = ""
+    try: days = dict(json.loads(s3.get_object(Bucket=B, Key=OUT)["Body"].read())["days"])
+    except s3.exceptions.NoSuchKey: days = {}
+    _, kid, iss = ak.four(); token = ak.token(kid, iss)
+    last = dt.datetime.now(ZoneInfo("America/Los_Angeles")).date() - dt.timedelta(1)
+    want = [str(FIRST + dt.timedelta(i)) for i in range((last - FIRST).days + 1)]
+    days = merge(days, {d: report(d, vendor, token) for d in want if d not in days or d in want[-FRESH:]})
+    if not days: print("Apple has no report yet."); return
+    s3.put_object(Bucket=B, Key=OUT, Body=json.dumps({"at": int(time.time()), "days": list(days.items())}).encode(), ContentType="application/json", CacheControl="no-store")
+    print("first-time downloads", list(days.items())[-7:], "total", sum(days.values()))
+
+if __name__ == "__main__": main()
