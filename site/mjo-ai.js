@@ -20,7 +20,7 @@ window.mjoAI=function(){
     [4,9,14,19,24,29].forEach(i=>{if(i>=N)return;const p=D.ours[i];svg.append(E("circle",{cx:X(cl(p[0])),cy:Y(cl(p[1])),r:4.5,class:"mj-d"}));if(i===9||i===19){const f=X(cl(p[0]))<c;svg.append(E("text",{x:X(cl(p[0]))+(f?-10:10),y:Y(cl(p[1]))+5,class:"mj-t","text-anchor":f?"end":"start"},fmt(D.run,i)))}});
     const old=Date.now()-Date.parse(D.run+"T00:00Z")>2.5*864e5,key=(c,t)=>h("span",{},[h("i",{class:c}),t]);
     box.replaceChildren(h("div",{class:"mjai-two"},[svg,h("div",{class:"mjai-s"},[h("h2",{text:`The MJO is ${say(now)}`}),
-      h("p",{text:`Our forecast for ${fmt(D.run,9)}: ${say(D.ours[9])}. For ${fmt(D.run,19)}: ${say(D.ours[19])}.`}),
+      h("p",{text:D.ours.slice(0,20).every(v=>amp(v)<1.1)?`Our forecast keeps it weak through ${fmt(D.run,19)}, so it shouldn't push US weather much either way.`:`Our forecast for ${fmt(D.run,9)}: ${say(D.ours[9])}. For ${fmt(D.run,19)}: ${say(D.ours[19])}.`}),
       h("p",{text:"Read the diagram counterclockwise. The farther a line is from the center, the stronger the MJO. Inside the circle it's too weak to steer much weather."}),
       h("div",{class:"mjai-k"},[key("p","Last 40 days"),key("o","Our AI"),key("e","GEFS average")]),
       h("p",{class:"note",text:D.skill||""}),
