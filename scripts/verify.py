@@ -25,6 +25,7 @@ KEEP_FC_DAYS = 11                   # a run's copy is needed until its last scor
 KEEP_AGG_DAYS = 60
 MAX_DAY = 10                        # score forecasts up to 10 days ahead
 SKIP = {"gefsx", "nbm"}             # no airport data, or not a model run in the usual sense
+OWN = {"cwxai": "CommunicateWeather AI", "cwxhr": "CommunicateWeather AI Short Range (East only)"}; OWN_FINAL = {"cwxai": 11, "cwxhr": 8}      # hours until a run's last version is in
 IEM = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
 
 # ----------------------------------------------------------------------------- storage
@@ -128,6 +129,13 @@ def save_forecasts(now, index, read=None):
             if not snap or len(snap["hours"]) < 4: print(f"  {mid} {tag}: no airport data on storage yet"); continue
             put_json(f"{PRE}fc/{mid}/{tag}.json", snap, cache="public, max-age=86400")
             index.setdefault(mid, []).append(tag); print(f"  saved {mid} {tag}: {len(snap['hours'])} hours, {len(snap['ap'])} airports", flush=True)
+    for mid, name in OWN.items():                                              # our own models write their copy themselves (scripts/blend/grade.py)
+        ents[mid] = {"name": name, "tags": {}, "newest": "", "done": True}; now6 = now.replace(minute=0, second=0, microsecond=0) - dt.timedelta(hours=now.hour % 6)
+        for k in range(KEEP_FC_DAYS * 4):
+            tag = (now6 - dt.timedelta(hours=6 * k)).strftime("%Y%m%d%H"); age = (now - tag_time(tag)).total_seconds() / 3600
+            if tag in index.get(mid, []) or age < OWN_FINAL[mid]: continue     # its last version isn't in yet
+            snap = get_json(f"{PRE}own/{mid}/{tag}.json")
+            if snap: put_json(f"{PRE}fc/{mid}/{tag}.json", snap, cache="public, max-age=86400"); delete(f"{PRE}own/{mid}/{tag}.json"); index.setdefault(mid, []).append(tag); print(f"  saved {mid} {tag}", flush=True)
     for mid in list(index):                                                    # drop copies too old to be scored again
         old = [t for t in index[mid] if (now - tag_time(t)).total_seconds() > KEEP_FC_DAYS * 86400]
         for t in old: delete(f"{PRE}fc/{mid}/{t}.json")
@@ -194,7 +202,7 @@ def score_day(D, snaps, obs0, obs1):
         fe = int(round((d0 + dt.timedelta(hours=12) - run).total_seconds() / 3600))
         need = [fe - 18, fe - 12, fe - 6, fe]
         if fe - 24 >= 0 and all(h in pos for h in need) and (fe - 24 == 0 or fe - 24 in pos) and (fe - 1) // 24 + 1 <= MAX_DAY \
-                and not any(fe - 24 < h < fe and h not in need for h in hrs):
+                and (S.get("p6") or not any(fe - 24 < h < fe and h not in need for h in hrs)):
             day = (fe - 1) // 24 + 1
             for icao, A in S["ap"].items():
                 fc = [A["p"][pos[h]] for h in need]

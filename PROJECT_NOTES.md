@@ -54,6 +54,14 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - `scripts/blend/more.py` reads the fields it wasn't trained on (wind, dew point, moisture, clouds, upper air; gusts, CAPE and helicity to hour 72 only) from the same runs and combines them the same way over time. A field that can't be read only costs its own maps. These maps haven't been graded.
 - Every region and state takes about 50 s of drawing per forecast hour, so a first or full version is about an hour in the making. A full one that finishes after the next run has begun goes in behind it (`publish`).
 
+### The short-range version (cwxhr, Dec 29 2026)
+- `scripts/blend/hires.py` + `hires_feat.py`: worked out hourly to 48 h (drawn hourly to 24, then every 3) on a 2-mile (0.03 degree) grid of the eastern US, four runs a day, only from the run's own time. Three versions: `h` (HRRR, about 2 h 20 after the run time), `hg` (+ GFS), `hga` (+ Euro AI). `aimodel-hr.yml`, started by the site builds (`update.yml`) with a timer as backup. R2: `aimodel-hr/` (own live.json, last 3 runs).
+- Wyatt's reason for it: catch what the global version doesn't see, like the Dec 27-28 2026 Virginia snow. It gets terrain, how dry the air is before the precipitation, and how far the models disagree.
+- Learned (data/hr-*.txt.gz) from 309 runs, Nov 2024 to Dec 2026, against URMA and GHCN snowfall, tested on 8-day blocks left out. Temperature miss hours 3-12 / 15-24 / 27-36 / 39-48: ours 1.6 / 2.0 / 2.0 / 2.3 F, HRRR 2.1 / 2.7 / 2.9 / 3.3, Euro AI 2.1 / 2.3 / 2.3 / 2.5. Snow miss where 1 in+ fell, day 1 / day 2: ours 1.21 / 1.37 in, Euro AI 1.40 / 1.54, HRRR 1.56 / 1.86, GFS 10:1 1.56 / 1.74. Rain of 0.5 in+ is placed better than by any single model.
+- Its Virginia test (storm never trained on, 12Z Dec 27 run): 4 in at Blacksburg with a high end of 7; about 12 fell. Better than the HRRR (2.8), worse than the Euro AI (9) and GFS (13). In past cases that looked alike the average was right, so the map of the high end (1 in 10) and the odds of 3, 6 and 12 in were added. The odds are reliable on left-out storms (said 36%, happened 33 to 40%).
+- `grade.py` hands both of our models to the accuracy scorecard (`verif/own/`, picked up by `verify.py`). The short-range one is only graded in the East, so its average can't be compared straight with models graded everywhere.
+- Training scripts: project files, ai-blend/shortrange/.
+
 ## Open to-do list
 - **Dec 25, phone app** (site/phone.html, phone.js, phone.css; get-it page site/app.html = communicatewx.com/app; getapp.js/css):
   - No server and no build step: the phone reads api.weather.gov, IEM and R2 itself. Radar is smooth.js with the IEM mosaic as backup, future hours are IEM's HRRR tiles. Next 2 hours borrows `radarAround` / `radarMotion` from forecast.js, and the NWS hourly forecast wins when it says 60% or more every hour (radar misses lake effect snow).
