@@ -1,6 +1,6 @@
 """Smoke test: python scripts/smoke.py MODEL [HOUR]. Loads one hour, reports what loaded, renders sample maps into site/data/models."""
 import datetime as dt, os, sys, pathlib
-if len(sys.argv) > 1 and not sys.argv[1].startswith("hafs"): os.environ.setdefault("MODEL_REGIONS", "conus,na,midatl")     # (the hurricane model has only its own storm views)
+if len(sys.argv) > 1 and not sys.argv[1].startswith("hafs"): os.environ.setdefault("MODEL_REGIONS", "conus,na,neast")     # (the hurricane model has only its own storm views)
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import numpy as np
 import models
@@ -24,7 +24,7 @@ if F and "t2m" in F:
     v = F["t2m"].values; print("t2m stats", float(np.nanmin(v)), float(np.nanmax(v)), "rowdiff", float(np.nanmean(np.abs(np.diff(v, axis=0)))), "coldiff", float(np.nanmean(np.abs(np.diff(v, axis=1)))), flush=True)
 notes = models.render_hours(mid, ROOT / "site" / "data" / "models", run, [f], ROOT / "mcache", procs=2)
 print("notes:", notes, flush=True)
-# A contact sheet of the drawn maps printed into the log as text (SMOKE_SHEET = which maps, e.g. "conus/t2m,midatl/ptype"),
+# A contact sheet of the drawn maps printed into the log as text (SMOKE_SHEET = which maps, e.g. "conus/t2m,neast/ptype"),
 # for checking a new model's maps from a place that can read the build log but not the storage.
 if os.environ.get("SMOKE_SHEET"):
     import base64, io

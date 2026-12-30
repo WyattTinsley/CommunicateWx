@@ -168,7 +168,7 @@ def make():
 
 # ---- maps, drawn with the site's own map code, and putting them online (aimodel-hr/ in the map storage)
 WEST = {"nwest": ("North West", [-125, -110, 41.5, 49.5]), "calnev": ("California and Nevada", [-125, -113.5, 32, 42.5]), "swest": ("South West", [-117, -102, 30.5, 42]), "rockies": ("Rockies", [-115, -102, 36.5, 49.5])}      # only this model has these
-REG = ["conus", "east", "neast", "newengland", "midatl", "shenandoah", "carolinas", "sapps", "ohvalley", "seast", "deepsouth", "glakes", "umidwest", "central", "nplains", "scentral", *WEST]; KEEP = 3
+REG = ["conus", "east", "neast", "seast", "glakes", "central", *WEST]; KEEP = 3
 _cut, _pt = {}, {}
 def quick(M):
     """Two shortcuts for this model's maps, which have four times the points of the others: every region gets only what's inside its map
