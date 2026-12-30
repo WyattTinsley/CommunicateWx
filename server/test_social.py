@@ -35,6 +35,13 @@ assert S["now"]["yt"]["f"] == 5 and S["now"]["yt"]["at"] == NOW               # 
 new = s.page(S, NOW + D + 60)["newest"]["yt"]
 assert new["u"] == "u" and new["pts"][-1] == [NOW, 7], new
 
+# a video that newer ones push off the list stays in the total; a deleted one doesn't
+S = s.fresh(); x = lambda i, v: {"id": str(i), "t": "a", "u": "u", "at": NOW + i, "v": v}
+def total(t, *vids): s.take(S, "fb", {"f": 1, "v": sum(q["v"] for q in vids), "vids": list(vids)}, t); return S["now"]["fb"]["v"]
+assert [total(NOW, x(1, 900), x(2, 10)), total(NOW + 60, x(2, 11), x(3, 5)), total(NOW + 120, x(2, 12), x(3, 6)), total(NOW + 180, x(2, 12), x(4, 1)), total(NOW + 240, x(1, 950), x(2, 12))] == [910, 916, 918, 913, 962]
+M = {"past": {"fb": [[10, 1, 900], [20, 1, 950], [30, 1, 60]], "tt": []}, "now": {"fb": {"v": 70, "at": 40}}, "vids": {"a": {"s": "fb", "v": 900, "seen": 20}, "b": {"s": "fb", "v": 70, "seen": 40}}}
+s.mend(M); s.mend(M); assert [p[2] for p in M["past"]["fb"]] == [900, 950, 960] and M["now"]["fb"]["v"] == 970, M
+
 P = [[t, 1, None] for t in range(NOW - 100 * D, NOW, 600)]; T = s.thin(P, NOW)
 assert T[-1] == P[-1] and T[0] == P[0] and 1700 < len(T) < 2000, len(T); assert s.thin(T, NOW) == T
 # Facebook's own API
