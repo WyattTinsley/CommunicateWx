@@ -74,6 +74,7 @@ html.im-on .modwrap,html.im-on .pbar,html.im-on .tips,html.im-on main>.mtabwrap,
  .im-run{order:6;position:static;width:auto;max-height:none;border-radius:0;box-shadow:none;padding:6px 16px}.im-run:not(.open){display:block}.im-run:not(.open) .im-runb{display:none}.im .im-run>.im-gh{display:flex!important;min-height:44px}.im-gh .im-n{margin-left:auto;font:600 14px Barlow,Arial,sans-serif;color:#cfdbe8}.im-runb{padding:6px 0 12px}.im .im-hrs button{height:40px;font-size:15px}
  .im-note{order:7;margin:10px 16px 14px}.im-toast{top:auto;bottom:auto;top:116px}}
 /* the extra tools (implus.js) */
+.im-plain .im-key{visibility:hidden}
 .im-foldr{display:flex;gap:6px;margin-top:10px}.im .im-foldr .im-fold{margin-top:0;flex:1;padding:0 8px}.im .im-plusb[aria-expanded=true]{background:var(--hd);color:#fff}
 .im-plus{left:296px;right:auto;width:290px}.im .im-mi2{flex-direction:column;align-items:flex-start;justify-content:center;min-height:54px;padding:6px 12px;line-height:1.25}.im-mi2 span{font-weight:400;font-size:14px;color:var(--mute)}
 .im-mode{position:relative;border-top:1px solid var(--ln);margin-top:10px;padding-top:10px}.im .im-mx{right:-12px;top:0;height:32px;line-height:1}.im-mode>.im-seg:first-of-type,.im-mode>.im-x+.im-seg{margin-right:28px}.im-mode .im-sl span,.im-title .im-ml,.im-ml{display:block;min-height:0;font-size:13px;font-weight:500;color:var(--mute);margin-bottom:4px;padding-right:30px}.im-mode .im-more{margin:8px 0 0;font-size:14px;line-height:1.35}.im-mode .im-lowt{margin:0;padding-right:28px;color:var(--ink)}

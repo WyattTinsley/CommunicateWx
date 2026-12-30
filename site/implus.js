@@ -75,21 +75,21 @@ const getLows=(m,t)=>{const k=m+"/"+t;if(!files.has(k))files.set(k,fetch(`${stor
 async function low(o){
   if(K.area){say("Low tracks are for North America.");return null}
   let m=LOWS[o]?o:LOWS[K.id]?K.id:"gefs",D=null,paths=true;const X={plain:true,model:k=>!!LOWS[k],pick:()=>false,link:()=>K.id};
-  if(K.id!==m){setTimeout(()=>{K.setModel(m);K.tool("low",m)},0);return null}
+  if(K.id!==m){K.setModel(m);for(let i=0;i<80&&!(K.tag&&K.run&&K.run.id===m);i++)await new Promise(r=>setTimeout(r,150));if(K.id!==m||!K.tag)return null}
   const load=async()=>{D=await getLows(K.id,K.tag)};await load();
   if(!D){for(const t of K.tags().slice(1,4))if(await getLows(K.id,t)){$.runs.value=t;if($.runs.value===t){$.runs.onchange();setTimeout(()=>K.tool("low"),1200)}return null}say("The low tracks aren't in for this run yet. They come about 6 hours after the run starts.");return null}
-  const idx=()=>{const H=D.hours;return H.reduce((a,h,i)=>Math.abs(h-K.f)<Math.abs(H[a]-K.f)?i:a,0)};
+  const idx=()=>{const H=D.hours;return past()?-9:H.reduce((a,h,i)=>Math.abs(h-K.f)<Math.abs(H[a]-K.f)?i:a,0)};
   // [lat, lon, mb] of a track at step i
-  const spot=(t,i)=>{const q=(i-t[0])*3+1;return i>=t[0]&&q<t.length?[t[q]/10,t[q+1]/10,t[q+2]]:null};
+  const past=()=>K.f>D.hours[D.hours.length-1]+3,spot=(t,i)=>{if(i<0)return null;const q=(i-t[0])*3+1;return i>=t[0]&&q<t.length?[t[q]/10,t[q+1]/10,t[q+2]]:null};
   function box(){const i=idx();let n=0,deep=[1e4];D.m.forEach(T=>{const L=T.map(t=>spot(t,i)).filter(Boolean).filter(q=>{const[x,y]=K.px(q[1],q[0]);return x>K.PAD.l&&x<K.w-K.PAD.r&&y>0&&y<K.h-K.PAD.b});if(L.length)n++;for(const q of L)if(q[2]<deep[0])deep=[q[2]]});
-    mode(close(),el("p",{class:"im-more im-lowt",text:n?`${n} of ${D.n} members have a low in view. Deepest: ${deep[0]} mb.`:"No lows in view at this hour."}),btn(paths?"Hide the paths":"Show the paths",()=>{paths=!paths;box();K.draw()},{class:"im-sndb"}))}
+    mode(close(),el("p",{class:"im-more im-lowt",text:past()?`Low tracks stop at day ${Math.round(D.hours[D.hours.length-1]/24)}. Pick an earlier hour.`:n?`${n} of ${D.n} members have a low in view. Deepest: ${deep[0]} mb.`:"No lows in view at this hour."}),btn(paths?"Hide the paths":"Show the paths",()=>{paths=!paths;box();K.draw()},{class:"im-sndb"}))}
   let bt=0;Object.assign(X,{async run(){D=null;await load();if(!D)say("The low tracks aren't in for this run yet.");else box();K.draw()},done(){if(D)box()},
     title(){$.h.textContent="Low Tracks";$.sub.textContent=`${LOWS[K.id]||K.nameOf(K.id)}, all ${D?D.n:""} members, ${K.runName(K.tag)} run`},name:()=>"Low Tracks",about:()=>`${LOWS[K.id]}, every member's lows, ${K.runName(K.tag)} run`,
     over(c){if(!D)return;clearTimeout(bt);bt=setTimeout(()=>{if(K.X===X&&D)box()},200);const i=idx(),dk=K.on.has("dark"),wide=K.S.k/360;c.lineJoin="round";c.lineCap="round";const P=[];
       for(const T of D.m)for(const t of T){const q=spot(t,i);if(!q)continue;const[x,y]=K.px(q[1],q[0]);if(x<-200||y<-200||x>K.w+200||y>K.h+200)continue;P.push([x,y,q[2]]);
         if(paths){c.beginPath();for(let j=Math.max(t[0],i-4);j<=i+4;j++){const z=spot(t,j);if(!z)break;const p=K.px(z[1],z[0]);j===Math.max(t[0],i-4)?c.moveTo(...p):c.lineTo(...p)}c.strokeStyle=dk?"rgba(255,140,130,.5)":"rgba(192,57,43,.42)";c.lineWidth=1.8;c.stroke()}}
-      c.textAlign="center";c.textBaseline="middle";const put=(s,x,y,f,col)=>{c.font=f;c.lineWidth=4;c.strokeStyle=dk?"#0a121d":"#fff";c.strokeText(s,x,y);c.fillStyle=col;c.fillText(s,x,y)};P.sort((a,b)=>b[2]-a[2]);
-      for(const[x,y,mb]of P){put("L",x,y,"700 26px Barlow,Arial,sans-serif",dk?"#ff7b7b":"#d3121b");if(wide>9||P.length<40)put(String(mb),x,y+19,"700 13px Barlow,Arial,sans-serif",dk?"#fff":"#10233a")}}});
+      c.textAlign="center";c.textBaseline="middle";const put=(s,x,y,f,col)=>{c.font=f;c.lineWidth=4;c.strokeStyle=dk?"#0a121d":"#fff";c.strokeText(s,x,y);c.fillStyle=col;c.fillText(s,x,y)};P.sort((a,b)=>b[2]-a[2]);const T2=[];
+      for(const[x,y,mb]of P){put("L",x,y,"700 26px Barlow,Arial,sans-serif",dk?"#ff7b7b":"#d3121b");if((wide>9||P.length<60)&&!T2.some(q=>Math.abs(q[0]-x)<32&&Math.abs(q[1]-y)<15)&&T2.push([x,y]))put(String(mb),x,y+19,"700 13px Barlow,Arial,sans-serif",dk?"#fff":"#10233a")}}});
   box();return X}
 
 // ------------------------------------------------------------------ 4. a forecast against the radar for the same time
