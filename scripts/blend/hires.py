@@ -176,11 +176,11 @@ class Fresh:
             snow_all(C, 18)
             z = value
             for e in (6, 12, 18):
-                P6 = halves(C[e]["q"], C[e]["parts"]); hrs = range(e - 5, e + 1); w = {h: hourly(z, h, P6) for h in hrs}; q = sum(w.values())
+                P6 = halves(C[e]["q"], C[e]["parts"]); hrs = range(e - 5, e + 1); H = {h: fell(z, h) for h in hrs}; w = {h: x + 1e-6 for h, x in zip(hrs, hourly(list(H.values()), P6))}; q = sum(w.values())
                 for h in hrs:
                     if h + s.off > LAST: continue
                     a, b, f = around(h, 18); cor = lambda k: (1 - f) * C[a]["c_" + k] + f * C[b]["c_" + k]
-                    np.savez(f"{old[2]}/new{h + s.off}.npz", t2=z("h_t2", h) + cor("t2"), d2=z("h_d2", h) + cor("d2"), gust=z("h_gu", h) + cor("gust"), u=z("h_u", h), v=z("h_v", h), refc=z("h_refc", h), p=P6 * w[h] / q, sn=C[e]["snow"] * w[h] / q, type=C[e]["type"])
+                    np.savez(f"{old[2]}/new{h + s.off}.npz", t2=z("h_t2", h) + cor("t2"), d2=z("h_d2", h) + cor("d2"), gust=z("h_gu", h) + cor("gust"), u=z("h_u", h), v=z("h_v", h), refc=z("h_refc", h), H=H[h], p=P6 * w[h] / q, sn=C[e]["snow"] * w[h] / q, type=C[e]["type"])
                 for h in hrs: Z.pop(h - 1, None)
         finally: run, SET, DIR = old; Z.clear(); shutil.rmtree(f"{DIR}/new", ignore_errors=True)
     def measure(s, h, ours):
@@ -189,20 +189,29 @@ class Fresh:
         u = rtma(h); L = extra.index(u); b = [extra.piece(u, L, k, "2 m above ground") for k in ("TMP", "DPT")]; m = eccodes.codes_new_from_message(b[0]); la, lo = eccodes.codes_get_array(m, "latitudes"), (eccodes.codes_get_array(m, "longitudes") + 180) % 360 - 180; eccodes.codes_release(m)
         c = np.cos(np.deg2rad(39)); far, i = cKDTree(np.c_[la, lo * c]).query(np.c_[where.lat, where.lon * c], workers=-1); s.gap = h, *[np.where(far < .06, np.clip(np.nan_to_num(grid(x).ravel()[i] - o), -8, 8), 0).astype("f4") for x, o in zip(b, ours(h))]
         print("measured temperatures from hour", h, "average gap", round(float(np.abs(s.gap[1]).mean()) * 1.8, 2), "F", flush=True)
-    def mix(s, h, t, d, g, u, v, r, p, sn, ty):
+    def mix(s, h, t, d, g, u, v, r, p, sn, ty, H):
+        """H: the hour's precipitation from the HRRR the echoes r are from."""
         f = f"{DIR}/new{h}.npz"
         if s.off is not None and os.path.exists(f):
             with np.load(f) as q: q = {k: q[k] for k in q.files}
             x = h - s.off; w = (.3 if "a" in SET else .4) * min(1, (19 - x) / 4); wet = .5 * float(np.clip((12 - x) / 6, 0, 1)); m = lambda a, b, w: np.where(np.isfinite(b), (1 - w) * a + w * b, a)
-            t = m(t, q["t2"], w); d = m(d, q["d2"], w); half = .5 * min(1, (19 - x) / 4); g = m(g, q["gust"], half); u = m(u, q["u"], half); v = m(v, q["v"], half); r = np.where(np.isfinite(q["refc"]), q["refc"], r); p = m(p, q["p"], wet); sn = m(sn, q["sn"], wet)
+            t = m(t, q["t2"], w); d = m(d, q["d2"], w); half = .5 * min(1, (19 - x) / 4); g = m(g, q["gust"], half); u = m(u, q["u"], half); v = m(v, q["v"], half); r = np.where(np.isfinite(q["refc"]), q["refc"], r); H = np.where(np.isfinite(q["refc"]) & np.isfinite(q["H"]), q["H"], H); p = m(p, q["p"], wet); sn = m(sn, q["sn"], wet)
             ty = np.where(np.isnan(ty), q["type"], ty); os.remove(f)
         if s.gap:
             k = abs(h - s.gap[0]); t = t + .7 * np.exp(-k / 6.5) * s.gap[1]; d = d + .55 * np.exp(-k / 14) * s.gap[2]
-        return t, d, g, u, v, r, p, sn, ty
+        return t, d, g, u, v, r, p, sn, ty, H
 def around(h, last): a = min(max(h, 3), last) // 3 * 3; b = min(a + 3, last); return a, b, 0 if a == b else np.clip((h - a) / 3, 0, 1)
-def hourly(z, h, P6):
-    """An hour's share of its 6 hours of precipitation, by the HRRR."""
-    H = np.maximum(z("h_tp", h) - (z("h_tp", h - 1) if h > 1 else 0), 0); return uf(H.reshape(where.shape), 5).ravel() + .15 * P6 / 6 + 1e-4
+def fell(z, h): return np.maximum(z("h_tp", h) - (z("h_tp", h - 1) if h > 1 else 0), 0)      # the HRRR's precipitation of one hour
+def hourly(H, P6):
+    """Our 6 hours of precipitation as hours. H: the HRRR's own hours, kept sharp and scaled to our total (at most tripled); only what is left after
+    that goes where the HRRR has something nearby. The 6 hours stay exactly ours. Until Dec 30 2026 every hour was a blurred share, which
+    left the heaviest hourly rain 40% as strong as measured (PROJECT_NOTES.md, "Looks like real weather")."""
+    k = np.minimum(P6 / np.maximum(sum(H), 1e-3), 3); p = [x * k for x in H]; left = np.maximum(P6 - sum(p), 0); w = [uf(x.reshape(where.shape), 5).ravel() + .15 * P6 / 6 + 1e-4 for x in H]; s = sum(w); return [a + left * b / s for a, b in zip(p, w)]
+def radar(r, p, H):
+    """The HRRR's echoes, made to go with our precipitation: stronger or weaker where ours is, the strongest toned down (it draws 40 dBZ
+    two to three times too often), and an echo where we have 0.04 in or more in the hour and it has none. H: that HRRR's precipitation."""
+    near = lambda x: uf(x.reshape(where.shape), 7).ravel(); k = np.clip(16 * np.log10(np.maximum(near(p), .02) / np.maximum(near(H), .02)), -8, 8); o = np.where(r > 5, r + k, r); o = np.where(o > 20, 20 + (o - 20) * .85, o)
+    return np.where((p > 1) & (o < 15), np.maximum(10 * np.log10(200 * np.maximum(p, 1) ** 1.6) - 5, 15), o).astype("f4")
 def make(new=0, seen=0):
     """({hour: fields} for hours 1 to 48, hours to the newer HRRR run in it or 0). new, seen: from newest()."""
     b = time.time(); say = lambda x: print(f"  {x} {time.time() - b:.0f} s", flush=True)
@@ -222,10 +231,13 @@ def make(new=0, seen=0):
     except Exception as x: print("no measured temperatures:", type(x).__name__, str(x)[:200], flush=True)
     say("brought up to date")
     for e in range(6, LAST + 1, 6):
-        P6 = halves(C[e]["q"], C[e]["parts"]); hrs = range(e - 5, e + 1); w = {h: hourly(z, h, P6) for h in hrs}; s = sum(w.values()); S6[e] = 0
-        for h in hrs:
+        P6 = halves(C[e]["q"], C[e]["parts"]); hrs = range(e - 5, e + 1); H = [fell(z, h) for h in hrs]; w = {h: x + 1e-6 for h, x in zip(hrs, hourly(H, P6))}; s = sum(w.values()); S6[e] = 0; M = {}
+        for h, x in zip(hrs, H):
             t, u, v, p = own("t2", h), z("h_u", h), z("h_v", h), P6 * w[h] / s; plain = dict(g_t=t, g_u=u, g_v=v, g_p=p)      # graded like every other model: only what the run knew from its own time
-            t, d, g, u, v, r, p, sn, ty = F.mix(h, t, own("d2", h), own("gust", h), u, v, z("h_refc", h), p, C[e]["snow"] * w[h] / s, C[e]["type"]); d = np.minimum(d, t); g = np.maximum(g, np.hypot(u, v)); S6[e] = S6[e] + sn
+            M[h] = plain, *F.mix(h, t, own("d2", h), own("gust", h), u, v, z("h_refc", h), p, C[e]["snow"] * w[h] / s, C[e]["type"], x)
+        Q, N6 = sum(M[h][7] for h in hrs), sum(M[h][8] for h in hrs); w = {h: x + 1e-6 for h, x in zip(hrs, hourly([M[h][10] for h in hrs], Q))}; s = sum(w.values())      # two HRRR runs averaged hour by hour would blur again: the newest one says when, our mix how much
+        for h in hrs:
+            plain, t, d, g, u, v, r, p, sn, ty, x = M.pop(h); p, sn = Q * w[h] / s, N6 * w[h] / s; r = radar(r, p, x); d = np.minimum(d, t); g = np.maximum(g, np.hypot(u, v)); S6[e] = S6[e] + sn
             c = kind(C[e - 6]["type"] if e > 6 else None, ty, (h - e + 6) / 6, t); frz = c == 2; wetp = p > .1; tot = tot + p; snow = snow + sn * 2.54; ice = ice + p * frz
             T[h] = keep(h, dict(t2m=t, d2m=d, gust=g, u10=u, v10=v, msl=z("h_msl", h), refc=r, cape=z("h_cape", h), z500=z("h_z5", h), z1000=z("h_z10", h), apcp=6 * p, apcp1=p, crain=(c == 0) & wetp, csnow=(c == 1) & wetp, cfrzr=(c == 2) & wetp, cicep=(c == 3) & wetp, qpf_tot=tot, snow_ai=snow, frzr_tot=ice, **plain))
         if e in O:
