@@ -239,17 +239,17 @@ function mapDay(p,run,f,short){const r0=Date.parse(run+"Z"),D=(ms,o)=>new Date(m
 async function models(){
   const MS=M.models||[];
   const EU=new Map(),euLoad=async id=>{const L=await euGet(id),e=L&&L.models&&L.models[0];if(e&&(e.params||[]).length&&e.nh)EU.set(id,{...e,area:"eu"});return EU.get(id)},usOf=m=>m.area?MS.find(x=>x.id===m.id)||m:m;
-  {const q=decodeURIComponent(location.hash.slice(1)).split("/");if(isEu(q[1])&&EU_IDS.includes(q[0])||q[0]==="interactive"&&q[3]==="eu")await Promise.all(EU_IDS.map(euLoad))}
+  {const q=decodeURIComponent(location.hash.slice(1)).split("/");if(q[0]==="classic")q.shift();if(isEu(q[1])&&EU_IDS.includes(q[0])||q[0]==="interactive"&&q[3]==="eu")await Promise.all(EU_IDS.map(euLoad))}
   const soon=["HRRR","RRFS"].filter(n=>!MS.some(x=>x.name.includes(n)));
   if(!MS.length){app.append(h("h1",{text:"Models"}),h("p",{class:"note",text:"No model maps in the latest build. Check the Actions tab for the model maps step."}));return}
-  const hp=decodeURIComponent(location.hash.slice(1)).split("/");
+  const hp=decodeURIComponent(location.hash.slice(1)).split("/"),old=hp[0]==="classic";if(old)hp.shift();
   const nowF=m=>{const r=Date.parse((m&&m.run||"")+"Z");return isFinite(r)?Math.max(0,Math.round((Date.now()-r)/3600e3)):0};   // open on the hour closest to now, not the run start
   const IM={on:false,stale:false};                                  // the interactive map (imap.js), a second way to look at every model
   const S={m:MS.find(x=>x.id===hp[0])||D.own&&MS.find(x=>x.id==="cwxai")||MS.find(x=>x.id==="gfs")||MS[0],r:hp[1],p:hp[2],f:0,pop:false,speed:1,open:{},q:"",playing:false,gen:0};
   S.f=nowF(S.m);
   const wantF=/^f(\d+)$/.exec(hp[3]||""),wantRun=/^\d{10}$/.test(hp[4]||"")?hp[4]:null;
   if(wantF)S.f=+wantF[1];
-  window.addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1)).split("/")[0];if(id&&(id==="interactive"||MS.some(x=>x.id===id)))location.reload()});   // a pasted map link (same model too, e.g. an older run) opens it
+  window.addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1)).split("/")[0];if(id&&(id==="interactive"||id==="classic"||MS.some(x=>x.id===id)))location.reload()});   // a pasted map link (same model too, e.g. an older run) opens it
   const cur=()=>S.m.params.find(p=>p.id===S.p);
   const regOK=(r,p)=>!!p.regions[r];
   // A new run starts with only the big maps; the states and regions follow. Until the region on screen is drawn for the
@@ -400,7 +400,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   // Link that opens exactly this map: model, region, field, hour and run (older runs too)
   // popular US maps have a share page whose link preview shows the map itself (built each run: data/og.json)
   let OG=[];fetch("data/og.json?t="+Math.floor(Date.now()/36e5)).then(r=>r.ok?r.json():[]).then(x=>{OG=x||[]}).catch(()=>{});
-  const shareURL=()=>{const hs="#"+[S.m.id,S.r,S.p,"f"+pad(S.f),S.m.tag||tagOf(S.m)].join("/"),k=`${S.m.id}-${S.p}`;
+  const shareURL=()=>{const hs="#"+["classic",S.m.id,S.r,S.p,"f"+pad(S.f),S.m.tag||tagOf(S.m)].join("/"),k=`${S.m.id}-${S.p}`;
     return(S.r==="conus"&&OG.includes(k)?`${location.origin}/map-${k}.html`:location.origin+location.pathname)+hs};
   const linkb=h("button",{class:"mi",text:"Copy link",title:"Copy a link that opens this exact map",async onclick(){shareMenu.hidden=true;const u=shareURL();
     try{await navigator.clipboard.writeText(u);toast("Link copied. Anyone who opens it sees this exact map.")}catch(e){prompt("Copy this link:",u)}}});
@@ -664,7 +664,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     S.gen++;trimCache(isPhone()?40:90);const H=hrs();if(!H.includes(S.f))S.f=H.reduce((a,b)=>Math.abs(b-S.f)<Math.abs(a-S.f)?b:a,H[0]);
     hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hourOpt(f)})));
     if(typeof helpCard==="function"){const sn=(typeof SIMPLE_MAPS!=="undefined"&&isSimple())?(SIMPLE_MAPS.find(x=>x[0]===S.p)||[])[1]:null;helpBox.replaceChildren(helpCard((cur()&&cur().memof)||S.p,sn))}
-    if(S.cmp!=null||isChg(S.p)||wasT!==S.trend+trMode)layout();render();preload();if(!IM.on)history.replaceState(null,"","#"+[S.m.id,S.r,S.p].join("/"));favState();
+    if(S.cmp!=null||isChg(S.p)||wasT!==S.trend+trMode)layout();render();preload();if(!IM.on)history.replaceState(null,"","#"+["classic",S.m.id,S.r,S.p].join("/"));favState();
   }
   async function render(){
     const p=cur(),H=hrs(),f=S.f;slider.setIdx(H.indexOf(f));hsel.value=f;slider.setAttribute("aria-valuetext",dayLab(f)||"Hour "+f);runPanel();options();
@@ -716,21 +716,20 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     tipEl=h("div",{class:"tips tips-mini",role:"note"},[tipT,tipList,
       h("button",{class:"tips-x",text:"Got it",onclick(){try{localStorage.setItem("cwx.tips1","1")}catch(e){}tipEl.remove()}})])}}catch(e){}
   setTimeout(()=>{if(stage.classList.contains("ldg")&&!drawn)stage.classList.add("miss");stage.classList.remove("ldg")},20000);   // nothing after 20 s: say so instead of an empty box
-  // Classic maps / Interactive. The interactive map is its own file, loaded the first time it is opened; the classic maps stay as they are.
-  const swB=["Classic maps","Interactive"].map((t,i)=>h("button",{type:"button","aria-pressed":String(!i),text:t,onclick(){i?goInter():goClassic()}})),swEl=h("div",{class:"mapkind",role:"group","aria-label":"Kind of map"},swB),imBox=h("div",{});
-  const mark=()=>{swB.forEach((b,i)=>b.setAttribute("aria-pressed",String(!!i===IM.on)));document.documentElement.classList.toggle("im-on",IM.on)};
+  // The page is the interactive map (imap.js). The old classic maps open from its settings button, from #classic/ links, and when a browser can't draw the map.
+  const swEl=h("div",{class:"mapkind"},[h("button",{type:"button","aria-pressed":"true",text:"← Back to the new map",onclick(){goInter()}})]),imBox=h("div",{class:"imbox"});
+  const barH=()=>{const t=imBox.getBoundingClientRect().top+scrollY;if(IM.on)document.documentElement.style.setProperty("--bar",Math.round(t)+"px")};new ResizeObserver(barH).observe(document.querySelector(".top"));addEventListener("resize",barH);
+  const mark=()=>{document.documentElement.classList.toggle("im-on",IM.on)};
   async function goInter(o){if(IM.on&&!o)return;stop();const hash0=location.hash;IM.on=true;mark();
     try{if(!window.openInteractive)await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="imap.js?v="+(((document.querySelector('script[src^="app.js"]')||{}).src||"").split("?v=")[1]||"");sc.onload=ok;sc.onerror=no;document.head.append(sc)});
       const M1=await window.openInteractive(imBox,o||{model:S.m.id,map:S.p,when:Date.parse(S.m.run+"Z")+S.f*3600e3,...(S.m.area?{area:S.m.area,place:(S.m.regions.find(r=>r.id===S.r)||{}).label}:{})},()=>IM.on,srcUrl,EU);IM.map=M1}
-    catch(err){console.error(err);IM.on=false;mark();history.replaceState(null,"",o?"#":hash0);if(IM.stale){IM.stale=false;setView()}toast("The interactive map did not load. Here are the classic maps.")}}
-  function goClassic(){if(!IM.on)return;IM.on=false;IM.map&&IM.map.stop();mark();IM.stale=false;
-    if(IM.map&&!!IM.map.area()!==isEu(S.r)){S.r=IM.map.area()||"conus";fix()}                 // and on the same side of the Atlantic
-    const to=IM.map&&IM.map.model(),m2=to&&to!==S.m.id&&MS.find(x=>x.id===to);if(m2){S.m=isEu(S.r)&&EU.get(m2.id)||m2;S.f=nowF(S.m);S.open={};fix()}      // they changed models over there: stay on that one
-    tabs();side();setView();dispatchEvent(new Event("resize"))}
+    catch(err){console.error(err);IM.on=false;mark();history.replaceState(null,"",o?"#":hash0);if(IM.stale){IM.stale=false;setView()}toast("The new map did not load in this browser. Here are the old maps.")}}
   app.append(h("h1",{text:"Models"}),swEl,mtabs2,imBox,h("div",{class:"vwrap modwrap"},[left,h("div",{class:"vmid"},[tipEl,selbar,optbar,bar,stage]),right]));
   document.onkeydown=e=>{if(IM.on||e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(MX.key(e)){e.preventDefault();return}if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
-  if(hp[0]==="interactive")goInter({model:hp[1]||"gfs",map:hp[2]||"ptype",when:Date.now(),area:hp[3]==="eu"?"eu":""});
-  side();setView();
+  // #interactive/model/map/area/fHOUR/run, or an old link: #model/region/map/fHOUR/run. Only the old maps have the hemisphere, Alaska, Hawaii, single members and change maps.
+  if(hp[0]==="interactive"){const F=+(/^f(\d+)$/.exec(hp[4]||"")||[])[1],t=/^\d{10}$/.test(hp[5]||"")?hp[5]:null,t0=t&&Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8));goInter({model:hp[1]||"gfs",map:hp[2]||"ptype",when:t&&F>=0?t0+F*36e5:Date.now(),run:t,area:hp[3]==="eu"?"eu":""})}
+  else if(!old&&!/^(nh|s_ak|s_hi)$/.test(hp[1]||"")&&!/^(d_|snow_mem)/.test(hp[2]||""))goInter({model:S.m.id,map:hp[2]||"ptype",when:Date.parse((S.m.run||"")+"Z")+S.f*36e5||Date.now(),run:wantRun,...(isEu(hp[1])?{area:"eu"}:hp[1]?{place:hp[1]}:{})});
+  barH();side();setView();
   if(wantRun&&wantRun!==(S.m.tag||tagOf(S.m))){const f0=S.f;openRun(S.m,wantRun).then(()=>{if(wantF&&hrs().includes(+wantF[1])){S.f=+wantF[1];render()}});void f0}
   if(!EU.size)setTimeout(()=>Promise.all(EU_IDS.map(euLoad)).then(()=>{if(!EU.size)return;if(!IM.on)runPanel();else if(IM.map)IM.map.lists()}),2500);
   let lastV=Object.fromEntries(MS.map(m=>[m.id,m.v])),lastStamp=null;liveStamp().then(x=>{lastStamp=x}).catch(()=>{});
@@ -1417,6 +1416,7 @@ async function init(){
       const sp=a.querySelector("span");if(sp)sp.textContent="Coming soon";else a.append(h("span",{text:"Coming soon"}))});nlAbout();return}
   if(D.page!=="mjo")document.getElementById("tick").remove();
 
+  if(D.page==="models"&&!/^#classic/.test(location.hash)){const v=(((document.querySelector('script[src^="app.js"]')||{}).src||"").split("?v=")[1]||"");for(const[as,u]of[["script","imap.js"],["style","imap.css"]])document.head.append(h("link",{rel:"preload",as,href:u+"?v="+v}))}      // the map's own files come in while the model list does
   try{M=await loadManifest();T=M.generated}catch(e){}
   if(D.page==='mjo'&&document.getElementById('tick'))ticker();
   if(!M){app.append(h("h1",{text:"No data yet"}),h("p",{class:"note",text:"data/manifest.json is missing. Run the Update weather site workflow in the Actions tab."}));return}

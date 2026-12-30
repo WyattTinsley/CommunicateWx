@@ -28,7 +28,7 @@ with sync_playwright() as p:
         z.fill("90210"); z.press("Enter"); time.sleep(6); t = pg.inner_text("main"); ok("Los Angeles" in t or "Santa Monica" in t or "Van Nuys" in t or "Burbank" in t or "Hawthorne" in t, "forecast: ZIP 90210 -> LA-area airport"); print("   ", t[:160].replace("\n", " | "))
     ok(not pg._e, f"forecast: no JS errors {pg._e[:2]}")
     # Models: compare, GIF, slider, play, region search, model dropdown
-    pg = page(); pg.goto(B + "/models.html#gfs/conus/t2m", wait_until="networkidle"); time.sleep(6)
+    pg = page(); pg.goto(B + "/models.html#classic/gfs/conus/t2m", wait_until="networkidle"); time.sleep(6)
     try:
         pg.click("text=Compare"); time.sleep(5); ok(len(pg.query_selector_all("canvas")) >= 2, "models: Compare shows two maps")
         pg.click("text=Compare"); time.sleep(2)
@@ -47,7 +47,7 @@ with sync_playwright() as p:
     ok(len(items) >= 3, "models: Global dropdown lists models")
     pg.click(".mmenu button >> text=ECMWF IFS"); time.sleep(5); ok("ECMWF" in pg.inner_text(".meta"), "models: switching to ECMWF IFS via dropdown")
     # Trend, color strength, favorite
-    pg.goto(B + "/models.html#gfs/conus/t2m", wait_until="networkidle"); time.sleep(5)
+    pg.goto(B + "/models.html#classic/gfs/conus/t2m", wait_until="networkidle"); time.sleep(5)
     try:
         pg.click("button.cmpb >> text=Trend"); time.sleep(8); n = len(pg.query_selector_all(".trcell")); ok(n >= 2, f"models: Trend shows the last runs ({n})")
         pg.select_option("select[aria-label='Trend layout']", "loop"); time.sleep(6); ok(pg.evaluate("document.querySelector('.trloop canvas').width>0"), "models: Trend loop draws")
@@ -79,7 +79,7 @@ with sync_playwright() as p:
     pg = page(); pg.goto(B + "/index.html", wait_until="networkidle"); time.sleep(3)
     pg.click(".phoneb"); time.sleep(3); ok(pg.evaluate("document.documentElement.classList.contains('phone')"), "phone mode toggles on")
     pg.click(".themeb"); time.sleep(1); ok(pg.evaluate("!!document.documentElement.dataset.theme"), "theme toggle works")
-    pg = page(390, 844); pg.goto(B + "/models.html", wait_until="networkidle"); time.sleep(5)
+    pg = page(390, 844); pg.goto(B + "/models.html#classic/gfs", wait_until="networkidle"); time.sleep(5)
     ok(pg.evaluate("document.documentElement.classList.contains('phone')"), "phone: auto phone mode at 390px")
     tabs = pg.query_selector_all(".ptabs a, .ptabs button"); ok(len(tabs) == 5, f"phone: bottom tab bar ({len(tabs)})")
     try: pg.click(".ptabs >> text=More"); time.sleep(1); ok(any("About" in x.inner_text() for x in pg.query_selector_all("a")), "phone: More sheet lists About")

@@ -1493,3 +1493,35 @@ html.nl.phone .fc-top h1{display:none}html.nl.phone .fc-top .myp-wrap{flex:1 1 1
 /* the note under our own AI model (aimodel.html) */
 .ownote{max-width:900px;margin:18px auto 40px;padding:0 16px}
 .meta .owncap{flex-basis:100%}
+/* under a town forecast or a state snow page: the next days in words, towns nearby (written by scripts/seo.py) */
+html.nl .town-more{background:var(--pn);border-radius:var(--r);box-shadow:var(--sh);padding:20px 22px;margin:0 12px 14px}
+html.nl .town-more h2{font:700 22px "Barlow Condensed",sans-serif;margin:0 0 8px}html.nl .town-more :is(dl,p)+h2{margin-top:18px}
+html.nl .town-more dl{margin:0}html.nl .town-more dl>div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;padding:8px 0;border-top:1px solid var(--ln)}
+html.nl .town-more dt{font-weight:600}html.nl .town-more dd{margin:0}html.nl .town-more .tm-src{font-size:13px;color:var(--mute);margin:8px 0 0}
+html.nl .town-more .tm-l{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}html.nl .town-more .tm-l a{display:inline-flex;align-items:center;min-height:40px;padding:4px 14px;border:1px solid var(--ln);border-radius:999px;text-decoration:none}
+html.nl.phone .town-more{padding:16px}html.nl.phone .town-more dl>div{grid-template-columns:minmax(0,1fr);gap:0}
+
+/* ===== Dec 29 2026: one slim bar on computers: logo on the left, every page and the round buttons on the right ===== */
+html.nl:not(.phone) .top{width:100%;max-width:none;margin:0;border-radius:0;min-height:52px;padding:6px 14px;gap:6px;flex-wrap:nowrap;box-shadow:0 2px 12px rgba(10,27,48,.25)}
+html.nl:not(.phone) .top .brand{margin-right:auto;display:flex}html.nl:not(.phone) .top .brand svg{width:168px;height:28px}
+html.nl:not(.phone) .top nav{order:0;flex:0 1 auto;flex-wrap:nowrap;gap:0;justify-content:flex-end}
+html.nl:not(.phone) .top nav a{flex:none;background:none;font-size:16px;padding:9px 9px;color:#d3dfeb}html.nl:not(.phone) .top nav a .nli{display:none}
+html.nl:not(.phone) .top nav a:hover{background:#16304f;color:#fff}html.nl:not(.phone) .top nav a[aria-current]{background:var(--acc);color:#111}
+html.nl:not(.phone) .top button{min-height:36px}
+html.nl:not(.phone) .top :is(.nl-searchb,.nl-themeb,.unitb,.nl-coffee){flex:none;display:grid;place-items:center;width:36px;height:36px;padding:0;border-radius:50%;font-size:14px}
+html.nl:not(.phone) .top .nl-coffee .bmc-t{display:none}html.nl:not(.phone) .top .nl-coffee .bmc-i{display:inline;font-size:17px}
+html.nl:not(.phone) .top .modeb{flex:none;font-size:13.5px}html.nl:not(.phone) .top .modeb span{padding:5px 9px}
+html.nl:not(.phone) .top .nl-search{display:none}html.nl:not(.phone) .top.nl-sopen .nl-search{display:flex;position:absolute;right:14px;top:calc(100% + 8px);width:min(420px,calc(100vw - 28px));max-width:none;margin:0;height:46px;box-shadow:0 10px 30px rgba(10,27,48,.4)}
+@media(max-width:1360px){html.nl:not(.phone) .top nav a{font-size:15px;padding:9px 6px}html.nl:not(.phone) .top .brand svg{width:144px;height:24px}html.nl:not(.phone) .top{gap:5px;padding:6px 10px}}
+/* small laptops and tablets: the pages take a second row */
+@media(max-width:1180px){html.nl:not(.phone) .top{flex-wrap:wrap}html.nl:not(.phone) .top nav{order:10;flex:1 0 100%;justify-content:space-between}}
+@media(max-width:860px){html.nl:not(.phone) .top nav{flex-wrap:wrap;justify-content:center}}
+/* the Models map fills everything under the bar */
+html.nl.im-on body[data-page=models] main{padding:0!important}
+html.nl.im-on main>h1,html.nl.im-on .nl-mtitle{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+html.im-on .imbox{min-height:calc(100dvh - var(--bar,52px));background:#cfdce8}html.im-on #tick{display:none}
+html:not(.im-on) .imbox{display:none}
+/* pages drawn by the script start a full screen tall, so the footer and the town words don't jump down when the content comes in */
+body:is([data-page=models],[data-page=forecast],[data-page=snow],[data-page=meteo],[data-page=obs],[data-page=outlooks],[data-page=radar],[data-page=tropical],[data-page=race]) main#app{min-height:100vh}
+html.nl.phone .homefoot .hf-l a{display:inline-block;padding:7px 0}
+html.nl.phone .nl-hrleg{flex-wrap:wrap;gap:4px 14px}html.nl.phone .nl-hrleg span{white-space:nowrap}

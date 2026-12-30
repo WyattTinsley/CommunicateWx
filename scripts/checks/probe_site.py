@@ -13,7 +13,7 @@ with sync_playwright() as p:
         for reg, prm in (("conus", "qpf_tot"), ("s_va", "t2m"), ("midatl", "ptype"), ("s_va", "qpf_tot"), ("midatl", "snow_tot")):
             q = b.new_page(viewport={"width": 1400, "height": 900}); errs = []
             q.on("pageerror", lambda e: errs.append(str(e)[:150]))
-            q.goto(f"{B}/models.html#{m['id']}/{reg}/{prm}", wait_until="domcontentloaded"); time.sleep(9)
+            q.goto(f"{B}/models.html#classic/{m['id']}/{reg}/{prm}", wait_until="domcontentloaded"); time.sleep(9)
             r = q.evaluate("""(()=>{const c=document.querySelector('canvas');let drawn=false;
               if(c&&c.width>50){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=0;i<d.length;i+=4000)if(d[i+3]>0){drawn=true;break}}
               const lab=(document.querySelector('.hr')||{}).textContent||'';const cap=(document.querySelector('.meta')||{}).textContent||'';

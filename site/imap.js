@@ -1,5 +1,5 @@
-// Interactive map on the Models page: the browser draws the model's own numbers (scripts/grids.py), so people can drag, zoom,
-// read any spot and turn layers on and off. Loaded by app.js only when someone switches to it. The classic maps are separate.
+// The Models page's map: the browser draws the model's own numbers (scripts/grids.py), so people can drag, zoom,
+// read any spot and turn layers on and off. Loaded by app.js. The old classic maps are separate (settings button, or #classic/ in the address).
 window.openInteractive=(()=>{
 "use strict";
 const el=(t,a={},...k)=>{const e=document.createElement(t);for(const n in a){if(n==="text")e.textContent=a[n];else if(n==="on")for(const v in a.on)e["on"+v]=a.on[v];else e.setAttribute(n,a[n])}e.append(...k.filter(Boolean));return e};
@@ -16,6 +16,11 @@ const OLD={snow:"snow_tot",rain:"qpf_tot",vort:"vort500"};                      
 const LAYERS={press:"Pressure lines",hl:"Highs and lows",hgt:"500 mb heights",thk:"Thickness (1000-500 mb)",frz:"Freezing line",wind:"Moving wind",nums:"Numbers at towns",county:"County lines",dark:"Dark map"};
 const PLAIN=["press","hl","hgt","frz","wind","nums","county","dark"];                      // layers offered in Simple view
 const VIEWS={US:[-96,38.3,64],Northeast:[-74.5,42.6,17],Southeast:[-83,32,20],"Great Lakes":[-85.5,43.8,19],Midwest:[-93,41.5,20],Plains:[-99,38,24],Texas:[-99,31.2,17],Rockies:[-109,41,24],"West Coast":[-120,40,24]};
+// The old classic maps' areas: links to them zoom to the same place here. The ones without a view of their own above are in the Region menu too.
+const AREAS={central:["Central",-105,-85,30,45.5],dakotas:["Dakotas",-105.5,-95.5,42,49.5],deepsouth:["Deep South",-95.5,-80.5,28.5,36.8],east:["East",-92,-66.5,29.5,47.6],ilin:["Illinois and Indiana",-92,-84,36.8,42.8],
+  ilmo:["Illinois and Missouri",-96,-87,35.8,42.6],midatl:["Mid Atlantic",-83,-72,35.8,42.5],newengland:["New England",-74.5,-66.5,40.5,47.6],ncentral:["North Central",-104,-86,39,49.5],nplains:["North Plains",-108,-94,40,49.5],
+  carolinas:["Carolinas",-85,-75,31.8,36.8],ohvalley:["Ohio Valley",-91,-79,35.5,42.5],shenandoah:["Shenandoah",-81,-76.3,37,40.2],scentral:["South Central",-104,-88,26,37.5],sapps:["Southern Appalachians",-87,-79,33.5,38.5],umidwest:["Upper Midwest",-98,-84,41.5,49.5]},
+  AREA_AS={conus:"US",na:"US",neast:"Northeast",seast:"Southeast",glakes:"Great Lakes"};
 // Europe (GFS and Euro) is a second area with its own numbers, borders and towns. Its places are named like the classic regions.
 const LIM={"":[-145,-50,15,65],eu:[-32,56,29,73]},          // west, east, south, north of the numbers, as in scripts/grids.py
   // a view that shows the whole box, whatever the shape of the screen
@@ -24,6 +29,8 @@ const LIM={"":[-145,-50,15,65],eu:[-32,56,29,73]},          // west, east, south
 // Units: follows the site's °F/°C button (which reloads the page)
 const met=UNITS()==="metric",dg=v=>Math.round(met?(v-32)*5/9:v)+0+"°",mph=v=>Math.round(met?v*1.609344:v)+(met?" km/h":" mph"),
   snowIn=v=>{const x=met?v*2.54:v;return(v<.1?"0":x<9.95?x.toFixed(1):Math.round(x))+(met?" cm":" in")},rainIn=v=>(v<.01?"0":met?(v*25.4).toFixed(v*25.4<9.95?1:0):v.toFixed(2))+(met?" mm":" in");
+Object.assign(VIEWS,Object.fromEntries(Object.values(AREAS).map(([n,...x])=>[n,fitBox(x)])));const VIEWS_CA=Object.fromEntries(Object.entries({"Canada, south":[-140,-52,42,63],"British Columbia":[-140,-113,47.5,60.5],Prairies:[-121,-88,48,60.5],Ontario:[-96,-73,41,57],Quebec:[-80.5,-56,44,59],"Atlantic Canada":[-70,-51.5,42.8,55]}).map(([n,x])=>[n,fitBox(x)]));
+const VIEWS_ST={};          // each state's view, worked out from its towns once they are in
 const isSnow=m=>/^sno/.test(m),isDiff=m=>/_(anom|spread)$/.test(m),plus=(m,s)=>/_anom$/.test(m)&&!/^[-0]/.test(s)?"+"+s:s;
 // a map's value in the units on screen: [number, unit]
 function inUnits(m,v){const u=(P(m)||{}).units||"";if(u==="hPa")return[v,"mb"];if(!met)return[v,u];return u==="°F"?[isDiff(m)?v*5/9:(v-32)*5/9,"°C"]:u==="in"?(isSnow(m)?[v*2.54,"cm"]:[v*25.4,"mm"]):u==="in/hr"?[v*25.4,"mm/hr"]:u==="mph"?[v*1.609344,"km/h"]:u==="ft"?[v*.3048,"m"]:[v,u]}
@@ -40,36 +47,54 @@ function build(host){
 // ---------------------------------------------------------------- page pieces
 const $={};const mk=(id,t,a,...k)=>$[id]=el(t,a,...k);
 const btn=(t,on,a={})=>el("button",{type:"button",text:t,on:{click:on},...a});
+const ico=(d,z=18)=>{const x=el("span",{class:"im-i","aria-hidden":"true"});x.innerHTML=`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;return x},
+  ib=(id,label,d,on,a={})=>{const b=mk(id,"button",{type:"button",class:"im-tb","aria-label":label,title:label,...a},ico(d));b.onclick=on;return b},
+  sel=(id,label)=>el("label",{class:"im-sl"},mk(id+"T","span",{text:label}),mk(id,"select",{"aria-label":label}));
+const DOWN="M6 9l6 6l6-6",STAR="M12 4l2.500 5.100l5.600.800l-4 3.900l.900 5.600L12 16.800l-5 2.600l.900-5.600l-4-3.900l5.600-.800z";
 mk("root","div",{class:"im nounits"},
-  el("div",{class:"im-main"},
-    el("div",{class:"im-card im-time"},el("div",{class:"im-btns"},btn("◀",()=>{stop();step(-1)},{"aria-label":"Back one map"}),mk("play","button",{type:"button",class:"im-play",text:"Play"}),btn("▶",()=>{stop();step(1)},{"aria-label":"Forward one map"})),
-      mk("hr","input",{type:"range",min:"0",max:"1",value:"0","aria-label":"Forecast hour"}),mk("when","div",{class:"im-when"})),
-    el("div",{class:"im-card im-title"},mk("h","h2",{}),mk("sub","span",{}),mk("prog","span",{class:"im-prog",hidden:""})),
-    mk("map","div",{class:"im-map",tabindex:"0",role:"application","aria-label":"Interactive forecast map. Drag to move, scroll or pinch to zoom, click a spot for a 7-day chart."},
-      mk("base","canvas"),mk("gl","canvas"),mk("wind","canvas"),mk("over","canvas"),mk("tip","div",{class:"im-tip",hidden:""}),el("div",{class:"im-mark",text:"communicatewx.com"}),mk("msg","div",{class:"im-msg",role:"status",text:"Loading the map"}),
-      el("div",{class:"im-find"},mk("q","input",{type:"search",placeholder:"Find a town","aria-label":"Find a town",autocomplete:"off"}),mk("hits","div",{class:"im-hits"})),
-      el("div",{class:"im-zoom"},btn("+",()=>zoomAt(w/2,h/2,1.6),{"aria-label":"Zoom in"}),btn("−",()=>zoomAt(w/2,h/2,1/1.6),{"aria-label":"Zoom out"}))),
-    el("div",{class:"im-card im-key"},mk("key","div")),
-    mk("pt","div",{class:"im-card im-pt",hidden:""},btn("×",()=>{pin=null;$.pt.hidden=true;draw()},{class:"im-x","aria-label":"Close chart"}),mk("pn","h3",{}),mk("ps","p",{}),mk("cm","div",{class:"im-cm",role:"group","aria-label":"What to chart",hidden:""}),mk("pc","div",{class:"im-chart"}),
-      mk("ty","div",{class:"im-types"},...TYPE.slice(1).map((t,i)=>el("span",{},el("i",{class:"im-t"+(i+1)}),t)))),
-    el("p",{class:"im-note"},"Forecast data: ",mk("src","a",{target:"_blank",rel:"noopener"}),mk("res","span"),"Borders: US Census Bureau and Natural Earth.")),
-  el("aside",{class:"im-side"},
-    el("div",{class:"im-card im-maps"},el("h3",{text:"Product Selection"}),mk("mapq","input",{type:"search",class:"im-mapq",placeholder:"Find a map","aria-label":"Find a map",autocomplete:"off"}),mk("mapsel","select",{class:"im-mapsel","aria-label":"Map"}),mk("maps","div",{class:"im-list"}),mk("more","p",{class:"im-more"})),
-    el("div",{class:"im-card im-lays"},mk("layh","button",{type:"button",class:"im-gh","aria-expanded":"false"},"Layers",mk("layn","span",{class:"im-n"}),el("i",{"aria-hidden":"true",text:"▸"})),mk("layb","div",{hidden:""},mk("lays","div",{class:"im-lb"}),el("label",{class:"im-rng"},"Color strength",mk("op","input",{type:"range",min:"20",max:"100",value:"85"}))))));
-$.root.append(mk("run","section",{class:"im-run","aria-label":"Model run and forecast hours",hidden:""},mk("runh","button",{type:"button",class:"im-gh","aria-expanded":"false"},"Forecast hours",el("span",{class:"im-n"}),el("i",{"aria-hidden":"true",text:"▸"})),
-  mk("runb","div",{class:"im-runb"},mk("rname","b",{class:"im-rn"}),el("span",{class:"im-rl",text:"Forecast time (local)"}),mk("rwhen","div",{class:"im-rw"}),mk("prog2","span",{class:"im-prog"}),
-    el("div",{class:"im-leg"},el("span",{class:"ld",text:"Loaded"}),el("span",{class:"nl",text:"Not loaded"}),el("span",{class:"un",text:"Unavailable"})),mk("hrs","div",{class:"im-hrs",role:"group","aria-label":"Forecast hours"}),mk("eun","div",{}))));
-$.runh.onclick=()=>{const o=$.run.classList.toggle("open");$.runh.setAttribute("aria-expanded",String(o));$.runh.lastChild.textContent=o?"▾":"▸"};
+  mk("map","div",{class:"im-map",tabindex:"0",role:"application","aria-label":"Forecast map. Drag to move, scroll or pinch to zoom, click a spot for a 7-day chart."},
+    mk("base","canvas"),mk("gl","canvas"),mk("wind","canvas"),mk("over","canvas"),mk("tip","div",{class:"im-tip",hidden:""}),el("div",{class:"im-mark",text:"communicatewx.com"}),mk("msg","div",{class:"im-msg",role:"status",text:"Loading the map"})),
+  mk("panel","div",{class:"im-panel"},
+    mk("head","div",{class:"im-card im-title"},mk("h","h2",{text:"Precipitation Type"}),mk("sub","span",{text:"Newest run"}),mk("prog","span",{class:"im-prog",text:"Loading"}),mk("fold","button",{type:"button",class:"im-fold","aria-expanded":"true",text:"Hide the list"})),
+    mk("side","aside",{class:"im-card im-side","aria-label":"Model and map"},
+      el("div",{class:"im-sel"},sel("mod","Model"),sel("runs","Run"),sel("area","Region")),
+      el("div",{class:"im-maps"},mk("mapq","input",{type:"search",class:"im-mapq",placeholder:"Find a map","aria-label":"Find a map",autocomplete:"off"}),mk("chips","div",{class:"im-chips",role:"group","aria-label":"Most-used maps"}),mk("mapsel","select",{class:"im-mapsel","aria-label":"All maps"}),mk("maps","div",{class:"im-list"}),mk("more","p",{class:"im-more"})),
+      el("p",{class:"im-note"},"Forecast data: ",mk("src","a",{target:"_blank",rel:"noopener"}),mk("res","span"),"Borders: US Census Bureau and Natural Earth."))),
+  el("div",{class:"im-tools"},ib("setb","Settings and old maps","M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",()=>pop("set")),ib("layh","Layers","M12 4l8 4.500l-8 4.500l-8-4.500zM4 13l8 4.500l8-4.500",()=>pop("lay")),ib("findb","Find a town","M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16 16l4 4",()=>pop("find")),
+    ib("shareb","Share or save","M12 15V4M8 8l4-4l4 4M5 13v6h14v-6",()=>pop("share")),ib("star","Pin to Your maps on the Home page",STAR,()=>pinMap(),{"aria-pressed":"false"}),ib("full","Full screen","M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",()=>document.fullscreenElement?document.exitFullscreen():$.root.requestFullscreen().catch(()=>{})),
+    ib("zin","Zoom in","M12 5v14M5 12h14",()=>zoomAt(w/2,h/2,1.6),{class:"im-tb im-z"}),ib("zout","Zoom out","M5 12h14",()=>zoomAt(w/2,h/2,1/1.6),{class:"im-tb im-z"})),
+  mk("setp","div",{class:"im-card im-pop",hidden:""},el("h3",{text:"Settings"}),btn("When each model updates",()=>{pop("");sched(true)},{class:"im-mi"}),el("a",{class:"im-mi",href:"accuracy.html",text:"How accurate each model has been"}),btn("Old classic maps",()=>{location.hash="classic/"+id},{class:"im-mi"}),el("p",{class:"im-more",text:"The old maps also have Alaska, Hawaii, single ensemble members and run-to-run changes."})),
+  mk("layp","div",{class:"im-card im-pop",hidden:""},el("h3",{text:"Layers"}),mk("lays","div",{class:"im-lb"}),el("label",{class:"im-rng"},"Color strength",mk("op","input",{type:"range",min:"20",max:"100",value:"85"}))),
+  mk("findp","div",{class:"im-card im-pop",hidden:""},el("h3",{text:"Find a town"}),mk("q","input",{type:"search",placeholder:"Town name","aria-label":"Find a town",autocomplete:"off"}),mk("hits","div",{class:"im-hits"})),
+  mk("sharep","div",{class:"im-card im-pop",hidden:""},el("h3",{text:"Share or save"}),btn("Copy a link to this map",()=>copyLink(),{class:"im-mi"}),btn("Save a picture",()=>picture(false),{class:"im-mi"}),mk("cpb","button",{type:"button",class:"im-mi",text:"Copy the picture"})),
+  mk("schedp","div",{class:"im-card im-pop im-sched",hidden:""},btn("×",()=>sched(false),{class:"im-x","aria-label":"Close"})),
+  mk("bar","div",{class:"im-card im-time"},el("div",{class:"im-btns"},mk("prev","button",{type:"button","aria-label":"Back one map"},ico("M15 5l-7 7l7 7")),mk("play","button",{type:"button",class:"im-play",text:"Play"}),mk("next","button",{type:"button","aria-label":"Forward one map"},ico("M9 5l7 7l-7 7"))),
+    mk("hr","input",{type:"range",min:"0",max:"1",value:"0","aria-label":"Forecast hour"}),mk("when","button",{type:"button",class:"im-when","aria-expanded":"false"}),el("div",{class:"im-key"},mk("key","div"))),
+  mk("pt","div",{class:"im-card im-pt",hidden:""},btn("×",()=>{pin=null;$.pt.hidden=true;draw()},{class:"im-x","aria-label":"Close chart"}),mk("pn","h3",{}),mk("ps","p",{}),mk("cm","div",{class:"im-cm",role:"group","aria-label":"What to chart",hidden:""}),mk("pc","div",{class:"im-chart"}),
+    mk("ty","div",{class:"im-types"},...TYPE.slice(1).map((t,i)=>el("span",{},el("i",{class:"im-t"+(i+1)}),t)))),
+  mk("run","section",{class:"im-run","aria-label":"Model run and forecast hours",hidden:""},mk("runh","button",{type:"button",class:"im-gh","aria-expanded":"false"},"Forecast hours",el("span",{class:"im-n"}),ico(DOWN,16)),
+    mk("runb","div",{class:"im-runb"},mk("rname","b",{class:"im-rn"}),el("span",{class:"im-rl",text:"Forecast time (local)"}),mk("rwhen","div",{class:"im-rw"}),mk("prog2","span",{class:"im-prog"}),
+      el("div",{class:"im-leg"},el("span",{class:"ld",text:"Loaded"}),el("span",{class:"nl",text:"Not loaded"}),el("span",{class:"un",text:"Unavailable"})),mk("hrs","div",{class:"im-hrs",role:"group","aria-label":"Forecast hours"}),mk("eun","div",{}))),
+  mk("toast","div",{class:"im-toast",role:"status",hidden:""}));
+$.prev.onclick=()=>{stop();step(-1)};$.next.onclick=()=>{stop();step(1)};
+$.runh.onclick=$.when.onclick=()=>{if($.run.hidden)return;const o=$.run.classList.toggle("open");for(const b of[$.runh,$.when])b.setAttribute("aria-expanded",String(o));if(o){$.pt.hidden=true;pin=null;draw()}};
+if(!$.root.requestFullscreen)$.full.hidden=true;
+// One small window at a time, beside the round buttons
+const POPS={set:["setp","setb"],lay:["layp","layh"],find:["findp","findb"],share:["sharep","shareb"]};
+function pop(n){const was=n&&!$[POPS[n][0]].hidden;for(const k in POPS){const[p,b]=POPS[k],o=k===n&&!was;$[p].hidden=!o;$[b].setAttribute("aria-expanded",String(o))}if(n==="find"&&!was)$.q.focus()}pop("");
+document.addEventListener("pointerdown",e=>{if(active&&!e.target.closest(".im-pop,.im-tools"))pop("")});
+document.addEventListener("keydown",e=>{if(!active||e.key!=="Escape")return;const o=Object.keys(POPS).find(k=>!$[POPS[k][0]].hidden);if(o){pop("");$[POPS[o][1]].focus()}else if(!$.schedp.hidden)sched(false)});
+// The update times are part of the old page (app.js); they sit here while someone reads them
+function sched(o){const x=document.querySelector(".schedwrap");if(x){(o?$.schedp:document.querySelector(".modwrap .vmid")||x.parentElement).append(x);x.classList.toggle("nl-on",o);x.open=o}$.schedp.hidden=!o||!x}
+let tt=0;const say=t=>{$.toast.textContent=t;$.toast.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$.toast.hidden=true},5000)};
+let shut=false;$.fold.onclick=()=>{shut=!shut;$.root.classList.toggle("im-shut",shut);$.fold.textContent=shut?"Change model or map":"Hide the list";$.fold.setAttribute("aria-expanded",String(!shut));if(spot&&!storm)view(home);else draw()};
 host.append($.root);
-$.layh.onclick=()=>{$.layb.hidden=!$.layb.hidden;$.layh.setAttribute("aria-expanded",String(!$.layb.hidden));$.layh.lastChild.textContent=$.layb.hidden?"▸":"▾"};
 
 // ---------------------------------------------------------------- state
 let area="",home=VIEWS.US,spot="US";         // spot: the region picked in the menu, "" once someone drags or zooms away from it. area: "" is North America, "eu" is Europe
 let id="gfs",tag=null,run=null,map="ptype",storm=null,f=0,on=new Set(["press","hl","county"]),op=.85,active=false;
-// Model, Run and Region are the classic page's own menus, in the same row beside the page title
-const tabsOf=modelTabs(M.models||[],()=>(M.models||[]).find(m=>m.id===id)||{id},m=>setModel(m.id));
-mk("bar","div",{class:"selbar im-top"},el("label",{class:"selb"},el("span",{text:"Run"}),mk("runs","select",{"aria-label":"Model run"})),el("label",{class:"selb"},mk("areaT","span",{text:"Region"}),mk("area","select",{"aria-label":"Region"})));
-tabsOf.el.classList.add("im-top");{const row=document.querySelector(".nl-mtitle");row?row.append(tabsOf.el,$.bar):$.root.before(tabsOf.el,$.bar)}
+// Every model in one menu, grouped like the buttons on the Meteograms page
+function modelMenu(){const L=M.models||[];$.mod.replaceChildren(...MGROUPS.map(g=>{const m=L.filter(x=>mgroup(x)===g.k).sort((a,b)=>mrank(a)-mrank(b));return m.length&&el("optgroup",{label:g.label},...m.map(x=>{const o=el("option",{value:x.id,text:x.name});o.selected=x.id===id;return o}))}).filter(Boolean))}
 let V=null;                      // what is on screen now: {map,f,tag,g:{field:grid}}. It changes only once every piece of the new map is in.
 let G={},places=[],pin=null,hov=null,timer=0,dirty=true,want=0,want2=0;
 const R0=()=>Date.parse(run.run+"Z"),vt=x=>new Date(R0()+x*36e5);
@@ -77,7 +102,7 @@ const msg=t=>{$.msg.textContent=t||"";$.msg.hidden=!t};
 
 // ---------------------------------------------------------------- runs: every copy of a run the site knows about, newest run first
 const idx=new Map();              // index of one copy of a run, or null when it can't be read
-const mine=()=>area?EU.get(id):(M.models||[]).find(x=>x.id===id),views=()=>area?VIEWS_EU:VIEWS,towns=()=>area?(G.eu?G.eu.towns:[]):places;
+const mine=()=>area?EU.get(id):(M.models||[]).find(x=>x.id===id),views=()=>area?VIEWS_EU:{...VIEWS,...VIEWS_CA,...VIEWS_ST},towns=()=>area?(G.eu?G.eu.towns:[]):places;
 function copies(){const m=mine(),out=[];if(!m)return out;
   for(const c of[m.live||m,m.alt,m.older,m.older&&m.older.alt])if(c)for(const x of[c,...(c.prev||[])]){const b=x.base||c.base;if(x.tag&&b&&!out.some(o=>o.tag===x.tag&&o.base===b))out.push({tag:x.tag,run:x.run,v:x.v||"",base:b})}
   return out.sort((a,b)=>a.tag<b.tag?1:a.tag>b.tag?-1:/\/srv$/.test(b.base)-/\/srv$/.test(a.base))}
@@ -103,7 +128,7 @@ async function openRun(t){let best=null;const mid=id;
 const hoursOf=(m=map)=>run?run.hours.filter(x=>spec(m).f.every(g=>has(x,g))):[];
 
 // ---------------------------------------------------------------- numbers
-const store=new Map(),small=matchMedia("(max-width:820px)").matches,ROOM=(small?70:260)*1e6;let held=0;           // decoded numbers kept in memory, in bytes
+const store=new Map(),small=matchMedia("(max-width:820px)"),ROOM=(small.matches?70:260)*1e6;let held=0;           // decoded numbers kept in memory, in bytes
 const gk=(x,g)=>run.base+run.id+run.tag+"|"+x+"|"+gn(g);
 const drop=k=>{const p=store.get(k);if(!p)return;store.delete(k);if(p.n)held-=p.n};
 async function decode(b){const d=new DataView(b.buffer,b.byteOffset,b.byteLength);if(String.fromCharCode(...b.subarray(0,4))!=="CWG1")throw Error("bad numbers");
@@ -135,7 +160,11 @@ let w=0,h=0,dpr=1;
 const px=(lo,la)=>[(mx(lo)-S.x)*S.k+w/2,(my(la)-S.y)*S.k+h/2],ll=(x,y)=>[il((x-w/2)/S.k+S.x),ia((y-h/2)/S.k+S.y)];
 let lim=LIM[""];                              // the edges of the numbers on screen; storms can be anywhere
 function clampS(){const a=mx(lim[0]),b=mx(lim[1]),c=my(lim[3]),d=my(lim[2]);S.k=Math.min(110000,Math.max(w/(b-a),h/(d-c),S.k));const p=w/2/S.k,q=h/2/S.k;S.x=Math.min(b-p,Math.max(a+p,S.x));S.y=Math.min(d-q,Math.max(c+q,S.y))}
-function view([lo,la,wd,q=.72]){S.x=mx(lo);S.y=my(la);S.k=Math.min(w/(wd/360),h/(wd*q/360)*1.25);clampS();draw(1)}
+// The room the floating panels leave: a view is centered in what is left, not in the whole screen. RES: where they sit, so map labels keep out from under them.
+let PAD={l:0,r:0,t:0,b:0},RES=[],bare=false;
+function room(){const m=$.map.getBoundingClientRect(),q=e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&r.bottom>m.top&&r.top<m.bottom?r:null},wide=!small.matches,p=wide?q($.side):null,b=wide?q($.bar):null,t=q($.root.querySelector(".im-tools")),s=wide?null:q($.root.querySelector(".im-sel"));
+  PAD={l:p?p.right-m.left+8:0,r:wide&&t?m.right-t.left:0,t:s?s.bottom-m.top:0,b:b?m.bottom-b.top:0};RES=[$.head,$.side,$.bar,t&&$.root.querySelector(".im-tools"),s&&$.root.querySelector(".im-sel"),$.root.querySelector(".im-mark"),$.pt,$.run].map(e=>e&&q(e)).filter(Boolean).map(r=>[(r.left+r.right)/2-m.left,(r.top+r.bottom)/2-m.top,r.width/2+2,r.height/2+2])}
+function view([lo,la,wd,q=.72]){room();const W=w-PAD.l-PAD.r,H=h-PAD.t-PAD.b;S.k=Math.min(W/(wd/360),H/(wd*q/360)*1.25);clampS();S.x=mx(lo)-(PAD.l-PAD.r)/2/S.k;S.y=my(la)-(PAD.t-PAD.b)/2/S.k;clampS();draw(1)}
 function zoomAt(x,y,q){offSpot();const a=(x-w/2)/S.k+S.x,b=(y-h/2)/S.k+S.y;S.k*=q;clampS();S.x=a-(x-w/2)/S.k;S.y=b-(y-h/2)/S.k;clampS();draw(1)}
 function size(){const nw=$.map.clientWidth,nh=$.map.clientHeight;if(!nw||!nh)return;const first=!w,d=Math.min(2,devicePixelRatio||1);if(nw===w&&nh===h&&d===dpr)return;if(!first)S.k*=nw/w;w=nw;h=nh;dpr=d;
   for(const c of $.map.querySelectorAll("canvas")){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}if(first)view(home);clampS();draw(1)}
@@ -215,7 +244,7 @@ function over(){oc.setTransform(1,0,0,1,0,0);oc.clearRect(0,0,$.over.width,$.ove
   else if(B.states){const u=tf(oc),ln=(p,c,q)=>{if(p){oc.strokeStyle=c;oc.lineWidth=q*u;oc.stroke(p)}};oc.lineJoin="round";
     if(z>13){if(on.has("county"))ln(B.counties,d?"rgba(255,255,255,.2)":"rgba(20,30,45,.24)",.6);ln(B.ponds,d?"rgba(255,255,255,.4)":"rgba(15,25,40,.45)",.8)}
     const c=d?"rgba(255,255,255,.6)":"rgba(15,25,40,.72)";ln(B.states,c,z>25?1.3:.9);ln(B.coast,c,z>25?1.6:1.15)}
-  oc.setTransform(dpr,0,0,dpr,0,0);boxes=[[134,34,132,30],[w-34,62,34,58],[w-80,h-18,86,16]];                // the search box, zoom buttons and site name keep their room
+  oc.setTransform(dpr,0,0,dpr,0,0);room();boxes=bare?[]:RES.slice();                // the panels, buttons and site name keep their room
   if(pin){const[x,y]=px(pin.lo,pin.la);oc.beginPath();oc.arc(x,y,7,0,7);oc.fillStyle="#f2a900";oc.fill();oc.lineWidth=3;oc.strokeStyle="#10233a";oc.stroke();boxes.push([x,y,9,9])}
   if(!V)return;const m=V.map,g=V.g[spec(m).f[0]],PR=V.g.g_msl;
   if(on.has("hl")&&PR)for(const[x,y,s,v]of extremes(PR)){const[X,Y]=px(PR.west+x*PR.dx,PR.north-y*PR.dy);if(!free(X,Y+8,18,24))continue;const c=s>0?(d?"#7fb0ff":"#1c4fc4"):(d?"#ff7b7b":"#d01f1f"),b=d?"#0a121d":"#fff";tag_(s>0?"H":"L",X,Y,{s:30,w:700,c,b,h:5});tag_(Math.round(v),X,Y+21,{s:13,c,b})}
@@ -239,8 +268,8 @@ function windOn(){cancelAnimationFrame(wt);wc.setTransform(1,0,0,1,0,0);wc.clear
 let mv=0,raf=0;
 function draw(moved){dirty=true;if(moved){cancelAnimationFrame(wt);wc.setTransform(1,0,0,1,0,0);wc.clearRect(0,0,$.wind.width,$.wind.height);clearTimeout(mv);mv=setTimeout(windOn,160)}
   if(!raf&&active)raf=requestAnimationFrame(()=>{raf=0;if(dirty&&active&&w&&glOK){dirty=false;base();paint();over()}})}
-const ptr=new Map();let moved=0,pd=0;const xy=e=>{const r=$.map.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]},isCv=e=>!e.target.closest(".im-find,.im-zoom");
-$.map.addEventListener("pointerdown",e=>{if(!isCv(e))return;$.map.setPointerCapture(e.pointerId);ptr.set(e.pointerId,xy(e));if(ptr.size===1)moved=0;pd=0;$.map.classList.add("drag");$.hits.textContent=""});
+const ptr=new Map();let moved=0,pd=0;const xy=e=>{const r=$.map.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]},isCv=()=>true;
+$.map.addEventListener("pointerdown",e=>{if(!isCv(e))return;$.map.setPointerCapture(e.pointerId);ptr.set(e.pointerId,xy(e));if(ptr.size===1)moved=0;pd=0;$.map.classList.add("drag")});
 $.map.addEventListener("pointermove",e=>{const p=xy(e),q=ptr.get(e.pointerId);if(!q){if(isCv(e)&&e.pointerType==="mouse")tip(...p);else hide();return}
   if(ptr.size===1){const dx=p[0]-q[0],dy=p[1]-q[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>5){offSpot();S.x-=dx/S.k;S.y-=dy/S.k;clampS();hide();draw(1)}ptr.set(e.pointerId,p)}
   else{ptr.set(e.pointerId,p);const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);moved=99;if(pd)zoomAt((a[0]+b[0])/2,(a[1]+b[1])/2,d/pd);pd=d;hide()}});
@@ -256,7 +285,7 @@ function hide(){hov=null;$.tip.hidden=true}
 
 // ---------------------------------------------------------------- chart for a clicked spot: 7 days of temperature and precipitation, or (Expert) the map on screen
 let CD=null,chartMap=false;
-async function setPin(lo,la,name){pin={lo,la,name:name||near(lo,la)};draw();$.pt.hidden=false;await chartData()}
+async function setPin(lo,la,name){pin={lo,la,name:name||near(lo,la)};draw();$.pt.hidden=false;$.run.classList.remove("open");$.when.setAttribute("aria-expanded","false");await chartData()}
 const sets=()=>{const any=g=>run.hours.some(x=>has(x,g)),one=a=>a.find(any);return{t:one(["0_t2m","a_t2m"]),p:one(["0_ptype","b_ptype"])}};      // the 3 km models have small copies for this
 async function chartData(){if(!pin||!run)return;const n=++want2,p=pin,r=run,m=map,Q=sets(),own=!Q.t||(chartMap&&!isSimple()&&!/^(t2m|ptype|ptype_d)$/.test(m)),F=own?[...spec(m).f,...(/^ptype/.test(m)?["b_ptype"]:[])]:[Q.t,Q.p].filter(Boolean);
   $.pn.textContent=p.name;$.ps.textContent="Loading the chart";$.pc.replaceChildren();CD=null;$.ty.hidden=own||!Q.p;$.cm.hidden=!Q.t||isSimple()||/^(t2m|ptype|ptype_d)$/.test(m);$.cm.replaceChildren(...[["Temperature and rain",false],[title1(m),true]].map(([t,v])=>btn(t,()=>{chartMap=v;chartData()},{"aria-pressed":String(own===v)})));
@@ -285,8 +314,8 @@ $.pc.onclick=e=>{if(!CD)return;const x=(e.clientX-$.pc.getBoundingClientRect().l
 // ---------------------------------------------------------------- controls
 const loc=d=>d.toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric"}),runName=t=>{const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8)));return t.slice(8)+"Z "+d.toLocaleDateString([],{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"})};
 const nameOf=i=>({ifs:"Euro (ECMWF)"}[i]||((M.models||[]).find(m=>m.id===i)||{}).name||i);
-function labels(){const H=hoursOf(),i=H.indexOf(f);$.hr.max=Math.max(1,H.length-1);$.hr.value=Math.max(0,i);if(!run)return;const d=mapDay(map,run.run,f)||loc(vt(f));$.when.replaceChildren(d,el("small",{text:"Hour "+f}));$.hr.setAttribute("aria-valuetext",d);runPanel()}
-function title(){if(!V)return;$.h.textContent=title1(V.map);$.sub.textContent=`${nameOf(V.id)}, ${runName(V.tag)} run, valid ${mapDay(V.map,run.run,V.f)||loc(vt(V.f))}`+(isSimple()||mapDay(V.map,run.run,V.f)?"":` (${vt(V.f).toISOString().slice(11,13)}Z)`)}
+function labels(){const H=hoursOf(),i=H.indexOf(f);$.hr.max=Math.max(1,H.length-1);$.hr.value=Math.max(0,i);if(!run)return;const d=mapDay(map,run.run,f)||loc(vt(f));$.when.replaceChildren(d,el("small",{},"Hour "+f,...(isSimple()?[]:[ico(DOWN,14)])));$.hr.setAttribute("aria-valuetext",d);runPanel()}
+function title(){if(!V)return;$.h.textContent=title1(V.map);$.sub.textContent=`${nameOf(V.id)}, ${runName(V.tag)} run`+(isSimple()||mapDay(V.map,run.run,V.f)?"":`. Valid ${vt(V.f).toISOString().slice(11,13)}Z`)}
 const layerSets=(l,m)=>({press:["g_msl"],hl:["g_msl"],hgt:[spec(m).h],thk:["k_thk"],frz:["a_t2m"],wind:spec(m).w}[l]||[]);
 const fields=(m=map)=>[...new Set([...spec(m).f,...[...on].flatMap(l=>layerSets(l,m))])];
 const canLayer=l=>!(area&&l==="county")&&(!run||run.hours.some(x=>layerSets(l,map).every(g=>has(x,g))));
@@ -316,10 +345,10 @@ function keyBar(){const q=$.key.clientWidth;if(!q||!run)return;$.key.dataset.m=i
 // ---- which run this is, how much of it is in, and every forecast hour, like the panel beside the classic maps
 // Only the newest run can still be coming in, so only it is held against the model's full list of hours.
 let hoursKey="";
-function runPanel(){$.run.hidden=!run||isSimple();$.prog.hidden=!run;if(!run)return;
+function runPanel(){$.run.hidden=!run||isSimple();if(!run)return;
   const m=entry(),all=m&&m.tag===tag&&m.all&&m.all.length?[...m.all].sort((a,b)=>a-b):run.hours,end=all[all.length-1],last=run.hours[run.hours.length-1],done=last>=end&&run.hours.length>=all.length-1,have=new Set(hoursOf());
-  for(const p of[$.prog,$.prog2]){p.textContent=done?`Model run complete: ${last}/${end}`:`Model run in progress: ${last}/${end}`}
-  $.runh.children[0].textContent=`${last}/${end}`;$.rname.textContent=`${nameOf(id)} ${runName(tag)} run`;$.rwhen.replaceChildren(el("b",{text:`(+${f} hr) `}),mapDay(map,run.run,f)||loc(vt(f)));
+  for(const p of[$.prog,$.prog2]){p.textContent=done?`All ${end} hours are in`:`Coming in: ${run.hours.length} of ${all.length} hours`}
+  $.runh.querySelector(".im-n").textContent=`${last}/${end}`;$.rname.textContent=`${nameOf(id)} ${runName(tag)} run`;$.rwhen.replaceChildren(el("b",{text:`(+${f} hr) `}),mapDay(map,run.run,f)||loc(vt(f)));
   const k=[id,area,tag,storm,map,all.length,have.size].join();if(k!==hoursKey){hoursKey=k;$.eun.replaceChildren(...(["ifs","eps"].includes(id)?[euroNote()]:[]));
     $.hrs.replaceChildren(...[...new Set([...all,...have])].sort((a,b)=>a-b).map(x=>{const b=btn(String(x).padStart(3,"0"),()=>{stop();go(x)},{"data-f":x,title:have.has(x)?mapDay(map,run.run,x)||loc(vt(x)):"Not out yet"});b.disabled=!have.has(x);return b}))}
   marks()}
@@ -329,31 +358,36 @@ function marks(){if(!run||$.run.hidden)return;const F=spec(map).f;for(const b of
 function setArea(a,place){area=a;spot=views()[place]?place:Object.keys(views())[0];home=views()[spot];lim=LIM[a];mid0=null;storm=null;pin=null;$.pt.hidden=true;run=null;V=null;tag=null;preload.k=null;hide();if(w)view(home);if(a&&!G.eu)europe()}
 function toArea(a,n){if(a===area){spot=n;home=views()[n];return view(home)}stop();const was=run&&R0()+f*36e5;setArea(a,n);open(was)}
 function offSpot(){if(!spot||storm)return;spot="";$.area.value=""}
-function setModel(k){if(k===id)return;picked=true;stop();const was=run&&R0()+f*36e5;if(area&&!EU.has(k))setArea("");id=k;tag=null;storm=null;opened={};tabsOf.render();open(was)}
+function setModel(k){if(k===id)return;picked=true;stop();const was=run&&R0()+f*36e5;if(area&&!EU.has(k))setArea("");id=k;tag=null;storm=null;opened={};open(was)}
+$.mod.onchange=()=>setModel($.mod.value);
 $.area.onchange=()=>{const[a,n]=$.area.value.split("|");if(a!=="tc")return toArea(a,n);storm=n;mid0=null;pin=null;$.pt.hidden=true;ui();refresh()};
 let listed="",opened={};          // opened: the map groups someone opened or closed; the rest follow the map on screen
 function maps(){const L=mapList(),easy=isSimple(),find=$.mapq.value.trim().toLowerCase(),k=[id,tag,storm,map,find,JSON.stringify(opened),L.map(p=>p.id)].join();if(k===listed)return;listed=k;
   const hit=L.filter(p=>!find||(p.label+" "+p.group).toLowerCase().includes(find)),b=p=>btn(p.label,()=>pick(p.id),{"data-m":p.id,"aria-pressed":String(p.id===map)}),ord=bySection(hit),at0=$.maps.scrollTop;
-  $.maps.replaceChildren(...ord.map(([s,l])=>{const op=find?true:opened[s]??l.some(p=>p.id===map);return el("div",{class:"im-grp"},el("button",{type:"button",class:"im-gh","aria-expanded":String(op),"data-g":s,on:{click(){opened[s]=!op;maps();$.maps.querySelector(`[data-g="${s}"]`)?.focus()}}},s,el("span",{class:"im-n",text:String(l.length)}),el("i",{"aria-hidden":"true",text:op?"▾":"▸"})),...(op?l.map(b):[]))}));$.maps.scrollTop=at0;if(!hit.length&&find)$.maps.append(el("p",{class:"im-more",text:"No map by that name on this model."}));
-  $.mapsel.replaceChildren(...bySection(L).map(([s,l])=>el("optgroup",{label:s},...l.map(p=>{const o=el("option",{value:p.id,text:p.label});o.selected=p.id===map;return o}))));
-  $.root.classList.toggle("im-expert",!easy);const m=entry(),n=m?m.params.filter(p=>!p.memof&&!/^d_/.test(p.id)&&canShow(p.id)).length:0;$.more.hidden=!easy||n<=L.length;$.more.replaceChildren("Simple view shows the most-used maps. ",btn(`Show all ${n} maps (Expert view)`,()=>{stop();setMode("expert")},{class:"im-link"}))}
-const bySection=L=>{const by=new Map();for(const p of L){const s=sectionOf(p.group)[0];by.set(s,[...(by.get(s)||[]),p])}return[...by].sort((a,b)=>{const i=x=>{const j=SECTIONS.findIndex(y=>y[0]===x[0]);return j<0?99:j};return i(a)-i(b)})};
+  $.maps.replaceChildren(...ord.map(([s,l])=>{const op=find?true:opened[s]??(l.some(p=>p.id===map)||/(Precipitation|Temperature)$/.test(s));return el("div",{class:"im-grp"},el("button",{type:"button",class:"im-gh","aria-expanded":String(op),"data-g":s,"aria-label":`${short(s)}, ${l.length} maps`,on:{click(){opened[s]=!op;maps();$.maps.querySelector(`[data-g="${s}"]`)?.focus()}}},short(s),ico(DOWN,16)),...(op?l.map(b):[]))}));$.maps.scrollTop=at0;if(!hit.length&&find)$.maps.append(el("p",{class:"im-more",text:"No map by that name on this model."}));
+  $.mapsel.replaceChildren(...bySection(L).map(([s,l])=>el("optgroup",{label:short(s)},...l.map(p=>{const o=el("option",{value:p.id,text:p.label});o.selected=p.id===map;return o}))));
+  $.root.classList.toggle("im-expert",!easy);
+  // phones: the maps people open most, one tap each; everything else is in the menu under them
+  $.chips.replaceChildren(...[["ptype","Precip type"],["t2m","Temperature"],["qpf_tot","Total precip"],["snow_tot","Snowfall"],["refc","Radar"],["gust","Gusts"],["z500","500 mb"]].filter(([i])=>L.some(p=>p.id===i)).map(([i,t])=>btn(t,()=>pick(i),{"aria-pressed":String(i===map)})));const m=entry(),n=m?m.params.filter(p=>!p.memof&&!/^d_/.test(p.id)&&canShow(p.id)).length:0;$.more.hidden=!easy||n<=L.length;$.more.replaceChildren("Simple view shows the most-used maps. ",btn(`Show all ${n} maps (Expert view)`,()=>{stop();setMode("expert")},{class:"im-link"}))}
+const short=s=>s.replace(/^Surface › /,""),bySection=L=>{const by=new Map();for(const p of[...L].sort((a,b)=>(b.id==="ptype")-(a.id==="ptype"))){const s=sectionOf(p.group)[0];by.set(s,[...(by.get(s)||[]),p])}return[...by].sort((a,b)=>{const i=x=>{const j=SECTIONS.findIndex(y=>y[0]===x[0]);return j<0?99:j};return i(a)-i(b)})};
 $.mapq.oninput=maps;$.mapsel.onchange=()=>pick($.mapsel.value);
 function regions(){const m=entry(),st=m&&run?(m.regions||[]).filter(r=>/^tc/.test(r.id)&&run.hours.some(x=>Object.keys(run.at[x]).some(k=>k.endsWith("@"+r.id)))):[],o=(v,t,on)=>{const x=el("option",{value:v,text:t});x.selected=on;return x};$.areaT.textContent=st.length?"Storm":"Region";
   if(st.length)return $.area.replaceChildren(...st.map(r=>o("tc|"+r.id,r.label,r.id===storm)));
   const mine=o("","Your view",!spot),grp=(a,V,t)=>el("optgroup",{label:t},...Object.keys(V).map(n=>o(a+"|"+n,n,a===area&&n===spot)));mine.hidden=true;
-  $.area.replaceChildren(mine,grp("",VIEWS,"US"),...(EU.has(id)?[grp("eu",VIEWS_EU,"Europe")]:[]))}
-function ui(){tabsOf.render();maps();regions();runPanel();for(const i of $.lays.querySelectorAll("input")){const l=i.dataset.l;i.checked=on.has(l);i.parentElement.hidden=isSimple()&&!PLAIN.includes(l)||!canLayer(l);if(l==="hgt")i.nextSibling.textContent=HGT[spec().h][0]}$.layn.textContent=[...$.lays.querySelectorAll("input")].filter(i=>i.checked&&!i.parentElement.hidden).length+" on";$.map.classList.toggle("dk",on.has("dark"));
-  const newest=tags()[0];$.runs.replaceChildren(...tags().filter(t=>!none.has(area+id+t)).map(t=>{const o=el("option",{value:t,text:runName(t)+(t===newest?" · latest":"")});o.selected=t===tag;return o}));$.runs.disabled=!run;hash()}
+  $.area.replaceChildren(mine,grp("",VIEWS,"US"),...(Object.keys(VIEWS_ST).length?[grp("",VIEWS_ST,"States")]:[]),grp("",VIEWS_CA,"Canada"),...(EU.has(id)?[grp("eu",VIEWS_EU,"Europe")]:[]))}
+function ui(){modelMenu();starred();maps();regions();runPanel();for(const i of $.lays.querySelectorAll("input")){const l=i.dataset.l;i.checked=on.has(l);i.parentElement.hidden=isSimple()&&!PLAIN.includes(l)||!canLayer(l);if(l==="hgt")i.nextSibling.textContent=HGT[spec().h][0]}$.map.classList.toggle("dk",on.has("dark"));
+  const newest=tags()[0];$.runs.replaceChildren(...tags().filter(t=>!none.has(area+id+t)).map(t=>{const o=el("option",{value:t,text:runName(t).replace(/ \w+,/,""),title:t===newest?"Newest run":""});o.selected=t===tag;return o}));$.runs.disabled=!run;hash()}
 const hash=()=>{if(active)history.replaceState(null,"",`#interactive/${id}/${map}${area?"/"+area:""}`)};
 function setMap(m){map=m;on=new Set([...spec(m).on,...["county","dark"].filter(l=>on.has(l))])}
 function pick(m){asked0=m;setMap(m);ui();refresh();if(pin&&!$.pt.hidden&&(!isSimple()||CD&&CD.own))chartData()}
 for(const l in LAYERS){const i=el("input",{type:"checkbox","data-l":l});i.onchange=()=>{i.checked?on.add(l):on.delete(l);ui();refresh()};$.lays.append(el("label",{class:"im-lay"},i,LAYERS[l]))}
 $.op.oninput=()=>{op=$.op.value/100;draw()};
 $.runs.onchange=()=>{stop();const was=run&&R0()+f*36e5;tag=$.runs.value;open(was,true)};
-$.q.oninput=()=>{const s=$.q.value.trim().toLowerCase();$.hits.textContent="";if(s.length<2)return;for(const p of towns().filter(p=>p[1]!=="AK"&&p[1]!=="HI"&&(p[0]+", "+p[1]).toLowerCase().startsWith(s)).slice(0,5))$.hits.append(btn(p[0]+", "+p[1],()=>{$.hits.textContent="";$.q.value="";view([p[3]/100,p[2]/100,8]);setPin(p[3]/100,p[2]/100,p[0]+", "+p[1])}))};
+$.q.oninput=()=>{const s=$.q.value.trim().toLowerCase();$.hits.textContent="";if(s.length<2)return;for(const p of towns().filter(p=>p[1]!=="AK"&&p[1]!=="HI"&&(p[0]+", "+p[1]).toLowerCase().startsWith(s)).slice(0,5))$.hits.append(btn(p[0]+", "+p[1],()=>{pop("");$.hits.textContent="";$.q.value="";offSpot();view([p[3]/100,p[2]/100,8]);setPin(p[3]/100,p[2]/100,p[0]+", "+p[1])}))};
 $.q.onkeydown=e=>{if(e.key==="Enter")$.hits.firstChild?.click()};
 new ResizeObserver(()=>{if(!active)return;size();keyBar();chart()}).observe($.root);new ResizeObserver(()=>{if(active)size()}).observe($.map);
+// the panels' own room changes when a menu folds or the phone turns: keep labels out from under them
+new ResizeObserver(()=>{if(active)draw()}).observe($.side);
 
 // ---------------------------------------------------------------- open a model run, and follow new ones as they come in
 const none=new Set();             // runs drawn before this map existed
@@ -364,11 +398,34 @@ async function open(when,asked){const n=++opening,mid=area+id;++want;listed="";m
   if(asked)r=await openRun(tag);
   else{let few=null;for(const t of tags()){const x=await openRun(t);if(n!==opening)return;if(!x){none.add(mid+t);continue}if(!young(x)){r=x;break}few=few||x}r=r||few}
   if(n!==opening)return;
-  if(!r){if(asked)none.add(mid+tag);run=null;V=null;ui();draw();$.h.textContent=nameOf(id);$.sub.textContent="";$.pt.hidden=true;msg(copies().length?(area?"The interactive Europe maps come in after the US ones. Try again later, or see Classic maps.":"No interactive maps saved for this run yet. They start with this model's next run. Classic maps has every run."):"This model's maps aren't available right now. Try Classic maps.");return}
+  if(!r){if(asked)none.add(mid+tag);run=null;V=null;ui();draw();$.h.textContent=nameOf(id);$.sub.textContent="";$.prog.textContent="";$.pt.hidden=true;msg(copies().length?(area?"The interactive Europe maps come in after the US ones. Try again later.":"This run isn't saved for this map. Pick another run, or open the old classic maps in Settings."):"This model's maps aren't available right now. Pick another model.");return}
   run=r;tag=r.tag;seen=stamp();const st=[...new Set(r.hours.flatMap(x=>Object.keys(r.at[x]).map(k=>k.split("@")[1]).filter(Boolean)))];storm=st.includes(storm)?storm:st[0]||null;if(storm&&!G.world&&!G.asking)world();if(storm){pin=null;$.pt.hidden=true}
   $.src.textContent=CREDIT[id]||"NOAA "+nameOf(id).replace(/^NOAA /,"");$.src.href=srcUrl(id);
   if(when!=null)f=Math.max(0,Math.round((when-R0())/36e5));if(!canShow(map)||asked0!==map){const L=mapList().map(p=>p.id);setMap([asked0,"ptype","t2m","tcwind","wave_h","snow_tot"].find(x=>L.includes(x))||L[0]||map)}
   ui();refresh().then(()=>{const g=V&&V.g[spec(V.map).f[0]];if(g&&n===opening)$.res.textContent=`. Colors and lines are drawn from the model's own numbers, about ${Math.max(2,Math.round(g.dy*69))} miles apart, so a mountain or shoreline town can differ from the spot shown. `});if(pin&&!$.pt.hidden)chartData()}
+// Each state's view: the box around its towns, with some room
+let waitFor="";function stateViews(){const B={};for(const[,st,la,lo]of places){const b=B[st]=B[st]||[lo,lo,la,la];b[0]=Math.min(b[0],lo);b[1]=Math.max(b[1],lo);b[2]=Math.min(b[2],la);b[3]=Math.max(b[3],la)}
+  for(const[st,x]of Object.entries(M.ap||{}).sort((a,b)=>a[1].name<b[1].name?-1:1)){const b=B[st];if(!b||st==="AK"||st==="HI"||st==="DC")continue;const[a,c,d,e]=b.map(v=>v/100),px=(c-a)*.08+.25,py=(e-d)*.08+.2;VIEWS_ST[x.name]=fitBox([a-px,c+px,d-py,e+py])}
+  if(waitFor&&VIEWS_ST[waitFor]){const n=waitFor;waitFor="";if(!area&&!storm&&spot==="US"){spot=n;home=VIEWS_ST[n];if(w)view(home)}}if(active)regions()}
+const placeOf=p=>{if(!p)return p;if(AREA_AS[p])return AREA_AS[p];if(AREAS[p])return AREAS[p][0];if(/^s_/.test(p)){const n=((M.ap||{})[p.slice(2).toUpperCase()]||{}).name||"";if(!VIEWS_ST[n])waitFor=n;return n}return p};
+// ---- pin, link and picture
+const pinKey=()=>id+"/conus/"+map,canPin=()=>!area&&!storm&&!!(P(map)||{regions:{}}).regions?.conus;
+function starred(){const o=favs().some(x=>x.k===pinKey());$.star.hidden=!canPin();$.star.setAttribute("aria-pressed",String(o))}
+function pinMap(){const F=favs(),i=F.findIndex(x=>x.k===pinKey());if(i>=0)F.splice(i,1);else F.unshift({k:pinKey(),m:id,r:"conus",p:map});saveFavs(F.slice(0,12));starred();say(i>=0?"Removed from your Home page":"Added to Your maps on the Home page")}
+const linkTo=()=>`${location.origin}${location.pathname}#interactive/${id}/${map}/${area||"us"}/f${f}/${tag}`;
+async function copyLink(){pop("");const u=linkTo();if(matchMedia("(pointer:coarse)").matches&&navigator.share)try{await navigator.share({title:title1(map)+", "+nameOf(id),url:u});return}catch(e){if(e&&e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(u);say("Link copied. It opens this exact map.")}catch(e){prompt("Copy this link:",u)}}
+// The map as a picture: the drawing itself with its title, colors and our name, without the panels
+async function drawing(){if(!V||!$.key.firstChild)throw Error("no map");const c=document.createElement("canvas"),W=$.base.width,H=$.base.height,q=Math.max(1,W/1100),A=Math.round(64*q),B=Math.round(56*q),x=c.getContext("2d");c.width=W;c.height=A+H+B;
+  const s=$.key.firstChild.cloneNode(true),kw=+s.getAttribute("width");s.setAttribute("xmlns","http://www.w3.org/2000/svg");s.setAttribute("viewBox",`0 0 ${kw} 36`);s.insertAdjacentHTML("afterbegin","<style>text{font:600 12.5px Arial,sans-serif;fill:#10233a}</style>");const im=new Image();im.src="data:image/svg+xml,"+encodeURIComponent(s.outerHTML);await im.decode();
+  x.fillStyle="#fff";x.fillRect(0,0,W,c.height);base();if(glOK)paint();for(const k of["base","gl","wind"])x.drawImage($[k],0,A);bare=true;over();bare=false;x.drawImage($.over,0,A);
+  x.fillStyle="#10233a";x.textBaseline="middle";x.font=`700 ${26*q}px "Barlow Condensed",Arial,sans-serif`;x.fillText(title1(V.map),18*q,24*q);x.font=`${15*q}px Barlow,Arial,sans-serif`;x.fillText(`${nameOf(V.id)}, ${runName(V.tag)} run, valid ${mapDay(V.map,run.run,V.f)||loc(vt(V.f))} (hour ${V.f})`,18*q,48*q);
+  x.textAlign="right";x.font=`700 ${20*q}px "Barlow Condensed",Arial,sans-serif`;x.fillText("communicatewx.com",W-18*q,32*q);const z=Math.min((W-36*q)/kw,(B-12*q)/36);x.drawImage(im,18*q,A+H+9*q,kw*z,36*z);draw();
+  return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error("picture")),"image/png"))}
+async function picture(){pop("");stop();try{const b=await drawing(),n=`communicatewx-${id}-${map}-${tag}-f${f}.png`,file=new File([b],n,{type:"image/png"});
+  if(matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[file]}))try{await navigator.share({files:[file]});return}catch(e){if(e&&e.name==="AbortError")return}
+  const a=el("a",{href:URL.createObjectURL(b),download:n});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);say("Picture saved")}catch(e){console.error(e);say("The picture could not be made")}}
+$.cpb.hidden=!(navigator.clipboard&&window.ClipboardItem);$.cpb.onclick=async()=>{pop("");try{await navigator.clipboard.write([new ClipboardItem({"image/png":drawing()})]);say("Picture copied. Paste it anywhere.")}catch(e){say("Your browser did not allow copying. Use Save a picture.")}};
 const stamp=()=>copies().slice(0,4).map(c=>c.tag+c.v).join();
 setInterval(async()=>{if(!active||document.hidden||stamp()===seen)return;seen=stamp();const latest=tags().filter(t=>!run||t>tag),mid=area+id,me=opening;       // app.js keeps the model list fresh; this notices
   for(const t of latest){none.delete(mid+t);const x=await openRun(t);if(mid!==area+id||me!==opening)return;if(x&&(!run||!young(x))&&!timer){const was=run?R0()+f*36e5:Date.now();open(was);return}}
@@ -378,13 +435,13 @@ async function world(){G.asking=1;try{const b=await j("world");G.wb=path(b.borde
 async function europe(){if(G.askEu)return;G.askEu=1;try{const b=await j("europe"),land=path(b.land),lakes=path(b.lakes);G.eu={land,lakes,ponds:lakes,coast:land,states:path(b.borders),towns:b.towns};draw()}catch(e){console.error("borders",e)}G.askEu=0}
 (async()=>{
   try{const b=await j("base");for(const k of["land","lakes","states","coast"])G[k]=path(b[k]);G.land.addPath(path(b.us));draw()}catch(e){console.error("borders",e)}
-  try{places=await loadPlaces();draw()}catch(e){}
+  try{places=await loadPlaces();stateViews();draw()}catch(e){}
   try{const m=await j("more");G.counties=path(m.counties);G.ponds=path(m.ponds);draw()}catch(e){}})();
-return{model:()=>picked?id:null,area:()=>area,on:()=>id,lists:()=>{if(active)ui()},start(o={}){active=true;picked=false;$.root.hidden=false;if(!glOK){msg("This browser can't draw the interactive map. Update it, or use Classic maps.");return}
+return{model:()=>picked?id:null,area:()=>area,on:()=>id,lists:()=>{if(active)ui()},start(o={}){active=true;picked=false;$.root.hidden=false;if(!glOK)throw Error("no graphics");
     if(o.model&&(M.models||[]).some(m=>m.id===o.model)&&o.model!==id){id=o.model;tag=null;run=null;storm=null}
-    const a=o.area&&EU.has(id)?o.area:"";if(a!==area||o.place)setArea(a,o.place);
+    const a=o.area&&EU.has(id)?o.area:"";if(a!==area||o.place)setArea(a,placeOf(o.place));
     let m=OLD[o.map]||o.map;if(m)m=/^snow_mem/.test(m)?"snow_tot":m.replace(/^d_/,"");if(m){asked0=m;if(run?canShow(m):SP[m]||(entry()||{params:[]}).params.some(p=>p.id===m)){if(m!==map)setMap(m)}}
-    ui();size();if(!run)open(o.when);else{if(o.when!=null)f=Math.max(0,Math.round((o.when-R0())/36e5));keyBar();refresh()}},
-  stop(){active=false;stop();cancelAnimationFrame(wt);hide();$.root.hidden=true;preload.k=null}}
+    ui();size();if(o.run&&tags().includes(o.run)){tag=o.run;open(o.when,true)}else if(!run)open(o.when);else{if(o.when!=null)f=Math.max(0,Math.round((o.when-R0())/36e5));keyBar();refresh()}},
+  stop(){active=false;stop();pop("");sched(false);cancelAnimationFrame(wt);hide();$.root.hidden=true;preload.k=null}}
 }
 })();
