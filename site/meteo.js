@@ -61,7 +61,7 @@ function meteo(){
     const sel=h("select",{class:"mrun","aria-label":"Model run"},L.map(t=>h("option",{value:t,text:runName(t)+(t===cur?" run · latest":" run"),selected:t===(S.run||cur)})));
     sel.onchange=()=>{S.run=sel.value===cur?null:sel.value;S.auto=false;go()};
     const msg=[],newest=b.tag||"";
-    if(newest&&cur&&newest>cur)msg.push(`The ${runName(newest)} run is coming in (${b.nh||0} of ${b.all_n||"?"} hours of maps so far). Its town data shows up here when it's ready.`);
+    if(newest&&cur&&newest>cur)msg.push(b.nh>=b.all_n?`The ${runName(newest)} run's maps are in. Its town data shows up here in a few minutes.`:`The ${runName(newest)} run is coming in (${b.nh||0} of ${b.all_n||"?"} hours of maps so far). Its town data shows up here when it's ready.`);
     else if(b.nh!=null&&b.all_n&&b.nh<b.all_n)msg.push(`The ${runName(cur)} run is still coming in: ${b.nh} of ${b.all_n} hours so far. Later days fill in as they arrive.`);
     if(S.run&&S.auto)msg.length=0,msg.push(`Showing the last complete run (${runName(S.run)}). The ${runName(cur)} run is still coming in, ${b.nh} of ${b.all_n} hours so far; pick it in the Run menu to see it anyway.`);
     else if(S.run)msg.push(`You're looking at an older run. Compare it with the latest to see how the forecast changed.`);
@@ -337,7 +337,7 @@ function meteo(){
   async function drawShort(){
     const m=S.m,a=find(S.ap),list=m.cmp?SRM:[m],dark=isDark(),C=edPal(dark),MC={cwxhr:dark?"#f2a900":"#9a6a00",hrrr:dark?"#ff8a6b":"#d2452b",rrfs:dark?"#6cb4de":"#1f6fb3",nbm:dark?"#6fd0a0":"#1f8a55"};
     const got=(await Promise.all(list.map(async b=>{try{const D=await load(a.st,b),ap=D.airports[a.id];if(!ap||!ap.v.t2m||!ap.v.t2m.some(x=>x!=null))return null;const run=Date.parse(D.run+"Z"),V=ap.v,t=D.hours.map(f=>run+f*36e5);
-      const from=k=>{const A=V[k];return A&&A.some(x=>x!=null)?A.map((x,i)=>x==null&&D.hours[i]===0?0:x):null};return{id:b.id,name:b.name,run,t,V,q:from("qpft"),sn:from("snow"),ap,c:MC[b.id]}}catch(e){if(!m.cmp)throw e;return null}}))).filter(Boolean);
+      const from=k=>{const A=V[k];return A&&A.some(x=>x!=null)?A.map((x,i)=>x==null&&D.hours[i]===0?0:x):null};return{id:b.id,name:m.cmp&&b.id==="cwxhr"?"Our AI":b.name,run,t,V,q:from("qpft"),sn:from("snow")||from("snowai"),ap,c:MC[b.id]}}catch(e){if(!m.cmp)throw e;return null}}))).filter(Boolean);
     const ch=SRF.find(c=>c[0]===S.ch);if(!got.length){stage.replaceChildren(h("p",{class:"note",text:m.cmp?"The short-range models have no data for this airport right now.":`The ${m.name} has no data for this airport. It covers the lower 48 states${m.id==="nbm"?", Alaska and Hawaii, at airports with regular weather reports":""}.`}));return}
     const tz=(got.find(g=>g.ap.tz)||{ap:{}}).ap.tz||((await load(a.st,DET).catch(()=>null))||{airports:{}}).airports[a.id]?.tz||"America/New_York",now=Math.floor(Date.now()/36e5)*36e5;
     const t0=Math.min(now,Math.max(...got.map(g=>g.t[g.t.length-1]))-6*36e5),t1=Math.min(t0+60*36e5,Math.max(...got.map(g=>g.t[g.t.length-1])));
@@ -350,7 +350,8 @@ function meteo(){
     if(want("sr_rain")){if(one)P.push({t:"RAIN OR MELTED SNOW EACH HOUR (in)",h:90,u:"in",zero:true,bars:g0,min:.05});P.push({t:"TOTAL FROM NOW ON (in)",h:110,u:"in",zero:true,min:.1,s:got.map(g=>ser(g,g.q,one?C.rain:g.c))});
       if(white)P.push({t:"SNOWFALL FROM NOW ON (in)",h:100,u:"sn",zero:true,min:1,s:got.map(g=>ser(g,g.sn,one?C.snow:g.c))})}
     if(want("sr_wind"))P.push({t:one?"WIND & GUSTS (mph)":"WIND GUSTS (mph)",h:120,u:"mph",zero:true,min:10,s:got.flatMap(g=>one?[ser(g,g.V.gust,C.gust,2,"5 4"),ser(g,g.V.wind,C.wind)]:[ser(g,g.V.gust,g.c)])});
-    if(want("sr_cloud"))P.push({t:"CLOUD COVER (%)",h:80,zero:true,top:100,s:got.map(g=>ser(g,g.V.tcc,one?C.cloud:g.c,2.4))});
+    if(want("sr_cloud")&&got.some(g=>(g.V.tcc||[]).some(x=>x!=null)))P.push({t:"CLOUD COVER (%)",h:80,zero:true,top:100,s:got.map(g=>ser(g,g.V.tcc,one?C.cloud:g.c,2.4))});
+    if(!P.length)return stage.replaceChildren(h("p",{class:"note",text:`The ${m.name} has no cloud cover. Try the HRRR, RRFS or NBM.`}));
     if(P.length===1||P.length===2&&S.ch==="sr_rain")P.forEach(p=>p.h*=1.6);
     let y=34;P.forEach(p=>{p.y=y;y+=p.h+54});const Ht=y+6,svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart edchart",role:"img","aria-label":`${m.name} hour by hour, ${a.n}`});svg.append(sv("rect",{x:0,y:0,width:W,height:Ht,fill:C.bg}));
     const TC=[C.rain,C.snow,C.ip,C.zr],hrs1=(t1-t0)/36e5,every=hrs1>40?6:hrs1>20?3:2;
@@ -368,7 +369,7 @@ function meteo(){
         if(hr%every===0)svg.append(txt(X(t),p.y+p.h+17,hr===0?q.weekday:hr===12?"noon":hr%12+(hr<12?"a":"p"),"mid",12,hr===0?C.ink:C.mute))}});
     // the numbers under the pointer, or under a finger
     const near=(g,A,t,gap=1.6)=>{let b=null;g.t.forEach((x,i)=>{if(A&&A[i]!=null&&Math.abs(x-t)<=gap*36e5&&(b==null||Math.abs(x-t)<Math.abs(g.t[b]-t)))b=i});return b==null?null:A[b]},say=(v,u,d=0)=>v==null?"–":v.toFixed(d)+u;
-    const pts=[];for(let t=t0;t<=t1;t+=36e5)pts.push({x:X(t),t:`${when(t,tz)}  `+got.map(g=>`${one?"":g.name+": "}${say(near(g,g.V.t2m,t),"°F")}, gusts ${say(near(g,g.V.gust,t),"")}${one?`, clouds ${say(near(g,g.V.tcc,t),"%")}`:""}, total ${say(near(g,g.q,t,3.1),"″",2)}${white?`, snow ${say(near(g,g.sn,t,3.1),"″",1)}`:""}`).join("  •  ")});
+    const pts=[];for(let t=t0;t<=t1;t+=36e5)pts.push({x:X(t),t:`${when(t,tz)}  `+got.map(g=>`${one?"":g.name+": "}${say(near(g,g.V.t2m,t),"°F")}, gusts ${say(near(g,g.V.gust,t),"")}${one?(g.V.tcc||[]).some(x=>x!=null)?`, clouds ${say(near(g,g.V.tcc,t),"%")}`:"":""}, total ${say(near(g,g.q,t,3.1),"″",2)}${white?`, snow ${say(near(g,g.sn,t,3.1),"″",1)}`:""}`).join("  •  ")});
     hover(svg,pts,L,W-R,P[0].y,Ht-50,W,C.ink);
     const end=t=>loc(t,tz,{weekday:"short",hour:"numeric"}),til=g=>{const p=end(Math.min(t1,g.t[g.t.length-1]));return`${p.weekday} ${p.hour} ${p.dayPeriod||""}`.trim()},tot=g=>{const A=(g.q||[]).filter((x,i)=>x!=null&&g.t[i]<=t1);return A.length?A[A.length-1]:null};
     let head;if(one){const T=g0.V.t2m.filter((x,i)=>x!=null&&g0.t[i]>=t0&&g0.t[i]<=t1),q=tot(g0);head=`${Math.round(Math.min(...T))}° to ${Math.round(Math.max(...T))}° through ${til(g0)}, ${q==null||q<.005?"and dry":q.toFixed(2)+"″ of rain or melted snow"}`}
