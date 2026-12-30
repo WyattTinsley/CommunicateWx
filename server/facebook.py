@@ -36,9 +36,19 @@ def read(key, title):
 
 def page_key(token):
     """The Page's own key from Wyatt's, or a plain reason why not."""
-    pages = ask("me/accounts", token, fields="id,name,username,access_token", limit=50).get("data", [])
+    want = "id,name,username,access_token"
+    pages = ask("me/accounts", token, fields=want, limit=50).get("data", [])
+    allowed = []
+    if not pages:                                             # a Page inside a business portfolio is left out of that list, so ask for it itself
+        info = ask("debug_token", token, input_token=token)["data"]; allowed = sorted(info.get("scopes", []))
+        ids = sorted({i for g in info.get("granular_scopes", []) for i in g.get("target_ids", [])})
+        print("Allowed:", ", ".join(allowed) or "nothing", "| Pages or businesses ticked:", len(ids))
+        for i in ids + ["CommunicateWeather"]:
+            try: p = ask(i, token, fields=want)
+            except Refused as e: print("Asked for one by itself:", e); continue
+            if p.get("access_token"): pages.append(p); break
     hit = [p for p in pages if PAGE in ((p.get("name") or "") + " " + (p.get("username") or "")).lower().replace(" ", "")] or (pages if len(pages) == 1 else [])
-    if not hit: raise Refused(f"the token sees {len(pages)} Pages, and none is CommunicateWeather: the Page has to be ticked when Facebook asks which ones to allow")
+    if not hit: raise Refused(f"the token sees {len(pages)} Pages, and none is CommunicateWeather: the Page has to be ticked when Facebook asks which ones to allow (allowed now: {', '.join(allowed) or 'see the token'})")
     ends = ask("debug_token", token, input_token=hit[0]["access_token"])["data"].get("expires_at", 0)
     if ends: raise Refused(f"the Page's key would stop working in {max(0, ends - time.time()) / 3600:.0f} hours: the token wasn't extended first")
     return {"id": hit[0]["id"], "token": hit[0]["access_token"]}
