@@ -151,7 +151,7 @@ def pick(st, stage, run):
 
 def beside(P, H, far=()):
     """Everything that makes the run better but must not hold it up: the extra models, precipitation type, the other maps' fields."""
-    A = [P.map_async(extra.world, far, chunksize=1), P.map_async(ptype.read, H, chunksize=1), P.map_async(extra.read, [(h, m) for h in H for m in extra.LAST], chunksize=1), P.map_async(more.read, [(h, m) for h in H for m, e in J.last.items() if h <= e], chunksize=1), P.map_async(air.read, [(h, m) for h in H if h < air.END for m in air.wanted(J.stage)], chunksize=1)]; b = time.time(); end = b + 1200
+    A = [P.map_async(extra.world, far, chunksize=1), P.map_async(ptype.read, H, chunksize=1), P.map_async(extra.read, [(h, m) for h in H for m in extra.LAST], chunksize=1), P.map_async(more.read, [(h, m) for h in H for m, e in J.last.items() if h <= e], chunksize=1), P.map_async(air.read, [(h, m) for h in H for m in air.wanted(J.stage)], chunksize=1)]; b = time.time(); end = b + 1200
     try:
         for n, x in zip(("world", "types", "extra models", "other maps", "wind, clouds and ground"), A): x.get(timeout=max(1, end - time.time())); len(H) > 8 and print(f"  {n} read {time.time() - b:.0f} s", flush=True)
     except multiprocessing.TimeoutError: print("some extras took too long, going on without them", flush=True)

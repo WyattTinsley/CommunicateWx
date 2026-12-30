@@ -1,6 +1,18 @@
 [
  {
   "date": "2026-12-30",
+  "title": "Its own wind in the short-range model",
+  "added": true,
+  "say": "The wind miss went from the HRRR’s 2.8 mph to 2.2 mph in the test."
+ },
+ {
+  "date": "2026-12-30",
+  "title": "Its own wind, gusts and dew point in the 16-day model",
+  "added": true,
+  "say": "Next-day wind miss 2.2 to 1.8 mph, gusts 4.1 to 2.5 mph, dew point 2.3° to 1.7° in the test."
+ },
+ {
+  "date": "2026-12-30",
   "title": "Wind, clouds and snow cover in the 16-day model",
   "added": true,
   "say": "The first day’s temperature miss went from 1.13° to 1.07° in the test."
