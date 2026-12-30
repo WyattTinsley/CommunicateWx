@@ -7,10 +7,10 @@ python hires.py [YYYYMMDDHH] [test/ folder prefix]      what it learned is in da
 import os, sys, json, gzip, time, shutil, numpy as np, eccodes
 from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
-from multiprocessing import Pool
+from multiprocessing import Pool, get_context
 from scipy.ndimage import uniform_filter as uf, maximum_filter as mf, minimum_filter as nf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import feeds, extra, towns, hires_feat as feat
+import feeds, extra, towns, quicktrees, hires_feat as feat
 from feeds import get, gfs_url, ec_url
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"
 LAT = np.arange(24, 50.01, .03); LON = np.arange(-126, -64.99, .03); LAST = 48; SHOW = [*range(1, 25), *range(27, 49, 3)]      # the lower 48 states
@@ -91,10 +91,14 @@ def value(k, h):
         with np.load(f"{DIR}/in{h}.npz") as z: Z[h] = {q: z[q] for q in z.files}
     return Z[h].get(k)
 
-_m = {}
+_m = {}; TREES = ("t2", "d2", "gust", "gusthi", "pr", "type", "snow", *("o" + k for k in feat.ODDS))
 def learned(k):
-    import lightgbm as lgb
-    if k not in _m: _m[k] = lgb.Booster(model_str=gzip.open(f"{DATA}hr-{k}-{SET}.txt.gz", "rt").read())
+    if k not in _m:
+        f = f"{DATA}hr-{k}-{SET}.txt.gz"
+        try: _m[k] = quicktrees.Trees(f)
+        except Exception:
+            import lightgbm as lgb
+            _m[k] = lgb.Booster(model_str=gzip.open(f, "rt").read())
     return _m[k]
 def ask(k, F, names, at=None, fill=0., n=2):
     """What a set of trees says. at: only these points matter, the others get fill (saves a third of the work)."""
@@ -202,8 +206,9 @@ def hourly(z, h, P6):
 def make(new=0, seen=0):
     """({hour: fields} for hours 1 to 48, hours to the newer HRRR run in it or 0). new, seen: from newest()."""
     b = time.time(); say = lambda x: print(f"  {x} {time.time() - b:.0f} s", flush=True)
+    done = f"{DIR}/trees"; W = get_context("fork").Process(target=lambda: open(done, "w").write(str(quicktrees.translate([f"{DATA}hr-{k}-{s}.txt.gz" for s in {SET, *(["h"] if new else [])} for k in TREES], 2)))); W.start()
     with Pool(4, feeds.fresh) as P: P.map(read, range(1, LAST + 1), chunksize=1)
-    say("read")
+    say("read"); W.join(); say(f"trees ready, {open(done).read() if os.path.exists(done) else 'none'} translated")
     with Pool(2) as P: C = dict(P.map(step, range(3, LAST + 1, 3), chunksize=1))
     say("steps"); snow_all(C, LAST); say("snowfall")
     ends = [e for e in range(24, LAST + 1, 6)]; w4 = lambda e: range(e - 18, e + 1, 6)
