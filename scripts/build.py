@@ -609,7 +609,7 @@ except Exception as e: print("region geometry:", type(e).__name__, str(e)[:120])
 # My Forecast page with that airport preset, plus their addresses in sitemap.xml.
 try:
     import html as _h, re as _re
-    sys.path.insert(0, str(ROOT / "scripts")); import models
+    sys.path.insert(0, str(ROOT / "scripts")); import models, seo
     if not getattr(models, "AIRPORTS", None): models.load_airports()
     tpl = (ROOT / "site" / "forecast.html").read_text()
     seen, towns = set(), []
@@ -619,16 +619,20 @@ try:
         if slug in seen: continue
         seen.add(slug); towns.append((slug, a))
     for f in (ROOT / "site").glob("forecast-*.html"): f.unlink()
+    nbm_ = {}                                              # this build's NBM numbers by state, for the words on each page
     for slug, a in towns:
+        if a["st"] not in nbm_:
+            f_ = OUT / "nbm" / f"{a['st']}.json"; nbm_[a["st"]] = json.loads(f_.read_text()) if f_.exists() else None
         town = f"{a['city']}, {a['st']}"; t = _h.escape(town)
         desc = _h.escape(f"{town} weather forecast: 7-day forecast, chance of rain and snow, snowfall totals and hour-by-hour temperatures from the GFS, Euro, Canadian and AI models. Free, no ads.")
-        p_ = tpl.replace("<title>My Forecast | CommunicateWeather</title>", f"<title>{t} Weather Forecast: Rain, Snow &amp; Models | CommunicateWeather</title>")
+        p_ = _re.sub(r"<title>[^<]*</title>", lambda m: f"<title>{t} Weather Forecast: Rain, Snow &amp; Models | CommunicateWeather</title>", tpl, count=1)
         p_ = _re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{desc}">', p_)
         p_ = _re.sub(r'<meta property="og:title" content="[^"]*">', f'<meta property="og:title" content="{t} Weather Forecast | CommunicateWeather">', p_)
         p_ = _re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{desc}">', p_)
         p_ = p_.replace("https://communicatewx.com/forecast.html", f"https://communicatewx.com/forecast-{slug}.html")
         p_ = _re.sub(r'<body([^>]*)data-page="forecast"', lambda m: f'<body{m.group(1)}data-page="forecast" data-ap="{a["id"]}" data-town="{t}"', p_, count=1)
-        if 'rel="canonical"' not in p_: p_ = p_.replace("</head>", f'<link rel="canonical" href="https://communicatewx.com/forecast-{slug}.html">\n</head>', 1)
+        p_ = p_.replace("</head>", seo.crumbs(("Home", ""), ("Town forecasts", "towns.html"), (town, f"forecast-{slug}.html")) + "\n</head>", 1)
+        p_ = p_.replace("</main>", "</main>\n" + seo.town_block(a, towns, models.STATES[a["st"]], nbm_[a["st"]]), 1)
         (ROOT / "site" / f"forecast-{slug}.html").write_text(p_)
     sm = ROOT / "site" / "sitemap.xml"; x = sm.read_text()
     x = _re.sub(r"\s*<url><loc>https://communicatewx.com/forecast-[^<]+</loc>.*?</url>", "", x)
@@ -637,7 +641,7 @@ try:
     sm.write_text(x)
     # an index page with every town, by state (static links, so search engines find each page)
     gt = (ROOT / "site" / "tropical.html").read_text().split("</head>")[0] + "</head>"
-    gt = gt.replace("<title>Tropical | CommunicateWeather</title>", "<title>Town Forecasts: Every State | CommunicateWeather</title>").replace("https://communicatewx.com/tropical.html", "https://communicatewx.com/towns.html")
+    gt = _re.sub(r"<title>[^<]*</title>", "<title>Town Forecasts: Every State | CommunicateWeather</title>", gt, count=1).replace("https://communicatewx.com/tropical.html", "https://communicatewx.com/towns.html")
     gt = _re.sub(r'<meta name="description" content="[^"]*">', '<meta name="description" content="Free 7-day weather forecasts with rain and snow chances for towns in every US state, built from every major weather model.">', gt)
     gt = _re.sub(r'<meta property="og:title" content="[^"]*">', '<meta property="og:title" content="Town Forecasts: Every State | CommunicateWeather">', gt)
     gt = _re.sub(r'<meta property="og:description" content="[^"]*">', '<meta property="og:description" content="Free 7-day weather forecasts with rain and snow chances for towns in every US state, built from every major weather model.">', gt)
@@ -653,17 +657,19 @@ except Exception as e: print("town pages:", type(e).__name__, str(e)[:150]); tra
 # One snow page per state ("Is it going to snow in Ohio?"), from snow.html, plus their addresses in sitemap.xml
 try:
     import re as _re
-    import models
+    import models, seo
     tpl = (ROOT / "site" / "snow.html").read_text(); sm = ROOT / "site" / "sitemap.xml"; x = sm.read_text(); n = 0
     for st, nm in models.STATES.items():
         if st in ("AK", "HI", "PR"): continue          # not in the ensemble snow numbers
-        nm = "Washington, DC" if st == "DC" else nm; u = f"snow-{'washington-dc' if st == 'DC' else nm.lower().replace(' ', '-')}.html"
+        u = seo.snow_url(st, nm); nm = "Washington, DC" if st == "DC" else nm
         t_ = f"Is It Going to Snow in {nm}? Chances by Town"; d_ = f"The chance of snow in {nm} in the next 7 days, town by town: 1 inch, 3 inches, the most likely amount and the high end, from about 150 model runs. Updated every hour."
         p_ = _re.sub(r"<title>[^<]*</title>", f"<title>{t_} | CommunicateWeather</title>", tpl)
         for k_, v_ in (('name="description"', d_), ('property="og:title"', t_ + " | CommunicateWeather"), ('property="og:description"', d_)):
             p_ = _re.sub(f'<meta {k_} content="[^"]*">', f'<meta {k_} content="{v_}">', p_)
         p_ = p_.replace("https://communicatewx.com/snow.html", f"https://communicatewx.com/{u}")
         p_ = p_.replace('data-title="Is your state getting snow?"', f'data-st="{st}" data-title="Is it going to snow in {nm}?"')
+        try: p_ = p_.replace("</main>", "</main>\n" + seo.state_block(st, nm, towns), 1)
+        except Exception as e: print("state towns:", st, type(e).__name__)       # no town list this build
         (ROOT / "site" / u).write_text(p_); n += 1
         if f"/{u}<" not in x: x = x.replace("</urlset>", f"  <url><loc>https://communicatewx.com/{u}</loc><lastmod>{now:%Y-%m-%d}</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>\n</urlset>")
     sm.write_text(x); print("state snow pages:", n)
@@ -709,7 +715,7 @@ try:
                 lab = next((p_["label"] for p_ in m.get("params", []) if p_["id"] == pid), pid)
                 t = f"{m['name']} {lab} · {m.get('init', '')}"
                 import html as _h
-                pg = head.replace("<title>Tropical | CommunicateWeather</title>", f"<title>{_h.escape(t)} | CommunicateWeather</title>")
+                pg = re.sub(r"<title>[^<]*</title>", lambda _: f"<title>{_h.escape(t)} | CommunicateWeather</title>", head, count=1)
                 pg = re.sub(r'<meta property="og:title" content="[^"]*">', f'<meta property="og:title" content="{_h.escape(t)}">', pg)
                 pg = re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{_h.escape(m["name"] + " " + lab)} for the US, hour {h_}. Free model maps on CommunicateWeather.">', pg)
                 pg = re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{_h.escape(m["name"] + " " + lab)} for the US. Free model maps on CommunicateWeather.">', pg)
@@ -732,5 +738,5 @@ import re as _re
 _v = CODE_V
 for _f in (ROOT / "site").glob("*.html"):
     _t = _f.read_text()
-    _t2 = _re.sub(r'(src="(?:app|airport|mapx|sounding|meteo|radar|smooth|learn|forecast|tools|outlooks|tropical|phone|getapp)\.js|href="(?:style|newlook|phone|getapp)\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
+    _t2 = _re.sub(r'(src="(?:app|airport|mapx|sounding|meteo|radar|smooth|learn|forecast|tools|outlooks|tropical|phone|getapp|social-lib|stats|growth|plan)\.js|href="(?:style|newlook|phone|getapp|stats)\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
     if _t2 != _t: _f.write_text(_t2)

@@ -3,8 +3,20 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 30, 2026
+
+- **The Models map moves much more smoothly.** Dragging and zooming no longer redraw every border, county and label each frame: a copy is slid along and everything is drawn sharp again when you stop. The mouse wheel and the zoom buttons glide. On a test computer with no graphics chip it went from about 3 frames a second to about 18 (site/imap.js).
+- **Low tracks on the Models page.** Under Compare: every GEFS and Euro ensemble member's low pressure centers with their paths and pressures, to day 10 (scripts/lows.py, .github/workflows/lows.yml).
+- **New on the Models page, under Compare:** two models with a line you drag, what the newest run changed from an earlier one, the real radar for an hour that has passed, and save a loop as a video or GIF in wide, square or tall. A tapped spot can show its sounding too (site/implus.js, site/imap.js, site/tools.js).
+- **Social stats: fixed the empty app part.** A browser could keep the page's old scripts for up to 4 hours after an update. The social pages now load the scripts that belong to them (scripts/build.py), and the two menus sit side by side (site/stats.css).
+
 ## December 29, 2026
 
+- **Fewer old maps to draw and store.** The classic close-ups (48 states, 14 small areas and 12 cities) are no longer made, because the new Models page zooms to any of them. The US, North America, Northern Hemisphere, East, Central, Great Lakes, Northeast, Southeast, Alaska and Hawaii stay. Share pictures and the Tropical page use the bigger areas now (`CLOSE_UPS` in scripts/models.py brings them back).
+- **A new Models page.** The map fills the whole screen and everything floats on it as bubbles: the model, run and region, the list of maps, and the time bar. It opens on precipitation type, with temperature right under it. New: a link that opens the exact map, hour and run, save or copy a picture, pin to Home, full screen, every state and Canadian regions in the Region menu. The old classic maps are in the settings button (or `#classic/` in the address), and old links open the same place on the new map.
+- **A smaller top bar.** One slim row on computers: the logo on the left, every page and the round buttons on the right. Search opens from its button. Phones are unchanged.
+- **Better pages for Google.** Titles say what each page is, town pages carry the next days' real forecast in words with links to nearby towns, and the page list for search engines is complete (scripts/seo.py).
+- **Phones: pages no longer jump while they load,** and the hourly chart in My Forecast is big enough to read.
 - **Fixed our AI model stopping at 5 days.** The part that follows the GFS hour by hour froze after its first maps in the 12Z and 18Z runs (two pieces of the program waited on each other forever), so the short early version stayed up for hours. It no longer freezes, new hours come in about twice as fast (the single-state maps are drawn last), a stuck step is restarted, and the page now says "in progress" until all 384 hours are in.
 - **Social stats: the app.** The stats page has a new part for communicatewx.com/app: visits, taps on the App Store button, where visits came from, and Apple's download numbers once they arrive. Our own server counts them as hourly totals, with nothing about who (server/alerts.py, site/getapp.js). The privacy page says so.
 - **A new share picture for communicatewx.com/app.** It said "No app store". Now it says the app is on the App Store.

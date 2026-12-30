@@ -349,6 +349,11 @@ US_REGIONS = {  # id: (label, [west, east, south, north]) -- East Coast and cent
     "umidwest": ("Upper Midwest", [-98, -84, 41.5, 49.5]),
     "ak": ("Alaska", [-170, -130, 53, 72]), "hi": ("Hawaii", [-161, -154, 18.5, 22.5]),
 }
+# Since Dec 29 2026 the map on the Models page zooms to any place, so these pictures are no longer drawn: 14 small areas, 48 states
+# (Alaska and Hawaii stay) and 12 cities. True brings them all back.
+CLOSE_UPS = False
+SMALL_AREAS = {"dakotas", "deepsouth", "ilin", "ilmo", "midatl", "newengland", "ncentral", "nplains", "carolinas", "ohvalley", "shenandoah", "scentral", "sapps", "umidwest"}
+if not CLOSE_UPS: US_REGIONS = {k: v for k, v in US_REGIONS.items() if k not in SMALL_AREAS}
 REGION_PARAMS = ["snow_hi24", "ps3_24", "ps6_24", "ps12_24", "d_snow_tot", "d_qpf_tot", "simir", "ps1", "ps3", "ps6", "pq05", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "wind10", "z500_anom", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "frzr_tot",
                  "stp", "uh", "wchill", "snod_chg", "hiday", "loday", "smoke", "vort500", "wave_h", "wave_p", "swell_h", "pr_refc40", "pr_uh75", "pr_wind35", "pr_q24", "pr_s24"]; REGION_MAXH = 999
 STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10", "qpf_tot", "snow_ai", "snow_tot"]; STATE_MAXH = 999
@@ -403,7 +408,7 @@ def build_regions():
             a = rec.attributes
             if a.get("admin") != "United States of America": continue
             pid = str(a.get("postal", "")).lower()
-            if len(pid) != 2 or pid == "dc": continue
+            if len(pid) != 2 or pid == "dc" or not (CLOSE_UPS or pid in STATE_OVERRIDE): continue
             g = rec.geometry; b = g.bounds
             if pid in STATE_OVERRIDE: ext = STATE_OVERRIDE[pid]
             else:
@@ -416,12 +421,15 @@ def build_regions():
         print("state regions failed:", e, flush=True)
     for k in list(R):
         if k in ("ak", "hi") and "s_" + k in R: del R[k]    # state version replaces the regional one
+    if CLOSE_UPS: _city_regions(R)
+    REGIONS.clear(); REGIONS.update(R)
+
+def _city_regions(R):
     try:                                                      # city close-ups: main roads (Natural Earth) and towns are in cities.json
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "cities.json")) as fh:
             for k, c in json.load(fh).items():
                 R[k] = dict(label=c["label"], group="Cities", ext=c["ext"], proj="lcc", size=(9, 6.9), params=CITY_PARAMS, maxh=REGION_MAXH, city=c)
     except Exception as e: print("city regions failed:", e, flush=True)
-    REGIONS.clear(); REGIONS.update(R)
 
 # ----------------------------------------------------------------------------- climatology (WeatherBench2 ERA5 1990-2019, 6-hourly)
 CLIM_URL = "gs://weatherbench2/datasets/era5-hourly-climatology/1990-2019_6h_1440x721.zarr"

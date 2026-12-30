@@ -279,6 +279,9 @@ document.addEventListener("focusin",e=>{if(e.target.id!=="q")return;const f=e.ta
 let st;document.addEventListener("input",e=>{if(e.target.id==="q"){S.q=e.target.value;clearTimeout(st);st=setTimeout(search,140)}});
 document.addEventListener("change",e=>{const p=e.target.dataset.pick;if(p){const[k,i]=p.split("|");S[k][+i]=k==="trip"&&i==="2"?+e.target.value:e.target.value;save();draw(1)}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#sheet").hidden)close()});
+// after a tap nothing is outlined; moving around with keys brings the outline back (typing in a box doesn't)
+{const H=document.documentElement,tap=()=>{H.dataset.tap=""};addEventListener("pointerdown",tap,true);addEventListener("touchstart",tap,{capture:true,passive:true});
+  addEventListener("keydown",e=>{if(e.key==="Tab"||(/^(Arrow|Enter| )/.test(e.key)&&!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)))delete H.dataset.tap},true)}
 matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>{if(S.dark==null&&!busy())draw(1)});
 
 // ---- start: a town already picked on the website is used here too

@@ -17,7 +17,7 @@ const SIMPLE_MAPS=[["refc","Simulated Radar Reflectivity"],["ptype","Precipitati
 const SIMPLE_CHARTS=["glance","hilo","mmq","winter","sfc","temp","precip","qplume","splume","dhl","pl_t2m","mv_tmax","mv_tmin","mv_snowt","spread_qpf","spread_snow"];
 
 // Expert product list: the model groups folded into sections (level, then type), with sub-headers where a section has several
-const SECTIONS=[["Surface \u203a Temperature","",["Surface · Temperature"]],["Surface \u203a Precipitation","",["Surface · Precipitation"]],["Surface \u203a Winter","",["Surface · Winter"]],
+const SECTIONS=[["Surface \u203a Precipitation","",["Surface · Precipitation"]],["Surface \u203a Temperature","",["Surface · Temperature"]],["Surface \u203a Winter","",["Surface · Winter"]],
   ["Surface \u203a Pressure & Wind","",["Surface · Pressure & Wind"]],["Surface \u203a Clouds & Moisture","",["Surface · Clouds","Surface · Clouds & Satellite","Surface · Moisture"]],
   ["Surface \u203a Air Quality","",["Surface · Air Quality"]],["Severe \u203a Instability & Shear","",["Surface · Convection"]],
   ["Upper Air","",["Upper Air · 850 mb","Upper Air · 700 mb","Upper Air · 500 mb","Upper Air · 250 mb"]],

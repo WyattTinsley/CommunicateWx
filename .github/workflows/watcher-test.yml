@@ -49,7 +49,7 @@ jobs:
       CWX_ONCE: "1"
       CWX_AHEAD: "2"
       CWX_MODELS: ${{ inputs.models }}
-      MODEL_REGIONS: conus,na,s_va
+      MODEL_REGIONS: conus,na,neast
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
