@@ -126,7 +126,9 @@ def story(h):
         c = (slice(16, 137, 4), slice(48, 301, 4)); w = np.sqrt(np.cos(np.deg2rad(LAT[c[0]])))[:, None]; H = [x for x in range(span[0], span[1] + 1, 12) if x in J.hours]; X = []; ok = True
         for x in H:
             with np.load(f"{J.dir}/d/ens{x}.npz") as e: y = e["ok"]; ok = ok & y; X += [a.reshape(len(a), -1) / max(a[y].std(0).mean(), 1e-6) for a in (unpack(k, e[k][:, c[0], c[1]]) * w for k in ("msl", "z5"))]
-        i = np.flatnonzero(ok); g = groups(np.concatenate(X, 1)[i]) if len(i) >= 30 else None; _story[span] = None if g is None else [(int(i[r]), len(m) / len(i)) for m, r in zip(*g)]
+        i = np.flatnonzero(ok); Y = np.concatenate(X, 1)[i]; f = np.asarray(FAM)[i]
+        for k in np.unique(f): Y[f == k] -= Y[f == k].mean(0)                   # each model's own lean out first, or the GFS members end up as a "storyline" that hardly ever comes true
+        g = groups(Y) if len(i) >= 30 else None; _story[span] = None if g is None else [(int(i[r]), len(m) / len(i)) for m, r in zip(*g)]
     return _story[span]
 def stories(h):
     import cartopy.crs as cc, cartopy.feature as cf
@@ -149,7 +151,7 @@ def stories(h):
         fig.text(.012 + (j % 2) * .496, .913 - (j // 2) * .437, title, fontsize=13, fontweight="bold", color="#0a1b30", va="center")
     for c, (t, x) in zip(CM, (("Rain", .05), ("Snow", .36), ("Ice or sleet", .67))):
         a = fig.add_axes([x + .06, .036, .2, .014]); a.imshow([range(8)], cmap=c, aspect="auto"); a.set_yticks([]); a.set_xticks(np.arange(8) - .5, [f"{v:g}" for v in lv], fontsize=7.5); a.tick_params(length=0, pad=2); fig.text(x + .054, .043, t, fontsize=9.5, ha="right", va="center", color="#111")
-    fig.text(.012, .008, "Rain and melted snow in 6 hours (inches) and pressure. Members that look alike over these days are one storyline, drawn from its most typical member. A storyline is one possible outcome, not a forecast.", fontsize=8.5, color="#333", va="center"); fig.text(.988, .008, "CommunicateWeather", fontsize=7.5, color="#888", ha="right", va="center"); strip(fig, h, OWN[2]["label"]); return fig
+    fig.text(.012, .008, "Rain and melted snow in 6 hours (inches) and pressure. Members that look alike over these days are one storyline, drawn from its most typical member. The percentage counts members; it is not the odds.", fontsize=8.5, color="#333", va="center"); fig.text(.988, .008, "CommunicateWeather", fontsize=7.5, color="#888", ha="right", va="center"); strip(fig, h, OWN[2]["label"]); return fig
 _seg = []
 def outlines():
     import cartopy.feature as cf
