@@ -24,15 +24,17 @@ window.scoreboardPage=async function(){
     return[pills(Object.keys(K).map(x=>[x,x]),S.kind,v=>{S.kind=v;drawTest()},"What to grade"),pills(L.map(x=>[x,x]),S.lead,v=>{S.lead=v;drawTest()},"How far ahead"),h("h3",{text:k.t}),bars(r.map(([n,v])=>[n,v,k.f(v),n===O||n===OS?"me":""]),mx),nt((k.short?"Test on past runs. ":"Test on past runs, July to December 2026. ")+k.src)]});
   drawTest();
 
+  const week=h("div",{hidden:true}),called=h("div",{hidden:true}),locked=h("div",{hidden:true});      // filled by proof.js
   const main=h("div",{class:"sb nounits"},[
     h("section",{class:"sb-two"},[h("div",{class:"sb-say"},[h("h1",{text:"Our model missed the next day’s temperature by 1.3°. The GFS missed by 2.2°."}),
       p("That is a test: runs from July to December 2026 that our model never trained on. Live grades from this week are below."),h("a",{class:"sb-btn",href:"#live",text:"See this week’s live grades"})]),test]),
-    h("section",{class:"sb-two r",id:"live"},[live,liveSay]),storms,town,
+    week,h("section",{class:"sb-two r",id:"live"},[live,liveSay]),called,storms,town,
     h("section",{class:"sb-two",id:"guess"},[h("div",{class:"sb-say"},[h2("Think you can beat the forecast?"),p("Guess tomorrow’s high in your town. Lock it in, come back the day after, and see who was closest."),nt("Your guess stays on this device. Nothing is sent to us.")]),game]),
-    h("section",{class:"sb-sec"},[h("div",{class:"sb-in"},[h2("How the grading works")]),h("ol",{class:"sb-steps"},[["Locked","Each forecast is saved with a time stamp before the weather happens. We don’t change it afterward."],["Checked","Every hour is compared with what the airport weather station measured, at about 115 airports."],["Graded","Every model is graded the same way. Losses stay on the page."]].map(([a,b])=>h("li",{class:"sb-card"},[h("h3",{text:a}),p(b)]))),
+    h("section",{class:"sb-sec"},[h("div",{class:"sb-in"},[h2("How the grading works")]),h("ol",{class:"sb-steps"},[["Locked","Every evening each model’s newest forecast is sealed. Outside services sign the time, so nobody can say we changed it."],["Checked","Highs, lows, rain and snow are compared with the National Weather Service’s official daily reports. The live grades use hourly airport readings."],["Graded","Every model is graded the same way, on the same towns and days. Losses stay on the page."]].map(([a,b])=>h("li",{class:"sb-card"},[h("h3",{text:a}),p(b)]))),
       h("div",{class:"sb-in"},[p("The National Weather Service forecast is saved four times a day and graded the same way. We won’t call our model the best until it has 30 days of live grades."),
-        h("p",{class:"nt"},[h("a",{href:"accuracy.html",text:"See the full accuracy tables"})," · ",h("a",{href:"aimodel.html",text:"How our AI model works"})])])])]);
+        h("p",{class:"nt"},[h("a",{href:"grading.html",text:"Read the full rules"})," · ",h("a",{href:"accuracy.html",text:"See the full accuracy tables"})," · ",h("a",{href:"aimodel.html",text:"How our AI model works"})])])]),locked]);
   app.append(main);
+  window.proofParts({J,V,p,nt,h2,pills,bars,redraw,NM,ME}).then(x=>{week.replaceWith(x.week);x.storms.childElementCount?called.replaceWith(x.storms):called.remove();x.locks.childElementCount?locked.replaceWith(x.locks):locked.remove()}).catch(e=>{console.warn("locked forecasts:",e);week.remove();called.remove();locked.remove()});
 
   J("storms.json").then(L=>storms.replaceChildren(...L.map(s=>h("section",{class:"sb-two"},[h("div",{class:"sb-say"},[h2("Storm report: "+s.title),...s.say.map(t=>p(t))]),h("div",{class:"sb-card"},[h("h3",{text:s.head}),bars(s.rows.map(r=>[r[0],r[2],r[3],r[4]]),s.max),nt(s.note)])])))).catch(()=>storms.remove());
 

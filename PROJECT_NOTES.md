@@ -63,7 +63,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 
 ### Locked forecasts (Dec 30 2026)
 - Wyatt wants the model's accuracy proven in public. `scripts/proof.py` (proof.yml; started by the site builds after 00 UTC, own timer as backup, grading about 15:40 UTC) writes `verif/lock/{first day}.json` once, between 00 and 05 UTC, never again. RFC 3161 stamps from DigiCert and FreeTSA sit next to it (`.digicert.tsr`, `.freetsa.tsr`), and `verif/lock/index.json` lists the fingerprints. **Never edit, replace or delete a lock file, and never grade one stamped after 05 UTC**: the whole point is that nobody can say it was changed. Rules people read: site/grading.html, change both together and say so there.
-- Truth is the NWS daily climate report (IEM cli.json), not the hourly readings verify.py uses. `verif/proof.json` is what the page and the app read, `verif/graded/{day}.csv` has every number, `verif/proof_state.json` keeps the measurements and finished weeks. Check the rules with `python scripts/checks/test_proof.py`.
+- Truth is the NWS daily climate report (IEM cli.json), not the hourly readings verify.py uses. `verif/proof.json` is what the page reads, `verif/graded/{day}.csv` has every number, `verif/proof_state.json` keeps the measurements and finished weeks. Check the rules with `python scripts/checks/test_proof.py`.
 - Models without their own daily high and low get the GFS's shape between times, the same way `towns.py` does it for ours, so nobody loses for being read only every 6 hours.
 
 ### Our MJO forecast (Dec 29 2026)
