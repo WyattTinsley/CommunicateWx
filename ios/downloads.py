@@ -34,7 +34,23 @@ def report(day, vendor, token):
     # Apple blames the vendor number for other mistakes too, so say what each form of the question gets
     for v in ("1_1", ""): c, w = ask(day, vendor, token, v); print(f"  version {v or 'left out'}:", c if isinstance(c, int) else "a report", w)
     c, w = ask(day, "10000000", token, "1_0"); print("  a made-up number:", c, w); print("  the saved number has", len(vendor), "digits; vendor numbers normally have 8")
+    backup(token)
     ak.stop(f"Apple's report for {day}: {got} {why}")
+
+def backup(token):
+    """Apple's other download numbers (App Store analytics) need no vendor number. Asks Apple to start making them once, which takes a day or two, then says what is there."""
+    def api(what, body=None):
+        q = urllib.request.Request(what if what.startswith("https") else "https://api.appstoreconnect.apple.com/v1/" + what, json.dumps(body).encode() if body else None, {"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(q, timeout=60) as r: return json.load(r)["data"]
+        except urllib.error.HTTPError as e: print("  analytics:", e.code, e.read()[:300]); return None
+    have = api(f"apps/{APP}/analyticsReportRequests?filter[accessType]=ONGOING".replace("[", "%5B").replace("]", "%5D"))
+    if have is None: return
+    if not have:
+        r = api("analyticsReportRequests", {"data": {"type": "analyticsReportRequests", "attributes": {"accessType": "ONGOING"}, "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})
+        return print("  analytics: asked Apple to start" if r else "  analytics: not started")
+    for r in api(f"analyticsReportRequests/{have[0]['id']}/reports?limit=200") or []:
+        if "ownload" in r["attributes"]["name"]: print("  analytics:", r["attributes"]["name"], [(i["attributes"]["granularity"], i["attributes"]["processingDate"]) for i in api(f"analyticsReports/{r['id']}/instances?limit=50") or []])
 
 def merge(days, got):
     """Kept days plus the ones just read. A day with no report counts as 0 only once a later day has one."""
