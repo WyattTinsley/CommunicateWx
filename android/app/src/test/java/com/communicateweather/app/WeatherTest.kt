@@ -28,4 +28,19 @@ class WeatherTest {
         assertEquals("Winter Storm Warning", w.alert(now))
         assertNull(w.alert(now + 2 * Weather.HOUR))
     }
+
+    @Test fun readsCanada() {
+        val now = 1_798_595_000_000L   // 2026-12-30 01:43 UTC
+        val w = Weather.readCanada("43.7,-79.4", JSONObject("""{"properties":{"hourlyForecastGroup":{"hourlyForecasts":[{"timestamp":"2026-12-30T02:00:00Z","temperature":{"value":{"en":-8}},"condition":{"en":"Snow"},"iconCode":{"value":30},"lop":{"value":{"en":70}}}]},
+            "forecastGroup":{"forecasts":[{"temperatures":{"temperature":[{"class":{"en":"low"},"value":{"en":-10}}]}}]}}}"""),
+            JSONObject("""{"features":[{"properties":{"alert_name_en":"wind warning","status_en":"ended"}},{"properties":{"alert_name_en":"snowfall warning","status_en":"issued","event_end_datetime":"2026-12-30T04:00:00.000Z","expiration_datetime":null}}]}"""), now)
+        assertEquals(18, w.hours(now)[0].temp)
+        assertEquals(false, w.hours(now)[0].day)
+        assertEquals(70, w.hours(now)[0].chance)
+        assertEquals(14, w.low)
+        assertNull(w.high)
+        assertEquals("Snowfall Warning", w.alert(now))
+        assertNull(w.alert(now + 3 * Weather.HOUR))
+        assertEquals("part", kind("A mix of sun and cloud", true))
+    }
 }

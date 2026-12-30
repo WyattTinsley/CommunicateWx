@@ -1,5 +1,4 @@
 // ---- Sunrise and sunset (Dec 26 2026): today's sun path and every month's first light, sunrise, sunset and last light. Worked out on the phone, nothing to download.
-{
 const mid=(k,z)=>{const u=t=>Date.parse(t.replace(" ","T")+"Z"),w=Date.parse(k+"T00:00Z");let t=w;for(let i=0;i<2;i++)t-=u(new Date(t).toLocaleString("sv-SE",{timeZone:z}))-w;return t};   // when a day starts in the town's time zone
 // ---- the sun's times for any day and place (NOAA's solar equations). alt is how far under the horizon counts: -0.833 for sunrise, -6 for first and last light
 const solar=t=>{const T=(t/864e5-10957.5)/36525,R=Math.PI/180,L=(280.46646+T*(36000.76983+T*.0003032))%360,m=357.52911+T*(35999.05029-.0001537*T),e=.016708634-T*.000042037,C=Math.sin(m*R)*(1.914602-T*.004817)+Math.sin(2*m*R)*(.019993-.000101*T)+Math.sin(3*m*R)*.000289,o=(125.04-1934.136*T)*R,l=(L+C-.00569-.00478*Math.sin(o))*R,ob=(23.439291-T*.0130042+.00256*Math.cos(o))*R,y=Math.tan(ob/2)**2;
@@ -7,6 +6,7 @@ const solar=t=>{const T=(t/864e5-10957.5)/36525,R=Math.PI/180,L=(280.46646+T*(36
 // [comes up, goes down], or "up"/"down" when it stays there all day
 function sunAt(c,k,alt){const d=Date.parse(k+"T00:00Z"),R=Math.PI/180,out=[];for(const s of[1,-1]){let t=d+(720-4*c.lo)*6e4;for(let i=0;i<3;i++){const[dc,eq]=solar(t),x=(Math.sin(alt*R)-Math.sin(c.la*R)*Math.sin(dc))/(Math.cos(c.la*R)*Math.cos(dc));if(x>1)return"down";if(x<-1)return"up";t=d+(720-4*c.lo-eq-s*4*Math.acos(x)/R)*6e4}out.push(t)}return out}
 const sunUp=(c,t)=>{const[dc,eq]=solar(t),R=Math.PI/180,h=((t%864e5)/6e4+eq+4*c.lo)/4-180;return Math.asin(Math.sin(c.la*R)*Math.sin(dc)+Math.cos(c.la*R)*Math.cos(dc)*Math.cos(h*R))/R};
+{
 const sunDay=(c,k)=>{const s=sunAt(c,k,-.833),l=sunAt(c,k,-6),a=Array.isArray(s),b=Array.isArray(l);return{s,l,len:a?s[1]-s[0]:s==="up"?864e5:0,rows:[["First light",b?l[0]:null,l],["Sunrise",a?s[0]:null,s],["Sunset",a?s[1]:null,s],["Last light",b?l[1]:null,l]]}};
 const long=ms=>{const m=Math.round(ms/6e4);return`${m>59||!m?Math.floor(m/60)+" hr ":""}${m?m%60+" min":""}`.trim()},stm=(r,z)=>r[1]!=null?tm(r[1],z):/light/.test(r[0])?(r[2]==="up"?"All night":"None"):r[2]==="up"?"Up all day":"Down all day";
 let smon=null,sG=null,sdr=0;const MO=["January","February","March","April","May","June","July","August","September","October","November","December"];

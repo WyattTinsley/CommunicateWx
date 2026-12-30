@@ -21,7 +21,7 @@ function pins(){const m=M;if(!m||!m.map||m.off)return;if(m.rp)m.rp.remove();m.rp
   m.rp=g.addTo(m.map);vis(m)}
 const vis=m=>{if(!m.rp||!m.fr.length)return;const t=timeAt(m,m.i),on=S.mode!=="sat"&&t<Date.now()+9e5&&t>Date.now()-KEEP;if(on!==m.map.hasLayer(m.rp))m.rp[on?"addTo":"remove"](m.map)};
 {const s=seek;seek=x=>{s(x);if(M)vis(M)};const f=mapInit;mapInit=()=>{f();const m=M;if(!m||!m.map)return;pins();load3();m.map.on("moveend",()=>{if(M===m)pins()});const iv=setInterval(()=>{if(M!==m)return clearInterval(iv);if(!document.hidden)load3()},6e4)}}
-async function townOf(p){await script("learn.js");let b=null;for(const x of await loadPlaces()){const q={la:x[2]/100,lo:x[3]/100},d=km(p,q);if(!b||d<b.d)b={d,n:x[0],st:x[1],...q}}if(!b||b.d>160)throw Error("no town");return b}
+async function townOf(p){const b=await townAt(p.la,p.lo,p.st);if(!b)throw Error("no town");const[n,st,y,x]=b.x,q={la:y/100,lo:x/100},d=km(p,q);if(d>160)throw Error("no town");return{d,n,st,...q}}
 const mineIs=r=>{const me=live();return !!me&&me.la===r.la&&me.lo===r.lo&&me.k===r.k&&Math.abs(r.t-me.t)<12e4},wrong=(r,s)=>r.x&&!mineIs(r)?`<button class="btn q"${s?' style="min-height:44px;width:auto;margin:0;padding:0 14px;font-size:15px"':""} data-flag="${esc(r.x)}" aria-label="This ${WHAT[r.k][1].toLowerCase()} report looks wrong">This looks wrong</button>`:"";
 async function flag3(x){if(!/^[0-9a-f]{16}$/.test(x))return;hid[x]=Date.now();try{localStorage.setItem("cwxapp1.hid",JSON.stringify(hid))}catch(e){}G.L=G.L.filter(r=>r.x!==x);close();pins();toast("Hidden on your phone and flagged");
   try{await fetch(REP+"flag",{method:"POST",body:JSON.stringify({ref:x})})}catch(e){console.warn("flag:",e.message)}}

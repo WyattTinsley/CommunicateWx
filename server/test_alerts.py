@@ -71,6 +71,32 @@ class T(unittest.TestCase):
     def test_failed_send_is_tried_again(self):
         self.store.save(phone()); a = Fake(False); s = alerts.Sender(self.store, a); s.alerts([warning()], time.time()); a.answer = True; s.alerts([warning()], time.time()); s.alerts([warning()], time.time()); self.assertEqual(len(a.out), 2)
 
+    def test_canada(self):
+        now = time.time(); iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(t)); box = {"type": "Polygon", "coordinates": [[[-80, 43], [-79, 43], [-79, 44], [-80, 44], [-80, 43]]]}
+        f = lambda **k: {"geometry": box, "properties": {"alert_name_en": "snowfall warning", "feature_id": "fea1-1", "status_en": "issued", "event_end_datetime": iso(now + 7200), "expiration_datetime": iso(now + 3600), "alert_text_en": "Total  amounts\n15 cm.", "risk_colour_en": "yellow", **k}}
+        F = [f(), f(status_en="ended", feature_id="x"), f(alert_name_en="special weather statement", feature_id="y"), f(event_end_datetime=iso(now - 60), expiration_datetime=None, feature_id="z")]
+        class Web:
+            def get(self, *a, **k): return type("R", (), {"raise_for_status": lambda s: None, "json": lambda s: {"features": F}})()
+        keep, alerts.WEB = alerts.WEB, Web(); a = Fake(); s = alerts.Sender(self.store, a)
+        try:
+            self.store.save(phone()); self.assertEqual(s.canada(now), 0)                      # nobody in Canada: not even asked for
+            tor = {"id": "toronto-on", "n": "Toronto", "st": "ON", "la": 43.71, "lo": -79.4}; self.store.save(alerts.clean(phone(places=[tor])))
+            self.assertEqual(s.canada(now), 1); self.assertEqual(a.out[0]["title"], "Snowfall Warning: Toronto, ON"); self.assertIn("Total amounts 15 cm.", a.out[0]["body"])
+            self.assertEqual(s.canada(now + 120), 0); self.assertEqual(s.alerts([warning()], now), 0)   # once, and US alerts are never looked up for it
+            F[0] = f(risk_colour_en="red"); self.assertEqual(s.canada(now + 240), 1); self.assertIn("Red level.", a.out[1]["body"])
+            F[0] = f(status_en="ended"); s.canada(now + 400); s.canada(now + 8 * 3600); F[0] = f(event_end_datetime=iso(now + 90000)); self.assertEqual(s.canada(now + 9 * 3600), 1)
+        finally: alerts.WEB = keep
+        self.assertEqual(alerts.clean(phone(places=[{"id": "st-johns-nl", "n": "St. John's", "st": "NL", "la": 47.56, "lo": -52.71}]))["places"][0]["lo"], -52.71)
+
+    def test_canada_forecast(self):
+        import canada
+        x = lambda n, c, T, s, long="": {"period": {"textForecastName": {"en": n}}, "temperatures": {"temperature": [{"class": {"en": c}, "value": {"en": T}}]}, "abbreviatedForecast": {"textSummary": {"en": s}}, "textSummary": {"en": long}}
+        P = canada.periods({"forecastGroup": {"timestamp": {"en": "2026-12-29T21:00:00Z"}, "forecasts": [x("Tonight", "low", -10, "Clear"), x("Wednesday", "high", -2, "Chance of flurries", "Cloudy with 40 percent chance of flurries."), x("Wednesday night", "low", -5, "Snow")]}}, "America/Toronto")
+        self.assertEqual([p["startTime"][:13] for p in P], ["2026-12-29T18", "2026-12-30T06", "2026-12-30T18"]); self.assertEqual([p["probabilityOfPrecipitation"]["value"] for p in P], [0, 40, 80])
+        p = {"id": "toronto-on", "n": "Toronto", "st": "ON", "la": 43.71, "lo": -79.4}; self.assertEqual(canada.site(p), ("on-143", "America/Toronto"))
+        n = alerts.daily_note(p, P, True, alerts.dt.datetime(2026, 12, 30, 12, tzinfo=alerts.dt.timezone.utc).timestamp())
+        self.assertEqual(n["title"], "Toronto: high -2° today"); self.assertEqual(n["body"], "Wednesday: chance of flurries, high -2°, 40% chance of rain or snow. Wednesday night: snow, low -5°, 80% chance of rain or snow.")
+
     def test_soon_other_radars(self):
         self.store.save(phone(places=[{"id": "anchorage-ak", "n": "Anchorage", "st": "AK", "la": 61.22, "lo": -149.9}])); a = Fake(); s = alerts.Sender(self.store, a); now = time.time()
         s.soon(Sky(18), now); self.assertEqual(a.out, [])                            # the lower 48's radar says nothing about Alaska
