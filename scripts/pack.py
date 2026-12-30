@@ -73,6 +73,7 @@ def regions_from_index(entry, index):
     for p in entry["params"]:
         rr = {reg: sorted(h) for reg, h in got.get(p["id"], {}).items()}
         if rr: params.append(dict(p, regions=rr))
+    if entry.get("numbers"): params = entry["params"]                         # no pictures (scripts/areas.py): the list is the maker's own
     known = {p["id"] for p in params}
     entry["params"] = params
     return known
