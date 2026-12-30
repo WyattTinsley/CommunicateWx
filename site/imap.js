@@ -277,7 +277,7 @@ let boxes=[],edge=null,REC=[],an=[0,0],sd=0;const free=(x,y,a,b)=>{if(x<4||y<4||
 function lineLabels(g,st){const step=150,d=on.has("dark"),c=d?"#e6eef6":"#17263a",b=d?"#0a121d":"#fff";
   for(let Y=60;Y<h;Y+=step)for(let X=40;X<w;X+=step){let p=null;for(let x=X;x<X+step;x+=5){const q=ll(x,Y),v=at(g,q[0],q[1],bsp);if(v==null){p=null;continue}
     if(p!=null&&Math.floor(v/st)!==Math.floor(p/st)&&Math.abs(v-p)<st){const s=Math.max(Math.floor(v/st),Math.floor(p/st))*st;if(free(x,Y,20,10))tag_(s,x-2,Y,{c,b});break}p=v}}}
-function extremes(g){if(g.hl)return g.hl;const v=g.v,o=[],q=.25/g.dx,qy=.25/g.dy,st=Math.max(1,Math.round(q)),e=.5/g.st;                       // pressure centres: lowest or highest within about 4 degrees
+function extremes(g){if(g.hl)return g.hl;const v=g.v,o=[],q=.25/g.dx,qy=.25/g.dy,st=Math.max(1,Math.round(q)),e=(g.W>700&&g.dx===.5?1:.5)/g.st;                       // pressure centres: lowest or highest within about 4 degrees
   const X0=Math.ceil(4*q),Y0=Math.ceil(4*qy),ring=[];for(let r=1;r<=17;r=r<3?r+1:r+3)for(let t=0;t<16;t++){const a=Math.round(r*q*Math.cos(t*.3927)),b=Math.round(r*.8*qy*Math.sin(t*.3927));if(a||b)ring.push([a,b,r>3])}
   for(let y=Y0;y<g.H-Y0;y+=st)for(let x=X0;x<g.W-X0;x+=st){const c=v[y*g.W+x];if(c===65535)continue;for(const s of[1,-1]){let ok=true;
     for(const[a,b,far]of ring){const X=x+a,Y=y+b;if(X<0||Y<0||X>=g.W||Y>=g.H)continue;const n=v[Y*g.W+X];if(n===65535||s*(n-c)>(far?-e:0)){ok=false;break}}
@@ -311,7 +311,7 @@ function over(){oc.setTransform(1,0,0,1,0,0);oc.clearRect(0,0,$.over.width,$.ove
 function dot(){if(pin){const[x,y]=px(pin.lo,pin.la);oc.beginPath();oc.arc(x,y,7,0,7);oc.fillStyle="#f2a900";oc.fill();oc.lineWidth=3;oc.strokeStyle="#10233a";oc.stroke();boxes.push([x,y,9,9])}}
 const lap=(lo,la)=>{const p=px(lo,la);if(!(run&&run.nh)||p[0]>=0&&p[0]<=w)return p;for(const o of[-360,360]){const q=px(lo+o,la);if(q[0]>=0&&q[0]<=w)return q}return p};      // the same place one trip around the world on, if that is the one in view
 function words(V,d,z){const m=V.map,g=V.g[spec(m).f[0]],PR=V.g.g_msl;
-  if(on.has("hl")&&PR&&!(V.diff&&g===PR))for(const[G1,x,y,s,v]of PR.nh?extremes(PR.nh).filter(e=>{const la=PR.nh.north-e[1]*PR.nh.dy;return la<78&&la>12}).map(e=>[PR.nh,...e]):extremes(PR).map(e=>[PR,...e])){const[X,Y]=lap(G1.west+x*G1.dx,G1.north-y*G1.dy);if(!free(X,Y+8,18,24))continue;const c=s>0?(d?"#7fb0ff":"#1c4fc4"):(d?"#ff7b7b":"#d01f1f"),b=d?"#0a121d":"#fff";tag_(s>0?"H":"L",X,Y,{s:30,w:700,c,b,h:5});tag_(Math.round(v),X,Y+21,{s:13,c,b})}
+  if(on.has("hl")&&PR&&!(V.diff&&g===PR))for(const[G1,x,y,s,v]of PR.nh?extremes(PR.nh).filter(e=>{const la=PR.nh.north-e[1]*PR.nh.dy;return la<78&&la>12&&(e[2]>0?e[3]>1002:e[3]<1020)})       /* a dent in a big high is not a low */.map(e=>[PR.nh,...e]):extremes(PR).map(e=>[PR,...e])){const[X,Y]=lap(G1.west+x*G1.dx,G1.north-y*G1.dy);if(!free(X,Y+8,18,24))continue;const c=s>0?(d?"#7fb0ff":"#1c4fc4"):(d?"#ff7b7b":"#d01f1f"),b=d?"#0a121d":"#fff";tag_(s>0?"H":"L",X,Y,{s:30,w:700,c,b,h:5});tag_(Math.round(v),X,Y+21,{s:13,c,b})}
   if(on.has("nums")&&g){let n=0;const near=z>22;for(const p of towns()){if(p[4]<2&&z<45)break;const lo=p[3]/100,la=p[2]/100,[x,y]=lap(lo,la);if(x<26||y<16||x>w-26||y>h-16)continue;const v=val(V.g,m,lo,la,V);if(v==null)continue;
       const s=V.say?V.say(v,1):show(m,V.g,v,lo,la,1);
       if(!s||!free(x,y,near?34:17,near?17:11))continue;tag_(s,x,y,{s:15,c:d?"#fff":"#10233a",b:d?"#0a121d":"#fff"});if(near)tag_(p[0],x,y+14,{s:11.5,w:500,c:d?"#cfdbe7":"#33475d",b:d?"#0a121d":"#fff",h:3});if(++n>130)break}}
