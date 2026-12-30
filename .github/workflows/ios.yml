@@ -3,7 +3,7 @@ name: iPhone app
 on:
   workflow_dispatch:
   pull_request:
-    paths: ["ios/**", "server/alerts.py", "server/test_alerts.py", ".github/workflows/ios.yml"]
+    paths: ["ios/**", "server/alerts.py", "server/test_alerts.py", "server/radar.py", ".github/workflows/ios.yml"]
 permissions:
   contents: read
 concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: true }
@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q -r server/requirements.txt numpy requests pillow && python server/test_alerts.py
+      - run: pip install -q -r server/requirements.txt numpy scipy requests pillow && python server/test_alerts.py
   test:
     runs-on: macos-26-intel      # the Arm Macs (macos-26) were full on Dec 25 2026: jobs gave up after 15 minutes in line
     timeout-minutes: 45
