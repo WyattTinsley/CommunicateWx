@@ -5,7 +5,6 @@ const{$,el,btn,spec,say}=K,hrs=36e5,R=r=>Date.parse(r.run+"Z"),mode=(...k)=>$.mo
   close=()=>btn("×",()=>K.tool(""),{class:"im-x im-mx","aria-label":"Close this tool"}),
   pills=(label,items)=>el("div",{class:"im-seg",role:"group","aria-label":label},...items.map(([t,on,go])=>{const b=btn(t,go,{"aria-pressed":String(!!on)});return b})),
   field=(label,s)=>el("label",{class:"im-sl"},el("span",{text:label}),s),
-  hour=(d,o={})=>d.toLocaleString([],{weekday:"short",hour:"numeric",...o}),
   shortRun=t=>K.runName(t).replace(/ \w+,/,"");
 
 // ------------------------------------------------------------------ 1. two models, one on each side of a line
@@ -33,7 +32,7 @@ async function cmp(o){
     model:k=>{if(k===b&&!swap){b=K.id}swap=false;runs=new Map();return true},run(){box()},
     async build(v,r){box();v.B=null;if(!b)return v;const q=b,ms=R(r)+v.f*hrs,z=await second(ms);if(!z)return v;const[r2,x]=z,g=Object.keys(v.g).filter(k=>r2.at[x][k]);v.B={map:v.map,f:x,tag:r2.tag,id:q,g:await K.need(x,g,r2),off:Math.round((R(r2)+x*hrs-ms)/hrs)};return v},
     done(v){X.V2=v.B;last=v;move()},
-    title(){const v=last,B2=X.V2,m=K.V.map;$.h.textContent=K.title1(m);$.sub.textContent=B2&&B2.tag===K.V.tag?`Both from the ${K.runName(K.V.tag)} run`:`${K.nameOf(K.V.id)} ${shortRun(K.V.tag)}`+(B2?`, ${K.nameOf(B2.id)} ${shortRun(B2.tag)}`:"");
+    title(){const B2=X.V2,m=K.V.map;$.h.textContent=K.title1(m);$.sub.textContent=B2&&B2.tag===K.V.tag?`Both from the ${K.runName(K.V.tag)} run`:`${K.nameOf(K.V.id)} ${shortRun(K.V.tag)}`+(B2?`, ${K.nameOf(B2.id)} ${shortRun(B2.tag)}`:"");
       A.textContent=K.nameOf(K.V.id);B.textContent=B2?K.nameOf(B2.id)+(B2.off?`, ${Math.abs(B2.off)} h ${B2.off>0?"later":"earlier"}`:""):b?K.nameOf(b)+" has no map at this hour":""},
     off(){line.remove()}});
   if(!X.V2)X.V2={g:null};new ResizeObserver(()=>{if(line.isConnected)move()}).observe($.map);new MutationObserver(()=>{if(line.isConnected){K.draw();requestAnimationFrame(move)}}).observe($.root,{attributes:true,attributeFilter:["class"]});return X}
@@ -158,7 +157,7 @@ function loop(){
   const again=()=>{if(see&&!busy)paint(view,see[0],see[1],small())};
   function stop(){playing=0;play.textContent="Play"}
   async function run(){const me=playing=Date.now()+Math.random();play.textContent="Stop";const H=step();for(let i=0;playing===me&&!gone&&!busy;i=(i+1)%H.length)await Promise.all([show(H[i]).catch(()=>{}),new Promise(r=>setTimeout(r,SPEED[sp][1]))])}
-  let from=null;view.addEventListener("pointerdown",e=>{if(busy)return;from=[e.clientX,e.clientY];view.setPointerCapture(e.pointerId)});view.addEventListener("pointermove",e=>{if(!from)return;const D=dims(),z=D.W/view.getBoundingClientRect().width/2;mv.cx-=(e.clientX-from[0])*z/S.k;mv.cy-=(e.clientY-from[1])*z/S.k;from=[e.clientX,e.clientY];const x=S.k;again();mv.cx=S.x;mv.cy=S.y});for(const t of["pointerup","pointercancel"])view.addEventListener(t,()=>{from=null});
+  let from=null;view.addEventListener("pointerdown",e=>{if(busy)return;from=[e.clientX,e.clientY];view.setPointerCapture(e.pointerId)});view.addEventListener("pointermove",e=>{if(!from)return;const D=dims(),z=D.W/view.getBoundingClientRect().width/2;mv.cx-=(e.clientX-from[0])*z/S.k;mv.cy-=(e.clientY-from[1])*z/S.k;from=[e.clientX,e.clientY];again();mv.cx=S.x;mv.cy=S.y});for(const t of["pointerup","pointercancel"])view.addEventListener(t,()=>{from=null});
   const zoom=q=>{mv.span/=q;mv.wide/=q;again();mv.cx=S.x;mv.cy=S.y};view.addEventListener("wheel",e=>{e.preventDefault();if(!busy)zoom(Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.004))},{passive:false});
   function side(){const pick=(i0,on,f)=>{const s=el("select",{},...all.map((x,i)=>{const o=el("option",{value:i,text:K.mapDay(K.map,K.run.run,x)||K.loc(new Date(R(K.run)+x*hrs))});o.selected=i===i0;return o}));s.onchange=()=>{on(+s.value);side();stop();show(all[a])};return s},n=step().length;
     save.textContent=kind==="gif"?"Save the GIF":"Save the video";

@@ -68,7 +68,6 @@ function meteo(){
     return h("div",{class:"mrunbox"},[h("label",{class:"mrunl"},["Run ",sel]),...msg.map(t=>h("p",{class:"mrunmsg",text:t})),...(["ifs","eps"].includes(b.id)&&typeof euroNote==="function"?[euroNote()]:[])])}
   const fmtDay=(ms,tz)=>{const p=new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"short",day:"numeric",month:"short"}).formatToParts(new Date(ms));const g=t=>p.find(x=>x.type===t).value;return[g("day")+" "+g("month"),g("weekday")]};
   const loc=(ms,tz,o)=>new Intl.DateTimeFormat("en-US",{timeZone:tz,...o}).formatToParts(new Date(ms)).reduce((a,x)=>(a[x.type]=x.value,a),{});
-  function compass(b){return["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(b/22.5)%16]}
   async function draw(){
     if(isEns(S.m))return drawEns();
     if(S.m.src==="aimodel"&&!(S.m.meteo||S.m.hourly||[]).some(s=>s.st===find(S.ap).st))return stage.replaceChildren(h("p",{class:"note",text:`${S.m.name} covers the lower 48 states. Pick an airport there, or another model for this one.`}));
@@ -80,13 +79,12 @@ function meteo(){
     if(["mmq","sfc","winter"].includes(S.ch))return show(D,ap,ch,edSummary(S.ch,D,ap),S.ch==="winter"?"Snow uses a 10:1 snow-to-liquid ratio, and Kuchera adjusts the ratio for how cold the air above the ground is. Freezing rain and sleet are liquid-equivalent totals. Nearest model grid point, not a station observation.":"Values are the nearest model grid point, not a station observation. Totals count from the start of this run.");
     if(S.ch.startsWith("dmr_"))return show(D,ap,ch,...await detMulti(S.ch,a,D,ap));
     if(S.ch==="snd")return show(D,ap,ch,await sounding(a,ap),"GFS model sounding at the nearest grid point on land: temperature (red), dew point (green) and wind (barbs, knots) from the ground up. Where the two lines touch, the air is saturated (cloud). Lines slant right with height; that's normal for this kind of chart.");
-    const t0=run,ms=f=>run+f*3600e3,W=1000,Ht=520,L=62,R=20,Tp=14,B=54,pw=W-L-R,ph=Ht-Tp-B,fmax=Math.max(...hrs);
+    const ms=f=>run+f*3600e3,W=1000,Ht=520,L=62,R=20,Tp=14,B=54,pw=W-L-R,ph=Ht-Tp-B,fmax=Math.max(...hrs);
     const lim=S.ch==="hilo"||S.ch==="precip"?240:fmax;
     const X=f=>L+f/lim*pw;
     const svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart",role:"img","aria-label":ch[1]});
     const nice=(lo,hi,n=7)=>{const span=hi-lo||1,st0=span/n,mag=Math.pow(10,Math.floor(Math.log10(st0))),st=[1,2,2.5,5,10].map(m=>m*mag).find(s=>s>=st0);return{lo:Math.floor(lo/st)*st,hi:Math.ceil(hi/st)*st,st}};
-    const vals=k=>V[k].map(x=>x);
-    let sc;const ser=[];
+    let sc;
     // build series per chart
     const pts=(k,f=true)=>hrs.map((hh,i)=>({f:hh,v:V[k][i]})).filter(p=>p.v!=null&&p.f<=lim);
     if(S.ch==="hilo"){
@@ -123,7 +121,7 @@ function meteo(){
     }
     svg.append(sv("rect",{x:L,y:Tp,width:W-L-R,height:ph,fill:"none",stroke:"#111"}));
     const ig=Date.parse(D.run+"Z"),r=new Date(ig),ut=`${String(r.getUTCHours()).padStart(2,"0")}z ${r.getUTCDate()} ${r.toLocaleString("en-US",{month:"short",timeZone:"UTC"})} ${r.getUTCFullYear()}`;
-    const g=gridPt(ap,.25);S.pos={lat:ap.lat,lon:ap.lon};
+    S.pos={lat:ap.lat,lon:ap.lon};
     stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${S.m.name} ${S.m.res}`})," Init "+ut+" • ",h("b",{text:`${ch[1]} (${ch[2]})`})]),h("div",{},[h("b",{text:ap.n})," • "+S.ap+` [${Math.abs(ap.lat).toFixed(4)}°${ap.lat>=0?"N":"S"}, ${Math.abs(ap.lon).toFixed(4)}°${ap.lon>=0?"E":"W"}${ap.el!=null?", "+ap.el+"ft elev":""}]`]),h("div",{text:`Values from the nearest model grid point on land · times shown in ${tz.replace("_"," ")}`})]),h("div",{class:"mwrap"},[svg,tip]),h("p",{class:"note",text:S.ch==="hilo"||S.ch==="precip"?"Daily highs/lows and precipitation use the 6-hour model windows through day 10. Values are the nearest model grid point, not a station observation.":"Values are the nearest model grid point, not a station observation."}));
   }
 
@@ -267,7 +265,7 @@ function meteo(){
          {t:"PRECIPITATION EVERY 6 HOURS (IN)",h:150,zero:1,min:.1,s:[{type:"bars",a:q6,b:s6?s6.map(v=>v==null?0:v/10):null,c:C.rain,c2:C.snow}]},
          {t:"RUNNING TOTAL, RAIN AND MELTED SNOW (IN)",h:120,zero:1,min:.1,s:[{type:"line",a:q,c:C.rain,w:2.6,end:"″ total"}]}];if(sn&&sn.some(v=>v>=.1))P.push({t:"TOTAL SNOW (IN, 10:1)",h:110,zero:1,min:1,s:[{type:"line",a:sn,c:C.snow,w:2.6,end:"″ snow"}]})}
     else if(kind==="sfc"){
-      const g=at(gust&&gust[gust.length-1]!=null?gust:wind,(a,b)=>a>b),gv=g<0?null:(gust&&gust[gust.length-1]!=null?gust[g]:wind[g]),pm=at(msl,(a,b)=>a<b),tmx=at(t2m,(a,b)=>a>b),tmn=at(t2m,(a,b)=>a<b);
+      const g=at(gust&&gust[gust.length-1]!=null?gust:wind,(a,b)=>a>b),gv=g<0?null:(gust&&gust[gust.length-1]!=null?gust[g]:wind[g]),tmx=at(t2m,(a,b)=>a>b),tmn=at(t2m,(a,b)=>a<b);
       head=[g>=0?`${gust&&gust[gust.length-1]!=null?"Gusts":gust&&gust.some(v=>v!=null)?"Sustained winds":"Winds"} to ${Math.round(gv)} mph ${whenS(hrs[g])}`:"",tmn>=0?`temperatures ${Math.round(t2m[tmn])}° to ${Math.round(t2m[tmx])}°`:""].filter(Boolean).join("; ");
       head=head.charAt(0).toUpperCase()+head.slice(1);
       keys=[[C.hi,"Temp"],[C.dew,"Dew point"],[C.wind,"Wind"],[C.gust,"Gust"]];
@@ -326,7 +324,7 @@ function meteo(){
     const sub=`${ap.n} · ${kind==="mmq"?"next 10 days":"next "+Math.round(lim/24)+" days"} · ${S.m.name} run ${fmtDay(run,tz)[0]}`;
     return edShell(head,sub,keys,svg,dark)}
   function show(D,ap,ch,svg,note){
-    const r=new Date(Date.parse(D.run+"Z")),ut=`${String(r.getUTCHours()).padStart(2,"0")}z ${r.getUTCDate()} ${r.toLocaleString("en-US",{month:"short",timeZone:"UTC"})} ${r.getUTCFullYear()}`,g=gridPt(ap,.25);S.pos={lat:ap.lat,lon:ap.lon};
+    const r=new Date(Date.parse(D.run+"Z")),ut=`${String(r.getUTCHours()).padStart(2,"0")}z ${r.getUTCDate()} ${r.toLocaleString("en-US",{month:"short",timeZone:"UTC"})} ${r.getUTCFullYear()}`;S.pos={lat:ap.lat,lon:ap.lon};
     stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${S.m.name} ${S.m.res}`}),S.m.cmp?" · newest runs: ":" Init "+ut+" • ",h("b",{text:`${ch[3]==="Multi-run"?"Multi-run ":""}${ch[1]}${ch[2]?" ("+ch[2]+")":""}`})]),h("div",{},[h("b",{text:ap.n})," • "+S.ap+` [${Math.abs(ap.lat).toFixed(4)}°${ap.lat>=0?"N":"S"}, ${Math.abs(ap.lon).toFixed(4)}°${ap.lon>=0?"E":"W"}${ap.el!=null?", "+ap.el+"ft elev":""}]`]),h("div",{text:`Values from the nearest model grid point on land · times shown in ${ap.tz.replace("_"," ")}`})]),...(svg?[h("div",{class:"mwrap"},[svg,tip])]:[]),h("p",{class:"note",text:note}),...ownNote());
   }
   // our own models: what they are made from, the same words as under their maps
@@ -385,61 +383,6 @@ function meteo(){
     const sn=z("snow");
     const t24=a=>a&&hrs.map((f,i)=>{const k=hrs.indexOf(f-24);return k<0||a[i]==null||a[k]==null?null:Math.max(0,a[i]-a[k])});
     return{q,sn,snk:z("snowk"),zr:z("zr"),ip:z("ip"),sn6:z("sn6"),q24:t24(q),sn24:t24(sn)}}
-  function summary(kind,D,ap){
-    const hrs=D.hours,V=ap.v,run=Date.parse(D.run+"Z"),tz=ap.tz,ms=f=>run+f*3600e3,T=totalsOf(V,hrs),W=1000,L=70,R=56,pw=W-L-R;
-    if(kind==="mmq"){
-      const cols=hrs.map((f,i)=>i).filter(i=>hrs[i]>0&&hrs[i]<=240),n=cols.length,cw=pw/n,rh=24,Tp=14,hasMx=V.tmax&&V.tmax.some(x=>x!=null);
-      const rowsTop=hasMx?[["TMAX",V.tmax],["TMIN",V.tmin]]:[["TEMP",V.t2m]],bp=250,y1=Tp+rowsTop.length*rh+16,y2=y1+bp+16,Ht=y2+2*rh+58,svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart",role:"img"});
-      const X=k=>L+k*cw,fnt=Math.min(10,cw*.55);
-      const cellRow=(y,label,vals,col,dec)=>{svg.append(txt(L-8,y+rh/2+4,label,"end",11));cols.forEach((i,k)=>{const v=vals?vals[i]:null,c=v==null?null:col(v);svg.append(sv("rect",{x:X(k)+.4,y,width:cw-.8,height:rh,fill:c||"#f4f4f4",stroke:"#fff","stroke-width":.6}));if(v!=null&&cw>=13)svg.append(txt(X(k)+cw/2,y+rh/2+3.5,dec?(v<.005?"0":v.toFixed(v>=10?0:dec)).replace(/^0\./,"."):Math.round(v),"mid",fnt,darkCell(c)?"#fff":"#111"))})};
-      rowsTop.forEach(([lb,vals],r)=>cellRow(Tp+r*rh,lb,vals,tcol,0));
-      // 6-hour QPF bars, split into the snow part (blue) and the rest (green)
-      const q6=cols.map(i=>V.apcp?V.apcp[i]:null),s6=cols.map(i=>T.sn6&&T.sn6[i]!=null?T.sn6[i]/10:0),mx=Math.max(.1,...q6.filter(x=>x!=null)),sc=niceS(0,mx*1.1,5),Y=v=>y1+bp-(v-sc.lo)/(sc.hi-sc.lo)*bp;
-      grid(svg,sc,Y,L,W-R,"in");const yl=txt(16,y1+bp/2,"6-Hour QPF (in)","mid",11);yl.setAttribute("transform",`rotate(-90 16 ${y1+bp/2})`);svg.append(yl,sv("rect",{x:L,y:y1,width:pw,height:bp,fill:"none",stroke:"#111"}));
-      cols.forEach((i,k)=>{const q=q6[k];if(q==null||q<=0)return;const sn=Math.min(q,s6[k]||0),w=Math.max(2,cw*.7),x=X(k)+(cw-w)/2;
-        svg.append(sv("rect",{x,y:Y(q),width:w,height:Y(q-sn)-Y(q),fill:"#3fae49"}),sv("rect",{x,y:Y(sn),width:w,height:Y(0)-Y(sn),fill:"#3f7fd6"}));if(q>=.01&&cw>=13)svg.append(txt(x+w/2,Y(q)-3,q.toFixed(2).replace(/^0\./,"."),"mid",Math.min(9,cw*.5),"#111"))});
-      [["#3fae49","Rain / mix"],["#3f7fd6","Snow (liquid)"]].forEach(([c,nm],j)=>svg.append(sv("rect",{x:L+10+j*130,y:y1+8,width:14,height:8,fill:c}),txt(L+28+j*130,y1+16,nm,"start",12)));
-      cellRow(y2,"Total QPF",T.q,v=>bandCol(v,CQ_LV,CQ_C),2);cellRow(y2+rh,"Total Snow",T.sn,v=>bandCol(v,CS_LV,CS_C),1);
-      let lastD="";cols.forEach((i,k)=>{const p=loc(ms(hrs[i]),tz,{weekday:"short",day:"numeric",month:"numeric",hour:"numeric",hour12:false});const dk=p.month+"/"+p.day;
-        if(k%Math.max(1,Math.round(18/cw))===0)svg.append(txt(X(k)+cw/2,Ht-38,(p.hour==="24"?"00":p.hour)+"","mid",9,"#555"));
-        if(dk!==lastD){svg.append(sv("line",{x1:X(k),x2:X(k),y1:Tp,y2:Ht-30,stroke:"#8a94a0","stroke-opacity":.5}),txt(X(k)+2,Ht-22,dk,"start",11),txt(X(k)+2,Ht-8,p.weekday,"start",11));lastD=dk}});
-      hover(svg,cols.map((i,k)=>({x:X(k)+cw/2,t:`${when(ms(hrs[i]),tz)} (F${hrs[i]}): `+[hasMx?`max ${fmt(V.tmax[i],0)}°F, min ${fmt(V.tmin[i],0)}°F`:`temp ${fmt(V.t2m[i],0)}°F`,`6-h QPF ${fmt(V.apcp&&V.apcp[i],2)} in`,`total QPF ${fmt(T.q[i],2)} in`,T.sn?`total snow ${fmt(T.sn[i],1)} in`:""].filter(Boolean).join(", ")})),L,W-R,Tp,y2+2*rh);
-      return svg}
-    // stacked panels on one time axis
-    const fmax=Math.max(...hrs),X=f=>L+f/fmax*pw,Tp=14,gap=22;
-    const P=kind==="sfc"?[
-      {t:"Temp / Dew Pt (°F)",s:[["t2m","#d9382b","Temperature"],["d2m","#1a9a55","Dew point"]],f32:true,h:150},
-      {t:"Wind / Gust (mph)",s:[["wind","#1f4fd8","Wind"],["gust","#e0402a","Gust",1]],zero:true,h:120,barbs:true},
-      {t:"Cloud Cover (%)",s:[["tcc","#6b7b8c","Cloud cover"]],lo:0,hi:100,area:true,h:100},
-      {t:"Total QPF (in)",s:[["_q","#1a9a55","Total QPF"],["_sn","#2a78d6","Total snow 10:1 (right)",0,1]],zero:true,h:130},
-      {t:"MSLP (hPa)",s:[["msl","#6a3fc4","MSLP"]],h:100}]:[
-      {t:"Temperature (°F)",s:[["t2m","#d9382b","Temperature"],["d2m","#1a9a55","Dew point"]],f32:true,h:140},
-      {t:"6-Hour Snow (in)",s:[["_sn6","#3f7fd6","6-h snowfall (10:1)"]],zero:true,bars:true,h:130},
-      {t:"Total Snow (in)",s:[["_sn","#2a78d6","10:1 ratio"],["_snk","#8a3fc4","Kuchera ratio"]],zero:true,h:150},
-      {t:"Ice Totals (in)",s:[["_zr","#e0206e","Freezing rain"],["_ip","#8646d6","Sleet"]],zero:true,h:120}];
-    const series={_q:T.q,_sn:T.sn,_snk:T.snk,_sn6:T.sn6,_zr:T.zr,_ip:T.ip};
-    const val=k=>series[k]!==undefined?series[k]:V[k];
-    const Ht=Tp+P.reduce((a,p)=>a+p.h+gap,0)+40,svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart",role:"img"});
-    let y=Tp;const Ys=[];
-    P.forEach(p=>{const ph=p.h,y0=y;const main=p.s.filter(s=>!s[4]),alt=p.s.filter(s=>s[4]);
-      const vv=main.flatMap(([k])=>(val(k)||[]).filter(x=>x!=null));if(!vv.length){svg.append(txt(L+pw/2,y0+ph/2,`${p.t}: not available for this model`,"mid",12,"#777"),sv("rect",{x:L,y:y0,width:pw,height:ph,fill:"none",stroke:"#111"}));y+=ph+gap;return}
-      let lo=p.lo!=null?p.lo:p.zero?0:Math.min(...vv),hi=p.hi!=null?p.hi:Math.max(...vv,p.zero?(/QPF|Ice/.test(p.t)?.1:1):-1e9);const sc=p.hi!=null?{lo,hi,st:(hi-lo)/4}:niceS(lo,hi+(hi-lo)*.06||1,4),Yf=v=>y0+ph-(v-sc.lo)/(sc.hi-sc.lo)*ph;
-      grid(svg,sc,Yf,L,W-R,unitOf(p.t));svg.append(txt(14,y0+ph/2,p.t,"mid",11,"currentColor"));svg.lastChild.setAttribute("transform",`rotate(-90 14 ${y0+ph/2})`);
-      if(p.f32&&sc.lo<32&&sc.hi>32)svg.append(sv("line",{x1:L,x2:W-R,y1:Yf(32),y2:Yf(32),stroke:"#2a78d6","stroke-dasharray":"5 4"}));
-      const line=(arr,c,Y,dots)=>{let d="",pen=false;hrs.forEach((f,i)=>{const v=arr[i];if(v==null){pen=false;return}d+=(pen?"L":"M")+X(f).toFixed(1)+","+Y(v).toFixed(1)+" ";pen=true});svg.append(sv("path",{d,fill:"none",stroke:c,"stroke-width":2.2,"stroke-dasharray":dots?"2 3":null}))};
-      main.forEach(([k,c,nm,dots])=>{const a=val(k);if(!a)return;
-        if(p.area){let d="M"+X(hrs[0])+","+Yf(0);hrs.forEach((f,i)=>{if(a[i]!=null)d+=" L"+X(f)+","+Yf(a[i])});d+=" L"+X(hrs[hrs.length-1])+","+Yf(0)+"Z";svg.append(sv("path",{d,fill:c,opacity:.45}))}
-        else if(p.bars){const bw=Math.max(2,pw/fmax*6*.75);hrs.forEach((f,i)=>{if(f>0&&a[i]!=null&&a[i]>0)svg.append(sv("rect",{x:X(f)-bw,y:Yf(a[i]),width:bw,height:Yf(0)-Yf(a[i]),fill:c}))})}
-        else line(a,c,Yf,dots)});
-      if(alt.length){const av=alt.flatMap(([k])=>(val(k)||[]).filter(x=>x!=null));if(av.length){const s2=niceS(0,Math.max(...av,1)*1.06,4),Y2=v=>y0+ph-(v-s2.lo)/(s2.hi-s2.lo)*ph;
-        for(let v=s2.lo;v<=s2.hi+1e-9;v+=s2.st)svg.append(txt(W-R+6,Y2(v)+4,+v.toFixed(1),"start",11,alt[0][1]));alt.forEach(([k,c])=>line(val(k),c,Y2))}}
-      if(p.barbs&&V.wdir){const step=Math.max(1,Math.round(hrs.length/40));hrs.forEach((f,i)=>{if(i%step||V.wdir[i]==null||V.wind[i]==null)return;const a=(V.wdir[i]+180)*Math.PI/180,x0=X(f),yy=y0+ph-10,l=9;svg.append(sv("line",{x1:x0-Math.sin(a)*l/2,y1:yy+Math.cos(a)*l/2,x2:x0+Math.sin(a)*l/2,y2:yy-Math.cos(a)*l/2,stroke:"#111","stroke-width":1.2,"marker-end":"url(#arr)"}))})}
-      p.s.forEach(([k,c,nm],j)=>svg.append(sv("rect",{x:L+8+j*190,y:y0+6,width:14,height:4,fill:c}),txt(L+26+j*190,y0+12,nm,"start",11)));
-      svg.append(sv("rect",{x:L,y:y0,width:pw,height:ph,fill:"none",stroke:"#111"}));Ys.push([y0,ph]);y+=ph+gap});
-    svg.prepend(sv("defs",{},[sv("marker",{id:"arr",viewBox:"0 0 6 6",refX:3,refY:3,markerWidth:4,markerHeight:4,orient:"auto"},[sv("path",{d:"M0,0 L6,3 L0,6 Z",fill:"#111"})])]));
-    days(svg,hrs,ms,tz,fmax,X,Tp,y-gap,Ht,fmtDay,loc);
-    hover(svg,hrs.map((f,i)=>({x:X(f),t:`${when(ms(f),tz)} (F${f}): `+P.flatMap(p=>p.s.map(([k,,nm])=>{const a=val(k);return a&&a[i]!=null?`${nm} ${(+a[i]).toFixed(/QPF|Ice|Snow/.test(p.t)?2:0)}`:""})).filter(Boolean).join(", ")})),L,W-R,Tp,y-gap);
-    return svg}
   const fmt=(v,d)=>v==null?"–":(+v).toFixed(d);
   // ---- Week at a Glance: day cards + temperature / falling / total strips (design option C; dark theme = night version)
   const GICON={sun:'<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
@@ -474,7 +417,7 @@ function meteo(){
       return h("div",{class:"gcard"},[h("div",{class:"gday",text:lab}),h("div",{class:"gdate",text:new Intl.DateTimeFormat("en-US",{timeZone:tz,month:"short",day:"numeric"}).format(new Date(o.ms))}),gico(ic,col),
         h("div",{class:"gkind",text:kind}),h("div",{class:"gtemp"},[h("b",{text:Math.round(o.hi)+"°"}),h("span",{text:" / "+Math.round(o.lo)+"°"})]),chip])}));
     // strips
-    const keep=new Set(days.map(o=>o.k)),ii=idx.filter(i=>keep.has(dk(ms(hrs[i])))),n=ii.length,W=1000,L=78,R=14,cw=(W-L-R)/Math.max(n,1),dry=dark?"#1c2a38":"#e8eef4",ink=dark?"#e6eef5":"#0e1b2a",sep=dark?"#0b121a":"#ffffff";
+    const keep=new Set(days.map(o=>o.k)),ii=idx.filter(i=>keep.has(dk(ms(hrs[i])))),n=ii.length,W=1000,L=78,R=14,cw=(W-L-R)/Math.max(n,1),dry=dark?"#1c2a38":"#e8eef4",sep=dark?"#0b121a":"#ffffff";
     const svg=sv("svg",{viewBox:`0 0 ${W} 250`,class:"mchart gstrip",role:"img","aria-label":"Temperature, what's falling and running total through the week"});
     const X=k=>L+k*cw;
     svg.append(txt(L-10,24,"Temp","end",13,"currentColor"),txt(L-10,82,"Falling","end",13,"currentColor"),txt(L-10,150,"Total","end",13,"currentColor"));
@@ -540,7 +483,6 @@ function meteo(){
   const isCtl=m=>m==="0"||m==="c00"||m==="000";
   const QPF_LV=[.01,.05,.1,.25,.5,.75,1,1.5,2,3,4,6],QPF_C=["#e3f7d9","#b5e6a3","#7cce6a","#3fae49","#1c8a4a","#2a78d6","#1d4fb8","#5a3fc4","#8d3fc4","#c04fc0","#e06aa8","#f2a6c8"];
   const SNW_LV=SNOW_SCALE.lv,SNW_C=SNOW_SCALE.c;
-  const colorFor=(v,lv,cs)=>{let c=null;lv.forEach((t,i)=>{if(v>=t)c=cs[i]});return c};
   const quant=(a,q)=>{const s=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y);if(!s.length)return null;const i=(s.length-1)*q,lo=Math.floor(i);return s[lo]+(s[Math.min(lo+1,s.length-1)]-s[lo])*(i-lo)};
   const avg=a=>{const s=a.filter(x=>x!=null&&isFinite(x));return s.length?s.reduce((x,y)=>x+y,0)/s.length:null};
   function derived(D,A,kind){ // kind: raw | cum | t24
@@ -554,7 +496,6 @@ function meteo(){
   async function drawEns(){
     const m=S.m,E=m.ensmeteo,a=find(S.ap);if(!a)return;
     const okv=c=>!E.vars||E.vars.includes(EVAR(c[0])),ch=EFLAT.find(c=>c[0]===S.ch&&okv(c))||EFLAT.find(okv)||EFLAT[0],tz=a.tz,v=EVAR(ch[0]);
-    const W=1000,L=62,R=20,Tp=14,pw=W-L-R;
     let svg,note="Each line or row is one ensemble member at the nearest model grid point (not a station observation). Snow uses a 10:1 snow-to-liquid ratio.";const own=m.id==="cwxaiens"?" Our ensemble puts NOAA's GEFS (G), the Euro ensemble (E) and the Euro AI ensemble (A) together, with each model's usual temperature miss taken out. An experimental model, not an official forecast. Made from NOAA and ECMWF open data (CC BY 4.0), modified.":"";
     const fmtRun=ms=>{const r=new Date(ms);return`${String(r.getUTCHours()).padStart(2,"0")}z ${r.getUTCMonth()+1}/${r.getUTCDate()}`};
     const run=tagMs(E.tag);
@@ -580,7 +521,6 @@ function meteo(){
         else svg=memberGrid({cols:hrs.map(f=>({ms:ms(f),f})),vals:derived(D,A,"raw")},mem,tz,c,ch,m);
       }
     }catch(e){svg=null;note="No ensemble data for this airport yet ("+e.message+"). The next build should add it."}
-    const g=gridPt(a,parseFloat(m.res)||.5);
     stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${m.name} ${m.res}`})," Init "+fmtRun(run)+" • ",h("b",{text:`${ch[3]==="Member View & Mean"?"Member View & Mean – ":ch[3]==="Multi-run"?"Multi-run ":ch[3]==="Spread"?"Spread – ":""}${ch[1]} (${ch[2]})`})]),
       h("div",{},[h("b",{text:a.n})," • "+S.ap+` [${Math.abs(a.lat).toFixed(4)}°${a.lat>=0?"N":"S"}, ${Math.abs(a.lon).toFixed(4)}°W${a.el!=null?", "+a.el+"ft elev":""}]`]),
       h("div",{text:`Nearest ${m.res} grid point on land · ${E.n} members · times shown in ${tz.replace("_"," ")}`})]),
@@ -734,28 +674,6 @@ function meteo(){
     return svg}
   // Member View & Mean for rain and snow: one column per day, one dot per member (not a member-by-time grid),
   // with the middle 80% as a soft bar, the median as a line, and the chance of a meaningful amount on top.
-  function matrix(series,hrs,mem,ms,tz,snow,is24){
-    const cols=hrs.map((f,j)=>j).filter(j=>series.some(r=>r[j]!=null)&&(is24?hrs[j]>=24:hrs[j]>0));
-    const n=mem.length,rh=Math.max(7,Math.min(12,Math.floor(440/n))),W=1000,L=62,R=20,Tp=14,top=rh*n,gap=40,bot=200,Ht=Tp+top+gap+bot+54,pw=W-L-R,cw=pw/cols.length,svg=frame(Ht);
-    const lv=snow?SNW_LV:QPF_LV,cs=snow?SNW_C:QPF_C,dec=snow?1:2;
-    svg.append(sv("rect",{x:L,y:Tp,width:pw,height:top,fill:"#fff",stroke:"#111"}));
-    mem.forEach((mm,i)=>{const y=Tp+i*rh;if(i%Math.ceil(12/rh*1.2)===0||isCtl(mm))svg.append(txt(L-6,y+rh-1,isCtl(mm)?"ctl":mm.replace(/^p|^0+(?=\d)/,""),"end",Math.min(10,rh),"#444"));
-      cols.forEach((j,k)=>{const v=series[i][j];if(v==null)return;const c=colorFor(v,lv,cs);if(!c)return;const x=L+k*cw;
-        svg.append(sv("rect",{x:x+.3,y:y+.3,width:cw-.6,height:rh-.6,fill:c}));if(cw>=20&&rh>=9)svg.append(txt(x+cw/2,y+rh-2,v.toFixed(v>=10?0:1),"mid",Math.min(8,rh-1),darkCell(c)?"#fff":"#111"))})});
-    // summary panel: mean, control, min-max whiskers
-    const y0=Tp+top+gap,stats=cols.map(j=>{const c=series.map(r=>r[j]);return{j,mean:avg(c),min:quant(c,0),max:quant(c,1),ctl:mem.findIndex(isCtl)>=0?c[mem.findIndex(isCtl)]:null}});
-    const hi=Math.max(...stats.map(s=>s.max||0),snow?1:.1),sc=niceS(0,hi*1.05,5),Y=v=>y0+bot-(v-sc.lo)/(sc.hi-sc.lo)*bot,X=k=>L+k*cw+cw/2;
-    grid(svg,sc,Y,L,W-R,snow?"sn":"in");svg.append(sv("rect",{x:L,y:y0,width:pw,height:bot,fill:"none",stroke:"#111"}));
-    stats.forEach((s,k)=>{if(s.min!=null)svg.append(sv("line",{x1:X(k),x2:X(k),y1:Y(s.min),y2:Y(s.max),stroke:"#333","stroke-width":1}),sv("line",{x1:X(k)-2,x2:X(k)+2,y1:Y(s.max),y2:Y(s.max),stroke:"#333"}))});
-    const line=(key,c,w)=>{let d="",pen=false;stats.forEach((s,k)=>{if(s[key]==null){pen=false;return}d+=(pen?"L":"M")+X(k)+","+Y(s[key])+" ";pen=true});svg.append(sv("path",{d,fill:"none",stroke:c,"stroke-width":w}));stats.forEach((s,k)=>{if(s[key]!=null)svg.append(sv("circle",{cx:X(k),cy:Y(s[key]),r:w,fill:c}))})};
-    line("ctl","#1f4fd8",1.6);line("mean","#1a9a55",2);
-    [["#1f4fd8","Control"],["#1a9a55","Mean"],["#333","Min–max"]].filter(x=>x[1]!=="Control"||mem.some(isCtl)).forEach(([c,nm],i)=>svg.append(sv("rect",{x:L+10+i*110,y:y0+8,width:14,height:4,fill:c}),txt(L+28+i*110,y0+14,nm,"start",12)));
-    // time labels under both panels
-    let lastDay="";cols.forEach((j,k)=>{const p=loc(ms(hrs[j]),tz,{weekday:"short",day:"numeric",hour:"numeric",hour12:false});if(k%Math.max(1,Math.round(24/(hrs[1]-hrs[0])/ (cw<14?1:2)))===0){svg.append(txt(X(k),Ht-30,`${p.day}-${p.hour}`,"mid",10));if(p.weekday!==lastDay){svg.append(txt(X(k),Ht-14,p.weekday,"mid",11));lastDay=p.weekday}}});
-    // colour key
-    lv.forEach((t,i)=>{const x=W-R-(lv.length-i)*28;svg.append(sv("rect",{x,y:y0-30,width:28,height:10,fill:cs[i]}),txt(x+14,y0-34,String(t),"mid",9))});
-    hover(svg,stats.map((s,k)=>({x:X(k),t:`${when(ms(hrs[s.j]),tz)} (F${hrs[s.j]}): ${is24?"24 h":"total"} mean ${s.mean==null?"–":s.mean.toFixed(dec)}, min ${s.min==null?"–":s.min.toFixed(dec)}, max ${s.max==null?"–":s.max.toFixed(dec)}${s.ctl!=null?", control "+s.ctl.toFixed(dec):""} in`})),L,W-R,Tp,y0+bot);
-    return svg}
   function boxes(series,hrs,ms,tz,unit,dec){
     const W=1000,Ht=520,L=62,R=20,Tp=14,B=54,pw=W-L-R,ph=Ht-Tp-B,svg=frame(Ht);
     const js=hrs.map((f,j)=>j).filter(j=>hrs[j]>0&&hrs[j]%24===0);

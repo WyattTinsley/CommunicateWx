@@ -1,0 +1,36 @@
+name: Check the code
+# Runs on every pull request and every change on main: script and page mistakes, unknown names in the Python, the tests, and
+# every page opened on a desktop and a phone size. The site build (update.yml) runs the quick page check again before publishing.
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths: ["site/**", "scripts/**", "server/**", ".github/workflows/**"]
+  workflow_dispatch:
+concurrency: { group: "check-${{ github.ref }}", cancel-in-progress: true }
+permissions:
+  contents: read
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: python scripts/checks/check_site.py
+      - run: pip install -q ruff==0.14.0 -r server/requirements.txt numpy scipy requests pillow boto3 fonttools brotli
+      - name: Python that can't run (typing mistakes, names that don't exist)
+        run: ruff check --isolated --select E9,F63,F7,F82 scripts server ios
+      - run: python server/test_social.py
+      - run: python server/test_alerts.py
+      - run: python scripts/checks/test_proof.py
+      - name: The phone app still packs      # it is made from site/phone.* and stops if a change there breaks it
+        run: python ios/prepare.py && python ios/prepare.py --android
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd "$RUNNER_TEMP" && npm init -y >/dev/null && npm i --silent playwright@1.57.0 leaflet@1.9.4 && npx playwright install --with-deps --only-shell chromium
+      - run: NODE_PATH="$RUNNER_TEMP/node_modules" node scripts/checks/open_pages.js

@@ -4,7 +4,7 @@ const APPV=(()=>{try{return new URL(document.currentScript.src).searchParams.get
 // GitHub Pages has no /app/ (extra slash): its 404 page loads this script, so send people on to the app page.
 if(location.pathname==="/app/")location.replace("/app"+location.search);
 // One look for everyone (the old look and ?look=old were retired Dec 19, 2026)
-const NL=true;try{localStorage.removeItem("cwx.look")}catch(e){}
+try{localStorage.removeItem("cwx.look")}catch(e){}
 document.documentElement.classList.add("nl");if(!document.getElementById("nlcss")){const l=document.createElement("link");l.rel="stylesheet";l.href="newlook.css?v="+APPV;document.head.append(l)}
 async function verCheck(){try{const L=await(await fetch("data/live.json?t="+Date.now(),{cache:"no-store"})).json();
   if(L&&L.app&&APPV&&L.app>APPV){const k="cwxReload"+L.app;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}
@@ -612,7 +612,6 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     // complete = every hour of the run is in. Hours are drawn in parallel, so the last one can land before the middle ones:
     // the last hour alone only counts when the model's own hour count says nothing is missing (some maps have no hour 0).
     const lastAll=all[all.length-1],lastHave=Math.max(0,...have),whole=!(m.all_n>0&&m.nh>=0)||m.old||m.nh>=m.all_n,done=have.size>=all.length||(lastHave>=lastAll&&whole);
-    const rd=new Date(r0),runLab=`${String(rd.getUTCHours()).padStart(2,"0")}Z ${rd.toLocaleString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}`;
     // Run menu: the newest run plus the last few, kept on R2
     const live=m.live||m,rl=t=>{const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10)));return`${t.slice(8,10)}Z ${d.toLocaleString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}`};
     const o2=live.alt||live.older,tags=[...new Set([live.tag,live.older&&live.older.tag,...(live.prev||[]).map(p=>p.tag),...((o2&&o2.prev)||[]).map(p=>p.tag)].filter(Boolean))].sort().reverse().slice(0,8);

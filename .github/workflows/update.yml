@@ -123,6 +123,16 @@ jobs:
       RUNS: ${{ needs.plan.outputs.runs }}
     steps:
       - uses: actions/checkout@v4
+      - name: Check the pages before publishing   # a broken page never goes live: the last version that passes is published, so the weather keeps updating
+        run: |
+          python3 scripts/checks/check_site.py && exit 0
+          git fetch -q --depth 60 origin "$GITHUB_SHA"
+          for c in $(git log --format=%h -n 15 --skip 1 -- site); do
+            git rm -rqf site && git checkout -q "$c" -- site && python3 scripts/checks/check_site.py || continue
+            echo "::error::The newest site files have a mistake, so the pages from $c were published instead. The first lines of this step say what to fix."
+            exit 0
+          done
+          exit 1
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - uses: actions/cache@v4       # the whole installed Python (cartopy, xarray, eccodes...): restores in seconds instead of a ~25 s install
@@ -169,14 +179,6 @@ jobs:
         run: |
           cd site && npx -y esbuild@0.24.0 app.js airport.js mapx.js sounding.js learn.js tools.js imap.js implus.js meteo.js smooth.js radar.js forecast.js snow.js box.js outlooks.js phone.js getapp.js phone.css getapp.css style.css newlook.css imap.css --minify --outdir=.min --log-level=warning \
             && for f in .min/*; do mv "$f" "./$(basename "$f")"; done; rm -rf .min; ls -la *.js style.css | awk '{print $5, $9}'
-      - name: Test copy (hidden, at communicatewx.com/test/)   # edits waiting for Wyatt's OK; delete this step to stop publishing it
-        continue-on-error: true
-        timeout-minutes: 3
-        env: { TEST_BRANCH: claude/project-thread-jt7efs }
-        run: |
-          git fetch -q --depth 1 origin "$TEST_BRANCH" || { echo "no test branch"; exit 0; }
-          mkdir -p /tmp/tb && git archive FETCH_HEAD site | tar -x -C /tmp/tb
-          python scripts/test_copy.py /tmp/tb/site /tmp/testcopy "$(git rev-parse --short FETCH_HEAD)" && rm -rf site/test && mv /tmp/testcopy site/test
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
       - run: sleep 30   # let GitHub finish registering the uploaded site package
