@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **Social stats: Facebook is live again, every minute.** It now comes from Facebook's own data service with a key for the Page, instead of the public page that kept turning us away. Facebook views are exact now, not rounded (server/facebook.py).
 - **Social stats: more exact view counts.** Views show every digit like the followers do, and two decimals from a million up (2.35M).
 - **Social stats: total views no longer drop** when a big video gets pushed off Facebook's or TikTok's list of the newest 10. It stays in the total with its last count, and the history is repaired. Facebook is now asked every 10 minutes, because it turned the server away again (server/social.py).
 - **The short-range model forecasts its own wind.** It used the HRRR's until now. In a test on 379 past forecasts it hadn't seen, the average wind miss went from 2.8 to 2.2 mph, and it caught more of the 20 mph winds with fewer false alarms (scripts/blend/hires.py).
