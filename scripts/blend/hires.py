@@ -17,6 +17,7 @@ LAT = np.arange(24, 50.01, .03); LON = np.arange(-126, -64.99, .03); LAST = 48; 
 S = {("TMP", "2 m above ground"): "t2", ("DPT", "2 m above ground"): "d2", ("UGRD", "10 m above ground"): "u", ("VGRD", "10 m above ground"): "v", ("GUST", "surface"): "gu", ("CAPE", "surface"): "cape", ("TCDC", "entire atmosphere"): "cl", ("HPBL", "surface"): "pbl", ("REFC", "entire atmosphere"): "refc", ("MSLMA", "mean sea level"): "msl", ("HGT", "500 mb"): "z5", ("HGT", "1000 mb"): "z10"}
 A = {("TMP", "925 mb"): "t925", ("DPT", "925 mb"): "d925", ("TMP", "850 mb"): "t850", ("DPT", "850 mb"): "d850", ("TMP", "700 mb"): "t700", ("DPT", "700 mb"): "d700", ("UGRD", "850 mb"): "u850", ("VGRD", "850 mb"): "v850", ("DZDT", "700 mb"): "w700"}
 G = {("TMP", "2 m above ground"): "t2", ("DPT", "2 m above ground"): "d2", ("GUST", "surface"): "gu", ("TMP", "925 mb"): "t925", ("RH", "925 mb"): "r925", ("TMP", "850 mb"): "t850", ("RH", "850 mb"): "r850", ("TMP", "700 mb"): "t700", ("RH", "700 mb"): "r700"}
+E = {("TMP", "surface"): "skin", ("MSTAV", "0 m underground"): "wet", ("SNOD", "surface"): "snod", ("SNOWC", "surface"): "snowc", ("VEG", "surface"): "veg", ("DSWRF", "surface"): "sun", ("DLWRF", "surface"): "dlw", ("LCDC", "low cloud layer"): "lc", ("MCDC", "middle cloud layer"): "mc", ("HCDC", "high cloud layer"): "hc", ("VIS", "surface"): "vis"}   # the ground and the sky, for temperature, dew point and gusts
 HACC = {"APCP": "tp", "WEASD": "we", "FRZR": "fz", "ASNOW": "as"}
 
 def grid(b):
@@ -76,7 +77,7 @@ def read1(h):
     """Everything about one hour, on our grid. The HRRR has to be there; the others when they are out."""
     f = f"{DIR}/in{h}.npz"
     if os.path.exists(f): return
-    o = {}; full = h % 6 == 0; H = pieces(extra.url("hrrr", run, h), h, {**S, **(A if full else {})}, HACC)
+    o = {}; full = h % 6 == 0; H = pieces(extra.url("hrrr", run, h), h, {**S, **(A if full else {}), **(E if h % 3 == 0 else {})}, HACC)
     if "t2" not in H or "tp" not in H: raise IOError(f"HRRR hour {h} isn't complete")
     for k, b in H.items():
         if k in ("t2", "tp", "as", "refc") and h % 3 == 0: o[f"h_{k}"], o[f"h_{k}m"], o[f"h_{k}w"], x = where.fine(b, True); o.update({"h_tpx": x} if k == "tp" else {})
@@ -108,9 +109,10 @@ def ask(k, F, names, at=None, fill=0., n=2):
     return np.concatenate([m.predict(np.stack([F[q][i:i + 250000] for q in names], 1), num_threads=n) for i in range(0, len(F[names[0]]), 250000)])
 def step(h):
     """Our own temperature, dew point and gust every 3 hours, and the 6 hours' precipitation and snowfall."""
-    v = run + timedelta(hours=h); doy = v.timetuple().tm_yday; o = {}; F = feat.step(value, where.P, h, v.hour, doy, False); N = list(F)
+    v = run + timedelta(hours=h); doy = v.timetuple().tm_yday; o = {}; F = feat.step(value, where.P, h, v.hour, doy, False)
+    for k in E.values(): e = value("h_" + k, h); F["e_" + k] = np.full(where.lat.size, np.nan, "f4") if e is None else e - value("h_t2", h) if k == "skin" else np.minimum(e, 2e4) if k == "vis" else e
     mean = lambda q: np.nanmean(np.stack([F[m + q] for m in "hgai"]), 0)
-    for k, base, own in (("t2", F["tm"], "ht"), ("d2", mean("d"), "hd"), ("gust", np.nanmean(np.stack([F["hg"], F["gg"]]), 0), "hg")): o["c_" + k] = (base + ask(k, F, N) - F[own]).astype("f4")
+    for k, base, own in (("t2", F["tm"], "ht"), ("d2", mean("d"), "hd"), ("gust", np.nanmean(np.stack([F["hg"], F["gg"]]), 0), "hg")): o["c_" + k] = (base + ask(k, F, learned(k).feature_name()) - F[own]).astype("f4")
     windy = F["hg"] + o["c_gust"] > 5
     hi = base + ask("gusthi", F, learned("gusthi").feature_name(), windy); r = np.clip((hi * 2.237 - 25) / 15, 0, 1) * windy; o["c_gust"] = (o["c_gust"] * (1 - r) + (hi - F["hg"]) * r).astype("f4")      # the best guess alone misses 7 in 10 strong gusts: lean to the high side from 25 mph up
     if h % 6 == 0:
