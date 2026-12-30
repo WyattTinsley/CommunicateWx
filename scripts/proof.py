@@ -373,5 +373,6 @@ def main():
     finally: put_json(f"{PRE}lock/index.json", led, cache="public, max-age=300")
     out = publish(dt.datetime.utcnow(), led, state); put_json(f"{PRE}proof_state.json", state, cache="no-cache"); put_json(f"{PRE}proof.json", out)
     print("weeks:", [(w["from"], len(w["graded"]), w["done"]) for w in out["weeks"]], "storms:", [(s["id"], s["done"]) for s in out["storms"]], "locks:", len(led))
+    if now.hour < 5 and not any(x["day"] == now.strftime("%Y-%m-%d") and in_time(x) for x in led): sys.exit("today's lock isn't made and stamped yet")      # a failed run is started again by the next site build
 
 if __name__ == "__main__": main()
