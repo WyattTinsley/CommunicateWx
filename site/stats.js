@@ -32,7 +32,7 @@ start((D,A)=>{
   $("sites").innerHTML=chosen("site").map(([k,name,who])=>{
     const s=S[k];let big="–",lab="",none="",draw=null;
     if(!s)none="Not read yet.";else{
-      const F=hist(k),V=hist(k,2),newest=k==="yt"?"all videos":"newest 10 videos";
+      const F=hist(k),V=hist(k,2),newest=k==="yt"?"all videos":"videos since Dec 23";
       const cut=a=>{const b=a.filter(p=>p[0]>=from);return b.length&&a[0][0]<from?[[from,count(a,from)],...b]:b};
       const gain=a=>{const t=Math.max(from,a[0][0]);return[a[a.length-1][1]-count(a,t),D.at-t<days*DAY*.95?`since ${day(t)}`:days===1?"in 24 hours":`in ${days} days`]};
       const signed=x=>`${x<0?"−":"+"}${n(Math.abs(x))}`;
@@ -49,7 +49,7 @@ start((D,A)=>{
       if(show==="l"){lab="likes";if(s.l==null)none=`${name} doesn't show total likes on its public page.`;else{const a=hist(k,3);big=n(s.l);draw=b=>lines(b,k,cut(a),"likes")}}
     }
     if(draw)jobs.push([k,draw]);
-    const late=s&&D.at-s.at>600;
+    const late=s&&D.at-s.at>1500;
     return`<article class="card site"><h2><i class="dot" style="background:var(--${k})"></i>${name}</h2><b class="big">${big}</b><span class="lab">${lab}</span>${draw?`<div class="plot" data-k="${k}"></div>`:`<div class="none">${none}</div>`}
 <div class="foot"><span class="${late?"old":""}">${s?late?`Last read ${ago(D.at-s.at)}`:`Read ${clock(s.at)}`:""}</span><span><a href="${LINKS[k][0]}" target="_blank" rel="noopener">Profile</a> · <a href="${LINKS[k][1]}" target="_blank" rel="noopener">Full analytics</a></span></div></article>`}).join("");
   for(const[k,d]of jobs)d(document.querySelector(`.plot[data-k="${k}"]`));
