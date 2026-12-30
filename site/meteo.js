@@ -575,7 +575,7 @@ function meteo(){
           if(c==="mv_tmax"||c==="mv_tmin")g=await daily(c==="mv_tmax"?"max":"min");
           else{const kind=/qpft|snowt/.test(c)?"cum":/24/.test(c)?"t24":"raw";const ser=derived(D,A,kind),js=hrs.map((f,j)=>j).filter(j=>(kind==="t24"?hrs[j]>=24:kind==="cum"?hrs[j]>0:true)&&ser.some(r=>r[j]!=null));
             g={cols:js.map(j=>({ms:ms(hrs[j]),f:hrs[j]})),vals:ser.map(r=>js.map(j=>r[j]))}}
-          svg=memberGrid(g,mem,tz,c,ch,m);note="Each row is one ensemble member (control first), each column a time; the top row is the average of all members. The chart underneath shows the mean, the control and the spread. Values are the nearest model grid point on land, not a station observation."+(/snow/.test(c)?" Snow uses a 10:1 ratio.":"");}
+          svg=memberGrid(g,mem,tz,c,ch,m);note="Each row is one ensemble member"+(mem.some(isCtl)?" (control first)":"")+", each column a time; the top row is the average of all members. The chart underneath shows the mean"+(mem.some(isCtl)?", the control":"")+" and the spread. Values are the nearest model grid point on land, not a station observation."+(/snow/.test(c)?" Snow uses a 10:1 ratio.":"");}
         else if(c.startsWith("spread")){note="Each box shows how the members spread out for the total through that day: dark box 25th–75th percentile, light box 10th–90th, whiskers the lowest and highest member, line the median, dot the mean.";svg=ensBoxes(derived(D,A,"cum"),hrs,ms,tz,ch[2],v==="snow"?1:2,ch[1],m);}
         else svg=memberGrid({cols:hrs.map(f=>({ms:ms(f),f})),vals:derived(D,A,"raw")},mem,tz,c,ch,m);
       }
@@ -598,7 +598,7 @@ function meteo(){
     let head=o.name;
     if(o.plume&&fin.length){const s=fin.slice().sort((a,b)=>a-b),q=p=>s[Math.round(p*(s.length-1))];head=`${o.name.replace(/ \(10:1\)| Plume/g,"")}: most ${o.m.name} members end with ${fmtN(q(.1),o.dec)}–${fmtN(q(.9),o.dec)} ${o.unit}, average ${fmtN(avg(fin),o.dec)}`}
     else if(o.f32){const mn=hrs.map((f,j)=>avg(series.map(r=>r[j])));const lo=Math.min(...mn.filter(x=>x!=null)),hi=Math.max(...mn.filter(x=>x!=null));head=`Average of all ${o.m.name} members runs from ${Math.round(lo)}° to ${Math.round(hi)}°`}
-    return wrapEd(svg,head,`${mem.length} members · one line each · thick line is the average`,[["ink","Mean"],["lo","Control"],["mute","Members"]])}
+    return wrapEd(svg,head,`${mem.length} members · one line each · thick line is the average`,[["ink","Mean"],...(mem.some(isCtl)?[["lo","Control"]]:[]),["mute","Members"]])}
   function ensBoxes(series,hrs,ms,tz,unit,dec,name,m){const svg=boxes(series,hrs,ms,tz,unit,dec),last=hrs.length-1,fin=series.map(r=>r[last]).filter(x=>x!=null).sort((a,b)=>a-b);
     const head=fin.length?`${name}: half of the ${m.name} members end between ${fmtN(quant(fin,.25),dec)} and ${fmtN(quant(fin,.75),dec)} ${unit}`:name;
     return wrapEd(svg,head,"Running total through the end of each day",[["lo","25th–75th"],["hi","Mean"]])}
@@ -638,7 +638,7 @@ function meteo(){
     const LW=58,left=sv("svg",{viewBox:`0 0 ${LW} ${Ht}`,width:LW,height:Ht,class:"mgleft"});left.append(sv("rect",{x:0,y:0,width:LW,height:Ht,fill:C.bg}));
     const lt=(y,t,b,col)=>{const e=txt(LW-8,y,t,"end",11,col||C.ink);if(b)e.setAttribute("font-weight","700");left.append(e)};
     lt(top-MG-MR/2+4,"Mean",true);
-    order.forEach((i,r)=>{if(rh<10&&!isCtl(mem[i])&&r%5)return;lt(top+r*rh+rh/2+(rh<10?3:4),isCtl(mem[i])?"Control":String(+String(mem[i]).replace(/\D/g,"")||mem[i]),isCtl(mem[i]),isCtl(mem[i])?C.ink:C.mute)});
+    order.forEach((i,r)=>{if(rh<10&&!isCtl(mem[i])&&r%5)return;lt(top+r*rh+rh/2+(rh<10?3:4),isCtl(mem[i])?"Control":/^[GEA]\d+$/.test(mem[i])?mem[i]:String(+String(mem[i]).replace(/\D/g,"")||mem[i]),isCtl(mem[i]),isCtl(mem[i])?C.ink:C.mute)});
     const y0=top+gh+SG,mx=Math.max(...g.vals.flat().filter(x=>x!=null)),mn=Math.min(...g.vals.flat().filter(x=>x!=null));
     const zero=!/t2m|tmax|tmin|t850|z500/.test(c),sc=niceS(zero?0:mn,Math.max(mx,zero?(dec===2?.1:1):mn+1),4),Y=v=>y0+SH-(v-sc.lo)/(sc.hi-sc.lo)*SH;
     for(let v=sc.lo;v<=sc.hi+1e-9;v+=sc.st)left.append(tk(txt(LW-8,Y(v)+4,+v.toFixed(2),"end",11,C.mute),u));
@@ -673,7 +673,7 @@ function meteo(){
       else if(/qpft|snowt/.test(c)&&v.length)head=`${/snow/.test(c)?"Total snow":"Total precipitation"}: half the members end between ${fmtN(quant(v,.25),dec)} and ${fmtN(quant(v,.75),dec)} ${unit}${quant(v,1)>quant(v,.75)?`, wettest ${fmtN(quant(v,1),dec)}`:""}`}
     else if(/gust|cape|mv_wind/.test(c)&&fin.length){const k=mean.indexOf(Math.max(...fin));head=`${/gust|mv_wind/.test(c)?"Windiest":"Most unstable"} around ${when(cols[k].ms,tz)}: average ${Math.round(mean[k])} ${unit}, top member ${Math.round(st[k].hi)} ${unit}`}
     const scroll=h("div",{class:"mgscroll"},[svg]);
-    return edShell(head,`${n} members down the left · ${g.daily?"one column per day":"every 6 hours"} · scroll sideways for later days`,[[C.ink,"Mean"],[C.lo,"Control / spread"]],h("div",{class:"mgwrap"},[left,scroll]),dark)}
+    return edShell(head,`${n} members down the left · ${g.daily?"one column per day":"every 6 hours"} · scroll sideways for later days`,[[C.ink,"Mean"],[C.lo,ci>=0?"Control / spread":"Spread"]],h("div",{class:"mgwrap"},[left,scroll]),dark)}
   // Each day's highs and lows across members (dots + middle-80% box), or as box plots (spread view)
   function dayRange(hi,lo,tz,m,spread){
     const dark=isDark(),C=edPal(dark),n=hi.cols.length;if(!n)throw new Error("empty");
