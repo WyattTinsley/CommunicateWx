@@ -95,11 +95,21 @@ async function low(o){
 // ------------------------------------------------------------------ 4. a forecast against the radar for the same time
 async function real(){
   if(K.area){say("The radar covers the US only.");return null}
-  const pc=$.pic.getContext("2d"),tiles=new Map();let seen=true,note="",img=null;const X={pick:()=>true,model:()=>true,link:()=>"r"};
-  const past=()=>K.hoursOf().filter(x=>R(K.run)+x*hrs<Date.now()-6*6e4&&x>0),Z=5,X0=4,Y0=10,NX=7,NY=5;
+  const pc=$.pic.getContext("2d"),tiles=new Map(),sums=new Map(),bits=new Map();let seen=true,note="",img=null,got=false;const X={pick:()=>true,model:()=>true,link:()=>"r"};
+  // Rain and snow totals are checked against what was measured, every other map against the radar. Measured amounts come in 6-hour pieces ending at 00, 06, 12 and 18Z.
+  const kindOf=m=>/^snow_(tot|kuch|ai)$/.test(m)?"snow":m==="qpf_tot"?"rain":"",six=t=>+t.slice(8)%6===0;
+  const past=()=>K.hoursOf().filter(x=>x>0&&(kindOf(K.map)?(R(K.run)/hrs+x)%6===0&&six(K.tag)&&R(K.run)+x*hrs<Date.now()-1.5*hrs:R(K.run)+x*hrs<Date.now()-6*6e4)),Z=5,X0=4,Y0=10,NX=7,NY=5;
+  const old=t=>(Date.now()-Date.UTC(+t.slice(0,4),t.slice(4,6)-1,+t.slice(6,8),+t.slice(8)))/hrs;
+  if(!kindOf(K.map)&&K.canShow("refc")&&K.map!=="refc")K.pick("refc");
   // an hour nobody can check yet: go to the last one that has passed, in a run old enough to have some
-  if(!past().length){const t=K.tags().find(t=>t<K.tag&&Date.now()-Date.UTC(+t.slice(0,4),t.slice(4,6)-1,+t.slice(6,8),+t.slice(8))>7*hrs);if(!t){say("Pick a run from earlier today first.");return null}$.runs.value=t;$.runs.onchange();for(let i=0;i<40&&K.tag!==t||!K.run;i++)await new Promise(r=>setTimeout(r,150));if(!past().length){say("This model has no hour that has passed yet.");return null}}
-  if(K.canShow("refc")&&K.map!=="refc")K.pick("refc");{const p=past();if(!p.includes(K.f))K.go(p[p.length-1])}
+  {const tot=kindOf(K.map);if(tot?past().length<4:!past().length){const L=K.tags().filter(t=>t<=K.tag&&(!tot||six(t))),t=tot?L.find(t=>old(t)>25)||L.filter(t=>old(t)>8).pop():L.find(t=>old(t)>7);
+    if(t&&t!==K.tag){$.runs.value=t;$.runs.onchange();for(let i=0;i<40&&!(K.tag===t&&K.run&&K.run.tag===t);i++)await new Promise(r=>setTimeout(r,150))}if(!past().length){say("This model has no hour here that can be checked yet.");return null}}}
+  {const p=past();if(!p.includes(K.f))K.go(p[p.length-1])}
+  // what was measured from the start of the run to this hour: the 6-hour pieces added up, only when every piece is there
+  const piece=(k,t)=>{const u=k+"/"+t;if(!bits.has(u))bits.set(u,fetch("https://maps.communicatewx.com/obs/"+u+".bin").then(async r=>{if(!r.ok)throw Error("none");return K.decode(new Uint8Array(await r.arrayBuffer()))}).catch(()=>{bits.delete(u);return null}));return bits.get(u)};
+  async function measured(k,r,x){const u=[k,r.tag,x].join();if(sums.has(u))return sums.get(u);const T=[];for(let h=6;h<=x;h+=6)T.push(new Date(R(r)+h*hrs).toISOString().replace(/[-T:]/g,"").slice(0,10));
+    const P=await Promise.all(T.map(t=>piece(k,t)));if(!P.length||P.some(p=>!p||p.W!==P[0].W||p.H!==P[0].H))return null;const v=P[0].v.slice();for(const p of P.slice(1))for(let i=0;i<v.length;i++)v[i]=v[i]===65535||p.v[i]===65535?65535:Math.min(65534,v[i]+p.v[i]);
+    const o={...P[0],v,t:null};sums.set(u,o);if(sums.size>12)sums.delete(sums.keys().next().value);return o}
   // The picture fills in tile by tile. A tile that never comes is said out loud, since a gap would look like dry weather.
   function radar(ms){const d=new Date(Math.round(ms/3e5)*3e5).toISOString().replace(/[-T:]/g,"").slice(0,12);if(tiles.has(d))return tiles.get(d);
     const c=document.createElement("canvas"),x=c.getContext("2d",{willReadFrequently:true}),o={c,left:NX*NY,bad:0},q=[];c.width=NX*256;c.height=NY*256;for(let i=0;i<NX;i++)for(let j=0;j<NY;j++)q.push([i,j]);
@@ -108,10 +118,11 @@ async function real(){
         const D=x.getImageData(i*256,j*256,256,256),a=D.data;for(let k=0;k<a.length;k+=4)if(a[k+3]&&Math.max(a[k],a[k+1],a[k+2])-Math.min(a[k],a[k+1],a[k+2])<55)a[k+3]=0;x.putImageData(D,i*256,j*256);break}catch(e){if(n===3)o.bad++;else await new Promise(k=>setTimeout(k,300))}
       o.left--;if(img===o){if(!o.left)box();K.draw()}}};
     o.all=Promise.all([1,2,3,4,5,6].map(one)).then(()=>{if(o.bad)tiles.delete(d)});tiles.set(d,o);if(tiles.size>14)tiles.delete(tiles.keys().next().value);return o}
-  function box(){mode(close(),pills("Forecast or real",[["Forecast",!seen,()=>{seen=false;box();K.draw()}],["Real radar",seen,()=>{seen=true;box();K.refresh()}]]),el("p",{class:"im-more",text:note||(seen&&img&&img.left?"Loading the radar picture...":seen&&img&&img.bad?"Part of the radar picture did not load, so some rain or snow may be missing. Change the hour to try again.":seen?"What the radars saw. From NWS radars, by Iowa State.":`What the ${K.nameOf(K.id)} said would happen.`)}))}
+  const name=v=>got?(kindOf(v.map)==="snow"?"Measured Snowfall":"Measured Precipitation"):seen&&img?"Real Radar":K.title1(v.map);
+  function box(){mode(close(),pills("Forecast or real",[["Forecast",!seen,()=>{seen=false;box();K.refresh()}],[kindOf(K.map)?"Measured":"Real radar",seen,()=>{seen=true;box();K.refresh()}]]),el("p",{class:"im-more",text:note||(seen&&img&&img.left?"Loading the radar picture...":seen&&img&&img.bad?"Part of the radar picture did not load, so some rain or snow may be missing. Change the hour to try again.":seen&&kindOf(K.map)?`What really fell from the start of this run to this hour. ${kindOf(K.map)==="snow"?"Snowfall analysis by NOAA NOHRSC.":"Radar and gauges, by NOAA MRMS."}`:seen?"What the radars saw. From NWS radars, by Iowa State.":`What the ${K.nameOf(K.id)} said would happen.`)}))}
   Object.assign(X,{run(){setTimeout(()=>{const p=past();if(p.length&&!p.includes(K.f))K.go(p[p.length-1])},50)},
-    async build(v,r){const ms=R(r)+v.f*hrs;note="";v.radar=null;if(ms>Date.now())note="This hour hasn't happened yet. Pick an earlier one.";else if(seen)v.radar=radar(ms);return v},
-    done(v){img=v.radar;box()},title(){const v=K.V;$.h.textContent=seen&&img?"Real Radar":K.title1(v.map);$.sub.textContent=`${K.nameOf(v.id)}, ${K.runName(v.tag)} run, hour ${v.f}`},name:()=>seen&&img?"Real Radar":K.title1(K.V.map),about:()=>seen&&img?"NWS radars, by Iowa State":`${K.nameOf(K.id)}, ${K.runName(K.tag)} run`,
+    async build(v,r){const ms=R(r)+v.f*hrs;note="";v.radar=null;v.got=false;const k=kindOf(v.map);if(k){if(!seen)return v;const g=spec(v.map).f[0],q=six(r.tag)&&v.f%6===0&&ms<Date.now()?await measured(k,r,v.f):null;if(q){v.g={...v.g,[g]:q};v.got=true}else{note=!six(r.tag)?"Measured amounts are kept for runs that start at 00, 06, 12 or 18Z. Pick one of those.":v.f%6?"Measured amounts come every 6 hours. Pick hour "+Math.max(6,Math.round(v.f/6)*6)+".":ms>Date.now()?"This hour hasn't happened yet. Pick an earlier one.":"The measured amounts for this hour are not in yet. Pick an earlier one.";v.g={...v.g,[g]:undefined}}return v}if(ms>Date.now())note="This hour hasn't happened yet. Pick an earlier one.";else if(seen)v.radar=radar(ms);return v},
+    done(v){img=v.radar;got=v.got;box()},title(){const v=K.V;$.h.textContent=name(v);$.sub.textContent=`${K.nameOf(v.id)}, ${K.runName(v.tag)} run, hour ${v.f}`},name:()=>name(K.V),about:()=>got?`${kindOf(K.map)==="snow"?"NOAA NOHRSC":"NOAA MRMS"}, since the start of the ${K.runName(K.tag)} run`:seen&&img?"NWS radars, by Iowa State":`${K.nameOf(K.id)}, ${K.runName(K.tag)} run`,
     paint(){pc.setTransform(1,0,0,1,0,0);pc.clearRect(0,0,$.pic.width,$.pic.height);X.plain=seen&&!!img;$.gl.style.opacity=X.plain?0:"";if(!X.plain)return;const S=K.S,z=S.k/2**Z,d=K.dpr;pc.setTransform(d,0,0,d,0,0);pc.imageSmoothingEnabled=z<400;pc.drawImage(img.c,(X0/2**Z-S.x)*S.k+K.w/2,(Y0/2**Z-S.y)*S.k+K.h/2,NX*z,NY*z)},
     off(){pc.setTransform(1,0,0,1,0,0);pc.clearRect(0,0,$.pic.width,$.pic.height);$.gl.style.opacity=""}});
   box();return X}
