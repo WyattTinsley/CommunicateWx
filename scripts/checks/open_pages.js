@@ -1,5 +1,6 @@
 // Opens every page of the site on a desktop and a phone size and fails if a script crashes: node scripts/checks/open_pages.js [site folder] [folder for pictures]
 // Nothing online is asked (weather requests fail on purpose, so this also checks the pages cope with that). Needs the npm packages playwright and leaflet@1.9.4.
+// BROWSER_CHANNEL=chrome uses the Chrome that is already on the machine (GitHub has one).
 const {chromium} = require("playwright"), fs = require("fs"), http = require("http"), path = require("path");
 const SITE = path.resolve(process.argv[2] || path.join(__dirname, "../../site")), SHOTS = process.argv[3];
 const LEAF = path.join(path.dirname(require.resolve("leaflet/package.json")), "dist");
@@ -12,7 +13,7 @@ const server = http.createServer((q, r) => {
   fs.createReadStream(f).pipe(r);
 });
 server.listen(0, "127.0.0.1", async () => {
-  const base = `http://127.0.0.1:${server.address().port}`, b = await chromium.launch(), pages = fs.readdirSync(SITE).filter(f => f.endsWith(".html"));
+  const base = `http://127.0.0.1:${server.address().port}`, b = await chromium.launch({channel: process.env.BROWSER_CHANNEL}), pages = fs.readdirSync(SITE).filter(f => f.endsWith(".html"));
   const jobs = [["desktop", {viewport: {width: 1400, height: 900}}], ["phone", {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}]].flatMap(([n, o]) => pages.map(f => [n, o, f]));
   const total = jobs.length; let bad = 0;
   if (SHOTS) fs.mkdirSync(SHOTS, {recursive: true});

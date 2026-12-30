@@ -32,5 +32,5 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: cd "$RUNNER_TEMP" && npm init -y >/dev/null && npm i --silent playwright@1.57.0 leaflet@1.9.4 && npx playwright install --with-deps --only-shell chromium
-      - run: NODE_PATH="$RUNNER_TEMP/node_modules" node scripts/checks/open_pages.js
+      - run: cd "$RUNNER_TEMP" && npm init -y >/dev/null && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --silent playwright@1.57.0 leaflet@1.9.4   # the browser is the Chrome GitHub's machines come with
+      - run: BROWSER_CHANNEL=chrome NODE_PATH="$RUNNER_TEMP/node_modules" node scripts/checks/open_pages.js
