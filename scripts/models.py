@@ -136,6 +136,7 @@ PARAMS = [
     P("snow7d", "Surface · Winter", "7 Day Snowfall (10:1)", "in", ["snow7d"], lambda f: f["snow7d"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("qpf7d", "Surface · Precipitation", "7 Day Precipitation", "in", ["qpf7d"], lambda f: f["qpf7d"] / 25.4, QPF_LV, ListedColormap(QPF_C), extend="max", na=True),
     P("frzr_tot", "Surface · Winter", "Total Freezing Rain (Liquid Equivalent)", "in", ["frzr_tot"], lambda f: f["frzr_tot"] / 25.4, ICE_LV, ramp(ICE_C, ICE_LV), extend="max", na=True),
+    P("ice_tot", "Surface · Winter", "Total Ice Buildup", "in", ["ice_tot"], lambda f: f["ice_tot"] / 25.4, ICE_LV, ramp(ICE_C, ICE_LV), extend="max", na=True),      # on flat things; accum.ice
     P("sleet_tot", "Surface · Winter", "Total Sleet (Liquid Equivalent)", "in", ["sleet_tot"], lambda f: f["sleet_tot"] / 25.4, ICE_LV, ramp(SLEET_C, ICE_LV), extend="max", na=True),
     *[P(pid, "Ensemble · Probabilities", lab, "%", [pid], (lambda k: lambda f: f[k] * 100)(pid), lv(10, 100, 10), ramp(rp, lv(10, 100, 10)), extend="max")
       for pid, lab, rp in (("ps1", 'Probability of Snowfall ≥ 1" (Total, 10:1)', CH_SNOW), ("ps3", 'Probability of Snowfall ≥ 3" (Total, 10:1)', CH_SNOW), ("ps6", 'Probability of Snowfall ≥ 6" (Total, 10:1)', CH_SNOW),
@@ -319,7 +320,7 @@ EXTRA_PARAMS = [
 EXTRA_IDS = {p["id"] for p in EXTRA_PARAMS}
 PARAMS += EXTRA_PARAMS
 PBYID.update({p["id"]: p for p in PARAMS})
-POPULAR = {"t2m_a7", "hiday", "loday", "smoke", "t2m_mon", "simir", "wave_h", "tcwind", "pr_refc40", "pr_s24", "stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
+POPULAR = {"ice_tot", "t2m_a7", "hiday", "loday", "smoke", "t2m_mon", "simir", "wave_h", "tcwind", "pr_refc40", "pr_s24", "stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
 
 # ----------------------------------------------------------------------------- regions
 BASE_REGIONS = {
@@ -365,6 +366,8 @@ REGIONS = dict(BASE_REGIONS)
 # Europe: its own set of maps, drawn only by scripts/europe.py (CWX_AREA=eu), which works after the US maps of a run are done.
 # Everything else (site build, server, fast lanes) never sees these regions.
 AREA = os.environ.get("CWX_AREA", "")
+# Areas that only the interactive map has (scripts/areas.py): no pictures are drawn, only the numbers are written (grids.py). "ak" is Alaska and Hawaii.
+NUMBERS = AREA == "ak" or os.environ.get("CWX_NUMBERS") == "1"
 EU_PARAMS = ["t2m", "t2m_anom", "wchill", "mslp", "wind10", "gust", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot", "snod_chg", "cloud", "cape", "z500_anom", "vort500", "t850"]
 EU_REGIONS = {  # id: (label, [west, east, south, north], size). The view is widened until it fills the picture.
     "eu": ("Europe", [-13, 41, 34.5, 70.5], (10.4, 8.6)),
@@ -396,6 +399,7 @@ def _big(R):
 
 def build_regions():
     """Fill REGIONS: base maps, US regions, and one zoom per US state (extents from Natural Earth)."""
+    if NUMBERS: REGIONS.clear(); return
     if AREA == "eu": REGIONS.clear(); REGIONS.update(eu_regions()); return
     import cartopy.io.shapereader as shp
     R = {k: dict(v, params=None, maxh=999) for k, v in BASE_REGIONS.items()}
@@ -1183,11 +1187,12 @@ class _Regridded:
         la0, la1, lo0, lo1, d = cls.GRID
         lat = np.arange(la0, la1 + d / 2, d); lon = np.arange(lo0, lo1 + d / 2, d)
         if cls._ix is None or cls._ix[0] != da.shape:
+            C = np.cos(np.deg2rad(37 if la0 < 40 else 60))                    # how much shorter a degree of longitude is there
             from scipy.spatial import cKDTree
             sl = np.asarray(da.latitude.values, "float64").ravel(); so = np.asarray(da.longitude.values, "float64").ravel() % 360
-            tree = cKDTree(np.c_[sl, so * np.cos(np.deg2rad(37))])
+            tree = cKDTree(np.c_[sl, so * C])
             LA, LO = np.meshgrid(lat, lon, indexing="ij")
-            dist, idx = tree.query(np.c_[LA.ravel(), LO.ravel() * np.cos(np.deg2rad(37))], k=1, workers=-1)
+            dist, idx = tree.query(np.c_[LA.ravel(), LO.ravel() * C], k=1, workers=-1)
             cls._ix = (da.shape, idx.reshape(LA.shape), (dist > .08).reshape(LA.shape))
         _, idx, out = cls._ix
         v = np.asarray(da.values, "float32").ravel()[idx]; v[out] = np.nan
@@ -1353,11 +1358,11 @@ class NBM(_Regridded):
     id, name, res, meteo = "nbm", "NBM (National Blend)", "2.5 km", False
     hours = list(range(6, 265, 6)); run_step = 6
     acc = True
-    acc_need = ["apcp", "asnow", "t2m"]
-    params_only = ["t2m", "d2m", "t2m_anom", "hiday", "loday", "wind10", "gust", "cloud", "precip6", "qpf24", "qpf_tot", "snow6", "snow24", "snow_tot"]
+    acc_need = ["apcp", "asnow", "fice", "t2m"]
+    params_only = ["t2m", "d2m", "t2m_anom", "hiday", "loday", "wind10", "gust", "cloud", "precip6", "qpf24", "qpf_tot", "snow6", "snow24", "snow_tot", "ice_tot"]
     regions_only = ["conus"] + [k for k in US_REGIONS if k not in ("ak", "hi")]
     fields = {"t2m": ":TMP:2 m above ground:", "d2m": ":DPT:2 m above ground:", "gust": ":GUST:10 m above ground:", "tcc": ":TCDC:surface:",
-              "wspd": ":WIND:10 m above ground:", "wdir": ":WDIR:10 m above ground:", "apcp": "APCP6", "asnow": "ASNOW6",
+              "wspd": ":WIND:10 m above ground:", "wdir": ":WDIR:10 m above ground:", "apcp": "APCP6", "asnow": "ASNOW6", "fice": "FICEAC6",      # (its ice buildup is NOAA's own)
               "dmax": ":TMAX:2 m above ground:", "dmin": ":TMIN:2 m above ground:",      # the day's high (at 00Z) and the night's low (at 12Z), 12-hour windows
               "u10": "derived", "v10": "derived"}
     B = "https://noaa-nbm-grib2-pds.s3.amazonaws.com"
@@ -1385,6 +1390,7 @@ class NBM(_Regridded):
             q = cls.fields.get(k)
             if not q or q == "derived": continue
             if q == "APCP6": pats = [f":APCP:surface:{f - 6}-{f} hour acc fcst:"]
+            elif q == "FICEAC6": pats = [f":FICEAC:surface:{f - 6}-{f} hour acc fcst:"]
             elif q == "ASNOW6": pats = [f":ASNOW:surface:{f - 6}-{f} hour acc fcst:"]
             else: pats = [q]
             hit = next(((a, b) for a, b, txt in rows if any(p in txt for p in pats) and "prob" not in txt and "std dev" not in txt), None)
@@ -2025,6 +2031,37 @@ class HAFSB(HAFS):
 for _S in (GEFS, IFS, AIFS, GDPS): _S.meteo = True        # every model gets airport meteograms
 AIFS.ai = True
 
+# ----------------------------------------------------------------------------- models for the areas without pictures (scripts/areas.py)
+class HRRRAK(HRRR):
+    """The HRRR's Alaska run, 3 km, every 3 hours."""
+    id, name = "hrrrak", "HRRR Alaska"; run_step = 3; hourly_points = False
+    GRID = (50.0, 73.0, 180.0, 235.0, .04); _ix = None
+    @staticmethod
+    def H(run, f):
+        from herbie import Herbie
+        return Herbie(run, model="hrrrak", product="sfc", fxx=f, verbose=False, save_dir=os.environ.get("HERBIE_DIR", "/tmp/herbie"))
+    @classmethod
+    def ready(cls, run, f):
+        import requests
+        return requests.head(f"https://noaa-hrrr-bdp-pds.s3.amazonaws.com/hrrr.{run:%Y%m%d}/alaska/hrrr.t{run:%H}z.wrfsfcf{f:02d}.ak.grib2.idx", timeout=15).status_code == 200
+
+class NBMAK(NBM):
+    """The National Blend's own Alaska and Hawaii files, put together on one grid."""
+    PARTS = {"ak": (50.0, 73.0, 180.0, 235.0, .04), "hi": (17.0, 24.0, 197.0, 207.0, .04)}
+    GRID = (17.0, 73.0, 180.0, 235.0, .04)
+    @classmethod
+    def load(cls, run, f, need):
+        import xarray as xr; need = sorted({*need, "t2m"})                  # (always there: an hour whose share of maps has nothing to read would count as not out)
+        la0, la1, lo0, lo1, d = cls.GRID; n, m = round((la1 - la0) / d) + 1, round((lo1 - lo0) / d) + 1; out = {}
+        for dom, G in cls.PARTS.items():
+            P = NBM_PARTS.get(dom) or NBM_PARTS.setdefault(dom, type("NBM_" + dom, (NBM,), {"GRID": G, "_ix": None, "url": classmethod(lambda c, run, f, dom=dom: NBM.url(run, f).replace(".co.grib2", f".{dom}.grib2"))}))
+            for k, da in (P.load(run, f, need) or {}).items():
+                if k not in out: out[k] = np.full((n, m), np.nan, "float32")
+                i, j = round((G[0] - la0) / d), round((G[2] - lo0) / d); v = da.values[:n - i, :m - j]; out[k][i:i + v.shape[0], j:j + v.shape[1]] = v
+        lat, lon = la0 + d * np.arange(n), lo0 + d * np.arange(m)
+        return {k: xr.DataArray(v, coords={"latitude": lat, "longitude": lon}, dims=("latitude", "longitude")) for k, v in out.items()} or None
+NBM_PARTS = {}
+
 SOURCES = {"hrrr": HRRR, "rrfs": RRFS, "rgem": RGEM, "nbm": NBM, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "gefsx": GEFSX, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON,
            "ukmo": UKMO, "gfswave": GFSWave, "gfssat": GFSSat, "cfs": CFS, "gfsplus": GFSPlus, "ifsplus": IFSPlus, "rrfsplus": RRFSPlus, "refs": REFS, "hafs": HAFS, "hafsb": HAFSB}
 import ens as _ens
@@ -2033,6 +2070,232 @@ import accum as _acc
 import change as _chg
 import grids as _grids
 SOURCES.update(_ens.SOURCES)
+if AREA == "ak": SOURCES.update(nbm=NBMAK, hrrrak=HRRRAK)
+
+class _Regional:
+    """The fine-scale models over Europe: running totals and one-hour amounts straight from the model, everything on a regular grid."""
+    meteo = False; hourly_points = False; acc = False; run_step = 6; short = True
+    derived = ("crain", "csnow", "cicep", "cfrzr", "apcp", "apcp1", "qpf_tot", "snow_tot")
+    WET = {"crain", "csnow", "cicep", "cfrzr", "apcp", "apcp1"}
+    params_only = ["refc", "t2m", "t2m_anom", "d2m", "ptype", "ptype_d", "precip1", "wind10", "gust", "mslp", "cape", "cloud", "wchill", "tcwind", "qpf_tot", "snow_tot", "frzr_tot", "uh", "z500", "z500_anom", "vort500", "t850", "t850_anom", "jet250", "pwat"]
+    @staticmethod
+    def kinds(out, pr, snow, hours):
+        """One hour's amount (mm) and its melted snow: the rate, and rain, snow, mix or freezing rain by the snow's share."""
+        p = np.clip(pr.values, 0, None) / hours; wet = p > .02; fr = np.where(wet, np.clip(snow.values, 0, None) / hours / np.maximum(p, 1e-6), 0); t = out["t2m"].values
+        out["apcp"] = pr.copy(data=(p * 6).astype("float32"))                    # the type-and-rate map reads a 6 hour amount
+        if hours == 1: out["apcp1"] = pr.copy(data=p.astype("float32"))
+        fl = {"csnow": wet & (fr >= .7), "cicep": wet & (fr >= .3) & (fr < .7), "cfrzr": wet & (fr < .3) & (t <= 273.15)}; fl["crain"] = wet & (fr < .3) & ~fl["cfrzr"]
+        for k, m in fl.items(): out[k] = pr.copy(data=m.astype("float32"))
+
+class ICONEU(_Regional, ICON):
+    """DWD ICON-EU, the 7 km nest over Europe, to 5 days (CC BY 4.0). Triangles, put on a regular grid by the nearest one."""
+    id, name, res = "iconeu", "ICON Europe", "7 km"
+    hours = list(range(0, 79, 3)) + list(range(84, 121, 6)); HOURLY = 78      # hourly files to 78, then every 3 hours
+    B = "https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/"
+    LAT = np.arange(29.5, 70.51, .06); LON = np.arange(-23.5, 56.01, .06); FAR = .08; SNOW = ("SNOW_GSP", "SNOW_CON"); MORE = {}
+    fields = {**ICON.fields, "pwat": ("TQV", None)}
+    _idx = None
+    @classmethod
+    def ready(cls, run, f):
+        import requests
+        return all(requests.head(cls.url(run, f, v), timeout=20).status_code == 200 for v in ("T_2M", "WW"))
+    @classmethod
+    def index(cls, run):
+        if cls.__dict__.get("_idx") is not None: return cls._idx
+        fn = os.path.join(os.environ.get("HERBIE_DIR", "/tmp/herbie"), f"{cls.id}_idx.npy")
+        if os.path.exists(fn):
+            try: cls._idx = np.load(fn); return cls._idx
+            except Exception: pass
+        from scipy.spatial import cKDTree
+        la, lo = cls.values(cls.url(run, 0, "CLAT")), cls.values(cls.url(run, 0, "CLON")); c = np.cos(np.radians(52))
+        LO, LA = np.meshgrid(cls.LON, cls.LAT); d, i = cKDTree(np.c_[la, lo * c]).query(np.c_[LA.ravel(), LO.ravel() * c], workers=-1)
+        i = np.where(d > cls.FAR, -1, i).reshape(LA.shape).astype("int32")          # -1: outside the model's area
+        os.makedirs(os.path.dirname(fn), exist_ok=True); np.save(fn + f".{os.getpid()}.npy", i); os.replace(fn + f".{os.getpid()}.npy", fn); cls._idx = i; return i
+    @classmethod
+    def grid(cls, run, vals):
+        import xarray as xr
+        i = cls.index(run); v = vals[i].astype("float32"); v[i < 0] = np.nan
+        return xr.DataArray(v, coords={"latitude": cls.LAT, "longitude": cls.LON}, dims=("latitude", "longitude"))
+    @classmethod
+    def load(cls, run, f, need):
+        from concurrent.futures import ThreadPoolExecutor
+        need = set(need); P = {"t2m": ("T_2M", None, f)}
+        for k in need:
+            if k in cls.fields and k not in ("apcp", "t2m"): P[k] = (*cls.fields[k], f)
+        h = 1 if f <= cls.HOURLY else 3; wet = f >= 1 and need & cls.WET
+        if f >= 1 and (wet or "qpf_tot" in need): P["_p1"] = ("TOT_PREC", None, f)
+        if f >= 1 and (wet or "snow_tot" in need): P.update({f"_s1{v}": (v, None, f) for v in cls.SNOW})
+        if wet and f > h: P["_p0"] = ("TOT_PREC", None, f - h); P.update({f"_s0{v}": (v, None, f - h) for v in cls.SNOW})
+        if f >= 1: P.update({k: (v, None, f) for k, v in cls.MORE.items() if k in need})
+        with ThreadPoolExecutor(6) as pool: raw = dict(zip(P, pool.map(lambda a: cls.values(cls.url(run, a[2], a[0], a[1])), P.values())))
+        if raw["t2m"] is None: return None
+        for k in ("z500", "z1000", "z700", "z850"):
+            if raw.get(k) is not None: raw[k] = raw[k] / 9.80665                 # geopotential to height
+        out = {k: cls.grid(run, v) for k, v in raw.items() if v is not None and k[0] != "_"}
+        def tot(n):
+            s = [raw.get(f"_s{n}{v}") for v in cls.SNOW]; return None if any(x is None for x in s) else sum(s)
+        p1, s1 = raw.get("_p1"), tot(1)
+        if p1 is not None and "qpf_tot" in need: out["qpf_tot"] = cls.grid(run, p1)
+        if s1 is not None and "snow_tot" in need: out["snow_tot"] = cls.grid(run, s1)
+        if wet and p1 is not None and s1 is not None and (f <= h or (raw.get("_p0") is not None and tot(0) is not None)):
+            cls.kinds(out, cls.grid(run, p1 - (raw["_p0"] if f > h else 0)), cls.grid(run, s1 - (tot(0) if f > h else 0)), h)
+        return out
+
+class ICOND2(ICONEU):
+    """DWD ICON-D2, 2 km over Germany, the Alps and their neighbors, to 2 days (CC BY 4.0)."""
+    id, name, res = "icond2", "ICON-D2", "2 km"
+    hours = list(range(0, 25)) + list(range(27, 49, 3)); HOURLY = 48
+    B = "https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/p/"
+    LAT = np.arange(43.2, 58.11, .02); LON = np.arange(-3.9, 20.31, .03); FAR = .03
+    MORE = {"frzr_tot": "FRZ_RAIN", "uh": "UH_MAX"}; derived = _Regional.derived + ("frzr_tot", "uh")
+    fields = {**ICONEU.fields, "refc": ("DBZ_CMAX", None)}
+    _idx = None
+
+class UKV(_Regional, UKMO):
+    """UK Met Office 2 km model over the UK and Ireland, from its open data on Amazon (CC BY-SA 4.0), to 2 days."""
+    id, name, res = "ukv", "UK Met Office 2 km", "2 km"
+    hours = list(range(0, 25)) + list(range(27, 49, 3))
+    B = "https://met-office-atmospheric-model-data.s3.amazonaws.com/uk-deterministic-2km"
+    fields = {k: v for k, v in UKMO.fields.items() if k not in ("t850",)} | {"t850": UKMO.fields["t850"]}
+    LAT = np.arange(46, 62.51, .02); LON = np.arange(-17, 9.01, .03); _ix = None
+    @classmethod
+    def hours_for(cls, run): return list(cls.hours)
+    @classmethod
+    def ready(cls, run, f):
+        import requests
+        return all(requests.head(cls.url(run, f, n), timeout=20).status_code == 200 for n in ("temperature_at_screen_level", "wind_speed_on_pressure_levels"))
+    @classmethod
+    def raw(cls, run, f, name, lev=None):
+        """One field on the model's own 2 km grid, put on the regular one. None when it is not published."""
+        import requests, io, xarray as xr
+        for k in range(3):
+            try:
+                r = requests.get(cls.url(run, f, name), timeout=(20, 120))
+                if r.status_code in (403, 404): return None
+                r.raise_for_status()
+                with xr.open_dataset(io.BytesIO(r.content), engine="h5netcdf") as ds:
+                    da = next(ds[v] for v in ds.data_vars if ds[v].dims[-2:] == ("projection_y_coordinate", "projection_x_coordinate") and v != "flag")
+                    if lev: da = da.sel(pressure=lev)
+                    return cls.put(ds, np.asarray(da.values, "float32"))
+            except Exception as e:
+                if k == 2: print(f"  [ukv f{f:03d}] {name}: {type(e).__name__}: {str(e)[:90]}", flush=True)
+                else: time.sleep(2)
+        return None
+    @classmethod
+    def put(cls, ds, v):
+        import xarray as xr
+        if cls._ix is None:
+            import cartopy.crs as ccrs
+            a = ds["lambert_azimuthal_equal_area"].attrs; P = ccrs.LambertAzimuthalEqualArea(central_longitude=a["longitude_of_projection_origin"], central_latitude=a["latitude_of_projection_origin"], globe=ccrs.Globe(semimajor_axis=a["semi_major_axis"], semiminor_axis=a["semi_minor_axis"], ellipse=None))
+            LO, LA = np.meshgrid(cls.LON, cls.LAT); q = P.transform_points(ccrs.Geodetic(globe=P.globe), LO, LA); x, y = ds["projection_x_coordinate"].values, ds["projection_y_coordinate"].values
+            i, j = np.rint((q[..., 1] - y[0]) / (y[1] - y[0])).astype(int), np.rint((q[..., 0] - x[0]) / (x[1] - x[0])).astype(int); bad = (i < 0) | (j < 0) | (i >= y.size) | (j >= x.size)
+            cls._ix = (np.where(bad, 0, i), np.where(bad, 0, j), bad)
+        i, j, bad = cls._ix; g = v[i, j]; g[bad] = np.nan
+        return xr.DataArray(g, coords={"latitude": cls.LAT, "longitude": cls.LON}, dims=("latitude", "longitude"))
+    @classmethod
+    def hour(cls, run, h, name):
+        """One hour's amount in mm, kept on disk: every later hour's running total needs it again."""
+        import xarray as xr
+        d = os.path.join(os.environ.get("HERBIE_DIR", "/tmp/herbie"), f"ukv_{run:%Y%m%d%H}"); fn = os.path.join(d, f"{name}_{h}.npy")
+        if os.path.exists(fn): return np.load(fn)
+        g = cls.raw(run, h, f"{name}-PT01H")
+        if g is None: return None
+        v = np.clip(g.values, 0, None) * 1000; os.makedirs(d, exist_ok=True); tmp = f"{fn}.{os.getpid()}.npy"; np.save(tmp, v); os.replace(tmp, fn); return v
+    @classmethod
+    def load(cls, run, f, need):
+        from concurrent.futures import ThreadPoolExecutor
+        need = set(need); t2 = cls.raw(run, f, "temperature_at_screen_level")
+        if t2 is None: return None
+        out = {"t2m": t2}
+        if need & {"u10", "v10"}: need |= {"wspd", "wdir"}
+        if need & {"u250", "v250"}: need |= {"w250", "d250"}
+        wet = f >= 1 and need & (cls.WET | {"qpf_tot", "snow_tot"}); names = ("precipitation_accumulation", "snowfall_accumulation"); full = need & {"qpf_tot", "snow_tot"}
+        with ThreadPoolExecutor(8) as pool:
+            fs = {k: pool.submit(cls.raw, run, f, *cls.fields[k]) for k in need if k in cls.fields and k != "t2m"}
+            am = {(n, h): pool.submit(cls.hour, run, h, n) for n in names for h in (range(1, f + 1) if full else [f])} if wet else {}
+            out.update({k: v.result() for k, v in fs.items() if v.result() is not None}); am = {k: v.result() for k, v in am.items()}
+        if "tcc" in out and float(out["tcc"].max()) <= 1.01: out["tcc"] = out["tcc"] * 100
+        for sp, di, u, v in (("wspd", "wdir", "u10", "v10"), ("w250", "d250", "u250", "v250")):
+            if sp in out and di in out:
+                d = np.radians(out[di].values); w = out[sp].values
+                out[u] = out[sp].copy(data=(-w * np.sin(d)).astype("float32")); out[v] = out[sp].copy(data=(-w * np.cos(d)).astype("float32"))
+        if wet:
+            if full:
+                for k, n in (("qpf_tot", names[0]), ("snow_tot", names[1])):
+                    g = [am[n, h] for h in range(1, f + 1)]
+                    if k in need and all(x is not None for x in g): out[k] = t2.copy(data=sum(g).astype("float32"))      # an hour missing: no total rather than a short one
+            if am[names[0], f] is not None and am[names[1], f] is not None: cls.kinds(out, t2.copy(data=am[names[0], f]), t2.copy(data=am[names[1], f]), 1)
+        return out
+
+class AROME(_Regional):
+    """Meteo-France AROME, 2.5 km grid over France and its neighbors, to 2 days (Licence Ouverte 2.0). Six hours come in one file."""
+    id, name, res = "arome", "AROME (France)", "2.5 km"
+    hours = list(range(0, 25)) + list(range(27, 49, 3))
+    B = "https://meteofrance-pnt.s3.rbx.io.cloud.ovh.net/pnt"
+    # key -> (package, GRIB discipline, category, number, kind of level, level)
+    fields = {"t2m": ("SP1", 0, 0, 0, "heightAboveGround", 2), "u10": ("SP1", 0, 2, 2, "heightAboveGround", 10), "v10": ("SP1", 0, 2, 3, "heightAboveGround", 10), "gust": ("SP1", 0, 2, 22, "heightAboveGround", 10),
+              "msl": ("SP1", 0, 3, 1, "meanSea", 0), "tcc": ("SP1", 0, 6, 1, "surface", 0), "d2m": ("SP2", 0, 0, 6, "heightAboveGround", 2), "cape": ("SP2", 0, 7, 6, "unknown", 0)}
+    TOT = {"p": ("SP1", 0, 1, 52, "surface", 0), "s": ("SP1", 0, 1, 66, "surface", 0)}      # running totals: everything, and snow
+    @classmethod
+    def url(cls, run, f, pack):
+        a = 0 if f <= 6 else (f - 1) // 6 * 6 + 1; b = 6 if f <= 6 else min(a + 5, 51); r = f"{run:%Y-%m-%dT%H}:00:00Z"
+        return f"{cls.B}/{r}/arome/0025/{pack}/arome__0025__{pack}__{a:02d}H{b:02d}H__{r}.grib2"
+    @classmethod
+    def ready(cls, run, f):
+        import requests
+        return all(requests.head(cls.url(run, f, p), timeout=20).status_code == 200 for p in ("SP1", "SP2"))
+    @classmethod
+    def bundle(cls, run, f, pack):
+        """The six hour file on disk, fetched once. None when it is not out."""
+        import requests
+        u = cls.url(run, f, pack); d = os.path.join(os.environ.get("HERBIE_DIR", "/tmp/herbie"), f"arome_{run:%Y%m%d%H}"); fn = os.path.join(d, os.path.basename(u).replace(":", ""))
+        if os.path.exists(fn): return fn
+        for k in range(3):
+            try:
+                with requests.get(u, timeout=(20, 180), stream=True) as r:
+                    if r.status_code in (403, 404): return None
+                    r.raise_for_status(); os.makedirs(d, exist_ok=True); tmp = f"{fn}.{os.getpid()}"; n = 0
+                    with open(tmp, "wb") as fh:
+                        for c in r.iter_content(1 << 20): fh.write(c); n += len(c)
+                    if n != int(r.headers.get("content-length", n)): raise IOError("cut off")
+                os.replace(tmp, fn); return fn
+            except Exception as e:
+                if k == 2: raise
+                print(f"  [arome f{f:03d}] retry: {type(e).__name__}", flush=True); time.sleep(3)
+    @classmethod
+    def read(cls, run, f, want):
+        """{name: field} for the wanted {name: (package, ...)} at hour f."""
+        import eccodes as ec, xarray as xr
+        out = {}
+        for pack in {w[0] for w in want.values()}:
+            fn = cls.bundle(run, f, pack)
+            if fn is None: continue
+            left = {w[1:]: k for k, w in want.items() if w[0] == pack}
+            with open(fn, "rb") as fh:
+                while left and (h := ec.codes_grib_new_from_file(fh)) is not None:
+                    try:
+                        k = tuple(ec.codes_get(h, x) for x in ("discipline", "parameterCategory", "parameterNumber", "typeOfLevel", "level"))
+                        if k not in left or int(ec.codes_get(h, "endStep")) != f: continue
+                        ec.codes_set(h, "missingValue", 1e20); v = ec.codes_get_values(h).reshape(ec.codes_get(h, "Nj"), ec.codes_get(h, "Ni")).astype("float32"); v[v > 1e19] = np.nan
+                        la0, la1, lo0 = (ec.codes_get(h, x) for x in ("latitudeOfFirstGridPointInDegrees", "latitudeOfLastGridPointInDegrees", "longitudeOfFirstGridPointInDegrees"))
+                        lat, lon = np.linspace(la0, la1, v.shape[0]), (lo0 - 360 if lo0 > 180 else lo0) + .025 * np.arange(v.shape[1])
+                        out[left.pop(k)] = xr.DataArray(v[::-1], coords={"latitude": lat[::-1], "longitude": lon}, dims=("latitude", "longitude"))      # files run north to south
+                    finally: ec.codes_release(h)
+        return out
+    @classmethod
+    def load(cls, run, f, need):
+        need = set(need); wet = need & (cls.WET | {"qpf_tot", "snow_tot"}) and f >= 1
+        out = cls.read(run, f, {"t2m": cls.fields["t2m"], **{k: w for k, w in cls.fields.items() if k in need}})
+        if "t2m" not in out: return None
+        if "tcc" in out and float(out["tcc"].max()) <= 1.01: out["tcc"] = out["tcc"] * 100
+        if wet:
+            a = cls.read(run, f, cls.TOT); b = cls.read(run, f - 1, cls.TOT) if f > 1 else {}
+            if "p" in a: out["qpf_tot"] = a["p"]
+            if "s" in a: out["snow_tot"] = a["s"]
+            if len(a) == 2 and (f == 1 or len(b) == 2): cls.kinds(out, *(a[k] - (b[k].values if f > 1 else 0) for k in "ps"), 1)
+        return out
+
+if AREA == "eu" and NUMBERS: SOURCES.update(iconeu=ICONEU, icond2=ICOND2, ukv=UKV, arome=AROME)
 _ens.REPS.regions_only = ["na", "conus"] + list(US_REGIONS)        # its area is North America
 
 # ----------------------------------------------------------------------------- airports / meteograms
@@ -2915,6 +3178,7 @@ def _land():
 
 def warm_cartopy():
     """Download Natural Earth files once, before the workers fork."""
+    if NUMBERS: return
     import cartopy.io.shapereader as shp
     for res in ("50m", "110m"):
         for cat, nm in (("physical", "coastline"), ("cultural", "admin_0_boundary_lines_land")):
@@ -2944,8 +3208,10 @@ def model_params(S):
     if "snod" not in S.fields: keys.discard("snod_chg")
     if "tmax" not in S.fields: keys -= {"tmax24", "tmin24"}
     keys -= set(getattr(S, "acc_skip", ()))
+    if "frzr_tot" not in keys and S.id != "nbm" or getattr(S, "ens", False) or S.id in ("gefsx", "cfs"): keys.discard("ice_tot")      # (an average of many runs is not one ice storm)
     only = getattr(S, "params_only", None)
-    return [p for p in PARAMS if all(k in keys for k in p["need"]) and (only is None or p["id"] in only) and (p["id"] != "tcwind" or getattr(S, "tropical", False))
+    free = {"z500", "z1000"} if NUMBERS and S.id == "arome" else ()        # its small files have no upper air: the type map goes without the thickness line
+    return [p for p in PARAMS if all(k in keys or (k in free and p["id"] == "ptype") for k in p["need"]) and (only is None or p["id"] in only) and (p["id"] != "tcwind" or getattr(S, "tropical", False))
             and (p["id"] not in EXTRA_IDS or getattr(S, "extras", False))]
 
 def _sig(run, ids):
@@ -2987,6 +3253,7 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=Fal
     # hour is on the site in a fraction of the time. Maps that need the run's totals stay together: those are worked out once.
     np_ = procs or getattr(S, "procs", None) or os.cpu_count() or 2
     gids = _grids.ids(model_params(S), getattr(S, "GRID", (1,) * 5)[4] < .06) if only is None and (AREA or _draws("conus")) else []
+    if S.id == "arome": gids = [g for g in gids if g != "k_thk"]
     parts = 1
     if split and todo and np_ >= 2 * len(todo) and len(ids) > 8:
         chg = [i for i in ids if i.startswith("d_")]                # change maps stay in one share: they read the last run's records once, and need the totals too
@@ -3097,7 +3364,12 @@ def assemble(mid, outroot, run, cache, hrs):
         params.append(e)
     params += mlist
     nums = {g: sorted(r_["grid"]) for g, r_ in sorted(have.items()) if "grid" in r_}         # for pack.py only, which takes it out again
-    entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), "init": f"{run:%HZ %m/%d}", "ens": bool(getattr(S, "ens", False)), "ai": bool(getattr(S, "ai", False)), "long": bool(getattr(S, "long", False)), "sig": f"v{RENDER_VERSION}-" + "-".join(sorted(REGIONS))[:0] + str(sum(v["group"] != "Cities" for v in REGIONS.values())),
+    if NUMBERS:                                                     # no pictures: a map is there when all its numbers are
+        for p in PARAMS:
+            if mid == "arome" and p["id"] == "ptype_d": continue                  # (that one is about the thickness)
+            hs = [set(nums.get("x_" + p["id"] if g is _grids._X else g, ())) for g in _grids.MAPS.get(p["id"], [_grids._X]) if not (mid == "arome" and g == "k_thk")]
+            if hs and set.intersection(*hs): params.append({"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "regions": {AREA: sorted(set.intersection(*hs))}})
+    entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), **({"numbers": True} if NUMBERS else {}), "init": f"{run:%HZ %m/%d}", "ens": bool(getattr(S, "ens", False)), "ai": bool(getattr(S, "ai", False)), "long": bool(getattr(S, "long", False)), "sig": f"v{RENDER_VERSION}-" + "-".join(sorted(REGIONS))[:0] + str(sum(v["group"] != "Cities" for v in REGIONS.values())),
              "regions": [{"id": k, "label": v["label"], "group": v["group"]} for k, v in REGIONS.items()], "params": params, **({"grid": nums} if nums else {})}
     if S.meteo:
         try: entry["meteo"] = write_meteo(mid, run, outroot, pbh)

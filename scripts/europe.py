@@ -13,7 +13,7 @@ import datetime as dt, json, os, subprocess, sys, time
 
 MODELS = ("gfs", "ifs")
 MACHINES = 4                                                  # as in europe.yml
-ROOM = 20 - MACHINES - 2                                      # GitHub gives 20 machines at once; the site job and the planning need up to 2
+ROOM = 20 - MACHINES - 2 - 2                                  # GitHub gives 20 machines at once; areas.py may have 2, the site job and the planning need up to 2
 KEEP = 3                                                      # older runs for the Run menu
 BUSY = "live/build.json"
 

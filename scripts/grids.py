@@ -16,7 +16,7 @@ precipitation type (1 rain, 2 snow, 3 sleet, 4 freezing rain)."""
 import os, struct, zlib
 import numpy as np
 
-WEST, EAST, SOUTH, NORTH = (-32, 56, 29, 73) if os.environ.get("CWX_AREA") == "eu" else (-145, -50, 15, 65)      # the same numbers are in imap.js (LIM)
+WEST, EAST, SOUTH, NORTH = {"eu": (-32, 56, 29, 73), "ak": (-180, -125, 15, 73)}.get(os.environ.get("CWX_AREA"), (-145, -50, 15, 65))      # the same numbers are in imap.js (LIM)
 TYPES = ("crain", "csnow", "cicep", "cfrzr")
 # id -> (fields needed, value in the units shown, lowest value, step)
 FIELDS = {
