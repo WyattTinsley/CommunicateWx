@@ -54,6 +54,11 @@ real, fb.ask = fb.ask, lambda path, key, **q: A[path]
 got = fb.read({"id": "9", "token": "k"}, s.title)
 assert got == {"f": 5, "v": 1234, "vids": [{"id": "77", "t": "Hi", "u": "https://www.facebook.com/reel/77", "v": 1234, "at": 1798570800}]}, got
 assert fb.page_key("t") == {"id": "9", "token": "PAGEKEY"}
+A["9"].update(id="9", name="CommunicateWeather", access_token="PAGEKEY")       # a Page in a business portfolio is missing from the list
+A["debug_token"]["data"]["granular_scopes"] = [{"scope": "pages_show_list", "target_ids": ["9"]}]
+listed = A["me/accounts"]["data"]; A["me/accounts"]["data"] = []
+assert fb.page_key("t") == {"id": "9", "token": "PAGEKEY"}
+A["me/accounts"]["data"] = listed
 A["debug_token"]["data"]["expires_at"] = NOW                                  # a key that would run out is turned down
 try: fb.page_key("t"); raise SystemExit("accepted a key that runs out")
 except fb.Refused as e: assert "extended" in str(e)
