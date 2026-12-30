@@ -7,7 +7,7 @@ Runs on its own schedule (proof.yml). The rules people read are on site/grading.
   2. storms    When a storm is about to hit, the call (which towns, which days) is made by a fixed rule and is part of the same file.
   3. grade     After a day is over: the National Weather Service's own daily climate reports (high, low, rain, snow), by way of
                Iowa State University. A forecast without an outside time stamp from before the day began is never graded.
-  4. publish   verif/proof.json (what the page and the app read), verif/graded/{day}.csv (every number, for anyone to check).
+  4. publish   verif/proof.json (what the page reads), verif/graded/{day}.csv (every number, for anyone to check).
 A day here is 06 to 06 UTC (midnight to midnight Central Standard Time), the same for every model.
 """
 import csv, datetime as dt, hashlib, io, json, math, os, re, subprocess, sys, tempfile, time
