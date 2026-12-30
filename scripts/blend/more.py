@@ -4,6 +4,7 @@ They come from the same runs as the forecast itself and nothing older: the avera
 A field that can't be read only costs its own maps."""
 import json, os, time, numpy as np
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 import feeds
 from feeds import get, crop, half, there, gfs_url, gefs_url, ec_url, aig_url, DET
 J = None                                                        # set by run.py
@@ -82,11 +83,21 @@ def mix(P):
         if u in K and v in K and len(P) > 1: s = sum(w * np.hypot(f[u], f[v]) for w, f in P) / W; r = np.clip(s / np.maximum(np.hypot(o[u], o[v]), .1), 1, 3); o[u] = o[u] * r; o[v] = o[v] * r
     return o
 
+def ours(o, h, t2):
+    """Wind, gust and dew point as our AI learned them (air.py), in place of the plain mix. From day 5 on it keeps a part of the mix: 30% by day 10."""
+    import air, model
+    v = J.run + timedelta(hours=h); C = air.corrected(h, v); w = 1 - .3 * float(np.clip((h - 120) / 120, 0, 1)); put = lambda new, old: model.out(w * new + (1 - w) * old[feeds.IN], old).astype("f4")
+    if "d2" in C and "d2m" in o: o["d2m"] = put(C["d2"] + 273.15, o["d2m"])
+    if "ws" in C and "u10" in o: s = np.hypot(o["u10"], o["v10"]); r = np.clip(put(C["ws"], s) / np.maximum(s, .3), 0, 3); o["u10"] = o["u10"] * r; o["v10"] = o["v10"] * r
+    if "gu" in C and "gust" in o: o["gust"] = put(C["gu"], o["gust"])
+
 def combine(a):
     """The extra fields of our run at one hour, saved for the maps. t2: our temperature (the dew point can't be above it)."""
     h, t2 = a; D = [saved(h, m) for m, e in J.last.items() if h <= e]; o = {}
     for g in PAIRS + [(k,) for k in sorted({k for x in D for k in x} - {k for p in PAIRS for k in p})]: o.update(mix([(1, {k: x[k] for k in g}) for x in D if all(k in x for k in g)]))
     if h > 336 and "aigfs" not in J.last: o = mix([(max(366 - h, 0) / 36, o), (min(h - 330, 36) / 36, saved(h, "gfs"))])      # the Euro models stop at 360
+    try: ours(o, h, t2)
+    except Exception as e: print("wind and dew point stay the plain mix:", h, type(e).__name__, str(e)[:100], flush=True)
     if "rh" in o:
         e = np.clip(o.pop("rh"), 1, 100) / 100 * np.exp(17.67 * (t2 - 273.15) / (t2 - 29.65)); g = np.log(e); o.setdefault("d2m", 243.5 * g / (17.67 - g) + 273.15)
     if "d2m" in o: o["d2m"] = np.minimum(o["d2m"], t2)

@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from scipy.ndimage import uniform_filter
 from feeds import get, crop, values, gfs_url, ec_url, IN
 J = None                                                        # set by run.py
-END = 144                                                       # hours
+END = 144                                                       # hours: the temperature trees stop here, wind and dew point go on
 G = {("DPT", "2 m above ground"): "d2", ("UGRD", "10 m above ground"): "u", ("VGRD", "10 m above ground"): "v", ("TMP", "surface"): "skin", ("SNOD", "surface"): "snod", ("SOILW", "0-0.1 m below ground"): "soil", ("TMP", "925 mb"): "t925", ("TMP", "850 mb"): "t850", ("RH", "850 mb"): "r850", ("RH", "700 mb"): "r700", ("VVEL", "700 mb"): "w700", ("UGRD", "850 mb"): "u850", ("VGRD", "850 mb"): "v850", ("PWAT", "entire atmosphere (considered as a single layer)"): "pw", ("CAPE", "surface"): "cape", ("HPBL", "surface"): "pbl", ("GUST", "surface"): "gust"}
 SIX = {("TCDC", "entire atmosphere"): "cl", ("LCDC", "low cloud layer"): "lc", ("HCDC", "high cloud layer"): "hc", ("DSWRF", "surface"): "sun", ("ACPCP", "surface"): "conv", ("TMAX", "2 m above ground"): "mx", ("TMIN", "2 m above ground"): "mn"}      # averages, sums and extremes of the last 6 hours
 A = {("2d", ""): "d2", ("10u", ""): "u", ("10v", ""): "v", ("skt", ""): "skin", ("tcc", ""): "cl", ("lcc", ""): "lc", ("hcc", ""): "hc", ("tcw", ""): "pw", ("sot", "1"): "stl", ("vsw", "1"): "soil", ("t", "925"): "t925", ("t", "850"): "t850", ("q", "850"): "q850", ("q", "700"): "q700", ("w", "700"): "w700", ("u", "850"): "u850", ("v", "850"): "v850"}
@@ -34,7 +34,7 @@ def path(m, h): return f"{J.dir}/d/air-{m}-{h}.npz"
 def read(a):
     """One hour of one model, in the area our AI learned from. Never raises."""
     h, m = a; f = path(m, h)
-    if h > END or os.path.exists(f): return
+    if os.path.exists(f) or (m == "a" and h > 360): return
     try:
         u, W = (gfs if m == "g" else euro_ai)(J.run, h); R = []; o = {}
         for k, (s, e) in sorted(W.items(), key=lambda x: x[1]):   # pieces next to each other are read together
@@ -48,6 +48,26 @@ def read(a):
         if len(W) == len(o) - sum(k in o for k in WIDE[m]) and len(W) >= (len(G) + len(SIX) if m == "g" else len(A)): np.savez(f + ".part.npz", **o); os.replace(f + ".part.npz", f)
         else: print("air", m, h, "not complete:", len(W), len(o), flush=True)
     except Exception as e: print("air", m, h, type(e).__name__, str(e)[:100], flush=True)
+_t = {}
+def trees(k, use):
+    """Wind speed (ws), gust (gu), their high side (wshi, guhi) and dew point (d2), learned from the GFS alone (g) or with the Euro AI (ga)."""
+    if (k, use) not in _t:
+        import gzip, lightgbm as lgb
+        f = f"{os.path.dirname(os.path.abspath(__file__))}/data/more-{k}-{use}.txt.gz"; _t[k, use] = lgb.Booster(model_str=gzip.open(f, "rt").read()) if os.path.exists(f) else None
+    return _t[k, use]
+def corrected(h, v):
+    """Our own wind speed, gust (m/s) and dew point (C) in the trained area, or {} without the fields. They learned from NOAA's measured maps."""
+    import model
+    W = saved(h); use = "ga" if "a_u" in W else "g"
+    if "g_u" not in W or any(trees(k, use) is None for k in ("ws", "wshi", "d2")): return {}
+    O = model.ORO[IN]; y = v.timetuple().tm_yday * 2 * np.pi / 365.25; sp = lambda m, a, b: np.hypot(W[f"{m}_{a}"], W[f"{m}_{b}"]); near = lambda n: O - uniform_filter(O, n, mode="nearest")
+    F = dict(W, lat=model.la, lon=model.lo, oro=O, hi=near(5), hw=near(21), lead=h, hour=v.hour, sd=np.sin(y), cd=np.cos(y), **{f"{m}_ws": sp(m, "u", "v") for m in use}, **{f"{m}_ws8": sp(m, "u850", "v850") for m in use})
+    def ask(k): g = trees(k, use); return g.predict(np.stack([np.broadcast_to(np.ravel(F[q]), O.size) for q in g.feature_name()], 1).astype("f4"), num_threads=1).reshape(O.shape)
+    mean = lambda q: sum(F[f"{m}_{q}"] for m in use) / len(use); o = {"d2": mean("d2") + ask("d2")}
+    for k, base, lo, span, part in (("ws", mean("ws"), 14, 8, .5), ("gu", W["g_gust"], 25, 15, 1)):
+        if k == "gu" and (h > 72 or trees("gu", use) is None): continue
+        a = base + ask(k); b = np.maximum(base + ask(k + "hi"), a); r = np.clip((b * 2.237 - lo) / span, 0, 1) * part; o[k] = np.maximum(a * (1 - r) + b * r, 0)      # the best guess alone misses strong wind: lean to the high side there
+    return {k: a.astype("f4") for k, a in o.items()}
 def wanted(stage): return {"early": "", "live": "g"}.get(stage, "ga")
 def saved(h):
     """{'g_wind...': field} for one hour, both models together."""
