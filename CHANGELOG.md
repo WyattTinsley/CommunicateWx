@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **The quick version of our 16-day run reaches day 16 again.** It stopped at hour 360 because of a mistake in our code and waited for the next version to finish (scripts/blend/run.py).
+- **Our 16-day model looks at much more than temperature.** Wind, humidity, clouds, sunshine, snow on the ground, soil and higher layers of the air from the GFS and the Euro AI now correct its temperatures out to day 5. In a test on forecasts it hadn't seen, the day 1 miss went from 1.13 to 1.07 degrees, and from 1.32 to 1.20 in the quick version that comes out with the GFS (scripts/blend/air.py, model.py).
 - **The short-range model looks at the ground and the sky.** Snow on the ground, wet soil, sunshine and cloud layers now help with temperature, dew point and gusts. In the test the average temperature miss went from 2.00 to 1.97 degrees and the dew point's from 2.19 to 2.15, better in all four parts of the test (scripts/blend/hires.py).
 - **Our 16-day model learned from 5,000 stations around the world.** Outside the US it was a plain mix of other models. Now its temperatures are corrected with 11 million real readings, day 1 miss 2.5 to 2.2 degrees in a test on days and places it hadn't seen (scripts/blend/world.py, hemi.py).
 - **MJO forecast for weeks 3 to 6.** New Extended section next to Our AI on the MJO page: the chance of a weak MJO, or one over each part of the tropics, for each week, next to what is usual at that time of year, and how far to trust it. In tests week 3 was 16% better than the usual odds, weeks 4 to 6 at most 4% (scripts/blend/mjo.py, site/mjo-ai.js). The daily run also waits now when the Euro is late.

@@ -6,6 +6,7 @@ from datetime import timedelta
 from functools import lru_cache
 from scipy.ndimage import uniform_filter
 from feeds import LAT, LON, IN
+from air import WARM, END as AIR
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"
 SETS = [s.split("-") for s in ("gfs-ifs-aifs", "gfs-aifs", "gfs-aigfs", "gfs", "aicon")]        # each trained on its own; the first one whose models are all there is used
 # To hour 48 there is a set with the HRRR in it too (gfs-hrrr when the AI GFS is the second model).
@@ -58,11 +59,23 @@ def alive(p, q, F):
     for _ in range(3): x = x * sm(np.clip(sm(p, 21) / np.maximum(sm(x, 21), 1e-3), .5, 2), 9)
     return (x * float(p.sum() / max(x.sum(), 1e-6))).astype("f4")
 
-def corrected(M, R, h, v):
-    """Temperature and precipitation from LightGBM, inside the trained area."""
+@lru_cache(None)
+def second(n):
+    """The second temperature trees for one set of models, looking at everything else the GFS and Euro AI say (air.py). None if there are none."""
+    f = f"{D}t2x-{n}.txt.gz"; return lgb.Booster(model_str=gzip.open(f, "rt").read()) if os.path.exists(f) else None
+def closer(n, X, p, base, h, W):
+    """What the first trees still miss, in degrees. p: their correction to base. 0 without the extra fields."""
+    g = second(n) if W and h < AIR else None
+    if g is None: return 0
+    N = g.feature_name(); n0 = sum(q[0] == "c" and q[1:].isdigit() for q in N); E = N[n0:-1]      # the first trees' own inputs, then air.py's, then p
+    if any(q not in W for q in E): return 0
+    A = [(W[q] - (base - 273.15 if q[2:] in WARM else 0)).ravel() for q in E]; return g.predict(np.concatenate([X[:, :n0], np.stack(A + [p], 1).astype("f4")], 1), num_threads=1) * float(np.clip((AIR - h) / 24, 0, 1))
+
+def corrected(M, R, h, v, W=None):
+    """Temperature and precipitation from LightGBM, inside the trained area. W: everything else (air.saved)."""
     trees, B, _ = learned("-".join(M)); o = {}
     for k in trees:
-        F = [R[m][k][IN] for m in M]; X, base = feats(k, F, h, v, B); p = guess(trees[k], X).reshape(base.shape); o[k] = base + p if k == "t2" else sm(pmm(sm(np.maximum(p, 0), 3), F), 3)
+        F = [R[m][k][IN] for m in M]; X, base = feats(k, F, h, v, B); p = guess(trees[k], X); p = (p + closer("-".join(M), X, p, base, h, W) if k == "t2" else p).reshape(base.shape); o[k] = base + p if k == "t2" else sm(pmm(sm(np.maximum(p, 0), 3), F), 3)
     return o
 
 def ease(ok):
@@ -85,23 +98,23 @@ def now_fix(E, h, v):
     e, at = E; _, B, _ = learned("gfs-hrrr"); q = (v - timedelta(hours=h) + timedelta(hours=at)).hour; a, w = q // 6 * 6, q % 6 / 6; u = np.full(e.shape, np.nan, "f4"); u[IN] = ((1 - w) * B[a] + w * B[(a + 6) % 24]).mean(0)
     d = e - u; k = ease(np.isfinite(d)); d = np.clip(np.where(np.isfinite(d), d, 0), -8, 8); return k * sum(c * (sm(d, n) if n > 1 else d) for c, n in zip(NOW[h], (1, 5, 21)))
 
-def blend(R, h, v, X={}, E=None):
-    """R: {model: fields}. The best estimate at hour h (valid time v) from whichever models are there. X: extra models (extra.py), E: readings from the first hours."""
+def blend(R, h, v, X={}, E=None, A=None):
+    """R: {model: fields}. The best estimate at hour h (valid time v) from whichever models are there. X: extra models (extra.py), E: readings from the first hours. A: what else the GFS and Euro AI say (air.py)."""
     M = next(s for s in SETS if all(q in R for q in s)); W = learned("-".join(M))[2]; o = {}
     for k in ("msl", "z5"):
         x = h / 48 - .5; a = x - np.floor(x); w = [W[k][int(np.clip(np.floor(x) + q, 0, 7))] for q in (0, 1)]; o[k] = sum(((1 - a) * p + a * q) * R[m][k] for p, q, m in zip(*w, M))
     o["t85"] = np.mean([R[m]["t85"] for m in M], 0); t = np.mean([R[m]["t2"] for m in M], 0)
     if M == ["gfs", "aigfs"]:        # the AI GFS archive starts in April 2026: too short to train on, and this did better in the Sep-Dec 2026 test
-        o["t2"] = out((corrected(["gfs"], R, h, v)["t2"] + (R["aigfs"]["t2"] + bias("aigfs", v.hour))[IN]) / 2, t); o["pr"] = sm(pmm(sm(.3 * R["gfs"]["pr"] + .7 * R["aigfs"]["pr"], 3), [R["gfs"]["pr"], R["aigfs"]["pr"]]), 3)
+        o["t2"] = out((corrected(["gfs"], R, h, v, A)["t2"] + (R["aigfs"]["t2"] + bias("aigfs", v.hour))[IN]) / 2, t); o["pr"] = sm(pmm(sm(.3 * R["gfs"]["pr"] + .7 * R["aigfs"]["pr"], 3), [R["gfs"]["pr"], R["aigfs"]["pr"]]), 3)
     elif M == ["aicon"]:             # before the GFS is out: Germany's AI model and the HRRR, their usual misses taken out (AICON's archive starts Oct 20, 2026: too short to train on)
         a = R["aicon"]; H = X.get("hrrr", {}); o["t2"] = a["t2"] + bias("aicon", v.hour); o["pr"] = a["pr"]; X = {m: f for m, f in X.items() if m != "aicon"}
         if h <= 48 and "pr" in H:
             ok = np.isfinite(H["t2"]) & np.isfinite(H["pr"]); g = ease(ok); b = np.zeros(EDGE.shape, "f4"); b[IN] = learned("gfs-hrrr")[1][v.hour][1]; q = np.where(ok, H["pr"], a["pr"])
             o["t2"] = o["t2"] + g / 2 * (np.where(ok, H["t2"], o["t2"]) + b * ok - o["t2"]); o["pr"] = sm(pmm(sm((a["pr"] + q) / 2, 3), [a["pr"], q]), 3)
-    else: c = corrected(M, R, h, v); o["t2"] = out(c["t2"], t); p = np.mean([R[m]["pr"] for m in M], 0); o["pr"] = out(c["pr"], p) if "pr" in c else p      # the GFS alone: only its temperature was trained
+    else: c = corrected(M, R, h, v, A); o["t2"] = out(c["t2"], t); p = np.mean([R[m]["pr"] for m in M], 0); o["pr"] = out(c["pr"], p) if "pr" in c else p      # the GFS alone: only its temperature was trained
     H = X.get("hrrr", {}); T = ["gfs", "hrrr"] if M == ["gfs", "aigfs"] else M + ["hrrr"]
     if h <= 48 and "pr" in H and "-".join(T) in HR:
-        ok = np.isfinite(H["t2"]) & np.isfinite(H["pr"]); f = {k: np.where(ok, H[k], R["gfs"][k]) for k in ("t2", "pr")}; c = corrected(T, {**R, "hrrr": f}, h, v); g = ease(ok)[IN]
+        ok = np.isfinite(H["t2"]) & np.isfinite(H["pr"]); f = {k: np.where(ok, H[k], R["gfs"][k]) for k in ("t2", "pr")}; c = corrected(T, {**R, "hrrr": f}, h, v, A); g = ease(ok)[IN]
         if M == ["gfs", "aigfs"]: c["t2"] = (1 - AG[0]) * c["t2"] + AG[0] * (R["aigfs"]["t2"] + bias("aigfs", v.hour))[IN]; a = R["aigfs"]["pr"][IN]; c["pr"] = sm(pmm(sm((1 - AG[1]) * c["pr"] + AG[1] * a, 3), [R["gfs"]["pr"][IN], f["pr"][IN], a]), 3)
         for k in ("t2", "pr"): b = o[k].copy(); b[IN] = g * c[k] + (1 - g) * b[IN]; o[k] = out(b[IN], o[k])
     if X:
