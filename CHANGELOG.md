@@ -3,6 +3,10 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 30, 2026
+
+- **Social stats: fixed the empty app part.** A browser could keep the page's old scripts for up to 4 hours after an update. The social pages now load the scripts that belong to them (scripts/build.py), and the two menus sit side by side (site/stats.css).
+
 ## December 29, 2026
 
 - **Fixed our AI model stopping at 5 days.** The part that follows the GFS hour by hour froze after its first maps in the 12Z and 18Z runs (two pieces of the program waited on each other forever), so the short early version stayed up for hours. It no longer freezes, new hours come in about twice as fast (the single-state maps are drawn last), a stuck step is restarted, and the page now says "in progress" until all 384 hours are in.
