@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **Alaska and the Europe-only models take turns.** Alaska always went first, so on a busy evening the last Europe models never got a machine (scripts/areas.py). US maps still come before all of them.
 - **The scoreboard shows the locked forecasts.** New on the page: a weekly report card for highs, lows, rain and snow (weeks we lose included), storms called ahead by a fixed rule, and every locked file with its time stamps and graded numbers to download. The rules are on their own page, grading.html. When a week is final, a picture of its report card is made for posting (site/proof.js, site/grading.html, scripts/proof_card.py).
 - **The Models map stays sharp while you zoom.** Borders, coasts and counties used to be a stretched picture until you stopped, so they went blurry for a moment. Now the graphics chip draws them fresh in every frame, and the final labels come in sooner (site/imap.js).
 - **Every model's forecast is now locked before the weather happens.** Each evening the newest forecast of 12 models, ours and the National Weather Service's included, for 114 towns and 7 days goes into one file that is never rewritten. Two outside services (DigiCert, FreeTSA) sign its fingerprint with the time. Storms are called in the same file by a fixed rule. The day after, highs, lows, rain and snow are graded against the official daily climate reports (scripts/proof.py, .github/workflows/proof.yml, started by update.yml).
