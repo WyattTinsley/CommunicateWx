@@ -38,6 +38,8 @@ final class AppTests: XCTestCase {
         for _ in 0..<4 {   // GitHub's Mac is slow, and Apple's typing tip can close the keyboard again
             box.tap()
             if keys.waitForExistence(timeout: 30) { sleep(5); if keys.exists { break } }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()   // empty page: lets go of the box, since tapping a box that already has the cursor doesn't bring the keyboard
+            sleep(2)
         }
         XCTAssertTrue(keys.exists, "the keyboard didn't open")
         sleep(3)
