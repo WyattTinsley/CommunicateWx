@@ -29,7 +29,7 @@ const LIM={"":[-145,-50,15,65],eu:[-32,56,29,73],ak:[-180,-125,15,73]},         
 // Units: follows the site's °F/°C button (which reloads the page)
 const VIEWS_AK=Object.fromEntries(Object.entries({Alaska:[-172,-130,53,71.5],"Anchorage and Southcentral":[-156,-143,58.5,63.5],"Southeast Alaska":[-140,-130,54.5,60],"Fairbanks and the Interior":[-157,-141,62.5,67.5],"North Slope":[-167,-141,67,71.6],"Western Alaska":[-168,-155,58,66.5],Hawaii:[-161,-154.3,18.6,22.5]}).map(([n,b])=>[n,fitBox(b)]));
 // Alaska and Hawaii, and more models over Europe, exist only here (scripts/areas.py). id: name shown before its first run is read, only: the model has no US maps
-const MORE={ak:{at:"ak/",ids:["gfs","ifs","nbm","hrrrak"],got:new Map()},eu:{at:"eun/",ids:["aigfs","aifs","ukmo"],got:new Map()}},ONLY={hrrrak:["ak","HRRR Alaska"]};
+const MORE={ak:{at:"ak/",ids:["gfs","ifs","nbm","hrrrak"],got:new Map()},eu:{at:"eun/",ids:["aigfs","aifs","ukmo","iconeu","ukv","icond2"],got:new Map()}},ONLY={hrrrak:["ak","HRRR Alaska"],iconeu:["eu","ICON Europe"],ukv:["eu","UK Met Office 2 km","UK and Ireland"],icond2:["eu","ICON-D2","Germany, Alps and Central Europe"]}      // the third: the place to open at, for a model that covers only that;
 const inArea=(a,k)=>(a==="eu"&&EU.get(k))||(MORE[a]&&MORE[a].got.get(k)),areaIds=a=>[...new Set([...(a==="eu"?EU.keys():[]),...MORE[a].got.keys()])];
 const moreOf=a=>Promise.all(MORE[a].ids.map(async k=>{try{const r=await fetch(`https://maps.communicatewx.com/${MORE[a].at}live/lane-${k}.json?t=${Date.now()}`,{cache:"no-store"}),e=r.ok&&((await r.json()).models||[])[0];if(e&&e.nh&&(e.params||[]).length)MORE[a].got.set(k,{...e,area:a})}catch(e){}}));
 let moreAt=0;const allMore=()=>Date.now()-moreAt<9e4?Promise.resolve():(moreAt=Date.now(),Promise.all(["ak","eu"].map(moreOf)));
@@ -257,7 +257,12 @@ function show(m,D,v,lo,la,short){if(/^ptype/.test(m)){if(v<.01)return short?"":"
   const p=P(m)||{},u=p.units;let s;if(isSnow(m))s=snowIn(v);else if(u==="in")s=rainIn(Math.max(0,v));else if(u==="mph")s=mph(Math.max(0,v));else if(u==="°F"&&!isDiff(m))s=dg(v);
   else{const[x,q]=inUnits(m,v),a=Math.abs(x);if(m==="refc"&&v<5)return short?"":"No rain or snow";s=(+x.toFixed(u===""||u==="ft"&&a<10||isDiff(m)&&a<10?1:0)+0)+(q[0]==="°"?short?"°":q:q==="%"?"%":q?" "+q:"")}
   s=plus(m,s);if(!short)return s;s=s.replace(/ .*$/,"");return s==="0"&&(u==="in"||u==="%"||u==="J/kg")?"":s}
-function lines(oc){const d=on.has("dark"),z=S.k/360,B=geo();
+// Where a model that covers only a part ends: grayed outside, so an empty place there doesn't read as a dry one. [lon,lat,...]
+const EDGE={hrrrak:[-180,50,-180,71.9,-176.2,73,-125,73,-125,64,-126.9,58.2,-128.4,51.7,-141.6,51.6,-147.1,51.1,-153.3,50],icond2:[-.48,43.2,-3.9,56.54,-3.9,57.44,4.92,58.1,14.73,58.1,20.28,57.78,20.28,56.6,17.79,43.32],ukv:[-17,46,-17,62.5,9,62.5,9,46]},EP={};
+function shadeOut(oc){const e=area&&EDGE[id];if(!e)return;if(!EP[id]){const p=new Path2D(),q=(x,y,m)=>p[m?"moveTo":"lineTo"](mx(x)*1e3,my(y)*1e3),r=(L)=>{L.forEach(([x,y],i)=>q(x,y,!i));p.closePath()};
+    r([[-230,-10],[-230,84],[90,84],[90,-10]]);const L=[];for(let i=0;i<e.length;i+=2)L.push([e[i],e[i+1]]);r(L);EP[id]=p}
+  oc.save();tf(oc);oc.fillStyle=on.has("dark")?"rgba(150,165,185,.35)":"rgba(70,85,105,.38)";oc.fill(EP[id],"evenodd");oc.restore()}
+function lines(oc){const d=on.has("dark"),z=S.k/360,B=geo();shadeOut(oc);
   if(storm&&G.world)for(const o of[-1e3,0,1e3]){const u=tf(oc);oc.translate(o,0);oc.strokeStyle=d?"rgba(255,255,255,.6)":"rgba(15,25,40,.72)";oc.lineWidth=1.1*u;oc.lineJoin="round";oc.stroke(G.world);oc.stroke(G.wb)}
   else if(B.states){const u=tf(oc),ln=(p,c,q)=>{if(p){oc.strokeStyle=c;oc.lineWidth=q*u;oc.stroke(p)}};oc.lineJoin="round";
     if(z>13){if(on.has("county"))ln(B.counties,d?"rgba(255,255,255,.2)":"rgba(20,30,45,.24)",.6);ln(B.ponds,d?"rgba(255,255,255,.4)":"rgba(15,25,40,.45)",.8)}
@@ -291,7 +296,7 @@ function windOn(){cancelAnimationFrame(wt);wc.setTransform(1,0,0,1,0,0);wc.clear
 // While the map moves, land, borders and labels are not drawn again: a copy a good deal bigger than the screen is slid and stretched, and the labels ride along.
 // Everything is drawn sharp again as soon as it stops. If a device still can't keep up, the colors are drawn with fewer dots until then.
 let mv=0,raf=0,gliding=false,slow=0,few=1;const KC={};
-const kind=()=>[w,h,dpr,area,storm,on.has("dark"),on.has("county"),!!geo().land,!!geo().states,!!G.world,!!geo().counties].join();
+const kind=()=>[w,h,dpr,area,EDGE[id]?id:"",storm,on.has("dark"),on.has("county"),!!geo().land,!!geo().states,!!G.world,!!geo().counties].join();
 function keep(m){const W=w,H=h,D=dpr,k=kind();if(!W||!G.land&&!geo().land)return false;try{w=Math.ceil(W*m);h=Math.ceil(H*m);dpr=Math.min(D,Math.sqrt(12e6/(w*h)));for(const n of["land","lines"]){const c=KC[n]||(KC[n]=document.createElement("canvas")),a=Math.round(w*dpr),b=Math.round(h*dpr);if(c.width!==a||c.height!==b){c.width=a;c.height=b}const x=c.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,a,b);n==="land"?land(x):lines(x)}Object.assign(KC,{x:S.x,y:S.y,k:S.k,w,h,kind:k})}finally{w=W;h=H;dpr=D}return true}
 const covers=()=>{if(KC.kind!==kind())return false;const q=S.k/KC.k,a=Math.abs(KC.x-S.x)*S.k,b=Math.abs(KC.y-S.y)*S.k;return q<2.4&&KC.w*q/2-a>=w/2-1&&KC.h*q/2-b>=h/2-1};
 function glide(){if(!covers()&&!keep(KC.kind===kind()&&S.k<KC.k*.98?2.4:1.7)){base();paint();over();return}
@@ -400,7 +405,7 @@ function marks(){if(!run||$.run.hidden)return;const F=spec(map).f;for(const b of
 function setArea(a,place){tool("");area=a;spot=views()[place]?place:Object.keys(views())[0];home=views()[spot];lim=LIM[a];mid0=null;storm=null;pin=null;$.pt.hidden=true;run=null;V=null;tag=null;preload.k=null;hide();if(w)view(home);if(a&&!G[a])borders(a)}
 function toArea(a,n){if(a===area){spot=n;home=views()[n];return view(home)}stop();const was=run&&R0()+f*36e5;setArea(a,n);if(!mine()){id=(ONLY[id]?["gfs"]:["gfs","ifs"]).find(k=>mine(k))||id;storm=null;opened={}}open(was)}
 function offSpot(){if(!spot||storm)return;spot="";$.area.value=""}
-function setModel(k){if(k===id)return;if(X&&!(X.model&&X.model(k)))tool("");picked=true;stop();const was=run&&R0()+f*36e5;if(ONLY[k]&&area!==ONLY[k][0])setArea(ONLY[k][0]);else if(area&&!inArea(area,k))setArea("");id=k;tag=null;storm=null;opened={};open(was)}
+function setModel(k){if(k===id)return;if(X&&!(X.model&&X.model(k)))tool("");picked=true;stop();const was=run&&R0()+f*36e5;if(ONLY[k]&&(area!==ONLY[k][0]||ONLY[k][2]&&spot==="Europe"))setArea(ONLY[k][0],ONLY[k][2]);else if(area&&!inArea(area,k))setArea("");id=k;tag=null;storm=null;opened={};open(was)}
 $.mod.onchange=()=>setModel($.mod.value);
 $.area.onchange=()=>{const[a,n]=$.area.value.split("|");if(a!=="tc")return toArea(a,n);storm=n;mid0=null;pin=null;$.pt.hidden=true;ui();refresh()};
 let listed="",opened={};          // opened: the map groups someone opened or closed; the rest follow the map on screen
@@ -434,7 +439,7 @@ new ResizeObserver(()=>{if(active)draw()}).observe($.side);
 // ---------------------------------------------------------------- open a model run, and follow new ones as they come in
 const none=new Set();             // runs drawn before this map existed
 let opening=0,seen="",picked=false,asked0="ptype";
-const CREDIT={cwxhr:"CommunicateWeather, from NOAA and ECMWF data",cwxai:"CommunicateWeather, from NOAA, ECMWF, DWD, Canadian and Google WeatherNext 3 data",cwxaiens:"CommunicateWeather, from NOAA and ECMWF data",ifs:"ECMWF open data (CC BY 4.0)",aifs:"ECMWF open data (CC BY 4.0)",eps:"ECMWF open data (CC BY 4.0)",aifsens:"ECMWF open data (CC BY 4.0)",ukmo:"Met Office open data (CC BY-SA 4.0)",icon:"DWD open data",gdps:"Environment and Climate Change Canada",rgem:"Environment and Climate Change Canada",geps:"Environment and Climate Change Canada",reps:"Environment and Climate Change Canada"};
+const CREDIT={cwxhr:"CommunicateWeather, from NOAA and ECMWF data",cwxai:"CommunicateWeather, from NOAA, ECMWF, DWD, Canadian and Google WeatherNext 3 data",cwxaiens:"CommunicateWeather, from NOAA and ECMWF data",ifs:"ECMWF open data (CC BY 4.0)",aifs:"ECMWF open data (CC BY 4.0)",eps:"ECMWF open data (CC BY 4.0)",aifsens:"ECMWF open data (CC BY 4.0)",ukmo:"Met Office open data (CC BY-SA 4.0)",icon:"DWD open data",iconeu:"DWD open data (CC BY 4.0)",icond2:"DWD open data (CC BY 4.0)",ukv:"Met Office open data (CC BY-SA 4.0)",gdps:"Environment and Climate Change Canada",rgem:"Environment and Climate Change Canada",geps:"Environment and Climate Change Canada",reps:"Environment and Climate Change Canada"};
 const young=r=>{const all=(entry()||{}).all||[];return r.hours[r.hours.length-1]<Math.min(24,(all[all.length-1]||24)/2)};       // a run with less than a day in waits its turn
 async function open(when,asked){const n=++opening,mid=area+id;++want;listed="";msg("Loading the "+nameOf(id));let r=null;
   if(asked)r=await openRun(tag);
@@ -495,7 +500,7 @@ const page={model:()=>picked?id:null,area:()=>area,on:()=>id,lists:()=>{if(activ
     const own=ONLY[o.model],far=own?own[0]:o.area;if(far&&!o.ready&&!(far==="eu"&&EU.has(o.model))){msg("Loading the map");allMore().then(()=>{if(active)page.start({...o,area:far,ready:1})});return}
     allMore().then(()=>{if(active){modelMenu();regions()}});
     if(o.model&&(own?inArea(own[0],o.model):(M.models||[]).some(m=>m.id===o.model))&&o.model!==id){id=o.model;tag=null;run=null;storm=null}
-    const a=o.area&&inArea(o.area,id)?o.area:"";if(a!==area||o.place)setArea(a,placeOf(o.place));
+    const a=o.area&&inArea(o.area,id)?o.area:"";if(a!==area||o.place)setArea(a,o.place?placeOf(o.place):own&&own[2]);
     let m=OLD[o.map]||o.map;if(m)m=/^snow_mem/.test(m)?"snow_tot":m.replace(/^d_/,"");if(m){asked0=m;if(run?canShow(m):SP[m]||(entry()||{params:[]}).params.some(p=>p.id===m)){if(m!==map)setMap(m)}}
     ui();size();if(o.run&&tags().includes(o.run)){tag=o.run;open(o.when,true)}else if(!run)open(o.when);else{if(o.when!=null)f=Math.max(0,Math.round((o.when-R0())/36e5));keyBar();refresh()}},
   stop(){active=false;stop();pop("");sched(false);cancelAnimationFrame(wt);hide();$.root.hidden=true;preload.k=null}};return page
