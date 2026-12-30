@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **A broken page can't go live any more.** Every change is now checked first (each script can be read, no file is missing or cut off, every page opens on desktop and phone without a crash), and the site build checks again before publishing. If the newest pages have a mistake, the last good ones are published and the weather keeps updating (.github/workflows/check.yml, scripts/checks/check_site.py, open_pages.js).
+- **Leftovers cleaned out.** Unused code and old-design styles, 23 one-time test scripts, and the hidden /test/ copy of the site, whose home page has been live since Dec 29. Nothing looks different.
 - **The MJO page explains itself in plain English.** Our AI tab: what the MJO is, whether it matters right now, how to read each chart, and what the words mean (site/mjo-ai.js). The text follows the newest forecast.
 - **What the accuracy numbers mean, in plain English.** The scoreboard and the Model accuracy page explain "off by 2.4°" with a sample forecast, 100 days as squares and five real days in Chicago. Cards with a number have a "What does it mean?" line to open (site/scores.js).
 - **Six new sections on the scoreboard:** a map of who was closest in each town, any two models head to head, how often a forecast is within 2, 3 or 5 degrees, our worst misses, the race by month, and every change we made to our model with its test result (site/model-changes.json).

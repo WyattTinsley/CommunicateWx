@@ -12,7 +12,6 @@ function baseMap(map){const G=dark()?"Dark":"Light",E="https://server.arcgisonli
   L.tileLayer(E+`World_${G}_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,{maxZoom:12,pane:"labels"}).addTo(map)}
 // Leaflet measures its box once; when the page layout settles (fonts, the phone layout) it has to measure again
 const fixSize=(map,el)=>{[60,400,1200].forEach(t=>setTimeout(()=>map.invalidateSize(),t));if(window.ResizeObserver)new ResizeObserver(()=>map.invalidateSize()).observe(el)};
-const fmtT=(iso,tz)=>new Date(iso).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",...(tz?{timeZone:tz}:{})});
 const omCredit=()=>h("p",{class:"note"},["Model data from ",h("a",{href:"https://open-meteo.com/",target:"_blank",rel:"noopener",text:"Open-Meteo.com"})," (CC BY 4.0), which serves the raw NOAA, ECMWF, DWD and Environment Canada model output."]);
 
 // ------------------------------------------------------------------ Soundings: click a Models map (like Tropical Tidbits)

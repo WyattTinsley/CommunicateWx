@@ -82,7 +82,7 @@ async function forecastPage(){
   // blended with the short-range models for the first 18 hours.
   function hourlyBox(dets,ens,tz,hrly){
     const now=Date.now(),H0=Math.ceil(now/36e5)*36e5,N=48;
-    const F=FC.hours(dets,hrly),fine=F.fine,at=F.at,covers=(s,t)=>s.hrs.length&&t>=s.hrs[0]&&t<=s.hrs[s.hrs.length-1];
+    const F=FC.hours(dets,hrly),fine=F.fine,covers=(s,t)=>s.hrs.length&&t>=s.hrs[0]&&t<=s.hrs[s.hrs.length-1];
     // precipitation in the hour ending at t (in): 1 h value where the model has it, else its 3/6 h bucket spread evenly
     const precip=(s,t)=>{const i=s.hrs.findIndex(x=>x>=t);if(i<0)return null;
       if(s.v.p1&&s.hrs[i]===t&&s.v.p1[i]!=null&&(i===0||s.hrs[i]-s.hrs[i-1]<=36e5))return s.v.p1[i];
@@ -347,7 +347,7 @@ async function forecastPage(){
   pickAt(ask);run();
 }
 // ---------------------------------------------------------------- Rain, snow and ice timeline
-const PT=[["Rain","#3cbf3c","#06240a"],["Snow","#2467c9","#fff"],["Sleet","#8a4fc4","#fff"],["Freezing rain","#d8438f","#fff"]],PT_DRY="var(--tl-dry)";
+const PT=[["Rain","#3cbf3c","#06240a"],["Snow","#2467c9","#fff"],["Sleet","#8a4fc4","#fff"],["Freezing rain","#d8438f","#fff"]];
 const PTD=["#3cbf3c","#4a93ec","#a673dc","#ec6aad"];   // the same types on the dark picture cards
 const inTxt=v=>v<.05?"0":v<10?v.toFixed(1):String(Math.round(v)),waterTxt=v=>v<.005?"0":v.toFixed(2);
 // The next spell of rain, snow or ice, hour by hour, from one hourly model (never two spliced together).
@@ -568,13 +568,13 @@ async function whyRain(el,a,dets,tz){
       for(;k<lv.length;k++){const y=(z[k]-z0)*FT;if(y>80&&X.t[i][k]!=null)p.push([y,X.t[i][k]]);if(y>TOP)break}return{t:run+f*36e5,p}}).filter(Boolean);
   if(C.length<3)return;const end=C[C.length-1].t,at=(p,y)=>{for(let k=1;k<p.length;k++)if(p[k][0]>=y){const[a0,b0]=p[k-1],[a1,b1]=p[k];return b0+(b1-b0)*(y-a0)/(a1-a0)}return p[p.length-1][1]};
   const col=t=>{let k=C.findIndex(c=>c.t>=t);if(k<0)k=C.length-1;if(k<1)k=1;const w=Math.max(0,Math.min(1,(t-C[k-1].t)/(C[k].t-C[k-1].t)));return y=>at(C[k-1].p,y)*(1-w)+at(C[k].p,y)*w};
-  const depth=t=>{const c=col(t);if(c(0)<=0)return 0;for(let y=100;y<=TOP;y+=100)if(c(y)<=0)return y;return TOP},aloft=t=>{const c=col(t);let m=-99;for(let y=1500;y<=9000;y+=250)m=Math.max(m,c(y));return m};
+  const depth=t=>{const c=col(t);if(c(0)<=0)return 0;for(let y=100;y<=TOP;y+=100)if(c(y)<=0)return y;return TOP};
   // the first wet spell in the next 5 days that is not plain snow or plain warm rain
   const W=G.filter(x=>x.t>now&&x.t<=end);let ev=null;
   for(let i=0;i<W.length&&!ev;i++){if(W[i].q<.04)continue;let j=i;for(let k=i+1;k<W.length&&W[k].t-W[j].t<=12*36e5;k++)if(W[k].q>=.04)j=k;const H=W.slice(i,j+1).filter(x=>x.q>=.04),ds=H.map(x=>depth(x.t-x.dt*18e5)),q=H.reduce((s,x)=>s+x.q,0);
     if(q>=.05&&(H.some(x=>x.ty>1)||H.some((x,n)=>x.ty===0&&ds[n]>=900)&&(H.some(x=>x.ty)||Math.min(...ds)<=3000)))ev={H,ds,t0:H[0].t-H[0].dt*36e5,t1:H[H.length-1].t};i=j}
   if(!ev)return;
-  const t0=Math.max(ev.t0-6*36e5,C[0].t,now-3*36e5),t1=Math.min(Math.max(ev.t1+6*36e5,t0+24*36e5),t0+66*36e5,end),kinds=ev.H.map(x=>x.ty),ice=kinds.some(k=>k>1),snow=kinds.includes(1);
+  const t0=Math.max(ev.t0-6*36e5,C[0].t,now-3*36e5),t1=Math.min(Math.max(ev.t1+6*36e5,t0+24*36e5),t0+66*36e5,end),kinds=ev.H.map(x=>x.ty),ice=kinds.some(k=>k>1);
   const hr=t=>new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric"}).format(new Date(t)),wd=(t,o="long")=>new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:o}).format(new Date(t)),when=t=>FC.dayKey(t,tz)===FC.dayKey(now,tz)?hr(t):`${hr(t)} ${wd(t)}`,ft=d=>d>=TOP?"over 12,000 ft":(Math.round(d/100)*100).toLocaleString("en-US")+" ft",nm=k=>PT[k][0].toLowerCase();
   const seg=[];ev.H.forEach(x=>{const l=seg[seg.length-1];if(l&&l.k===x.ty)l.b=x.t;else seg.push({k:x.ty,a:x.t-x.dt*36e5,b:x.t})});
   const wet=ev.H.map((x,i)=>({t:x.t-x.dt*18e5,d:ev.ds[i],ty:x.ty})),rain=wet.filter(x=>x.ty===0),deep=(rain.length?rain:wet).reduce((x,y)=>y.d>x.d?y:x),sn=wet.find(x=>x.ty===1);
