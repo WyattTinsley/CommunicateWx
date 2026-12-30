@@ -1,11 +1,12 @@
 name: Alaska, Hawaii and more Europe numbers
 # Numbers for the interactive map only (rules at the top of scripts/areas.py): Alaska and Hawaii, and more models over Europe.
-# Always after the US maps. Looks four times an hour; every machine checks first and stops when there is nothing to do or the US needs the room.
+# Always after the US maps. Started by update.yml when a build has drawn its US maps, and looks four times an hour; every machine checks first and stops when there is nothing to do or the US needs the room.
 on:
   schedule:
     - cron: "4,19,34,49 * * * *"
   workflow_dispatch:
     inputs:
+      after: { description: "number of the site build that started this", default: "" }
       run: { description: "test only: area, model and run time, like ak gfs 2026-12-29T18:00:00", default: "" }
       hours: { description: "test only: forecast hours, like 6,12,18", default: "" }
       prefix: { description: "test only: storage folder in front, like atest/ (the live site is left alone)", default: "" }
@@ -39,6 +40,7 @@ jobs:
       - run: pip install -q -r requirements.txt
       - run: python -u scripts/areas.py ${{ matrix.i }} 2
         env:
+          AFTER: ${{ inputs.after }}
           RUN: ${{ inputs.run }}
           LANE_HOURS: ${{ inputs.hours }}
           AREAS_PREFIX: ${{ inputs.prefix }}

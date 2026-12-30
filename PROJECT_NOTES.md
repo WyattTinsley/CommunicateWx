@@ -128,7 +128,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
   - app.js: `EU` / `euSwap()` / `usOf()`; a Europe entry has `area:"eu"`. Not there for Europe: change maps, Home favorites.
   - Interactive map: grids.py uses Europe's window when `CWX_AREA=eu` (same edges as `LIM` in imap.js), about 1.5 MB an hour more. imap.js: `area` ("" or "eu"), link `models.html#interactive/{model}/{map}/eu`, borders and towns in site/mapgeo/europe.json (made by scripts/checks/make_europe_geo.py).
   - Check: probe.yml with script=probe_europe.py.
-- **Alaska, Hawaii and more models over Europe (interactive map only):** scripts/areas.py, areas.yml (four times an hour, 2 machines, same US-first rules as europe.py).
+- **Alaska, Hawaii and more models over Europe (interactive map only):** scripts/areas.py, areas.yml (started by update.yml once a build has drawn its US maps, and four times an hour; 2 machines, same US-first rules as europe.py).
   - `CWX_AREA=ak` or `CWX_NUMBERS=1` sets `models.NUMBERS`: no pictures, only number grids, written by lane.py under `ak/` and `eun/`. Window sizes are in grids.py and `LIM` in imap.js and must match.
   - Page: `MORE`, `ONLY` and `VIEWS_AK` in imap.js. A model with no US maps goes in `ONLY`. Borders: site/mapgeo/alaska.json (`make_europe_geo.py alaska`).
   - Europe-only models: classes on `_Regional` in models.py (ICONEU, ICOND2, UKV, AROME). `EDGE` in imap.js is the outline of what a small model covers; without it blank looks like dry.
