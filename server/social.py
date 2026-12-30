@@ -147,15 +147,22 @@ def dropped(S, site, shown):
 
 def mend(S):
     """Once: puts the videos that had already dropped off the lists back into the totals written before Dec 30."""
-    if S.get("whole"): return
-    for site in ("fb", "tt"):
+    if S.get("whole") == 2: return
+    for site in ("fb", "tt") if not S.get("whole") else ():
         vids = [v for v in S["vids"].values() if v["s"] == site]; last = max((v["seen"] for v in vids), default=0)
         gone = [v for v in vids if v["seen"] < last]; add = lambda t: sum(v["v"] for v in gone if v["seen"] < t)
         for p in S["past"].get(site, []):
             if p[2] is not None: p[2] += add(p[0])
         x = S["now"].get(site)
         if x and "v" in x: x["v"] += add(x["at"])
-    S["whole"] = 1
+    for site in ("fb", "tt"):                             # TikTok's list grew back for a while, so a video that came back left a hole in the history
+        add, last = 0, 0
+        for p in S["past"].get(site, []):
+            if p[2] is None: continue
+            if last and p[2] + add < last * .9: add = last - p[2]
+            elif add and p[2] >= last * .99: add = 0
+            p[2] += add; last = p[2]
+    S["whole"] = 2
 
 def page(S, now):
     vids = sorted((v for v in S["vids"].values() if now - v["seen"] < 3 * DAY), key=lambda v: -v["at"])

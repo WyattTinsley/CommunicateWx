@@ -40,7 +40,9 @@ S = s.fresh(); x = lambda i, v: {"id": str(i), "t": "a", "u": "u", "at": NOW + i
 def total(t, *vids): s.take(S, "fb", {"f": 1, "v": sum(q["v"] for q in vids), "vids": list(vids)}, t); return S["now"]["fb"]["v"]
 assert [total(NOW, x(1, 900), x(2, 10)), total(NOW + 60, x(2, 11), x(3, 5)), total(NOW + 120, x(2, 12), x(3, 6)), total(NOW + 180, x(2, 12), x(4, 1)), total(NOW + 240, x(1, 950), x(2, 12))] == [910, 916, 918, 913, 962]
 M = {"past": {"fb": [[10, 1, 900], [20, 1, 950], [30, 1, 60]], "tt": []}, "now": {"fb": {"v": 70, "at": 40}}, "vids": {"a": {"s": "fb", "v": 900, "seen": 20}, "b": {"s": "fb", "v": 70, "seen": 40}}}
-s.mend(M); s.mend(M); assert [p[2] for p in M["past"]["fb"]] == [900, 950, 960] and M["now"]["fb"]["v"] == 970, M
+s.mend(M); s.mend(M); assert M["whole"] == 2 and [p[2] for p in M["past"]["fb"]] == [900, 950, 960] and M["now"]["fb"]["v"] == 970, M
+H1 = {"whole": 1, "past": {"tt": [[1, 1, 390], [2, 1, 395], [3, 1, 129], [4, 1, 131], [5, 1, 400], [6, 1, 401]]}, "now": {}, "vids": {}}
+s.mend(H1); assert [p[2] for p in H1["past"]["tt"]] == [390, 395, 395, 397, 400, 401], H1
 
 P = [[t, 1, None] for t in range(NOW - 100 * D, NOW, 600)]; T = s.thin(P, NOW)
 assert T[-1] == P[-1] and T[0] == P[0] and 1700 < len(T) < 2000, len(T); assert s.thin(T, NOW) == T
