@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **The MJO forecast shows every member.** The Our AI tab on the MJO page now has three views: all 51 Euro members, pick a day, and odds by day. It also has a bias corrected line, and every yellow dot has its date. It is made from the Euro and NOAA's CFS now, not the GEFS (scripts/blend/mjo.py, site/mjo-ai.js, mjo.yml).
 - **CommunicateWeather AI now covers the whole northern hemisphere.** On the Models map our 16-day model no longer stops in Canada: drag or zoom out, or pick Northern Hemisphere, Alaska, Hawaii, Europe or Asia under Region. Outside the US it is the plain mix of the same models, because our AI learned from US weather (scripts/blend/hemi.py, run.py, feeds.py, aicon.py, scripts/grids.py, site/imap.js, site/mapgeo/hemi.json).
 - **Our AI ensemble on the Meteograms page.** All 130 members at every airport in the lower 48: temperature, precipitation, snow, 850 mb and 500 mb (scripts/blend/towns.py, site/meteo.js).
 - **More accurate at your airport.** Our model's charts now include how much each airport usually differs from the map: the average temperature miss on day 1 went from 2.3 to 2.0 degrees in a test at 2,481 airports. The 16-day model also starts to learn from its own misses of the last 20 days (scripts/blend/towns.py, recent.py).

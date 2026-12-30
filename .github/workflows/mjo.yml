@@ -1,9 +1,9 @@
 name: Our MJO forecast
-# Once a day, after day 16 of the 00Z GEFS is out (about 6:35Z): scripts/blend/mjo.py makes the "Our AI" tab of mjo.html.
-# Small: a few hundred short reads from NOAA's open copies on Amazon, and one 90 MB file of measured clouds.
+# Once a day, after the 00Z Euro and CFS are out (both by about 7:50Z): scripts/blend/mjo.py makes the "Our AI" tab of mjo.html.
+# Small: short reads from ECMWF's open copy on Google and NOAA's on Amazon, and one 90 MB file of measured clouds.
 on:
   schedule:
-    - cron: "5 7 * * *"
+    - cron: "20 8 * * *"
   workflow_dispatch:
     inputs:
       day: { description: "Run date like 2026-12-29 (empty: today)", default: "" }
