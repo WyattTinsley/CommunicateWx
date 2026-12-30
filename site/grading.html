@@ -63,6 +63,16 @@ openssl ts -reply -in 2026-12-31.digicert.tsr -text</code></pre>
   <p>Every locked file, time stamp and graded number is on the <a href="scoreboard.html#locks">scoreboard</a>. The graded files are spreadsheets with the forecast and the measurement side by side. You're welcome to use them if you say where they came from. The program that does the grading is <a href="https://github.com/WyattTinsley/CommunicateWx/blob/main/scripts/proof.py">public too</a>.</p>
   <p>Found a mistake, or think a rule is unfair? Email <a href="mailto:CommunicateWx@gmail.com">CommunicateWx@gmail.com</a>. If a rule changes, the change and its date go on this page.</p>
 
+  <h2 id="test">The six-month test</h2>
+  <p>To have more than a few days of grades, we ran the same rules on 180 evenings of past forecasts, from July 2 to December 28, 2026. These weren't locked at the time, so they're a test and not proof. The <a href="test-2026.csv">results by month</a> are a spreadsheet.</p>
+  <ul>
+    <li>We made a separate copy of our AI model that learned only from data before July 2026, so it never saw the days it was graded on.</li>
+    <li>All models are the 12 UTC run, the morning before the first graded day.</li>
+    <li>The Weather Service's forecast is the last one in NOAA's archive before 00 UTC that evening. It's about 11 hours newer than the model runs, which helps it.</li>
+    <li>Our copy used the GFS, Euro, Euro AI and HRRR. The live model has more in it and has been changed since, so its grades can be different.</li>
+    <li>Snowfall and our short-range model weren't part of this test.</li>
+  </ul>
+
   <h2>The other grades on the scoreboard</h2>
   <p>The live grades and the closest model in your town come from an older, simpler check: every hour of each model run against the airport's reading, counted from the run's start time. The first hours of a run have already happened by the time any model is online, so those grades are useful for comparing models but aren't locked forecasts. The test results at the top are from past weather.</p>
 </section>
