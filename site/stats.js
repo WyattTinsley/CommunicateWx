@@ -1,6 +1,6 @@
 // communicatewx.com/stats.html: the social accounts' public numbers. server/social.py writes them; social-lib.js loads them every minute.
 {
-const{DAY,$,esc,n,short,day,clock,full,hr,SITES,chosen,lines,bars,hist,gained,count,per,start}=SOCIAL;
+const{DAY,$,esc,n,short,total,day,clock,full,hr,SITES,chosen,lines,bars,hist,gained,count,per,start}=SOCIAL;
 const LINKS={fb:["https://www.facebook.com/CommunicateWeather","https://www.facebook.com/professional_dashboard/"],yt:["https://www.youtube.com/@CommunicateWeather","https://studio.youtube.com/"],tt:["https://www.tiktok.com/@communicatewx","https://www.tiktok.com/tiktokstudio/analytics"]};
 const ago=s=>s<5400?`${Math.round(s/60)} min ago`:s<129600?`${Math.round(s/3600)} h ago`:`${Math.round(s/DAY)} days ago`;
 
@@ -26,7 +26,7 @@ start((D,A)=>{
   app(D,A);
   const S=D.sites,sum=f=>SITES.reduce((t,[k])=>S[k]&&S[k][f]!=null?t+S[k][f]:t,0),known=D.vids.filter(v=>v.d!=null);
   const nf=SITES.reduce((t,[k])=>{const a=hist(k);return a.length&&a[0][0]<=D.at-DAY?t+a[a.length-1][1]-count(a,D.at-DAY):t},0);
-  $("all").textContent=n(sum("f"));$("newf").textContent=`${nf<0?"−":"+"}${n(Math.abs(nf))}`;$("views").textContent=short(sum("v"));$("day").textContent=known.length?short(known.reduce((t,v)=>t+v.d,0)):"–";
+  $("all").textContent=n(sum("f"));$("newf").textContent=`${nf<0?"−":"+"}${n(Math.abs(nf))}`;$("views").textContent=total(sum("v"));$("day").textContent=known.length?total(known.reduce((t,v)=>t+v.d,0)):"–";
   const show=$("metric").value,days=+$("time").value,from=D.at-days*DAY,jobs=[];
   $("time").disabled=show==="pv";
   $("sites").innerHTML=chosen("site").map(([k,name,who])=>{
@@ -41,11 +41,11 @@ start((D,A)=>{
         return b.map((q,i)=>[`<b>${n(q[1])}</b> ${w}<br>${hours?`${day(q[0])}, ${clock(q[0])} to ${clock(q[0]+step)}`:day(q[0]+step/2)}`,q[1],i%every===every>>1?hours?hr(new Date((q[0]+1800)*1e3).getHours()):day(q[0]+step/2):""])};
       if(show==="f"){const[g,w]=gain(F);big=n(s.f);lab=`${who}, <span class="${g>0?"up":""}">${signed(g)}</span> ${w}`;draw=b=>lines(b,k,cut(F),who)}
       if(show==="nf"){const[g,w]=gain(F);big=signed(g);lab=`new ${who} ${w}`;draw=b=>bars(b,k,steps(F,`new ${who}`),150,`${name}: ${signed(g)} ${who} ${w}`)}
-      if(show==="v"){big=short(s.v);lab=`views, ${newest}`;draw=b=>lines(b,k,cut(V),"views")}
-      if(show==="nv"&&V.length){const[g,w]=gain(gained(k));big="+"+short(g);lab=`new views ${w}, ${newest}`;
+      if(show==="v"){big=total(s.v);lab=`views, ${newest}`;draw=b=>lines(b,k,cut(V),"views")}
+      if(show==="nv"&&V.length){const[g,w]=gain(gained(k));big="+"+total(g);lab=`new views ${w}, ${newest}`;
         if(k==="yt"&&days===1)none="YouTube only updates its channel total about twice a day, so there's no hourly chart.";else draw=b=>bars(b,k,steps(gained(k),"new views"),150,`${name}: ${short(g)} new views ${w}`)}
       if(show==="pv"){const a=D.vids.filter(v=>v.s===k&&!v.u.includes("watch?v=")).slice(0,10),r=[...a].reverse();lab=`views per video, newest ${a.length}${k==="yt"?" Shorts":""}`;
-        if(a.length){big=short(a.reduce((t,v)=>t+v.v,0)/a.length);draw=b=>bars(b,k,r.map((v,i)=>[`<b>${n(v.v)}</b> views, ${day(v.at)}<br>${esc(v.t.length>34?v.t.slice(0,34)+"…":v.t)}`,v.v,i===0?"Oldest":i===r.length-1?"Newest":""]),150,`${name}: views of the newest ${a.length} videos`)}}
+        if(a.length){big=total(a.reduce((t,v)=>t+v.v,0)/a.length);draw=b=>bars(b,k,r.map((v,i)=>[`<b>${n(v.v)}</b> views, ${day(v.at)}<br>${esc(v.t.length>34?v.t.slice(0,34)+"…":v.t)}`,v.v,i===0?"Oldest":i===r.length-1?"Newest":""]),150,`${name}: views of the newest ${a.length} videos`)}}
       if(show==="l"){lab="likes";if(s.l==null)none=`${name} doesn't show total likes on its public page.`;else{const a=hist(k,3);big=n(s.l);draw=b=>lines(b,k,cut(a),"likes")}}
     }
     if(draw)jobs.push([k,draw]);

@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **Social stats: more exact view counts.** Views show every digit like the followers do, and two decimals from a million up (2.35M).
 - **Social stats: total views no longer drop** when a big video gets pushed off Facebook's or TikTok's list of the newest 10. It stays in the total with its last count, and the history is repaired. Facebook is now asked every 10 minutes, because it turned the server away again (server/social.py).
 - **The short-range model forecasts its own wind.** It used the HRRR's until now. In a test on 379 past forecasts it hadn't seen, the average wind miss went from 2.8 to 2.2 mph, and it caught more of the 20 mph winds with fewer false alarms (scripts/blend/hires.py).
 - **Our 16-day model forecasts its own wind, gusts and dew point.** They were a plain mix of the other models until now. In a test on forecasts it hadn't seen, the average wind miss on day 1 went from 2.2 to 1.8 mph, gusts from 4.1 to 2.5 mph and the dew point from 2.3 to 1.7 degrees, better at every range to day 16 (scripts/blend/air.py, more.py).
