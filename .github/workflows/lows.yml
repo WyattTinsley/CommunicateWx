@@ -1,0 +1,28 @@
+name: Low tracks
+# scripts/lows.py: every GEFS and Euro ensemble member's low pressure centers, for Low tracks on the Models page.
+# Looks twice an hour for a finished run (a run takes about 15 seconds to make); does nothing when there is none.
+on:
+  schedule:
+    - cron: "8,38 * * * *"
+  workflow_dispatch:
+concurrency: { group: lows, cancel-in-progress: false }
+permissions:
+  contents: read
+jobs:
+  lows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+      R2_BUCKET: wyattsweather
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip, cache-dependency-path: .github/workflows/lows.yml }
+      - run: pip install boto3 requests numpy scipy eccodes
+      - run: python -u scripts/lows.py
