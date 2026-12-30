@@ -28,6 +28,8 @@ const LIM={"":[-145,-50,15,65],eu:[-32,56,29,73],ak:[-180,-125,15,73]},         
   VIEWS_EU=Object.fromEntries(Object.entries({Europe:[-11,41,35,70.5],"UK and Ireland":[-11,2.5,49.6,60],"France and Benelux":[-5.5,9.5,42,53.8],"Spain and Portugal":[-10,4.5,35.8,44],"Germany, Alps and Central Europe":[5,23,45,55.2],"Nordic Countries":[4.5,31.5,54.5,71],"Italy and the Adriatic":[6.5,20,36.5,47.2],"Greece, Balkans and Turkey":[15,44,35,47.5],"Eastern Europe and Baltics":[14,41,44.5,60]}).map(([n,b])=>[n,fitBox(b)]));
 // Units: follows the site's °F/°C button (which reloads the page)
 const VIEWS_AK=Object.fromEntries(Object.entries({Alaska:[-172,-130,53,71.5],"Anchorage and Southcentral":[-156,-143,58.5,63.5],"Southeast Alaska":[-140,-130,54.5,60],"Fairbanks and the Interior":[-157,-141,62.5,67.5],"North Slope":[-167,-141,67,71.6],"Western Alaska":[-168,-155,58,66.5],Hawaii:[-161,-154.3,18.6,22.5]}).map(([n,b])=>[n,fitBox(b)]));
+// Our own 16-day model goes on around the whole northern hemisphere (scripts/blend/hemi.py): half-degree numbers under the US ones. run.nh is that copy of the run.
+const LIM_NH=[-460,260,0,84],VIEWS_NH={"Northern Hemisphere":fitBox([-280,80,0,82]),"North Pacific":fitBox([-230,-110,5,70]),"North Atlantic":fitBox([-85,5,5,70]),"North America":fitBox([-172,-50,12,75]),Asia:fitBox([45,150,5,68])},goesFar=k=>k==="cwxai";
 // Alaska and Hawaii, and more models over Europe, exist only here (scripts/areas.py). id: name shown before its first run is read, only: the model has no US maps
 const MORE={ak:{at:"ak/",ids:["gfs","ifs","nbm","hrrrak"],got:new Map()},eu:{at:"eun/",ids:["aigfs","aifs","ukmo","iconeu","ukv","icond2","arome"],got:new Map()}},ONLY={hrrrak:["ak","HRRR Alaska"],iconeu:["eu","ICON Europe"],ukv:["eu","UK Met Office 2 km","UK and Ireland"],icond2:["eu","ICON-D2","Germany, Alps and Central Europe"],arome:["eu","AROME (France)","France and Benelux"]}      // the third: the place to open at, for a model that covers only that;
 const inArea=(a,k)=>(a==="eu"&&EU.get(k))||(MORE[a]&&MORE[a].got.get(k)),areaIds=a=>[...new Set([...(a==="eu"?EU.keys():[]),...MORE[a].got.keys()])];
@@ -114,7 +116,7 @@ const msg=t=>{$.msg.textContent=t||"";$.msg.hidden=!t};
 
 // ---------------------------------------------------------------- runs: every copy of a run the site knows about, newest run first
 const idx=new Map();              // index of one copy of a run, or null when it can't be read
-const mine=(k=id)=>area?inArea(area,k):(M.models||[]).find(x=>x.id===k),views=()=>area==="ak"?VIEWS_AK:area?VIEWS_EU:{...VIEWS,...VIEWS_CA,...VIEWS_ST},towns=()=>area==="ak"?akTowns():area?(G.eu?G.eu.towns:[]):places,akTowns=()=>G.akT||(places.length?G.akT=places.filter(p=>p[1]==="AK"||p[1]==="HI"):[]);
+const mine=(k=id)=>area?inArea(area,k):(M.models||[]).find(x=>x.id===k),views=()=>area==="ak"?VIEWS_AK:area?VIEWS_EU:{...VIEWS,...VIEWS_CA,...VIEWS_ST,...(goesFar(id)?{...VIEWS_NH,...VIEWS_AK,...VIEWS_EU}:{})},towns=()=>area==="ak"?akTowns():area?(G.eu?G.eu.towns:[]):run&&run.nh&&G.eu?G.allT=G.allT||[...places,...G.eu.towns]:places,akTowns=()=>G.akT||(places.length?G.akT=places.filter(p=>p[1]==="AK"||p[1]==="HI"):[]);
 function copies(k=id){const m=mine(k),out=[];if(!m)return out;
   for(const c of[m.live||m,m.alt,m.older,m.older&&m.older.alt])if(c)for(const x of[c,...(c.prev||[])]){const b=x.base||c.base;if(x.tag&&b&&!out.some(o=>o.tag===x.tag&&o.base===b))out.push({tag:x.tag,run:x.run,v:x.v||"",base:b})}
   return out.sort((a,b)=>a.tag<b.tag?1:a.tag>b.tag?-1:/\/srv$/.test(b.base)-/\/srv$/.test(a.base))}
@@ -136,7 +138,11 @@ async function openRun(t,mid=id){let best=null;
   for(const c of copies(mid).filter(x=>x.tag===t)){const X=await readIndex(c,mid);if(!X||!X.keys.some(k=>k.startsWith("grid/")))continue;const at={};
     for(const[hh,[name,len]]of Object.entries(X.h)){let o=0;len.forEach((n,i)=>{if(n&&X.keys[i].startsWith("grid/"))(at[hh]=at[hh]||{})[X.keys[i].slice(5)]=[name,o,n];o+=n})}
     const hours=Object.keys(at).map(Number).sort((a,b)=>a-b);if(hours.length&&(!best||hours.length>best.hours.length))best={id:mid,tag:t,run:X.run,base:c.base,at,hours,all:X}}
-  return best}
+  if(best&&goesFar(mid)&&!area)best.nh=await farRun(t,mid);return best}
+let farAt=0,farL=null;            // what is online of the hemisphere, asked for at most once a minute
+async function farRun(t,mid){try{const b=(entry(mid)||{}).base;if(!b)return null;if(!farL||Date.now()-farAt>6e4){farAt=Date.now();farL=fetch(`${b}/nh/live.json?t=${farAt}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)}
+  const e=((await farL)||{runs:{}}).runs[t];if(!e)return null;const base=b+"/nh",X=await readIndex({base,tag:t,v:e.v},mid);if(!X)return null;const at={};
+  for(const[hh,[name,len]]of Object.entries(X.h)){let o=0;len.forEach((n,i)=>{if(n)(at[hh]=at[hh]||{})[X.keys[i].slice(5)]=[name,o,n];o+=n})}return{id:mid,tag:t,base,at,v:e.v,n:Object.keys(at).length}}catch(e){return null}}
 const hoursOf=(m=map)=>run?run.hours.filter(x=>spec(m).f.every(g=>has(x,g))):[];
 
 // ---------------------------------------------------------------- numbers
@@ -149,7 +155,10 @@ async function decode(b){const d=new DataView(b.buffer,b.byteOffset,b.byteLength
   const v=new Uint16Array(n);for(let y=0,i=0;y<H;y++){let s=0;for(let x=0;x<W;x++,i++){s=(s+(z[i]<<8|z[n+i]))&65535;v[i]=s}}
   return{W,H,west,north,dx,dy,off,st,v,t:d.getUint8(32)?z.subarray(2*n):null}}
 // Get several fields of one hour; fields next to each other in the file come in one request
-function need(x,gs,r=run){const A=r.at[x]||{},miss=gs.filter(g=>A[gn(g)]&&!store.has(gk(x,g,r))).sort((a,b)=>A[gn(a)][1]-A[gn(b)][1]),groups=[];
+async function need(x,gs,r=run){const[a,b]=await Promise.all([need1(x,gs,r),r.nh&&far&&r.nh.at[x]?need1(x,gs,r.nh).catch(()=>null):null]);if(b)for(const g of gs)if(a[g]&&b[g])a[g].nh=b[g];return a}
+let far=false;                    // the map has been moved past the US numbers: the rest of the hemisphere is loaded too
+const wrap=lo=>((lo+180)%360+360)%360-180;
+function need1(x,gs,r){const A=r.at[x]||{},miss=gs.filter(g=>A[gn(g)]&&!store.has(gk(x,g,r))).sort((a,b)=>A[gn(a)][1]-A[gn(b)][1]),groups=[];
   for(const g of miss){const[,o,n]=A[gn(g)],q=groups[groups.length-1];if(q&&q.end===o){q.end+=n;q.g.push(g)}else groups.push({o,end:o+n,g:[g]})}
   for(const q of groups){const get=()=>fetch(`${r.base}/h/${r.id}/${r.tag}/${A[gn(q.g[0])][0]}.pk`,{headers:{Range:`bytes=${q.o}-${q.end-1}`}}),pr=get().catch(()=>new Promise(ok=>setTimeout(ok,700)).then(get)).then(async z=>{if(!z.ok)throw Error(z.status);const b=new Uint8Array(await z.arrayBuffer());return z.status===206?b:b.subarray(q.o,q.end)});
     for(const g of q.g){const k=gk(x,g,r),[,o,n]=A[gn(g)],p=pr.then(b=>decode(b.subarray(o-q.o,o-q.o+n)));store.set(k,p);p.then(G=>{if(store.get(k)===p){p.n=G.v.length*(G.t?3:2);held+=p.n}},()=>{if(store.get(k)===p)store.delete(k)})}}
@@ -157,7 +166,7 @@ function need(x,gs,r=run){const A=r.at[x]||{},miss=gs.filter(g=>A[gn(g)]&&!store
   for(const k of[...store.keys()]){if(held<ROOM)break;if(!ks.includes(k)&&store.get(k).n)drop(k)}
   return Promise.all(out).then(a=>Object.fromEntries(gs.map((g,i)=>[g,a[i]])))}
 const cat=t=>[((-.5*t+1)*t-.5)*t,((1.5*t-2.5)*t)*t+1,((-1.5*t+2)*t+.5)*t,((.5*t-.5)*t)*t],bsp=t=>[(1-t)**3/6,(3*t**3-6*t*t+4)/6,(-3*t**3+3*t*t+3*t+1)/6,t**3/6];
-function at(g,lo,la,K=cat,type=0){if(!g)return null;const gx=(lo-g.west)/g.dx,gy=(g.north-la)/g.dy;if(!(gx>=0&&gy>=0&&gx<=g.W-1&&gy<=g.H-1))return null;
+function at(g,lo,la,K=cat,type=0){if(!g)return null;if(run&&run.nh)lo=wrap(lo);const gx=(lo-g.west)/g.dx,gy=(g.north-la)/g.dy;if(!(gx>=0&&gy>=0&&gx<=g.W-1&&gy<=g.H-1))return g.nh?at(g.nh,lo,la,K,type):null;
   const x=Math.floor(gx),y=Math.floor(gy),a=K(gx-x),b=K(gy-y),ix=(i,j)=>Math.min(g.H-1,Math.max(0,y+j))*g.W+Math.min(g.W-1,Math.max(0,x+i));let s=0,gap=false;
   for(let j=0;j<4;j++)for(let q=0;q<4;q++){const e=ix(q-1,j-1);if(g.v[e]===65535)gap=true;else s+=a[q]*b[j]*(type?+(g.t[e]===type):g.v[e])}
   if(gap&&!type){s=0;let n=0;for(let j=0;j<2;j++)for(let q=0;q<2;q++){const e=ix(q,j),k=(q?gx-x:1-gx+x)*(j?gy-y:1-gy+y);if(g.v[e]!==65535){s+=k*g.v[e];n+=k}}if(n<.5)return null;s/=n}      // beside missing points: only the ones that are there
@@ -171,7 +180,7 @@ const S={x:0,y:0,k:0},mx=l=>(l+180)/360,my=a=>.5-Math.log(Math.tan(Math.PI/4+a*M
 let w=0,h=0,dpr=1,gq=1;
 const px=(lo,la)=>[(mx(lo)-S.x)*S.k+w/2,(my(la)-S.y)*S.k+h/2],ll=(x,y)=>[il((x-w/2)/S.k+S.x),ia((y-h/2)/S.k+S.y)];
 let lim=LIM[""];                              // the edges of the numbers on screen; storms can be anywhere
-function clampS(){const a=mx(lim[0]),b=mx(lim[1]),c=my(lim[3]),d=my(lim[2]);S.k=Math.min(110000,Math.max(w/(b-a),h/(d-c),S.k));const p=w/2/S.k,q=h/2/S.k;S.x=Math.min(b-p,Math.max(a+p,S.x));S.y=Math.min(d-q,Math.max(c+q,S.y))}
+function clampS(){const a=mx(lim[0]),b=mx(lim[1]),c=my(lim[3]),d=my(lim[2]);S.k=Math.min(110000,Math.max(w/Math.min(1,b-a),h/(d-c),S.k));const p=w/2/S.k,q=h/2/S.k;S.x=Math.min(b-p,Math.max(a+p,S.x));S.y=Math.min(d-q,Math.max(c+q,S.y))}
 // The room the floating panels leave: a view is centered in what is left, not in the whole screen. RES: where they sit, so map labels keep out from under them.
 let PAD={l:0,r:0,t:0,b:0},RES=[],bare=false;
 function room(){const m=$.map.getBoundingClientRect(),q=e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&r.bottom>m.top&&r.top<m.bottom?r:null},wide=!small.matches,p=wide?q($.side):null,b=wide?q($.bar):null,t=q($.root.querySelector(".im-tools")),s=wide?null:q($.root.querySelector(".im-sel"));
@@ -185,7 +194,7 @@ function size(){if(hold)return;const nw=$.map.clientWidth,nh=$.map.clientHeight;
 const gl=$.gl.getContext("webgl2",{premultipliedAlpha:true});
 const FS=`#version 300 es
 precision highp float;precision highp sampler2D;
-precision highp usampler2D;uniform usampler2D F,F2,T,C0,C1,C2,C3;uniform sampler2D K;uniform vec2 c,sz,sF,sF2,s0,s1,s2,s3;uniform vec4 gd,g0,g1,g2,g3;uniform float k,op,fk,hs,dz,lw;uniform int isT,nk,two;uniform vec4 use;uniform vec3 lc;out vec4 o;
+precision highp usampler2D;uniform usampler2D F,F2,T,C0,C1,C2,C3;uniform sampler2D K;uniform vec2 c,sz,sF,sF2,s0,s1,s2,s3;uniform vec4 gd,g0,g1,g2,g3;uniform float k,op,fk,hs,dz,lw;uniform int isT,nk,two,wr;uniform vec4 use;uniform vec3 lc;out vec4 o;
 vec4 cr(float t){return vec4(((-.5*t+1.)*t-.5)*t,((1.5*t-2.5)*t)*t+1.,((-1.5*t+2.)*t+.5)*t,((.5*t-.5)*t)*t);}
 vec4 bs(float t){float u=1.-t;return vec4(u*u*u,3.*t*t*t-6.*t*t+4.,-3.*t*t*t+3.*t*t+3.*t+1.,t*t*t)/6.;}
 uint tx(usampler2D s,ivec2 p){return texelFetch(s,clamp(p,ivec2(0),textureSize(s,0)-1),0).r;}
@@ -197,7 +206,7 @@ bool ins(usampler2D s,vec2 g){vec2 m=vec2(textureSize(s,0)-1);return g.x>=0.&&g.
 vec4 key(float v,int a,int b){if(v<texelFetch(K,ivec2(a,0),0).r)return vec4(0);int lo=a,hi=b-1;for(int n=0;n<9;n++){if(lo>=hi)break;int m=(lo+hi+1)/2;if(texelFetch(K,ivec2(m,0),0).r<=v)lo=m;else hi=m-1;}return vec4(texelFetch(K,ivec2(lo,0),0).gba,1);}
 float line(float v,float st,float wd){float q=v/st,g=length(vec2(dFdx(q),dFdy(q)));float d=abs(fract(q-.5)-.5)/max(g,1e-6);wd*=lw;return (1.-smoothstep(wd-.6,wd+.6,d))*(g>.4?0.:1.);}
 void main(){vec2 p=vec2(gl_FragCoord.x,sz.y-gl_FragCoord.y),m=(p-sz*.5)/k+c;float lon=m.x*360.-180.,lat=degrees(2.*atan(exp((.5-m.y)*6.28318530718))-1.57079632679);
- vec2 ge=vec2(lon,lat),g=vec2(lon-gd.x,gd.y-lat)/gd.zw;bool inn=ins(F,g);
+ vec2 ge=vec2(lon,lat),g;if(wr>0){lon=gd.x+mod(lon-gd.x,360.);ge.x=lon;}g=vec2(lon-gd.x,gd.y-lat)/gd.zw;bool inn=ins(F,g);if(wr==2){vec2 q=vec2(textureSize(F,0));inn=inn&&g.x>1.5&&g.y>1.5&&g.x<q.x-2.5&&g.y<q.y-2.5;}
  float v=smp(F,sF,g,false);if(two==1&&v>-1e8)v=length(vec2(v,smp(F2,sF2,g,false)))*fk;vec4 q=vec4(0);
  if(isT==1){float w[5];for(int i=0;i<5;i++)w[i]=0.;ivec2 i=ivec2(floor(g));vec4 a=bs(fract(g.x)),d=bs(fract(g.y));for(int y=0;y<4;y++)for(int x=0;x<4;x++)w[min(int(tx(T,i+ivec2(x-1,y-1))),4)]+=a[x]*d[y];int b=1;for(int j=2;j<5;j++)if(w[j]>w[b])b=j;q=key(v,(b-1)*nk/4,b*nk/4);}
  else q=key(v,0,nk);
@@ -208,12 +217,12 @@ void main(){vec2 p=vec2(gl_FragCoord.x,sz.y-gl_FragCoord.y),m=(p-sz*.5)/k+c;floa
  float l0=0.,l1=0.,l2=0.,l3=0.,t=0.;if(use.x>0.)l0=line(smp(C0,s0,h0,true),4.,.75)*.8;if(use.y>0.)l1=line(smp(C1,s1,h1,true),hs,1.1);if(use.z>0.){float z=smp(C2,s2,h2,true)-32.,gz=length(vec2(dFdx(z),dFdy(z)));l2=(1.-smoothstep(.8,2.,abs(z)/max(gz,1e-6)))*(gz>1e4?0.:1.);}if(use.w>0.){t=smp(C3,s3,h3,true);l3=line(t,6.,.8);}
  rgb=mix(rgb,t<543.?vec3(.12,.35,.85):vec3(.8,.15,.15),l3);al=mix(al,1.,l3);
  rgb=mix(rgb,lc,l0);al=mix(al,1.,l0);rgb=mix(rgb,lc,l1);al=mix(al,1.,l1);rgb=mix(rgb,vec3(.85,.05,.4),l2);al=mix(al,1.,l2);
- o=inn?vec4(rgb,al):vec4(0);}`;
+ if(!inn)discard;o=vec4(rgb,al);}`;
 const SLOT=["F","F2","T","C0","C1","C2","C3","K"],U={};let up={},side=0,tex=[];
 function initGL(){up={};const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x},pr=gl.createProgram();
   gl.attachShader(pr,sh(gl.VERTEX_SHADER,"#version 300 es\nvoid main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}"));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);
-  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error("graphics: "+gl.getProgramInfoLog(pr));gl.useProgram(pr);for(const n of[...SLOT,"c","sz","gd","g0","g1","g2","g3","sF","sF2","s0","s1","s2","s3","k","op","fk","hs","dz","lw","two","isT","nk","use","lc"])U[n]=gl.getUniformLocation(pr,n);
-  gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);tex=[[],[]];for(const S2 of[1,0])SLOT.forEach((n,i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex[S2][i]=gl.createTexture());for(const q of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,q,gl.NEAREST);for(const q of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,q,gl.CLAMP_TO_EDGE);gl.uniform1i(U[n],i);n==="K"?gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,1,1,0,gl.RGBA,gl.FLOAT,new Float32Array(4)):gl.texImage2D(gl.TEXTURE_2D,0,gl.R16UI,1,1,0,gl.RED_INTEGER,gl.UNSIGNED_SHORT,new Uint16Array(1))})}
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error("graphics: "+gl.getProgramInfoLog(pr));gl.useProgram(pr);for(const n of[...SLOT,"c","sz","gd","g0","g1","g2","g3","sF","sF2","s0","s1","s2","s3","k","op","fk","hs","dz","lw","two","wr","isT","nk","use","lc"])U[n]=gl.getUniformLocation(pr,n);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);tex=[[],[],[],[]];for(const S2 of[3,2,1,0])SLOT.forEach((n,i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex[S2][i]=gl.createTexture());for(const q of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,q,gl.NEAREST);for(const q of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,q,gl.CLAMP_TO_EDGE);gl.uniform1i(U[n],i);n==="K"?gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,1,1,0,gl.RGBA,gl.FLOAT,new Float32Array(4)):gl.texImage2D(gl.TEXTURE_2D,0,gl.R16UI,1,1,0,gl.RED_INTEGER,gl.UNSIGNED_SHORT,new Uint16Array(1))})}
 let glOK=!!gl&&"DecompressionStream"in window;if(glOK)try{initGL()}catch(e){console.error(e);glOK=false}
 if(gl){$.gl.addEventListener("webglcontextlost",e=>e.preventDefault());$.gl.addEventListener("webglcontextrestored",()=>{try{initGL();draw()}catch(e){msg("The map stopped drawing. Reload the page.")}})}
 const slot=s=>{const i=SLOT.indexOf(s);gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex[side][i])};
@@ -225,7 +234,7 @@ const keysOf=v=>v.key||scaleOf(v.map);
 function colours(v){const m=v.map,K=keysOf(v);slot("K");gl.uniform1i(U.nk,K.length);if(up["K"+side]===K)return;up["K"+side]=K;const E=/^ptype/.test(m)?["rain","snow","sleet","frzr"].flatMap(t=>K.filter(x=>x[3]===t)):K,a=new Float32Array(E.length*4);E.forEach((e,i)=>a.set([e[0],...rgb(e[2])],i*4));if(E.length&&(E[0][0]<=0||E[0][0]>=200))a[0]=-1e8;      // colder or lower than the scale keeps the end colour; a rain or snow scale starts clear
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,E.length,1,0,gl.RGBA,gl.FLOAT,a)}
 const dots=q=>{gq=q;const a=Math.round(w*q),b=Math.round(h*q);if($.gl.width!==a||$.gl.height!==b){$.gl.width=a;$.gl.height=b}};
-function paint(){if(!gliding)dots(dpr);gl.viewport(0,0,$.gl.width,$.gl.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);if(!V||X&&X.plain)return;const Q=sides();gl.enable(gl.SCISSOR_TEST);Q.forEach(([v,a,b],i)=>{if(!v||!v.g||b<=a)return;side=i;const l=Math.round(a*gq);gl.scissor(l,0,Math.round(b*gq)-l,$.gl.height);pass(v)});side=0;gl.disable(gl.SCISSOR_TEST)}
+function paint(){if(!gliding)dots(dpr);gl.viewport(0,0,$.gl.width,$.gl.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);if(!V||X&&X.plain)return;const Q=sides();gl.enable(gl.SCISSOR_TEST);Q.forEach(([v,a,b],i)=>{if(!v||!v.g||b<=a)return;side=i;const l=Math.round(a*gq);gl.scissor(l,0,Math.round(b*gq)-l,$.gl.height);gl.uniform1i(U.wr,run&&run.nh?1:0);if(far&&run&&run.nh){side=2+i;pass({...v,g:Object.fromEntries(Object.entries(v.g).map(([k,g])=>[k,g&&g.nh]))});side=i;gl.uniform1i(U.wr,v.g[spec(v.map).f[0]]?.nh?2:1)}pass(v)});side=0;gl.disable(gl.SCISSOR_TEST)}
 function pass(V){const s=spec(V.map),g=V.g[s.f[0]],g2=s.f[1]&&V.g[s.f[1]];if(!g||s.f[1]&&!g2)return;
   put("F",g,g.v,"sF");if(g2)put("F2",g2,g2.v,"sF2");gl.uniform1i(U.two,g2?1:0);gl.uniform1f(U.fk,s.k);gl.uniform1f(U.hs,HGT[s.h][1]);if(g.t)put("T",g,g.t);
   // Half a step off, so a flat patch saved right on a line's value does not fill in solid
@@ -237,9 +246,11 @@ const bc=$.base.getContext("2d"),oc=$.over.getContext("2d"),wc=$.wind.getContext
 function path(d){const p=new Path2D();for(const l of d){let x=l[0],y=l[1];p.moveTo(mx(x/1e3)*1e3,my(y/1e3)*1e3);for(let i=2;i<l.length;i+=2){x+=l[i];y+=l[i+1];p.lineTo(mx(x/1e3)*1e3,my(y/1e3)*1e3)}}return p}
 const tf=c=>{const q=S.k*dpr/1e3;c.setTransform(q,0,0,q,(w/2-S.x*S.k)*dpr,(h/2-S.y*S.k)*dpr);return 1e3/S.k};
 const geo=()=>area?G[area]||{}:G;
-function land(bc){const d=on.has("dark"),sea=d?"#0a121d":"#cfdce8";bc.setTransform(1,0,0,1,0,0);bc.fillStyle=sea;bc.fillRect(0,0,bc.canvas.width,bc.canvas.height);const B=geo();if(!B.land)return;tf(bc);if(storm){if(!G.world)return;bc.fillStyle=d?"#1a2735":"#fbfbf9";for(const o of[-1e3,0,1e3]){tf(bc);bc.translate(o,0);bc.fill(G.world)}return}
+function land(bc){const d=on.has("dark"),sea=d?"#0a121d":"#cfdce8";bc.setTransform(1,0,0,1,0,0);bc.fillStyle=sea;bc.fillRect(0,0,bc.canvas.width,bc.canvas.height);const B=geo();if(wide()){const c=d?"#1a2735":"#fbfbf9";bc.fillStyle=c;for(const o of[-1e3,0,1e3]){tf(bc);bc.translate(o,0);bc.fillStyle=c;bc.fill(G.hemi.land,"evenodd");bc.fillStyle=sea;bc.fill(G.hemi.lakes)}for(const[B,p]of patches()){tf(bc);bc.save();bc.clip(p);bc.fillStyle=sea;bc.fill(p);bc.fillStyle=c;bc.fill(B.land);bc.fillStyle=sea;bc.fill(B.lakes);bc.restore()}return}if(!B.land)return;tf(bc);if(storm){if(!G.world)return;bc.fillStyle=d?"#1a2735":"#fbfbf9";for(const o of[-1e3,0,1e3]){tf(bc);bc.translate(o,0);bc.fill(G.world)}return}
   bc.fillStyle=d?"#1a2735":"#fbfbf9";bc.fill(B.land);bc.fillStyle=sea;bc.fill(B.lakes)}
 const base=()=>land(bc);
+// Around the hemisphere: a simple world map, with the detailed land and borders of the US, Alaska and Europe set into it
+const wide=()=>!!(run&&run.nh&&!area&&!storm&&G.hemi),PATCH=[["",[-144.8,-50.3,15.3,64.8]],["ak",[-179.7,-144.8,15.3,72.6]],["eu",[-31.6,55.6,29.4,72.6]]],box=p=>{const r=new Path2D();r.rect(mx(p[0])*1e3,my(p[3])*1e3,(mx(p[1])-mx(p[0]))*1e3,(my(p[2])-my(p[3]))*1e3);return r},patches=()=>PATCH.map(([a,p])=>[a?G[a]:G,box(p)]).filter(([B])=>B&&B.land);
 function tag_(s,x,y,o={}){REC.push([s,(an[0]-w/2)/S.k+S.x,(an[1]-h/2)/S.k+S.y,x-an[0],y-an[1],o,sd]);ink(s,x,y,o)}
 function ink(s,x,y,o){oc.font=(o.w||600)+" "+(o.s||12)+"px Barlow,Arial,sans-serif";oc.textAlign="center";oc.textBaseline="middle";oc.lineJoin="round";oc.lineWidth=o.h||3.5;oc.strokeStyle=o.b||"#fff";oc.fillStyle=o.c||"#10233a";oc.strokeText(s,x,y);oc.fillText(s,x,y)}
 let boxes=[],edge=null,REC=[],an=[0,0],sd=0;const free=(x,y,a,b)=>{if(x<4||y<4||x>w-4||y>h-4||edge&&(x-a<edge[0]||x+a>edge[1]))return false;for(const q of boxes)if(Math.abs(q[0]-x)<q[2]+a&&Math.abs(q[1]-y)<q[3]+b)return false;boxes.push([x,y,a,b]);an=[x,y];return true};
@@ -263,10 +274,13 @@ function shadeOut(oc){const e=area&&EDGE[id];if(!e)return;if(!EP[id]){const p=ne
     r([[-230,-10],[-230,84],[90,84],[90,-10]]);const L=[];for(let i=0;i<e.length;i+=2)L.push([e[i],e[i+1]]);r(L);EP[id]=p}
   oc.save();tf(oc);oc.fillStyle=on.has("dark")?"rgba(150,165,185,.35)":"rgba(70,85,105,.38)";oc.fill(EP[id],"evenodd");oc.restore()}
 function lines(oc){const d=on.has("dark"),z=S.k/360,B=geo();shadeOut(oc);
-  if(storm&&G.world)for(const o of[-1e3,0,1e3]){const u=tf(oc);oc.translate(o,0);oc.strokeStyle=d?"rgba(255,255,255,.6)":"rgba(15,25,40,.72)";oc.lineWidth=1.1*u;oc.lineJoin="round";oc.stroke(G.world);oc.stroke(G.wb)}
-  else if(B.states){const u=tf(oc),ln=(p,c,q)=>{if(p){oc.strokeStyle=c;oc.lineWidth=q*u;oc.stroke(p)}};oc.lineJoin="round";
+  const inside=B=>{if(!B.states)return;const u=tf(oc),ln=(p,c,q)=>{if(p){oc.strokeStyle=c;oc.lineWidth=q*u;oc.stroke(p)}};oc.lineJoin="round";
     if(z>13){if(on.has("county"))ln(B.counties,d?"rgba(255,255,255,.2)":"rgba(20,30,45,.24)",.6);ln(B.ponds,d?"rgba(255,255,255,.4)":"rgba(15,25,40,.45)",.8)}
-    const c=d?"rgba(255,255,255,.6)":"rgba(15,25,40,.72)";ln(B.states,c,z>25?1.3:.9);ln(B.coast,c,z>25?1.6:1.15)}}
+    const c=d?"rgba(255,255,255,.6)":"rgba(15,25,40,.72)";ln(B.states,c,z>25?1.3:.9);ln(B.coast,c,z>25?1.6:1.15)};
+  if(wide()){const L=patches();for(const o of[-1e3,0,1e3]){const u=tf(oc);oc.save();if(!o){const q=new Path2D();q.rect(-1e4,-1e4,3e4,3e4);for(const[,p]of L)q.addPath(p);oc.clip(q,"evenodd")}{const q=new Path2D();q.rect(-1e4,-1e4,3e4,3e4);for(const x of[-1e3,0,1e3,2e3])q.rect(x-.35,-1e4,.7,3e4);oc.clip(q,"evenodd")}oc.translate(o,0);oc.strokeStyle=d?"rgba(255,255,255,.6)":"rgba(15,25,40,.72)";oc.lineWidth=1.05*u;oc.lineJoin="round";oc.stroke(G.hemi.land);oc.stroke(G.hemi.borders);oc.restore()}
+    for(const[B,p]of L){tf(oc);oc.save();oc.clip(p);inside(B);oc.restore()}return}
+  if(storm&&G.world)for(const o of[-1e3,0,1e3]){const u=tf(oc);oc.translate(o,0);oc.strokeStyle=d?"rgba(255,255,255,.6)":"rgba(15,25,40,.72)";oc.lineWidth=1.1*u;oc.lineJoin="round";oc.stroke(G.world);oc.stroke(G.wb)}
+  else inside(B)}
 function over(){oc.setTransform(1,0,0,1,0,0);oc.clearRect(0,0,$.over.width,$.over.height);const d=on.has("dark"),z=S.k/360,B=geo();
   lines(oc);
   oc.setTransform(dpr,0,0,dpr,0,0);room();REC=[];boxes=bare?[]:RES.slice();                // the panels, buttons and site name keep their room
@@ -274,20 +288,21 @@ function over(){oc.setTransform(1,0,0,1,0,0);oc.clearRect(0,0,$.over.width,$.ove
   if(X&&X.over)X.over(oc);
   if(!V||X&&X.plain)return;sides().forEach(([v,a,b],i)=>{if(v&&v.g){sd=i;edge=X&&X.V2?[a,b]:null;words(v,d,z)}});edge=null}
 function dot(){if(pin){const[x,y]=px(pin.lo,pin.la);oc.beginPath();oc.arc(x,y,7,0,7);oc.fillStyle="#f2a900";oc.fill();oc.lineWidth=3;oc.strokeStyle="#10233a";oc.stroke();boxes.push([x,y,9,9])}}
+const lap=(lo,la)=>{const p=px(lo,la);if(!(run&&run.nh)||p[0]>=0&&p[0]<=w)return p;for(const o of[-360,360]){const q=px(lo+o,la);if(q[0]>=0&&q[0]<=w)return q}return p};      // the same place one trip around the world on, if that is the one in view
 function words(V,d,z){const m=V.map,g=V.g[spec(m).f[0]],PR=V.g.g_msl;
-  if(on.has("hl")&&PR&&!(V.diff&&g===PR))for(const[x,y,s,v]of extremes(PR)){const[X,Y]=px(PR.west+x*PR.dx,PR.north-y*PR.dy);if(!free(X,Y+8,18,24))continue;const c=s>0?(d?"#7fb0ff":"#1c4fc4"):(d?"#ff7b7b":"#d01f1f"),b=d?"#0a121d":"#fff";tag_(s>0?"H":"L",X,Y,{s:30,w:700,c,b,h:5});tag_(Math.round(v),X,Y+21,{s:13,c,b})}
-  if(on.has("nums")&&g){let n=0;const near=z>22;for(const p of towns()){if(p[4]<2&&z<45)break;const lo=p[3]/100,la=p[2]/100,[x,y]=px(lo,la);if(x<26||y<16||x>w-26||y>h-16)continue;const v=val(V.g,m,lo,la,V);if(v==null)continue;
+  if(on.has("hl")&&PR&&!(V.diff&&g===PR))for(const[G1,x,y,s,v]of PR.nh?extremes(PR.nh).filter(e=>{const la=PR.nh.north-e[1]*PR.nh.dy;return la<78&&la>12}).map(e=>[PR.nh,...e]):extremes(PR).map(e=>[PR,...e])){const[X,Y]=lap(G1.west+x*G1.dx,G1.north-y*G1.dy);if(!free(X,Y+8,18,24))continue;const c=s>0?(d?"#7fb0ff":"#1c4fc4"):(d?"#ff7b7b":"#d01f1f"),b=d?"#0a121d":"#fff";tag_(s>0?"H":"L",X,Y,{s:30,w:700,c,b,h:5});tag_(Math.round(v),X,Y+21,{s:13,c,b})}
+  if(on.has("nums")&&g){let n=0;const near=z>22;for(const p of towns()){if(p[4]<2&&z<45)break;const lo=p[3]/100,la=p[2]/100,[x,y]=lap(lo,la);if(x<26||y<16||x>w-26||y>h-16)continue;const v=val(V.g,m,lo,la,V);if(v==null)continue;
       const s=V.say?V.say(v,1):show(m,V.g,v,lo,la,1);
       if(!s||!free(x,y,near?34:17,near?17:11))continue;tag_(s,x,y,{s:15,c:d?"#fff":"#10233a",b:d?"#0a121d":"#fff"});if(near)tag_(p[0],x,y+14,{s:11.5,w:500,c:d?"#cfdbe7":"#33475d",b:d?"#0a121d":"#fff",h:3});if(++n>130)break}}
   const H=spec(m).h;if(on.has("press")&&PR&&!(V.diff&&g===PR))lineLabels(PR,4);if(on.has("hgt")&&V.g[H]&&!(V.diff&&g===V.g[H]))lineLabels(V.g[H],HGT[H][1]);if(on.has("thk")&&V.g.k_thk)lineLabels(V.g.k_thk,6)}
 
 // ---------------------------------------------------------------- moving wind
 let wt=0;
-function windOn(){cancelAnimationFrame(wt);wc.setTransform(1,0,0,1,0,0);wc.clearRect(0,0,$.wind.width,$.wind.height);if(X||hold)return;const W2=V&&spec(V.map).w,u=V&&V.g[W2[0]],v=V&&V.g[W2[1]],sp=W2===WU?.05:.0288;if(!active||!on.has("wind")||!u||!v)return;
+function windOn(){cancelAnimationFrame(wt);wc.setTransform(1,0,0,1,0,0);wc.clearRect(0,0,$.wind.width,$.wind.height);if(X||hold)return;const W2=V&&spec(V.map).w,u0=V&&V.g[W2[0]],v0=V&&V.g[W2[1]],sp=W2===WU?.05:.0288;if(!active||!on.has("wind")||!u0||!v0)return;
   const still=matchMedia("(prefers-reduced-motion:reduce)").matches,mk=p=>{p.x=Math.random()*w;p.y=Math.random()*h;p.a=Math.random()*70|0;return p},P=Array.from({length:Math.min(2200,w*h/320)|0},()=>mk({}));
   const go=()=>{wc.setTransform(dpr,0,0,dpr,0,0);if(!still){wc.globalCompositeOperation="destination-in";wc.fillStyle="rgba(0,0,0,.93)";wc.fillRect(0,0,w,h);wc.globalCompositeOperation="source-over"}
     wc.strokeStyle=on.has("dark")?"rgba(255,255,255,.75)":"rgba(14,28,48,.62)";wc.lineWidth=1.2;wc.beginPath();
-    for(const p of P){const[lo,la]=ll(p.x,p.y),X=Math.round((lo-u.west)/u.dx),Y=Math.round((u.north-la)/u.dy);if(p.a++>80||X<0||Y<0||X>=u.W||Y>=u.H||p.x<0||p.y<0||p.x>w||p.y>h){mk(p);continue}
+    for(const p of P){let[lo,la]=ll(p.x,p.y),u=u0,v=v0;if(u.nh&&v.nh){lo=wrap(lo);if(lo<u.west||lo>u.west+u.dx*(u.W-1)||la>u.north||la<u.north-u.dy*(u.H-1)){u=u.nh;v=v.nh}}const X=Math.round((lo-u.west)/u.dx),Y=Math.round((u.north-la)/u.dy);if(p.a++>80||X<0||Y<0||X>=u.W||Y>=u.H||p.x<0||p.y<0||p.x>w||p.y>h){mk(p);continue}
       const i=Y*u.W+X;if(u.v[i]===65535||v.v[i]===65535){mk(p);continue}const a=p.x+(u.v[i]*u.st+u.off)*sp,b=p.y-(v.v[i]*v.st+v.off)*sp;wc.moveTo(p.x,p.y);wc.lineTo(a,b);p.x=a;p.y=b}wc.stroke()};
   if(still){for(let i=0;i<40;i++)go();return}
   let last=0;const loop=t=>{if(!active)return;if(t-last>30){last=t;go()}wt=requestAnimationFrame(loop)};wt=requestAnimationFrame(loop)}
@@ -296,7 +311,7 @@ function windOn(){cancelAnimationFrame(wt);wc.setTransform(1,0,0,1,0,0);wc.clear
 // While the map moves, land, borders and labels are not drawn again: a copy a good deal bigger than the screen is slid and stretched, and the labels ride along.
 // Everything is drawn sharp again as soon as it stops. If a device still can't keep up, the colors are drawn with fewer dots until then.
 let mv=0,raf=0,gliding=false,slow=0,few=1;const KC={};
-const kind=()=>[w,h,dpr,area,EDGE[id]?id:"",storm,on.has("dark"),on.has("county"),!!geo().land,!!geo().states,!!G.world,!!geo().counties].join();
+const kind=()=>[w,h,dpr,area,EDGE[id]?id:"",storm,on.has("dark"),on.has("county"),!!geo().land,!!geo().states,!!G.world,!!geo().counties,wide(),!!G.ak,!!G.eu,!!G.hemi].join();
 function keep(m){const W=w,H=h,D=dpr,k=kind();if(!W||!G.land&&!geo().land)return false;try{w=Math.ceil(W*m);h=Math.ceil(H*m);dpr=Math.min(D,Math.sqrt(12e6/(w*h)));for(const n of["land","lines"]){const c=KC[n]||(KC[n]=document.createElement("canvas")),a=Math.round(w*dpr),b=Math.round(h*dpr);if(c.width!==a||c.height!==b){c.width=a;c.height=b}const x=c.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,a,b);n==="land"?land(x):lines(x)}Object.assign(KC,{x:S.x,y:S.y,k:S.k,w,h,kind:k})}finally{w=W;h=H;dpr=D}return true}
 const covers=()=>{if(KC.kind!==kind())return false;const q=S.k/KC.k,a=Math.abs(KC.x-S.x)*S.k,b=Math.abs(KC.y-S.y)*S.k;return q<2.4&&KC.w*q/2-a>=w/2-1&&KC.h*q/2-b>=h/2-1};
 function glide(){if(!covers()&&!keep(KC.kind===kind()&&S.k<KC.k*.98?2.4:1.7)){base();paint();over();return}
@@ -305,7 +320,8 @@ function glide(){if(!covers()&&!keep(KC.kind===kind()&&S.k<KC.k*.98?2.4:1.7)){ba
   for(const[s,lx,ly,dx,dy,o,n]of REC){const a=(lx-S.x)*S.k+w/2+dx,b=(ly-S.y)*S.k+h/2+dy;if(a<-20||b<-20||a>w+20||b>h+20||Q&&Q[n]&&(a<Q[n][1]||a>Q[n][2]))continue;ink(s,a,b,o)}}
 const calm=()=>{cancelAnimationFrame(wt);wc.setTransform(1,0,0,1,0,0);wc.clearRect(0,0,$.wind.width,$.wind.height)};
 function draw(moved){dirty=true;if(moved){if(!mv)calm();clearTimeout(mv);mv=setTimeout(()=>{mv=0;gliding=false;draw();windOn()},ptr.size?260:170);gliding=moved===1}
-  if(!raf&&active&&!hold)raf=requestAnimationFrame(t=>{raf=0;if(dirty&&active&&!hold&&w&&glOK){dirty=false;if(gliding){glide();requestAnimationFrame(t2=>{slow=slow*.7+Math.min(200,t2-t)*.3;if(slow>21&&few>.35){few*=slow>60?.6:.8;slow=14}})}else{base();paint();if(X&&X.paint)X.paint();over();clearTimeout(kt);kt=setTimeout(()=>{if(active&&!hold&&!gliding&&!(covers()&&Math.abs(S.k/KC.k-1)<.02&&Math.hypot(KC.x-S.x,KC.y-S.y)*S.k<w*.1))keep(1.7)},120)}}})}
+  if(!raf&&active&&!hold)raf=requestAnimationFrame(t=>{raf=0;if(dirty&&active&&!hold&&w&&glOK){dirty=false;if(gliding){glide();requestAnimationFrame(t2=>{slow=slow*.7+Math.min(200,t2-t)*.3;if(slow>21&&few>.35){few*=slow>60?.6:.8;slow=14}})}else{looksFar();base();paint();if(X&&X.paint)X.paint();over();clearTimeout(kt);kt=setTimeout(()=>{if(active&&!hold&&!gliding&&!(covers()&&Math.abs(S.k/KC.k-1)<.02&&Math.hypot(KC.x-S.x,KC.y-S.y)*S.k<w*.1))keep(1.7)},120)}}})}
+function looksFar(){if(far||!V||!run||!run.nh||area||storm||hold)return;const g=V.g[spec(V.map).f[0]];if(!g)return;const[a,b]=ll(0,0),[c,d]=ll(w,h);if(a<g.west-.5||c>g.west+g.dx*(g.W-1)+.5||b>g.north+.5||d<g.north-g.dy*(g.H-1)-.5){far=true;refresh()}}
 let kt=0,zq=0,zp=[0,0],zt=0;
 // A wheel notch or button is spread over a few frames, so zooming is a glide and not a jump
 function zoomTo(x,y,q){zp=[x,y];zq=Math.max(-3,Math.min(3,zq+Math.log(q)));if(!zt){zt=performance.now();const go=t=>{const d=Math.max(4,Math.min(60,t-zt)),p=Math.abs(zq)<.004?zq:zq*(1-Math.exp(-d/55)),k=S.k;zt=t;zq-=p;zoomAt(zp[0],zp[1],Math.exp(p));if(zq&&S.k!==k)requestAnimationFrame(go);else zq=zt=0};requestAnimationFrame(go)}}
@@ -353,7 +369,7 @@ function chart(){if(!CD||!pin||$.pt.hidden)return;const{D,snow,rain,own,m:cm}=CD
 // The air above the same spot, from the ground up, at the hour on the map (tools.js draws it, Open-Meteo has the numbers)
 const script=n=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=n+"?v="+ver;s.onload=ok;s.onerror=()=>{s.remove();no(Error(n))};document.head.append(s)});
 function sndText(){const o=!$.snd.hidden;$.sndb.textContent=o?"Hide the sounding":"Show the sounding";$.sndb.setAttribute("aria-expanded",String(o))}
-let st0=0;function sounding(){clearTimeout(st0);if(!pin||!run||$.pt.hidden){$.snd.hidden=true;sndText();return}const p=pin,ms=R0()+f*36e5;st0=setTimeout(async()=>{try{if($.snd.pin===p&&$.snd.m===id&&$.snd.to&&$.snd.to(ms))return;$.snd.pin=p;$.snd.m=id;$.snd.to=null;if(!window.openSounding)await script("tools.js");if(!$.snd.hidden&&pin===p)await window.openSounding(p.la,p.lo,id,ms,$.snd)}catch(e){$.snd.textContent="The sounding did not load. Try again."}},$.snd.pin===p?250:0)}
+let st0=0;function sounding(){clearTimeout(st0);if(!pin||!run||$.pt.hidden){$.snd.hidden=true;sndText();return}const p=pin,ms=R0()+f*36e5;st0=setTimeout(async()=>{try{if($.snd.pin===p&&$.snd.m===id&&$.snd.to&&$.snd.to(ms))return;$.snd.pin=p;$.snd.m=id;$.snd.to=null;if(!window.openSounding)await script("tools.js");if(!$.snd.hidden&&pin===p)await window.openSounding(p.la,wrap(p.lo),id,ms,$.snd)}catch(e){$.snd.textContent="The sounding did not load. Try again."}},$.snd.pin===p?250:0)}
 new MutationObserver(()=>{if($.pt.hidden&&!$.snd.hidden){$.snd.hidden=true;sndText()}}).observe($.pt,{attributes:true,attributeFilter:["hidden"]});
 $.pc.onclick=e=>{if(!CD)return;const x=(e.clientX-$.pc.getBoundingClientRect().left-18)/($.pc.clientWidth-36)*Math.max(CD.own?1:24,CD.D[CD.D.length-1].x);stop();go(x)};
 
@@ -373,10 +389,11 @@ async function refresh(){const n=++want;if(!run)return;const H=hoursOf();if(!H.l
   catch(e){if(n===want){console.error(e);msg("This map did not load. Tap it again to retry.")}}finally{clearTimeout(late)}}
 // The hurricane model's numbers move with the storm: keep the storm where it is on the screen
 let mid0=null;
-function follow(g,st){if(!st){if(mid0){mid0=null;lim=LIM[area];view(home)}return}const lo=g.west+g.dx*(g.W-1)/2,la=g.north-g.dy*(g.H-1)/2,k=run.id+st;
+const edges=()=>run&&run.nh&&!area?LIM_NH:LIM[area];
+function follow(g,st){if(!st){if(mid0){mid0=null;lim=edges();view(home)}else{const l=edges();if(l!==lim){lim=l;clampS()}}return}const lo=g.west+g.dx*(g.W-1)/2,la=g.north-g.dy*(g.H-1)/2,k=run.id+st;
   if(!mid0||mid0.k!==k){lim=[lo-70,lo+70,-60,65];view([lo,la,g.dx*g.W*.8])}else{lim=[lo-70,lo+70,-60,65];S.x+=mx(lo)-mx(mid0.lo);S.y+=my(la)-my(mid0.la);clampS()}mid0={k,lo,la}}
 // Get the hours after this one ready. The 3 km models are big, so only a few hours ahead until someone presses Play.
-async function preload(){if(!V)return;const H=hoursOf(),i=H.indexOf(f),fs=fields(),per=Object.values(V.g).reduce((a,g)=>a+(g?g.v.length*2:0),0),n=Math.min(per>2.5e6&&!timer?3:999,Math.floor(ROOM*.7/per)),q=[...H.slice(i+1),...H.slice(0,i)].slice(0,n),big=per>2.5e6||n<H.length-1,me=run.tag+run.id+storm+map+fs+H.length+!!timer+(big?f:"");
+async function preload(){if(!V)return;const H=hoursOf(),i=H.indexOf(f),fs=fields(),per=Object.values(V.g).reduce((a,g)=>a+(g?g.v.length*2+(g.nh?g.nh.v.length*2:0):0),0),n=Math.min(per>2.5e6&&!timer?3:999,Math.floor(ROOM*.7/per)),q=[...H.slice(i+1),...H.slice(0,i)].slice(0,n),big=per>2.5e6||n<H.length-1,me=run.tag+run.id+storm+map+fs+H.length+far+(run.nh?run.nh.v:"")+!!timer+(big?f:"");
   if(preload.k===me)return;preload.k=me;const work=async()=>{while(q.length&&active&&preload.k===me){await need(q.shift(),fs).catch(()=>{});marks()}};await Promise.all([work(),work(),work(),work()])}
 function go(x){const H=hoursOf();if(!H.length)return;f=H.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a);return refresh()}
 function step(d){const H=hoursOf();if(!H.length)return;return go(H[(H.indexOf(f)+d+H.length)%H.length])}
@@ -402,10 +419,10 @@ function runPanel(){$.run.hidden=!run||isSimple();if(!run)return;
 function marks(){if(!run||$.run.hidden)return;const F=spec(map).f;for(const b of $.hrs.children){const x=+b.dataset.f;b.className=b.disabled?"un":F.every(g=>(store.get(gk(x,g))||{}).n)?"ld":"nl";b.setAttribute("aria-current",String(x===f))}}
 // ---- the lists: models, maps, layers, places
 // Switch between North America and Europe. Pictures of one never mix with the other: the run is opened again for the new area.
-function setArea(a,place){tool("");area=a;spot=views()[place]?place:Object.keys(views())[0];home=views()[spot];lim=LIM[a];mid0=null;storm=null;pin=null;$.pt.hidden=true;run=null;V=null;tag=null;preload.k=null;hide();if(w)view(home);if(a&&!G[a])borders(a)}
+function setArea(a,place){tool("");area=a;spot=views()[place]?place:Object.keys(views())[0];home=views()[spot];lim=!a&&goesFar(id)&&far?LIM_NH:LIM[a];mid0=null;storm=null;pin=null;$.pt.hidden=true;run=null;V=null;tag=null;preload.k=null;hide();if(w)view(home);if(a&&!G[a])borders(a)}
 function toArea(a,n){if(a===area){spot=n;home=views()[n];return view(home)}stop();const was=run&&R0()+f*36e5;setArea(a,n);if(!mine()){id=(ONLY[id]?["gfs"]:["gfs","ifs"]).find(k=>mine(k))||id;storm=null;opened={}}open(was)}
 function offSpot(){if(!spot||storm)return;spot="";$.area.value=""}
-function setModel(k){if(k===id)return;if(X&&!(X.model&&X.model(k)))tool("");picked=true;stop();const was=run&&R0()+f*36e5;if(ONLY[k]&&(area!==ONLY[k][0]||ONLY[k][2]&&spot==="Europe"))setArea(ONLY[k][0],ONLY[k][2]);else if(area&&!inArea(area,k))setArea("");id=k;tag=null;storm=null;opened={};open(was)}
+function setModel(k){if(k===id)return;if(X&&!(X.model&&X.model(k)))tool("");picked=true;stop();const was=run&&R0()+f*36e5;if(ONLY[k]&&(area!==ONLY[k][0]||ONLY[k][2]&&spot==="Europe"))setArea(ONLY[k][0],ONLY[k][2]);else if(goesFar(k)&&area){const p=spot;id=k;setArea("",p)}else if(goesFar(id)&&!area&&(spot in VIEWS_AK&&inArea("ak",k)||spot in VIEWS_EU&&inArea("eu",k)))setArea(spot in VIEWS_AK?"ak":"eu",spot);else if(area&&!inArea(area,k))setArea("");id=k;if(!goesFar(k)&&!area&&!(spot in views())&&spot){spot="US";home=VIEWS.US;if(w)view(home)}tag=null;storm=null;opened={};open(was)}
 $.mod.onchange=()=>setModel($.mod.value);
 $.area.onchange=()=>{const[a,n]=$.area.value.split("|");if(a!=="tc")return toArea(a,n);storm=n;mid0=null;pin=null;$.pt.hidden=true;ui();refresh()};
 let listed="",opened={};          // opened: the map groups someone opened or closed; the rest follow the map on screen
@@ -421,6 +438,7 @@ $.mapq.oninput=maps;$.mapsel.onchange=()=>pick($.mapsel.value);
 function regions(){const m=entry(),st=m&&run?(m.regions||[]).filter(r=>/^tc/.test(r.id)&&run.hours.some(x=>Object.keys(run.at[x]).some(k=>k.endsWith("@"+r.id)))):[],o=(v,t,on)=>{const x=el("option",{value:v,text:t});x.selected=on;return x};$.areaT.textContent=st.length?"Storm":"Region";
   if(st.length)return $.area.replaceChildren(...st.map(r=>o("tc|"+r.id,r.label,r.id===storm)));
   const mine=o("","Your view",!spot),grp=(a,V,t)=>el("optgroup",{label:t},...Object.keys(V).map(n=>o(a+"|"+n,n,a===area&&n===spot)));mine.hidden=true;
+  if(goesFar(id)&&!area)return $.area.replaceChildren(mine,grp("",VIEWS,"US"),...(Object.keys(VIEWS_ST).length?[grp("",VIEWS_ST,"States")]:[]),grp("",VIEWS_CA,"Canada"),...(run&&run.nh?[grp("",VIEWS_AK,"Alaska and Hawaii"),grp("",VIEWS_NH,"Hemisphere"),grp("",VIEWS_EU,"Europe")]:[]));
   $.area.replaceChildren(mine,grp("",VIEWS,"US"),...(Object.keys(VIEWS_ST).length?[grp("",VIEWS_ST,"States")]:[]),grp("",VIEWS_CA,"Canada"),...(areaIds("ak").length?[grp("ak",VIEWS_AK,"Alaska and Hawaii")]:[]),...(areaIds("eu").length?[grp("eu",VIEWS_EU,"Europe")]:[]))}
 function ui(){modelMenu();starred();maps();regions();runPanel();for(const i of $.lays.querySelectorAll("input")){const l=i.dataset.l;i.checked=on.has(l);i.parentElement.hidden=isSimple()&&!PLAIN.includes(l)||!canLayer(l);if(l==="hgt")i.nextSibling.textContent=HGT[spec().h][0]}$.map.classList.toggle("dk",on.has("dark"));
   const newest=tags()[0];$.runs.replaceChildren(...tags().filter(t=>!none.has(area+id+t)).map(t=>{const o=el("option",{value:t,text:runName(t).replace(/ \w+,/,""),title:t===newest?"Newest run":""});o.selected=t===tag;return o}));$.runs.disabled=!run;hash()}
@@ -446,10 +464,10 @@ async function open(when,asked){const n=++opening,mid=area+id;++want;listed="";m
   else{let few=null;for(const t of tags()){const x=await openRun(t);if(n!==opening)return;if(!x){none.add(mid+t);continue}if(!young(x)){r=x;break}few=few||x}r=r||few}
   if(n!==opening)return;
   if(!r){if(asked)none.add(mid+tag);run=null;V=null;ui();draw();$.h.textContent=nameOf(id);$.sub.textContent="";$.prog.textContent="";$.pt.hidden=true;msg(copies().length?(area?"These maps come in after the US ones. Try again later.":"This run isn't saved for this map. Pick another run, or open the old classic maps in Settings."):"This model's maps aren't available right now. Pick another model.");return}
-  run=r;tag=r.tag;seen=stamp();const st=[...new Set(r.hours.flatMap(x=>Object.keys(r.at[x]).map(k=>k.split("@")[1]).filter(Boolean)))];storm=st.includes(storm)?storm:st[0]||null;if(storm&&!G.world&&!G.asking)world();if(storm){pin=null;$.pt.hidden=true}
+  run=r;tag=r.tag;seen=stamp();const st=[...new Set(r.hours.flatMap(x=>Object.keys(r.at[x]).map(k=>k.split("@")[1]).filter(Boolean)))];storm=st.includes(storm)?storm:st[0]||null;if(storm&&!G.world&&!G.asking)world();if(r.nh)farLand();if(storm){pin=null;$.pt.hidden=true}
   $.src.textContent=CREDIT[id]||"NOAA "+nameOf(id).replace(/^NOAA /,"");$.src.href=srcUrl(id);
   if(when!=null)f=Math.max(0,Math.round((when-R0())/36e5));if(!canShow(map)||asked0!==map){const L=mapList().map(p=>p.id);setMap([asked0,"ptype","t2m","tcwind","wave_h","snow_tot"].find(x=>L.includes(x))||L[0]||map)}
-  if(storm)tool("");if(X&&X.run)X.run();ui();refresh().then(()=>{const g=V&&V.g[spec(V.map).f[0]];if(g&&n===opening)$.res.textContent=`. Colors and lines are drawn from the model's own numbers, about ${Math.max(2,Math.round(g.dy*69))} miles apart, so a mountain or shoreline town can differ from the spot shown. `});if(pin&&!$.pt.hidden)chartData()}
+  if(storm)tool("");if(X&&X.run)X.run();ui();refresh().then(()=>{const g=V&&V.g[spec(V.map).f[0]];if(g&&n===opening)$.res.textContent=`. Colors and lines are drawn from the model's own numbers, about ${Math.max(2,Math.round(g.dy*69))} miles apart, so a mountain or shoreline town can differ from the spot shown. `+(run.nh?"Our model learned from US weather, so past the US and southern Canada this is the plain mix of the same models. ":"")});if(pin&&!$.pt.hidden)chartData()}
 // Each state's view: the box around its towns, with some room
 let waitFor="";function stateViews(){const B={};for(const[,st,la,lo]of places){const b=B[st]=B[st]||[lo,lo,la,la];b[0]=Math.min(b[0],lo);b[1]=Math.max(b[1],lo);b[2]=Math.min(b[2],la);b[3]=Math.max(b[3],la)}
   for(const[st,x]of Object.entries(M.ap||{}).sort((a,b)=>a[1].name<b[1].name?-1:1)){const b=B[st];if(!b||st==="AK"||st==="HI"||st==="DC")continue;const[a,c,d,e]=b.map(v=>v/100),px=(c-a)*.08+.25,py=(e-d)*.08+.2;VIEWS_ST[x.name]=fitBox([a-px,c+px,d-py,e+py])}
@@ -488,8 +506,10 @@ const stamp=()=>copies().slice(0,4).map(c=>c.tag+c.v).join();
 setInterval(async()=>{if(active&&!document.hidden&&area)allMore();if(!active||document.hidden||stamp()===seen)return;seen=stamp();const latest=tags().filter(t=>!run||t>tag),mid=area+id,me=opening;       // app.js keeps the model list fresh; this notices
   for(const t of latest){none.delete(mid+t);const x=await openRun(t);if(mid!==area+id||me!==opening)return;if(x&&(!run||!young(x))&&!timer){const was=run?R0()+f*36e5:Date.now();open(was);return}}
   if(!run)return;const x=await openRun(tag);if(mid!==area+id||me!==opening||!x||x.tag!==tag)return;if(x.hours.length>run.hours.length){run=x;ui();labels();preload()}},5000);
+setInterval(async()=>{const r=run,me=opening;if(!active||document.hidden||!r||area||!goesFar(id)||r.id!==id||timer)return;const n=await farRun(r.tag,id);if(me!==opening||r!==run||!n||r.nh&&r.nh.v===n.v)return;r.nh=n;farLand();ui();refresh()},61000);
 const j=n=>fetch("mapgeo/"+n+".json?v="+ver).then(r=>{if(!r.ok)throw Error(n);return r.json()});
 async function world(){G.asking=1;try{const b=await j("world");G.wb=path(b.borders);G.world=path(b.land);draw()}catch(e){console.error("borders",e);G.asking=0}}
+async function farLand(){for(const a of["ak","eu"])if(!G[a])borders(a);if(G.hemi||G.askH)return;G.askH=1;try{const b=await j("hemi");G.hemi={land:path(b.land),lakes:path(b.lakes),borders:path(b.borders)};draw()}catch(e){console.error("borders",e);G.askH=0}}
 async function borders(a){if(G["ask"+a])return;G["ask"+a]=1;try{const b=await j(a==="ak"?"alaska":"europe"),land=path(b.land),lakes=path(b.lakes);G[a]={land,lakes,ponds:lakes,coast:land,states:path(b.borders),towns:b.towns};draw()}catch(e){console.error("borders",e)}G["ask"+a]=0}
 (async()=>{
   try{const b=await j("base");for(const k of["land","lakes","states","coast"])G[k]=path(b[k]);G.land.addPath(path(b.us));draw()}catch(e){console.error("borders",e)}
