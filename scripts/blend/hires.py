@@ -92,7 +92,7 @@ def value(k, h):
         with np.load(f"{DIR}/in{h}.npz") as z: Z[h] = {q: z[q] for q in z.files}
     return Z[h].get(k)
 
-_m = {}; TREES = ("t2", "d2", "gust", "gusthi", "pr", "type", "snow", *("o" + k for k in feat.ODDS))
+_m = {}; TREES = ("t2", "d2", "gust", "gusthi", "ws", "wshi", "pr", "type", "snow", *("o" + k for k in feat.ODDS))
 def learned(k):
     if k not in _m:
         f = f"{DATA}hr-{k}-{SET}.txt.gz"
@@ -115,6 +115,8 @@ def step(h):
     for k, base, own in (("t2", F["tm"], "ht"), ("d2", mean("d"), "hd"), ("gust", np.nanmean(np.stack([F["hg"], F["gg"]]), 0), "hg")): o["c_" + k] = (base + ask(k, F, learned(k).feature_name()) - F[own]).astype("f4")
     windy = F["hg"] + o["c_gust"] > 5
     hi = base + ask("gusthi", F, learned("gusthi").feature_name(), windy); r = np.clip((hi * 2.237 - 25) / 15, 0, 1) * windy; o["c_gust"] = (o["c_gust"] * (1 - r) + (hi - F["hg"]) * r).astype("f4")      # the best guess alone misses 7 in 10 strong gusts: lean to the high side from 25 mph up
+    F["ws"] = np.hypot(F["hu"], F["hv"]); a = F["ws"] + ask("ws", F, learned("ws").feature_name()); windy = np.maximum(a, F["ws"]) > 4      # wind speed the same way: high side from 14 mph up
+    hi = np.maximum(F["ws"] + ask("wshi", F, learned("wshi").feature_name(), windy), a); r = np.clip((hi * 2.237 - 14) / 8, 0, 1) * windy; o["c_ws"] = (a * (1 - r) + hi * r - F["ws"]).astype("f4")
     if h % 6 == 0:
         F = feat.step(value, where.P, h, v.hour, doy, True); N = list(F); q = np.maximum(ask("pr", F, N), 0) ** 2; o["q"] = q.astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hga" if np.isfinite(F[m + "p"]).any()])
         o["type"] = ask("type", F, learned("type").feature_name(), (q > .02) | (np.nan_to_num(F["px"]) > .1), np.nan).astype("f4")       # odds of rain, snow, freezing rain, sleet, from airports' reports
@@ -182,7 +184,7 @@ class Fresh:
                 for h in hrs:
                     if h + s.off > LAST: continue
                     a, b, f = around(h, 18); cor = lambda k: (1 - f) * C[a]["c_" + k] + f * C[b]["c_" + k]
-                    np.savez(f"{old[2]}/new{h + s.off}.npz", t2=z("h_t2", h) + cor("t2"), d2=z("h_d2", h) + cor("d2"), gust=z("h_gu", h) + cor("gust"), u=z("h_u", h), v=z("h_v", h), refc=z("h_refc", h), H=H[h], p=P6 * w[h] / q, sn=C[e]["snow"] * w[h] / q, type=C[e]["type"])
+                    u, v = wind(z("h_u", h), z("h_v", h), cor("ws")); np.savez(f"{old[2]}/new{h + s.off}.npz", t2=z("h_t2", h) + cor("t2"), d2=z("h_d2", h) + cor("d2"), gust=z("h_gu", h) + cor("gust"), u=u, v=v, refc=z("h_refc", h), H=H[h], p=P6 * w[h] / q, sn=C[e]["snow"] * w[h] / q, type=C[e]["type"])
                 for h in hrs: Z.pop(h - 1, None)
         finally: run, SET, DIR = old; Z.clear(); shutil.rmtree(f"{DIR}/new", ignore_errors=True)
     def measure(s, h, ours):
@@ -202,6 +204,9 @@ class Fresh:
         if s.gap:
             k = abs(h - s.gap[0]); t = t + .7 * np.exp(-k / 6.5) * s.gap[1]; d = d + .55 * np.exp(-k / 14) * s.gap[2]
         return t, d, g, u, v, r, p, sn, ty, H
+def wind(u, v, c):
+    """The HRRR's wind with our speed. c: how much ours differs (m/s). The direction stays."""
+    s = np.hypot(u, v); k = np.clip((s + c) / np.maximum(s, .3), 0, 3); return u * k, v * k
 def around(h, last): a = min(max(h, 3), last) // 3 * 3; b = min(a + 3, last); return a, b, 0 if a == b else np.clip((h - a) / 3, 0, 1)
 def fell(z, h): return np.maximum(z("h_tp", h) - (z("h_tp", h - 1) if h > 1 else 0), 0)      # the HRRR's precipitation of one hour
 def hourly(H, P6):
@@ -227,6 +232,7 @@ def make(new=0, seen=0):
     say("odds")
     T = {}; tot = snow = ice = 0; z = lambda k, h: value(k, h); S6 = {}
     def own(k, h): a, b_, f = around(h, LAST); return z({"gust": "h_gu"}.get(k, "h_" + k), h) + (1 - f) * C[a]["c_" + k] + f * C[b_]["c_" + k]
+    def ours(h): a, b_, f = around(h, LAST); return wind(z("h_u", h), z("h_v", h), (1 - f) * C[a]["c_ws"] + f * C[b_]["c_ws"])
     try: F = Fresh(new)
     except Exception as x: print("not freshened:", type(x).__name__, str(x)[:200], flush=True); new, F = 0, Fresh(0)
     try: seen and F.measure(seen, lambda h: (own("t2", h), np.minimum(own("t2", h), own("d2", h))))
@@ -235,7 +241,7 @@ def make(new=0, seen=0):
     for e in range(6, LAST + 1, 6):
         P6 = halves(C[e]["q"], C[e]["parts"]); hrs = range(e - 5, e + 1); H = [fell(z, h) for h in hrs]; w = {h: x + 1e-6 for h, x in zip(hrs, hourly(H, P6))}; s = sum(w.values()); S6[e] = 0; M = {}
         for h, x in zip(hrs, H):
-            t, u, v, p = own("t2", h), z("h_u", h), z("h_v", h), P6 * w[h] / s; plain = dict(g_t=t, g_u=u, g_v=v, g_p=p)      # graded like every other model: only what the run knew from its own time
+            t, (u, v), p = own("t2", h), ours(h), P6 * w[h] / s; plain = dict(g_t=t, g_u=u, g_v=v, g_p=p)      # graded like every other model: only what the run knew from its own time
             M[h] = plain, *F.mix(h, t, own("d2", h), own("gust", h), u, v, z("h_refc", h), p, C[e]["snow"] * w[h] / s, C[e]["type"], x)
         Q, N6 = sum(M[h][7] for h in hrs), sum(M[h][8] for h in hrs); w = {h: x + 1e-6 for h, x in zip(hrs, hourly([M[h][10] for h in hrs], Q))}; s = sum(w.values())      # two HRRR runs averaged hour by hour would blur again: the newest one says when, our mix how much
         for h in hrs:

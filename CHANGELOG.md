@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **Our 16-day model forecasts its own wind, gusts and dew point.** They were a plain mix of the other models until now. In a test on forecasts it hadn't seen, the average wind miss on day 1 went from 2.2 to 1.8 mph, gusts from 4.1 to 2.5 mph and the dew point from 2.3 to 1.7 degrees, better at every range to day 16 (scripts/blend/air.py, more.py).
 - **The quick version of our 16-day run reaches day 16 again.** It stopped at hour 360 because of a mistake in our code and waited for the next version to finish (scripts/blend/run.py).
 - **Our 16-day model looks at much more than temperature.** Wind, humidity, clouds, sunshine, snow on the ground, soil and higher layers of the air from the GFS and the Euro AI now correct its temperatures out to day 5. In a test on forecasts it hadn't seen, the day 1 miss went from 1.13 to 1.07 degrees, and from 1.32 to 1.20 in the quick version that comes out with the GFS (scripts/blend/air.py, model.py).
 - **The short-range model looks at the ground and the sky.** Snow on the ground, wet soil, sunshine and cloud layers now help with temperature, dew point and gusts. In the test the average temperature miss went from 2.00 to 1.97 degrees and the dew point's from 2.19 to 2.15, better in all four parts of the test (scripts/blend/hires.py).
