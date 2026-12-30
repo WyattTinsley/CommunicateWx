@@ -30,7 +30,9 @@ def one(f):
         import lleaves
         p = place(f)
         if os.path.exists(p + ".o"): return 0
-        with open(p + ".txt", "w") as t: t.write(gzip.open(f, "rt").read())
+        s = gzip.open(f, "rt").read()
+        if "\nobjective=" not in s: s = s.replace("\nfeature_names=", "\nobjective=regression\nfeature_names=", 1)      # snowfall has its own goal, which LightGBM's text leaves out: the trees' plain sum, like this one
+        with open(p + ".txt", "w") as t: t.write(s)
         lleaves.Model(model_file=p + ".txt").compile(cache=p + ".t.o"); os.replace(p + ".t.o", p + ".o"); return 1
     except Exception as e: print("not translated:", os.path.basename(f), type(e).__name__, str(e)[:120], flush=True); return 0
 def translate(files, n=4):
