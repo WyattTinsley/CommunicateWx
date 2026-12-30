@@ -4,7 +4,7 @@ snowfall analysis. Output: obs/{rain,snow}/{end of the 6 hours}.bin in the map's
 The newest day is made again each time, because both get corrected as more reports come in.
 python scripts/measured.py                       everything that is new
 python scripts/measured.py rain 2026122918 out.bin    one period into a file"""
-import datetime as dt, gzip, io, os, sys
+import datetime as dt, gzip, os, sys
 import numpy as np, requests
 from grids import pack
 

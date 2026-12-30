@@ -57,7 +57,7 @@ html.nl details>summary{cursor:pointer}
 /* ---------- home ---------- */
 
 html.nl .lm img{border-radius:18px}
-html.nl .support .sup-in,html.nl .homefoot{border-radius:var(--r)}
+html.nl .homefoot{border-radius:var(--r)}
 
 /* ---------- phone: logo row, then round buttons, then the More panel (no bar at the bottom) ---------- */
 html.nl.phone body{padding-bottom:0}
@@ -129,7 +129,6 @@ html.nl .modwrap .vstage>.mapcv{max-width:min(1300px,calc((100vh - 330px) * var(
 html.nl .modwrap .vbar{border:0;border-radius:var(--r);box-shadow:var(--sh);padding:8px 10px;gap:6px}
 html.nl .modwrap .vbar button,html.nl .modwrap .vbar select{border:0;background:var(--bg);border-radius:999px;min-height:40px;padding:0 14px;font-weight:700}
 html.nl .modwrap .vbar .play,html.nl .modwrap .vbar button[aria-label=Play],html.nl .modwrap .vbar button[aria-label=Pause]{background:var(--acc);color:#111}
-html.nl .nl-sp{flex:1}
 html.nl .nl-tb{display:inline-flex!important;align-items:center;gap:6px;border:1.5px solid var(--ln)!important;background:var(--pn)!important;font-size:14px}
 html.nl .nl-tb[aria-pressed=true]{border-color:var(--acc)!important;background:color-mix(in srgb,var(--acc) 16%,var(--pn))!important}
 html.nl .modwrap .vstage{padding:10px;border-radius:var(--r)}
@@ -141,17 +140,7 @@ html.nl .selb select{border-radius:999px;border:1.5px solid var(--ln);padding:7p
 html.nl.phone .modwrap>.side.reg{grid-column:auto;grid-row:auto}
 
 /* ---------- model pickers ---------- */
-html.nl .nl-mt{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:6px 0 14px}
-html.nl .nl-seg{display:flex;gap:4px;padding:5px;border-radius:999px;background:var(--hd)}
-html.nl .nl-seg button{border:0;border-radius:999px;background:none;color:#fff;padding:8px 16px;font:700 15px "Barlow Condensed",sans-serif;cursor:pointer}
-html.nl .nl-seg button[aria-selected=true]{background:var(--acc);color:#111}
-html.nl .nl-chips{display:flex;gap:6px;flex-wrap:wrap}
-html.nl .nl-chips button{border:1.5px solid var(--ln);border-radius:999px;background:var(--pn);color:var(--ink);padding:7px 14px;font:700 15px "Barlow Condensed",sans-serif;cursor:pointer}
-html.nl .nl-chips button[aria-current=true]{background:var(--hd);border-color:var(--hd);color:#fff}
-html.nl .nl-chips button:disabled{opacity:.5;cursor:default}
-html.nl.phone .nl-seg{width:100%;background:var(--pn)}html.nl.phone .nl-seg button{flex:1;color:var(--ink);padding:8px 4px;font-size:14px}
-html.nl.phone .nl-chips{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}
-html.nl.phone .nl-chips button{flex:none}
+
 html.nl .mtabwrap .tabs .ensb{background:var(--pn)}
 
 /* ---------- observations: chips over the map, values in bubbles ---------- */
@@ -241,7 +230,7 @@ html.nl.phone .selb{min-width:0}html.nl.phone .selb>span{display:none}
 html.nl.phone .selb select{width:100%;max-width:none;min-height:38px;padding:4px 12px;font-size:14px}
 html.nl.phone .modwrap .vbar{gap:5px;padding:7px 8px;border-radius:22px}
 html.nl.phone .modwrap .vbar button,html.nl.phone .modwrap .vbar select{min-height:36px;padding:0 10px;font-size:14px}
-html.nl.phone .modwrap .vbar :is(.cmpb,[aria-label="First hour"],[aria-label="Last hour"],[aria-label="Playback speed"],.opb),html.nl.phone .modwrap .vbar .nl-tb+.nl-tb,html.nl.phone .modwrap .vbar .nl-sp{display:none!important}
+html.nl.phone .modwrap .vbar :is(.cmpb,[aria-label="First hour"],[aria-label="Last hour"],[aria-label="Playback speed"],.opb),html.nl.phone .modwrap .vbar .nl-tb+.nl-tb{display:none!important}
 html.nl.phone .modwrap .vstage{padding:4px;border-radius:18px}
 html.nl.phone .modwrap .vstage>.mapcv{max-width:100%;border-radius:12px}
 html.nl.phone main{overflow-x:hidden;overflow-x:clip}
@@ -541,37 +530,10 @@ html.nl.phone .nl-olbox>.ol-grid,html.nl.phone .nl-ollong,html.nl.phone .nl-ol34
 html.nl.phone .otabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}html.nl.phone .otabs button{flex:none}
 
 /* ===== Tropical v2 (Final mockup TropicalA) ===== */
-html.nl .nl-trhero{position:relative;overflow:hidden;background:linear-gradient(120deg,var(--hd),#13345a);color:#fff;border-radius:30px;padding:34px 36px;margin:4px 0 22px;display:flex;align-items:center;gap:30px}
-html.nl .nl-trhero>div{flex:1;max-width:640px}
-html.nl .nl-trtag{display:inline-block;background:var(--acc);color:#111;border-radius:999px;padding:5px 14px;font:700 14px Barlow,sans-serif}
-html.nl .nl-trhero h1{color:#fff;font-size:52px;margin:12px 0 8px}
-html.nl .nl-trhero p{color:#d7e2ee;margin:0 0 18px}
-html.nl .nl-trbtns{display:flex;gap:10px;flex-wrap:wrap}
-html.nl .nl-trbtns a{border-radius:999px;padding:11px 20px;font:700 15px Barlow,sans-serif;text-decoration:none}
-html.nl .nl-trb1{background:#fff;color:#111}html.nl .nl-trb2{background:#16304f;color:#fff}
-html.nl .nl-trswirl{flex:none;width:170px;height:170px;border-radius:50%;background:conic-gradient(from 0deg,#f2a900,#2b4c74,#f2a900,#2b4c74,#f2a900);-webkit-mask:radial-gradient(circle,transparent 0 30px,#000 31px);mask:radial-gradient(circle,transparent 0 30px,#000 31px);opacity:.9;animation:nltr 14s linear infinite}
+
 @keyframes nltr{to{transform:rotate(-360deg)}}
-@media (prefers-reduced-motion:reduce){html.nl .nl-trswirl{animation:none}}
-html.nl .nl-trhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-html.nl .nl-trhead h2{margin:0;font-size:28px}
-html.nl .nl-trtabs{display:flex;gap:8px;flex-wrap:wrap}
-html.nl .nl-trtabs button{background:var(--pn);border:0;border-radius:999px;box-shadow:var(--sh);padding:8px 16px;font:600 14.5px Barlow,sans-serif;color:var(--ink);cursor:pointer}
-html.nl .nl-trtabs button[aria-selected=true]{background:var(--hd);color:#fff}
-html.nl .nl-trgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start;margin-bottom:24px}
-html.nl .nl-trmap{margin:0;background:var(--pn);border-radius:var(--r);box-shadow:var(--sh);padding:12px}
-html.nl .nl-trmap img{width:100%;display:block;border-radius:18px;background:#e8edf3;min-height:200px}
-html.nl .nl-trcap{margin:8px 6px 2px;font-size:13px;color:var(--mute)}
-html.nl .nl-trside{display:grid;gap:14px}
-html.nl .nl-trcard{background:var(--pn);border-radius:var(--r);box-shadow:var(--sh);padding:16px 18px}
-html.nl .nl-trcard h3{font:700 19px "Barlow Condensed",sans-serif;margin:0 0 10px}
-html.nl .nl-trcard ul{margin:0;padding-left:18px;font-size:14px;display:grid;gap:4px}
-html.nl .nl-trs{display:flex;gap:10px;align-items:center;background:var(--bg);border-radius:16px;padding:9px 12px;margin-bottom:6px}
-html.nl .nl-trs b{display:block;font-size:14px}html.nl .nl-trs small{color:var(--mute)}
-html.nl .nl-trb{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#2f7fd8;color:#fff;font:700 13px Barlow,sans-serif;flex:none}
-html.nl .nl-trb.hu{background:#e0572f}
-html.nl .nl-trnone{background:var(--bg);border-radius:16px;padding:10px 12px;margin:0;font-size:14px;color:var(--mute)}
-html.nl.phone .nl-trhero{padding:24px 20px}html.nl.phone .nl-trswirl{display:none}html.nl.phone .nl-trhero h1{font-size:40px}
-html.nl.phone .nl-trgrid{grid-template-columns:1fr}
+
+
 
 /* ===== About (Dec 25 2026 mock): headline, two people side by side, why, follow, coffee, data and legal ===== */
 html.nl .nl-about main{max-width:1500px}
@@ -628,7 +590,6 @@ html.nl .nl-about .ab-social b{font:700 22px/1 "Barlow Condensed",sans-serif}
 html.nl .nl-about .ab-social span span{font-size:14.5px;line-height:1.25;color:inherit;overflow-wrap:anywhere}
 html.nl .nl-about .ab-social a.ab-yt{background:#c4271a}html.nl .nl-about .ab-social a.ab-fb{background:#1c5fa8}html.nl .nl-about .ab-social a.ab-x{background:var(--pill)}html.nl .nl-about .ab-social a.ab-mail{background:var(--acc);color:#111}
 html.nl.phone .nl-about .ab-hero{padding:30px 24px}html.nl.phone .nl-about .ab-hero h1{font-size:46px}
-html.nl .nl-trswirl{margin-left:auto;margin-right:30px}
 html.nl .tpick{display:flex!important;flex-wrap:wrap;align-items:center;gap:10px 24px}
 html.nl .tpick>.tprow:first-child{flex:1 1 auto;flex-wrap:nowrap}
 html.nl .tpick>.tprow:last-child{margin-left:auto;flex-wrap:nowrap}
@@ -643,7 +604,6 @@ html.nl .modwrap .vbar button.go{background:var(--acc)!important;color:#111;min-
 html.nl .mstage h3{font:700 25px "Barlow Condensed",sans-serif!important;letter-spacing:0}
 html.nl .side{scrollbar-width:thin}
 html.nl .ol-key li{display:block;padding-left:20px;text-indent:-20px}html.nl .ol-key li span{display:inline}
-html.nl .nl-trmap img{max-height:560px;object-fit:contain}
 html.nl.phone .top nav{display:none!important}
 html.nl.phone .dgrid{display:grid!important;grid-template-columns:1fr!important;overflow:visible!important}
 html.nl.phone .dgrid>.dcard{width:auto!important;min-width:0!important}
@@ -664,7 +624,6 @@ html.nl.phone .dcard.nl-open>p{display:block}
 html.nl main.home{max-width:1500px;padding:16px 20px 30px}
 html.nl .home .yw-top{align-items:center;margin:0 0 12px}
 html.nl .home .yw-top h2{font-size:36px}
-html.nl .nl-pillink{background:var(--pn);color:var(--ink)!important;border-radius:999px;padding:8px 16px;box-shadow:var(--sh);text-decoration:none;font:600 14px Barlow,sans-serif}
 html.nl .home .yourwx,html.nl .home .latest,html.nl .home .notes{margin:0 0 26px!important;padding-top:0!important}
 html.nl .home .yw-now:has(.nl-obs)>h3{display:block}
 html.nl .home .nl-obs .obs-t{background:none;width:auto;height:auto;border-radius:0;font-size:76px;color:var(--ink);display:block}
@@ -862,9 +821,6 @@ html.nl.phone .nl-olside h3::before{content:"▸ ";display:inline-block;width:1e
 html.nl.phone .nl-olside .nl-open h3::before{content:"▾ "}
 html.nl.phone .nl-olside .nl-open h3{margin-bottom:8px}
 html.nl.phone .nl-olside>div:not(.nl-open)>:not(h3){display:none}
-html.nl.phone .nl-trbtns{display:grid;gap:8px}
-html.nl.phone .nl-trbtns a{text-align:center;justify-content:center}
-html.nl.phone .nl-trhero{padding:20px}
 html.nl:not(.phone) .nl-oldays{display:none}
 
 html.nl .nl-rcpills,html.nl .nl-oldays,html.nl .otabs{scrollbar-width:none}html.nl .nl-rcpills::-webkit-scrollbar{display:none}
@@ -891,9 +847,7 @@ html.nl .fc-head .fc-src{margin:2px 0 6px;color:var(--mute)}
 .ol-miss>a{display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;color:var(--mute);text-decoration:none;font-size:14px}
 .ol-miss>a::after{content:"This map didn't load. Tap to open it on the agency's site ↗"}
 .ol-miss figcaption::after{content:none}
-.nl-trmap>a{display:block;min-height:220px;background:var(--bg);border-radius:14px}
-.nl-trmap>a.nl-trmiss{display:flex;align-items:center;justify-content:center;color:var(--mute);text-decoration:none;padding:20px;text-align:center}
-.nl-trmap>a.nl-trmiss img{display:none}.nl-trmap>a.nl-trmiss::after{content:"The hurricane center's map didn't load. Tap to open it on nhc.noaa.gov ↗"}
+
 /* Models first-visit tips: one slim line, opens on tap, so the map stays near the top */
 .tips.tips-mini{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:6px 12px}
 .tips-mini .tips-open{background:none;border:0;padding:0;margin:0;cursor:pointer;color:var(--ink);font:700 16px "Barlow Condensed",sans-serif}
@@ -923,10 +877,6 @@ html.nl .nl-rbelow .rs-key i{width:24px;height:14px;line-height:14px;font-size:1
 .top .modeb span{padding:5px 10px;border-radius:999px;color:#9fb3c8}
 .top .modeb span.on{background:#fff;color:#0b1b30;font-weight:700}
 /* Home headline: the week in one sentence */
-.nl-headline{display:block;background:var(--hd,#0b1b30);color:#fff;border-radius:var(--r,22px);padding:18px 24px;margin:0 0 16px;text-decoration:none}
-.nl-headline small{display:block;color:#9fb3c8;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px}
-.nl-headline b{display:block;font:700 26px/1.2 "Barlow Condensed",sans-serif}
-.nl-headline .nl-hlsrc{display:block;margin-top:6px;color:#f2c14b;font-size:14px;font-weight:600}
 /* "Do the models agree?" dot strip */
 .agstrip{width:100%;height:auto;display:block}
 .agstrip .ag-lab{font:700 13px Barlow,sans-serif;fill:var(--ink)}.agstrip .ag-ax{font:12px Barlow,sans-serif;fill:var(--mute)}
@@ -991,7 +941,7 @@ html.nl:not(.phone) :is(.nl-lhero,.nl-town,.nl-townpick,.nl-olcards){max-width:n
 html.nl:not(.phone) :is(.acc,.acc-ctl,.tpick,.lsec,.ltabs,.next18,.yourwx,.latest,.home .notes,.homefoot,.schedwrap,.support,.sched,.hero-in){max-width:none}
 
 /* Dec 21 2026: darker blue on small text so it passes the readability (contrast) check */
-html.nl .nl-n18b small,html.nl:not([data-theme=dark]) .n18more{color:#1c64b4}html.nl[data-theme=dark] .nl-n18b small{color:#5aa3ee}
+html.nl .nl-n18b small{color:#1c64b4}html.nl[data-theme=dark] .nl-n18b small{color:#5aa3ee}
 html.nl .hn-improved{background:#1f69b8}
 /* ===== Ensemble member snowfall (Models › Ensemble › Members) ===== */
 html.nl .membar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;font-size:14px}
@@ -1265,9 +1215,6 @@ html.phone .mapkind{display:flex;width:100%}html.phone .mapkind button{flex:1;mi
 .home .nl-satplay{left:auto;right:16px;top:14px}
 .home .nl-tourbtn{bottom:52px;right:16px;padding:8px 16px;font-size:14px}
 
-.nl-nowt{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 4px}
-html.nl .home .nl-nowt h3{display:block;margin:0;font-size:24px;line-height:1.1}
-html.nl .home .nl-nowt .nl-pillink{flex:none;background:var(--bg);box-shadow:none;padding:6px 12px;font-size:13px}
 html.nl .home .nl-obs .obs-t{font-size:66px;line-height:1}
 /* town saved: the headline stays for screen readers and search engines, the bubbles take its place */
 
@@ -1379,9 +1326,8 @@ html.nl:not(.phone) .home{max-width:none;padding:0 12px 30px}
 html.nl .ha h1{font:700 clamp(38px,4.6vw,50px)/1.04 "Barlow Condensed",sans-serif;color:#fff;margin:0;max-width:430px;text-wrap:balance}
 .ha-sub{color:#d7e2ee;font-size:18px;line-height:1.5;margin:12px 0 16px}
 .ha-go{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
-.ha-btn{display:flex;align-items:center;gap:11px;background:#fff;color:#0a1b30;text-decoration:none;border-radius:16px;padding:8px 20px 8px 14px;min-height:40px}
 .ha-badge{display:block;border-radius:10px}.ha-badge img{display:block;width:auto;height:56px}
-.ha-btn:hover{background:#f2a900}.ha-btn>span{display:grid}.ha-btn small{font:600 12.5px/1.2 Barlow,sans-serif}.ha-btn b{font:700 25px/1.05 "Barlow Condensed",sans-serif}
+
 .ha-qr{display:flex;align-items:center;gap:12px;font:600 14px/1.35 Barlow,sans-serif}.ha-qr img{border-radius:12px;display:block}
 .ha-alt{display:inline-block;margin-top:14px;color:#c3d0e0;font-size:14px;text-underline-offset:3px}.ha-alt[hidden]{display:none}
 .ha-phones{position:relative;align-self:flex-start;display:flex;gap:26px;height:406px;margin:34px 56px 0 0;flex:none}

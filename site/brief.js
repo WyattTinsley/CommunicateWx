@@ -11,7 +11,7 @@ window.cwxBrief=o=>{
   const clock=t=>`${hr(t)}${key(t)===key(now)?"":" "+at(t,{weekday:"short"})}`;
   // stretches with rain or snow likely; a break of two hours or less doesn't end one
   const E=[];let e=null,gap=0;for(const r of R){if(r.P>=50){if(!e)E.push(e={L:[]});e.L.push(...(e.skip||[]),r);e.skip=[];gap=0}else if(e){(e.skip||=[]).push(r);if(++gap>2)e=null}}
-  for(const x of E){const n=f=>x.L.filter(r=>f.test(r.s)).length,ice=n(/freezing (rain|drizzle)|\bice\b|sleet/i),sn=n(/snow|flurr|blizzard/i),th=n(/thunder/i),rn=n(/rain|drizzle|showers(?! *.*snow)/i);x.a=x.L[0].t;x.b=x.L.at(-1).t+H;x.sn=sum("snowfallAmount",x.a-H,x.b+H);x.ic=sum("iceAccumulation",x.a-H,x.b+H);x.q=sum("quantitativePrecipitation",x.a-H,x.b+H);
+  for(const x of E){const n=f=>x.L.filter(r=>f.test(r.s)).length,ice=n(/freezing (rain|drizzle)|\bice\b|sleet/i),sn=n(/snow|flurr|blizzard/i),th=n(/thunder/i);x.a=x.L[0].t;x.b=x.L.at(-1).t+H;x.sn=sum("snowfallAmount",x.a-H,x.b+H);x.ic=sum("iceAccumulation",x.a-H,x.b+H);x.q=sum("quantitativePrecipitation",x.a-H,x.b+H);
     x.k=ice>=2||x.ic>=.25?"ice":sn>=x.L.length*.6?"snow":sn>=2?"mix":th>=2?"storm":"rain";x.w={ice:5,snow:4,mix:4,storm:3,rain:1}[x.k]+(x.sn>=25?2:0)+(x.q>=25?2:0)}
   const ev=E[0]&&E[0].w>=4&&E[0].a<now+12*H?E[0]:[...E].sort((a,b)=>b.w-a.w||a.a-b.a)[0],top=(f,m)=>R.reduce((a,r)=>f(r)*m>f(a)*m?r:a,R[0]),gu=R.length&&top(r=>r.G??r.W,1),cold=R.length&&top(r=>r.F,-1),hot=R.length&&top(r=>r.F,1),gv=gu?gu.G??gu.W:0;
   const kind=ev?ev.k:gv>=40?"wind":cold&&cold.F<=0?"cold":hot&&hot.F>=100?"heat":"quiet",NAME={ice:"Ice",snow:"Snow",mix:"Snow and rain",storm:"Thunderstorms",rain:"Rain",wind:"Strong wind",cold:"Dangerous cold",heat:"Dangerous heat"};

@@ -1,5 +1,4 @@
 
-const WMS="https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows";
 const STAR="https://cdn.star.nesdis.noaa.gov/";
 const BANDS=[["GEOCOLOR","GeoColor (true color by day)"],["02","Visible"],["13","Infrared (clean longwave)"],["08","Water Vapor (upper level)"],["AirMass","Air Mass"],["Sandwich","Sandwich (storm tops)"]];
 // Views: [name, satellite, code, picture size, minutes between pictures, minute the first one lands on, group]. East sees the eastern two thirds of the country, West the Pacific side.

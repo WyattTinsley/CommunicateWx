@@ -293,7 +293,7 @@ const EDGE={hrrrak:[-180,50,-180,71.9,-176.2,73,-125,73,-125,64,-126.9,58.2,-128
 function shadeOut(oc){const e=area&&EDGE[id];if(!e)return;if(!EP[id]){const p=new Path2D(),q=(x,y,m)=>p[m?"moveTo":"lineTo"](mx(x)*1e3,my(y)*1e3),r=(L)=>{L.forEach(([x,y],i)=>q(x,y,!i));p.closePath()};
     r([[-230,-10],[-230,84],[90,84],[90,-10]]);const L=[];for(let i=0;i<e.length;i+=2)L.push([e[i],e[i+1]]);r(L);EP[id]=p}
   oc.save();tf(oc);oc.fillStyle=on.has("dark")?"rgba(150,165,185,.35)":"rgba(70,85,105,.38)";oc.fill(EP[id],"evenodd");oc.restore()}
-function lines(oc){const d=on.has("dark"),z=S.k/360,B=geo();shadeOut(oc);
+function lines(oc){const d=on.has("dark"),B=geo();shadeOut(oc);
   const inside=B=>{if(!B.states)return;const u=tf(oc);oc.lineJoin="round";for(const[p,c,q]of borderSet(B))if(p){oc.strokeStyle=c;oc.lineWidth=q*u;oc.stroke(p)}};
   if(wide()){const L=patches();for(const o of[-1e3,0,1e3]){const u=tf(oc);oc.save();if(!o){const q=new Path2D();q.rect(-1e4,-1e4,3e4,3e4);for(const[,p]of L)q.addPath(p);oc.clip(q,"evenodd")}{const q=new Path2D();q.rect(-1e4,-1e4,3e4,3e4);for(const x of[-1e3,0,1e3,2e3])q.rect(x-.35,-1e4,.7,3e4);oc.clip(q,"evenodd")}oc.translate(o,0);oc.strokeStyle=d?"rgba(255,255,255,.6)":"rgba(15,25,40,.72)";oc.lineWidth=1.05*u;oc.lineJoin="round";oc.stroke(G.hemi.land);oc.stroke(G.hemi.borders);oc.restore()}
     for(const[B,p]of L){tf(oc);oc.save();oc.clip(p);inside(B);oc.restore()}return}
@@ -302,7 +302,7 @@ function lines(oc){const d=on.has("dark"),z=S.k/360,B=geo();shadeOut(oc);
 // [border, color, width] to draw at this zoom, bottom one first
 function borderSet(B){const d=on.has("dark"),z=S.k/360,c=d?"rgba(255,255,255,.6)":"rgba(15,25,40,.72)";
   return[...(z>13?[...(on.has("county")?[[B.counties,d?"rgba(255,255,255,.2)":"rgba(20,30,45,.24)",.6]]:[]),[B.ponds,d?"rgba(255,255,255,.4)":"rgba(15,25,40,.45)",.8]]:[]),[B.states,c,z>25?1.3:.9],[B.coast,c,z>25?1.6:1.15]]}
-function over(){oc.setTransform(1,0,0,1,0,0);oc.clearRect(0,0,$.over.width,$.over.height);const d=on.has("dark"),z=S.k/360,B=geo();
+function over(){oc.setTransform(1,0,0,1,0,0);oc.clearRect(0,0,$.over.width,$.over.height);const d=on.has("dark"),z=S.k/360;
   lines(oc);
   oc.setTransform(dpr,0,0,dpr,0,0);room();REC=[];boxes=bare?[]:RES.slice();                // the panels, buttons and site name keep their room
   dot();

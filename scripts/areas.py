@@ -33,7 +33,7 @@ def turn(mark, run):
 
 def due():
     import lanes, r2read
-    man = {m["id"]: m for m in (r2read.live_manifest() or {}).get("models", [])}; out = []; now = dt.datetime.utcnow()
+    man = {m["id"]: m for m in (r2read.live_manifest() or {}).get("models", [])}; out = []
     for area, mid in JOBS:
         try:
             if mid in OWN: run = dt.datetime.fromisoformat(subprocess.check_output([sys.executable, __file__, "newest", area, mid], text=True).split()[-1])

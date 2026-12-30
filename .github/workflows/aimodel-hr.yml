@@ -46,6 +46,19 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ${{ env.pythonLocation }}
-          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-ai2
-      - run: pip install -q -r requirements.txt lightgbm omfiles google-auth "zarr>=3"
-      - run: python -u scripts/blend/hires.py "$RUN" "$PREFIX" "$SET"
+          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-ai3
+      - run: pip install -q -r requirements.txt lightgbm omfiles google-auth "zarr>=3" lleaves "llvmlite==0.44.0"
+      - id: cpu                # the trees as machine code (quicktrees.py), kept for each kind of processor
+        run: echo "kind=$(grep -m1 'model name' /proc/cpuinfo | md5sum | cut -c1-10)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/cwx-trees
+          key: trees-${{ steps.cpu.outputs.kind }}-${{ hashFiles('scripts/blend/data/hr-*.txt.gz') }}-${{ github.run_id }}
+          restore-keys: trees-${{ steps.cpu.outputs.kind }}-${{ hashFiles('scripts/blend/data/hr-*.txt.gz') }}-
+      - id: make
+        run: python -u scripts/blend/hires.py "$RUN" "$PREFIX" "$SET"
+      - if: steps.make.outputs.trees > 0
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/cwx-trees
+          key: trees-${{ steps.cpu.outputs.kind }}-${{ hashFiles('scripts/blend/data/hr-*.txt.gz') }}-${{ github.run_id }}
