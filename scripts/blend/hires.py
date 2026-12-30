@@ -288,7 +288,7 @@ def draw(T, stage, st=None, parts=(), part=0):
             maps.draw(S, H, states=False); F = [f for f in work.rglob("*") if f.is_file() and f.name != "run.txt" and (f, f.stat().st_mtime_ns) not in sent]; sent.update((f, f.stat().st_mtime_ns) for f in F); st.put(f"{key}{part}{i}.tar", team.pack(F, work), "application/x-tar")
         return None
     if parts: maps.draw(S, J.hours[0::N], states=False)
-    left = {(p, i) for p in parts for i in (0, 1)}; patience = time.time() + 150
+    left = {(p, i) for p in parts for i in (0, 1)}; patience = time.time() + 210
     while left:                                                     # a slow helper's hours get drawn here too, last ones first, until it delivers
         for p, i in [x for x in left if st.keys(f"{key}{x[0]}{x[1]}.tar")]: team.unpack(st.get(f"{key}{p}{i}.tar"), work); left.remove((p, i)); print("got part", p, "half", i + 1, flush=True)
         if left and time.time() < patience: time.sleep(5); continue
