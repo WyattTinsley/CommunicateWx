@@ -46,7 +46,7 @@ async function mrScans(d,min){const[K,F]=await Promise.all([mrKeys(d,MRR,min+8),
 const MrRadar=FutureRadar.extend({options:{pane:"rad",attribution:"Radar: NOAA MRMS"},setFrames(L2){this.setHours(L2)},failed(){return!this._f.length}});
 {const f=miniOn;miniOn=async()=>{const c=city(),d=dom(c),el=$("#mini");if(!d||!el||!window.L)return f();
   const m=L.map(el,{zoomControl:false,attributionControl:false,dragging:false,touchZoom:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,tap:false,fadeAnimation:false}).setView([c.la,c.lo],6),me=mini={map:m};baseTo(m);pinTo(m,c,1);
-  try{const L2=await mrScans(d,0);if(me.off)return;const r=new MrRadar();r.addTo(m);r._t=L2[0].t;r.setFrames(L2);r.draw(L2[0].t);$("#mt1").textContent=tm(L2[0].t,c.tz)}catch(e){console.warn("small radar:",e.message);const x=$("#mt1");if(!me.off&&x)x.textContent="didn't load"}}}
+  try{const L2=await mrScans(d,0);if(me.off)return;const r=new MrRadar();r.on("progress",()=>r.draw(L2[0].t));r.addTo(m);r._t=L2[0].t;r.setFrames(L2);r.draw(L2[0].t);$("#mt1").textContent=tm(L2[0].t,c.tz)}catch(e){console.warn("small radar:",e.message);const x=$("#mt1");if(!me.off&&x)x.textContent="didn't load"}}}
 {const f=frames;frames=async first=>{const m=M,d=m&&!STV&&S.mode==="radar"&&!S.us&&dom(m.c);if(m&&m.sm&&!!m.sm.mr!==!!d){m.map.removeLayer(m.sm);m.sm=null}
   if(!d)return f(first);
   const g=m.g=(m.g||0)+1,end=first||!m.fr.length||m.i>=m.now-.01,live=()=>M===m&&!m.off&&m.g===g;if(!m.fr.length)$("#ms").textContent="Loading…";

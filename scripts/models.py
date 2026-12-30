@@ -349,6 +349,11 @@ US_REGIONS = {  # id: (label, [west, east, south, north]) -- East Coast and cent
     "umidwest": ("Upper Midwest", [-98, -84, 41.5, 49.5]),
     "ak": ("Alaska", [-170, -130, 53, 72]), "hi": ("Hawaii", [-161, -154, 18.5, 22.5]),
 }
+# Since Dec 29 2026 the map on the Models page zooms to any place, so these pictures are no longer drawn: 14 small areas, 48 states
+# (Alaska and Hawaii stay) and 12 cities. True brings them all back.
+CLOSE_UPS = False
+SMALL_AREAS = {"dakotas", "deepsouth", "ilin", "ilmo", "midatl", "newengland", "ncentral", "nplains", "carolinas", "ohvalley", "shenandoah", "scentral", "sapps", "umidwest"}
+if not CLOSE_UPS: US_REGIONS = {k: v for k, v in US_REGIONS.items() if k not in SMALL_AREAS}
 REGION_PARAMS = ["snow_hi24", "ps3_24", "ps6_24", "ps12_24", "d_snow_tot", "d_qpf_tot", "simir", "ps1", "ps3", "ps6", "pq05", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "wind10", "z500_anom", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "frzr_tot",
                  "stp", "uh", "wchill", "snod_chg", "hiday", "loday", "smoke", "vort500", "wave_h", "wave_p", "swell_h", "pr_refc40", "pr_uh75", "pr_wind35", "pr_q24", "pr_s24"]; REGION_MAXH = 999
 STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10", "qpf_tot", "snow_ai", "snow_tot"]; STATE_MAXH = 999
@@ -360,6 +365,8 @@ REGIONS = dict(BASE_REGIONS)
 # Europe: its own set of maps, drawn only by scripts/europe.py (CWX_AREA=eu), which works after the US maps of a run are done.
 # Everything else (site build, server, fast lanes) never sees these regions.
 AREA = os.environ.get("CWX_AREA", "")
+# Areas that only the interactive map has (scripts/areas.py): no pictures are drawn, only the numbers are written (grids.py). "ak" is Alaska and Hawaii.
+NUMBERS = AREA == "ak" or os.environ.get("CWX_NUMBERS") == "1"
 EU_PARAMS = ["t2m", "t2m_anom", "wchill", "mslp", "wind10", "gust", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot", "snod_chg", "cloud", "cape", "z500_anom", "vort500", "t850"]
 EU_REGIONS = {  # id: (label, [west, east, south, north], size). The view is widened until it fills the picture.
     "eu": ("Europe", [-13, 41, 34.5, 70.5], (10.4, 8.6)),
@@ -391,6 +398,7 @@ def _big(R):
 
 def build_regions():
     """Fill REGIONS: base maps, US regions, and one zoom per US state (extents from Natural Earth)."""
+    if NUMBERS: REGIONS.clear(); return
     if AREA == "eu": REGIONS.clear(); REGIONS.update(eu_regions()); return
     import cartopy.io.shapereader as shp
     R = {k: dict(v, params=None, maxh=999) for k, v in BASE_REGIONS.items()}
@@ -403,7 +411,7 @@ def build_regions():
             a = rec.attributes
             if a.get("admin") != "United States of America": continue
             pid = str(a.get("postal", "")).lower()
-            if len(pid) != 2 or pid == "dc": continue
+            if len(pid) != 2 or pid == "dc" or not (CLOSE_UPS or pid in STATE_OVERRIDE): continue
             g = rec.geometry; b = g.bounds
             if pid in STATE_OVERRIDE: ext = STATE_OVERRIDE[pid]
             else:
@@ -416,12 +424,15 @@ def build_regions():
         print("state regions failed:", e, flush=True)
     for k in list(R):
         if k in ("ak", "hi") and "s_" + k in R: del R[k]    # state version replaces the regional one
+    if CLOSE_UPS: _city_regions(R)
+    REGIONS.clear(); REGIONS.update(R)
+
+def _city_regions(R):
     try:                                                      # city close-ups: main roads (Natural Earth) and towns are in cities.json
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "cities.json")) as fh:
             for k, c in json.load(fh).items():
                 R[k] = dict(label=c["label"], group="Cities", ext=c["ext"], proj="lcc", size=(9, 6.9), params=CITY_PARAMS, maxh=REGION_MAXH, city=c)
     except Exception as e: print("city regions failed:", e, flush=True)
-    REGIONS.clear(); REGIONS.update(R)
 
 # ----------------------------------------------------------------------------- climatology (WeatherBench2 ERA5 1990-2019, 6-hourly)
 CLIM_URL = "gs://weatherbench2/datasets/era5-hourly-climatology/1990-2019_6h_1440x721.zarr"
@@ -1175,11 +1186,12 @@ class _Regridded:
         la0, la1, lo0, lo1, d = cls.GRID
         lat = np.arange(la0, la1 + d / 2, d); lon = np.arange(lo0, lo1 + d / 2, d)
         if cls._ix is None or cls._ix[0] != da.shape:
+            C = np.cos(np.deg2rad(37 if la0 < 40 else 60))                    # how much shorter a degree of longitude is there
             from scipy.spatial import cKDTree
             sl = np.asarray(da.latitude.values, "float64").ravel(); so = np.asarray(da.longitude.values, "float64").ravel() % 360
-            tree = cKDTree(np.c_[sl, so * np.cos(np.deg2rad(37))])
+            tree = cKDTree(np.c_[sl, so * C])
             LA, LO = np.meshgrid(lat, lon, indexing="ij")
-            dist, idx = tree.query(np.c_[LA.ravel(), LO.ravel() * np.cos(np.deg2rad(37))], k=1, workers=-1)
+            dist, idx = tree.query(np.c_[LA.ravel(), LO.ravel() * C], k=1, workers=-1)
             cls._ix = (da.shape, idx.reshape(LA.shape), (dist > .08).reshape(LA.shape))
         _, idx, out = cls._ix
         v = np.asarray(da.values, "float32").ravel()[idx]; v[out] = np.nan
@@ -2017,6 +2029,37 @@ class HAFSB(HAFS):
 for _S in (GEFS, IFS, AIFS, GDPS): _S.meteo = True        # every model gets airport meteograms
 AIFS.ai = True
 
+# ----------------------------------------------------------------------------- models for the areas without pictures (scripts/areas.py)
+class HRRRAK(HRRR):
+    """The HRRR's Alaska run, 3 km, every 3 hours."""
+    id, name = "hrrrak", "HRRR Alaska"; run_step = 3; hourly_points = False
+    GRID = (50.0, 73.0, 180.0, 235.0, .04); _ix = None
+    @staticmethod
+    def H(run, f):
+        from herbie import Herbie
+        return Herbie(run, model="hrrrak", product="sfc", fxx=f, verbose=False, save_dir=os.environ.get("HERBIE_DIR", "/tmp/herbie"))
+    @classmethod
+    def ready(cls, run, f):
+        import requests
+        return requests.head(f"https://noaa-hrrr-bdp-pds.s3.amazonaws.com/hrrr.{run:%Y%m%d}/alaska/hrrr.t{run:%H}z.wrfsfcf{f:02d}.ak.grib2.idx", timeout=15).status_code == 200
+
+class NBMAK(NBM):
+    """The National Blend's own Alaska and Hawaii files, put together on one grid."""
+    PARTS = {"ak": (50.0, 73.0, 180.0, 235.0, .04), "hi": (17.0, 24.0, 197.0, 207.0, .04)}
+    GRID = (17.0, 73.0, 180.0, 235.0, .04)
+    @classmethod
+    def load(cls, run, f, need):
+        import xarray as xr; need = sorted({*need, "t2m"})                  # (always there: an hour whose share of maps has nothing to read would count as not out)
+        la0, la1, lo0, lo1, d = cls.GRID; n, m = round((la1 - la0) / d) + 1, round((lo1 - lo0) / d) + 1; out = {}
+        for dom, G in cls.PARTS.items():
+            P = NBM_PARTS.get(dom) or NBM_PARTS.setdefault(dom, type("NBM_" + dom, (NBM,), {"GRID": G, "_ix": None, "url": classmethod(lambda c, run, f, dom=dom: NBM.url(run, f).replace(".co.grib2", f".{dom}.grib2"))}))
+            for k, da in (P.load(run, f, need) or {}).items():
+                if k not in out: out[k] = np.full((n, m), np.nan, "float32")
+                i, j = round((G[0] - la0) / d), round((G[2] - lo0) / d); v = da.values[:n - i, :m - j]; out[k][i:i + v.shape[0], j:j + v.shape[1]] = v
+        lat, lon = la0 + d * np.arange(n), lo0 + d * np.arange(m)
+        return {k: xr.DataArray(v, coords={"latitude": lat, "longitude": lon}, dims=("latitude", "longitude")) for k, v in out.items()} or None
+NBM_PARTS = {}
+
 SOURCES = {"hrrr": HRRR, "rrfs": RRFS, "rgem": RGEM, "nbm": NBM, "aigfs": AIGFS, "gfs": GFS, "gefs": GEFS, "gefsx": GEFSX, "ifs": IFS, "aifs": AIFS, "gdps": GDPS, "icon": ICON,
            "ukmo": UKMO, "gfswave": GFSWave, "gfssat": GFSSat, "cfs": CFS, "gfsplus": GFSPlus, "ifsplus": IFSPlus, "rrfsplus": RRFSPlus, "refs": REFS, "hafs": HAFS, "hafsb": HAFSB}
 import ens as _ens
@@ -2025,6 +2068,7 @@ import accum as _acc
 import change as _chg
 import grids as _grids
 SOURCES.update(_ens.SOURCES)
+if AREA == "ak": SOURCES.update(nbm=NBMAK, hrrrak=HRRRAK)
 _ens.REPS.regions_only = ["na", "conus"] + list(US_REGIONS)        # its area is North America
 
 # ----------------------------------------------------------------------------- airports / meteograms
@@ -2907,6 +2951,7 @@ def _land():
 
 def warm_cartopy():
     """Download Natural Earth files once, before the workers fork."""
+    if NUMBERS: return
     import cartopy.io.shapereader as shp
     for res in ("50m", "110m"):
         for cat, nm in (("physical", "coastline"), ("cultural", "admin_0_boundary_lines_land")):
@@ -3089,7 +3134,11 @@ def assemble(mid, outroot, run, cache, hrs):
         params.append(e)
     params += mlist
     nums = {g: sorted(r_["grid"]) for g, r_ in sorted(have.items()) if "grid" in r_}         # for pack.py only, which takes it out again
-    entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), "init": f"{run:%HZ %m/%d}", "ens": bool(getattr(S, "ens", False)), "ai": bool(getattr(S, "ai", False)), "long": bool(getattr(S, "long", False)), "sig": f"v{RENDER_VERSION}-" + "-".join(sorted(REGIONS))[:0] + str(sum(v["group"] != "Cities" for v in REGIONS.values())),
+    if NUMBERS:                                                     # no pictures: a map is there when all its numbers are
+        for p in PARAMS:
+            hs = [set(nums.get("x_" + p["id"] if g is _grids._X else g, ())) for g in _grids.MAPS.get(p["id"], [_grids._X])]
+            if hs and set.intersection(*hs): params.append({"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "regions": {AREA: sorted(set.intersection(*hs))}})
+    entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), **({"numbers": True} if NUMBERS else {}), "init": f"{run:%HZ %m/%d}", "ens": bool(getattr(S, "ens", False)), "ai": bool(getattr(S, "ai", False)), "long": bool(getattr(S, "long", False)), "sig": f"v{RENDER_VERSION}-" + "-".join(sorted(REGIONS))[:0] + str(sum(v["group"] != "Cities" for v in REGIONS.values())),
              "regions": [{"id": k, "label": v["label"], "group": v["group"]} for k, v in REGIONS.items()], "params": params, **({"grid": nums} if nums else {})}
     if S.meteo:
         try: entry["meteo"] = write_meteo(mid, run, outroot, pbh)

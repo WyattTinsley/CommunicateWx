@@ -50,3 +50,5 @@ option{background:#16304f;color:#fff}
 @media(min-width:561px){.bar .drops label{width:190px}}
 @media(max-width:560px){.bar .drops:has(label+label){flex:1 1 100%}.bar .drops label{flex:1 1 0}}
 #app .sum{padding:0}
+.four{grid-template-columns:repeat(4,1fr)}
+@media(max-width:760px){.four{grid-template-columns:1fr 1fr;gap:14px 0}.four div:nth-child(3){border-left:0;padding-left:0}}

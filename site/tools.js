@@ -60,7 +60,8 @@ function skewTView(H,i,j,mname,pt){
     const mn=mname;
     return[h("div",{class:"snd-wrap"},[svg,h("div",{class:"snd-side"},[h("h3",{text:"What it shows"}),h("ul",{class:"snd-say"},notes.map(t=>h("li",{text:t}))),
       h("p",{class:"note",text:`${mn} at ${pt[0].toFixed(2)}°, ${pt[1].toFixed(2)}° (model ground ${j.elevation!=null?Math.round(j.elevation*3.281).toLocaleString()+" ft":"?"}). Red: temperature, green: dew point, barbs: wind (kt). Where the lines touch, the air is saturated.`})])])]}
-window.openSounding=async function(lat,lon,mid,validMs){
+// host: a box on the page to draw a small one in (the Models page's chart); without it, a window over the page
+window.openSounding=async function(lat,lon,mid,validMs,host){
   const [om,mname,why]=OM_FOR[mid]||OM_FOR.gfs,pt=[lat,lon];
   const body=h("div",{class:"sm-body"},[h("p",{class:"note loadmsg",text:"Loading the sounding…"})]),when=h("b",{class:"tl-when"});
   const close=()=>{wrap.remove();removeEventListener("keydown",key)},key=e=>{if(e.key==="Escape")close();if(e.key==="ArrowRight")step(1);if(e.key==="ArrowLeft")step(-1)};
@@ -71,11 +72,13 @@ window.openSounding=async function(lat,lon,mid,validMs){
     h("div",{class:"sm-head"},[h("b",{text:`${mname} sounding · ${lat.toFixed(2)}°, ${lon.toFixed(2)}°`}),h("button",{class:"sm-x","aria-label":"Close",text:"✕",onclick:close})]),
     h("div",{class:"tl-time"},[prev,when,next,sw]),body,
     h("p",{class:"note"},[why?why+" ":"","Newest run, from ",h("a",{href:"https://open-meteo.com/",target:"_blank",rel:"noopener",text:"Open-Meteo"})," (CC BY 4.0). Tap anywhere else on the map for another spot."])])]);
-  document.body.append(wrap);addEventListener("keydown",key);
+  if(host)host.replaceChildren(body);else{document.body.append(wrap);addEventListener("keydown",key)}
   const iso=ms=>new Date(ms).toISOString().slice(0,13)+":00";
   let H=null,j=null,i=0;
   function step(d){if(!H)return;const n=i+d;if(n<0||n>=H.time.length)return;i=n;draw()}
-  async function draw(){if(!H)return;wrap.firstChild.classList.toggle("sm-full",full);when.textContent=new Date(H.time[i]+"Z").toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric"});
+  const small=()=>{const[w0]=skewTView(H,i,j,mname,pt),svg=w0.querySelector("svg"),li=[...w0.querySelectorAll("li")].slice(0,3).map(x=>x.textContent);
+    body.replaceChildren(h("div",{class:"im-snd2"},[svg,h("div",{},[h("h3",{text:"Sounding"}),h("b",{text:new Date(H.time[i]+"Z").toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric"})}),...li.map(t=>h("p",{text:t})),h("p",{class:"im-snd-n",text:`Red: temperature. Green: dew point. ${why||mname+", newest run."} Data: Open-Meteo.`}),h("button",{type:"button",class:"im-sndb",text:"Full sounding",onclick(){window.openSounding(lat,lon,mid,Date.parse(H.time[i]+"Z"))}})])]))};
+  async function draw(){if(!H)return;if(host)return small();wrap.firstChild.classList.toggle("sm-full",full);when.textContent=new Date(H.time[i]+"Z").toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric"});
     prev.disabled=i<=0;next.disabled=i>=H.time.length-1;
     if(full){try{if(!window.fullSnd)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="sounding.js?v="+(((document.querySelector('script[src*="app.js"]')||{}).src||"").split("?v=")[1]||"");s.onload=ok;s.onerror=no;document.head.append(s)});if(full)body.replaceChildren(fullSnd(omProf(H,i,j.elevation),{title:`${mname} sounding ${lat.toFixed(2)}, ${lon.toFixed(2)} · ${when.textContent}`}));return}catch(e){console.warn("full sounding:",e)}}
     body.replaceChildren(...skewTView(H,i,j,mname,pt))}
@@ -85,7 +88,8 @@ window.openSounding=async function(lat,lon,mid,validMs){
     H=j.hourly;const ok=H.time.map((t,k)=>H.temperature_850hPa[k]!=null);
     const keep=H.time.map((t,k)=>k).filter(k=>ok[k]);if(!keep.length)throw new Error("no data for that time");
     const H2={};for(const k in H)H2[k]=keep.map(x=>H[k][x]);H=H2;
-    i=H.time.reduce((b,t,k)=>Math.abs(Date.parse(t+"Z")-validMs)<Math.abs(Date.parse(H.time[b]+"Z")-validMs)?k:b,0);draw()}
+    i=H.time.reduce((b,t,k)=>Math.abs(Date.parse(t+"Z")-validMs)<Math.abs(Date.parse(H.time[b]+"Z")-validMs)?k:b,0);draw();
+    if(host)host.to=ms=>{const T0=H.time.map(t=>Date.parse(t+"Z"));if(ms<T0[0]-54e5||ms>T0[T0.length-1]+54e5)return false;i=T0.reduce((b,t,k)=>Math.abs(t-ms)<Math.abs(T0[b]-ms)?k:b,0);draw();return true}}
   catch(e){const busy=String(e.message||e)==="429";body.replaceChildren(h("p",{class:"note",text:busy?"The free sounding service is busy right now. Try again in a minute.":`No sounding here for that time. ${mname} may not cover this spot or reach this far ahead.`}))}};
 
 // ------------------------------------------------------------------ Observations (IEM station data, NOHRSC snowfall)

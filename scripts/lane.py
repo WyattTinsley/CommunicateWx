@@ -138,6 +138,9 @@ def main():
     # Nothing here may hold a machine forever (the server's main loop hung for 15 hours on Dec 23)
     wd = threading.Timer(max(1, stop - time.time()) + 420, lambda: (print("lane: out of time", flush=True), os._exit(0))); wd.daemon = True; wd.start()
     S = models.SOURCES[mid]; models.use_run(S, run); S.meteo = False      # town data comes from the server and the site build
+    if models.NUMBERS:
+        S.hourly_points = False
+        if not hasattr(S, "ready"): S.ready = lambda run, f: True      # (load says itself when an hour is not out)
     store = Store(); work = pathlib.Path(os.environ.get("LANE_WORK") or ROOT / "lanework")
     have = {int(pathlib.Path(k).stem) for k in store.ls(f"lane/part/{mid}/{tag}/")}      # a restarted lane goes on where it was
     mine = [f for k, f in enumerate(S.hours) if k % n == i and f not in have]

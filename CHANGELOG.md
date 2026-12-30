@@ -5,10 +5,18 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **Social stats: new followers in 24 hours**, all accounts together, next to the other totals.
+- **Alaska and Hawaii on the new Models map.** Region now has Alaska, five parts of it, and Hawaii, for the GFS, Euro and National Blend, plus a new model, HRRR Alaska. They are made after the US maps, and only their numbers are saved, so they take little time and room (scripts/areas.py, .github/workflows/areas.yml, site/imap.js, site/mapgeo/alaska.json).
+- **AI GFS, AI Euro and the UK Met Office model over Europe**, made the same way (scripts/areas.py).
+- **The Models map moves much more smoothly.** Dragging and zooming no longer redraw every border, county and label each frame: a copy is slid along and everything is drawn sharp again when you stop. The mouse wheel and the zoom buttons glide. On a test computer with no graphics chip it went from about 3 frames a second to about 18 (site/imap.js).
+- **Forecast or real: measured rain and snow.** On a rain or snow total, Compare > Forecast or real switches between what the model said and what was measured since that run began (NOAA MRMS and NOHRSC, scripts/measured.py).
+- **Low tracks on the Models page.** Under Compare: every GEFS and Euro ensemble member's low pressure centers with their paths and pressures, to day 10 (scripts/lows.py, .github/workflows/lows.yml).
+- **New on the Models page, under Compare:** two models with a line you drag, what the newest run changed from an earlier one, the real radar for an hour that has passed, and save a loop as a video or GIF in wide, square or tall. A tapped spot can show its sounding too (site/implus.js, site/imap.js, site/tools.js).
 - **Social stats: fixed the empty app part.** A browser could keep the page's old scripts for up to 4 hours after an update. The social pages now load the scripts that belong to them (scripts/build.py), and the two menus sit side by side (site/stats.css).
 
 ## December 29, 2026
 
+- **Fewer old maps to draw and store.** The classic close-ups (48 states, 14 small areas and 12 cities) are no longer made, because the new Models page zooms to any of them. The US, North America, Northern Hemisphere, East, Central, Great Lakes, Northeast, Southeast, Alaska and Hawaii stay. Share pictures and the Tropical page use the bigger areas now (`CLOSE_UPS` in scripts/models.py brings them back).
 - **A new Models page.** The map fills the whole screen and everything floats on it as bubbles: the model, run and region, the list of maps, and the time bar. It opens on precipitation type, with temperature right under it. New: a link that opens the exact map, hour and run, save or copy a picture, pin to Home, full screen, every state and Canadian regions in the Region menu. The old classic maps are in the settings button (or `#classic/` in the address), and old links open the same place on the new map.
 - **A smaller top bar.** One slim row on computers: the logo on the left, every page and the round buttons on the right. Search opens from its button. Phones are unchanged.
 - **Better pages for Google.** Titles say what each page is, town pages carry the next days' real forecast in words with links to nearby towns, and the page list for search engines is complete (scripts/seo.py).

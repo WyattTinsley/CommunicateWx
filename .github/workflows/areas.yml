@@ -1,0 +1,44 @@
+name: Alaska, Hawaii and more Europe numbers
+# Numbers for the interactive map only (rules at the top of scripts/areas.py): Alaska and Hawaii, and more models over Europe.
+# Always after the US maps. Looks four times an hour; every machine checks first and stops when there is nothing to do or the US needs the room.
+on:
+  schedule:
+    - cron: "4,19,34,49 * * * *"
+  workflow_dispatch:
+    inputs:
+      run: { description: "test only: area, model and run time, like ak gfs 2026-12-29T18:00:00", default: "" }
+      hours: { description: "test only: forecast hours, like 6,12,18", default: "" }
+      prefix: { description: "test only: storage folder in front, like atest/ (the live site is left alone)", default: "" }
+concurrency:
+  group: areas
+  cancel-in-progress: false
+permissions:
+  contents: read
+env:
+  R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+  R2_BUCKET: wyattsweather
+  R2_PUBLIC_URL: https://maps.communicatewx.com
+  AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+  AWS_DEFAULT_REGION: auto
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix: { i: [0, 1] }            # room for them is kept in scripts/europe.py
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.pythonLocation }}
+          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-v1
+      - run: pip install -q -r requirements.txt
+      - run: python -u scripts/areas.py ${{ matrix.i }} 2
+        env:
+          RUN: ${{ inputs.run }}
+          LANE_HOURS: ${{ inputs.hours }}
+          AREAS_PREFIX: ${{ inputs.prefix }}
