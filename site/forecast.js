@@ -116,7 +116,7 @@ async function forecastPage(){
     const ns="http://www.w3.org/2000/svg",el=(n,a,txt)=>{const e=document.createElementNS(ns,n);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e};
     // New look: the bigger graph from the Final mockup (shaded temperature line, bubbles every 6 hours, rounded chance bars, day lines)
     let graph;{
-      const ph=isPhone(),W2=ph?344:1000,H2=ph?210:230,L2=ph?28:40,R2=ph?6:16,T2=30,B2=28,pw2=W2-L2-R2,ph2=H2-T2-B2,n=rows.length,X2=i=>L2+pw2*(i+.5)/n,bw=Math.max(4,pw2/n*.62);
+      const ph=isPhone(),W2=ph?344:1000,H2=ph?210:230,L2=ph?28:40,R2=ph?14:16,T2=30,B2=28,pw2=W2-L2-R2,ph2=H2-T2-B2,n=rows.length,X2=i=>L2+pw2*(i+.5)/n,bw=Math.max(4,pw2/n*.62);
       let lo2=Math.floor((Math.min(...ts)-3)/10)*10,hi2=Math.ceil((Math.max(...ts)+3)/10)*10;if(hi2-lo2<20)hi2=lo2+20;
       const Y2=v=>T2+(hi2-v)/(hi2-lo2)*ph2*.78,base=T2+ph2;
       const g=el("svg",{viewBox:`0 0 ${W2} ${H2}`,class:"hr-graph nl-hrsvg",role:"img","aria-label":"Temperature and chance of precipitation for the next 48 hours"});
