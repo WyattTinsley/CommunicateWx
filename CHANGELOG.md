@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **New Pricing page.** Business ($29 a month), weather on your website ($15 a month) and trip forecasts ($15). The tools work on any US town: the hours that fit a crew's own rain, gust and cold limits, the morning email written from them, and the website weather with a name, a color, an open or closed sign and a rainy day deal. Forecasts come from the National Weather Service, with our short-range model next to them. Nothing can be paid for yet; the buttons write an email. About and Terms now say the site is free and the extras are separate (site/pricing.html, pricing.js, workday.js, mybox.html).
 - **Social stats: Facebook is live again, every minute.** It now comes from Facebook's own data service with a key for the Page, instead of the public page that kept turning us away. Facebook views are exact now, not rounded (server/facebook.py).
 - **Social stats: more exact view counts.** Views show every digit like the followers do, and two decimals from a million up (2.35M).
 - **Social stats: total views no longer drop** when a big video gets pushed off Facebook's or TikTok's list of the newest 10. It stays in the total with its last count, and the history is repaired. Facebook is now asked every 10 minutes, because it turned the server away again (server/social.py).
