@@ -75,6 +75,7 @@ def estimate(h):
         for k in ("msl", "z5"): C[k] = lively(C[k], o[k][M]) if h > 72 else C[k]
         e = min(h / 192, .5) if h <= 240 else .5 + .3 * min((h - 240) / 96, 1); q = lambda a: a / max(float(a.mean()), 1e-6); p = (1 - e) * q(B["pr"]) + e * q(A["pr"]); g = .5 * float(np.clip((h - 120) / 120, 0, 1))      # late in the run the heaviest amounts are toned down: nobody knows them that well
         C["pr"] = (1 - g) * pmm(p, o["pr"][M]) + g * p * float(o["pr"][M].mean()) if h > 48 else B["pr"]; B = C
+    if h > 48 and "gfs" in S: B["pr"] = model.alive(B["pr"], S["ifs" if "ifs" in S else "gfs"]["pr"], [a["pr"] for a in S.values()])
     B["t2"] = B["t2"] + recent.gap(v, h); return h, {k: B[k].astype("f4") for k in KEYS}
 def build(P, H): return dict(P.map(estimate, H, chunksize=1))
 

@@ -50,7 +50,8 @@ class Ens:
         F.update({a + "_s": o[b].std(0) for a, b in (("t2m", "t2"), ("msl", "msl"), ("z500", "z5"), ("t850", "t85"))}); return {k: da(v) for k, v in F.items()}
 SKIP = {"ptype_d"}                                              # it needs real 1000 mb heights
 OWN = [dict(id="lows", group="Ensemble · Members", label="Where Each Member Puts the Storms", units="", popular=True),
-       dict(id="mem24", group="Ensemble · Members", label="Every Member, Past 24 Hours", units="", popular=True)]
+       dict(id="mem24", group="Ensemble · Members", label="Every Member, Past 24 Hours", units="", popular=True),
+       dict(id="stories", group="Ensemble · Members", label="Three Ways It Could Go", units="", popular=True)]
 
 def totals():
     q = s = ku = z = ai = 0
@@ -99,6 +100,56 @@ def lows(h):
         if C: ax.scatter(*zip(*C), s=42, c=FC[f], marker=MK[f], edgecolors="white", linewidths=.9, zorder=6, transform=pc)
     fig.legend([plt.Line2D([], [], marker=MK[i], color="w", mfc=FC[i], mec="w", ms=9) for i in fams], [FN[i] for i in fams], loc="lower left", ncol=3, bbox_to_anchor=(.01, .05), frameon=False, fontsize=9)
     fig.text(.015, .022, "Each mark is one member's low, 1010 mb or deeper. Marks close together mean the members agree. Lines: average pressure.", fontsize=8, color="#111"); fig.text(.988, .022, "CommunicateWeather", fontsize=7.5, color="#888", ha="right"); strip(fig, h, OWN[0]["label"]); return fig
+# Three storylines from day 5 on (Wyatt, Dec 30 2026): an average of 130 members is too soft that far out. Members whose pressure and 500 mb
+# maps look alike over three days are put in one group, and each group is shown by its most typical member: one whole, possible storm.
+SPAN = [(126, 192), (198, 264), (270, 360)]
+def groups(X, k=3):
+    """X: members x numbers. (members of each group, the most typical one of each), biggest group first."""
+    U, s, _ = np.linalg.svd(X - X.mean(0), full_matrices=False); Y = (U * s)[:, :8]; rng = np.random.default_rng(0); best = None
+    for _ in range(20):
+        c = Y[rng.choice(len(Y), k, False)]
+        for _ in range(50):
+            l = ((Y[:, None] - c[None]) ** 2).sum(2).argmin(1)
+            if len(np.unique(l)) < k: break
+            n = np.stack([Y[l == j].mean(0) for j in range(k)]); done = np.allclose(n, c); c = n
+            if done: break
+        if np.bincount(l, minlength=k).min() < .1 * len(Y): continue          # a group of a few odd members says little
+        e = ((Y - c[l]) ** 2).sum(); best = (e, l, c) if best is None or e < best[0] else best
+    if best is None: return None
+    _, l, c = best; m = [np.flatnonzero(l == j) for j in np.argsort(-np.bincount(l, minlength=k), kind="stable")]; return m, [q[((Y[q] - c[l[q[0]]]) ** 2).sum(1).argmin()] for q in m]
+_story = {}
+def story(h):
+    """[(member, share of all members)] for the three storylines of the days hour h is in, or None."""
+    from feeds import unpack
+    span = next((s for s in SPAN if s[0] <= h <= s[1]), None)
+    if span not in _story:
+        c = (slice(16, 137, 4), slice(48, 301, 4)); w = np.sqrt(np.cos(np.deg2rad(LAT[c[0]])))[:, None]; H = [x for x in range(span[0], span[1] + 1, 12) if x in J.hours]; X = []; ok = True
+        for x in H:
+            with np.load(f"{J.dir}/d/ens{x}.npz") as e: y = e["ok"]; ok = ok & y; X += [a.reshape(len(a), -1) / max(a[y].std(0).mean(), 1e-6) for a in (unpack(k, e[k][:, c[0], c[1]]) * w for k in ("msl", "z5"))]
+        i = np.flatnonzero(ok); g = groups(np.concatenate(X, 1)[i]) if len(i) >= 30 else None; _story[span] = None if g is None else [(int(i[r]), len(m) / len(i)) for m, r in zip(*g)]
+    return _story[span]
+def stories(h):
+    import cartopy.crs as cc, cartopy.feature as cf
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import ListedColormap, BoundaryNorm
+    from scipy.ndimage import minimum_filter, maximum_filter
+    o, ok = J.ens(h); r = R[h]; P = ptype.shares(h, r["t2"], r["t85"]); S = [("Our run", r["msl"], r["pr"], P.argmax(0) == 1, (P.argmax(0) >= 2))]
+    for n, (i, share) in enumerate(story(h)): s, ice = kind(o["t2"][i], o["t85"][i]); S.append((f"Storyline {'ABC'[n]}: {share * 100:.0f}% of the members are closest to this", o["msl"][i], o["pr"][i], s, ice))
+    G = models.REGIONS["conus"]; pc = cc.PlateCarree(); pj = models._proj(G); fig = plt.figure(figsize=(15, 11), dpi=100, facecolor="white"); lv = [.02, .05, .1, .25, .5, .75, 1, 1.5]; nm = BoundaryNorm(lv + [9], 8)
+    CM = [ListedColormap(c) for c in (["#c4edbd", "#8fdc86", "#4fbf55", "#0f6b28", "#f2d43a", "#e8792a", "#c0141c", "#7d0a3c"], ["#d3e6fb", "#9cc9f5", "#5fa2ea", "#2f6fd0", "#1c4bb0", "#3a2a94", "#6a1fa0", "#3d0d63"], ["#fbd3e6", "#f5a8cd", "#ee78b0", "#dd4a92", "#c02a78", "#9c1a60", "#780f49", "#520833"])]
+    for j, (title, msl, pr, sn, ice) in enumerate(S):
+        ax = fig.add_axes([.006 + (j % 2) * .496, .512 - (j // 2) * .437, .49, .395], projection=pj); models._set_extent(ax, G, pj, pc); ax.set_facecolor("#dfe6ec"); ax.add_feature(cf.LAND.with_scale("50m"), facecolor="#fbfaf7", zorder=0)
+        w = pr / 25.4
+        for c, m in zip(CM, (~sn & ~ice, sn, ice & ~sn)): ax.pcolormesh(LON, LAT, np.ma.masked_where(~m | (w < lv[0]), w), cmap=c, norm=nm, transform=pc, shading="nearest", zorder=1)
+        p = sm(msl / 100, 5); ax.contour(LON, LAT, p, np.arange(940, 1068, 4), colors="#1a1a1a", linewidths=.7, transform=pc, zorder=3)
+        for f, lw in ((cf.COASTLINE.with_scale("50m"), .55), (cf.BORDERS.with_scale("50m"), .66), (cf.NaturalEarthFeature("cultural", "admin_1_states_provinces_lines", "50m"), .45)): ax.add_feature(f, facecolor="none", edgecolor="#46525e", linewidth=lw, zorder=2)
+        for q, t, c in ((p == minimum_filter(p, 33), "L", "#c0141c"), (p == maximum_filter(p, 41), "H", "#1c4bb0")):
+            for a, b in zip(*np.nonzero(q)):
+                if 26 < LAT[a] < 49 and -123 < LON[b] < -69: ax.text(LON[b], LAT[a], f"{t}\n{p[a, b]:.0f}", color=c, fontsize=10, fontweight="bold", ha="center", va="center", transform=pc, zorder=5, linespacing=.9, bbox=dict(boxstyle="round,pad=.1", fc="white", ec="none", alpha=.65))
+        fig.text(.012 + (j % 2) * .496, .913 - (j // 2) * .437, title, fontsize=13, fontweight="bold", color="#0a1b30", va="center")
+    for c, (t, x) in zip(CM, (("Rain", .05), ("Snow", .36), ("Ice or sleet", .67))):
+        a = fig.add_axes([x + .06, .036, .2, .014]); a.imshow([range(8)], cmap=c, aspect="auto"); a.set_yticks([]); a.set_xticks(np.arange(8) - .5, [f"{v:g}" for v in lv], fontsize=7.5); a.tick_params(length=0, pad=2); fig.text(x + .054, .043, t, fontsize=9.5, ha="right", va="center", color="#111")
+    fig.text(.012, .008, "Rain and melted snow in 6 hours (inches) and pressure. Members that look alike over these days are one storyline, drawn from its most typical member. A storyline is one possible outcome, not a forecast.", fontsize=8.5, color="#333", va="center"); fig.text(.988, .008, "CommunicateWeather", fontsize=7.5, color="#888", ha="right", va="center"); strip(fig, h, OWN[2]["label"]); return fig
 _seg = []
 def outlines():
     import cartopy.feature as cf
@@ -122,7 +173,7 @@ def mem24(h):
     fig.text(.004, .007, "Past 24 hours of rain (green to red) and snow (blue to purple), 0.1, 0.25, 0.5, 1, 1.5 and 2 inches of water or more, with pressure. Border: orange GFS, blue Euro, green Euro AI.", fontsize=10, color="#333"); strip(fig, h, f"{OWN[1]['label']} ({n} members)"); return fig
 def own(a):
     pid, h, root = a; import matplotlib.pyplot as plt
-    d = Path(root) / Ens.id / "conus" / pid; d.mkdir(parents=True, exist_ok=True); fig = {"lows": lows, "mem24": mem24}[pid](h); models.to_webp(fig, d / f"{h:03d}.webp"); plt.close(fig)
+    d = Path(root) / Ens.id / "conus" / pid; d.mkdir(parents=True, exist_ok=True); fig = {"lows": lows, "mem24": mem24, "stories": stories}[pid](h); models.to_webp(fig, d / f"{h:03d}.webp"); plt.close(fig)
 
 SKIP0 = set(models._SKIP_REGIONS)
 INDEX = {}                                                      # what this machine has packed so far (a live run comes in parts)
@@ -143,6 +194,8 @@ def make(S, hours, procs=4, states=True):
     if S is Ens: entry.get("grid", {}).pop("k_thk", None)                    # thickness lines on the Interactive map would need the real 1000 mb heights
     if S is Ens:
         L = [("lows", h) for h in S.hours if h % 12 == 0] + [("mem24", h) for h in S.hours if h % 24 == 0]
+        try: L += [("stories", h) for h in S.hours if h % 12 == 0 and SPAN[0][0] <= h <= SPAN[-1][1] and story(h)]
+        except Exception as e: print("no storylines:", type(e).__name__, str(e)[:150], flush=True)
         with Pool(procs) as P: P.map(own, [(p, h, str(fr)) for p, h in L], chunksize=1)
         entry["params"] += [dict(o, regions={"conus": [h for p, h in L if p == o["id"]]}) for o in OWN]
     out = Path(J.dir) / "out"; INDEX[S.id], _, _ = pack.build_hour_packs(entry, fr, out, tag, INDEX.get(S.id)); index = INDEX[S.id]; pack.regions_from_index(entry, index)

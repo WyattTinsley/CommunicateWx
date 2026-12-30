@@ -48,6 +48,14 @@ def pmm(b, F):
     n = len(F); p = np.sort(np.concatenate([f.ravel() for f in F]))[n // 2::n]; o = np.empty(b.size, "f4"); o[np.argsort(b.ravel(), kind="stable")] = p
     return o.reshape(b.shape)
 
+def alive(p, q, F):
+    """An averaged 6 h precipitation map made to look like one real forecast, without changing how much falls: the fine detail inside each 1.25 degree
+    box comes from one model's map q (not where we have more than 0.25 to 0.5 in, that placement was learned), and it is as wide as single forecasts F
+    are, because an average spreads drizzle over half the country late in the run. Test: PROJECT_NOTES.md, "Looks like real weather"."""
+    k = .7 * np.clip(2 - p / 6.35, 0, 1); x = pmm((1 - k) * p + k * q * np.clip(sm(p, 5) / np.maximum(sm(q, 5), .02), 0, 4), [p]); wet = float(np.mean([(f >= .254).mean() for f in F])); c = float(np.quantile(x, 1 - wet))
+    if c <= .254: return x
+    o = np.where(x < 3 * c, np.interp(x, [0, c, 3 * c], [0, .254, 3 * c]), x); return o * float(x.sum() / max(o.sum(), 1e-6))
+
 def corrected(M, R, h, v):
     """Temperature and precipitation from LightGBM, inside the trained area."""
     trees, B, _ = learned("-".join(M)); o = {}
