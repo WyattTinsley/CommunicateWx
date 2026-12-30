@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **A press page for news stations.** communicatewx.com/press has an About, the app's facts, screenshots, a short video and a press deck to download. Nothing links to it yet (site/press.html, site/press/).
 - **CommunicateWeather AI now covers the whole northern hemisphere.** On the Models map our 16-day model no longer stops in Canada: drag or zoom out, or pick Northern Hemisphere, Alaska, Hawaii, Europe or Asia under Region. Outside the US it is the plain mix of the same models, because our AI learned from US weather (scripts/blend/hemi.py, run.py, feeds.py, aicon.py, scripts/grids.py, site/imap.js, site/mapgeo/hemi.json).
 - **Our AI ensemble on the Meteograms page.** All 130 members at every airport in the lower 48: temperature, precipitation, snow, 850 mb and 500 mb (scripts/blend/towns.py, site/meteo.js).
 - **More accurate at your airport.** Our model's charts now include how much each airport usually differs from the map: the average temperature miss on day 1 went from 2.3 to 2.0 degrees in a test at 2,481 airports. The 16-day model also starts to learn from its own misses of the last 20 days (scripts/blend/towns.py, recent.py).
