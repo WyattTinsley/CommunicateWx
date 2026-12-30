@@ -14,6 +14,7 @@ def highs(J, more, h, t):
     if "tmax" not in g or "tmin" not in g: return {}
     E = [x for x in (h - 6, h) if x in t]; d = sum(t[x] - J.single(x)["gfs"]["t2"] for x in E) / len(E); ours = [t[x] for x in E]
     return {"tmax": np.maximum.reduce([g["tmax"] + d, *ours]), "tmin": np.minimum.reduce([g["tmin"] + d, *ours])}
+def airports(m): m.load_airports(); m.AIRPORTS = [a for a in m.AIRPORTS if a["st"] not in ("AK", "HI")]      # past the edge of our maps
 def values(models, F):
     p = models.point_values(F)
     if "snow_ai" in F: p["snowai"] = models._point_totals({"qpf_tot": F["snow_ai"], "snow_tot": F["snow_ai"]}, *(np.array([a[k] for a in models.AIRPORTS]) for k in ("lat", "lon")))["snow"]
@@ -39,11 +40,11 @@ def world(st, J, R, maps, more, order):
     """Our 16-day run."""
     m = maps.models
     try:
-        m.load_airports(); t = {h: R[h]["t2"] for h in R}; need = set(ALL); P = {}
+        airports(m); t = {h: R[h]["t2"] for h in R}; need = set(ALL); P = {}
         for h in sorted(R): F = maps.Run.load(J.run, h, need); F.update({k: maps.da(v) for k, v in highs(J, more, h, t).items()}); P[h] = values(m, F)
         put(st, m, "cwxai", J.run, J.stage, order, P, J.dir)
     except Exception as e: print("no town files:", type(e).__name__, str(e)[:200], flush=True)
 def short(st, S, run, stage, order, hours, m, where):
     """The short-range run, hour by hour."""
-    try: m.load_airports(); put(st, m, "cwxhr", run, stage, order, {h: values(m, S.load(run, h, None)) for h in hours}, where)
+    try: airports(m); put(st, m, "cwxhr", run, stage, order, {h: values(m, S.load(run, h, None)) for h in hours}, where)
     except Exception as e: print("no town files:", type(e).__name__, str(e)[:200], flush=True)

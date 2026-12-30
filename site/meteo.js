@@ -71,6 +71,7 @@ function meteo(){
   function compass(b){return["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(b/22.5)%16]}
   async function draw(){
     if(isEns(S.m))return drawEns();
+    if(S.m.src==="aimodel"&&!(S.m.meteo||S.m.hourly||[]).some(s=>s.st===find(S.ap).st))return stage.replaceChildren(h("p",{class:"note",text:`${S.m.name} covers the lower 48 states. Pick an airport there, or another model for this one.`}));
     if(S.m.sr)return drawShort();
     const a=find(S.ap),D=await load(a.st),ap=D.airports[S.ap],hrs=D.hours,run=Date.parse(D.run+"Z"),tz=ap.tz,V=ap.v,ch=CHARTS.find(c=>c[0]===S.ch);
     if(S.ch==="hilo")return show(D,ap,ch,editorial(D,ap),"Highs and lows use the 6-hour model windows through day 10, from the nearest model grid point (not a station observation). Snow uses a 10:1 ratio.");
@@ -239,8 +240,8 @@ function meteo(){
       keys=[[C.rain,"Rain"],[C.snow,"Snow (melted)"]];hv=[[q6,"6-h ",v=>v.toFixed(2)+" in"],[q,"total ",v=>v.toFixed(2)+" in"]];
       P=[{t:"PRECIPITATION EVERY 6 HOURS (IN) · PURPLE PART FELL AS SNOW",h:230,zero:1,min:.1,s:[{type:"bars",a:q6,b:s6?s6.map(v=>v==null?0:v/10):null,c:C.rain,c2:C.snow}]},
          {t:"RUNNING TOTAL (IN)",h:150,zero:1,min:.1,s:[{type:"line",a:q,c:C.rain,w:2.8,end:"″ total"}]}]}
-    else if(kind==="wind"){const g=at(gust&&gust.some(v=>v!=null)?gust:wind,(a,b)=>a>b),gv=g<0?null:(gust&&gust[g]!=null?gust[g]:wind[g]),calm=fin(wind).filter(v=>v<10).length;
-      head=g<0?"Wind isn't available for this model":`${gust&&gust[g]!=null?"Gusts":"Winds"} peak at ${R0(gv)} mph ${whenS(hrs[g])}`+(calm>fin(wind).length*.6?"; light winds most of the time":"");
+    else if(kind==="wind"){const g=at(gust&&gust[gust.length-1]!=null?gust:wind,(a,b)=>a>b),gv=g<0?null:(gust&&gust[gust.length-1]!=null?gust[g]:wind[g]),calm=fin(wind).filter(v=>v<10).length;
+      head=g<0?"Wind isn't available for this model":`${gust&&gust[gust.length-1]!=null?"Gusts":gust&&gust.some(v=>v!=null)?"Sustained winds":"Winds"} peak at ${R0(gv)} mph ${whenS(hrs[g])}`+(calm>fin(wind).length*.6?"; light winds most of the time":"");
       keys=[[C.wind,"Wind"],[C.gust,"Gust"]];hv=[[wind,"wind ",v=>R0(v)+" mph"],[gust,"gust ",v=>R0(v)+" mph"]];
       P=[{t:"SUSTAINED WIND AND GUSTS (MPH) · ARROWS POINT WHERE THE WIND BLOWS",h:330,zero:1,min:15,s:[{type:"area",a:wind,c:C.wind},{type:"line",a:wind,c:C.wind,w:2.4},{type:"dots",a:gust,c:C.gust},{type:"arrows"}]}]}
     else if(kind==="pres"){const lI=at(msl,(a,b)=>a<b),hI=at(msl,(a,b)=>a>b);
@@ -266,8 +267,8 @@ function meteo(){
          {t:"PRECIPITATION EVERY 6 HOURS (IN)",h:150,zero:1,min:.1,s:[{type:"bars",a:q6,b:s6?s6.map(v=>v==null?0:v/10):null,c:C.rain,c2:C.snow}]},
          {t:"RUNNING TOTAL, RAIN AND MELTED SNOW (IN)",h:120,zero:1,min:.1,s:[{type:"line",a:q,c:C.rain,w:2.6,end:"″ total"}]}];if(sn&&sn.some(v=>v>=.1))P.push({t:"TOTAL SNOW (IN, 10:1)",h:110,zero:1,min:1,s:[{type:"line",a:sn,c:C.snow,w:2.6,end:"″ snow"}]})}
     else if(kind==="sfc"){
-      const g=at(gust&&gust.some(v=>v!=null)?gust:wind,(a,b)=>a>b),gv=g<0?null:(gust&&gust[g]!=null?gust[g]:wind[g]),pm=at(msl,(a,b)=>a<b),tmx=at(t2m,(a,b)=>a>b),tmn=at(t2m,(a,b)=>a<b);
-      head=[g>=0?`${gust&&gust[g]!=null?"Gusts":"Winds"} to ${Math.round(gv)} mph ${whenS(hrs[g])}`:"",tmn>=0?`temperatures ${Math.round(t2m[tmn])}° to ${Math.round(t2m[tmx])}°`:""].filter(Boolean).join("; ");
+      const g=at(gust&&gust[gust.length-1]!=null?gust:wind,(a,b)=>a>b),gv=g<0?null:(gust&&gust[gust.length-1]!=null?gust[g]:wind[g]),pm=at(msl,(a,b)=>a<b),tmx=at(t2m,(a,b)=>a>b),tmn=at(t2m,(a,b)=>a<b);
+      head=[g>=0?`${gust&&gust[gust.length-1]!=null?"Gusts":gust&&gust.some(v=>v!=null)?"Sustained winds":"Winds"} to ${Math.round(gv)} mph ${whenS(hrs[g])}`:"",tmn>=0?`temperatures ${Math.round(t2m[tmn])}° to ${Math.round(t2m[tmx])}°`:""].filter(Boolean).join("; ");
       head=head.charAt(0).toUpperCase()+head.slice(1);
       keys=[[C.hi,"Temp"],[C.dew,"Dew point"],[C.wind,"Wind"],[C.gust,"Gust"]];
       P=[{t:"TEMPERATURE AND DEW POINT (°F)",h:170,f32:1,s:[{type:"fillbetween",a:t2m,b:d2m,c:C.hi},{type:"line",a:t2m,c:C.hi,w:2.4},{type:"line",a:d2m,c:C.dew,w:2}]},
@@ -280,10 +281,10 @@ function meteo(){
       const parts=[];if(A>=.1)parts.push(`${A.toFixed(1)}″ of snow`+(Math.abs(A-S)>=.3?` (${S.toFixed(1)}″ at 10:1)`:"")+(fs>=0?`, starting ${dn(hrs[fs])}`:""));else if(S>=.1)parts.push(`${S.toFixed(1)}″ of snow`+(K>=.1&&Math.abs(K-S)>=.3?` (${K.toFixed(1)}″ with Kuchera)`:"")+(fs>=0?`, starting ${dn(hrs[fs])}`:""));
       if(Z>=.01)parts.push(`${Z.toFixed(2)}″ of freezing rain`);if(I>=.01)parts.push(`${I.toFixed(2)}″ of sleet`);
       head=parts.length?parts.join("; ").replace(/^./,c=>c.toUpperCase()):sn?"No snow or ice in this run":"Winter totals aren't available for this model yet";
-      keys=[[C.snow,"Snow 10:1"],[C.snowk,"Kuchera"],...(sai?[[C.hi,"AI-trained"]]:[]),[C.zr,"Freezing rain"],[C.ip,"Sleet"]];
+      keys=[[C.snow,"Snow 10:1"],[C.snowk,"Kuchera"],...(sai?[[C.hi,"AI-trained snow"]]:[]),[C.zr,"Freezing rain"],[C.ip,"Sleet"]];
       P=[{t:"TEMPERATURE (°F) · BLUE SHADING IS BELOW FREEZING",h:150,f32:1,frz:1,s:[{type:"line",a:t2m,c:C.hi,w:2.4},{type:"line",a:d2m,c:C.dew,w:1.8}]},
          {t:"SNOW EVERY 6 HOURS (IN, 10:1)",h:120,zero:1,min:.5,s:[{type:"bars",a:s6,c:C.snow}]},
-         {t:"TOTAL SNOW (IN)",h:140,zero:1,min:1,s:[{type:"line",a:sn,c:C.snow,w:2.8,end:"″ 10:1"},{type:"line",a:snk,c:C.snowk,w:2.4,dash:"6 4",end:"″ Kuchera"},...(sai?[{type:"line",a:sai,c:C.hi,w:2.6,end:"″ trained"}]:[])]},
+         {t:"TOTAL SNOW (IN)",h:140,zero:1,min:1,s:[{type:"line",a:sn,c:C.snow,w:2.8,end:"″ 10:1"},{type:"line",a:snk,c:C.snowk,w:2.4,dash:"6 4",end:"″ Kuchera"},...(sai?[{type:"line",a:sai,c:C.hi,w:2.6,end:"″ AI snow"}]:[])]},
          {t:"ICE (IN, LIQUID)",h:110,zero:1,min:.1,s:[{type:"line",a:zr,c:C.zr,w:2.6,end:"″ ZR"},{type:"line",a:ip,c:C.ip,w:2.2,dash:"6 4",end:"″ sleet"}]}]}
     const top=34,gap=46,Ht=top+P.reduce((a,p)=>a+p.h+gap,0)-gap+14,svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart edchart",role:"img","aria-label":head});
     svg.append(sv("rect",{x:0,y:0,width:W,height:Ht,fill:C.bg}));
@@ -330,7 +331,7 @@ function meteo(){
   }
   // our own models: what they are made from, the same words as under their maps
   const ownNote=()=>{const m=S.m.cmp?SRM.find(x=>x.src==="aimodel"):S.m;if(!m||m.src!=="aimodel")return[];
-    return[h("p",{class:"note"},[(m.id==="cwxai"?"Daily highs and lows use our temperatures, with the GFS's for the hours in between. ":"")+"CommunicateWeather AI is our own experimental model, not an official forecast. Made from "+(m.id==="cwxhr"?"NOAA and ECMWF":"NOAA, ECMWF, DWD and Canadian")+" open data (CC BY 4.0), modified. ",...(m.id==="cwxai"?["Late versions of a run include Google WeatherNext 3, © 2024-6 Google LLC: experimental data, not validated or approved for real world use. ",h("a",{href:"aimodel.html#google",text:"About Google's data"})]:[])])]}
+    return[h("p",{class:"note"},[(m.id==="cwxai"?"Daily highs and lows use our temperatures, with the GFS's for the hours in between. Gusts and CAPE cover the first 3 days. ":"")+"CommunicateWeather AI is our own experimental model, not an official forecast. Made from "+(m.id==="cwxhr"?"NOAA and ECMWF":"NOAA, ECMWF, DWD and Canadian")+" open data (CC BY 4.0), modified. ",...(m.id==="cwxai"?["Late versions of a run include Google WeatherNext 3, © 2024-6 Google LLC: experimental data, not validated or approved for real world use. ",h("a",{href:"aimodel.html#google",text:"About Google's data"})]:[])])]}
   // ---- Short-range: one model hour by hour, or the HRRR, RRFS and NBM on the same time line
   const SRC=[["Hour by hour",[["sr_all","Everything",""],["sr_temp","Temperature","°F"],["sr_rain","Rain and snow","in"],["sr_wind","Wind and gusts","mph"],["sr_cloud","Cloud cover","%"]]]],SRF=SRC[0][1];
   async function drawShort(){
