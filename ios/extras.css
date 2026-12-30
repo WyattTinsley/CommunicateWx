@@ -116,3 +116,6 @@
 .smh{display:flex;justify-content:space-between;align-items:center;margin-top:10px}.smh .v2{font-size:26px}.smh button{width:44px;height:44px;border:0;border-radius:99px;background:var(--pill);color:var(--ink);display:grid;place-items:center}
 .lgd{display:flex;gap:16px;font-size:14px;color:var(--mute);margin-top:6px}.lgd i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
 .fact{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fact .v2{margin:3px 0 2px;font-size:24px}.fact small{font-size:14px;color:var(--mute)}
+/* Model scoreboard (proof.js) */
+.hb.pfb{grid-template-columns:128px 1fr 62px;min-height:38px}.hb.pfb i{background:var(--mute);opacity:.6}.hb.pfb.me i{background:var(--gold);opacity:1}.hb.pfb.me>span:first-child{font-weight:700}
+.pft{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}.pft th,.pft td{padding:8px 2px;text-align:right;font-weight:400}.pft th:first-child{text-align:left}.pft thead th{font-size:14px;color:var(--mute)}.pft .me{font-weight:700}.pft tbody tr{border-top:1px solid var(--ln,rgba(128,150,170,.25))}

@@ -54,9 +54,9 @@ def sub(pattern, new, text):
 
 
 def app_script():
-    """phone.js with extras.js, picks.js, forecast-tab.js, touch.js, week.js, scope.js, north.js, more.js, beach.js, sun.js, score.js, outside.js, brief.js, drive.js and canada.js inside its block, after its last function and before it starts drawing."""
+    """phone.js with extras.js, picks.js, forecast-tab.js, touch.js, week.js, scope.js, north.js, more.js, beach.js, sun.js, score.js, proof.js, outside.js, brief.js, drive.js and canada.js inside its block, after its last function and before it starts drawing."""
     t = (SITE / "phone.js").read_text()
-    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "scope.js", "north.js", "more.js", "beach.js", "sun.js", "score.js", "outside.js", "brief.js", "drive.js", "canada.js"))
+    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "scope.js", "north.js", "more.js", "beach.js", "sun.js", "score.js", "proof.js", "outside.js", "brief.js", "drive.js", "canada.js"))
     t = sub(r"(?=\n// ---- start: a town already picked)", "\n" + extras, t)
     t = sub(r"\n    try\{const j=await J\(IEM\+\"/data/gis/images/4326/hrrr/refp_1080.*?(?=P\.now=P\.length-1;)", "\n    try{const F=await futureHours();", t)
     # The website's map pictures are Esri's, which need a paid plan in an app: here the background is a plain color with state and county lines.

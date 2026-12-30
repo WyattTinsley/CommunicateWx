@@ -346,7 +346,12 @@ def publish(now, led, state, get=None):
     weeks = {w["from"]: w for w in state.get("weeks", [])}
     for mon in sorted({S(D(d) - D(d).weekday() * DAY) for d in graded[-14:]}):
         W = [S(D(mon) + k * DAY) for k in range(7)]; g = [d for d in W if d in graded]; done = now >= D(mon) + 7 * DAY + dt.timedelta(hours=15) and (W[-1] in graded or now >= D(mon) + 9 * DAY)
-        weeks[mon] = {"from": mon, "to": W[-1], "graded": g, "done": done, "r": results(g, locks, truth)}
+        had = weeks.get(mon, {}).get("r"); weeks[mon] = {"from": mon, "to": W[-1], "graded": g, "done": done, "r": results(g, locks, truth)}
+        if done and weeks[mon]["r"].get("1"):
+            key = f"{PRE}card/{mon}.png"; weeks[mon]["card"] = f"card/{mon}.png"
+            if had != weeks[mon]["r"] or get_raw(key) is None:
+                try: import proof_card; put_raw(key, proof_card.draw(weeks[mon]), "image/png")
+                except Exception as e: del weeks[mon]["card"]; print("  no picture:", type(e).__name__, str(e)[:120])
     state["weeks"] = [weeks[k] for k in sorted(weeks)][-60:]
     storms = {s["id"]: s for s in state.get("storms", [])}
     for x in led[-14:]:
