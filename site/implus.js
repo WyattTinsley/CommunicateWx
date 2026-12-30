@@ -25,7 +25,7 @@ async function cmp(o){
   const near=(r,ms)=>{const x=(ms-R(r))/hrs,H=r.hours.filter(h=>spec(K.map).f.every(g=>r.at[h][g])&&Math.abs(h-x)<=3);return H.length?H.reduce((a,c)=>Math.abs(c-x)<Math.abs(a-x)?c:a):null};
   async function second(ms){let best=null;for(const t of[...new Set([K.tag,...K.tags(b)])].filter(t=>K.tags(b).includes(t)).slice(0,6)){const r=await open(b,t);if(!r)continue;const x=near(r,ms);if(x==null)continue;if(Math.abs(R(r)+x*hrs-ms)<1)return[r,x];best=best||[r,x]}return best}
   function box(){const L=list();if(!L.some(m=>m.id===b))b=(prefer.map(i=>L.find(m=>m.id===i)).find(Boolean)||L[0]||{}).id||null;
-    const s=el("select",{"aria-label":"Right side"},...K.mgroups().map(g=>{const q=L.filter(x=>K.mgroup(x)===g.k).sort((a,c)=>K.mrank(a)-K.mrank(c));return q.length&&el("optgroup",{label:g.label},...q.map(m=>{const o=el("option",{value:m.id,text:m.name});o.selected=m.id===b;return o}))}).filter(Boolean));s.onchange=()=>{b=s.value;K.refresh()};
+    const s=el("select",{"aria-label":"Right side"},...K.mgroups().map(g=>{const q=L.filter(x=>K.mgroup(x)===g.k).sort((a,c)=>K.mrank(a)-K.mrank(c));return q.length&&el("optgroup",{label:g.label},...q.map(m=>{const o=el("option",{value:m.id,text:K.nameOf(m.id)});o.selected=m.id===b;return o}))}).filter(Boolean));s.onchange=()=>{b=s.value;K.refresh()};
     mode(close(),field("Compare with (right side)",s),btn("Swap sides",()=>{const n=b;b=K.id;swap=true;K.setModel(n)},{class:"im-sndb"}))}
   let swap=false,last=null;if(o&&K.models().some(m=>m.id===o))b=o;if(!list().length){line.remove();say("No other model has this map.");return null}
   box();move();
