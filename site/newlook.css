@@ -1493,3 +1493,10 @@ html.nl.phone .fc-top h1{display:none}html.nl.phone .fc-top .myp-wrap{flex:1 1 1
 /* the note under our own AI model (aimodel.html) */
 .ownote{max-width:900px;margin:18px auto 40px;padding:0 16px}
 .meta .owncap{flex-basis:100%}
+/* under a town forecast or a state snow page: the next days in words, towns nearby (written by scripts/seo.py) */
+html.nl .town-more{background:var(--pn);border-radius:var(--r);box-shadow:var(--sh);padding:20px 22px;margin:0 12px 14px}
+html.nl .town-more h2{font:700 22px "Barlow Condensed",sans-serif;margin:0 0 8px}html.nl .town-more :is(dl,p)+h2{margin-top:18px}
+html.nl .town-more dl{margin:0}html.nl .town-more dl>div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;padding:8px 0;border-top:1px solid var(--ln)}
+html.nl .town-more dt{font-weight:600}html.nl .town-more dd{margin:0}html.nl .town-more .tm-src{font-size:13px;color:var(--mute);margin:8px 0 0}
+html.nl .town-more .tm-l{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}html.nl .town-more .tm-l a{display:inline-flex;align-items:center;min-height:40px;padding:4px 14px;border:1px solid var(--ln);border-radius:999px;text-decoration:none}
+html.nl.phone .town-more{padding:16px}html.nl.phone .town-more dl>div{grid-template-columns:minmax(0,1fr);gap:0}

@@ -116,7 +116,7 @@ async function forecastPage(){
     const ns="http://www.w3.org/2000/svg",el=(n,a,txt)=>{const e=document.createElementNS(ns,n);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e};
     // New look: the bigger graph from the Final mockup (shaded temperature line, bubbles every 6 hours, rounded chance bars, day lines)
     let graph;{
-      const W2=1000,H2=230,L2=40,R2=16,T2=30,B2=28,pw2=W2-L2-R2,ph2=H2-T2-B2,n=rows.length,X2=i=>L2+pw2*(i+.5)/n,bw=Math.max(4,pw2/n*.62);
+      const ph=isPhone(),W2=ph?344:1000,H2=ph?210:230,L2=ph?28:40,R2=ph?6:16,T2=30,B2=28,pw2=W2-L2-R2,ph2=H2-T2-B2,n=rows.length,X2=i=>L2+pw2*(i+.5)/n,bw=Math.max(4,pw2/n*.62);
       let lo2=Math.floor((Math.min(...ts)-3)/10)*10,hi2=Math.ceil((Math.max(...ts)+3)/10)*10;if(hi2-lo2<20)hi2=lo2+20;
       const Y2=v=>T2+(hi2-v)/(hi2-lo2)*ph2*.78,base=T2+ph2;
       const g=el("svg",{viewBox:`0 0 ${W2} ${H2}`,class:"hr-graph nl-hrsvg",role:"img","aria-label":"Temperature and chance of precipitation for the next 48 hours"});
@@ -125,7 +125,7 @@ async function forecastPage(){
         if(i>0&&hr===0){g.append(el("line",{x1:X2(i)-pw2/n/2,x2:X2(i)-pw2/n/2,y1:T2-10,y2:base,stroke:"currentColor",opacity:.35,"stroke-dasharray":"3 4"}));
           g.append(el("text",{x:X2(i)-pw2/n/2+6,y:T2-14,"font-size":12,"font-weight":700,fill:"currentColor",opacity:.75},local(r.t,{weekday:"long"})))}
         const bh=Math.max(4,ph2*.42*r.ch/100);g.append(el("rect",{x:X2(i)-bw/2,y:base-bh,width:bw,height:bh,rx:Math.min(4,bw/2),fill:"#6f9fd8",opacity:r.ch>=30?.85:.3}));
-        if(r.ch>=50&&(i===0||rows[i-1].ch<r.ch||i%2===0))g.append(el("text",{x:X2(i),y:base-bh-5,"text-anchor":"middle","font-size":10,"font-weight":700,fill:"currentColor",opacity:.8},r.ch+"%"));
+        if(r.ch>=50&&(ph?i%6===(rows[0].ch>=50?0:3):i===0||rows[i-1].ch<r.ch||i%2===0))g.append(el("text",{x:X2(i),y:base-bh-5,"text-anchor":"middle","font-size":10,"font-weight":700,fill:"currentColor",opacity:.8},r.ch+"%"));
         if(i%6===0)g.append(el("text",{x:X2(i),y:H2-8,"text-anchor":"middle","font-size":12,fill:"currentColor",opacity:.6},local(r.t,{hour:"numeric"}).replace(" ","").toLowerCase()))});
       const line=rows.map((r,i)=>(i?"L":"M")+X2(i).toFixed(1)+","+Y2(r.T).toFixed(1)).join(" ");
       g.append(el("path",{d:line+` L${X2(n-1).toFixed(1)},${base} L${X2(0).toFixed(1)},${base} Z`,fill:"#e0572f",opacity:.1}));
@@ -408,7 +408,7 @@ function timelineBox(S,a,tz){
   else sure="Only one hourly model reaches this far, so the times can still move.";
   return h("section",{class:"wk ptl",id:"timeline"},[...head,h("p",{class:"ptl-say",text:W.say}),bar,tk,
     h("div",{class:"ptl-f"},facts.map(([k,v])=>h("div",{},[h("b",{text:v}),h("span",{text:k})]))),
-    h("p",{class:"note",text:`How sure: ${sure} The timeline is the ${run(S.src)}, hour by hour. The day cards below use about 150 ensemble runs, so their amounts can differ.`})])}
+    h("p",{class:"note",text:`How sure: ${sure} The timeline is the ${run(S.src)}, hour by hour. The 7 days tab uses about 150 ensemble runs, so their amounts can differ.`})])}
 // ---------------------------------------------------------------- Snow day chance (just for fun)
 // Inches of overnight snow that usually close schools, by state: our own rough guide (the South closes for a dusting, the snow belt doesn't).
 const SD_IN={AL:.5,AR:1,AZ:2,CA:3,CO:7,CT:5,DC:2.5,DE:2.5,FL:.3,GA:.6,IA:5,ID:6,IL:5,IN:4,KS:3,KY:2.5,LA:.4,MA:6,MD:2.5,ME:8,MI:6,MN:8,MO:3,MS:.5,MT:9,NC:1.2,ND:9,NE:5,NH:7,NJ:4,NM:3,NV:4,NY:6,OH:4,OK:2,OR:2.5,PA:4,RI:5,SC:.7,SD:7,TN:1.2,TX:.7,UT:7,VA:2,VT:8,WA:2.5,WI:7,WV:4,WY:9,AK:12};
