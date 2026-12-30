@@ -1,7 +1,7 @@
 [
  {
   "date": "2026-12-30",
-  "items": [["new", "Models: compare two models by dragging a line, see what the newest run changed, check a past hour against the real radar or measured rain and snow, and save a loop as a video or GIF. Look for the Compare button."], ["new", "Models: Alaska and Hawaii are on the map now, with a new HRRR Alaska model, and Europe has the AI GFS, AI Euro and UK Met Office. Pick them under Region."], ["new", "Models: Low tracks shows where every GEFS and Euro ensemble member puts each storm, with its path and pressure."], ["new", "Models: tap a spot on the map to see its sounding beside the chart."], ["improved", "The Models map drags and zooms much more smoothly."]]
+  "items": [["new", "Models: compare two models by dragging a line, see what the newest run changed, check a past hour against the real radar or measured rain and snow, and save a loop as a video or GIF. Look for the Compare button."], ["new", "Models: Alaska and Hawaii are on the map now, with a new HRRR Alaska model, and Europe has six more: AI GFS, AI Euro, UK Met Office, UK 2 km, ICON Europe and ICON-D2. Pick them under Region."], ["new", "Models: Low tracks shows where every GEFS and Euro ensemble member puts each storm, with its path and pressure."], ["new", "Models: tap a spot on the map to see its sounding beside the chart."], ["improved", "The Models map drags and zooms much more smoothly."]]
  },
  {
   "date": "2026-12-29",
