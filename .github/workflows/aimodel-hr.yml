@@ -1,18 +1,20 @@
 name: Our short-range AI model
 run-name: "Our short-range AI model: ${{ inputs.set || 'whatever is due' }}${{ inputs.prefix && ' (test)' || '' }}${{ inputs.part && ', help with drawing' || '' }}"
 # Makes CommunicateWeather AI Short Range (scripts/blend/hires.py): the lower 48 states, hour by hour to 48 h on a 2-mile grid.
-# Three versions of each run: h (HRRR), hg (+ GFS), hga (+ Euro AI). The site builds start each one when it's due
+# Four versions of each run: h (HRRR), hg (+ GFS), hga (+ Euro AI), now (once more with the HRRR from 6 hours later). The site builds start each one when it's due
 # (update.yml); the timer here is the backup, and a second start finds nothing due and stops.
 on:
   schedule:
     - cron: "10 2,8,14,20 * * *"
     - cron: "55 3,9,15,21 * * *"
     - cron: "35 5,11,17,23 * * *"
+    - cron: "2 1,7,13,19 * * *"
   workflow_dispatch:
     inputs:
-      set: { description: "h, hg or hga (empty: whatever is due)", default: "" }
+      set: { description: "h, hg, hga or now (empty: whatever is due)", default: "" }
       run: { description: "run time, like 2026122900 (empty: the newest)", default: "" }
       prefix: { description: "test only: storage folder, like ltest/ (the page is left alone)", default: "" }
+      fresh: { description: "leave empty. Hours to the newest HRRR and readings, for helpers", default: "" }
       part: { description: "leave empty. A run in the making asks for help with its drawing", default: "" }
 concurrency:
   group: aimodel-hr-${{ inputs.prefix }}${{ inputs.part }}
@@ -35,6 +37,7 @@ jobs:
       RUN: ${{ inputs.run }}
       PREFIX: ${{ inputs.prefix }}
       PART: ${{ inputs.part }}
+      FRESH: ${{ inputs.fresh }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
