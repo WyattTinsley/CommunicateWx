@@ -254,7 +254,7 @@ function pass(V){const s=spec(V.map),g=V.g[s.f[0]],g2=s.f[1]&&V.g[s.f[1]];if(!g|
 
 // ---------------------------------------------------------------- land, borders, labels
 const bc=$.base.getContext("2d"),oc=$.over.getContext("2d"),wc=$.wind.getContext("2d");
-function path(d){const p=new Path2D();for(const l of d){let x=l[0],y=l[1];p.moveTo(mx(x/1e3)*1e3,my(y/1e3)*1e3);for(let i=2;i<l.length;i+=2){x+=l[i];y+=l[i+1];p.lineTo(mx(x/1e3)*1e3,my(y/1e3)*1e3)}}return p}
+function path(d){const p=new Path2D();for(const l of d){let x=l[0],y=l[1];p.moveTo(mx(x/1e3)*1e3,my(y/1e3)*1e3);for(let i=2;i<l.length;i+=2){x+=l[i];y+=l[i+1];p.lineTo(mx(x/1e3)*1e3,my(y/1e3)*1e3)}}p.raw=d;return p}
 const tf=c=>{const q=S.k*dpr/1e3;c.setTransform(q,0,0,q,(w/2-S.x*S.k)*dpr,(h/2-S.y*S.k)*dpr);return 1e3/S.k};
 const geo=()=>area?G[area]||{}:G;
 function land(bc){const d=on.has("dark"),sea=d?"#0a121d":"#cfdce8";bc.setTransform(1,0,0,1,0,0);bc.fillStyle=sea;bc.fillRect(0,0,bc.canvas.width,bc.canvas.height);const B=geo();if(!B.land)return;tf(bc);if(storm){if(!G.world)return;bc.fillStyle=d?"#1a2735":"#fbfbf9";for(const o of[-1e3,0,1e3]){tf(bc);bc.translate(o,0);bc.fill(G.world)}return}
@@ -284,9 +284,10 @@ function shadeOut(oc){const e=area&&EDGE[id];if(!e)return;if(!EP[id]){const p=ne
   oc.save();tf(oc);oc.fillStyle=on.has("dark")?"rgba(150,165,185,.35)":"rgba(70,85,105,.38)";oc.fill(EP[id],"evenodd");oc.restore()}
 function lines(oc){const d=on.has("dark"),z=S.k/360,B=geo();shadeOut(oc);
   if(storm&&G.world)for(const o of[-1e3,0,1e3]){const u=tf(oc);oc.translate(o,0);oc.strokeStyle=d?"rgba(255,255,255,.6)":"rgba(15,25,40,.72)";oc.lineWidth=1.1*u;oc.lineJoin="round";oc.stroke(G.world);oc.stroke(G.wb)}
-  else if(B.states){const u=tf(oc),ln=(p,c,q)=>{if(p){oc.strokeStyle=c;oc.lineWidth=q*u;oc.stroke(p)}};oc.lineJoin="round";
-    if(z>13){if(on.has("county"))ln(B.counties,d?"rgba(255,255,255,.2)":"rgba(20,30,45,.24)",.6);ln(B.ponds,d?"rgba(255,255,255,.4)":"rgba(15,25,40,.45)",.8)}
-    const c=d?"rgba(255,255,255,.6)":"rgba(15,25,40,.72)";ln(B.states,c,z>25?1.3:.9);ln(B.coast,c,z>25?1.6:1.15)}}
+  else if(B.states){const u=tf(oc);oc.lineJoin="round";for(const[p,c,q]of borderSet(B))if(p){oc.strokeStyle=c;oc.lineWidth=q*u;oc.stroke(p)}}}
+// [border, color, width] to draw at this zoom, bottom one first
+function borderSet(B){const d=on.has("dark"),z=S.k/360,c=d?"rgba(255,255,255,.6)":"rgba(15,25,40,.72)";
+  return[...(z>13?[...(on.has("county")?[[B.counties,d?"rgba(255,255,255,.2)":"rgba(20,30,45,.24)",.6]]:[]),[B.ponds,d?"rgba(255,255,255,.4)":"rgba(15,25,40,.45)",.8]]:[]),[B.states,c,z>25?1.3:.9],[B.coast,c,z>25?1.6:1.15]]}
 function over(){oc.setTransform(1,0,0,1,0,0);oc.clearRect(0,0,$.over.width,$.over.height);const d=on.has("dark"),z=S.k/360,B=geo();
   lines(oc);
   oc.setTransform(dpr,0,0,dpr,0,0);room();REC=[];boxes=bare?[]:RES.slice();                // the panels, buttons and site name keep their room
@@ -313,22 +314,39 @@ function windOn(){cancelAnimationFrame(wt);wc.setTransform(1,0,0,1,0,0);wc.clear
   let last=0;const loop=t=>{if(!active)return;if(t-last>30){last=t;go()}wt=requestAnimationFrame(loop)};wt=requestAnimationFrame(loop)}
 
 // ---------------------------------------------------------------- drawing loop and moving around
-// While the map moves, land, borders and labels are not drawn again: a copy a good deal bigger than the screen is slid and stretched, and the labels ride along.
-// Everything is drawn sharp again as soon as it stops. If a device still can't keep up, the colors are drawn with fewer dots until then.
-let mv=0,raf=0,gliding=false,slow=0,few=1;const KC={};
+// While the map moves, land and labels are not drawn again: a copy of the land a good deal bigger than the screen is slid and stretched, and the labels ride along.
+// Borders are drawn by the graphics chip in every frame (chipLines), so they stay thin and sharp while zooming. Everything is drawn in full as soon as it stops.
+// If a device still can't keep up, the colors are drawn with fewer dots until then.
+let mv=0,raf=0,gliding=false,slow=0,few=1,kept=false,fell=false;const KC={};
+// Every piece of a border is a thin box as wide as the line, with soft edges. A computer without a graphics chip draws them the plain way, which is quicker there
+let LG;const lg=()=>{if(LG!==undefined)return LG;LG=null;try{const c=document.createElement("canvas"),g=c.getContext("webgl2",{premultipliedAlpha:true});if(!g)return LG;const inf=g.getExtension("WEBGL_debug_renderer_info");if(/swiftshader|llvmpipe|software|basic render/i.test(inf?g.getParameter(inf.UNMASKED_RENDERER_WEBGL):""))return LG=0;const pr=g.createProgram(),sh=(t,x)=>{const q=g.createShader(t);g.shaderSource(q,x);g.compileShader(q);g.attachShader(pr,q)};
+  sh(g.VERTEX_SHADER,`#version 300 es
+precision highp float;layout(location=0)in vec4 s;uniform vec2 c,sz;uniform float k,wd;out vec2 q;flat out float n;
+void main(){vec2 a=(s.xy-c)*k,b=(s.zw-c)*k,d=b-a;n=length(d);d=n>1e-4?d/n:vec2(1,0);float e=wd*.5+1.;bool r=(gl_VertexID&1)==1,u=gl_VertexID>1;q=vec2(r?n+e:-e,u?e:-e);vec2 p=a+d*q.x+vec2(-d.y,d.x)*q.y;gl_Position=vec4(p.x*2./sz.x,-p.y*2./sz.y,0,1);}`);
+  sh(g.FRAGMENT_SHADER,`#version 300 es
+precision highp float;in vec2 q;flat in float n;uniform float wd;uniform vec4 col;out vec4 o;
+void main(){float d=length(vec2(q.x-clamp(q.x,0.,n),q.y)),a=clamp(wd*.5+.5-d,0.,1.)*min(wd,1.);o=vec4(col.rgb*col.a,col.a)*a;}`);
+  g.linkProgram(pr);if(!g.getProgramParameter(pr,g.LINK_STATUS))throw Error(g.getProgramInfoLog(pr));g.useProgram(pr);const u={};for(const n of["c","sz","k","wd","col"])u[n]=g.getUniformLocation(pr,n);
+  g.enable(g.BLEND);g.blendEquation(g.MAX);g.enableVertexAttribArray(0);g.vertexAttribDivisor(0,1);c.addEventListener("webglcontextlost",()=>{LG=null});LG={c,g,u,b:new Map()}}catch(e){console.error("borders",e)}return LG};
+function segs(p){let b=LG.b.get(p);if(b)return b;const n=p.raw.reduce((a,l)=>a+Math.max(0,l.length/2-1),0),a=new Float32Array(n*4);let i=0;for(const l of p.raw){let x=l[0],y=l[1],X=mx(x/1e3),Y=my(y/1e3);for(let q=2;q<l.length;q+=2){x+=l[q];y+=l[q+1];a[i++]=X;a[i++]=Y;a[i++]=X=mx(x/1e3);a[i++]=Y=my(y/1e3)}}
+  const g=LG.g;b={n,b:g.createBuffer()};g.bindBuffer(g.ARRAY_BUFFER,b.b);g.bufferData(g.ARRAY_BUFFER,a,g.STATIC_DRAW);LG.b.set(p,b);return b}
+function chipLines(oc){const B=geo();if(storm||!B.states||!lg())return false;const{c,g,u}=LG,W=$.over.width,H=$.over.height;if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+  g.viewport(0,0,W,H);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.uniform2f(u.c,S.x,S.y);g.uniform2f(u.sz,W,H);g.uniform1f(u.k,S.k*dpr);
+  for(const[p,col,q]of borderSet(B)){if(!p||!p.raw)continue;const b=segs(p),m=col.match(/[\d.]+/g).map(Number);g.bindBuffer(g.ARRAY_BUFFER,b.b);g.vertexAttribPointer(0,4,g.FLOAT,false,0,0);g.uniform1f(u.wd,q*dpr);g.uniform4f(u.col,m[0]/255,m[1]/255,m[2]/255,m[3]);g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,b.n)}
+  if(!LG||g.isContextLost())return false;oc.setTransform(1,0,0,1,0,0);oc.drawImage(c,0,0);return true}
 const kind=()=>[w,h,dpr,area,EDGE[id]?id:"",storm,on.has("dark"),on.has("county"),!!geo().land,!!geo().states,!!G.world,!!geo().counties].join();
-function keep(m){const W=w,H=h,D=dpr,k=kind();if(!W||!G.land&&!geo().land)return false;try{w=Math.ceil(W*m);h=Math.ceil(H*m);dpr=Math.min(D,Math.sqrt(12e6/(w*h)));for(const n of["land","lines"]){const c=KC[n]||(KC[n]=document.createElement("canvas")),a=Math.round(w*dpr),b=Math.round(h*dpr);if(c.width!==a||c.height!==b){c.width=a;c.height=b}const x=c.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,a,b);n==="land"?land(x):lines(x)}Object.assign(KC,{x:S.x,y:S.y,k:S.k,w,h,kind:k})}finally{w=W;h=H;dpr=D}return true}
-const covers=()=>{if(KC.kind!==kind())return false;const q=S.k/KC.k,a=Math.abs(KC.x-S.x)*S.k,b=Math.abs(KC.y-S.y)*S.k;return q<2.4&&KC.w*q/2-a>=w/2-1&&KC.h*q/2-b>=h/2-1};
-function glide(){if(!covers()&&!keep(KC.kind===kind()&&S.k<KC.k*.98?2.4:1.7)){base();paint();over();return}
+function keep(m){const W=w,H=h,D=dpr,k=kind();if(!W||!G.land&&!geo().land)return false;kept=true;try{w=Math.ceil(W*m);h=Math.ceil(H*m);dpr=Math.min(D,Math.sqrt(12e6/(w*h)));for(const n of storm?["land","lines"]:["land"]){const c=KC[n]||(KC[n]=document.createElement("canvas")),a=Math.round(w*dpr),b=Math.round(h*dpr);if(c.width!==a||c.height!==b){c.width=a;c.height=b}const x=c.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,a,b);n==="land"?land(x):lines(x)}Object.assign(KC,{x:S.x,y:S.y,k:S.k,w,h,kind:k,both:!!storm})}finally{w=W;h=H;dpr=D}return true}
+const covers=()=>{if(KC.kind!==kind())return false;const q=S.k/KC.k,a=Math.abs(KC.x-S.x)*S.k,b=Math.abs(KC.y-S.y)*S.k;return q<(KC.both?2.4:1.8)&&KC.w*q/2-a>=w/2-1&&KC.h*q/2-b>=h/2-1};
+function glide(){if(!covers()&&!keep(KC.kind===kind()&&S.k<KC.k*.98?2.4:!KC.both&&KC.kind===kind()&&S.k>KC.k*1.02?1.25:1.7)){base();paint();over();return}
   const q=S.k/KC.k,W=KC.w*q,H=KC.h*q,x=(KC.x-S.x)*S.k+w/2-W/2,y=(KC.y-S.y)*S.k+h/2-H/2;bc.setTransform(dpr,0,0,dpr,0,0);bc.drawImage(KC.land,x,y,W,H);dots(Math.max(.35,dpr*few));paint();if(X&&X.paint)X.paint();
-  oc.setTransform(1,0,0,1,0,0);oc.clearRect(0,0,$.over.width,$.over.height);oc.setTransform(dpr,0,0,dpr,0,0);oc.drawImage(KC.lines,x,y,W,H);dot();if(X&&X.over)X.over(oc);if(!V||X&&X.plain)return;const Q=X&&X.V2?sides():null;
+  oc.setTransform(1,0,0,1,0,0);oc.clearRect(0,0,$.over.width,$.over.height);if(KC.both){oc.setTransform(dpr,0,0,dpr,0,0);oc.drawImage(KC.lines,x,y,W,H)}else{shadeOut(oc);if(!chipLines(oc))lines(oc)}oc.setTransform(dpr,0,0,dpr,0,0);dot();if(X&&X.over)X.over(oc);if(!V||X&&X.plain)return;const Q=X&&X.V2?sides():null;
   for(const[s,lx,ly,dx,dy,o,n]of REC){const a=(lx-S.x)*S.k+w/2+dx,b=(ly-S.y)*S.k+h/2+dy;if(a<-20||b<-20||a>w+20||b>h+20||Q&&Q[n]&&(a<Q[n][1]||a>Q[n][2]))continue;ink(s,a,b,o)}}
 const calm=()=>{cancelAnimationFrame(wt);wc.setTransform(1,0,0,1,0,0);wc.clearRect(0,0,$.wind.width,$.wind.height)};
-function draw(moved){dirty=true;if(moved){if(!mv)calm();clearTimeout(mv);mv=setTimeout(()=>{mv=0;gliding=false;draw();windOn()},ptr.size?260:170);gliding=moved===1}
-  if(!raf&&active&&!hold)raf=requestAnimationFrame(t=>{raf=0;if(dirty&&active&&!hold&&w&&glOK){dirty=false;if(gliding){glide();requestAnimationFrame(t2=>{slow=slow*.7+Math.min(200,t2-t)*.3;if(slow>21&&few>.35){few*=slow>60?.6:.8;slow=14}})}else{base();paint();if(X&&X.paint)X.paint();over();clearTimeout(kt);kt=setTimeout(()=>{if(active&&!hold&&!gliding&&!(covers()&&Math.abs(S.k/KC.k-1)<.02&&Math.hypot(KC.x-S.x,KC.y-S.y)*S.k<w*.1))keep(1.7)},120)}}})}
+function draw(moved){dirty=true;if(moved){if(!mv){calm();if(!fell)few=Math.min(1,few*1.3);fell=false}clearTimeout(mv);mv=setTimeout(()=>{mv=0;gliding=false;draw();windOn()},ptr.size?260:zt?110:140);gliding=moved===1}
+  if(!raf&&active&&!hold)raf=requestAnimationFrame(t=>{raf=0;if(dirty&&active&&!hold&&w&&glOK){dirty=false;if(gliding){kept=false;glide();const skip=kept;requestAnimationFrame(t2=>{if(skip)return;slow=slow*.7+Math.min(200,t2-t)*.3;if(slow>24&&few>.35){fell=true;few*=slow>60?.6:.85;slow=14}})}else{base();paint();if(X&&X.paint)X.paint();over();clearTimeout(kt);kt=setTimeout(()=>{if(active&&!hold&&!gliding&&!(covers()&&Math.abs(S.k/KC.k-1)<.02&&Math.hypot(KC.x-S.x,KC.y-S.y)*S.k<w*.1))keep(1.7)},120)}}})}
 let kt=0,zq=0,zp=[0,0],zt=0;
 // A wheel notch or button is spread over a few frames, so zooming is a glide and not a jump
-function zoomTo(x,y,q){zp=[x,y];zq=Math.max(-3,Math.min(3,zq+Math.log(q)));if(!zt){zt=performance.now();const go=t=>{const d=Math.max(4,Math.min(60,t-zt)),p=Math.abs(zq)<.004?zq:zq*(1-Math.exp(-d/55)),k=S.k;zt=t;zq-=p;zoomAt(zp[0],zp[1],Math.exp(p));if(zq&&S.k!==k)requestAnimationFrame(go);else zq=zt=0};requestAnimationFrame(go)}}
+function zoomTo(x,y,q){zp=[x,y];zq=Math.max(-3,Math.min(3,zq+Math.log(q)));if(!zt){zt=performance.now();const go=t=>{const d=Math.max(4,Math.min(60,t-zt)),p=Math.abs(zq)<.008?zq:zq*(1-Math.exp(-d/55)),k=S.k;zt=t;zq-=p;zoomAt(zp[0],zp[1],Math.exp(p));if(zq&&S.k!==k)requestAnimationFrame(go);else zq=zt=0};requestAnimationFrame(go)}}
 const ptr=new Map();let moved=0,pd=0;const xy=e=>{const r=$.map.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]},isCv=()=>true;
 $.map.addEventListener("pointerdown",e=>{if(!isCv(e))return;$.map.setPointerCapture(e.pointerId);ptr.set(e.pointerId,xy(e));if(ptr.size===1)moved=0;pd=0;$.map.classList.add("drag")});
 $.map.addEventListener("pointermove",e=>{const p=xy(e),q=ptr.get(e.pointerId);if(!q){if(isCv(e)&&e.pointerType==="mouse")tip(...p);else hide();return}
