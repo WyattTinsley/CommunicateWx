@@ -2,6 +2,11 @@
 // Towns, province lines and highways are packed in by prepare.py from canada.json (canada.py). prepare.py puts this file last, because it wraps what the others made.
 const CAP={AB:"alberta",BC:"british columbia",MB:"manitoba",NB:"new brunswick",NL:"newfoundland and labrador",NS:"nova scotia",ON:"ontario",PE:"prince edward island",QC:"quebec",SK:"saskatchewan",YT:"yukon",NT:"northwest territories",NU:"nunavut"};
 const CA=c=>!!c&&Object.hasOwn(CAP,c.st),ECC="https://api.weather.gc.ca/collections/",ECM="https://geo.weather.gc.ca/geomet?service=WMS&version=1.3.0&",ECN="Environment and Climate Change Canada";
+// The town a spot belongs to: {d (degrees), x (a row of places.json)}. Downtown Buffalo and Detroit are closer to the middle of a Canadian town than to their own, so near the border
+// the country is looked up first: the weather service knows which spots are inside a US county. A spot that comes with its state or province stays in that country.
+async function townAt(la,lo,st){await script("learn.js");const k=Math.cos(la*Math.PI/180);let u=null,c=null;for(const x of await loadPlaces()){const d=Math.hypot(x[2]/100-la,(x[3]/100-lo)*k);if(CA({st:x[1]})){if(!c||d<c.d)c={d,x}}else if(!u||d<u.d)u={d,x}}
+  if(!u||!c)return u||c;if(st)return CA({st})?c:u;const b=u.d<=c.d?u:c;if(b.d<.002||Math.max(u.d,c.d)>.6)return b;
+  try{return(await twice(`https://api.weather.gov/zones?type=county&point=${la.toFixed(3)},${lo.toFixed(3)}`)).features.length?u:c.d<=u.d*2.5?c:u}catch(e){console.warn("which country:",e.message);return b}}
 window.cwxCA=CAP;   // learn.js reads this so "toronto ontario" works in the town box
 // the southern strip that the HRRR model covers (its own map grid, less 25 miles at the edges) gets the national radar and future radar; farther north has its own radar below
 const inHR=c=>{const r=Math.PI/180,n=Math.sin(38.5*r),K=6371.229*Math.cos(38.5*r)*Math.tan(Math.PI/4+38.5*r/2)**n/n,p=(la,lo)=>{const q=K/Math.tan(Math.PI/4+la*r/2)**n,a=n*(lo+97.5)*r;return[q*Math.sin(a),-q*Math.cos(a)]},[x0,y0]=p(21.138123,-122.719528),[x,y]=p(c.la,c.lo);return x-x0>40&&y-y0>40&&x-x0<5354&&y-y0<3134};
@@ -83,7 +88,7 @@ if(!window.cwxTest&&!/Android/.test(navigator.userAgent)){const tip=on=>{usStore
 {const f=PG.alertset;PG.alertset=()=>{const L=S.mine.map(i=>S.places[i]).filter(c=>CA(c)&&(c.la>54.3||c.lo<-129.3||c.lo>-60.7)).map(c=>c.n),h=f();return L.length?h.replace(/(data-act="almsoon"(?:(?!<\/section>).)*<\/section>)/s,`$1<p class="mu">Rain or snow starting soon doesn't reach ${esc(L.join(", "))} yet. Warnings do.</p>`):h}}
 
 // ---- drives: the stops that are in Canada
-async function caDrive(p){await script("learn.js");let b=null;for(const x of await loadPlaces()){const d=Math.hypot(x[2]/100-p.la,(x[3]/100-p.lo)*Math.cos(p.la*Math.PI/180));if(!b||d<b.d)b={d,x}}
+async function caDrive(p){const b=await townAt(p.la,p.lo);
   if(!b||!CA({st:b.x[1]}))return null;const s=await caNear(p),[P,a]=await Promise.all([caPage(s.id),caAlerts(p.la,p.lo).catch(()=>null)]),r=caRead(P,s.tz,p);if(!r.h.length)throw Error("no hours");
   return{at:Date.now(),tz:s.tz,h:r.h.map(h=>({t:Date.parse(h[0]),T:h[1],P:h[2],W:Math.round(h[3]),s:h[5],d:h[6]})),a:a&&a.filter(x=>/Warning|Watch|Advisory/.test(x.e)&&!/coastal|surge/i.test(x.e)).map(x=>({e:x.e,s:0,x:x.x?Date.parse(x.x):Date.now()+H36*12}))}}
 
