@@ -150,9 +150,9 @@ def pick(st, stage, run):
 
 def beside(P, H, far=()):
     """Everything that makes the run better but must not hold it up: the extra models, precipitation type, the other maps' fields."""
-    A = [P.map_async(extra.world, far, chunksize=1), P.map_async(ptype.read, H, chunksize=1), P.map_async(extra.read, [(h, m) for h in H for m in extra.LAST], chunksize=1), P.map_async(more.read, [(h, m) for h in H for m, e in J.last.items() if h <= e], chunksize=1)]; end = time.time() + 1200
+    A = [P.map_async(extra.world, far, chunksize=1), P.map_async(ptype.read, H, chunksize=1), P.map_async(extra.read, [(h, m) for h in H for m in extra.LAST], chunksize=1), P.map_async(more.read, [(h, m) for h in H for m, e in J.last.items() if h <= e], chunksize=1)]; b = time.time(); end = b + 1200
     try:
-        for x in A: x.get(timeout=max(1, end - time.time()))
+        for n, x in zip(("world", "types", "extra models", "other maps"), A): x.get(timeout=max(1, end - time.time())); len(H) > 8 and print(f"  {n} read {time.time() - b:.0f} s", flush=True)
     except multiprocessing.TimeoutError: print("some extras took too long, going on without them", flush=True)
 
 def main():
@@ -173,7 +173,8 @@ def main():
             print(f"{now():%H:%M}Z waiting for", m, flush=True); time.sleep(60)
         t = time.time()
         with Pool(4, fresh) as P:
-            P.map(read, J.hours, chunksize=1); print("read", round(time.time() - t), "s", flush=True); extra.readings(); beside(P, J.hours, list(extra.WORLD)); J.google() and wnext.apart(wnext.read, J.run, f"{J.dir}/d", J.hours)
+            P.map(read, J.hours, chunksize=1); print("read", round(time.time() - t), "s", flush=True); extra.readings()
+        with Pool(10, fresh) as P: beside(P, J.hours, list(extra.WORLD)); J.google() and wnext.apart(wnext.read, J.run, f"{J.dir}/d", J.hours)
         print("extras read", round(time.time() - t), "s", flush=True)
         with Pool(4) as P: R = build(P, J.hours); P.map(more.combine, [(h, R[h]["t2"]) for h in J.hours])
         print("built", round(time.time() - t), "s", flush=True)
