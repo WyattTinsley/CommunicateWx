@@ -16,7 +16,7 @@ precipitation type (1 rain, 2 snow, 3 sleet, 4 freezing rain)."""
 import os, struct, zlib
 import numpy as np
 
-WEST, EAST, SOUTH, NORTH = {"eu": (-32, 56, 29, 73), "ak": (-180, -125, 15, 73)}.get(os.environ.get("CWX_AREA"), (-145, -50, 15, 65))      # the same numbers are in imap.js (LIM)
+WEST, EAST, SOUTH, NORTH = {"eu": (-32, 56, 29, 73), "ak": (-180, -125, 15, 73), "nh": (-180, 180, 0, 90)}.get(os.environ.get("CWX_AREA"), (-145, -50, 15, 65))      # the same numbers are in imap.js (LIM)
 TYPES = ("crain", "csnow", "cicep", "cfrzr")
 # id -> (fields needed, value in the units shown, lowest value, step)
 FIELDS = {
@@ -70,7 +70,9 @@ def window(da):
     """The North America (or Europe) part of a field: values with north first, longitudes -180..180, latitudes."""
     d = da.assign_coords(longitude=(np.asarray(da.longitude.values, "float64") + 180) % 360 - 180).sortby("longitude").sortby("latitude", ascending=False)
     d = d.sel(longitude=slice(WEST - .01, EAST + .01), latitude=slice(NORTH + .01, SOUTH - .01))
-    return np.asarray(d.values, "float64"), d.longitude.values, d.latitude.values
+    v, lon = np.asarray(d.values, "float64"), d.longitude.values
+    if os.environ.get("CWX_AREA") == "nh": v = np.concatenate([v, v[:, :1]], 1); lon = np.append(lon, lon[0] + 360)      # all the way around: the last column is the first one again
+    return v, lon, d.latitude.values
 
 def whole(da):
     """A storm's own grid, every second point."""

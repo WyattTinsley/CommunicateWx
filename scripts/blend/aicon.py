@@ -15,7 +15,7 @@ def last(run): return 180 if run.hour in (0, 12) else 120
 def url(d, h, v, l=None): return f"{URL}/{v}/" + (f"lvt1/150/lv1/{l}/" if l else "") + f"r/{d:%Y-%m-%dT%H}:00/s/PT{h:03d}H00M.grib2"
 def out(d, h): return feeds.there([url(d, h, v) for v in ("T_2M", "PMSL", "TOT_PREC", "RELHUM_2M")] + [url(d, h, v, l) for v, l in (("T", 4), ("QV", 13), ("P", 13), ("V", 13))])
 @lru_cache(1)
-def grid(): z = np.load(D + "aicon.npz"); w = z["w"].astype("f4"); return z["k"], w / w.sum(1, keepdims=True), z["z"].reshape(len(LAT), len(LON))
+def grid(): z = np.load(D + ("aicon.npz" if len(LAT) == 153 else "aicon-nh.npz")); w = z["w"].astype("f4"); return z["k"], w / w.sum(1, keepdims=True), z["z"].reshape(len(LAT), len(LON))
 def ours(b):
     h = eccodes.codes_new_from_message(b)
     try: v = eccodes.codes_get_values(h)
@@ -46,7 +46,7 @@ def levels(X, ps, t2):
 
 def hour(d, h):
     """Everything at one hour: the forecast's own fields and the ones behind the other maps. Kept on disk, because both readers ask."""
-    f = os.path.join(tempfile.gettempdir(), f"aicon-{d:%Y%m%d%H}-{h}.npz")
+    f = os.path.join(tempfile.gettempdir(), f"aicon{len(LAT)}-{d:%Y%m%d%H}-{h}.npz")
     if os.path.exists(f):
         with np.load(f) as z: return {k: z[k] for k in z.files}
     A = {n: (d, h, v) for v, n in SFC.items()}; A.update({(v, l): (d, h, v, l) for v in ("P", "T", "U", "V", "QV") for l in LEV})

@@ -5,6 +5,11 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **CommunicateWeather AI now covers the whole northern hemisphere.** On the Models map our 16-day model no longer stops in Canada: drag or zoom out, or pick Northern Hemisphere, Alaska, Hawaii, Europe or Asia under Region. Outside the US it is the plain mix of the same models, because our AI learned from US weather (scripts/blend/hemi.py, run.py, feeds.py, aicon.py, scripts/grids.py, site/imap.js, site/mapgeo/hemi.json).
+- **Our AI ensemble on the Meteograms page.** All 130 members at every airport in the lower 48: temperature, precipitation, snow, 850 mb and 500 mb (scripts/blend/towns.py, site/meteo.js).
+- **More accurate at your airport.** Our model's charts now include how much each airport usually differs from the map: the average temperature miss on day 1 went from 2.3 to 2.0 degrees in a test at 2,481 airports. The 16-day model also starts to learn from its own misses of the last 20 days (scripts/blend/towns.py, recent.py).
+- **The short-range model stays fresh between runs.** About every two hours the hours ahead are brought up to date with the newest HRRR and measured temperatures (scripts/blend/hires.py, aimodel-hr.yml, update.yml).
+- **Better freezing rain and snow in the short-range model.** It learned from 110 more ice storms and 70 more runs. Sleet is still a weak spot (scripts/blend/hires.py, hires_feat.py).
 - **Alaska and the Europe-only models take turns.** Alaska always went first, so on a busy evening the last Europe models never got a machine (scripts/areas.py). US maps still come before all of them.
 - **The scoreboard shows the locked forecasts.** New on the page: a weekly report card for highs, lows, rain and snow (weeks we lose included), storms called ahead by a fixed rule, and every locked file with its time stamps and graded numbers to download. The rules are on their own page, grading.html. When a week is final, a picture of its report card is made for posting (site/proof.js, site/grading.html, scripts/proof_card.py).
 - **The Models map stays sharp while you zoom.** Borders, coasts and counties used to be a stretched picture until you stopped, so they went blurry for a moment. Now the graphics chip draws them fresh in every frame, and the final labels come in sooner (site/imap.js).

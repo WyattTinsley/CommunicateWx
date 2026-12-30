@@ -2,7 +2,7 @@
 
 Only the pieces we need are downloaded (byte ranges from each file's index). A piece that should be there but isn't
 raises an error, so a run is never made from half of its data."""
-import json, time, numpy as np, requests, eccodes
+import json, os, time, threading, numpy as np, requests, eccodes
 from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
 GFS = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"; GEFS = "https://noaa-gefs-pds.s3.amazonaws.com"; EC = "https://storage.googleapis.com/ecmwf-open-data"
@@ -13,6 +13,7 @@ def fresh():
     S = requests.Session(); S.mount("https://", requests.adapters.HTTPAdapter(pool_maxsize=32))
 fresh()
 LAT = np.arange(56, 17.9, -.25); LON = np.arange(-140, -54.9, .25)      # 153 x 341, a little more than the maps show
+if os.environ.get("CWX_AREA") == "nh": LAT = np.arange(90, -.1, -.5); LON = np.arange(-180, 180.1, .5)      # hemi.py: the northern hemisphere, 181 x 721
 IN = (slice(16, 137), slice(48, 301))                                  # the part our AI was trained on: 52 to 22 N, 128 to 65 W
 KEYS = ("t2", "msl", "z5", "t85", "pr")
 DET = {"ifs": "ifs", "aifs": "aifs-single"}
@@ -33,18 +34,18 @@ def values(b):
     try: return eccodes.codes_get_values(h).reshape(eccodes.codes_get(h, "Nj"), eccodes.codes_get(h, "Ni")), eccodes.codes_get(h, "longitudeOfFirstGridPointInDegrees")
     finally: eccodes.codes_release(h)
 
-def crop(b):
-    v, l0 = values(b); i = ((90 - LAT) * 4).round().astype(int); j = (((LON - l0) % 360) * 4).round().astype(int) % v.shape[1]
+def crop(b, seen=None):
+    v, l0 = values(b); seen and seen(v, l0); i = ((90 - LAT) * 4).round().astype(int); j = (((LON - l0) % 360) * 4).round().astype(int) % v.shape[1]
     return v[np.ix_(i, j)].astype("f4")
 
-def half(b):
+def half(b, seen=None):
     """The GFS ensemble's half-degree grid, brought to the quarter-degree map."""
-    v, l0 = values(b); i = np.arange(int((90 - LAT[0]) * 2), int((90 - LAT[-1]) * 2) + 1); j = np.arange(int((LON[0] + 360 - l0) * 2), int((LON[-1] + 360 - l0) * 2) + 1)
+    v, l0 = values(b); seen and seen(v, l0); i = np.arange(int((90 - LAT[0]) * 2), int((90 - LAT[-1]) * 2) + 1); j = np.arange(int((LON[0] + 360 - l0) * 2), int((LON[-1] + 360 - l0) * 2) + 1)
     a = v[np.ix_(i, j)]; o = np.empty((len(LAT), len(LON)), "f4"); o[::2, ::2] = a; o[1::2, ::2] = (a[1:] + a[:-1]) / 2; o[:, 1::2] = (o[:, :-1:2] + o[:, 2::2]) / 2
     return o
 
 NOAA = {("TMP", "2 m above ground"): "t2", ("PRMSL", "mean sea level"): "msl", ("HGT", "500 mb"): "z5", ("TMP", "850 mb"): "t85"}
-def noaa(u, h, cut, keys=KEYS):
+def noaa(u, h, cut, keys=KEYS, seen=None):
     ix = get(u + ".idx")
     if not ix: return {}
     L = [l.split(":") for l in ix.decode().strip().split("\n")]; o = {}
@@ -52,7 +53,7 @@ def noaa(u, h, cut, keys=KEYS):
         k = "pr" if l[3] == "APCP" and l[5].startswith(f"{h-6}-{h} hour acc") else NOAA.get((l[3], l[4]))
         if k in keys and k not in o:
             b = get(u, (l[1], int(L[a + 1][1]) - 1 if a + 1 < len(L) else ""))
-            if b: o[k] = cut(b)
+            if b: o[k] = cut(b, (lambda v, l0, k=k: seen(k, v, l0)) if seen else None)
     return o
 def gfs_url(d, h, src=0): return f"{(GFS, NOMADS)[src]}/gfs.{d:%Y%m%d}/{d:%H}/atmos/gfs.t{d:%H}z.pgrb2.0p25.f{h:03d}"
 def gefs_url(d, h, n): return f"{GEFS}/gefs.{d:%Y%m%d}/{d:%H}/atmos/pgrb2ap5/gep{n:02d}.t{d:%H}z.pgrb2a.0p50.f{h:03d}"
@@ -120,22 +121,43 @@ SC = {"t2": (100, 273.15), "msl": (5, 1e5), "z5": (10, 5500.), "pr": (20, 0.), "
 def pack(k, a): s, o = SC[k]; return np.clip(np.round((a - o) * s), -32767, 32767).astype("i2")
 def unpack(k, a): s, o = SC[k]; return a.astype("f4") / s + o
 
+class Half:
+    """The ensembles over the whole northern hemisphere (hemi.py), picked up while members() has each world map open anyway: per family the
+    average, how strong single members' highs and lows are, and their mix of light and heavy rain."""
+    def __init__(s): s.l = threading.Lock(); s.t = {}
+    def add(s, k, f, i, v, l0, c=1):
+        r = v.shape[1] // 720; j = (((np.arange(-180, 180.1, .5) - l0) % 360) * 2 * r).round().astype(int) % v.shape[1]; a = v[:180 * r + 1:r][:, j].astype("f4") * c; x = {f"m_{k}_{f}": a}
+        if i % 7 == 0 and k in ("msl", "z5"): from scipy.ndimage import uniform_filter; x[f"d_{k}"] = np.float32((a - uniform_filter(a, 31, mode="nearest"))[40:141].std())
+        if i % 7 == 0 and k in ("pr", "tp", "tp0"): x[f"a_{k}_{i}"] = a
+        with s.l:
+            for q, a in x.items(): n, t = s.t.get(q, (0, 0)); s.t[q] = n + 1, t + a
+    def done(s, h):
+        t = {k: a / n for k, (n, a) in s.t.items()}; o = {f"nh_{k[2:]}": a for k, a in t.items() if k[0] == "m" and k.split("_")[1] not in ("tp", "tp0")}; o.update({f"nh_{k}": a for k, a in t.items() if k[0] == "d"}); Q = []
+        for f in (1, 2):
+            if f"m_tp_{f}" in t and (h == 6 or f"m_tp0_{f}" in t): o[f"nh_pr_{f}"] = np.maximum(t[f"m_tp_{f}"] - (t[f"m_tp0_{f}"] if h > 6 else 0), 0)
+        for k, a in t.items():
+            if k.startswith("a_pr_"): Q.append(a)
+            if k.startswith("a_tp_") and (h == 6 or "a_tp0_" + k[5:] in t): Q.append(np.maximum(a - (t["a_tp0_" + k[5:]] if h > 6 else 0), 0))
+        if Q: o["nh_mix"] = np.stack([np.stack([np.sort(q[b].ravel()) for q in Q]).mean(0) for b in (slice(0, 131),)] + [np.resize(np.stack([np.sort(q[130:].ravel()) for q in Q]).mean(0), 131 * 721)]).astype("f4")
+        return o
+
 def members(d, h, fam):
     """Every member at hour h as {field: (130, lat, lon)} packed, plus which members are complete. fam: families to read."""
-    X = {k: np.full((N, len(LAT), len(LON)), np.nan, "f4") for k in KEYS}; tot = {}
+    X = {k: np.full((N, len(LAT), len(LON)), np.nan, "f4") for k in KEYS}; tot = {}; W = Half()
     with ThreadPoolExecutor(24) as T:
         J = [(k if hh == h else "tp0", b + n - 1, u, r, s) for b, m, kind, f in ((0, "ifs", "ef", 1), (50, "aifs-ens", "pf", 2)) if f in fam
              for hh in ((h, h - 6) if h > 6 else (h,)) for k, n, u, r, s in ec_list(d, hh, m, kind) if hh == h or k == "tp"]
         def one(j):
             k, i, u, r, s = j; b = get(u, r)
             if b is None: return
-            if k in ("tp", "tp0"): tot[k, i] = crop(b) * s
-            else: X[k][i] = crop(b) * s
+            a = crop(b, lambda v, l0: W.add(k, 1 + i // 50, i, v, l0, s)) * s
+            if k in ("tp", "tp0"): tot[k, i] = a
+            else: X[k][i] = a
         list(T.map(one, J))
         if 0 in fam:
-            for n, o in enumerate(T.map(lambda n: noaa(gefs_url(d, h, n + 1), h, half), range(30))):
+            for n, o in enumerate(T.map(lambda n: noaa(gefs_url(d, h, n + 1), h, half, seen=lambda k, v, l0: W.add(k, 0, 100 + n, v, l0)), range(30))):
                 for k, v in o.items(): X[k][100 + n] = v
     for (k, i), v in tot.items():
         if k == "tp" and (h == 6 or ("tp0", i) in tot): X["pr"][i] = np.maximum(v - (tot["tp0", i] if h > 6 else 0), 0)
     ok = np.isfinite(sum(X[k].mean((1, 2)) for k in KEYS))
-    return {k: pack(k, np.nan_to_num(X[k], nan=SC[k][1])) for k in KEYS} | {"ok": ok}
+    return {k: pack(k, np.nan_to_num(X[k], nan=SC[k][1])) for k in KEYS} | {"ok": ok} | W.done(h)

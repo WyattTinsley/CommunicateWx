@@ -1,10 +1,11 @@
 """Numbers for every airport from our own models, for the Meteograms page: one file per state, laid out like the other models' (models.write_meteo).
 
 They go online after the maps and never hold them up: a run that can't be read here only misses its charts."""
-import json, time, numpy as np
-from datetime import datetime
+import gzip, json, os, time, numpy as np
+from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from feeds import FAM
 KEEP = 4                                                        # runs kept, for the charts that compare runs
 ALL = ("d2m", "u10", "v10", "gust", "cape", "pwat", "tcc", "t700", "t925")
 def highs(J, more, h, t):
@@ -14,7 +15,21 @@ def highs(J, more, h, t):
     if "tmax" not in g or "tmin" not in g: return {}
     E = [x for x in (h - 6, h) if x in t]; d = sum(t[x] - J.single(x)["gfs"]["t2"] for x in E) / len(E); ours = [t[x] for x in E]
     return {"tmax": np.maximum.reduce([g["tmax"] + d, *ours]), "tmin": np.minimum.reduce([g["tmin"] + d, *ours])}
-def airports(m): m.load_airports(); m.AIRPORTS = [a for a in m.AIRPORTS if a["st"] not in ("AK", "HI")]      # past the edge of our maps
+def airports(m): _t.clear(); m.load_airports(); m.AIRPORTS = [a for a in m.AIRPORTS if a["st"] not in ("AK", "HI")]      # past the edge of our maps
+def fix(models, v, which):
+    """How much warmer (F) each airport's thermometer usually is than our map there at time v (UTC), by time of day and season; 0 for an airport
+    without 60 readings. Learned from 22 months of 2,481 airports against NOAA's measured map (data/airports-fix.json; which: 0 the 16-day
+    grid, 1 the 2-mile one). On July to December 2026 runs left out of it, the 16-day run's miss went from 2.26 to 2.00 F on day 1."""
+    if "fix" not in _t: t = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "airports-fix.json"))); no = [[[0] * 3] * 4] * 2; _t["fix"] = np.array([t.get(a["id"], no) for a in models.AIRPORTS])
+    a = v.timetuple().tm_yday * 2 * np.pi / 365.25; T = _t["fix"][:, which] @ np.array([1, np.sin(a), np.cos(a)]); q = (v.hour + v.minute / 60) / 6; i = int(q); return T[:, i] * (i + 1 - q) + T[:, (i + 1) % 4] * (q - i)
+_t = {}
+def at_airports(models, p, v, which):
+    """values() with the airports' usual gap put in. The 6 hours' high and low get the average gap of both ends."""
+    g = fix(models, v, which); p["t2m"] = p["t2m"] + g
+    if "d2m" in p: p["d2m"] = np.minimum(p["d2m"], p["t2m"])
+    for k in ("tmax", "tmin"):
+        if k in p: p[k] = p[k] + (g + fix(models, v - timedelta(hours=6), which)) / 2; p[k] = (np.maximum if k == "tmax" else np.minimum)(p[k], p["t2m"])
+    return p
 def values(models, F):
     p = models.point_values(F)
     if "snow_ai" in F: p["snowai"] = models._point_totals({"qpf_tot": F["snow_ai"], "snow_tot": F["snow_ai"]}, *(np.array([a[k] for a in models.AIRPORTS]) for k in ("lat", "lon")))["snow"]
@@ -34,17 +49,36 @@ def put(st, models, mid, run, stage, order, points, where):
     st.put("live.json", json.dumps(L, separators=(",", ":"))); st.drop([k for k in st.keys(f"meteo/{mid}/") if k.split("/")[2] not in runs]); print("town files online,", len(F), "states,", round(time.time() - b), "s", flush=True)
 def carry(new, old):
     """A new live.json entry keeps pointing at the newest town files until its own are ready."""
-    for k in ("mruns", "mst", "mbase", "meteo", "hourly"):
+    for k in ("mruns", "mst", "mbase", "meteo", "hourly", "ensmeteo"):
         if old and k in old: new[k] = old[k]
 def world(st, J, R, maps, more, order):
     """Our 16-day run."""
     m = maps.models
     try:
         airports(m); t = {h: R[h]["t2"] for h in R}; need = set(ALL); P = {}
-        for h in sorted(R): F = maps.Run.load(J.run, h, need); F.update({k: maps.da(v) for k, v in highs(J, more, h, t).items()}); P[h] = values(m, F)
+        for h in sorted(R): F = maps.Run.load(J.run, h, need); F.update({k: maps.da(v) for k, v in highs(J, more, h, t).items()}); P[h] = at_airports(m, values(m, F), J.run + timedelta(hours=h), 0)
         put(st, m, "cwxai", J.run, J.stage, order, P, J.dir)
     except Exception as e: print("no town files:", type(e).__name__, str(e)[:200], flush=True)
+def members(st, J, maps):
+    """Every member of our ensemble at the airports: one squeezed file per state and variable, laid out like the other ensembles' (ens.write_points).
+    To hour 360, where the Euro's members stop."""
+    m = maps.models; b = time.time()
+    try:
+        import sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        import ens as E; airports(m); la, lo = (np.array([a[k] for a in m.AIRPORTS]) for k in ("lat", "lon")); names = np.array([f"{'GEA'[f]}{(FAM[:i] == f).sum() + 1}" for i, f in enumerate(FAM)]); P = {}
+        for h in (h for h in J.hours if h <= 360):
+            o, ok = J.ens(h); iy, ix, _, _ = m._grid_idx(maps.da(o["t2"][0]), la, lo); g = {k: v[ok][:, iy, ix].astype("f4") for k, v in o.items()}; gap = fix(m, J.run + timedelta(hours=h), 0) / 1.8
+            P[h] = {"_members": names[ok], "t2m": g["t2"] + gap, "t850": g["t85"], "z500": g["z5"], "apcp": g["pr"], "snow": g["pr"] * maps.kind(o["t2"][ok], o["t85"][ok])[0][:, iy, ix]}
+        d = Path(J.dir) / "towns-ens"; e = E.write_points("cwxaiens", J.run, d, P, m.AIRPORTS); tag = e["tag"]; F = [f for f in d.rglob("*.json")]; print("members at the airports:", len(F), "files,", round(time.time() - b), "s", flush=True)
+        if not st: return
+        def up(f): z = gzip.compress(f.read_bytes(), 6); st.c.put_object(Bucket=st.b, Key=f"{st.p}ens/{f.relative_to(d)}", Body=z, ContentType="application/json", ContentEncoding="gzip", CacheControl="public, max-age=300"); return len(z)
+        with ThreadPoolExecutor(8) as X: n = sum(X.map(up, F))
+        L = json.loads(st.get("live.json") or b'{"models":[]}'); x = next((x for x in L["models"] if x["id"] == "cwxaiens"), None)
+        if not x or (x.get("ensmeteo") or {}).get("tag", "") > tag: return
+        runs = sorted({tag, *((x.get("ensmeteo") or {}).get("runs") or [])}, reverse=True)[:3]; x["ensmeteo"] = {**e, "runs": runs}; st.put("live.json", json.dumps(L, separators=(",", ":")))
+        st.drop([k for k in st.keys("ens/") if k.split("/")[2] not in runs]); print("members at the airports online,", round(n / 1e6), "MB,", round(time.time() - b), "s", flush=True)
+    except Exception as e: print("no member files:", type(e).__name__, str(e)[:200], flush=True)
 def short(st, S, run, stage, order, hours, m, where):
     """The short-range run, hour by hour."""
-    try: airports(m); put(st, m, "cwxhr", run, stage, order, {h: values(m, S.load(run, h, None)) for h in hours}, where)
+    try: airports(m); put(st, m, "cwxhr", run, stage, order, {h: at_airports(m, values(m, S.load(run, h, None)), run + timedelta(hours=h), 1) for h in hours}, where)
     except Exception as e: print("no town files:", type(e).__name__, str(e)[:200], flush=True)
