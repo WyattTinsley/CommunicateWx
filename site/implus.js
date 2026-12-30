@@ -39,7 +39,7 @@ async function cmp(o){
   if(!X.V2)X.V2={g:null};new ResizeObserver(()=>{if(line.isConnected)move()}).observe($.map);new MutationObserver(()=>{if(line.isConnected){K.draw();requestAnimationFrame(move)}}).observe($.root,{attributes:true,attributeFilter:["class"]});return X}
 
 // ------------------------------------------------------------------ 2. what the run on screen changed from an earlier one
-const TOTAL=/^(snow_tot|snow_kuch|snow_ai|qpf_tot|frzr_tot|sleet_tot)$/,MORE=["#cde2f7","#8cbef0","#4a8cdc","#1e5ab9","#0c2d78"],LESS=["#f7dcbe","#f0b478","#e0823c","#be5519","#823210"],WARM=["#fbd5cd","#f3a08f","#e2604f","#bd2c2c","#7d1020"];
+const TOTAL=/^(snow_tot|snow_kuch|snow_ai|qpf_tot|frzr_tot|ice_tot|sleet_tot)$/,MORE=["#cde2f7","#8cbef0","#4a8cdc","#1e5ab9","#0c2d78"],LESS=["#f7dcbe","#f0b478","#e0823c","#be5519","#823210"],WARM=["#fbd5cd","#f3a08f","#e2604f","#bd2c2c","#7d1020"];
 function steps(m){const u=(K.P(m)||{}).units;if(u==="in")return K.isSnow(m)?[1,2,4,6,12]:/^frzr/.test(m)?[.02,.05,.1,.25,.5]:[.1,.25,.5,1,2];if(u==="°F")return[2,5,10,15,25];if(u==="hPa")return[2,4,8,12,20];if(u==="mph")return[5,10,15,20,30];if(/^z\d|^h_z/.test(m)||u==="dam")return[3,6,12,18,24];
   const k=K.keyOf(m),a=k.length?k[k.length-1][0]-k[0][0]:10;return[.02,.05,.1,.2,.4].map(q=>{const x=a*q,p=10**Math.floor(Math.log10(x));return Math.max(1,Math.round(x/p))*p})}
 async function chg(o){

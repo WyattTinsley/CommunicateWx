@@ -7,10 +7,10 @@ done here only after its US maps are on the site, and the machines stop within s
 In storage: PREFIX + lane/h/MODEL/RUN/..., PREFIX + live/lane-MODEL.json, with PREFIX "ak/" or "eun/" (eu/ belongs to europe.py)."""
 import datetime as dt, os, signal, subprocess, sys, time
 
-JOBS = [("ak", "gfs"), ("ak", "ifs"), ("ak", "nbm"), ("ak", "hrrrak"), ("eu", "aigfs"), ("eu", "aifs"), ("eu", "ukmo"), ("eu", "iconeu"), ("eu", "ukv"), ("eu", "icond2")]      # most wanted first
+JOBS = [("ak", "gfs"), ("ak", "ifs"), ("ak", "nbm"), ("ak", "hrrrak"), ("eu", "aigfs"), ("eu", "aifs"), ("eu", "ukmo"), ("eu", "iconeu"), ("eu", "ukv"), ("eu", "icond2"), ("eu", "arome")]      # most wanted first
 PREFIX = {"ak": "ak/", "eu": "eun/"}
-OWN = {"hrrrak", "iconeu", "ukv", "icond2"}                                              # models the site has no US maps of: due as soon as the run is complete
-KEEP = {"hrrrak": 4, "icond2": 2, "ukv": 2}                                          # older runs for the Run menu, otherwise 3
+OWN = {"hrrrak", "iconeu", "ukv", "icond2", "arome"}                                              # models the site has no US maps of: due as soon as the run is complete
+KEEP = {"hrrrak": 4, "icond2": 2, "ukv": 2, "arome": 2}                                          # older runs for the Run menu, otherwise 3
 
 def sources(area):
     os.environ["CWX_AREA"] = area; os.environ["CWX_NUMBERS"] = "1"

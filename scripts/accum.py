@@ -11,8 +11,8 @@ import io, os, numpy as np
 LAT, LON = (8.0, 78.0), (180.0, 320.0)          # North America incl. Alaska/Hawaii, longitudes 0-360
 EUROPE = os.environ.get("CWX_AREA") == "eu"     # the Europe maps (scripts/europe.py) keep their own records, in their own folder (CWX_PREFIX)
 if EUROPE: LAT, LON = (27.0, 74.0), (-50.0, 78.0)
-NEED = ["apcp", "tpacc", "sfacc", "ipacc", "zracc", "snowb", "crain", "csnow", "cicep", "cfrzr", "t2m", "t850", "t925", "t700", "snod", "tmax", "tmin"]
-KEYS = ("qpf_tot", "qpf24", "snow_tot", "snow24", "snow6", "snow_kuch", "sleet_tot", "frzr_tot", "snod_chg", "tmax24", "tmin24")
+NEED = ["apcp", "tpacc", "sfacc", "ipacc", "zracc", "snowb", "crain", "csnow", "cicep", "cfrzr", "t2m", "t850", "t925", "t700", "snod", "tmax", "tmin", "fice"]
+KEYS = ("qpf_tot", "qpf24", "snow_tot", "snow24", "snow6", "snow_kuch", "sleet_tot", "frzr_tot", "ice_tot", "snod_chg", "tmax24", "tmin24")
 WEEK = ("qpf7d", "snow7d")          # 7-day totals, only for the long-range model (GEFS Extended)
 PUBLIC = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstrip("/")
 
@@ -45,6 +45,16 @@ def kuchera(tmax_k):
     return np.clip(r, 0, 30)
 
 
+def ice(z, t, hours):
+    """Ice buildup on flat things (mm) from freezing rain (mm of water in some hours) and the air temperature (K): NOAA's FRAM formula
+    (Sanders and Barjenbruch 2016, doi 10.1175/WAF-D-15-0118.1), which the NWS uses. Heavy rain partly runs off, light rain in colder air
+    sticks. The records have no wet-bulb temperature or wind: the air temperature stands in (in freezing rain they are close), the wind counts as light."""
+    p = np.maximum(z / hours / 25.4, .01); w = np.clip(np.nan_to_num(t - 273.15), -7, .5)        # inches an hour; the formula is not for colder air
+    ip = .1395 * p ** -.541; iw = -.0071 * w ** 3 - .1039 * w ** 2 - .3904 * w + .5545
+    r = np.where(w > -.35, .70 * ip + .29 * iw + .01 * .76, .79 * ip + .20 * iw + .01 * .76)
+    return (z * r).astype("float32")
+
+
 def build(S, F, f):
     """One hour's record from the loaded fields F (dict of DataArrays)."""
     ref = next((F[k] for k in ("tpacc", "apcp", "t850", "t2m", "msl") if k in F), None)
@@ -69,6 +79,8 @@ def build(S, F, f):
     if sb is not None: rec["sb"] = np.clip(np.nan_to_num(sb), 0, None).astype("float32")
     sn = get("asnow")                                    # the model's own 6 h snowfall (NBM, metres of snow): used instead of 10:1
     if sn is not None: rec["sn"] = (np.clip(np.nan_to_num(sn), 0, None) * 100.0).astype("float32")   # mm of water at 10:1
+    ic = get("fice")                                     # the model's own ice buildup in these 6 hours (NBM, mm of ice)
+    if ic is not None: rec["ic"] = np.clip(np.nan_to_num(ic), 0, None).astype("float32")
     masks = [get(k) for k in ("crain", "csnow", "cicep", "cfrzr")]
     if all(m is not None for m in masks):
         st = np.stack([np.nan_to_num(m) for m in masks]) * np.array([1.0, 1.02, 1.04, 1.06])[:, None, None]
@@ -229,6 +241,7 @@ def totals(mid, run, hours, f):
         kr = r["k"].astype("float32") if "k" in r else 10.0
         out["qpf_tot"] += q; out["snow_tot"] += snow; out["snow_kuch"] += snow * kr / 10.0
         out["sleet_tot"] += typed["I"]; out["frzr_tot"] += typed["Z"]
+        out["ice_tot"] += r["ic"] * (gap / 6.0) if "ic" in r else np.nan if mid == "nbm" else ice(typed["Z"], r["t"].astype("float32") if "t" in r else np.float32(273.15), gap)      # (nbm: a record from before it had ice)
         if h > f - 24: out["qpf24"] += q; out["snow24"] += snow
         if h > f - 168: out["qpf7d"] += q; out["snow7d"] += snow
         if h == f: out["snow6"] = snow * (6.0 / gap)

@@ -136,6 +136,7 @@ PARAMS = [
     P("snow7d", "Surface · Winter", "7 Day Snowfall (10:1)", "in", ["snow7d"], lambda f: f["snow7d"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("qpf7d", "Surface · Precipitation", "7 Day Precipitation", "in", ["qpf7d"], lambda f: f["qpf7d"] / 25.4, QPF_LV, ListedColormap(QPF_C), extend="max", na=True),
     P("frzr_tot", "Surface · Winter", "Total Freezing Rain (Liquid Equivalent)", "in", ["frzr_tot"], lambda f: f["frzr_tot"] / 25.4, ICE_LV, ramp(ICE_C, ICE_LV), extend="max", na=True),
+    P("ice_tot", "Surface · Winter", "Total Ice Buildup", "in", ["ice_tot"], lambda f: f["ice_tot"] / 25.4, ICE_LV, ramp(ICE_C, ICE_LV), extend="max", na=True),      # on flat things; accum.ice
     P("sleet_tot", "Surface · Winter", "Total Sleet (Liquid Equivalent)", "in", ["sleet_tot"], lambda f: f["sleet_tot"] / 25.4, ICE_LV, ramp(SLEET_C, ICE_LV), extend="max", na=True),
     *[P(pid, "Ensemble · Probabilities", lab, "%", [pid], (lambda k: lambda f: f[k] * 100)(pid), lv(10, 100, 10), ramp(rp, lv(10, 100, 10)), extend="max")
       for pid, lab, rp in (("ps1", 'Probability of Snowfall ≥ 1" (Total, 10:1)', CH_SNOW), ("ps3", 'Probability of Snowfall ≥ 3" (Total, 10:1)', CH_SNOW), ("ps6", 'Probability of Snowfall ≥ 6" (Total, 10:1)', CH_SNOW),
@@ -319,7 +320,7 @@ EXTRA_PARAMS = [
 EXTRA_IDS = {p["id"] for p in EXTRA_PARAMS}
 PARAMS += EXTRA_PARAMS
 PBYID.update({p["id"]: p for p in PARAMS})
-POPULAR = {"t2m_a7", "hiday", "loday", "smoke", "t2m_mon", "simir", "wave_h", "tcwind", "pr_refc40", "pr_s24", "stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
+POPULAR = {"ice_tot", "t2m_a7", "hiday", "loday", "smoke", "t2m_mon", "simir", "wave_h", "tcwind", "pr_refc40", "pr_s24", "stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
 
 # ----------------------------------------------------------------------------- regions
 BASE_REGIONS = {
@@ -1357,11 +1358,11 @@ class NBM(_Regridded):
     id, name, res, meteo = "nbm", "NBM (National Blend)", "2.5 km", False
     hours = list(range(6, 265, 6)); run_step = 6
     acc = True
-    acc_need = ["apcp", "asnow", "t2m"]
-    params_only = ["t2m", "d2m", "t2m_anom", "hiday", "loday", "wind10", "gust", "cloud", "precip6", "qpf24", "qpf_tot", "snow6", "snow24", "snow_tot"]
+    acc_need = ["apcp", "asnow", "fice", "t2m"]
+    params_only = ["t2m", "d2m", "t2m_anom", "hiday", "loday", "wind10", "gust", "cloud", "precip6", "qpf24", "qpf_tot", "snow6", "snow24", "snow_tot", "ice_tot"]
     regions_only = ["conus"] + [k for k in US_REGIONS if k not in ("ak", "hi")]
     fields = {"t2m": ":TMP:2 m above ground:", "d2m": ":DPT:2 m above ground:", "gust": ":GUST:10 m above ground:", "tcc": ":TCDC:surface:",
-              "wspd": ":WIND:10 m above ground:", "wdir": ":WDIR:10 m above ground:", "apcp": "APCP6", "asnow": "ASNOW6",
+              "wspd": ":WIND:10 m above ground:", "wdir": ":WDIR:10 m above ground:", "apcp": "APCP6", "asnow": "ASNOW6", "fice": "FICEAC6",      # (its ice buildup is NOAA's own)
               "dmax": ":TMAX:2 m above ground:", "dmin": ":TMIN:2 m above ground:",      # the day's high (at 00Z) and the night's low (at 12Z), 12-hour windows
               "u10": "derived", "v10": "derived"}
     B = "https://noaa-nbm-grib2-pds.s3.amazonaws.com"
@@ -1389,6 +1390,7 @@ class NBM(_Regridded):
             q = cls.fields.get(k)
             if not q or q == "derived": continue
             if q == "APCP6": pats = [f":APCP:surface:{f - 6}-{f} hour acc fcst:"]
+            elif q == "FICEAC6": pats = [f":FICEAC:surface:{f - 6}-{f} hour acc fcst:"]
             elif q == "ASNOW6": pats = [f":ASNOW:surface:{f - 6}-{f} hour acc fcst:"]
             else: pats = [q]
             hit = next(((a, b) for a, b, txt in rows if any(p in txt for p in pats) and "prob" not in txt and "std dev" not in txt), None)
@@ -2225,7 +2227,75 @@ class UKV(_Regional, UKMO):
             if am[names[0], f] is not None and am[names[1], f] is not None: cls.kinds(out, t2.copy(data=am[names[0], f]), t2.copy(data=am[names[1], f]), 1)
         return out
 
-if AREA == "eu" and NUMBERS: SOURCES.update(iconeu=ICONEU, icond2=ICOND2, ukv=UKV)
+class AROME(_Regional):
+    """Meteo-France AROME, 2.5 km grid over France and its neighbors, to 2 days (Licence Ouverte 2.0). Six hours come in one file."""
+    id, name, res = "arome", "AROME (France)", "2.5 km"
+    hours = list(range(0, 25)) + list(range(27, 49, 3))
+    B = "https://meteofrance-pnt.s3.rbx.io.cloud.ovh.net/pnt"
+    # key -> (package, GRIB discipline, category, number, kind of level, level)
+    fields = {"t2m": ("SP1", 0, 0, 0, "heightAboveGround", 2), "u10": ("SP1", 0, 2, 2, "heightAboveGround", 10), "v10": ("SP1", 0, 2, 3, "heightAboveGround", 10), "gust": ("SP1", 0, 2, 22, "heightAboveGround", 10),
+              "msl": ("SP1", 0, 3, 1, "meanSea", 0), "tcc": ("SP1", 0, 6, 1, "surface", 0), "d2m": ("SP2", 0, 0, 6, "heightAboveGround", 2), "cape": ("SP2", 0, 7, 6, "unknown", 0)}
+    TOT = {"p": ("SP1", 0, 1, 52, "surface", 0), "s": ("SP1", 0, 1, 66, "surface", 0)}      # running totals: everything, and snow
+    @classmethod
+    def url(cls, run, f, pack):
+        a = 0 if f <= 6 else (f - 1) // 6 * 6 + 1; b = 6 if f <= 6 else min(a + 5, 51); r = f"{run:%Y-%m-%dT%H}:00:00Z"
+        return f"{cls.B}/{r}/arome/0025/{pack}/arome__0025__{pack}__{a:02d}H{b:02d}H__{r}.grib2"
+    @classmethod
+    def ready(cls, run, f):
+        import requests
+        return all(requests.head(cls.url(run, f, p), timeout=20).status_code == 200 for p in ("SP1", "SP2"))
+    @classmethod
+    def bundle(cls, run, f, pack):
+        """The six hour file on disk, fetched once. None when it is not out."""
+        import requests
+        u = cls.url(run, f, pack); d = os.path.join(os.environ.get("HERBIE_DIR", "/tmp/herbie"), f"arome_{run:%Y%m%d%H}"); fn = os.path.join(d, os.path.basename(u).replace(":", ""))
+        if os.path.exists(fn): return fn
+        for k in range(3):
+            try:
+                with requests.get(u, timeout=(20, 180), stream=True) as r:
+                    if r.status_code in (403, 404): return None
+                    r.raise_for_status(); os.makedirs(d, exist_ok=True); tmp = f"{fn}.{os.getpid()}"; n = 0
+                    with open(tmp, "wb") as fh:
+                        for c in r.iter_content(1 << 20): fh.write(c); n += len(c)
+                    if n != int(r.headers.get("content-length", n)): raise IOError("cut off")
+                os.replace(tmp, fn); return fn
+            except Exception as e:
+                if k == 2: raise
+                print(f"  [arome f{f:03d}] retry: {type(e).__name__}", flush=True); time.sleep(3)
+    @classmethod
+    def read(cls, run, f, want):
+        """{name: field} for the wanted {name: (package, ...)} at hour f."""
+        import eccodes as ec, xarray as xr
+        out = {}
+        for pack in {w[0] for w in want.values()}:
+            fn = cls.bundle(run, f, pack)
+            if fn is None: continue
+            left = {w[1:]: k for k, w in want.items() if w[0] == pack}
+            with open(fn, "rb") as fh:
+                while left and (h := ec.codes_grib_new_from_file(fh)) is not None:
+                    try:
+                        k = tuple(ec.codes_get(h, x) for x in ("discipline", "parameterCategory", "parameterNumber", "typeOfLevel", "level"))
+                        if k not in left or int(ec.codes_get(h, "endStep")) != f: continue
+                        ec.codes_set(h, "missingValue", 1e20); v = ec.codes_get_values(h).reshape(ec.codes_get(h, "Nj"), ec.codes_get(h, "Ni")).astype("float32"); v[v > 1e19] = np.nan
+                        la0, la1, lo0 = (ec.codes_get(h, x) for x in ("latitudeOfFirstGridPointInDegrees", "latitudeOfLastGridPointInDegrees", "longitudeOfFirstGridPointInDegrees"))
+                        lat, lon = np.linspace(la0, la1, v.shape[0]), (lo0 - 360 if lo0 > 180 else lo0) + .025 * np.arange(v.shape[1])
+                        out[left.pop(k)] = xr.DataArray(v[::-1], coords={"latitude": lat[::-1], "longitude": lon}, dims=("latitude", "longitude"))      # files run north to south
+                    finally: ec.codes_release(h)
+        return out
+    @classmethod
+    def load(cls, run, f, need):
+        need = set(need); wet = need & (cls.WET | {"qpf_tot", "snow_tot"}) and f >= 1
+        out = cls.read(run, f, {"t2m": cls.fields["t2m"], **{k: w for k, w in cls.fields.items() if k in need}})
+        if "t2m" not in out: return None
+        if "tcc" in out and float(out["tcc"].max()) <= 1.01: out["tcc"] = out["tcc"] * 100
+        if wet:
+            a = cls.read(run, f, cls.TOT); b = cls.read(run, f - 1, cls.TOT) if f > 1 else {}
+            if "p" in a: out["qpf_tot"] = a["p"]
+            if "s" in a: out["snow_tot"] = a["s"]
+            if len(a) == 2 and (f == 1 or len(b) == 2): cls.kinds(out, *(a[k] - (b[k].values if f > 1 else 0) for k in "ps"), 1)
+        return out
+
+if AREA == "eu" and NUMBERS: SOURCES.update(iconeu=ICONEU, icond2=ICOND2, ukv=UKV, arome=AROME)
 _ens.REPS.regions_only = ["na", "conus"] + list(US_REGIONS)        # its area is North America
 
 # ----------------------------------------------------------------------------- airports / meteograms
@@ -3138,8 +3208,10 @@ def model_params(S):
     if "snod" not in S.fields: keys.discard("snod_chg")
     if "tmax" not in S.fields: keys -= {"tmax24", "tmin24"}
     keys -= set(getattr(S, "acc_skip", ()))
+    if "frzr_tot" not in keys and S.id != "nbm" or getattr(S, "ens", False) or S.id in ("gefsx", "cfs"): keys.discard("ice_tot")      # (an average of many runs is not one ice storm)
     only = getattr(S, "params_only", None)
-    return [p for p in PARAMS if all(k in keys for k in p["need"]) and (only is None or p["id"] in only) and (p["id"] != "tcwind" or getattr(S, "tropical", False))
+    free = {"z500", "z1000"} if NUMBERS and S.id == "arome" else ()        # its small files have no upper air: the type map goes without the thickness line
+    return [p for p in PARAMS if all(k in keys or (k in free and p["id"] == "ptype") for k in p["need"]) and (only is None or p["id"] in only) and (p["id"] != "tcwind" or getattr(S, "tropical", False))
             and (p["id"] not in EXTRA_IDS or getattr(S, "extras", False))]
 
 def _sig(run, ids):
@@ -3181,6 +3253,7 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=Fal
     # hour is on the site in a fraction of the time. Maps that need the run's totals stay together: those are worked out once.
     np_ = procs or getattr(S, "procs", None) or os.cpu_count() or 2
     gids = _grids.ids(model_params(S), getattr(S, "GRID", (1,) * 5)[4] < .06) if only is None and (AREA or _draws("conus")) else []
+    if S.id == "arome": gids = [g for g in gids if g != "k_thk"]
     parts = 1
     if split and todo and np_ >= 2 * len(todo) and len(ids) > 8:
         chg = [i for i in ids if i.startswith("d_")]                # change maps stay in one share: they read the last run's records once, and need the totals too
@@ -3293,7 +3366,8 @@ def assemble(mid, outroot, run, cache, hrs):
     nums = {g: sorted(r_["grid"]) for g, r_ in sorted(have.items()) if "grid" in r_}         # for pack.py only, which takes it out again
     if NUMBERS:                                                     # no pictures: a map is there when all its numbers are
         for p in PARAMS:
-            hs = [set(nums.get("x_" + p["id"] if g is _grids._X else g, ())) for g in _grids.MAPS.get(p["id"], [_grids._X])]
+            if mid == "arome" and p["id"] == "ptype_d": continue                  # (that one is about the thickness)
+            hs = [set(nums.get("x_" + p["id"] if g is _grids._X else g, ())) for g in _grids.MAPS.get(p["id"], [_grids._X]) if not (mid == "arome" and g == "k_thk")]
             if hs and set.intersection(*hs): params.append({"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "regions": {AREA: sorted(set.intersection(*hs))}})
     entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), **({"numbers": True} if NUMBERS else {}), "init": f"{run:%HZ %m/%d}", "ens": bool(getattr(S, "ens", False)), "ai": bool(getattr(S, "ai", False)), "long": bool(getattr(S, "long", False)), "sig": f"v{RENDER_VERSION}-" + "-".join(sorted(REGIONS))[:0] + str(sum(v["group"] != "Cities" for v in REGIONS.values())),
              "regions": [{"id": k, "label": v["label"], "group": v["group"]} for k, v in REGIONS.items()], "params": params, **({"grid": nums} if nums else {})}
