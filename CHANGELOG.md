@@ -5,6 +5,10 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **What the accuracy numbers mean, in plain English.** The scoreboard and the Model accuracy page explain "off by 2.4°" with a sample forecast, 100 days as squares and five real days in Chicago. Cards with a number have a "What does it mean?" line to open (site/scores.js).
+- **Six new sections on the scoreboard:** a map of who was closest in each town, any two models head to head, how often a forecast is within 2, 3 or 5 degrees, our worst misses, the race by month, and every change we made to our model with its test result (site/model-changes.json).
+- **Model accuracy page redone:** dark look, plain model names, which forecast to trust in your town, how far ahead each model holds up, who runs warm or cold, who catches the rain, and who is best on hard days. The full tables are still there.
+- **Models with only a day or so of live grades are marked "new" and can't be called closest yet.** The scoreboard had put our own model first for the week after about a day of grades.
 - **The scoreboard shows the six-month test.** 180 evenings of past forecasts at 114 towns against the official daily reports, with the Weather Service in it, which was closest. How it was run is on grading.html, the numbers are in test-2026.csv.
 - **The MJO page keeps score of our forecasts.** New Track record tab: pick a past forecast and see where the MJO really went, with our average miss next to the Euro's. Every daily forecast is saved and never changed. Nov 1 to Dec 28 are test forecasts made afterwards, and the page says so (scripts/blend/mjo.py, site/mjo-ai.js).
 - **Our AI model learns each town's highs and lows.** Every day it compares its forecast with the Weather Service's climate reports at about 500 airports and takes its usual miss out of the next run's airport numbers. In a six-month test the average miss on day 1 went from 2.4 to 1.9 degrees for highs and from 2.4 to 2.0 for lows (scripts/blend/daily.py, towns.py).
