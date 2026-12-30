@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import Pool
 from scipy.ndimage import uniform_filter as uf, maximum_filter as mf, minimum_filter as nf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import feeds, extra, hires_feat as feat
+import feeds, extra, towns, hires_feat as feat
 from feeds import get, gfs_url, ec_url
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"
 LAT = np.arange(24, 50.01, .03); LON = np.arange(-126, -64.99, .03); LAST = 48; SHOW = [*range(1, 25), *range(27, 49, 3)]      # the lower 48 states
@@ -240,7 +240,7 @@ def publish(st, e, stage):
     root = f"{DIR}/out"; F = [os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if f.endswith(".pk")]
     with ThreadPoolExecutor(8) as X: list(X.map(lambda f: st.put(f, open(f"{root}/{f}", "rb").read(), "application/octet-stream", "public, max-age=31536000, immutable"), F))
     k = f"h/cwxhr/{e['tag']}/"; body = open(f"{root}/{k}index.json", "rb").read(); st.put(k + "index.json", body, cache="public, max-age=60"); e["base"] = f"{os.environ.get('R2_PUBLIC_URL', 'https://maps.communicatewx.com')}/{st.p[:-1]}"
-    back = [{q: cur.get(q) for q in ("tag", "run", "init", "v", "nh", "base")}] + cur.get("prev", []) if cur else []; e["prev"] = [p for p in back if p["tag"] != e["tag"]][:KEEP - 1]
+    back = [{q: cur.get(q) for q in ("tag", "run", "init", "v", "nh", "base")}] + cur.get("prev", []) if cur else []; e["prev"] = [p for p in back if p["tag"] != e["tag"]][:KEEP - 1]; towns.carry(e, cur)
     st.put("live.json", json.dumps({"generated": f"{now():%Y-%m-%dT%H:%M:%SZ}", "models": [e]}, separators=(",", ":"))); live = {v[0] for v in json.loads(body)["h"].values()}; tags = {e["tag"], *(p["tag"] for p in e["prev"])}
     st.drop([x for x in st.keys("h/") if x.split("/")[2] not in tags or (x.startswith(k) and x.endswith(".pk") and x[len(k):-3] not in live)]); print(f"{now():%H:%M:%S}Z online: {e['tag']} {stage}", flush=True)
 SETS = ("h", "hg", "hga")                                       # what a version is made from: HRRR alone, + GFS, + Euro AI
@@ -264,7 +264,7 @@ def main():
     if st and not part and not parts: parts = ask_help(st, a[1])                          # GitHub was busy at the start: maybe not any more
     e = draw({h: T[h] for h in SHOW}, SET, st, parts, part); print("drawn", round(time.time() - b), "s", flush=True)
     if st and not part:
-        publish(st, e, SET); import grade; p6 = lambda h: sum(T[x]["apcp1"] for x in range(h - 5, h + 1)) if h % 6 == 0 else None
+        publish(st, e, SET); import maps; towns.short(st, maps.models.SOURCES["cwxhr"], run, SET, SETS, SHOW, maps.models, DIR); import grade; p6 = lambda h: sum(T[x]["apcp1"] for x in range(h - 5, h + 1)) if h % 6 == 0 else None
         grade.save(st, "cwxhr", run, SET, sorted(T), LAT, LON, lambda h: {"t": T[h]["t2m"], "u": T[h]["u10"], "v": T[h]["v10"], "p": p6(h)})
     return True
 if __name__ == "__main__":

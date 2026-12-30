@@ -27,9 +27,9 @@ const EVAR=c=>/gust/.test(c)?"gust":/mv_wind/.test(c)?"wind":/cape/.test(c)?"cap
 const isEns=m=>!!m.ensmeteo&&(m.id==="gefs"||!(m.meteo&&m.meteo.length));   // GEFS: its members (Member View & Mean) over the mean-only charts
 function meteo(){
   const MM=(M.models||[]).filter(m=>(m.meteo&&m.meteo.length)||m.ensmeteo).map(m=>m.id==="gefs"&&m.ensmeteo?{...m,name:"NOAA GEFS"}:m),hp0=decodeURIComponent(location.hash.slice(1)).split("/");
-  // Short-range: hour-by-hour town data from the HRRR and RRFS (map server) and the NBM (data/nbm, from build.py), plus all three on one chart
-  const SRM=["hrrr","rrfs","nbm"].map(id=>(M.models||[]).find(m=>m.id===id)).filter(m=>m&&(m.id==="nbm"||m.hourly)).map(m=>m.id==="nbm"?{...m,name:"NBM",short:true,sr:true,mbase:"data/nbm",tag:"",mruns:null,nh:null}:{...m,short:true,sr:true});
-  if(SRM.length>1)MM.push(...SRM,{id:"short3",name:"All three compared",res:"",short:true,sr:true,cmp:true});else MM.push(...SRM);
+  // Short-range: hour-by-hour town data from our own short-range model (scripts/blend/towns.py), the HRRR and RRFS (map server) and the NBM (data/nbm, from build.py), plus all of them on one chart
+  const SRM=["cwxhr","hrrr","rrfs","nbm"].map(id=>(M.models||[]).find(m=>m.id===id)).filter(m=>m&&(m.id==="nbm"||m.hourly)).map(m=>m.id==="nbm"?{...m,name:"NBM",short:true,sr:true,mbase:"data/nbm",tag:"",mruns:null,nh:null}:{...m,short:true,sr:true});
+  if(SRM.length>1)MM.push(...SRM,{id:"short3",name:`All ${{2:"two",3:"three",4:"four"}[SRM.length]} compared`,res:"",short:true,sr:true,cmp:true});else MM.push(...SRM);
   const DET=MM.find(m=>m.id==="gfs"&&!isEns(m))||MM.find(m=>!isEns(m)&&!m.sr);       // opens on the GFS, not whichever model happens to be listed first
   const MD=MM.find(m=>m.id===hp0[0])||DET||MM[0];
   if(!MD){app.append(h("h1",{text:"Meteograms"}),h("p",{class:"note",text:"No airport data in the latest build yet."}));return}
@@ -55,7 +55,7 @@ function meteo(){
     if(isEns(b))return{...b,ensmeteo:{...b.ensmeteo,tag:run},v:run,_old:run};
     return{...b,mbase:b.mbase?b.mbase.replace(/\d{10}\/?$/,run):`${b.base}/meteo/${b.id}/${run}`,v:run,_old:run}}
   // a run still coming in would show a one-day week ("41° / 41°, 0.00 in"): open on the last complete run instead
-  const autoRun=b=>{if(isEns(b)||b.nh==null||!b.all_n||b.nh>=b.all_n)return null;const cur=tagOf(b);return runsOf(b).find(t=>t<cur)||null};
+  const autoRun=b=>{if(b.src==="aimodel"||isEns(b)||b.nh==null||!b.all_n||b.nh>=b.all_n)return null;const cur=tagOf(b);return runsOf(b).find(t=>t<cur)||null};
   const startRun=b=>{S.run=autoRun(b);S.auto=!!S.run};
   function runBox(){const b=S.base,cur=tagOf(b),L=runsOf(b);
     const sel=h("select",{class:"mrun","aria-label":"Model run"},L.map(t=>h("option",{value:t,text:runName(t)+(t===cur?" run · latest":" run"),selected:t===(S.run||cur)})));
@@ -227,7 +227,7 @@ function meteo(){
     const W=1000,L=58,R=92,pw=W-L-R,X=f=>L+f/lim*pw,dn=f=>fmtDay(ms(f),tz)[1],at=(a,fn)=>{let b=-1;(a||[]).forEach((v,i)=>{if(v!=null&&(b<0||fn(v,a[b])))b=i});return b};
     const last=a=>a?[...a].reverse().find(v=>v!=null)||0:0,whenS=f=>{const p=loc(ms(f),tz,{weekday:"short",hour:"numeric",hour12:true});return`${p.weekday} ${p.hour}${(p.dayPeriod||"").toLowerCase()}`};
     const t2m=pick(V.t2m),d2m=pick(V.d2m),hasMx=V.tmax&&V.tmax.some(x=>x!=null),tx=hasMx?pick(V.tmax):t2m,tn=hasMx?pick(V.tmin):t2m;
-    const q=pick(T.q),sn=pick(T.sn),snk=pick(T.snk),zr=pick(T.zr),ip=pick(T.ip),q6=pick(V.apcp),s6=pick(V.sn6),wind=pick(V.wind),gust=pick(V.gust),tcc=pick(V.tcc),msl=pick(V.msl),cape=pick(V.cape),pwat=pick(V.pwat);
+    const q=pick(T.q),sn=pick(T.sn),snk=pick(T.snk),zr=pick(T.zr),ip=pick(T.ip),q6=pick(V.apcp),s6=pick(V.sn6),wind=pick(V.wind),gust=pick(V.gust),tcc=pick(V.tcc),msl=pick(V.msl),cape=pick(V.cape),pwat=V.pwat?pick(V.pwat).map(v=>v==null?null:v/25.4):null;
     let head,keys,P,hv=null;const fin=a=>(a||[]).filter(v=>v!=null),R0=v=>Math.round(v);
     // single charts: one big panel (or two), a headline written from the numbers, the same paper look as the summaries
     if(kind==="temp"){const tI=at(t2m,(a,b)=>a>b),nI=at(t2m,(a,b)=>a<b),fz=fin(t2m).filter(v=>v<32).length;
@@ -276,14 +276,14 @@ function meteo(){
          {t:"RUNNING PRECIPITATION TOTAL (IN)",h:110,zero:1,min:.1,s:[{type:"line",a:q,c:C.rain,w:2.6,end:"″ total"}]},
          {t:"SEA-LEVEL PRESSURE (HPA)",h:100,s:[{type:"line",a:msl,c:C.msl,w:2.2,lohi:1}]}]}
     else{
-      const S=last(sn),K=last(snk),Z=last(zr),I=last(ip),fs=sn?sn.findIndex(v=>v!=null&&v>=.1):-1;
-      const parts=[];if(S>=.1)parts.push(`${S.toFixed(1)}″ of snow`+(K>=.1&&Math.abs(K-S)>=.3?` (${K.toFixed(1)}″ with Kuchera)`:"")+(fs>=0?`, starting ${dn(hrs[fs])}`:""));
+      const S=last(sn),K=last(snk),sai=V.snowai?pick(V.snowai):null,A=last(sai),Z=last(zr),I=last(ip),fs=sn?sn.findIndex(v=>v!=null&&v>=.1):-1;
+      const parts=[];if(A>=.1)parts.push(`${A.toFixed(1)}″ of snow`+(Math.abs(A-S)>=.3?` (${S.toFixed(1)}″ at 10:1)`:"")+(fs>=0?`, starting ${dn(hrs[fs])}`:""));else if(S>=.1)parts.push(`${S.toFixed(1)}″ of snow`+(K>=.1&&Math.abs(K-S)>=.3?` (${K.toFixed(1)}″ with Kuchera)`:"")+(fs>=0?`, starting ${dn(hrs[fs])}`:""));
       if(Z>=.01)parts.push(`${Z.toFixed(2)}″ of freezing rain`);if(I>=.01)parts.push(`${I.toFixed(2)}″ of sleet`);
       head=parts.length?parts.join("; ").replace(/^./,c=>c.toUpperCase()):sn?"No snow or ice in this run":"Winter totals aren't available for this model yet";
-      keys=[[C.snow,"Snow 10:1"],[C.snowk,"Kuchera"],[C.zr,"Freezing rain"],[C.ip,"Sleet"]];
+      keys=[[C.snow,"Snow 10:1"],[C.snowk,"Kuchera"],...(sai?[[C.hi,"AI-trained"]]:[]),[C.zr,"Freezing rain"],[C.ip,"Sleet"]];
       P=[{t:"TEMPERATURE (°F) · BLUE SHADING IS BELOW FREEZING",h:150,f32:1,frz:1,s:[{type:"line",a:t2m,c:C.hi,w:2.4},{type:"line",a:d2m,c:C.dew,w:1.8}]},
          {t:"SNOW EVERY 6 HOURS (IN, 10:1)",h:120,zero:1,min:.5,s:[{type:"bars",a:s6,c:C.snow}]},
-         {t:"TOTAL SNOW (IN)",h:140,zero:1,min:1,s:[{type:"line",a:sn,c:C.snow,w:2.8,end:"″ 10:1"},{type:"line",a:snk,c:C.snowk,w:2.4,dash:"6 4",end:"″ Kuchera"}]},
+         {t:"TOTAL SNOW (IN)",h:140,zero:1,min:1,s:[{type:"line",a:sn,c:C.snow,w:2.8,end:"″ 10:1"},{type:"line",a:snk,c:C.snowk,w:2.4,dash:"6 4",end:"″ Kuchera"},...(sai?[{type:"line",a:sai,c:C.hi,w:2.6,end:"″ trained"}]:[])]},
          {t:"ICE (IN, LIQUID)",h:110,zero:1,min:.1,s:[{type:"line",a:zr,c:C.zr,w:2.6,end:"″ ZR"},{type:"line",a:ip,c:C.ip,w:2.2,dash:"6 4",end:"″ sleet"}]}]}
     const top=34,gap=46,Ht=top+P.reduce((a,p)=>a+p.h+gap,0)-gap+14,svg=sv("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart edchart",role:"img","aria-label":head});
     svg.append(sv("rect",{x:0,y:0,width:W,height:Ht,fill:C.bg}));
@@ -326,12 +326,15 @@ function meteo(){
     return edShell(head,sub,keys,svg,dark)}
   function show(D,ap,ch,svg,note){
     const r=new Date(Date.parse(D.run+"Z")),ut=`${String(r.getUTCHours()).padStart(2,"0")}z ${r.getUTCDate()} ${r.toLocaleString("en-US",{month:"short",timeZone:"UTC"})} ${r.getUTCFullYear()}`,g=gridPt(ap,.25);S.pos={lat:ap.lat,lon:ap.lon};
-    stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${S.m.name} ${S.m.res}`}),S.m.cmp?" · newest runs: ":" Init "+ut+" • ",h("b",{text:`${ch[3]==="Multi-run"?"Multi-run ":""}${ch[1]}${ch[2]?" ("+ch[2]+")":""}`})]),h("div",{},[h("b",{text:ap.n})," • "+S.ap+` [${Math.abs(ap.lat).toFixed(4)}°${ap.lat>=0?"N":"S"}, ${Math.abs(ap.lon).toFixed(4)}°${ap.lon>=0?"E":"W"}${ap.el!=null?", "+ap.el+"ft elev":""}]`]),h("div",{text:`Values from the nearest model grid point on land · times shown in ${ap.tz.replace("_"," ")}`})]),...(svg?[h("div",{class:"mwrap"},[svg,tip])]:[]),h("p",{class:"note",text:note}));
+    stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${S.m.name} ${S.m.res}`}),S.m.cmp?" · newest runs: ":" Init "+ut+" • ",h("b",{text:`${ch[3]==="Multi-run"?"Multi-run ":""}${ch[1]}${ch[2]?" ("+ch[2]+")":""}`})]),h("div",{},[h("b",{text:ap.n})," • "+S.ap+` [${Math.abs(ap.lat).toFixed(4)}°${ap.lat>=0?"N":"S"}, ${Math.abs(ap.lon).toFixed(4)}°${ap.lon>=0?"E":"W"}${ap.el!=null?", "+ap.el+"ft elev":""}]`]),h("div",{text:`Values from the nearest model grid point on land · times shown in ${ap.tz.replace("_"," ")}`})]),...(svg?[h("div",{class:"mwrap"},[svg,tip])]:[]),h("p",{class:"note",text:note}),...ownNote());
   }
+  // our own models: what they are made from, the same words as under their maps
+  const ownNote=()=>{const m=S.m.cmp?SRM.find(x=>x.src==="aimodel"):S.m;if(!m||m.src!=="aimodel")return[];
+    return[h("p",{class:"note"},[(m.id==="cwxai"?"Daily highs and lows use our temperatures, with the GFS's for the hours in between. ":"")+"CommunicateWeather AI is our own experimental model, not an official forecast. Made from "+(m.id==="cwxhr"?"NOAA and ECMWF":"NOAA, ECMWF, DWD and Canadian")+" open data (CC BY 4.0), modified. ",...(m.id==="cwxai"?["Late versions of a run include Google WeatherNext 3, © 2024-6 Google LLC: experimental data, not validated or approved for real world use. ",h("a",{href:"aimodel.html#google",text:"About Google's data"})]:[])])]}
   // ---- Short-range: one model hour by hour, or the HRRR, RRFS and NBM on the same time line
   const SRC=[["Hour by hour",[["sr_all","Everything",""],["sr_temp","Temperature","°F"],["sr_rain","Rain and snow","in"],["sr_wind","Wind and gusts","mph"],["sr_cloud","Cloud cover","%"]]]],SRF=SRC[0][1];
   async function drawShort(){
-    const m=S.m,a=find(S.ap),list=m.cmp?SRM:[m],dark=isDark(),C=edPal(dark),MC={hrrr:dark?"#ff8a6b":"#d2452b",rrfs:dark?"#6cb4de":"#1f6fb3",nbm:dark?"#6fd0a0":"#1f8a55"};
+    const m=S.m,a=find(S.ap),list=m.cmp?SRM:[m],dark=isDark(),C=edPal(dark),MC={cwxhr:dark?"#f2a900":"#9a6a00",hrrr:dark?"#ff8a6b":"#d2452b",rrfs:dark?"#6cb4de":"#1f6fb3",nbm:dark?"#6fd0a0":"#1f8a55"};
     const got=(await Promise.all(list.map(async b=>{try{const D=await load(a.st,b),ap=D.airports[a.id];if(!ap||!ap.v.t2m||!ap.v.t2m.some(x=>x!=null))return null;const run=Date.parse(D.run+"Z"),V=ap.v,t=D.hours.map(f=>run+f*36e5);
       const from=k=>{const A=V[k];return A&&A.some(x=>x!=null)?A.map((x,i)=>x==null&&D.hours[i]===0?0:x):null};return{id:b.id,name:b.name,run,t,V,q:from("qpft"),sn:from("snow"),ap,c:MC[b.id]}}catch(e){if(!m.cmp)throw e;return null}}))).filter(Boolean);
     const ch=SRF.find(c=>c[0]===S.ch);if(!got.length){stage.replaceChildren(h("p",{class:"note",text:m.cmp?"The short-range models have no data for this airport right now.":`The ${m.name} has no data for this airport. It covers the lower 48 states${m.id==="nbm"?", Alaska and Hawaii, at airports with regular weather reports":""}.`}));return}
@@ -372,7 +375,7 @@ function meteo(){
       head=!b?"The short-range models side by side":b[0]<4?"All of them agree within a few degrees":`Biggest split: ${Math.round(b[0])}° apart at ${end(b[1]).weekday} ${end(b[1]).hour} ${end(b[1]).dayPeriod||""}`}
     const zt=g=>new Date(g.run).toISOString().slice(11,13)+"z",keys=one?[[C.hi,"Temp"],[C.dew,"Dew point"],...(wet?[[C.rain,"Rain"]]:[]),...(white?[[C.snow,"Snow"]]:[]),[C.wind,"Wind"],[C.gust,"Gusts"]]:got.map(g=>[g.c,g.name]);
     show({run:new Date(g0.run).toISOString().slice(0,19)},{...a,...g0.ap,tz,n:a.n,lat:a.lat,lon:a.lon},["",m.cmp?got.map(g=>`${g.name} ${zt(g)}`).join(", "):ch[1],""],edShell(head,`${a.n} · from now, local time`,keys,svg,dark),
-      (m.cmp?`The newest run of each: ${got.map(g=>`${g.name} from ${zt(g)}, to ${til(g)}`).join("; ")}.${got.length<3?" A model that's missing has no data for this airport right now.":""} `:"")+"Rain and snow count from now on. HRRR and RRFS numbers are the nearest 3 km model grid point; NBM numbers are the National Weather Service's blend for the airport itself, hourly for a day and every 3 hours after that.")}
+      (m.cmp?`The newest run of each: ${got.map(g=>`${g.name} from ${zt(g)}, to ${til(g)}`).join("; ")}.${got.length<SRM.length?" A model that's missing has no data for this airport right now.":""} `:"")+"Rain and snow count from now on. Our AI model, HRRR and RRFS numbers are the nearest model grid point; NBM numbers are the National Weather Service's blend for the airport itself, hourly for a day and every 3 hours after that.")}
   // running totals from the airport JSON (hour 0 counts as zero); falls back to adding up the 6 h amounts
   function totalsOf(V,hrs){
     const z=k=>V[k]&&V[k].some(x=>x!=null)?hrs.map((f,i)=>V[k][i]!=null?V[k][i]:(f===0?0:null)):null;

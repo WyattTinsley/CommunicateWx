@@ -45,7 +45,7 @@ const NO_AI=["JP","KR","ID","CU","IR","KP","UA"];let ownAt;
 const ownGet=async()=>{const c=await(ownAt=ownAt||fetch("/cdn-cgi/trace").then(r=>r.ok?r.text():"").then(t=>(/^loc=(\w+)/m.exec(t)||[])[1]).catch(()=>""));if(NO_AI.includes(c))return null;
   const [a,b]=await Promise.all(["aimodel","aimodel-hr"].map(k=>fetch(`https://maps.communicatewx.com/${k}/live.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)));
   return {models:[...(a&&a.models||[]),...(b&&b.models||[])]}};   // our own AI model and its short-range version (scripts/blend/run.py and hires.py)
-const ownOn=()=>document.body.dataset.page==="models";
+const ownOn=()=>["models","meteo"].includes(document.body.dataset.page);
 const EU_IDS=["gfs","ifs"],isEu=r=>/^eu(_|$)/.test(r||""),euGet=(id,x="")=>fetch(`https://maps.communicatewx.com/eu/live/lane-${id}${x}.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
 // Until a real photo.jpg is added, show initials in the photo's frame instead of an empty box
 function photoFallback(sel){document.querySelectorAll(sel).forEach(i=>{i.loading="eager";const sw=()=>{if(!i.isConnected)return;const d=h("div",{class:i.className+" photofb","aria-label":i.alt,role:"img",text:(i.alt||"").split(/\s+/).map(w=>w[0]||"").join("").slice(0,2)});i.replaceWith(d)};
