@@ -1,6 +1,18 @@
 [
  {
   "date": "2026-12-30",
+  "title": "Learning from 5,000 stations around the world",
+  "added": true,
+  "say": "Outside the US, the next day’s temperature miss went from 2.5° to 2.2° in the test. The US maps didn’t change."
+ },
+ {
+  "date": "2026-12-30",
+  "title": "Hundreds of older snowstorms, and 12 levels of the air",
+  "added": false,
+  "say": "We tried both to forecast snowfall better. Neither made it more accurate."
+ },
+ {
+  "date": "2026-12-30",
   "title": "Learning each town’s habits",
   "added": true,
   "say": "Our highs and lows got closer in the test, by about half a degree on highs.",

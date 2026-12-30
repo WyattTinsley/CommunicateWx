@@ -1,7 +1,8 @@
 """Our 16-day model over the whole northern hemisphere, for the interactive map (site/imap.js): numbers only, every half degree.
 
-What our AI learned is only known over the US, so everywhere else this is the plain best mix of the same models from the same run
-(run.py's weights, with the ensembles' average more and more with time). Inside the US map it is our run itself, and it eases into
+What our AI learned in detail is only known over the US, so everywhere else this is the plain best mix of the same models from the same
+run (run.py's weights, with the ensembles' average more and more with time), its temperature corrected by what world.py learned at
+5,000 stations around the world. Inside the US map it is our run itself, and it eases into
 the mix over the 15 degrees around it, so nothing jumps at the edge.
 
 run.py starts it beside itself at low priority and leaves each finished hour in d/us{h}.npz; the US maps never wait for it.
@@ -16,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np, xarray as xr
 from scipy.ndimage import uniform_filter
-import models, pack, feeds, more
+import models, pack, feeds, more, world
 from feeds import LAT, LON, KEYS, fresh, single
 from model import pmm
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"; STAGES = ("early", "live", "first", "full"); KEEP = 3
@@ -32,7 +33,7 @@ def mix(h):
     M = [m for m, e in J.last.items() if h <= e]; R = {m: single(J.run, h, m) for m in M}
     if h > 336 and "aigfs" not in J.last and len(M) > 1: W = {m: 1 if m == "gfs" else (366 - h) / 36 for m in M}      # the Euro models stop at 360: ease onto the GFS
     else: W = {m: 1 for m in M}
-    n = sum(W.values()); o = {k: sum(w * R[m][k] for m, w in W.items()) / n for k in KEYS}; o["pr"] = bands(o["pr"], [R[m]["pr"] for m in M]); f = f"{J.dir}/d/ens{h}.npz"
+    n = sum(W.values()); o = {k: sum(w * R[m][k] for m, w in W.items()) / n for k in KEYS}; o["pr"] = bands(o["pr"], [R[m]["pr"] for m in M]); f = f"{J.dir}/d/ens{h}.npz"; learned = world.miss(R, h, J.run + timedelta(hours=h), LAT, LON, ORO)
     if J.fam and os.path.exists(f):
         with np.load(f) as z: E = {k: z[k] for k in z.files if k.startswith("nh_")}
         x = float(np.clip((366 - h) / 36, 0, 1)); G = {q: w for q, w in {0: .5 + .5 * (1 - x), 1: x, 2: x}.items() if w > 0 and f"nh_t2_{q}" in E and f"nh_pr_{q}" in E}
@@ -47,6 +48,7 @@ def mix(h):
                 C["pr"] = (1 - g) * (k * S[0] + (1 - k) * S[1]) + g * p * float(A["pr"].mean())
             else: C["pr"] = o["pr"]
             o = C
+    if learned is not None: o["t2"] = o["t2"] + sm(learned, 3).astype("f4")      # the usual miss, from 5,000 stations around the world (world.py)
     F = {"t2m": o["t2"], "msl": o["msl"], "z500": o["z5"], "t850": o["t85"], "apcp": o["pr"]}; P = []
     for m in M:
         for k in range(3):
