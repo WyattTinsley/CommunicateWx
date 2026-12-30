@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **Social stats: new followers in 24 hours**, all accounts together, next to the other totals.
 - **The Models map moves much more smoothly.** Dragging and zooming no longer redraw every border, county and label each frame: a copy is slid along and everything is drawn sharp again when you stop. The mouse wheel and the zoom buttons glide. On a test computer with no graphics chip it went from about 3 frames a second to about 18 (site/imap.js).
 - **Forecast or real: measured rain and snow.** On a rain or snow total, Compare > Forecast or real switches between what the model said and what was measured since that run began (NOAA MRMS and NOHRSC, scripts/measured.py).
 - **Low tracks on the Models page.** Under Compare: every GEFS and Euro ensemble member's low pressure centers with their paths and pressures, to day 10 (scripts/lows.py, .github/workflows/lows.yml).

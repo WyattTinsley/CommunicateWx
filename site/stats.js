@@ -25,7 +25,8 @@ function app(D,{clicks:C,store:S}){
 start((D,A)=>{
   app(D,A);
   const S=D.sites,sum=f=>SITES.reduce((t,[k])=>S[k]&&S[k][f]!=null?t+S[k][f]:t,0),known=D.vids.filter(v=>v.d!=null);
-  $("all").textContent=n(sum("f"));$("views").textContent=short(sum("v"));$("day").textContent=known.length?short(known.reduce((t,v)=>t+v.d,0)):"–";
+  const nf=SITES.reduce((t,[k])=>{const a=hist(k);return a.length&&a[0][0]<=D.at-DAY?t+a[a.length-1][1]-count(a,D.at-DAY):t},0);
+  $("all").textContent=n(sum("f"));$("newf").textContent=`${nf<0?"−":"+"}${n(Math.abs(nf))}`;$("views").textContent=short(sum("v"));$("day").textContent=known.length?short(known.reduce((t,v)=>t+v.d,0)):"–";
   const show=$("metric").value,days=+$("time").value,from=D.at-days*DAY,jobs=[];
   $("time").disabled=show==="pv";
   $("sites").innerHTML=chosen("site").map(([k,name,who])=>{
