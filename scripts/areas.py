@@ -7,7 +7,7 @@ done here only after its US maps are on the site, and the machines stop within s
 In storage: PREFIX + lane/h/MODEL/RUN/..., PREFIX + live/lane-MODEL.json, with PREFIX "ak/" or "eun/" (eu/ belongs to europe.py)."""
 import datetime as dt, os, signal, subprocess, sys, time
 
-JOBS = [("ak", "gfs"), ("ak", "ifs"), ("ak", "nbm"), ("ak", "hrrrak"), ("eu", "aigfs"), ("eu", "aifs"), ("eu", "ukmo"), ("eu", "iconeu"), ("eu", "ukv"), ("eu", "icond2"), ("eu", "arome")]      # most wanted first
+JOBS = [("ak", "gfs"), ("ak", "ifs"), ("ak", "nbm"), ("ak", "hrrrak"), ("eu", "aigfs"), ("eu", "aifs"), ("eu", "ukmo"), ("eu", "iconeu"), ("eu", "ukv"), ("eu", "icond2"), ("eu", "arome")]      # most wanted first among those that have waited equally long (due)
 PREFIX = {"ak": "ak/", "eu": "eun/"}
 OWN = {"hrrrak", "iconeu", "ukv", "icond2", "arome"}                                              # models the site has no US maps of: due as soon as the run is complete
 KEEP = {"hrrrak": 4, "icond2": 2, "ukv": 2, "arome": 2}                                          # older runs for the Run menu, otherwise 3
@@ -25,6 +25,12 @@ def newest(area, mid, now):
         if S.ready(r, S.hours[-1]): return r
     return None
 
+def turn(mark, run):
+    """Whose turn it is: a model with no maps at all yet, then a run that was cut off, then the one that has waited longest. (Always starting
+    with Alaska left nothing for the last Europe models on a busy night.)"""
+    if not mark.get("tag"): return (0, "")
+    return (1 if mark["tag"] == f"{run:%Y%m%d%H}" else 2, mark.get("at") or "")
+
 def due():
     import lanes, r2read
     man = {m["id"]: m for m in (r2read.live_manifest() or {}).get("models", [])}; out = []; now = dt.datetime.utcnow()
@@ -35,9 +41,10 @@ def due():
                 m = man.get(mid) or {}
                 if not (m.get("tag") and m.get("all_n") and m.get("nh", 0) >= m["all_n"]): continue
                 run = dt.datetime.strptime(m["tag"], "%Y%m%d%H")
-            if not lanes.finished(r2read.get_json(f"{PREFIX[area]}live/lane-{mid}-v.json"), run): out.append((area, mid, run))
+            mark = r2read.get_json(f"{PREFIX[area]}live/lane-{mid}-v.json") or {}
+            if not lanes.finished(mark, run): out.append((area, mid, run, turn(mark, run)))
         except Exception as e: print("areas:", area, mid, type(e).__name__, str(e)[:120], flush=True)
-    return out
+    return [x[:3] for x in sorted(out, key=lambda x: x[3])]
 
 def main():
     if sys.argv[1] == "newest": print(newest(sys.argv[2], sys.argv[3], dt.datetime.utcnow()).isoformat()); return
