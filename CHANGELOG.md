@@ -9,6 +9,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 29, 2026
 
+- **Fewer old maps to draw and store.** The classic close-ups (48 states, 14 small areas and 12 cities) are no longer made, because the new Models page zooms to any of them. The US, North America, Northern Hemisphere, East, Central, Great Lakes, Northeast, Southeast, Alaska and Hawaii stay. Share pictures and the Tropical page use the bigger areas now (`CLOSE_UPS` in scripts/models.py brings them back).
 - **A new Models page.** The map fills the whole screen and everything floats on it as bubbles: the model, run and region, the list of maps, and the time bar. It opens on precipitation type, with temperature right under it. New: a link that opens the exact map, hour and run, save or copy a picture, pin to Home, full screen, every state and Canadian regions in the Region menu. The old classic maps are in the settings button (or `#classic/` in the address), and old links open the same place on the new map.
 - **A smaller top bar.** One slim row on computers: the logo on the left, every page and the round buttons on the right. Search opens from its button. Phones are unchanged.
 - **Better pages for Google.** Titles say what each page is, town pages carry the next days' real forecast in words with links to nearby towns, and the page list for search engines is complete (scripts/seo.py).

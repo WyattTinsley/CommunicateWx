@@ -486,8 +486,8 @@ async function drawCard(o,tall,tz,map){
   if(tall&&map){const mw=W-2*X,mh=H-150-y,s=Math.min(mw/map.width,mh/map.height),dw=map.width*s,dh=map.height*s;c.save();c.imageSmoothingQuality="high";c.beginPath();const mx=(W-dw)/2,my=y+(mh-dh)/2;c.roundRect?c.roundRect(mx,my,dw,dh,22):c.rect(mx,my,dw,dh);c.clip();c.drawImage(map,mx,my,dw,dh);c.restore()}
   txt(o.foot||"Get yours free",X,H-(tall?66:46),tall?38:32,"#cfdbe8",600);txt("communicatewx.com",W-X,H-(tall?66:46),tall?66:54,"#f2b230",700,"right");
   return cv}
-// the newest total map for the town's state that covers the day on the card, for the tall picture; none is fine
-async function cardMap(a,o){if(!o.map)return null;try{const pid=o.map,rid="s_"+a.st.toLowerCase();for(const id of["gfs","ifs","nam"]){const m=(M.models||[]).find(x=>x.id===id&&x.hp),p=m&&(m.params||[]).find(x=>x.id===pid),L=p&&p.regions&&p.regions[rid];if(!L||!L.length)continue;
+// the newest total map for the town's part of the country that covers the day on the card, for the tall picture; none is fine
+async function cardMap(a,o){if(!o.map)return null;try{const pid=o.map,st=a.st,rid=(/^(AK|HI)$/.test(st)&&"s_"+st.toLowerCase())||(Object.entries({neast:"ME NH VT MA RI CT NY NJ PA",seast:"NC SC GA FL AL MS",glakes:"MI OH IN IL WI",east:"DE MD DC VA WV KY TN",central:"TX OK KS NE IA MO AR LA"}).find(e=>e[1].split(" ").includes(st))||["conus"])[0];for(const id of["gfs","ifs","nam"]){const m=(M.models||[]).find(x=>x.id===id&&x.hp),p=m&&(m.params||[]).find(x=>x.id===pid),L=p&&p.regions&&p.regions[rid];if(!L||!L.length)continue;
     const want=(o.to-Date.parse(m.run+"Z"))/36e5,f=L.reduce((b,v)=>Math.abs(v-want)<Math.abs(b-want)?v:b,L[0]),u=await hpThumb(m,rid,pid,f);if(!u)continue;const im=new Image();im.src=u;await im.decode();return im}}catch(e){}return null}
 // The panel under the town name: both pictures, each with one button (share sheet on phones, download elsewhere)
 async function sharePanel(box,o,a,tz,name){

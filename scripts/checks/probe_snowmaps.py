@@ -12,7 +12,7 @@ for src, m in ents:
         tag, base = tagd.get("tag"), tagd.get("base") or m["base"]
         X = r2read.get_json(f"{base}/h/{m['id']}/{tag}/index.json")
         if not X: print(src, m["id"], tag, "no index"); continue
-        for key in ("conus/snow_tot", "midatl/snow_tot", "conus/snow_kuch", "conus/snow7d"):
+        for key in ("conus/snow_tot", "neast/snow_tot", "conus/snow_kuch", "conus/snow7d"):
             if key not in X["keys"]: continue
             ki = X["keys"].index(key)
             hrs = sorted((int(h), v) for h, v in X["h"].items() if len(v[1]) > ki and v[1][ki])
