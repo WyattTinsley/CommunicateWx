@@ -10,7 +10,7 @@ J = None                                                        # set by run.py
 LV = {("UGRD", "u"): (250, 500, 700, 850), ("VGRD", "v"): (250, 500, 700, 850), ("HGT", "z"): (700, 850, 1000), ("TMP", "t"): (500, 700, 925)}
 PL = {(n, f"{l} mb"): f"{c}{l}" for (n, c), ls in LV.items() for l in ls}
 NCEP = {("DPT", "2 m above ground"): "d2m", ("RH", "2 m above ground"): "rh", ("UGRD", "10 m above ground"): "u10", ("VGRD", "10 m above ground"): "v10",
-        ("GUST", "surface"): "gust", ("CAPE", "surface"): "cape", ("HLCY", "3000-0 m above ground"): "hlcy3", ("TCDC", "entire atmosphere"): "tcc", **PL}
+        ("GUST", "surface"): "gust", ("CAPE", "surface"): "cape", ("HLCY", "3000-0 m above ground"): "hlcy3", ("TCDC", "entire atmosphere"): "tcc", ("TMAX", "2 m above ground"): "tmax", ("TMIN", "2 m above ground"): "tmin", **PL}
 EC_SFC = {"2d": "d2m", "10u": "u10", "10v": "v10", "10fg": "gust", "10fg3": "gust", "10fg6": "gust", "mucape": "cape", "tcc": "tcc"}
 EC_PL = {("u", "u"): LV["UGRD", "u"], ("v", "v"): LV["VGRD", "v"], ("gh", "z"): LV["HGT", "z"], ("z", "z"): LV["HGT", "z"], ("t", "t"): LV["TMP", "t"]}
 EC_PL = {(p, str(l)): f"{c}{l}" for (p, c), ls in EC_PL.items() for l in ls}
@@ -23,7 +23,7 @@ def ncep(u, h, cut, skip=()):
     L = [l.split(":") for l in ix.decode().strip().split("\n")]
     for a, l in enumerate(L):
         k = "pwat" if l[3] == "PWAT" and l[4].startswith("entire atmosphere") else NCEP.get((l[3], l[4]))
-        if k and k not in skip and (l[5] == f"{h} hour fcst" or (k == "tcc" and k not in W)): W[k] = (int(l[1]), int(L[a + 1][1]) - 1 if a + 1 < len(L) else "")
+        if k and k not in skip and (l[5] == f"{h} hour fcst" or (k in ("tmax", "tmin") and l[5].startswith(f"{h - 6}-{h} hour")) or (k == "tcc" and k not in W)): W[k] = (int(l[1]), int(L[a + 1][1]) - 1 if a + 1 < len(L) else "")
     return fetch({k: (u, r, 1) for k, r in W.items()}, cut)
 
 def fetch(W, cut, n=6):
@@ -94,4 +94,5 @@ def combine(a):
         if h > 72: o.pop(k, None)
     if "gust" in o and "u10" in o: o["gust"] = np.maximum(o["gust"], np.hypot(o["u10"], o["v10"]))
     if "u500" in o and "u10" in o: o["ushr6"] = o["u500"] - o["u10"]; o["vshr6"] = o["v500"] - o["v10"]
+    for k in ("tmax", "tmin"): o.pop(k, None)                  # the GFS's own: towns.py puts them on our run
     np.savez(f"{J.dir}/d/more{h}.npz", **{k: v.astype("f4") for k, v in o.items()})

@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **Meteograms for our AI model.** CommunicateWeather AI (16 days) and its short-range version (hour by hour) are on the Meteograms page for every airport in the lower 48, and the short-range one is in the side-by-side comparison. Highs and lows fill the hours between our 6-hour steps with the GFS's. New runs show up when a run has all its hours (scripts/blend/towns.py, run.py, hires.py, more.py, site/meteo.js, site/app.js). Also fixed: precipitable water on the Single Parameter chart was in millimeters but labeled inches, for every global model.
 - **Ice buildup maps.** Under Winter: how thick the ice gets from freezing rain. The National Blend's is NOAA's own; for the GFS, Euro, AI GFS, AI Euro, Canadian, RGEM and UK Met Office it is worked out from the rain rate and temperature with the formula the NWS uses, FRAM (scripts/accum.py, scripts/models.py). Not for the HRRR yet.
 - **AROME, the French 2.5 km model,** on the Models map over France and its neighbors, 2 days (scripts/models.py, scripts/areas.py).
 - **Social stats: new followers in 24 hours**, all accounts together, next to the other totals.

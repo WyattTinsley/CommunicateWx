@@ -15,7 +15,7 @@ import multiprocessing; from multiprocessing import Pool
 multiprocessing.set_start_method("fork"); os.environ.setdefault("OMP_NUM_THREADS", "1")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from feeds import *
-import extra, model, more, ptype, wnext
+import extra, model, more, ptype, towns, wnext
 from model import blend, bias, pmm, sm
 WT = np.cos(np.deg2rad(LAT))[:, None]; STAGES = ("early", "live", "first", "full"); FMOD = ("gfs", "ifs", "aifs")
 now = lambda: datetime.now(timezone.utc).replace(tzinfo=None)
@@ -111,7 +111,7 @@ def publish(st, new):
     for e in new:
         k = f"h/{e['id']}/{e['tag']}/"; body = open(f"{root}/{k}index.json", "rb").read(); st.put(k + "index.json", body, cache="public, max-age=60"); live = {v[0] for v in json.loads(body)["h"].values()}
         if e["nh"] == e["all_n"]: gone += [x for x in st.keys(k) if x.endswith(".pk") and x[len(k):-3] not in live]
-        old = L.get(e["id"]); e["base"] = base; brief = lambda x: {q: x.get(q) for q in ("tag", "run", "init", "v", "nh", "base")}
+        old = L.get(e["id"]); e["base"] = base; towns.carry(e, old); brief = lambda x: {q: x.get(q) for q in ("tag", "run", "init", "v", "nh", "base")}
         if old and old["tag"] > e["tag"]: old["prev"] = sorted([p for p in old.get("prev", []) if p["tag"] != e["tag"]] + [brief(e)], key=lambda p: p["tag"], reverse=True)[:KEEP - 1]; continue
         back = [brief(old)] + old.get("prev", []) if old else []
         e["prev"] = [p for p in back if p["tag"] != e["tag"]][:KEEP - 1]; L[e["id"]] = e
@@ -169,6 +169,7 @@ def main():
         if ok and not parts: maps.add_states(maps.Run); new = [maps.make(maps.Run, J.hours)]; print("states drawn", round(time.time() - t), "s", flush=True); ok = not st or publish(st, new)
         if J.fam and ok: maps.member_totals(); new.append(maps.make(maps.Ens, J.hours)); print("ensemble drawn", round(time.time() - t), "s", flush=True); st and publish(st, new[1:])
         json.dump(new, open(f"{J.dir}/new.json", "w"))
+    if len(R) == len(J.whole): towns.world(st, J, R, maps, more, STAGES)
     if st and len(R) == len(J.hours):
         st.put(f"score/{run:%Y%m%d%H}-{stage}.npz", score.pack(J, R), "application/octet-stream"); score.update(st)
         try: import grade; M = {h: more.final(h) for h in J.hours}; grade.save(st, "cwxai", run, stage, J.hours, maps.LAT, maps.LON, lambda h: {"t": R[h]["t2"], "u": M[h].get("u10"), "v": M[h].get("v10"), "p": R[h]["pr"]})
