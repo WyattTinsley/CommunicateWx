@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **Meteograms for our AI model.** CommunicateWeather AI (16 days) and its short-range version (hour by hour) are on the Meteograms page for every airport in the lower 48, and the short-range one is in the side-by-side comparison. Highs and lows fill the hours between our 6-hour steps with the GFS's. New runs show up when a run has all its hours (scripts/blend/towns.py, run.py, hires.py, more.py, site/meteo.js, site/app.js). Also fixed: precipitable water on the Single Parameter chart was in millimeters but labeled inches, for every global model.
 - **Social stats: new followers in 24 hours**, all accounts together, next to the other totals.
 - **The Models map moves much more smoothly.** Dragging and zooming no longer redraw every border, county and label each frame: a copy is slid along and everything is drawn sharp again when you stop. The mouse wheel and the zoom buttons glide. On a test computer with no graphics chip it went from about 3 frames a second to about 18 (site/imap.js).
 - **Forecast or real: measured rain and snow.** On a rain or snow total, Compare > Forecast or real switches between what the model said and what was measured since that run began (NOAA MRMS and NOHRSC, scripts/measured.py).
