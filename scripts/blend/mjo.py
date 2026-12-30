@@ -89,6 +89,22 @@ def make(today, keep):
         ours.append((np.concatenate([[base], e[sorted({max(min(q, DE - 1) - 3, 0), min(q, DE - 1), min(q + 3, DE - 1)})], [j(on)[max(q - 14, 0)]]]) * Z[f"b{q}"]).sum())
     ours = np.array([[v.real, v.imag] for v in ours]); r = lambda z: np.round(z.astype(float), 2).tolist()
     return dict(run=f"{today}", made=f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%MZ}", source="Euro", credit="Data: ECMWF open data (CC BY 4.0) and NOAA, modified.", past=r(a[:40]), plain=r(a[40:]), gefs=r(a[40:]), fixed=r(b[40:]), ours=r(ours), members=[r(x) for x in m], skill=str(Z["skill"])), keep
+LOOK = (4, 9, 14, 19, 24)                                       # days 5, 10, 15, 20 and 25
+def record(T, out, tests):
+    """What the page needs to show our forecasts next to where the MJO went (track.json): real = {day: index}, from the newest measurements;
+    runs = one forecast a day, never changed once made; scores = how far off they were. tests: runs made afterwards (data/mjo-tests.json)."""
+    today = date.fromisoformat(out["run"]); day = lambda d, n: f"{date.fromisoformat(d) + timedelta(days=n)}"; real = {**tests["real"], **(T or {}).get("real", {})}
+    for i, v in enumerate(out["past"]): real[f"{today - timedelta(days=len(out['past']) - i)}"] = v
+    runs = {**{r["run"]: r for r in tests["runs"]}, **{r["run"]: r for r in (T or {}).get("runs", [])}}
+    if out["run"] not in runs or runs[out["run"]].get("test"): runs[out["run"]] = {"run": out["run"], "made": out["made"], "ours": out["ours"], "plain": out["plain"]}
+    off = lambda p, q: float(np.hypot(p[0] - q[0], p[1] - q[1])); weak = lambda v: np.hypot(*v) < 1; phase = lambda v: int((np.arctan2(v[1], v[0]) + np.pi) / (np.pi / 4)) % 8; S = {}
+    for kind in ("live", "test"):
+        for L in LOOK:
+            P = [(r, real[day(r["run"], L)], real.get(day(r["run"], -1))) for r in runs.values() if (kind == "test") == bool(r.get("test")) and day(r["run"], L) in real]
+            if not P: continue
+            m = lambda k: round(float(np.mean([off(r[k][L], q) for r, q, _ in P])), 2)
+            S.setdefault(kind, []).append({"day": L + 1, "n": len(P), "ours": m("ours"), "euro": m("plain") if L < DE else None, "same": round(float(np.mean([off(b, q) for _, q, b in P if b])), 2), "right": sum(bool(weak(r["ours"][L]) and weak(q) or not weak(r["ours"][L]) and not weak(q) and phase(r["ours"][L]) == phase(q)) for r, q, _ in P)})
+    return {"real": dict(sorted(real.items())), "runs": [runs[k] for k in sorted(runs)][-150:], "scores": S}
 class Store:
     def __init__(s, prefix):
         import boto3; from botocore.config import Config
@@ -105,4 +121,7 @@ if __name__ == "__main__":
     out, keep = make(today, keep); print(json.dumps(out)[:600], flush=True)
     if st:
         k = sorted(keep)[-(NEED + 60):]; b = io.BytesIO(); np.savez_compressed(b, d=np.array([str(d) for d in k]), w=np.stack([keep[d]["w"] for d in k]).astype("f4"), g=np.stack([keep[d]["g"] for d in k]).astype("f4"))
-        st.put("keep-euro.npz", b.getvalue(), "application/octet-stream", "private, max-age=0"); st.put("live.json", json.dumps(out, separators=(",", ":")), cache="public, max-age=600"); print("saved")
+        st.put("keep-euro.npz", b.getvalue(), "application/octet-stream", "private, max-age=0")
+        T = record(json.loads(st.get("track.json") or b"null"), out, json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "mjo-tests.json")))); print(json.dumps(T["scores"]), flush=True)
+        mine = f"runs/{today}.json"; st.get(mine) or st.put(mine, json.dumps(out, separators=(",", ":")))      # every forecast is kept for good, as it was first made
+        st.put("track.json", json.dumps(T, separators=(",", ":")), cache="public, max-age=600"); st.put("live.json", json.dumps(out, separators=(",", ":")), cache="public, max-age=600"); print("saved")
