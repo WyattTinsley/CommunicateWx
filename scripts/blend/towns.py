@@ -5,6 +5,7 @@ import gzip, json, os, time, numpy as np
 from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import daily
 from feeds import FAM
 KEEP = 4                                                        # runs kept, for the charts that compare runs
 ALL = ("d2m", "u10", "v10", "gust", "cape", "pwat", "tcc", "t700", "t925")
@@ -57,7 +58,10 @@ def world(st, J, R, maps, more, order):
     try:
         airports(m); t = {h: R[h]["t2"] for h in R}; need = set(ALL); P = {}
         for h in sorted(R): F = maps.Run.load(J.run, h, need); F.update({k: maps.da(v) for k, v in highs(J, more, h, t).items()}); P[h] = at_airports(m, values(m, F), J.run + timedelta(hours=h), 0)
+        ids, lon = [a["id"] for a in m.AIRPORTS], np.array([a["lon"] for a in m.AIRPORTS]); H = daily.days(P, J.run, ids)
+        if st: daily.prepare(st, J.run, ids); daily.apply(P, J.run, lon)
         put(st, m, "cwxai", J.run, J.stage, order, P, J.dir)
+        if st: daily.keep(st, J.run, H)
     except Exception as e: print("no town files:", type(e).__name__, str(e)[:200], flush=True)
 def members(st, J, maps):
     """Every member of our ensemble at the airports: one squeezed file per state and variable, laid out like the other ensembles' (ens.write_points).
@@ -67,7 +71,7 @@ def members(st, J, maps):
         import sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         import ens as E; airports(m); la, lo = (np.array([a[k] for a in m.AIRPORTS]) for k in ("lat", "lon")); names = np.array([f"{'GEA'[f]}{(FAM[:i] == f).sum() + 1}" for i, f in enumerate(FAM)]); P = {}
         for h in (h for h in J.hours if h <= 360):
-            o, ok = J.ens(h); iy, ix, _, _ = m._grid_idx(maps.da(o["t2"][0]), la, lo); g = {k: v[ok][:, iy, ix].astype("f4") for k, v in o.items()}; gap = fix(m, J.run + timedelta(hours=h), 0) / 1.8
+            o, ok = J.ens(h); iy, ix, _, _ = m._grid_idx(maps.da(o["t2"][0]), la, lo); g = {k: v[ok][:, iy, ix].astype("f4") for k, v in o.items()}; gap = (fix(m, J.run + timedelta(hours=h), 0) + daily.shift(J.run, h, lo)[0]) / 1.8
             P[h] = {"_members": names[ok], "t2m": g["t2"] + gap, "t850": g["t85"], "z500": g["z5"], "apcp": g["pr"], "snow": g["pr"] * maps.kind(o["t2"][ok], o["t85"][ok])[0][:, iy, ix]}
         d = Path(J.dir) / "towns-ens"; e = E.write_points("cwxaiens", J.run, d, P, m.AIRPORTS); tag = e["tag"]; F = [f for f in d.rglob("*.json")]; print("members at the airports:", len(F), "files,", round(time.time() - b), "s", flush=True)
         if not st: return

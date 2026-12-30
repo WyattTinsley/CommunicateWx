@@ -116,8 +116,8 @@ def publish(st, new):
     if cur and cur["tag"] > mine[0]:                           # a full version can finish after the next run's first maps: it goes in behind them
         if J.stage == "full": print("a newer run is online, this one goes in behind it", flush=True)
         else: print("something newer is online already", flush=True); return False
-    elif cur and cur["tag"] == mine[0] and cur["stage"] == "early" and J.stage == "live" and new[0]["nh"] <= cur["nh"]:
-        print("the early version still reaches further", flush=True); return True
+    elif cur and cur["tag"] == mine[0] and J.stage == "live" and (cur["stage"] == "early" and new[0]["nh"] <= cur["nh"] or cur["stage"] == "live" and new[0]["nh"] < cur["nh"]):      # live: GitHub lost the machine and began again (Dec 30 2026, 05:09Z: back from 60 hours to 8)
+        print("what's online still reaches further", flush=True); return True
     elif cur and (cur["tag"], STAGES.index(cur["stage"])) > mine: print("something newer is online already", flush=True); return False
     root = f"{J.dir}/out"; F = [os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if f.endswith(".pk")]
     def up(f): st.put(f, open(f"{root}/{f}", "rb").read(), "application/octet-stream", "public, max-age=31536000, immutable"); os.remove(f"{root}/{f}")
