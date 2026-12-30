@@ -3,7 +3,7 @@ name: App Store page
 on:
   workflow_dispatch:
     inputs:
-      mode: { type: choice, options: [look, new, fill], default: look }
+      mode: { type: choice, options: [look, new, fill, canada], default: look }
       build: { description: "fill: the build number to attach (empty for none); new: the version, such as 1.0.1", default: "" }
 permissions:
   contents: read
