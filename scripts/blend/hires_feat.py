@@ -50,3 +50,13 @@ def odds(g,ours,oro,v41,lead,have):
     M=np.stack([D["hr"],D["gf"],D["ai"]]);D.update(d_hr=ours-D["hr"],d_ai=D["ai"]-ours,d_gf=D["gf"]-ours,mx=np.nanmax(M,0),mn=np.nanmin(M,0),lead=np.full(n,lead))
     return {k:np.asarray(v,"f4") for k,v in D.items()}
 ODDS=("hi","p3","p6","p12")
+# snowfall also looks at the 6 hours before and after, how much falls in the whole 24 hours, and how fluffy each model makes its snow
+NEAR=("px","wm","tm","gp","asf","tm925")
+def near(F,S,j):
+    """F: the step's own features; S: the 24 hours' four steps {name: values}; j: which of them this one is. Adds to F."""
+    nan=np.full(len(F["px"]),np.nan,"f4");Z=[np.nan_to_num(s["px"]) for s in S]
+    for a,i in(("b_",j-1),("n_",j+1)):
+        for k in NEAR:F[a+k]=S[i][k] if 0<=i<4 else nan
+    r=lambda p,s:np.where(np.nan_to_num(p)>.5,s/np.maximum(p,.5),np.nan).astype("f4")
+    F["px24"]=sum(Z);F["px0"]=sum(Z[:j],0*Z[0]);F["g_r"]=np.where(np.nan_to_num(F["gp"])>.5,F["gcs"],np.nan);F["a_r"]=r(F["ap"],F["asf"]);F["h_r"]=r(F["hp"],F["h_as"]);F["ga_r"]=np.fmax(F["g_r"],F["a_r"])
+    return F

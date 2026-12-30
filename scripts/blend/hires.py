@@ -110,11 +110,19 @@ def step(h):
     windy = F["hg"] + o["c_gust"] > 5
     hi = base + ask("gusthi", F, learned("gusthi").feature_name(), windy); r = np.clip((hi * 2.237 - 25) / 15, 0, 1) * windy; o["c_gust"] = (o["c_gust"] * (1 - r) + (hi - F["hg"]) * r).astype("f4")      # the best guess alone misses 7 in 10 strong gusts: lean to the high side from 25 mph up
     if h % 6 == 0:
-        F = feat.step(value, where.P, h, v.hour, doy, True); N = list(F); q = np.maximum(ask("pr", F, N), 0) ** 2; o["q"] = q.astype("f4"); W = [n for n in N if n not in feat.PLAIN]
-        o["snow"] = (np.clip(ask("snow", F, W, np.nan_to_num(F["px"]) > 0), 0, 40) * np.nan_to_num(F["px"]) / 25.4).astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hga" if np.isfinite(F[m + "p"]).any()])
+        F = feat.step(value, where.P, h, v.hour, doy, True); N = list(F); q = np.maximum(ask("pr", F, N), 0) ** 2; o["q"] = q.astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hga" if np.isfinite(F[m + "p"]).any()])
         o["type"] = ask("type", F, learned("type").feature_name(), (q > .02) | (np.nan_to_num(F["px"]) > .1), np.nan).astype("f4")       # odds of rain, snow, freezing rain, sleet, from airports' reports
         o["sum"] = {k: F[k] for k in feat.SUM}
     Z.clear(); return h, o
+def snowfall(a):
+    """Inches in the 6 hours ending at h. S: the four steps of its 24 hours."""
+    h, S = a; v = run + timedelta(hours=h); F = feat.near(feat.step(value, where.P, h, v.hour, v.timetuple().tm_yday, True), S, (h - 6) // 6 % 4); px = np.nan_to_num(F["px"]); Z.clear()
+    return h, (np.clip(ask("snow", F, learned("snow").feature_name(), px > 0), 0, 40) * px / 25.4).astype("f4")
+def snow_all(C, last):
+    """Adds the snowfall to every 6-hour step up to hour last."""
+    J = []
+    for h in range(6, last + 1, 6): e = min((h + 23) // 24 * 24, max(last, 24)); W = [x for x in range(e - 18, e + 1, 6)]; J.append((h, [C[x]["sum"] if x in C else {k: np.full(where.lat.size, np.nan, "f4") for k in feat.NEAR} for x in W]))
+    with Pool(2) as P: [C[h].update(snow=s) for h, s in P.map(snowfall, J, chunksize=1)]
 def odds(a):
     """The high end (1 in 10 chance of more, inches) and the chance of 3, 6 and 12 inches in the 24 hours ending at e, from past storms where the models looked like this."""
     e, S, ours = a; have = [m for m in "hga" if m in SET]; F = feat.odds(lambda k: np.stack([s[k] for s in S], 1), ours, where.P["oro"], where.P["oro"] - where.P["oro41"], e, have); N = list(F)
@@ -138,7 +146,7 @@ def keep(h, F):
 def kind(a, b, f, t):
     """0 rain, 1 snow, 2 freezing rain, 3 sleet, for an hour a share f of the way between two 6-hourly looks. t: our 2 m temperature (K)."""
     if a is not None: a, b = np.where(np.isnan(a), b, a), np.where(np.isnan(b), a, b)      # a dry look has none: the other one counts
-    c = np.nan_to_num((b if a is None else (1 - f) * a + f * b) * np.array([1, 1, 1.5, 1], "f4")).argmax(1)
+    c = np.nan_to_num((b if a is None else (1 - f) * a + f * b) * np.array([1, 1, 1.5, 1.5], "f4")).argmax(1)
     return np.where((c == 2) & (t > 273.65), 0, np.where((c == 0) & (t < 272.6), 2, c))      # freezing rain needs freezing air, and rain at 31 F and below freezes
 rtma = lambda h: (lambda v: f"{extra.RTMA}/rtma2p5.{v:%Y%m%d}/rtma2p5.t{v:%H}z.2dvaranl_ndfd.grb2_wexp")(run + timedelta(hours=h))
 def newest():
@@ -161,6 +169,7 @@ class Fresh:
         try:
             with Pool(4, feeds.fresh) as P: P.map(read, range(1, 19), chunksize=1)
             with Pool(2) as P: C = dict(P.map(step, range(3, 19, 3), chunksize=1))
+            snow_all(C, 18)
             z = value
             for e in (6, 12, 18):
                 P6 = halves(C[e]["q"], C[e]["parts"]); hrs = range(e - 5, e + 1); w = {h: hourly(z, h, P6) for h in hrs}; q = sum(w.values())
@@ -196,12 +205,12 @@ def make(new=0, seen=0):
     with Pool(4, feeds.fresh) as P: P.map(read, range(1, LAST + 1), chunksize=1)
     say("read")
     with Pool(2) as P: C = dict(P.map(step, range(3, LAST + 1, 3), chunksize=1))
-    say("steps")
+    say("steps"); snow_all(C, LAST); say("snowfall")
     ends = [e for e in range(24, LAST + 1, 6)]; w4 = lambda e: range(e - 18, e + 1, 6)
     with Pool(2) as P: O = dict(P.map(odds, [(e, [C[x]["sum"] for x in w4(e)], sum(C[x]["snow"] for x in w4(e))) for e in ends], chunksize=1))
     say("odds")
     T = {}; tot = snow = ice = 0; z = lambda k, h: value(k, h); S6 = {}
-    def own(k, h): a, b_, f = around(h, LAST); return z("h_" + k, h) + (1 - f) * C[a]["c_" + k] + f * C[b_]["c_" + k]
+    def own(k, h): a, b_, f = around(h, LAST); return z({"gust": "h_gu"}.get(k, "h_" + k), h) + (1 - f) * C[a]["c_" + k] + f * C[b_]["c_" + k]
     try: F = Fresh(new)
     except Exception as x: print("not freshened:", type(x).__name__, str(x)[:200], flush=True); new, F = 0, Fresh(0)
     try: seen and F.measure(seen, lambda h: (own("t2", h), np.minimum(own("t2", h), own("d2", h))))

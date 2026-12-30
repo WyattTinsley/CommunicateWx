@@ -331,7 +331,7 @@ function meteo(){
   }
   // our own models: what they are made from, the same words as under their maps
   const ownNote=()=>{const m=S.m.cmp?SRM.find(x=>x.src==="aimodel"):S.m;if(!m||m.src!=="aimodel")return[];
-    return[h("p",{class:"note"},[(m.id==="cwxai"?"Daily highs and lows use our temperatures, with the GFS's for the hours in between. Gusts and CAPE cover the first 3 days. ":"")+"CommunicateWeather AI is our own experimental model, not an official forecast. Made from "+(m.id==="cwxhr"?"NOAA and ECMWF":"NOAA, ECMWF, DWD and Canadian")+" open data (CC BY 4.0), modified. ",...(m.id==="cwxai"?["Late versions of a run include Google WeatherNext 3, © 2024-6 Google LLC: experimental data, not validated or approved for real world use. ",h("a",{href:"aimodel.html#google",text:"About Google's data"})]:[])])]}
+    return[h("p",{class:"note"},[(m.id==="cwxai"?"Daily highs and lows use our temperatures, with the GFS's for the hours in between. Gusts and CAPE cover the first 3 days. ":m.fresh?`The hours ahead were brought up to date with the ${new Date(tagMs(m.fresh)).toLocaleString([],{weekday:"short",hour:"numeric"})} HRRR and measured temperatures. `:"")+"Temperatures include how much each airport usually differs from our map. CommunicateWeather AI is our own experimental model, not an official forecast. Made from "+(m.id==="cwxhr"?"NOAA and ECMWF":"NOAA, ECMWF, DWD and Canadian")+" open data (CC BY 4.0), modified. ",...(m.id==="cwxai"?["Late versions of a run include Google WeatherNext 3, © 2024-6 Google LLC: experimental data, not validated or approved for real world use. ",h("a",{href:"aimodel.html#google",text:"About Google's data"})]:[])])]}
   // ---- Short-range: one model hour by hour, or the HRRR, RRFS and NBM on the same time line
   const SRC=[["Hour by hour",[["sr_all","Everything",""],["sr_temp","Temperature","°F"],["sr_rain","Rain and snow","in"],["sr_wind","Wind and gusts","mph"],["sr_cloud","Cloud cover","%"]]]],SRF=SRC[0][1];
   async function drawShort(){
@@ -555,7 +555,7 @@ function meteo(){
     const m=S.m,E=m.ensmeteo,a=find(S.ap);if(!a)return;
     const okv=c=>!E.vars||E.vars.includes(EVAR(c[0])),ch=EFLAT.find(c=>c[0]===S.ch&&okv(c))||EFLAT.find(okv)||EFLAT[0],tz=a.tz,v=EVAR(ch[0]);
     const W=1000,L=62,R=20,Tp=14,pw=W-L-R;
-    let svg,note="Each line or row is one ensemble member at the nearest model grid point (not a station observation). Snow uses a 10:1 snow-to-liquid ratio.";
+    let svg,note="Each line or row is one ensemble member at the nearest model grid point (not a station observation). Snow uses a 10:1 snow-to-liquid ratio.";const own=m.id==="cwxaiens"?" Our ensemble puts NOAA's GEFS (G), the Euro ensemble (E) and the Euro AI ensemble (A) together, with each model's usual temperature miss taken out. An experimental model, not an official forecast. Made from NOAA and ECMWF open data (CC BY 4.0), modified.":"";
     const fmtRun=ms=>{const r=new Date(ms);return`${String(r.getUTCHours()).padStart(2,"0")}z ${r.getUTCMonth()+1}/${r.getUTCDate()}`};
     const run=tagMs(E.tag);
     try{
@@ -584,7 +584,7 @@ function meteo(){
     stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${m.name} ${m.res}`})," Init "+fmtRun(run)+" • ",h("b",{text:`${ch[3]==="Member View & Mean"?"Member View & Mean – ":ch[3]==="Multi-run"?"Multi-run ":ch[3]==="Spread"?"Spread – ":""}${ch[1]} (${ch[2]})`})]),
       h("div",{},[h("b",{text:a.n})," • "+S.ap+` [${Math.abs(a.lat).toFixed(4)}°${a.lat>=0?"N":"S"}, ${Math.abs(a.lon).toFixed(4)}°W${a.el!=null?", "+a.el+"ft elev":""}]`]),
       h("div",{text:`Nearest ${m.res} grid point on land · ${E.n} members · times shown in ${tz.replace("_"," ")}`})]),
-      ...(svg?[h("div",{class:"mwrap"},[svg,tip])]:[]),h("p",{class:"note",text:note}));
+      ...(svg?[h("div",{class:"mwrap"},[svg,tip])]:[]),h("p",{class:"note",text:note+own}));
     S.pos={lat:a.lat,lon:a.lon};
   }
   // ---- Ensemble charts in the site's own editorial style (cream or dark panel, headline written from the numbers).

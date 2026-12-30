@@ -91,6 +91,23 @@ class Store:
     def drop(s, K):
         for i in range(0, len(K), 900): s.c.delete_objects(Bucket=s.b, Delete={"Objects": [{"Key": s.p + k} for k in K[i:i + 900]], "Quiet": True})
 
+NH = None                                                      # hemi.py, making the rest of the hemisphere beside this program
+def around(maps, H, prefix=""):
+    """Leaves our finished hours for hemi.py, which draws the whole northern hemisphere around them at low priority."""
+    global NH
+    try:
+        for h in H:
+            f = f"{J.dir}/d/us{h}.npz"
+            if not os.path.exists(f): np.savez(f + ".part.npz", **{k: v.values[::2, ::2].astype("f4") for k, v in maps.Run.load(J.run, h, set(maps.Run.fields)).items()}); os.replace(f + ".part.npz", f)
+        if NH is None: import subprocess; NH = subprocess.Popen(["nice", "-n", "15", sys.executable, "-u", os.path.join(os.path.dirname(os.path.abspath(__file__)), "hemi.py"), J.stage, f"{J.run:%Y%m%d%H}", prefix])
+    except Exception as e: print("no hemisphere:", type(e).__name__, str(e)[:150], flush=True)
+def around_done(minutes=25):
+    """The last thing a run does: let the hemisphere finish."""
+    if NH is None: return
+    open(f"{J.dir}/d/us.done", "w").close()
+    try: NH.wait(minutes * 60)
+    except Exception: NH.kill(); print("the hemisphere took too long", flush=True)
+
 KEEP = 3                                                       # runs kept online
 def publish(st, new):
     """Uploads the new maps, then points the page at them (live.json), then deletes what nobody can open any more."""
@@ -149,7 +166,7 @@ def main():
         except Exception as e: model.NEW = None; model.learned.cache_clear(); print("using the models in the repo:", type(e).__name__, str(e)[:100], flush=True)
     if st: recent.prepare(st, run)
     if os.environ.get("PART"): return team.help_out(st, J, int(os.environ["PART"]))
-    if stage == "live": R = live(st, maps, time.time() + 190 * 60)
+    if stage == "live": R = live(st, maps, time.time() + 190 * 60, a[2])
     else:
         while m := J.missing():
             if time.time() - t > 100 * 60: raise SystemExit(f"still not out after 100 minutes: {m}")
@@ -160,7 +177,7 @@ def main():
         print("extras read", round(time.time() - t), "s", flush=True)
         with Pool(4) as P: R = build(P, J.hours); P.map(more.combine, [(h, R[h]["t2"]) for h in J.hours])
         print("built", round(time.time() - t), "s", flush=True)
-        maps.R = R; maps.totals(); parts = team.ask(st, J, R, a[2]) if st and stage != "early" else []
+        maps.R = R; maps.totals(); around(maps, J.hours, a[2]); parts = team.ask(st, J, R, a[2]) if st and stage != "early" else []
         for n in range(8, len(J.hours), 8) if stage == "early" else ():      # this one is about being first: online 8 hours at a time
             e = maps.make(maps.Run, J.hours[:n], states=False); print("drawn to hour", J.hours[n - 1], round(time.time() - t), "s", flush=True)
             if st and not publish(st, [e]): break
@@ -176,9 +193,9 @@ def main():
         st.put(f"score/{run:%Y%m%d%H}-{stage}.npz", score.pack(J, R), "application/octet-stream"); score.update(st); recent.keep(st, run, R)
         try: import grade; M = {h: more.final(h) for h in J.hours}; grade.save(st, "cwxai", run, stage, J.hours, maps.LAT, maps.LON, lambda h: {"t": R[h]["t2"], "u": M[h].get("u10"), "v": M[h].get("v10"), "p": R[h]["pr"]})
         except Exception as e: print("not handed to the scorecard:", type(e).__name__, str(e)[:100], flush=True)
-    print("done in", round(time.time() - t), "s", flush=True)
+    around_done(); print("done in", round(time.time() - t), "s", flush=True)
 
-def live(st, maps, end):
+def live(st, maps, end, prefix=""):
     """Draws the hours as the GFS and AI GFS post them, a few at a time, and puts each batch online."""
     R = {}; bad = 0
     while len(R) < len(J.hours) and time.time() < end:
@@ -200,7 +217,7 @@ def live(st, maps, end):
             if bad > 5: raise
             time.sleep(20); continue
         finally: signal.alarm(0)
-        R = Q
+        R = Q; around(maps, H, prefix)
         json.dump([e], open(f"{J.dir}/new.json", "w")); print(f"{now():%H:%M:%S}Z drawn to hour {H[-1]}", flush=True)
     if len(R) < len(J.hours): print("stopped at", len(R), "hours", flush=True)
     else:
