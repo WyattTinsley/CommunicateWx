@@ -11,8 +11,9 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 SITE, WWW, VENDOR = HERE.parent / "site", HERE / "www", HERE / "vendor"
-FILES = ["phone.css", "phone.js", "smooth.js", "forecast.js", "learn.js", "places.json", "zips.json", "tides.json", "brief.js", "logo-app.svg", "wyatt-sm.jpg"]
+FILES = ["phone.css", "phone.js", "smooth.js", "forecast.js", "learn.js", "places.json", "zips.json", "tides.json", "ak.json", "brief.js", "logo-app.svg", "wyatt-sm.jpg"]
 SCANS = "https://unidata-nexrad-level3.s3.amazonaws.com"   # the nearest radar's own scans (scope.js)
+MRMS = "https://noaa-mrms-pds.s3.amazonaws.com"             # radar for Alaska, Hawaii, Puerto Rico and Guam (north.js)
 EPA = "https://data.epa.gov"                               # the UV index (more.js)
 TIDES = "https://api.tidesandcurrents.noaa.gov"         # tides and water temperature (beach.js)
 REPORTS = "https://alerts.communicatewx.com:8443"           # what people see outside (outside.js)
@@ -20,7 +21,7 @@ CONNECT = "https://communicatewx.com/data/"
 # "app:" is the app's own address (Web.swift). Its /_maps/ path is fetched by Swift, because the map server only answers web pages from communicatewx.com.
 CSP = ("default-src 'none'; script-src app: 'self'; style-src app: 'self' 'unsafe-inline'; font-src app: 'self'; "
        "img-src app: 'self' data: blob: https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov; "
-       f"connect-src app: 'self' {CONNECT} https://api.weather.gov https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov {SCANS} {EPA} {TIDES} {REPORTS}")
+       f"connect-src app: 'self' {CONNECT} https://api.weather.gov https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov {SCANS} {MRMS} {EPA} {TIDES} {REPORTS}")
 
 ANDROID = "--android" in sys.argv
 FILES += ["visnorm.json"]   # each month's usual visibility (more.js)
@@ -39,9 +40,9 @@ def sub(pattern, new, text):
 
 
 def app_script():
-    """phone.js with extras.js, picks.js, forecast-tab.js, touch.js, week.js, scope.js, more.js, beach.js, sun.js, score.js, outside.js, brief.js and drive.js inside its block, after its last function and before it starts drawing."""
+    """phone.js with extras.js, picks.js, forecast-tab.js, touch.js, week.js, scope.js, north.js, more.js, beach.js, sun.js, score.js, outside.js, brief.js and drive.js inside its block, after its last function and before it starts drawing."""
     t = (SITE / "phone.js").read_text()
-    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "scope.js", "more.js", "beach.js", "sun.js", "score.js", "outside.js", "brief.js", "drive.js"))
+    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "scope.js", "north.js", "more.js", "beach.js", "sun.js", "score.js", "outside.js", "brief.js", "drive.js"))
     t = sub(r"(?=\n// ---- start: a town already picked)", "\n" + extras, t)
     t = sub(r"\n    try\{const j=await J\(IEM\+\"/data/gis/images/4326/hrrr/refp_1080.*?(?=P\.now=P\.length-1;)", "\n    try{const F=await futureHours();", t)
     # The website's map pictures are Esri's, which need a paid plan in an app: here the background is a plain color with state and county lines.
@@ -74,7 +75,7 @@ if "--web" in sys.argv:
     shim = """window.cwxTest=1;try{localStorage.setItem("cwxapp1.added","test")}catch(e){}
 window.webkit={messageHandlers:{native:{postMessage:async o=>o.k==="push"?"0".repeat(64):null}}};
 """
-    h = sub(r"connect-src 'self'", f"connect-src 'self' {SCANS} {EPA} {TIDES} {REPORTS}", h)
+    h = sub(r"connect-src 'self'", f"connect-src 'self' {SCANS} {MRMS} {EPA} {TIDES} {REPORTS}", h)
     js = shim + sub(r'const MAPS="/_maps"', 'const MAPS="https://maps.communicatewx.com"', app_script())
     css = (HERE / "extras.css").read_text() + (SITE / "brief.css").read_text()
     # Named by what is in them, or a phone keeps the old files for up to 4 hours after an update.

@@ -17,7 +17,7 @@ import base64, collections, datetime as dt, hashlib, http.server, io, json, os, 
 from zoneinfo import ZoneInfo
 import numpy as np, requests
 from PIL import Image
-import alerts_key
+import alerts_key, radar
 
 STATE = pathlib.Path(os.environ.get("CWX_STATE", "/var/lib/cwx"))
 PORT = int(os.environ.get("ALERTS_PORT", "8443"))
@@ -341,10 +341,36 @@ class Radar:
     def spot(self, la, lo): return (55 - la) / .01 - .5, (lo + 130) / .01 - .5
 
 
+# Alaska, Hawaii, Puerto Rico and Guam have their own mosaics, which only this program and the app (ios/north.js) read: NOAA's name, cells across and down, cells to a degree, west, north
+AREAS = {"ALASKA": (5000, 2200, 100, -176, 72), "HAWAII": (2600, 2200, 200, -164, 26), "CARIB": (3000, 1500, 100, -90, 25), "GUAM": (2000, 1800, 200, 140, 18)}
+AREA = {"AK": "ALASKA", "HI": "HAWAII", "PR": "CARIB", "VI": "CARIB", "GU": "GUAM", "MP": "GUAM"}
+
+class AreaRadar:
+    """The newest scan of one of AREAS, read from NOAA. The same questions as Radar."""
+    REFL, FLAG = "MergedReflectivityQComposite_00.50", "PrecipFlag_00.00"
+
+    def __init__(self, area, now):
+        nx, ny, self.per, self.west, self.north = AREAS[area]; self.size, self.k = (ny, nx), self.per / 100
+        K, F = (radar.scans(p, now - 2400, area) for p in (self.REFL, self.FLAG)); self.t = max(K, default=0)
+        if now - self.t > 900: raise ValueError("the scans are late")
+        old = min((x for x in K if x < self.t - 240), key=lambda x: abs(self.t - x - radar.SPAN), default=None); fl = min(F, key=lambda x: abs(x - self.t), default=None)
+        def grid(key): a, *s = radar.read(key, (nx, ny)); return np.clip((radar.lut(*s) + 10) * 3.5, 0, 255).astype("u1")[a]
+        g = grid(K[self.t]); self.mv = np.zeros((-(-ny // STEP), -(-nx // STEP), 2)) if old is None else radar.motion(radar.small(grid(K[old])), radar.small(g), self.t - old)
+        a, *s = radar.read(F[fl], (nx, ny)); f = np.rint(np.clip(radar.lut(*s), -9, 200)).astype("i2")[a]
+        g[f <= 0] = 0; self.g, self.f = g, f == 3                 # only what NOAA says reaches the ground
+
+    def spot(self, la, lo): return (self.north - la) * self.per - .5, (lo - self.west) * self.per - .5
+
+    def around(self, y, x, r):
+        r *= self.k; c = np.s_[max(0, int(y - r)):max(0, int(y + r) + 1), max(0, int(x - r)):max(0, int(x + r) + 1)]
+        b = self.g[c] / 3.5 - 10; return b, bool(b.size and self.f[c][self.g[c] > 0].mean() > .5) if (self.g[c] > 0).any() else None
+
+
 def starts(R, la, lo, now):
     """(minutes until it starts, at most, "Rain" or "Snow", how hard), or None when nothing is coming in the next 35 minutes; ("wet",) when it already falls."""
     y, x = R.spot(la, lo)
-    if not (60 <= y < NY - 60 and 60 <= x < NX - 60): return None
+    ny, nx = getattr(R, "size", (NY, NX))
+    if not (60 <= y < ny - 60 and 60 <= x < nx - 60): return None
     vx, vy = R.mv[min(R.mv.shape[0] - 1, int(y // STEP)), min(R.mv.shape[1] - 1, int(x // STEP))]; age = (now - R.t) / 60
     def falls(m):
         b, sn = R.around(y - vy * (m + age), x - vx * (m + age), 1.5 + .08 * m); wet = b >= (8 if sn else 18)
@@ -425,7 +451,7 @@ def shift_note(p, was, new, c, now):
 
 # ------------------------------------------------------------------ the loops
 class Sender:
-    def __init__(self, store, apple): self.store, self.apple, self.scan = store, apple, 0
+    def __init__(self, store, apple): self.store, self.apple, self.scan, self.areas = store, apple, 0, {}
 
     def deliver(self, token, note, what):
         ok = self.apple.send(token, note)
@@ -445,13 +471,14 @@ class Sender:
                 if ok is None: break
         return n
 
-    def soon(self, R, now):
+    def soon(self, R, now, area=None):
         """Not sent again at that place until it has been dry for 90 minutes. Checked on Dec 25 2026 against what the radar showed next: it came
         true about 4 times in 5, usually a few minutes early. Waiting for a second scan to agree didn't make it righter and missed more."""
         n = 0; seen = {}
         for f in self.store.phones():
             if not f["soon"] or quiet(f, now): continue
             for p in f["places"]:
+                if AREA.get(p["st"]) != area: continue
                 k = (p["la"], p["lo"])
                 if k not in seen: seen[k] = starts(R, *k, now)
                 hit, what = seen[k], f"soon|{p['id']}"
@@ -525,6 +552,13 @@ class Sender:
                 self.scan = S[-1][0]; n = self.soon(Radar(S[-1]), now)
                 if n: log(n, "rain or snow soon sent")
         except Exception as e: log("rain or snow soon failed:", type(e).__name__, str(e)[:200]); traceback.print_exc()
+        for area in {AREA.get(p["st"]) for f in self.store.phones() if f["soon"] for p in f["places"]} - {None}:
+            if now - self.areas.get(area, 0) < 230: continue
+            self.areas[area] = now
+            try:
+                n = self.soon(AreaRadar(area, now), now, area)
+                if n: log(n, "rain or snow soon sent,", area)
+            except Exception as e: log("rain or snow soon failed:", area, type(e).__name__, str(e)[:200])
 
 
 def main():
