@@ -281,14 +281,18 @@ def draw(T, stage, st=None, parts=(), part=0):
         def more(): maps.models.plain_regions(); maps.models.REGIONS.update({k: dict(label=l, group="US Regions", ext=x, proj="lcc", size=(9, 6.9), params=maps.models.REGION_PARAMS, maxh=maps.models.REGION_MAXH) for k, (l, x) in WEST.items()})
         maps.models.build_regions = more
     S = source(T); S.hours = J.hours; work = maps.Path(DIR) / "maps"; key = f"team/{run:%Y%m%d%H}-{stage}/"
-    if part or parts: maps.draw(S, J.hours[part::N], states=False)
-    if part: st.put(f"{key}{part}.tar", team.pack([f for f in work.rglob("*") if f.is_file() and f.name != "run.txt"], work), "application/x-tar"); return None
-    left = {p: J.hours[p::N][::-1] for p in parts}; patience = time.time() + 90
-    while parts:                                                    # a slow helper's hours get drawn here too, last ones first, until it delivers
-        for p in [p for p in parts if st.keys(f"{key}{p}.tar")]: team.unpack(st.get(f"{key}{p}.tar"), work); parts.remove(p); print("got part", p, flush=True)
-        if parts and time.time() < patience: time.sleep(10); continue
-        if parts: p = parts[0]; h, left[p] = left[p][:4], left[p][4:]; print("drawing for part", p, h, flush=True); maps.draw(S, sorted(h), states=False)
-        parts = [p for p in parts if left[p]]
+    halves_ = lambda p: (J.hours[p::N][:4], J.hours[p::N][4:])
+    if part:                                                        # delivers in two halves, so that nothing gets drawn twice
+        sent = set()
+        for i, H in enumerate(halves_(part)):
+            maps.draw(S, H, states=False); F = [f for f in work.rglob("*") if f.is_file() and f.name != "run.txt" and (f, f.stat().st_mtime_ns) not in sent]; sent.update((f, f.stat().st_mtime_ns) for f in F); st.put(f"{key}{part}{i}.tar", team.pack(F, work), "application/x-tar")
+        return None
+    if parts: maps.draw(S, J.hours[0::N], states=False)
+    left = {(p, i) for p in parts for i in (0, 1)}; patience = time.time() + 150
+    while left:                                                     # a slow helper's hours get drawn here too, last ones first, until it delivers
+        for p, i in [x for x in left if st.keys(f"{key}{x[0]}{x[1]}.tar")]: team.unpack(st.get(f"{key}{p}{i}.tar"), work); left.remove((p, i)); print("got part", p, "half", i + 1, flush=True)
+        if left and time.time() < patience: time.sleep(5); continue
+        if left: p, i = max(left, key=lambda x: (sum(y[0] == x[0] for y in left), x[1])); print("drawing for part", p, "half", i + 1, flush=True); maps.draw(S, halves_(p)[i], states=False); left.discard((p, i))
     if st: st.drop(st.keys("team/"))
     return maps.make(S, J.hours, states=False)
 N = 4                                                           # machines that draw one run, when GitHub has room
