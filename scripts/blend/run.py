@@ -15,7 +15,7 @@ import multiprocessing; from multiprocessing import Pool
 multiprocessing.set_start_method("fork"); os.environ.setdefault("OMP_NUM_THREADS", "1")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from feeds import *
-import extra, model, more, ptype, towns, wnext
+import extra, model, more, ptype, recent, towns, wnext
 from model import blend, bias, pmm, sm
 WT = np.cos(np.deg2rad(LAT))[:, None]; STAGES = ("early", "live", "first", "full"); FMOD = ("gfs", "ifs", "aifs")
 now = lambda: datetime.now(timezone.utc).replace(tzinfo=None)
@@ -75,7 +75,7 @@ def estimate(h):
         for k in ("msl", "z5"): C[k] = lively(C[k], o[k][M]) if h > 72 else C[k]
         e = min(h / 192, .5) if h <= 240 else .5 + .3 * min((h - 240) / 96, 1); q = lambda a: a / max(float(a.mean()), 1e-6); p = (1 - e) * q(B["pr"]) + e * q(A["pr"]); g = .5 * float(np.clip((h - 120) / 120, 0, 1))      # late in the run the heaviest amounts are toned down: nobody knows them that well
         C["pr"] = (1 - g) * pmm(p, o["pr"][M]) + g * p * float(o["pr"][M].mean()) if h > 48 else B["pr"]; B = C
-    return h, {k: B[k].astype("f4") for k in KEYS}
+    B["t2"] = B["t2"] + recent.gap(v, h); return h, {k: B[k].astype("f4") for k in KEYS}
 def build(P, H): return dict(P.map(estimate, H, chunksize=1))
 
 class Store:
@@ -147,6 +147,7 @@ def main():
     if st:
         try: import learn; learn.fresh(st, f"{J.dir}/learned")  # what it learned from its own misses since (once a month)
         except Exception as e: model.NEW = None; model.learned.cache_clear(); print("using the models in the repo:", type(e).__name__, str(e)[:100], flush=True)
+    if st: recent.prepare(st, run)
     if os.environ.get("PART"): return team.help_out(st, J, int(os.environ["PART"]))
     if stage == "live": R = live(st, maps, time.time() + 190 * 60)
     else:
@@ -170,8 +171,9 @@ def main():
         if J.fam and ok: maps.member_totals(); new.append(maps.make(maps.Ens, J.hours)); print("ensemble drawn", round(time.time() - t), "s", flush=True); st and publish(st, new[1:])
         json.dump(new, open(f"{J.dir}/new.json", "w"))
     if len(R) == len(J.whole): towns.world(st, J, R, maps, more, STAGES)
+    if J.fam and len(R) == len(J.whole): towns.members(st, J, maps)
     if st and len(R) == len(J.hours):
-        st.put(f"score/{run:%Y%m%d%H}-{stage}.npz", score.pack(J, R), "application/octet-stream"); score.update(st)
+        st.put(f"score/{run:%Y%m%d%H}-{stage}.npz", score.pack(J, R), "application/octet-stream"); score.update(st); recent.keep(st, run, R)
         try: import grade; M = {h: more.final(h) for h in J.hours}; grade.save(st, "cwxai", run, stage, J.hours, maps.LAT, maps.LON, lambda h: {"t": R[h]["t2"], "u": M[h].get("u10"), "v": M[h].get("v10"), "p": R[h]["pr"]})
         except Exception as e: print("not handed to the scorecard:", type(e).__name__, str(e)[:100], flush=True)
     print("done in", round(time.time() - t), "s", flush=True)

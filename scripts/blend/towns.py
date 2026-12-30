@@ -1,10 +1,11 @@
 """Numbers for every airport from our own models, for the Meteograms page: one file per state, laid out like the other models' (models.write_meteo).
 
 They go online after the maps and never hold them up: a run that can't be read here only misses its charts."""
-import json, os, time, numpy as np
+import gzip, json, os, time, numpy as np
 from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from feeds import FAM
 KEEP = 4                                                        # runs kept, for the charts that compare runs
 ALL = ("d2m", "u10", "v10", "gust", "cape", "pwat", "tcc", "t700", "t925")
 def highs(J, more, h, t):
@@ -48,7 +49,7 @@ def put(st, models, mid, run, stage, order, points, where):
     st.put("live.json", json.dumps(L, separators=(",", ":"))); st.drop([k for k in st.keys(f"meteo/{mid}/") if k.split("/")[2] not in runs]); print("town files online,", len(F), "states,", round(time.time() - b), "s", flush=True)
 def carry(new, old):
     """A new live.json entry keeps pointing at the newest town files until its own are ready."""
-    for k in ("mruns", "mst", "mbase", "meteo", "hourly"):
+    for k in ("mruns", "mst", "mbase", "meteo", "hourly", "ensmeteo"):
         if old and k in old: new[k] = old[k]
 def world(st, J, R, maps, more, order):
     """Our 16-day run."""
@@ -58,6 +59,25 @@ def world(st, J, R, maps, more, order):
         for h in sorted(R): F = maps.Run.load(J.run, h, need); F.update({k: maps.da(v) for k, v in highs(J, more, h, t).items()}); P[h] = at_airports(m, values(m, F), J.run + timedelta(hours=h), 0)
         put(st, m, "cwxai", J.run, J.stage, order, P, J.dir)
     except Exception as e: print("no town files:", type(e).__name__, str(e)[:200], flush=True)
+def members(st, J, maps):
+    """Every member of our ensemble at the airports: one squeezed file per state and variable, laid out like the other ensembles' (ens.write_points).
+    To hour 360, where the Euro's members stop."""
+    m = maps.models; b = time.time()
+    try:
+        import sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        import ens as E; airports(m); la, lo = (np.array([a[k] for a in m.AIRPORTS]) for k in ("lat", "lon")); names = np.array([f"{'GEA'[f]}{(FAM[:i] == f).sum() + 1}" for i, f in enumerate(FAM)]); P = {}
+        for h in (h for h in J.hours if h <= 360):
+            o, ok = J.ens(h); iy, ix, _, _ = m._grid_idx(maps.da(o["t2"][0]), la, lo); g = {k: v[ok][:, iy, ix].astype("f4") for k, v in o.items()}; gap = fix(m, J.run + timedelta(hours=h), 0) / 1.8
+            P[h] = {"_members": names[ok], "t2m": g["t2"] + gap, "t850": g["t85"], "z500": g["z5"], "apcp": g["pr"], "snow": g["pr"] * maps.kind(g["t2"], g["t85"])[0]}
+        d = Path(J.dir) / "towns-ens"; e = E.write_points("cwxaiens", J.run, d, P, m.AIRPORTS); tag = e["tag"]; F = [f for f in d.rglob("*.json")]; print("members at the airports:", len(F), "files,", round(time.time() - b), "s", flush=True)
+        if not st: return
+        def up(f): z = gzip.compress(f.read_bytes(), 6); st.c.put_object(Bucket=st.b, Key=f"{st.p}ens/{f.relative_to(d)}", Body=z, ContentType="application/json", ContentEncoding="gzip", CacheControl="public, max-age=300"); return len(z)
+        with ThreadPoolExecutor(8) as X: n = sum(X.map(up, F))
+        L = json.loads(st.get("live.json") or b'{"models":[]}'); x = next((x for x in L["models"] if x["id"] == "cwxaiens"), None)
+        if not x or (x.get("ensmeteo") or {}).get("tag", "") > tag: return
+        runs = sorted({tag, *((x.get("ensmeteo") or {}).get("runs") or [])}, reverse=True)[:3]; x["ensmeteo"] = {**e, "runs": runs}; st.put("live.json", json.dumps(L, separators=(",", ":")))
+        st.drop([k for k in st.keys("ens/") if k.split("/")[2] not in runs]); print("members at the airports online,", round(n / 1e6), "MB,", round(time.time() - b), "s", flush=True)
+    except Exception as e: print("no member files:", type(e).__name__, str(e)[:200], flush=True)
 def short(st, S, run, stage, order, hours, m, where):
     """The short-range run, hour by hour."""
     try: airports(m); put(st, m, "cwxhr", run, stage, order, {h: at_airports(m, values(m, S.load(run, h, None)), run + timedelta(hours=h), 1) for h in hours}, where)
