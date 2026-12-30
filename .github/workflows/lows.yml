@@ -1,5 +1,6 @@
-name: Low tracks
+name: Low tracks and measured amounts
 # scripts/lows.py: every GEFS and Euro ensemble member's low pressure centers, for Low tracks on the Models page.
+# Also scripts/measured.py: measured rain and snow in 6-hour pieces, for Forecast or real on the same page.
 # Looks twice an hour for a finished run (a run takes about 15 seconds to make); does nothing when there is none.
 on:
   schedule:
@@ -24,5 +25,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11", cache: pip, cache-dependency-path: .github/workflows/lows.yml }
-      - run: pip install boto3 requests numpy scipy eccodes
+      - run: pip install boto3 requests numpy scipy eccodes xarray netCDF4
       - run: python -u scripts/lows.py
+      - if: always()
+        run: python -u scripts/measured.py

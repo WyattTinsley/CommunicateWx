@@ -6,6 +6,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 ## December 30, 2026
 
 - **The Models map moves much more smoothly.** Dragging and zooming no longer redraw every border, county and label each frame: a copy is slid along and everything is drawn sharp again when you stop. The mouse wheel and the zoom buttons glide. On a test computer with no graphics chip it went from about 3 frames a second to about 18 (site/imap.js).
+- **Forecast or real: measured rain and snow.** On a rain or snow total, Compare > Forecast or real switches between what the model said and what was measured since that run began (NOAA MRMS and NOHRSC, scripts/measured.py).
 - **Low tracks on the Models page.** Under Compare: every GEFS and Euro ensemble member's low pressure centers with their paths and pressures, to day 10 (scripts/lows.py, .github/workflows/lows.yml).
 - **New on the Models page, under Compare:** two models with a line you drag, what the newest run changed from an earlier one, the real radar for an hour that has passed, and save a loop as a video or GIF in wide, square or tall. A tapped spot can show its sounding too (site/implus.js, site/imap.js, site/tools.js).
 - **Social stats: fixed the empty app part.** A browser could keep the page's old scripts for up to 4 hours after an update. The social pages now load the scripts that belong to them (scripts/build.py), and the two menus sit side by side (site/stats.css).
