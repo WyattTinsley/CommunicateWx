@@ -103,5 +103,5 @@ const strip2=document.createElement("button");strip2.id="ws";strip2.hidden=true;
 
 // ---- one-tap jumps from Today
 {const h=B.hours;B.hours=c=>h(c).replace("</section>",`<button class="btn q" data-act="fall" style="margin-top:12px;min-height:44px">Every hour, every number</button></section>`);const w=B.week;B.week=c=>{const K=weekD(c).map(([p])=>dkey(p[6],c.tz));let i=0;return w(c).replace(/<\/p><\/details>/g,()=>`</p><button class="btn q" data-fg="${K[i++]}" style="margin-bottom:12px;min-height:44px">See this day</button></details>`)}}
-{const a=openAlert;openAlert=v=>{a(v);const h=$("#sheet .sh");if(h&&!FAR(by(v.split("|")[0])))h.lastElementChild.insertAdjacentHTML("beforebegin",`<button class="btn q" data-act="aradar">${ic("radar",20)}See it on the radar</button>`);alertAt=v.split("|")[0]}}
+{const a=openAlert;openAlert=v=>{a(v);const h=$("#sheet .sh");if(h&&!NORAD(by(v.split("|")[0])))h.lastElementChild.insertAdjacentHTML("beforebegin",`<button class="btn q" data-act="aradar">${ic("radar",20)}See it on the radar</button>`);alertAt=v.split("|")[0]}}
 let alertAt="";ACT.aradar=()=>{close();S.mode="radar";S.us=false;go({city:S.places[alertAt]?alertAt:S.city,tab:"radar",sub:""})};

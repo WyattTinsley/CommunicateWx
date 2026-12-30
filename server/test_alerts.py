@@ -71,6 +71,11 @@ class T(unittest.TestCase):
     def test_failed_send_is_tried_again(self):
         self.store.save(phone()); a = Fake(False); s = alerts.Sender(self.store, a); s.alerts([warning()], time.time()); a.answer = True; s.alerts([warning()], time.time()); s.alerts([warning()], time.time()); self.assertEqual(len(a.out), 2)
 
+    def test_soon_other_radars(self):
+        self.store.save(phone(places=[{"id": "anchorage-ak", "n": "Anchorage", "st": "AK", "la": 61.22, "lo": -149.9}])); a = Fake(); s = alerts.Sender(self.store, a); now = time.time()
+        s.soon(Sky(18), now); self.assertEqual(a.out, [])                            # the lower 48's radar says nothing about Alaska
+        s.soon(Sky(18), now, "ALASKA"); self.assertEqual(len(a.out), 1); self.assertIn("Anchorage, AK", a.out[0]["body"])
+
     def test_soon(self):
         now = time.time(); self.assertIn(alerts.starts(Sky(18), 42.9, -78.9, now)[0], (20,)); self.assertIsNone(alerts.starts(Sky(60), 42.9, -78.9, now)); self.assertEqual(alerts.starts(Sky(0), 42.9, -78.9, now), ("wet",))
         self.store.save(phone()); a = Fake(); s = alerts.Sender(self.store, a)

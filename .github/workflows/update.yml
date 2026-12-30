@@ -86,7 +86,7 @@ jobs:
   # when a US model needs the room. See scripts/europe.py.
   europe:
     needs: [plan, shard]
-    if: ${{ !cancelled() && needs.plan.outputs.europe == 'true' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     continue-on-error: true
@@ -96,7 +96,12 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          EUROPE: ${{ needs.plan.outputs.europe }}
         run: |
+          # Alaska, Hawaii and more models over Europe (scripts/areas.py): it looks itself if anything is due
+          n=0; for s in queued in_progress; do n=$((n + $(gh api "repos/$REPO/actions/workflows/areas.yml/runs?status=$s&per_page=5" -q '.workflow_runs | length'))); done
+          if [ "$n" -eq 0 ]; then gh api -X POST "repos/$REPO/actions/workflows/areas.yml/dispatches" -f ref=main -f "inputs[after]=$GITHUB_RUN_ID" && echo "Alaska and the rest started"; fi
+          if [ "$EUROPE" != "true" ]; then exit 0; fi
           for s in queued in_progress; do
             n=$(gh api "repos/$REPO/actions/workflows/europe.yml/runs?status=$s&per_page=5" -q '.workflow_runs | length')
             if [ "$n" -gt 0 ]; then echo "Europe is already being drawn"; exit 0; fi

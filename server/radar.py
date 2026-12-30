@@ -73,17 +73,17 @@ def drop(name):
 
 
 # ------------------------------------------------------------------ NOAA's files
-def scans(product, since):
+def scans(product, since, area="CONUS"):
     """{time: key} of a product's scans newer than `since`."""
     out = {}
     for day in {dt.datetime.fromtimestamp(x, dt.timezone.utc).strftime("%Y%m%d") for x in (since, time.time())}:
-        pre = f"CONUS/{product}/{day}/"; mark = dt.datetime.fromtimestamp(since, dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
+        pre = f"{area}/{product}/{day}/"; mark = dt.datetime.fromtimestamp(since, dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
         r = WEB.get(SRC, params={"list-type": 2, "prefix": pre, "start-after": f"{pre}MRMS_{product}_{mark}"}, timeout=20); r.raise_for_status()
         for k, a, b in re.findall(r"<Key>([^<]+_(\d{8})-(\d{6})\.grib2\.gz)</Key>", r.text):
             out[int(dt.datetime.strptime(a + b, "%Y%m%d%H%M%S").replace(tzinfo=dt.timezone.utc).timestamp())] = k
     return out
 
-def read(key):
+def read(key, size=(NX, NY)):
     """One MRMS file as (whole numbers, reference, scale): value = (reference + number * 2^E) / 10^D. MRMS packs its grid as
     a PNG inside the GRIB file; opening that directly takes a quarter of the memory of a full GRIB decode."""
     r = WEB.get(SRC + key, timeout=40); r.raise_for_status(); b = gzip.decompress(r.content)
@@ -91,7 +91,7 @@ def read(key):
     p = 16; ref = e = d = None
     while b[p:p + 4] != b"7777":
         n, sec = struct.unpack(">IB", b[p:p + 5])
-        if sec == 3 and struct.unpack(">II", b[p + 30:p + 38]) != (NX, NY): raise ValueError("the grid changed size")
+        if sec == 3 and struct.unpack(">II", b[p + 30:p + 38]) != size: raise ValueError("the grid changed size")
         if sec == 5:
             if struct.unpack(">H", b[p + 9:p + 11])[0] != 41: raise ValueError("not packed as PNG any more")
             ref = struct.unpack(">f", b[p + 11:p + 15])[0]; e, d = [(-1 if x & 0x8000 else 1) * (x & 0x7FFF) for x in struct.unpack(">HH", b[p + 15:p + 19])]
@@ -117,7 +117,7 @@ def snow(key):
 
 
 # ------------------------------------------------------------------ how the rain moves
-def small(g): return g.reshape(NY // 2, 2, NX // 2, 2).mean((1, 3), dtype="f4").astype("u1")
+def small(g): return g.reshape(g.shape[0] // 2, 2, g.shape[1] // 2, 2).mean((1, 3), dtype="f4").astype("u1")
 
 def motion(a, b, sec):
     """East and south speed (cells a minute) every STEP cells, by sliding pieces of the older picture over the newer one.
