@@ -1,0 +1,29 @@
+name: Locked forecasts
+# Seals every model's forecast before the weather happens and grades it afterward (scripts/proof.py, rules on site/grading.html).
+# The site builds start it at the start of the evening window (last job of update.yml); this timer is the backup and does the grading.
+on:
+  schedule:
+    - cron: "7 0,1,2,3,4 * * *"       # the lock window, 00 to 05 UTC. Nothing happens when today's lock is there
+    - cron: "40 15,17,21 * * *"       # yesterday's climate reports are in
+  workflow_dispatch:
+concurrency: { group: proof, cancel-in-progress: false }
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+      R2_BUCKET: wyattsweather
+      R2_PUBLIC_URL: https://maps.communicatewx.com
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install boto3 requests pillow fonttools brotli
+      - run: python scripts/checks/test_proof.py
+      - run: python scripts/proof.py

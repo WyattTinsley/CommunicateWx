@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" class="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How We Grade Weather Models | CommunicateWeather</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://cdn.jsdelivr.net 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc=' 'sha256-Izghq9oVwDYztT/zKQ5VDPSF49tUa0r9pEfH6D39RA4='; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://maps.communicatewx.com https://api.weather.gov https://mesonet.agron.iastate.edu; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="newlook.css" id="nlcss"><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="CommunicateWeather">
+<meta name="description" content="The rules behind the CommunicateWeather scoreboard: when forecasts are locked, how the time stamps work, what counts as closest, and where to download every number.">
+<link rel="canonical" href="https://communicatewx.com/grading.html"><meta name="theme-color" content="#f2a900">
+<meta property="og:type" content="website"><meta property="og:site_name" content="CommunicateWeather">
+<meta property="og:title" content="How We Grade Weather Models | CommunicateWeather"><meta property="og:description" content="The rules behind the CommunicateWeather scoreboard: when forecasts are locked, how the time stamps work, what counts as closest, and where to download every number.">
+<meta property="og:url" content="https://communicatewx.com/grading.html"><meta property="og:image" content="https://communicatewx.com/og-image.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="CommunicateWeather: Weather you can actually understand.">
+<meta name="twitter:card" content="summary_large_image">
+<!-- Cloudflare Web Analytics --><script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "a2f5c33cd68d4f8496d407dfa640a5ee"}'></script><!-- End Cloudflare Web Analytics -->
+<link rel="expect" href="#cwx-built" blocking="render">
+</head>
+<body class="home aboutpg guidepg" data-page="guide" data-title="How we grade" data-blurb="">
+<main id="app">
+<section class="ab-sec ab-legal legalpg">
+  <h1>How we grade weather models</h1>
+  <p class="lede">We run our own AI weather model and grade it against the big ones. You shouldn't have to take our word for the results, so here are the rules, every number, and a way to check that nothing was changed afterward. The results are on the <a href="scoreboard.html">scoreboard</a>.</p>
+
+  <h2>When forecasts are locked</h2>
+  <p>Once a day, in the evening, we take the newest finished forecast of every model that is on file at that moment and put them all in one file: the next seven days, for 114 towns in the lower 48 states. A forecast only counts if the file was sealed before 05:00 UTC, which is midnight Eastern Standard Time, before the first day in it begins. If we miss that, the lock isn't graded.</p>
+  <p>Everyone is locked at the same moment. Some models come out sooner after their start time than others, and that counts in their favor, the way it does in real life.</p>
+
+  <h2>How you know we didn't change it</h2>
+  <p>The file's fingerprint (its SHA-256) goes to two outside time stamp services, DigiCert and FreeTSA. They sign it together with the time. If one digit in the file changes, the signature no longer fits. Each file also holds the fingerprint of the one before it, so a file can't be swapped or left out quietly.</p>
+  <p>To check one yourself, download the forecasts and the DigiCert stamp from the <a href="scoreboard.html#locks">list of locks</a> and run this on a Mac or Linux computer with OpenSSL. The certificate list is in a different place on some systems.</p>
+  <pre><code>openssl ts -verify -data 2026-12-31.json -in 2026-12-31.digicert.tsr -CAfile /etc/ssl/certs/ca-certificates.crt
+openssl ts -reply -in 2026-12-31.digicert.tsr -text</code></pre>
+  <p>The first line answers "Verification: OK". The second shows the time it was signed.</p>
+
+  <h2>What we check it against</h2>
+  <p>The National Weather Service's official daily climate report for each town: the high, the low, rain with melted snow, and snowfall. We read them through Iowa State University's Iowa Environmental Mesonet. We grade the morning after, about 10:40 AM Eastern, and pick up corrected reports for three days. A town whose report is missing a number is left out for that number.</p>
+
+  <h2>What gets graded</h2>
+  <ul>
+    <li><strong>Highs and lows:</strong> how many degrees the forecast was off, on average.</li>
+    <li><strong>Rain:</strong> how many inches it was off, on the days and towns where 0.10 inch or more fell or any model forecast it. Dry days that everyone got right would only hide the misses.</li>
+    <li><strong>Snow:</strong> the same, where 1 inch or more fell or was forecast.</li>
+  </ul>
+  <p>Models are always compared on exactly the same towns and days. A model is only ranked when it has a forecast for at least 80% of them. We don't name a winner with fewer than 60 graded highs or lows, or 30 for rain or snow. Models closer than 0.05 degrees, 0.005 inch of rain or 0.05 inch of snow share the win.</p>
+  <p>The weekly report card runs Monday to Sunday and is final the Monday after. Weeks we lose stay up.</p>
+
+  <h2>Storms</h2>
+  <p>A storm is called by a rule, not by us. When at least two forecasts show 4 inches of snow, or 1.5 inches of rain, in the next two days at three or more towns within 350 miles of each other, the call goes into that evening's locked file. It covers three days and includes nearby towns where any forecast has at least an inch of snow or half an inch of rain. Afterward every called storm is graded, whether we did well or not.</p>
+
+  <h2>What isn't perfect</h2>
+  <ul>
+    <li><strong>The day.</strong> Every model's day runs from 06:00 to 06:00 UTC, midnight to midnight Central Standard Time. The official reports use each town's own midnight. That can matter by an hour or two near the coasts, the same for every model.</li>
+    <li><strong>Highs and lows between model times.</strong> We read most models every 6 hours, which misses the warmest part of the afternoon. For those we fill the gap with the GFS's own high and low, moved by how much warmer or colder that model is than the GFS. Our 16-day model is handled the same way.</li>
+    <li><strong>Snow.</strong> Our model has its own snowfall forecast. For the others we use 10 inches of snow per inch of water, the usual way on weather maps, which can be too much or too little. The National Weather Service forecasts snow itself. The locked files also have the Kuchera method where we have it.</li>
+    <li><strong>One point per town.</strong> A model's number is for its grid square near the airport, which can be miles wide.</li>
+    <li><strong>We have two models in this,</strong> a 16-day one and a short-range one. When we say "our AI model" we mean the 16-day one.</li>
+    <li><strong>Our model uses the others.</strong> It learns from the GFS, the European models and more, and combines them. It couldn't exist without the public forecasts it's graded against.</li>
+    <li><strong>These are 114 airports,</strong> not the whole country, and one week is a small sample.</li>
+  </ul>
+
+  <h2>Get the numbers</h2>
+  <p>Every locked file, time stamp and graded number is on the <a href="scoreboard.html#locks">scoreboard</a>. The graded files are spreadsheets with the forecast and the measurement side by side. You're welcome to use them if you say where they came from. The program that does the grading is <a href="https://github.com/WyattTinsley/CommunicateWx/blob/main/scripts/proof.py">public too</a>.</p>
+  <p>Found a mistake, or think a rule is unfair? Email <a href="mailto:CommunicateWx@gmail.com">CommunicateWx@gmail.com</a>. If a rule changes, the change and its date go on this page.</p>
+
+  <h2>The other grades on the scoreboard</h2>
+  <p>The live grades and the closest model in your town come from an older, simpler check: every hour of each model run against the airport's reading, counted from the run's start time. The first hours of a run have already happened by the time any model is online, so those grades are useful for comparing models but aren't locked forecasts. The test results at the top are from past weather.</p>
+</section>
+</main>
+<script src="learn.js"></script><script src="app.js"></script><i id="cwx-built" hidden></i></body></html>

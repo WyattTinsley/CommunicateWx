@@ -22,6 +22,22 @@ final class WidgetTests: XCTestCase {
         }
     }
 
+    func testCanada() async throws {
+        let w = try await Weather.fetch(Town(n: "Toronto", st: "ON", la: 43.7064, lo: -79.3986, s: "on-143"))
+        XCTAssertGreaterThan(w.hours(from: Date()).count, 15)
+        XCTAssertNotNil(w.low)
+        XCTAssertFalse(w.hours[0].sky.isEmpty)
+        let page = #"{"properties":{"hourlyForecastGroup":{"hourlyForecasts":[{"timestamp":"2026-12-30T02:00:00Z","temperature":{"value":{"en":-8}},"condition":{"en":"Snow"},"iconCode":{"value":30},"lop":{"value":{"en":70}}}]},"forecastGroup":{"forecasts":[{"temperatures":{"temperature":[{"class":{"en":"low"},"value":{"en":-10}}]}}]}}}"#
+        let alerts = #"{"features":[{"properties":{"alert_name_en":"wind warning","status_en":"ended"}},{"properties":{"alert_name_en":"snowfall warning","status_en":"issued","event_end_datetime":"2099-01-01T00:00:00.000Z"}}]}"#
+        let c = try Weather.readCanada(w.town, page: Data(page.utf8), alerts: Data(alerts.utf8))
+        XCTAssertEqual(c.hours[0].temp, 18)
+        XCTAssertFalse(c.hours[0].day)
+        XCTAssertEqual(c.hours[0].chance, 70)
+        XCTAssertEqual(c.low, 14)
+        XCTAssertNil(c.high)
+        XCTAssertEqual(c.alert(at: Date()), "Snowfall Warning")
+    }
+
     @MainActor
     func testStormTimer() throws {
         let now = Date()

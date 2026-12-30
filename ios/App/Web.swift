@@ -1,4 +1,5 @@
 import SafariServices
+import StoreKit
 import WebKit
 import WidgetKit
 
@@ -85,6 +86,8 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         case "phone-settings":
             if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
             replyHandler(nil, nil)
+        case "store":   // the App Store country: outside tips are only allowed in the US store (App Review Guideline 3.1.1(a))
+            Task { replyHandler(await Storefront.current?.countryCode ?? "", nil) }
         case "bar":
             lightBar = value == "light"
             replyHandler(nil, nil)

@@ -125,7 +125,7 @@ function futureOn(m){if(m.fu)return m.fu;const fu=m.fu=new FutureRadar({pane:"ra
   seek(t&&!first?posAt(m,t):m.i)}}   // same time as before, even when the list has moved on an hour
 
 // ---- the town goes to the widgets
-{const d0=draw;let was="";draw=k=>{d0(k);const c=S.places[S.city],v=JSON.stringify(c?{n:c.n,st:c.st,la:c.la,lo:c.lo,c:S.c}:{});if(v!==was){was=v;native("town",v).catch(()=>{})}}}
+{const d0=draw;let was="";draw=k=>{d0(k);const c=S.places[S.city],v=JSON.stringify(c?{n:c.n,st:c.st,la:c.la,lo:c.lo,c:S.c,s:(W[S.city]||{}).cs}:{});if(v!==was){was=v;native("town",v).catch(()=>{})}}}
 
 // ---- alerts when the app is closed: the choices live here, server/alerts.py watches the weather and sends them
 const ALM={on:false,soon:true,types:["storm","winter","flood","other"],more:true,quiet:false,from:22,to:7,off:[],daily:false,dhour:7,shift:false};try{Object.assign(ALM,JSON.parse(localStorage.getItem("cwxapp1.push")||"{}"))}catch(e){}

@@ -1,4 +1,4 @@
-"""Alerts to iPhones that have the app closed: National Weather Service alerts, and rain or snow about to start.
+"""Alerts to iPhones that have the app closed: National Weather Service alerts (Environment Canada's in Canada, canada.py), and rain or snow about to start.
 
 watcher.py keeps it running; it waits for Apple's push key (server/alerts_key.py). Two parts in one process:
   sign-up   a small HTTPS server on port 8443, behind Cloudflare as alerts.communicatewx.com. The app posts the phone's
@@ -17,7 +17,7 @@ import base64, collections, datetime as dt, hashlib, http.server, io, json, os, 
 from zoneinfo import ZoneInfo
 import numpy as np, requests
 from PIL import Image
-import alerts_key, radar
+import alerts_key, canada, radar
 
 STATE = pathlib.Path(os.environ.get("CWX_STATE", "/var/lib/cwx"))
 PORT = int(os.environ.get("ALERTS_PORT", "8443"))
@@ -92,7 +92,7 @@ def clean(j):
         ZoneInfo(j["tz"]); places = []
         for p in j["places"][:12]:
             la, lo = float(p["la"]), float(p["lo"])
-            if not (-20 < la < 75 and (-180 <= lo < -60 or 130 < lo <= 180)) or not re.fullmatch(r"[a-z0-9-]{1,80}", p["id"]) or not re.fullmatch(r"[A-Z]{2}", p["st"]): raise ValueError("place")
+            if not (-20 < la < 84 and (-180 <= lo < -52 or 130 < lo <= 180)) or not re.fullmatch(r"[a-z0-9-]{1,80}", p["id"]) or not re.fullmatch(r"[A-Z]{2}", p["st"]): raise ValueError("place")
             places.append({"id": p["id"], "n": str(p["n"])[:60], "st": p["st"], "la": round(la, 2), "lo": round(lo, 2)})
         q = j.get("quiet"); q = [int(q[0]) % 24, int(q[1]) % 24] if q else None
         return {"token": j["token"], "tz": j["tz"], "places": places, "soon": bool(j["soon"]), "types": [t for t in TYPES if t in j["types"]], "more": bool(j["more"]), "quiet": q,
@@ -110,7 +110,7 @@ def clean_report(j):
     """A report with only what is expected in it: a number the phone made up for it, one of six choices and the middle of a town."""
     try:
         la, lo = float(j["la"]), float(j["lo"])
-        if not re.fullmatch(r"[0-9a-f]{32}", j["id"]) or j["kind"] not in ("", *OUTSIDE) or not (-20 < la < 75 and (-180 <= lo < -60 or 130 < lo <= 180)): raise ValueError("report")
+        if not re.fullmatch(r"[0-9a-f]{32}", j["id"]) or j["kind"] not in ("", *OUTSIDE) or not (-20 < la < 84 and (-180 <= lo < -52 or 130 < lo <= 180)): raise ValueError("report")
         return {"id": j["id"], "kind": j["kind"], "la": round(la, 2), "lo": round(lo, 2)}
     except ValueError: raise
     except Exception as e: raise ValueError(type(e).__name__)
@@ -232,8 +232,8 @@ class Apple:
 def family(event):
     e = event.lower()
     if re.search(r"tornado|thunderstorm|hurricane|tropical|typhoon|storm surge|extreme wind", e): return "storm"
-    if re.search(r"snow|blizzard|winter|ice storm|freezing|sleet", e): return "winter"
-    if re.search(r"flood|hydrologic", e): return "flood"
+    if re.search(r"snow|blizzard|winter|ice storm|freezing|flash freeze|sleet", e): return "winter"
+    if re.search(r"flood|hydrologic|rainfall", e): return "flood"
     return "other"
 
 def urgent(event): return bool(re.search(r"Tornado Warning|Flash Flood Warning|Extreme Wind Warning|Hurricane Warning|Storm Surge Warning|Tsunami Warning", event))
@@ -285,6 +285,7 @@ def alert_notes(store, prefs, A, now):
     for p in prefs["places"]:
         mine = None
         for a in A:
+            if canada.here(p) != bool(a.get("ca")): continue
             if not wanted(a["event"], prefs) or quiet(prefs, now) and not urgent(a["event"]): continue      # after quiet hours, one that still runs is sent then
             if a["geo"]: hit = inside(a["geo"], p["la"], p["lo"])
             else:
@@ -415,10 +416,21 @@ class Forecasts:
         r = WEB.get(f"{NWS}/points/{spot}", timeout=20); r.raise_for_status(); u = r.json()["properties"]["forecastGridData"]
         self.store.run("INSERT OR REPLACE INTO grid VALUES(?,?,?)", spot, u, int(time.time())); return u
 
-    def periods(self, p): return self._json(self.url(p) + "/forecast", 1200)["periods"]
+    def periods(self, p): return self.canada(p) if canada.here(p) else self._json(self.url(p) + "/forecast", 1200)["periods"]
+
+    def canada(self, p):
+        i, tz = canada.site(p); got = self.kept.get(i); now = time.time()
+        if got and now - got[0] < 1200: return got[1]
+        for last in (0, 1):
+            try: r = WEB.get(f"{canada.ECC}citypageweather-realtime/items/{i}?f=json", timeout=20); r.raise_for_status(); break
+            except Exception:
+                if last: raise
+                time.sleep(1)
+        self.kept[i] = (now, canada.periods(r.json()["properties"], tz)); return self.kept[i][1]
 
     def day(self, p, day, tz):
-        """(high in F, snow in inches) for one local day; None for what the forecast doesn't reach."""
+        """(high in F, snow in inches) for one local day; None for what the forecast doesn't reach, and for snow in Canada, where the forecast has no amounts to compare."""
+        if canada.here(p): return next((x["temperature"] for x in self.canada(p) if x["isDaytime"] and dt.datetime.fromisoformat(x["startTime"]).date() == day), None), None
         q = self._json(self.url(p), 3000); a = dt.datetime.combine(day, dt.time(), tz).timestamp(); b = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), tz).timestamp()
         hi = next((v["value"] * 1.8 + 32 for v in q["maxTemperature"] if v["value"] is not None and dt.datetime.fromtimestamp(span(v)[0], tz).date() == day), None)
         S = [(*span(v), v["value"] or 0) for v in q["snowfallAmount"]]
@@ -451,7 +463,7 @@ def shift_note(p, was, new, c, now):
 
 # ------------------------------------------------------------------ the loops
 class Sender:
-    def __init__(self, store, apple): self.store, self.apple, self.scan, self.areas = store, apple, 0, {}
+    def __init__(self, store, apple): self.store, self.apple, self.scan, self.areas, self.ca = store, apple, 0, {}, 0
 
     def deliver(self, token, note, what):
         ok = self.apple.send(token, note)
@@ -470,6 +482,15 @@ class Sender:
                 ok = self.deliver(f["token"], note, note["what"]); n += bool(ok)
                 if ok is None: break
         return n
+
+    def canada(self, now):
+        """Canada's alerts, every two minutes while a phone has a place there. Their names have no number in them, so one that has been over for 6 hours is forgotten and the next one is sent."""
+        if now - self.ca < 110 or not any(canada.here(p) for f in self.store.phones() for p in f["places"]): return 0
+        A = canada.active(WEB, now); self.ca = now; on = {a["key"] for a in A}
+        for (what,) in self.store.run("SELECT DISTINCT what FROM sent WHERE what LIKE '%|ca|%'"):
+            if what.split("|", 1)[1] in on: self.store.run("UPDATE sent SET at=? WHERE what=?", int(now), what)
+        self.store.run("DELETE FROM sent WHERE what LIKE '%|ca|%' AND at<?", int(now) - 6 * 3600)
+        return self.alerts(A, now)
 
     def soon(self, R, now, area=None):
         """Not sent again at that place until it has been dry for 90 minutes. Checked on Dec 25 2026 against what the radar showed next: it came
@@ -546,6 +567,10 @@ class Sender:
             n = self.alerts(active(), now)
             if n: log(n, "alerts sent")
         except Exception as e: log("alerts failed:", type(e).__name__, str(e)[:200])
+        try:
+            n = self.canada(now)
+            if n: log(n, "alerts sent, Canada")
+        except Exception as e: log("Canada's alerts failed:", type(e).__name__, str(e)[:200])
         try:
             S = json.loads(stored("index.json"))["s"]
             if S and S[-1][0] != self.scan and now - S[-1][0] < 900:

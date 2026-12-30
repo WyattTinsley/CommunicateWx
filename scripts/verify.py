@@ -75,6 +75,7 @@ def model_entries(read=None):
             for t in tags: e["tags"].setdefault(t, []).append(f"{pre}meteo/{mid}/{t}")
             if m.get("tag") and m["tag"] >= e["newest"]:
                 done = bool(m.get("all_n")) and m.get("nh", 0) >= m["all_n"]
+                if m["tag"] > e["newest"] or not e.get("most"): e["most"] = bool(m.get("all_n")) and m.get("nh", 0) >= m["all_n"] - 1      # all but the last hour: enough for proof.py
                 e["done"] = done if m["tag"] > e["newest"] else (e["done"] or done); e["newest"] = m["tag"]
     return out
 
@@ -93,12 +94,13 @@ def snapshot(mid, tag, folders, states, read=None):
                 A = (J.get("airports") or {}).get(icao)
                 if not A: continue
                 V = A.get("v") or {}; n = len(J["hours"])
-                ap[icao] = {"t": V.get("t2m") or [None] * n, "w": V.get("wind") or [None] * n, "p": V.get("apcp") or [None] * n, "h": J["hours"]}
+                ap[icao] = {"t": V.get("t2m") or [None] * n, "w": V.get("wind") or [None] * n, "p": V.get("apcp") or [None] * n,
+                            "q": V.get("qpft") or [None] * n, "s": V.get("snow") or [None] * n, "h": J["hours"]}     # q, s: running totals of rain and snow (proof.py)
         if not ap: continue
         for a in ap.values():                                   # line every airport up on the longest hour list
             if a["h"] != hours:
                 pos = {h: i for i, h in enumerate(a["h"])}
-                for k in "twp": a[k] = [a[k][pos[h]] if h in pos else None for h in hours]
+                for k in "twpqs": a[k] = [a[k][pos[h]] if h in pos else None for h in hours]
             del a["h"]
         cand = {"model": mid, "tag": tag, "run": run or tag_time(tag).isoformat(), "hours": hours, "ap": ap}
         if best is None or len(hours) > len(best["hours"]): best = cand
