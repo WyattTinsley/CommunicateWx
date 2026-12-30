@@ -192,7 +192,7 @@ def request(s3):
 def serve(store):
     """Cloudflare talks to this over HTTPS and checks the certificate (its "Full (strict)" setting)."""
     Signup.store = store; web = http.server.ThreadingHTTPServer(("", PORT), Signup)
-    c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(CERT, STATE / "alerts-tls.pem"); web.socket = c.wrap_socket(web.socket, server_side=True, do_handshake_on_connect=False)
+    c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.minimum_version = ssl.TLSVersion.TLSv1_2; c.load_cert_chain(CERT, STATE / "alerts-tls.pem"); web.socket = c.wrap_socket(web.socket, server_side=True, do_handshake_on_connect=False)
     threading.Thread(target=web.serve_forever, daemon=True).start()
 
 

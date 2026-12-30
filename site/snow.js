@@ -43,7 +43,7 @@ function chance(){const S=X.states,ST=D.st,me=myTown(),all=Object.keys(S.st).fil
   for(const s in US.st){if(!S.st[s])continue;const v=top(s)[2],o=OUT[s],[,cx,cy]=US.st[s];if(o)svg.append(el("line",{x1:cx,y1:cy,x2:o[0]-(o[0]>860?22:-4),y2:o[1]+(o[1]<70?6:-4),class:"sn-lead"}));svg.append(el("text",{x:o?o[0]:cx,y:o?o[1]:cy+(phone()?9:5),class:o?"sn-out":"sn-num",fill:o?"":chOf(v)[2],"data-s":s},(o?s+" ":"")+v+"%"))}
   svg.append(mark);svg.addEventListener("click",e=>{const s=e.target.getAttribute&&e.target.getAttribute("data-s");if(s&&S.st[s]){on=s;draw()}});
   const sel=h("select",{"aria-label":"State",onchange(){on=sel.value;draw()}},all.slice().sort((a,b)=>NM[a]<NM[b]?-1:1).map(s=>h("option",{value:s,text:NM[s]})));
-  function draw(){const L=S.st[on],b=L[0],n=L.length;sel.value=on;mark.setAttribute("d",US.st[on][0]);
+  function draw(){const L=S.st[on],b=L[0];sel.value=on;mark.setAttribute("d",US.st[on][0]);
     const near=me&&me.id&&me.st===on&&L.find(r=>r[0]===me.id);
     pick.replaceChildren(...[h("p",{class:"ptl-sub",text:"You picked"}),h("p",{class:"sn-big",text:`${NM[on]}: ${b[2]}%`}),h("p",{class:"ptl-sub",text:b[2]?`Best odds: ${town(b[0],b[1])}${b[6]?`, most likely ${day(b[6],{weekday:"long"})} ${part(b[6])}`:""}`:"No model run has an inch of snow in any town here."}),
       ...(b[2]?[h("div",{class:"sn-two"},[["Most likely there",inch(b[4])],["High end",inch(b[5])]].map(([k,v])=>h("div",{},[h("span",{text:k}),h("b",{text:v})]))) ]:[]),

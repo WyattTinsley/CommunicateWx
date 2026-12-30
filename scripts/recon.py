@@ -3,7 +3,7 @@
 https://www.nhc.noaa.gov/archive/recon/{year}/ : AHONT1/AHOPN1 = flight data every 30 seconds (HDOB), REPNT2/REPPN2 = vortex
 messages (center fixes), REPNT3/REPPN3 = dropsondes. Formats: the National Hurricane Operations Plan, appendix G.
 """
-import datetime as dt, html, math, re, requests
+import datetime as dt, html, re, requests
 from concurrent.futures import ThreadPoolExecutor
 
 B = "https://www.nhc.noaa.gov/archive/recon"

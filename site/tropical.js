@@ -49,7 +49,7 @@ window.tropicalApp=async function(){
   function heads(){const ph=isPhone();
     head.replaceChildren(h("h1",{text:"Tropical"}),h("div",{class:"tr-tabs",role:"tablist","aria-label":"Tropical"},TABS.map(([k,l,sh])=>h("button",{role:"tab",type:"button","aria-selected":String(k===S.tab),text:ph?sh:l,onclick(){setTab(k)}}))),
       !S.rep&&S.storms.length?h("div",{class:"tr-active"},[h("span",{text:"Active storms"}),...S.storms.map(x=>pill(`${x.name} · ${basin(x.id)}`,x.id===S.id,()=>{S.id=x.id;S.sel=null;if(S.tab==="outlook")S.tab="storm";go()}))]):null);
-    bar.hidden=!S.rep;if(S.rep){const A=S.rep.adv,a=A[S.ri],mv=d=>{S.ri=Math.max(0,Math.min(A.length-1,S.ri+d));S.sel=null;go()};
+    bar.hidden=!S.rep;if(S.rep){const A=S.rep.adv,mv=d=>{S.ri=Math.max(0,Math.min(A.length-1,S.ri+d));S.sel=null;go()};
       bar.replaceChildren(h("b",{text:"Replay"}),h("span",{text:`Hurricane Isaias, October 2026. Real saved data, not a current storm.`}),
         h("div",{class:"tr-steps"},[h("button",{class:"tr-p",type:"button","aria-label":"Earlier advisory",disabled:!S.ri,text:"‹",onclick(){mv(-1)}}),...A.map((x,i)=>pill(new Date(x.t*6e4).toLocaleString([],{weekday:"short",hour:"numeric"}),i===S.ri,()=>{S.ri=i;S.sel=null;go()})),h("button",{class:"tr-p",type:"button","aria-label":"Later advisory",disabled:S.ri===A.length-1,text:"›",onclick(){mv(1)}})]),
         h("button",{class:"tr-link",type:"button",text:"Close the replay",onclick(){endReplay()}}))}
@@ -160,7 +160,7 @@ window.tropicalApp=async function(){
     while(v>=50){g.append(s("path",{d:`M0 ${y}L${L_*.42} ${y+1}L0 ${y+5}Z`}));y+=6.5;v-=50}while(v>=10){g.append(s("line",{x1:0,y1:y,x2:L_*.42,y2:y-3}));y+=3.8;v-=10}if(v>=5){if(y===-L_)y+=3.8;g.append(s("line",{x1:0,y1:y,x2:L_*.22,y2:y-1.6}))}return g}
   const barbIcon=(d,k,c,z)=>{const v=s("svg",{width:64,height:64,viewBox:"-32 -32 64 64"},[barb(d,k,dk()?"#0b121a":"#fff",z),barb(d,k,c,z)]);v.firstChild.setAttribute("stroke-width",4.5);return L.divIcon({className:"tr-barb",html:v,iconSize:[64,64]})};
 
-  function huntTab(){const R=S.R,D=S.D;
+  function huntTab(){const R=S.R;
     if(!R||!R.flights.length)return[card("tr-empty",[h("h2",{text:"No flights right now"}),note(S.id||S.rep?"No Hurricane Hunter plane has sent data from this storm in the last day and a half. Planes usually fly when a storm could threaten land.":"When Air Force and NOAA planes fly into a storm, their wind, pressure and dropsonde reports show up here within minutes of each site update. You can see a real set from October 2026 in the replay."),S.rep?null:h("button",{class:"tr-go",type:"button",text:"Open the replay",onclick(){startReplay("hunters")}})])];
     const F=R.flights,q=S.sel||(S.sel={f:Math.max(0,F.findIndex(f=>R.fixes.some(x=>x.ms===f.ms&&x.ac===f.ac)&&f.t1>R.at-12*60)),z:"pass",b:"barbs",t:"wind",off:new Set(),drop:null});
     const f=F[q.f]||F[0],fx=R.fixes.filter(x=>x.ms===f.ms&&x.ac===f.ac&&x.t<=f.t1),last=fx[fx.length-1];if(!last&&q.z==="pass")q.z="ten";
