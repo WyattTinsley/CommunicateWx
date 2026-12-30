@@ -811,13 +811,13 @@ function mjo(){
   const T=M.panels.filter(p=>p.group==="Tropics"),S=M.panels.filter(p=>p.group==="Stratosphere");
   const P=M.panels.filter(p=>p.group==="Teleconnections"),key=p=>p.title.split(" ")[0],rk=p=>/deterministic/.test(p.title)?0:/ensemble forecast/.test(p.title)?1:/observed/.test(p.title)?2:3;
   const EN=M.panels.filter(p=>p.group==="ENSO"),names=["AO","NAO","PNA","AAO"].filter(n=>P.some(p=>key(p)===n)).concat(EN.length?["ENSO"]:[]);
-  const subs=[...new Set(T.map(p=>p.tab||"Other"))].concat(window.mjoAI?["Our AI"]:[]),hash=decodeURIComponent(location.hash.slice(1));
+  const subs=[...new Set(T.map(p=>p.tab||"Other"))].concat(window.mjoAI?["Our AI","Extended"]:[]),hash=decodeURIComponent(location.hash.slice(1));
   let top=hash==="Stratosphere"?"Stratosphere":(hash==="Teleconnections"||names.includes(hash))?"Teleconnections":"MJO",sub=subs.includes(hash)?hash:subs[0],tsel=names.includes(hash)?hash:names[0];
   const box=h("div");app.append(h("h1",{text:"MJO & Teleconnections"}),glossify(h("p",{class:"lede",text:"The slow patterns that steer the weather weeks ahead: the MJO in the tropics, the stratosphere over the pole, and the big pressure patterns (AO, NAO, PNA) and ENSO."})),box);
   const tops=["MJO","Stratosphere"].concat(names.length?["Teleconnections"]:[]);
   function draw(){
     box.replaceChildren(tabbed(tops,top,n=>{top=n;location.hash=n==="MJO"?sub:n==="Teleconnections"?tsel:n;draw()},true));
-    if(top==="MJO"&&sub==="Our AI")box.append(tabbed(subs,sub,n=>{sub=n;location.hash=n;draw()}),window.mjoAI());
+    if(top==="MJO"&&(sub==="Our AI"||sub==="Extended"))box.append(tabbed(subs,sub,n=>{sub=n;location.hash=n;draw()}),window.mjoAI(sub==="Extended"?"ext":""));
     else if(top==="MJO")box.append(tabbed(subs,sub,n=>{sub=n;location.hash=n;draw()}),sub==="Phase Composites"?glossify(h("div",{class:"lede mjoc"},[
         h("p",{text:"What the MJO usually does to US weather. Each map set averages 30 years (1979-2008) of days when the MJO was in each of its 8 phases, for one 3-month season. Use the slider to change the season; it opens on this one."}),
         h("p",{},[h("b",{text:"Left side, composites: "}),"the typical anomaly in each phase. Orange and red are warmer (or wetter) than normal, blue colder (or drier)."]),
