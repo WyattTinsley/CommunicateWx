@@ -14,7 +14,7 @@ permissions:
 jobs:
   mjo:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 170      # it waits for a late Euro, up to 2 h 20
     env:
       R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
       R2_BUCKET: wyattsweather

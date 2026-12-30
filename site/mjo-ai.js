@@ -1,6 +1,6 @@
 // Our own MJO forecast on mjo.html ("Our AI" tab). scripts/blend/mjo.py writes aimodel/mjo/live.json once a day. Three looks as tabs
 // (Wyatt's pick, Dec 29 2026): every ensemble member as a line, one day at a time, and the share of members in each phase by day.
-window.mjoAI=function(){
+window.mjoAI=function(which){
   const NS="http://www.w3.org/2000/svg",E=(n,a={},t)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e};
   const box=h("div",{class:"mjai"}),PL=["over Africa and the Atlantic","over the western Indian Ocean","over the eastern Indian Ocean","over western Indonesia","over eastern Indonesia","over the western Pacific","over the central Pacific","over the Americas"];
   const PS=["Africa, Atlantic","W. Indian Ocean","E. Indian Ocean","W. Indonesia","E. Indonesia","W. Pacific","Central Pacific","Americas"];
@@ -63,6 +63,21 @@ window.mjoAI=function(){
         ...tab2("live","Average miss, live forecasts",n=>`${n} forecasts graded so far, each saved the day it was made and never changed.`),...tab2("test","Average miss, test forecasts",n=>`${n} days in November and December 2026, made afterwards. Each one overlaps the next, so this is a small test.`),
         h("p",{class:"note",text:"The miss is the distance on the chart between the forecast and what happened. The circle is 1 from the center to its edge. No change means the MJO stays where it was. The Euro ends at day 15."}),h("p",{class:"note",text:D.credit||""})])]};
     V.push(old2);
+    // the "Extended" section, mjoAI("ext"): weeks 3 to 6 as odds (Wyatt, Dec 30 2026)
+    const AR=[["Weak",[0]],["Indian Ocean (phases 2, 3)",[2,3]],["Indonesia (4, 5)",[4,5]],["Pacific (6, 7)",[6,7]],["Americas, Africa (8, 1)",[8,1]]],WK=D.ext?.weeks||[],part=(o,ix)=>ix.reduce((n,i)=>n+o[i],0),r0=n=>Math.round(n);
+    const span=w=>{const a=fmt(w.from,0),b=fmt(w.to,0);return a+" to "+(a.split(" ")[0]===b.split(" ")[0]?b.split(" ")[1]:b)},trust=w=>w.gain>=.1?"Useful":w.gain>=.04?"A little":"Very low";
+    const far2=()=>{
+      if(!WK.length)return[h("p",{class:"note",text:D.ext===undefined?"The extended forecast starts with the next daily update.":"The extended forecast isn’t in this update, because NOAA’s climate model was late or incomplete. It comes back with the next daily update."})];
+      const f=WK[0],l=WK.at(-1),[svg,G]=frame(`MJO phase diagram, weeks ${f.week} to ${l.week}. ${WK.map(w=>`${span(w)}: ${r0(w.odds[0])} percent chance of a weak MJO`).join(". ")}.`);
+      G.append(path(D.past,"mj-p"),path([now,...D.ours.slice(0,17)],"mj-o rest"),path([D.ours[16],...WK.map(w=>w.mean)],"mj-o"),E("circle",{cx:X(now[0]),cy:Y(now[1]),r:6,class:"mj-now"}));svg.append(E("text",{x:c,y:Y(-1)-8,class:"mj-w"},"weak"));
+      dates(svg,G,WK.map(w=>[X(w.mean[0]),Y(w.mean[1]),`Week ${w.week}`]),[[X(now[0])-8,Y(now[1])-8,16,16]]);
+      const wk=WK.map(w=>part(w.odds,[0])),big=AR.slice(1).map(([t,ix])=>[t,part(f.odds,ix),part(f.usual,ix)]).sort((a,b)=>(b[1]-b[2])-(a[1]-a[2]))[0];
+      const row=([t,ix])=>h("tr",{},[h("th",{scope:"row",text:t}),...WK.map(w=>{const o=r0(part(w.odds,ix)),u=r0(part(w.usual,ix));return h("td",{class:o-u>=5?"best":""},[`${o}%`,h("small",{text:`usual ${u}%`})])})]);
+      return[svg,h("div",{class:"mjai-s"},[h("h2",{text:wk.every(n=>n>=40)?`Leaning weak through ${fmt(l.to,0)}`:`Weeks ${f.week} to ${l.week}`}),
+        h("p",{text:`${span(f)}: a ${r0(wk[0])}% chance the MJO is weak (usually ${r0(f.usual[0])}% at this time of year).${big[1]-big[2]>=4?` If it isn’t, the area most favored is ${big[0].replace(/ \(.*/,"").replace("Americas, Africa","the Americas and Africa").replace(/^(Indian|Pacific)/,"the $1")}, ${r0(big[1])}% against a usual ${r0(big[2])}%.`:""}`}),
+        h("div",{class:"mj-ex"},h("table",{class:"mj-tb"},[h("thead",{},h("tr",{},[h("th",{scope:"col",text:"Where it is"}),...WK.map(w=>h("th",{scope:"col"},[`Week\u00a0${w.week}`,h("small",{text:span(w)})]))])),h("tbody",{},[...AR.map(row),h("tr",{class:"mj-tr"},[h("th",{scope:"row",text:"Trust it?"}),...WK.map(w=>h("td",{text:trust(w)}))])])])),
+        h("p",{class:"note",text:`Tested on past runs left out of the training: week ${f.week} odds were ${r0(f.gain*100)}% better than the usual odds. Weeks ${WK[1].week} to ${l.week} were ${Math.max(...WK.slice(1).map(w=>r0(w.gain*100)))>0?`at most ${Math.max(...WK.slice(1).map(w=>r0(w.gain*100)))}% better`:"no better"}. Read those as a hint, not a forecast.`}),
+        h("p",{class:"note",text:`From the ${fmt(D.run,0)} run. Week ${f.week} leans on the Euro, later weeks on NOAA’s climate model (CFS) and on how the MJO moved from 1998 to 2018. Experimental, not an official forecast. ${D.credit||""}`})])]};
     // the same page in plain English: a few lines for the tab that is open, and what the words mean
     const spot=i=>i?`the storms ${PL[i-1]} (phase ${i})`:"a weak MJO",hundred=n=>`${pct(n)} of every 100`,
       top=d=>{const o=count(d).map((n,i)=>[n,i]).sort((a,b)=>b[0]-a[0]);return`On ${fmt(D.run,d)}, ${hundred(o[0][0])} say ${spot(o[0][1])}`+(o[1][0]?` and ${pct(o[1][0])} say ${spot(o[1][1])}.`:".")};
@@ -72,9 +87,13 @@ window.mjoAI=function(){
       ()=>["The line with dates is what really happened. The yellow line is what we said ahead of time. The closer they are, the better the forecast was.","In the table, smaller numbers are better. For scale, the circle on the chart is 1 from its center to its edge."]];
     const DL=[["MJO","A large group of storms near the equator that moves east around the world, usually in one to two months."],["Weak","The storms aren’t well organized, so they have little say in US weather. On the chart, weak is inside the circle."],["Phase","Where the storms are now. Phase 2 is the western Indian Ocean, and phase 6 is the western Pacific. The Phase Composites tab shows what each phase usually does to US weather."],...(MD?[["Member",`One of the ${MB.length} versions of the ${src} forecast.`]]:[]),["Average","All the versions put together into one line."],...(D.fixed?[["Bias corrected",`The ${src} makes some of the same mistakes again and again. This line has them taken out.`]]:[]),["Day 10","Ten days into the forecast. The further out, the less sure it is."]];
     const weakNow=amp(now)<1,gist=`The MJO is a group of storms near the equator that slowly moves east around the world. When it’s strong, it can change US weather a week or two later. ${weakNow?"Right now it’s weak":`Right now it’s strong enough to matter, ${PL[ph(now)-1]}`}${D.ours.slice(0,15).every(v=>amp(v)<1)?`${weakNow?" and":", but"} we expect it to be weak through ${fmt(D.run,14)}, so don’t look to it for a big change in US weather.`:"."}`;
-    const how=h("div"),words2=h("details",{},[h("summary",{text:"What do the words mean?"}),h("dl",{},DL.flatMap(([a,b])=>[h("dt",{text:a}),h("dd",{text:b})]))]),
-      help=h("section",{class:"mj-help"},[h("div",{class:"mj-help2"},[h("div",{},[h("h2",{text:"In plain English"}),h("p",{text:gist})]),h("div",{},[h("h3",{text:"How to read this"}),how])]),words2]);
+    const how=h("div"),gistP=h("p",{text:gist}),words2=h("details",{},[h("summary",{text:"What do the words mean?"}),h("dl",{},DL.flatMap(([a,b])=>[h("dt",{text:a}),h("dd",{text:b})]))]),
+      help=h("section",{class:"mj-help"},[h("div",{class:"mj-help2"},[h("div",{},[h("h2",{text:"In plain English"}),gistP]),h("div",{},[h("h3",{text:"How to read this"}),how])]),words2]);
     const tabs=MD?h("div",{class:"mj-tabs",role:"tablist"},["Every member","Pick a day","Odds by day","Track record"].map((t,i)=>{const b=h("button",{type:"button",role:"tab",text:t});b.onclick=()=>{tab=i;draw()};return b})):null,card=h("div",{class:"mjai-two"});
+    if(which==="ext"){
+      const w=WK[0];gistP.textContent=w?`This looks further out than the daily forecast: ${span(w)} up to ${fmt(WK.at(-1).to,0)}. Nobody can say where the MJO will be on one exact day that far ahead, so each number is the chance for a whole week.`:gist;
+      how.replaceChildren(...(w?["In the table, compare each number with the usual one under it. A bigger number means the MJO is more likely than normal to be there that week.","The dots drift toward the middle of the chart with time. That doesn’t mean the MJO dies out. It means we know less, so the forecast leans on what usually happens."]:[]).map(t=>h("p",{text:t})));
+      card.replaceChildren(...far2());box.replaceChildren(help,card);return}
     function draw(){card.replaceChildren(...V[tab]());how.replaceChildren(...PLAIN[tab]().filter(Boolean).map(t=>h("p",{text:t})));if(tabs)[...tabs.children].forEach((b,i)=>b.setAttribute("aria-selected",String(i===tab)))}
     draw();box.replaceChildren(...(tabs?[tabs]:[]),help,card)
   }).catch(e=>{console.error("mjo",e);box.replaceChildren(h("p",{class:"note",text:"Our MJO forecast didn't load. Try again in a few minutes, or use the model tabs here."}))});

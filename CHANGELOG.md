@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **MJO forecast for weeks 3 to 6.** New Extended section next to Our AI on the MJO page: the chance of a weak MJO, or one over each part of the tropics, for each week, next to what is usual at that time of year, and how far to trust it. In tests week 3 was 16% better than the usual odds, weeks 4 to 6 at most 4% (scripts/blend/mjo.py, site/mjo-ai.js). The daily run also waits now when the Euro is late.
 - **Our AI models finish sooner, with the same numbers.** The short-range forecast part takes about 4 minutes instead of 12, and the last version of the 16-day run about 19 minutes instead of 44 (scripts/blend/quicktrees.py, hires.py, run.py).
 - **A broken page can't go live any more.** Every change is now checked first (each script can be read, no file is missing or cut off, every page opens on desktop and phone without a crash), and the site build checks again before publishing. If the newest pages have a mistake, the last good ones are published and the weather keeps updating (.github/workflows/check.yml, scripts/checks/check_site.py, open_pages.js).
 - **Leftovers cleaned out.** Unused code and old-design styles, 23 one-time test scripts, and the hidden /test/ copy of the site, whose home page has been live since Dec 29. Nothing looks different.
