@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **Our AI models finish sooner, with the same numbers.** The short-range forecast part takes about 4 minutes instead of 12, and the last version of the 16-day run about 19 minutes instead of 44 (scripts/blend/quicktrees.py, hires.py, run.py).
 - **What the accuracy numbers mean, in plain English.** The scoreboard and the Model accuracy page explain "off by 2.4°" with a sample forecast, 100 days as squares and five real days in Chicago. Cards with a number have a "What does it mean?" line to open (site/scores.js).
 - **Six new sections on the scoreboard:** a map of who was closest in each town, any two models head to head, how often a forecast is within 2, 3 or 5 degrees, our worst misses, the race by month, and every change we made to our model with its test result (site/model-changes.json).
 - **Model accuracy page redone:** dark look, plain model names, which forecast to trust in your town, how far ahead each model holds up, who runs warm or cold, who catches the rain, and who is best on hard days. The full tables are still there.
