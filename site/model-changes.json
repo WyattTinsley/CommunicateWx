@@ -1,6 +1,18 @@
 [
  {
   "date": "2026-12-30",
+  "title": "Ground and sky in the short-range model",
+  "added": true,
+  "say": "With snow cover, soil, sunshine and clouds, the temperature miss went from 2.00° to 1.97° in the test."
+ },
+ {
+  "date": "2026-12-30",
+  "title": "Rain from the hours before and after",
+  "added": false,
+  "say": "It placed the short-range model’s rain no better."
+ },
+ {
+  "date": "2026-12-30",
   "title": "Learning from 5,000 stations around the world",
   "added": true,
   "say": "Outside the US, the next day’s temperature miss went from 2.5° to 2.2° in the test. The US maps didn’t change."

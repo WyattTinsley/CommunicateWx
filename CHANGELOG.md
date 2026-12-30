@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **The short-range model looks at the ground and the sky.** Snow on the ground, wet soil, sunshine and cloud layers now help with temperature, dew point and gusts. In the test the average temperature miss went from 2.00 to 1.97 degrees and the dew point's from 2.19 to 2.15, better in all four parts of the test (scripts/blend/hires.py).
 - **Our 16-day model learned from 5,000 stations around the world.** Outside the US it was a plain mix of other models. Now its temperatures are corrected with 11 million real readings, day 1 miss 2.5 to 2.2 degrees in a test on days and places it hadn't seen (scripts/blend/world.py, hemi.py).
 - **MJO forecast for weeks 3 to 6.** New Extended section next to Our AI on the MJO page: the chance of a weak MJO, or one over each part of the tropics, for each week, next to what is usual at that time of year, and how far to trust it. In tests week 3 was 16% better than the usual odds, weeks 4 to 6 at most 4% (scripts/blend/mjo.py, site/mjo-ai.js). The daily run also waits now when the Euro is late.
 - **Our AI models finish sooner, with the same numbers.** The short-range forecast part takes about 4 minutes instead of 12, and the last version of the 16-day run about 19 minutes instead of 44 (scripts/blend/quicktrees.py, hires.py, run.py).
