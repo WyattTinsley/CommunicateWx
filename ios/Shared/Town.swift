@@ -4,6 +4,7 @@ import Foundation
 struct Town: Codable, Equatable {
     var n: String, st: String, la: Double, lo: Double
     var c = false   // Celsius
+    var s: String?  // in Canada: the city page its forecast is on
 
     private static let store = UserDefaults(suiteName: "group.com.communicateweather.app")
     static var saved: Town? {

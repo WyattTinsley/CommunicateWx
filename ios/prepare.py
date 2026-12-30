@@ -6,7 +6,7 @@ python ios/prepare.py --web   makes communicatewx.com/iphone-test.html instead: 
 so it can be tried without an iPhone app. The site build runs it, so it always has the newest phone app. No real alerts from there.
 
 python ios/prepare.py --android   makes the copy inside the Android app (android/) instead."""
-import hashlib, re, shutil, sys
+import hashlib, json, re, shutil, sys
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -16,12 +16,13 @@ SCANS = "https://unidata-nexrad-level3.s3.amazonaws.com"   # the nearest radar's
 MRMS = "https://noaa-mrms-pds.s3.amazonaws.com"             # radar for Alaska, Hawaii, Puerto Rico and Guam (north.js)
 EPA = "https://data.epa.gov"                               # the UV index (more.js)
 TIDES = "https://api.tidesandcurrents.noaa.gov"         # tides and water temperature (beach.js)
+CANADA = "https://api.weather.gc.ca https://geo.weather.gc.ca"   # forecasts, warnings and radar for Canada (canada.js)
 REPORTS = "https://alerts.communicatewx.com:8443"           # what people see outside (outside.js)
 CONNECT = "https://communicatewx.com/data/"
 # "app:" is the app's own address (Web.swift). Its /_maps/ path is fetched by Swift, because the map server only answers web pages from communicatewx.com.
 CSP = ("default-src 'none'; script-src app: 'self'; style-src app: 'self' 'unsafe-inline'; font-src app: 'self'; "
        "img-src app: 'self' data: blob: https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov; "
-       f"connect-src app: 'self' {CONNECT} https://api.weather.gov https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov {SCANS} {MRMS} {EPA} {TIDES} {REPORTS}")
+       f"connect-src app: 'self' {CONNECT} https://api.weather.gov https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov {SCANS} {MRMS} {EPA} {TIDES} {CANADA} {REPORTS}")
 
 ANDROID = "--android" in sys.argv
 FILES += ["visnorm.json"]   # each month's usual visibility (more.js)
@@ -32,6 +33,19 @@ if ANDROID:
     CSP = CSP.replace("app: 'self'", "https://communicatewx.com/_app/").replace("connect-src ", "connect-src https://maps.communicatewx.com ")
 
 
+def add_canada(folder, name=""):
+    """The US town list and map lines with Canada's added, and Canada's forecast places (canada.json, made by canada.py)."""
+    ca = json.loads((HERE / "canada.json").read_text())
+    put = lambda f, d: (folder / (name + f)).write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")))
+    put("places.json", sorted(json.loads((SITE / "places.json").read_text()) + ca["towns"], key=lambda p: -p[4]))   # biggest first
+    lines = json.loads((VENDOR / "lines.json").read_text())
+    for k in ("st", "hi", "rd"):
+        lines[k] += ca[k]
+    lines["tw"] = [[n, la, lo] for n, _, la, lo, size in ca["towns"] if size >= 20] + lines["tw"]
+    put("lines.json", lines)
+    put("ca.json", {"tz": ca["tz"], "sites": ca["sites"]})
+
+
 def sub(pattern, new, text):
     text, n = re.subn(pattern, lambda m: new, text, flags=re.S)
     if n != 1:
@@ -40,9 +54,9 @@ def sub(pattern, new, text):
 
 
 def app_script():
-    """phone.js with extras.js, picks.js, forecast-tab.js, touch.js, week.js, scope.js, north.js, more.js, beach.js, sun.js, score.js, outside.js, brief.js and drive.js inside its block, after its last function and before it starts drawing."""
+    """phone.js with extras.js, picks.js, forecast-tab.js, touch.js, week.js, scope.js, north.js, more.js, beach.js, sun.js, score.js, outside.js, brief.js, drive.js and canada.js inside its block, after its last function and before it starts drawing."""
     t = (SITE / "phone.js").read_text()
-    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "scope.js", "north.js", "more.js", "beach.js", "sun.js", "score.js", "outside.js", "brief.js", "drive.js"))
+    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "scope.js", "north.js", "more.js", "beach.js", "sun.js", "score.js", "outside.js", "brief.js", "drive.js", "canada.js"))
     t = sub(r"(?=\n// ---- start: a town already picked)", "\n" + extras, t)
     t = sub(r"\n    try\{const j=await J\(IEM\+\"/data/gis/images/4326/hrrr/refp_1080.*?(?=P\.now=P\.length-1;)", "\n    try{const F=await futureHours();", t)
     # The website's map pictures are Esri's, which need a paid plan in an app: here the background is a plain color with state and county lines.
@@ -75,14 +89,14 @@ if "--web" in sys.argv:
     shim = """window.cwxTest=1;try{localStorage.setItem("cwxapp1.added","test")}catch(e){}
 window.webkit={messageHandlers:{native:{postMessage:async o=>o.k==="push"?"0".repeat(64):null}}};
 """
-    h = sub(r"connect-src 'self'", f"connect-src 'self' {SCANS} {MRMS} {EPA} {TIDES} {REPORTS}", h)
+    h = sub(r"connect-src 'self'", f"connect-src 'self' {SCANS} {MRMS} {EPA} {TIDES} {CANADA} {REPORTS}", h)
     js = shim + sub(r'const MAPS="/_maps"', 'const MAPS="https://maps.communicatewx.com"', app_script())
     css = (HERE / "extras.css").read_text() + (SITE / "brief.css").read_text()
     # Named by what is in them, or a phone keeps the old files for up to 4 hours after an update.
     v = hashlib.sha256((js + css).encode()).hexdigest()[:10]
     h = sub(r'(?=</head>)', f'<link rel="stylesheet" href="iphone-test.css?v={v}">\n', h)
     h = sub(r'<script src="phone\.js[^"]*"></script>', f'<script src="iphone-test.js?v={v}"></script>', h)
-    shutil.copy(VENDOR / "lines.json", SITE / "iphone-test.lines.json")
+    add_canada(SITE, "iphone-test.")
     (SITE / "iphone-test.html").write_text(h)
     (SITE / "iphone-test.js").write_text(js)
     (SITE / "iphone-test.css").write_text(css)
@@ -93,6 +107,7 @@ WWW.mkdir(parents=True)
 for f in FILES:
     shutil.copy(SITE / f, WWW / f)
 shutil.copytree(VENDOR, WWW, dirs_exist_ok=True)
+add_canada(WWW)
 
 h = (SITE / "phone.html").read_text()
 h = sub(r'(?<=Content-Security-Policy" content=")[^"]*', CSP, h)

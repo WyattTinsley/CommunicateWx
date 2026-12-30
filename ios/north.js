@@ -1,7 +1,7 @@
 // ---- Alaska, Hawaii, Puerto Rico and Guam: the national radar (smooth.js) stops at the lower 48, so the phone reads NOAA's own mosaic for these places
 // (MRMS, a scan every 2 minutes) straight from its public bucket. It fills Next 2 hours, the radar on Today and "Radar + future"; the storm view already
 // had their radars. prepare.py puts this file after scope.js.
-const MR="https://noaa-mrms-pds.s3.amazonaws.com/",MRR="MergedReflectivityQComposite_00.50",MRF="PrecipFlag_00.00",MRD={AK:"ALASKA",HI:"HAWAII",PR:"CARIB",VI:"CARIB",GU:"GUAM",MP:"GUAM"},dom=c=>c&&MRD[c.st];
+const MR="https://noaa-mrms-pds.s3.amazonaws.com/",MRR="MergedReflectivityQComposite_00.50",MRF="PrecipFlag_00.00",MRD={AK:"ALASKA",HI:"HAWAII",PR:"CARIB",VI:"CARIB",GU:"GUAM",MP:"GUAM"};let dom=c=>c&&MRD[c.st];   // canada.js adds to this
 NORAD=c=>FAR(c)&&!dom(c);
 // {time: file} for the last `min` minutes
 async function mrKeys(d,p,min){const o={},from=Date.now()-min*6e4,iso=t=>new Date(t).toISOString().replace(/[-:]/g,"").replace("T","-").slice(0,15);for(const day of new Set([from,Date.now()].map(t=>iso(t).slice(0,8)))){const pre=`${d}/${p}/${day}/`,r=await fetch(`${MR}?list-type=2&prefix=${pre}&start-after=${pre}MRMS_${p}_${iso(from)}`);if(!r.ok)throw Error("radar list "+r.status);
@@ -50,7 +50,7 @@ const MrRadar=FutureRadar.extend({options:{pane:"rad",attribution:"Radar: NOAA M
 {const f=frames;frames=async first=>{const m=M,d=m&&!STV&&S.mode==="radar"&&!S.us&&dom(m.c);if(m&&m.sm&&!!m.sm.mr!==!!d){m.map.removeLayer(m.sm);m.sm=null}
   if(!d)return f(first);
   const g=m.g=(m.g||0)+1,end=first||!m.fr.length||m.i>=m.now-.01,live=()=>M===m&&!m.off&&m.g===g;if(!m.fr.length)$("#ms").textContent="Loading…";
-  try{const L2=await smTry(()=>mrScans(d,60),[900]);if(!live())return;if(!m.sm){const sm=new MrRadar();sm.mr=d;sm.on("lost",()=>{if(m.sm===sm){m.map.removeLayer(sm);m.sm=null;setTimeout(()=>M===m&&frames(),600)}});sm.on("progress",()=>{if(M===m&&m.sm===sm&&!m.play&&m.fr.length)seek(m.i)});sm.addTo(m.map);m.sm=sm}
+  try{const L2=await smTry(()=>mrScans(d,60),[900]);if(!live())return;if(!m.sm){const sm=new MrRadar(d==="EC"?{attribution:"Canada: Environment and Climate Change Canada"}:{});sm.mr=d;sm.on("lost",()=>{if(m.sm===sm){m.map.removeLayer(sm);m.sm=null;setTimeout(()=>M===m&&frames(),600)}});sm.on("progress",()=>{if(M===m&&m.sm===sm&&!m.play&&m.fr.length)seek(m.i)});sm.addTo(m.map);m.sm=sm}
     for(const[u,l]of m.k)m.map.removeLayer(l);m.k.clear();const was=end?0:timeAt(m,m.i);m.fr=L2.map(q=>({t:q.t,k:"s"}));m.now=m.fr.length-1;$("#sl").max=m.now;$("#lbe").textContent="Now";m.i=end?m.now:posAt(m,Math.min(was,m.fr.at(-1).t));m.sm._t=timeAt(m,m.i);m.sm.setFrames(L2);seek(m.i)}
   catch(e){console.warn("area radar:",e.message);if(live()&&!m.fr.length)$("#ms").textContent=navigator.onLine===false?"No signal. Radar needs the internet.":"This radar didn't load. Try the storm view."}}}
 // the map reaches the Aleutians and Utqiagvik

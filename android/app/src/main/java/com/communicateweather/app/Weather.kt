@@ -15,6 +15,9 @@ class Town(val json: String) {
     private val o = JSONObject(json)
     val name: String = o.getString("n")
     val spot = "${o.getDouble("la")},${o.getDouble("lo")}"
+    val latitude = o.getDouble("la")
+    val longitude = o.getDouble("lo")
+    val site: String = o.optString("s")   // in Canada: the city page its forecast is on
     private val celsius = o.optBoolean("c")
     fun degrees(f: Int) = "${if (celsius) Math.round((f - 32) * 5 / 9.0) else f}°"
 
@@ -30,7 +33,7 @@ class Town(val json: String) {
     }
 }
 
-/** What the widget shows, straight from the National Weather Service. The last good answer is kept for when the service doesn't reply. */
+/** What the widget shows, straight from the National Weather Service, or Environment and Climate Change Canada. The last good answer is kept for when the service doesn't reply. */
 class Weather(private val o: JSONObject) {
     class Hour(val at: Long, val temp: Int, val sky: String, val day: Boolean, val chance: Int)
 
@@ -50,6 +53,11 @@ class Weather(private val o: JSONObject) {
         fun keep(c: Context, w: Weather) = store(c).edit().putString("weather", w.toString()).apply()
 
         fun fetch(t: Town): Weather {
+            if (t.site.isNotEmpty()) {
+                val root = "https://api.weather.gc.ca/collections"
+                val box = "${t.longitude},${t.latitude},${t.longitude + 0.001},${t.latitude + 0.001}"
+                return readCanada(t.spot, get("$root/citypageweather-realtime/items/${t.site}?f=json"), get("$root/weather-alerts/items?f=json&limit=100&skipGeometry=true&bbox=$box"), System.currentTimeMillis())
+            }
             val links = get("https://api.weather.gov/points/${t.spot}").getJSONObject("properties")
             return read(t.spot, get(links.getString("forecastHourly")), get(links.getString("forecast")), get("https://api.weather.gov/alerts/active?point=${t.spot}"), System.currentTimeMillis())
         }
@@ -72,6 +80,31 @@ class Weather(private val o: JSONObject) {
             return Weather(o)
         }
 
+        /** The same reading of a city page as caRead in ios/canada.js. */
+        fun readCanada(spot: String, page: JSONObject, alerts: JSONObject, now: Long): Weather {
+            fun JSONObject.en(key: String) = optJSONObject(key)?.opt("en")
+            fun number(o: JSONObject?): Double? = o?.en("value")?.toString()?.toDoubleOrNull()
+            fun fahrenheit(c: Double) = Math.round(c * 1.8 + 32).toInt()
+            val p = page.getJSONObject("properties")
+            val hours = p.getJSONObject("hourlyForecastGroup").getJSONArray("hourlyForecasts").objects().mapNotNull { h ->
+                number(h.optJSONObject("temperature"))?.let {
+                    JSONObject().put("at", time(h.getString("timestamp"))).put("temp", fahrenheit(it)).put("sky", h.en("condition")?.toString() ?: "")
+                        .put("day", h.optJSONObject("iconCode")?.optInt("value") !in 30..39).put("chance", number(h.optJSONObject("lop"))?.toInt() ?: 0)
+                }
+            }
+            if (hours.isEmpty()) throw IOException("no hours")
+            val o = JSONObject().put("made", now).put("spot", spot).put("hours", JSONArray(hours))
+            val temps = p.getJSONObject("forecastGroup").getJSONArray("forecasts").objects().mapNotNull { it.optJSONObject("temperatures")?.optJSONArray("temperature")?.optJSONObject(0) }
+            for (k in listOf("high", "low")) temps.firstOrNull { it.en("class") == k }?.let { number(it) }?.let { o.put(k, fahrenheit(it)) }
+            alerts.getJSONArray("features").objects().map { it.getJSONObject("properties") }.filter { it.optString("status_en") != "ended" && !it.isNull("alert_name_en") }
+                .map { a -> a.getString("alert_name_en").split(" ").joinToString(" ") { w -> w.replaceFirstChar(Char::uppercase) } to listOf("event_end_datetime", "expiration_datetime").filter { !a.isNull(it) }.maxOfOrNull { time(a.getString(it)) } }
+                .filter { (_, ends) -> ends == null || ends > now }.minByOrNull { (name, _) -> rank(name) }?.let { (name, ends) ->
+                    o.put("alert", name)
+                    ends?.let { o.put("ends", it) }
+                }
+            return Weather(o)
+        }
+
         private fun periods(o: JSONObject) = o.getJSONObject("properties").getJSONArray("periods").objects()
         private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
         private fun time(s: String) = OffsetDateTime.parse(s).toInstant().toEpochMilli()
@@ -89,7 +122,7 @@ class Weather(private val o: JSONObject) {
                     link.setRequestProperty("User-Agent", "CommunicateWeather Android app")
                     link.setRequestProperty("Accept", "application/geo+json")
                     if (link.responseCode == 200) return JSONObject(link.inputStream.bufferedReader().readText())
-                    last = IOException("weather.gov said ${link.responseCode}")
+                    last = IOException("the weather service said ${link.responseCode}")
                 } catch (e: IOException) { last = e } finally { link.disconnect() }
             }
             throw last
@@ -97,17 +130,19 @@ class Weather(private val o: JSONObject) {
     }
 }
 
-/** The picture for a weather.gov sky description: the same choice as kind() in site/phone.js. */
+/** The picture for a sky description: the same choice as kind() in site/phone.js and ios/canada.js. */
 fun kind(sky: String, day: Boolean): String {
     val t = sky.lowercase()
     fun has(p: String, s: String = t) = Regex(p).containsMatchIn(s)
     val snow = has("snow|flurr|blizzard")
     val rain = has("rain|drizzle|shower|thunder", t.replace(Regex("snow showers?"), ""))
     return when {
+        has("^(ice |freezing )?(fog|mist)") -> "cloud"
+        has("^ice crystals") -> "snow"
         has("sleet|freez|ice|wintry") && !has("^.*(patchy)? freezing fog$") || snow && rain -> "mix"
         snow -> "snow"
         rain -> "rain"
-        has("partly|mostly (sunny|clear)") -> if (day) "part" else "night"
+        has("partly|mostly (sunny|clear)|mainly (sunny|clear)|sun and cloud|few clouds|cloudy periods|clearing") -> if (day) "part" else "night"
         has("sunny|clear|fair") -> if (day) "sun" else "moon"
         else -> "cloud"
     }
