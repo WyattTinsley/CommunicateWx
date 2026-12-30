@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **Ice buildup maps.** Under Winter: how thick the ice gets from freezing rain. The National Blend's is NOAA's own; for the GFS, Euro, AI GFS, AI Euro, Canadian, RGEM and UK Met Office it is worked out from the rain rate and temperature with the formula the NWS uses, FRAM (scripts/accum.py, scripts/models.py). Not for the HRRR yet.
+- **AROME, the French 2.5 km model,** on the Models map over France and its neighbors, 2 days (scripts/models.py, scripts/areas.py).
 - **Social stats: new followers in 24 hours**, all accounts together, next to the other totals.
 - **Alaska and Hawaii on the new Models map.** Region now has Alaska, five parts of it, and Hawaii, for the GFS, Euro and National Blend, plus a new model, HRRR Alaska. They are made after the US maps, and only their numbers are saved, so they take little time and room (scripts/areas.py, .github/workflows/areas.yml, site/imap.js, site/mapgeo/alaska.json).
 - **AI GFS, AI Euro and the UK Met Office model over Europe**, made the same way (scripts/areas.py).

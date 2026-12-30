@@ -29,7 +29,7 @@ const LIM={"":[-145,-50,15,65],eu:[-32,56,29,73],ak:[-180,-125,15,73]},         
 // Units: follows the site's °F/°C button (which reloads the page)
 const VIEWS_AK=Object.fromEntries(Object.entries({Alaska:[-172,-130,53,71.5],"Anchorage and Southcentral":[-156,-143,58.5,63.5],"Southeast Alaska":[-140,-130,54.5,60],"Fairbanks and the Interior":[-157,-141,62.5,67.5],"North Slope":[-167,-141,67,71.6],"Western Alaska":[-168,-155,58,66.5],Hawaii:[-161,-154.3,18.6,22.5]}).map(([n,b])=>[n,fitBox(b)]));
 // Alaska and Hawaii, and more models over Europe, exist only here (scripts/areas.py). id: name shown before its first run is read, only: the model has no US maps
-const MORE={ak:{at:"ak/",ids:["gfs","ifs","nbm","hrrrak"],got:new Map()},eu:{at:"eun/",ids:["aigfs","aifs","ukmo","iconeu","ukv","icond2"],got:new Map()}},ONLY={hrrrak:["ak","HRRR Alaska"],iconeu:["eu","ICON Europe"],ukv:["eu","UK Met Office 2 km","UK and Ireland"],icond2:["eu","ICON-D2","Germany, Alps and Central Europe"]}      // the third: the place to open at, for a model that covers only that;
+const MORE={ak:{at:"ak/",ids:["gfs","ifs","nbm","hrrrak"],got:new Map()},eu:{at:"eun/",ids:["aigfs","aifs","ukmo","iconeu","ukv","icond2","arome"],got:new Map()}},ONLY={hrrrak:["ak","HRRR Alaska"],iconeu:["eu","ICON Europe"],ukv:["eu","UK Met Office 2 km","UK and Ireland"],icond2:["eu","ICON-D2","Germany, Alps and Central Europe"],arome:["eu","AROME (France)","France and Benelux"]}      // the third: the place to open at, for a model that covers only that;
 const inArea=(a,k)=>(a==="eu"&&EU.get(k))||(MORE[a]&&MORE[a].got.get(k)),areaIds=a=>[...new Set([...(a==="eu"?EU.keys():[]),...MORE[a].got.keys()])];
 const moreOf=a=>Promise.all(MORE[a].ids.map(async k=>{try{const r=await fetch(`https://maps.communicatewx.com/${MORE[a].at}live/lane-${k}.json?t=${Date.now()}`,{cache:"no-store"}),e=r.ok&&((await r.json()).models||[])[0];if(e&&e.nh&&(e.params||[]).length)MORE[a].got.set(k,{...e,area:a})}catch(e){}}));
 let moreAt=0;const allMore=()=>Date.now()-moreAt<9e4?Promise.resolve():(moreAt=Date.now(),Promise.all(["ak","eu"].map(moreOf)));
@@ -124,7 +124,7 @@ P=p=>{const m=entry();for(const e of[m,m&&m.alt,m&&m.older])if(e){const q=(e.par
 const spec=(m=map)=>{const s=SP[m]||{},f=[].concat(s.f||"x_"+m);return{f,k:s.k||1,h:s.h||"h_z500",w:s.w||(s.f&&s.f[1]&&Array.isArray(s.f)?s.f:WU),on:s.on||["nums"]}};
 const keyOf=m=>{const K=M.keys||{};return K[m+"@bc"]||K[m]||[]};
 const gn=g=>storm?g+"@"+storm:g,has=(x,g)=>!!(run&&run.at[x]&&run.at[x][gn(g)]);
-const canShow=m=>!!run&&run.hours.some(x=>spec(m).f.every(g=>has(x,g)));
+const canShow=m=>!!run&&(!M.keys||keyOf(m).length>0)&&run.hours.some(x=>spec(m).f.every(g=>has(x,g)));
 // Maps to list: the ones this run has numbers for; Simple view keeps to the everyday ones, like the classic maps do
 function mapList(){const m=entry();if(!m||!run)return[];const all=[],seenM=new Set();for(const e of[m,m.alt,m.older])for(const p of(e&&e.params)||[])if(!seenM.has(p.id)&&!p.memof&&!/^d_/.test(p.id)&&canShow(p.id)){seenM.add(p.id);all.push(p)}
   if(!isSimple())return all;const easy=SIMPLE_MAPS.map(([i,n])=>{const p=all.find(q=>q.id===i);return p&&{...p,label:n}}).filter(Boolean);
@@ -258,7 +258,7 @@ function show(m,D,v,lo,la,short){if(/^ptype/.test(m)){if(v<.01)return short?"":"
   else{const[x,q]=inUnits(m,v),a=Math.abs(x);if(m==="refc"&&v<5)return short?"":"No rain or snow";s=(+x.toFixed(u===""||u==="ft"&&a<10||isDiff(m)&&a<10?1:0)+0)+(q[0]==="°"?short?"°":q:q==="%"?"%":q?" "+q:"")}
   s=plus(m,s);if(!short)return s;s=s.replace(/ .*$/,"");return s==="0"&&(u==="in"||u==="%"||u==="J/kg")?"":s}
 // Where a model that covers only a part ends: grayed outside, so an empty place there doesn't read as a dry one. [lon,lat,...]
-const EDGE={hrrrak:[-180,50,-180,71.9,-176.2,73,-125,73,-125,64,-126.9,58.2,-128.4,51.7,-141.6,51.6,-147.1,51.1,-153.3,50],icond2:[-.48,43.2,-3.9,56.54,-3.9,57.44,4.92,58.1,14.73,58.1,20.28,57.78,20.28,56.6,17.79,43.32],ukv:[-17,46,-17,62.5,9,62.5,9,46]},EP={};
+const EDGE={hrrrak:[-180,50,-180,71.9,-176.2,73,-125,73,-125,64,-126.9,58.2,-128.4,51.7,-141.6,51.6,-147.1,51.1,-153.3,50],icond2:[-.48,43.2,-3.9,56.54,-3.9,57.44,4.92,58.1,14.73,58.1,20.28,57.78,20.28,56.6,17.79,43.32],arome:[-8.15,37.5,-12,54.67,-6.25,55.15,-.5,55.38,7.83,55.27,16,54.67,12.2,37.5],ukv:[-17,46,-17,62.5,9,62.5,9,46]},EP={};
 function shadeOut(oc){const e=area&&EDGE[id];if(!e)return;if(!EP[id]){const p=new Path2D(),q=(x,y,m)=>p[m?"moveTo":"lineTo"](mx(x)*1e3,my(y)*1e3),r=(L)=>{L.forEach(([x,y],i)=>q(x,y,!i));p.closePath()};
     r([[-230,-10],[-230,84],[90,84],[90,-10]]);const L=[];for(let i=0;i<e.length;i+=2)L.push([e[i],e[i+1]]);r(L);EP[id]=p}
   oc.save();tf(oc);oc.fillStyle=on.has("dark")?"rgba(150,165,185,.35)":"rgba(70,85,105,.38)";oc.fill(EP[id],"evenodd");oc.restore()}
@@ -439,7 +439,7 @@ new ResizeObserver(()=>{if(active)draw()}).observe($.side);
 // ---------------------------------------------------------------- open a model run, and follow new ones as they come in
 const none=new Set();             // runs drawn before this map existed
 let opening=0,seen="",picked=false,asked0="ptype";
-const CREDIT={cwxhr:"CommunicateWeather, from NOAA and ECMWF data",cwxai:"CommunicateWeather, from NOAA, ECMWF, DWD, Canadian and Google WeatherNext 3 data",cwxaiens:"CommunicateWeather, from NOAA and ECMWF data",ifs:"ECMWF open data (CC BY 4.0)",aifs:"ECMWF open data (CC BY 4.0)",eps:"ECMWF open data (CC BY 4.0)",aifsens:"ECMWF open data (CC BY 4.0)",ukmo:"Met Office open data (CC BY-SA 4.0)",icon:"DWD open data",iconeu:"DWD open data (CC BY 4.0)",icond2:"DWD open data (CC BY 4.0)",ukv:"Met Office open data (CC BY-SA 4.0)",gdps:"Environment and Climate Change Canada",rgem:"Environment and Climate Change Canada",geps:"Environment and Climate Change Canada",reps:"Environment and Climate Change Canada"};
+const CREDIT={cwxhr:"CommunicateWeather, from NOAA and ECMWF data",cwxai:"CommunicateWeather, from NOAA, ECMWF, DWD, Canadian and Google WeatherNext 3 data",cwxaiens:"CommunicateWeather, from NOAA and ECMWF data",ifs:"ECMWF open data (CC BY 4.0)",aifs:"ECMWF open data (CC BY 4.0)",eps:"ECMWF open data (CC BY 4.0)",aifsens:"ECMWF open data (CC BY 4.0)",ukmo:"Met Office open data (CC BY-SA 4.0)",icon:"DWD open data",iconeu:"DWD open data (CC BY 4.0)",icond2:"DWD open data (CC BY 4.0)",ukv:"Met Office open data (CC BY-SA 4.0)",arome:"Météo-France (Licence Ouverte 2.0)",gdps:"Environment and Climate Change Canada",rgem:"Environment and Climate Change Canada",geps:"Environment and Climate Change Canada",reps:"Environment and Climate Change Canada"};
 const young=r=>{const all=(entry()||{}).all||[];return r.hours[r.hours.length-1]<Math.min(24,(all[all.length-1]||24)/2)};       // a run with less than a day in waits its turn
 async function open(when,asked){const n=++opening,mid=area+id;++want;listed="";msg("Loading the "+nameOf(id));let r=null;
   if(asked)r=await openRun(tag);
