@@ -1,6 +1,18 @@
 [
  {
   "date": "2026-12-30",
+  "title": "Wind, clouds and snow cover in the 16-day model",
+  "added": true,
+  "say": "The first day’s temperature miss went from 1.13° to 1.07° in the test."
+ },
+ {
+  "date": "2026-12-30",
+  "title": "The same for its rain",
+  "added": false,
+  "say": "It placed the rain no better on 30 past forecasts."
+ },
+ {
+  "date": "2026-12-30",
   "title": "Ground and sky in the short-range model",
   "added": true,
   "say": "With snow cover, soil, sunshine and clouds, the temperature miss went from 2.00° to 1.97° in the test."

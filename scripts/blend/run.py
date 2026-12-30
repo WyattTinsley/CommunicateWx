@@ -68,7 +68,7 @@ def estimate(h):
     v = J.run + timedelta(hours=h); S = J.single(h); G = None
     if h > 336 and J.stage != "live":                                                # the Euro and Euro AI stop at 360: ease onto the GFS
         G = blend({"gfs": S["gfs"], **({"aigfs": S["aigfs"]} if "aigfs" in S else {})}, h, v)
-    B = blend(S, h, v, extra.saved(h), extra.now(), air.saved(h)) if h <= 360 else G
+    B = blend(S, h, v, extra.saved(h), extra.now(), air.saved(h)) if h <= 360 or J.stage == "live" else G      # the version with only the GFS and AI GFS has both to the end
     if G and h <= 360: a = (366 - h) / 36; B = {k: a * B[k] + (1 - a) * G[k] for k in KEYS}; B["pr"] = pmm(B["pr"], [S[m]["pr"] for m in S])
     if J.fam:
         o, ok = J.ens(h); A = everyone(o, ok, h); g = extra.saved(h).get("wn"); A.update({} if g is None else {"t2": (2.5 * A["t2"] + 1.5 * model.google(g, v)) / 4, "pr": (2.5 * A["pr"] + 1.5 * (g["px"] + g["pi"]) / 2) / 4}); w = .8 * min(h / 336, 1); C = {k: (1 - w) * B[k] + w * A[k] for k in KEYS}; M = np.flatnonzero(ok)[::7]
