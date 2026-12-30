@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **The MJO page keeps score of our forecasts.** New Track record tab: pick a past forecast and see where the MJO really went, with our average miss next to the Euro's. Every daily forecast is saved and never changed. Nov 1 to Dec 28 are test forecasts made afterwards, and the page says so (scripts/blend/mjo.py, site/mjo-ai.js).
 - **Our AI model learns each town's highs and lows.** Every day it compares its forecast with the Weather Service's climate reports at about 500 airports and takes its usual miss out of the next run's airport numbers. In a six-month test the average miss on day 1 went from 2.4 to 1.9 degrees for highs and from 2.4 to 2.0 for lows (scripts/blend/daily.py, towns.py).
 - **The MJO forecast shows every member.** The Our AI tab on the MJO page now has three views: all 51 Euro members, pick a day, and odds by day. It also has a bias corrected line, and every yellow dot has its date. It is made from the Euro and NOAA's CFS now, not the GEFS (scripts/blend/mjo.py, site/mjo-ai.js, mjo.yml).
 - **CommunicateWeather AI now covers the whole northern hemisphere.** On the Models map our 16-day model no longer stops in Canada: drag or zoom out, or pick Northern Hemisphere, Alaska, Hawaii, Europe or Asia under Region. Outside the US it is the plain mix of the same models, because our AI learned from US weather (scripts/blend/hemi.py, run.py, feeds.py, aicon.py, scripts/grids.py, site/imap.js, site/mapgeo/hemi.json).
