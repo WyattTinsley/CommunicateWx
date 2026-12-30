@@ -141,6 +141,15 @@ def fill(build):
         if b: print("build attached:", api(f"appStoreVersions/{ver['id']}/relationships/build", {"data": {"type": "builds", "id": b[0]["id"]}}, "PATCH") is not None)
         else: BAD.append("build"); print("::error::Apple hasn't finished with build", build)
 
+def canada():
+    """Canada joins the store countries, but only once 1.0.2 is the version people get: older ones have no Canadian weather."""
+    app = page()[0]; live = [v["attributes"]["versionString"] for v in get(f"apps/{app['id']}/appStoreVersions?filter[platform]=IOS&filter[appStoreState]=READY_FOR_SALE&limit=5", must=True) or []]
+    if not any(tuple(map(int, v.split("."))) >= (1, 0, 2) for v in live): BAD.append("Canada"); return print("::error::Canada waits for 1.0.2; out now:", live)
+    av = get(f"apps/{app['id']}/appAvailabilityV2", must=True); T = av and get(f"appAvailabilities/{av['id']}/territoryAvailabilities?limit=200&include=territory", v="v2", must=True) or []
+    t = [x["id"] for x in T if x["relationships"]["territory"]["data"]["id"] == "CAN"]
+    if t: patch("territoryAvailabilities", t[0], {"available": True})
+    else: BAD.append("Canada"); print("::error::Canada isn't on Apple's list")
+
 def ages(now):
     """No to everything, except what the outside reports do. Goes by the questions Apple's own answer lists."""
     flags = {"advertising", "gambling", "datingAndRelationships", "healthOrWellnessTopics", "lootBox", "messagingAndChat", "parentalControls", "ageAssurance", "unrestrictedWebAccess", "socialMedia", "socialMediaAgeRestricted", *YES}
@@ -151,5 +160,6 @@ if __name__ == "__main__":
     team, kid, iss = ak.four(); TOKEN = ak.TOKEN = ak.token(kid, iss)
     if sys.argv[1] == "new": new(sys.argv[2])
     if sys.argv[1] == "fill": fill(sys.argv[2] if len(sys.argv) > 2 else ""); print("---- now it has"); time.sleep(20)
+    if sys.argv[1] == "canada": canada()
     look()
     if BAD: ak.stop("not saved or not read: " + ", ".join(BAD))
