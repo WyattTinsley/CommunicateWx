@@ -18,7 +18,7 @@ import r2read, verify
 from verify import get_json, put_json, PRE
 
 LEADS = 7
-NAMES = {"cwxai": "CommunicateWeather AI", "cwxhr": "CommunicateWeather AI Short Range", "nws": "National Weather Service", "gfs": "GFS", "ifs": "Euro", "aifs": "Euro AI",
+NAMES = {"cwxai": "CommunicateWeather AI", "cwxhr": "CommunicateWeather AI Short Range", "cwxnws": "CommunicateWeather AI and the Weather Service, averaged", "nws": "National Weather Service", "gfs": "GFS", "ifs": "Euro", "aifs": "Euro AI",
          "aigfs": "AI GFS", "gefs": "GFS ensemble", "gdps": "Canadian", "ukmo": "UK Met Office", "hrrr": "HRRR", "rrfs": "RRFS"}
 CATS = ("hi", "lo", "pr", "sn")
 WET, SNOWY = .10, 1.0                       # a town and day counts for rain or snow when this much fell or any forecast had it
@@ -134,7 +134,7 @@ def collect(first, read, states, towns, nws=None):
             with ThreadPoolExecutor(12) as X: got = dict(zip(states, X.map(lambda st: read(f"{folder}/{st}.json"), states)))
             s = {i: series(got[st], i) for st, ids in states.items() if got[st] for i in ids}; s = {i: x for i, x in s.items() if x}
             if len(s) >= need: return s
-    for mid in ["gfs"] + [m for m in NAMES if m not in ("gfs", "nws")]:
+    for mid in ["gfs"] + [m for m in NAMES if m not in ("gfs", "nws", "cwxnws")]:
         tags = set(runs.get(mid, {})) | set(index.get(mid, []))
         if mid in verify.OWN and not tags & set(recent(first)): tags |= set(recent(first))      # no whole run online: the scorecard's copy
         for tag in sorted((t for t in tags if verify.tag_time(t) <= first + 5 * dt.timedelta(hours=1) and int(t[8:]) % 6 == 0), reverse=True)[:5]:
@@ -157,7 +157,11 @@ def collect(first, read, states, towns, nws=None):
         if "hi" in v[0]: f[i] = {k: [o.get(k) for o in v] for k in ("hi", "lo", "pr", "sn") if any(k in o for o in v)}
     if len(f) >= need: out["nws"] = {"name": NAMES["nws"], "run": None, "f": f}
     print(f"  nws: {len(f)} towns", flush=True)
+    if "nws" in out and "cwxai" in out: out["cwxnws"] = {"name": NAMES["cwxnws"], "run": out["cwxai"]["run"], "f": both(out["cwxai"]["f"], f)}
     return out
+def both(a, b):
+    """High and low halfway between two forecasts, for each town and day both have. No rain or snow: there the Weather Service alone did as well in the test, and a copy of it must not count twice when a storm is called."""
+    return {i: {k: [r_((x + y) / 2, 1) if x is not None and y is not None else None for x, y in zip(a[i][k], b[i][k])] for k in ("hi", "lo") if k in a[i] and k in b[i]} for i in a if i in b}
 def recent(first): return [(first - dt.timedelta(hours=6 * k)).strftime("%Y%m%d%H") for k in range(0, 5)]
 
 def nws_fetch(ids):

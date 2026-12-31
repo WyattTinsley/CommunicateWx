@@ -1,6 +1,6 @@
 """The other models our AI listens to, and what the weather is doing right now.
 
-HRRR and RRFS (NOAA, 3 km, hours 6 to 48 and 6 to 84), Canada's GDPS (to 240, read from
+HRRR and RRFS (NOAA, 3 km, hours 6 to 48 and 6 to 84), NOAA's 3 km ensemble REFS (to 60, for second.py), Canada's GDPS (to 240, read from
 Open-Meteo's open archive, CC BY 4.0), all and Germany's AI model AICON (to 180, aicon.py), all from the same run time as ours. Readings: NOAA's hourly map of measured temperatures (RTMA)
 from the first hours after the run time. All of it is best effort: what isn't out in time is left out and the run goes on."""
 import json, os, subprocess, tempfile, time, numpy as np, eccodes
@@ -10,7 +10,7 @@ from feeds import get, gfs_url, crop, LAT, LON
 from model import D
 J = None                                                        # set by run.py
 HRRR = "https://noaa-hrrr-bdp-pds.s3.amazonaws.com"; RRFS = "https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod"; OM = "https://openmeteo.s3.amazonaws.com/data_run"; RTMA = "https://noaa-rtma-pds.s3.amazonaws.com"
-LAST = {"hrrr": 48, "rrfs": 84, "aicon": 180}; WORLD = {"gdps": ("cmc_gem_gdps_15km", .15, .15)}
+REFS = "https://noaa-rrfs-ops-pds.s3.amazonaws.com"; LAST = {"hrrr": 48, "rrfs": 84, "aicon": 180, "refs": 60}; WORLD = {"gdps": ("cmc_gem_gdps_15km", .15, .15)}
 _c = {}
 def mean(la, lo, v):
     """Average of a finer grid's points in each of our quarter-degree squares; NaN where it has none."""
@@ -34,7 +34,20 @@ def piece(u, L, name, level, label=None):
 def url(m, d, h): return f"{HRRR}/hrrr.{d:%Y%m%d}/conus/hrrr.t{d:%H}z.wrfsfcf{h:02d}.grib2" if m == "hrrr" else f"{RRFS}/rrfs.{d:%Y%m%d}/{d:%H}/rrfs.t{d:%H}z.2dfld.3km.f{h:03d}.conus.grib2"
 def total(m, d, h):
     u = url(m, d, h); b = piece(u, index(u), "APCP", "surface", f"0-{h // 24} day acc fcst" if h % 24 == 0 else f"0-{h} hour acc fcst"); return None if b is None else fine(b)
+def refs(d, h):
+    """NOAA's 14-forecast ensemble at 3 km: average and spread of temperature and of 6 hours of rain, and its rain with single forecasts' amounts (lp)."""
+    o = {}
+    for q in ("mean", "sprd", "lpmm"):
+        u = f"{REFS}/refs.{d:%Y%m%d}/{d:%H}/ensprod/refs.t{d:%H}z.{q}.f{h:02d}.conus.grib2"; L = index(u); lab = next((l[5] for l in L if l[3] == "APCP" and l[5].startswith(f"{h - 6}-{h} hour acc")), None)
+        for k, a in ((None if q == "lpmm" else {"mean": "t2", "sprd": "sd"}[q], ("TMP", "2 m above ground")), ({"mean": "pr", "sprd": "ps", "lpmm": "lp"}[q], ("APCP", "surface", lab))):
+            b = piece(u, L, *a) if k and L and a[-1] else None
+            if b is not None: o[k] = fine(b)
+        for k, *a in (("ws", "WIND", "10 m above ground"), ("d2", "DPT", "2 m above ground")) if q != "lpmm" and L else ():      # wind and dew point, for second.wind
+            b = piece(u, L, *a)
+            if b is not None: o[k + q[0]] = fine(b)
+    return o
 def noaa(m, d, h):
+    if m == "refs": return refs(d, h)
     if m == "aicon": import aicon; return {k: a for k, a in aicon.hour(d, h).items() if k in ("t2", "pr")} if h <= aicon.last(d) and aicon.out(d, h) else {}
     u = url(m, d, h); L = index(u); b = piece(u, L, "TMP", "2 m above ground") if L else None; o = {}
     if b is None: return o
@@ -72,7 +85,7 @@ def world(m):
     except Exception as e: print("extra", m, type(e).__name__, str(e)[:120], flush=True); return False
 def saved(h):
     o = {}
-    for m in (*LAST, *WORLD, "wn"):
+    for m in (*LAST, *WORLD):
         if os.path.exists(path(m, h)):
             with np.load(path(m, h)) as z: o[m] = {k: z[k] for k in z.files}
     return o

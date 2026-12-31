@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import Pool, get_context
 from scipy.ndimage import uniform_filter as uf, maximum_filter as mf, minimum_filter as nf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import feeds, extra, towns, quicktrees, hires_feat as feat, hires_more as more
+import feeds, extra, towns, quicktrees, nowcast, hires_feat as feat, hires_more as more
 from feeds import get, gfs_url, ec_url
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"
 LAT = np.arange(24, 50.01, .03); LON = np.arange(-126, -64.99, .03); LAST = 48; SHOW = [*range(1, 25), *range(27, 49, 3)]      # the lower 48 states. reach() sets the hours
@@ -327,7 +327,7 @@ def make(new=0, seen=0):
     except Exception as x: print("not freshened:", type(x).__name__, str(x)[:200], flush=True); new, F = 0, Fresh(0)
     try: seen and F.measure(seen, lambda h: (own("t2", h), np.minimum(own("t2", h), own("d2", h))))
     except Exception as x: print("no measured temperatures:", type(x).__name__, str(x)[:200], flush=True)
-    say("brought up to date")
+    say("brought up to date"); seen_rain = nowcast.Radar(run + timedelta(hours=new or 0), where.lat, where.lon); say("live radar")
     for e in range(6, LAST + 1, 6):
         P6 = halves(C[e]["q"], C[e]["parts"]); hrs = range(e - 5, e + 1); H = [fell(z, h) for h in hrs]; w = {h: x + 1e-6 for h, x in zip(hrs, hourly(H, P6))}; s = sum(w.values()); S6[e] = 0; M = {}
         for h, x in zip(hrs, H):
@@ -335,7 +335,7 @@ def make(new=0, seen=0):
             M[h] = plain, *F.mix(h, t, own("d2", h), own("gust", h), u, v, base("refc", h), p, C[e]["snow"] * w[h] / s, C[e]["type"], x)
         Q, N6 = sum(M[h][7] for h in hrs), sum(M[h][8] for h in hrs); w = {h: x + 1e-6 for h, x in zip(hrs, hourly([M[h][10] for h in hrs], Q))}; s = sum(w.values())      # two HRRR runs averaged hour by hour would blur again: the newest one says when, our mix how much
         for h in hrs:
-            plain, t, d, g, u, v, r, p, sn, ty, x = M.pop(h); p, sn = Q * w[h] / s, N6 * w[h] / s; r = radar(r, p, x); d = np.minimum(d, t); g = np.maximum(g, np.hypot(u, v)); S6[e] = S6[e] + sn
+            plain, t, d, g, u, v, r, p, sn, ty, x = M.pop(h); p, sn = Q * w[h] / s, N6 * w[h] / s; q = seen_rain.mix(h - (new or 0), p); sn = sn if q is p else sn * np.clip(q / np.maximum(p, .02), 0, 4); p = q; r = radar(r, p, x); d = np.minimum(d, t); g = np.maximum(g, np.hypot(u, v)); S6[e] = S6[e] + sn
             c = kind(C[e - 6]["type"] if e > 6 else None, ty, (h - e + 6) / 6, t); frz = c == 2; wetp = p > .1; tot = tot + p; snow = snow + sn * 2.54; ice = ice + p * frz
             T[h] = keep(h, dict(t2m=t, d2m=d, gust=g, u10=u, v10=v, msl=base("msl", h), refc=r, z500=base("z5", h), z1000=base("z10", h), **(shown(C, h) if "r" in SET else {"cape": z("h_cape", h)}), apcp=6 * p, apcp1=p, crain=(c == 0) & wetp, csnow=(c == 1) & wetp, cfrzr=(c == 2) & wetp, cicep=(c == 3) & wetp, qpf_tot=tot, snow_ai=snow, frzr_tot=ice, **plain))
         if e in O:
