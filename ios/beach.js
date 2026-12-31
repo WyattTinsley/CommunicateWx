@@ -32,7 +32,7 @@ const surfNow=c=>{const s=(BC[c.id]||{}).sf;if(!s||s.x<Date.now())return null;co
   const p=s.p.filter(p=>!/^(Rest of today|Today|This \w+)$/.test(p.l)||p.k===n&&h<20).filter(p=>!/^(Tonight|Overnight)$/.test(p.l)||p.k===n||h<6).map(p=>({...p,l:p.l===nm(n)?"Today":p.l===nm(dayK(c,1))?"Tomorrow":p.l==="Rest of today"?"Today":p.l}));return p.length||s.h.length?{p,h:s.h}:null};
 
 async function beachLoad(){const c=city();if(!ok(c)||!c.tz)return;const id=S.city;if(!TS)try{TS=await(tq=tq||J("tides.json"))}catch(e){tq=0;return}
-  const s=station(c),k=s?s.s[0]:"none",now=Date.now();let b=BC[id];if(!b||b.k!==k||b.la!==c.la||b.lo!==c.lo)b=BC[id]={k,la:c.la,lo:c.lo,at:0,ta:0};if(b.busy||now-b.at<(b.bad?2:30)*MN)return;b.busy=1;b.bad=0;
+  const s=station(c),k=s?s.s[0]:"none",now=Date.now();let b=BC[id];if(!b||b.k!==k||b.la!==c.la||b.lo!==c.lo)b=BC[id]={k,la:c.la,lo:c.lo,at:0,ta:0};if(b.busy||now-b.at<(b.bad?1/3:30)*MN)return;b.busy=1;b.bad=0;
   const job=async(f,set,n)=>{try{set(await f())}catch(e){b.bad=1;console.warn(n+":",e.message)}};
   await Promise.all([s&&now-b.ta>12*H36&&job(()=>tidesOf(k,s.s[5]),v=>{b.hl=v.hl;b.cv=v.cv;b.ta=now},"tides"),job(()=>waterOf(c),v=>{b.w=v},"water"),job(()=>surfOf(s&&s.s[6],c.tz),v=>{b.sf=v},"surf")]);
   b.at=Date.now();delete b.busy;b.got=1;for(const i in BC)if(!S.places[i])delete BC[i];try{localStorage.setItem("cwxapp1.tides",JSON.stringify(BC,(n,v)=>n==="busy"?undefined:v))}catch(e){}
