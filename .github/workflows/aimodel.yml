@@ -47,3 +47,12 @@ jobs:
           key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-ai4
       - run: pip install -q -r requirements.txt lightgbm omfiles onnxruntime
       - run: python -u scripts/blend/run.py "$STAGE" "$RUN" "$PREFIX"
+      - if: always() && inputs.prefix && !inputs.part      # practice runs: some finished maps to look at
+        uses: actions/upload-artifact@v4
+        with:
+          name: maps
+          retention-days: 2
+          path: |
+            /tmp/aimodel/*/maps/frames/cwxai/conus/*/0[4-9]?.webp
+            /tmp/aimodel/*/maps/frames/cwxai/conus/*/1[0-3]?.webp
+            /tmp/aimodel/*/maps/frames/cwxai/conus/*/384.webp
