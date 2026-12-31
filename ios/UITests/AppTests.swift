@@ -103,6 +103,7 @@ final class AppTests: XCTestCase {
         shot("3a velocity")
         app.webViews.descendants(matching: .any)["Radar + future"].firstMatch.tap()
         sleep(12)
+        XCTAssertTrue(app.webViews.buttons["12 hr ahead"].firstMatch.waitForExistence(timeout: 60), "the future radar didn't load")
         app.webViews.buttons["12 hr ahead"].firstMatch.tap()   // a test can't drag a web slider
         see("model forecast")
         sleep(8)
