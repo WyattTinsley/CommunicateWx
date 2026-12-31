@@ -1,5 +1,5 @@
 /* Pricing (pricing.html): what CommunicateWeather makes for businesses and trips, with the tools working on the visitor's own town.
-   No payment here: every button writes an email. The forecast and the work-hour rules are in workday.js, the website weather is mybox.html. */
+   Payments are Stripe payment links in pricing.html; the email buttons send us the setup. The forecast and the work-hour rules are in workday.js, the website weather is mybox.html. */
 window.pricingPage=function(){
 const MAIL="CommunicateWx@gmail.com",SITE="https://communicatewx.com/",$=id=>document.getElementById(id);
 const TRADE={roof:["Roofing",30,30,40,"roofing"],paint:["Painting",20,20,45,"painting"],concrete:["Concrete",30,30,40,"concrete"],land:["Landscaping",40,30,35,"landscaping"],tree:["Tree work",40,25,25,"tree work"],patio:["Patio dining",20,20,55,"the patio"],golf:["Golf",40,25,40,"golf"]};
@@ -62,7 +62,7 @@ function letter(D){const d=D.find(x=>!x.part)||D[0];if(!d)return;const i=D.index
     ...D.slice(i+1,i+5).map(x=>`${fmtDay(x.day)}: ${verdict(x)}${x.good.length&&!reasons(x.hs).length?"":`. ${x.good.length?"Other hours: ":""}${reasons(x.hs).map(w=>bad(w,x.hs)).join(", ")}.`}`),"",
     `Your limits: rain chance ${S.rain}%, gusts ${S.wind} mph, ${S.cold}° or warmer, ${WD.hr(S.from)} to ${WD.hr(S.to)}.`,`Source: National Weather Service, updated ${stamp(F.updated)}. For planning only. Follow official warnings.`];
   $("prSub").textContent=sub;$("prMail").textContent=L.join("\n");
-  $("prAsk").href=mail(`Free week for ${place()}`,`Hi, I'd like to try the Business plan free for a week.\n\nBusiness name:\nWork: ${TRADE[S.trade][0]}\nAddress or town: ${place()}\nSend it to these emails:\n\nMy limits: rain chance ${S.rain}%, gusts ${S.wind} mph, ${S.cold} degrees or warmer, ${WD.hr(S.from)} to ${WD.hr(S.to)}`)}
+  $("prAsk").href=mail(`Business setup for ${place()}`,`Hi, here is my setup for the Business plan.\n\nBusiness name:\nWork: ${TRADE[S.trade][0]}\nAddress or town: ${place()}\nSend it to these emails:\n\nMy limits: rain chance ${S.rain}%, gusts ${S.wind} mph, ${S.cold} degrees or warmer, ${WD.hr(S.from)} to ${WD.hr(S.to)}`)}
 $("prCopy").onclick=async()=>{const t=`${$("prSub").textContent}\n\n${$("prMail").textContent}`,o=$("prSay");try{await navigator.clipboard.writeText(t);o.textContent="Copied."}catch(e){o.textContent="Your browser blocked copying. Select the email and copy it by hand."}};
 
 // ---- our own short-range model next to the Weather Service, tomorrow's work hours at the nearest airport
@@ -90,10 +90,9 @@ function box(){$("wbHours").hidden=!W.sign.checked;$("wbDealAt").hidden=!W.deal.
   const q=new URLSearchParams({lat:S.p.lat.toFixed(3),lon:S.p.lon.toFixed(3),town:place(),color:W.color.value});const n=W.name.value.trim();if(n)q.set("name",n);if(W.deal.value.trim()){q.set("deal",W.deal.value.trim());q.set("at",W.at.value)}
   if(W.sign.checked){q.set("open",W.from.value);q.set("close",W.to.value);q.set("days",days.filter(x=>x.checked).map(x=>x.value).join(""))}
   const u="mybox.html?"+q;if($("wbFrame").getAttribute("src")!==u)$("wbFrame").src=u;
-  $("wbAsk").href=mail(`Website weather for ${n||place()}`,`Hi, I'd like the weather code for my website ($15 a month).\n\nMy website:\nMy setup: ${SITE}${u}`)}
+  $("wbAsk").href=mail(`Website weather for ${n||place()}`,`Hi, here is my setup for the website weather.\n\nMy website:\nMy setup: ${SITE}${u}`)}
 // the preview is our own page, so the frame can be exactly as tall as what's in it
 $("wbFrame").onload=()=>{const m=$("wbFrame").contentDocument.getElementById("my"),fit=()=>{$("wbFrame").style.height=m.offsetHeight+2+"px"};if(m){fit();new ResizeObserver(fit).observe(m)}};
 for(const e of[...Object.values(W),...days])e.addEventListener("input",()=>{clearTimeout(bt);bt=setTimeout(box,350)});
-$("trAsk").href=mail("Trip forecast","Hi, I'd like a trip forecast ($15).\n\nWhere I'm going:\nDates:\nHow I'm getting there:\nWhat I'm planning to do:\n");
 limits();run();
 };

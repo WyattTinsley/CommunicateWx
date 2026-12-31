@@ -23,13 +23,14 @@
 
 <section class="pr-cards" aria-label="Prices">
 <article><h2>Business</h2><p class="pr-price"><b>$29</b> a month</p><p>For crews, farms, venues and events.</p>
-<ul><li>The hours you can work, by your own limits</li><li>A morning email before 6 AM, for up to 10 people</li><li>A plan for the week every Monday</li><li>Your website weather, included</li><li>One event forecast a month. More are $35 each</li></ul><a class="pr-b" href="#hours">Try the work hours</a></article>
+<ul><li>The hours you can work, by your own limits</li><li>A morning email before 6 AM, for up to 10 people</li><li>A plan for the week every Monday</li><li>Your website weather, included</li><li>One event forecast a month. More are $35 each</li></ul><div class="pr-go"><a class="pr-b" href="https://buy.stripe.com/8x24gA1Al2gb5ID3nfaEE01">Start my free week</a><a class="pr-b2" href="#hours">Try the work hours first</a></div></article>
 <article><h2>Weather on your website</h2><p class="pr-price"><b>$15</b> a month</p><p>For any business with something outside.</p>
-<ul><li>Hour by hour for your spot, updates by itself</li><li>Your name and your color</li><li>An open or closed sign that follows your hours</li><li>A rainy day deal that shows up by itself</li></ul><a class="pr-b" href="#website">Make yours</a></article>
+<ul><li>Hour by hour for your spot, updates by itself</li><li>Your name and your color</li><li>An open or closed sign that follows your hours</li><li>A rainy day deal that shows up by itself</li></ul><div class="pr-go"><a class="pr-b" href="https://buy.stripe.com/cNi28s5QB6wr0oj9LDaEE02">Get it for $15 a month</a><a class="pr-b2" href="#website">See it with your name first</a></div></article>
 <article><h2>Trip forecast</h2><p class="pr-price"><b>$15</b> a trip</p><p>For a vacation, a wedding or a long drive.</p>
-<ul><li>A plan for each day, up to 7 days</li><li>Sent by email 2 days before you leave</li><li>A short update every morning of the trip</li><li>What to pack, and when to drive</li></ul><a class="pr-b" id="trAsk" href="mailto:CommunicateWx@gmail.com?subject=Trip%20forecast">Ask for a trip forecast</a></article>
+<ul><li>A plan for each day, up to 7 days</li><li>Sent by email 2 days before you leave, so order at least 3 days ahead</li><li>A short update every morning of the trip</li><li>What to pack, and when to drive</li></ul><div class="pr-go"><a class="pr-b" href="https://buy.stripe.com/9B6aEYa6RcUPc71e1TaEE00">Get a trip forecast</a></div></article>
 </section>
-<p class="pr-pay">There's no way to pay on the site yet. The buttons write us an email, and we answer from there. Business is free for the first week, no card needed.</p>
+<section class="pr-event"><div><h2>Just one event?</h2><p>Three forecasts for one date and one place: 3 days before, the day before, and that morning. Order at least 4 days ahead.</p></div><a class="pr-b" href="https://buy.stripe.com/aFadRabaVf2Xdb56zraEE03">Get an event forecast, $35</a></section>
+<p class="pr-pay">Business is free for the first 7 days, no card needed. If you don't add a card, it stops by itself. Monthly plans renew every month until you cancel, and you can <a href="https://billing.stripe.com/p/login/9B6aEYa6RcUPc71e1TaEE00">cancel or change your card here</a>. Payments go through Stripe, so we never see your card number.</p>
 
 <section class="pr-town" aria-label="Your town"><label for="prTown">Your town or ZIP code</label>
 <div class="pr-find"><div class="pr-in"><input id="prTown" type="search" autocomplete="off" spellcheck="false" placeholder="Like Hampton, VA" role="combobox" aria-expanded="false" aria-controls="prSug" aria-autocomplete="list"><div id="prSug" class="pr-sug" role="listbox" aria-label="Towns" hidden></div></div><button id="prGo" class="pr-b" type="button">Show</button></div>
@@ -43,7 +44,7 @@
 <div class="pr-main"><h3 id="prWhere">Work hours</h3><p id="prAlert" class="pr-alert" role="status" hidden></p><div id="prDays"></div><p class="note" id="prSrc"></p><div id="prTwo" class="pr-model" hidden></div></div></section>
 
 <section class="pr-two"><div class="pr-side"><h2>In your inbox every morning</h2><p>This is the email, written from the forecast and limits above. Business customers get it before 6 AM, so the crew knows before anyone starts driving.</p>
-<a class="pr-b" id="prAsk" href="mailto:CommunicateWx@gmail.com?subject=Free%20week">Ask for a free week</a><button class="pr-b2" id="prCopy" type="button">Copy this email</button><p id="prSay" class="note" role="status"></p></div>
+<a class="pr-b" href="https://buy.stripe.com/8x24gA1Al2gb5ID3nfaEE01">Start my free week</a><a class="pr-b2" id="prAsk" href="mailto:CommunicateWx@gmail.com?subject=Business%20setup">Email us these limits</a><button class="pr-b2" id="prCopy" type="button">Copy this email</button><p id="prSay" class="note" role="status"></p></div>
 <div class="pr-main pr-mail"><p class="pr-sub"><span>Subject</span><b id="prSub"></b></p><pre id="prMail"></pre></div></section>
 
 <section id="website" class="pr-two"><div class="pr-side"><h2>Weather on your own website</h2><p>Type your name and watch it change. You paste one line of code, and it updates by itself.</p>
@@ -54,13 +55,13 @@
 <label class="pr-ck"><input type="checkbox" id="wbSign">Show an open or closed sign</label>
 <div id="wbHours" hidden><div class="pr-lim"><span>Open</span><div><select id="wbFrom" aria-label="Opens"></select><span>to</span><select id="wbTo" aria-label="Closes"></select></div></div>
 <div class="pr-dayck" role="group" aria-label="Days open"><label><input type="checkbox" name="wbDay" value="0" checked>Sun</label><label><input type="checkbox" name="wbDay" value="1" checked>Mon</label><label><input type="checkbox" name="wbDay" value="2" checked>Tue</label><label><input type="checkbox" name="wbDay" value="3" checked>Wed</label><label><input type="checkbox" name="wbDay" value="4" checked>Thu</label><label><input type="checkbox" name="wbDay" value="5" checked>Fri</label><label><input type="checkbox" name="wbDay" value="6" checked>Sat</label></div></div>
-<a class="pr-b" id="wbAsk" href="mailto:CommunicateWx@gmail.com?subject=Website%20weather">Ask for my code</a><p class="note">Works on websites that let you paste in code, like WordPress. Only need the basics? The <a href="weather-box.html">plain weather box</a> is still free.</p></div>
+<a class="pr-b" href="https://buy.stripe.com/cNi28s5QB6wr0oj9LDaEE02">Get it for $15 a month</a><a class="pr-b2" id="wbAsk" href="mailto:CommunicateWx@gmail.com?subject=Website%20weather">Email us this setup</a><p class="note">Works on websites that let you paste in code, like WordPress. Only need the basics? The <a href="weather-box.html">plain weather box</a> is still free.</p></div>
 <div class="pr-main"><p class="note">How it looks, with the live forecast. The deal shows only when the rain chance in the next 12 hours reaches your number.</p><iframe id="wbFrame" title="Preview of the weather on your website"></iframe></div></section>
 
 <section class="pr-faq"><h2>Good to know</h2>
 <details><summary>How accurate is the forecast?</summary><p>The work hours, email and website weather use the National Weather Service. We checked its forecasts at 114 towns over six months, and the next day's high was within 3 degrees 81% of the time. <a href="scoreboard.html">See how the models score</a>.</p></details>
 <details><summary>Do you send text messages?</summary><p>No. Everything comes by email, so it works on any phone or computer.</p></details>
-<details><summary>Can I cancel?</summary><p>Yes. Monthly plans stop at the end of the month you paid for.</p></details>
+<details><summary>Can I cancel?</summary><p>Yes, any time. <a href="https://billing.stripe.com/p/login/9B6aEYa6RcUPc71e1TaEE00">Open your plan</a> with the email you signed up with and cancel it there. It runs until the end of the month you paid for.</p></details>
 <details><summary>Can I use this for safety decisions?</summary><p>No. It's for planning. Forecasts can be wrong, and storms can form fast. Follow National Weather Service warnings and your own safety rules.</p></details>
 <p>Questions? Email <a href="mailto:CommunicateWx@gmail.com">CommunicateWx@gmail.com</a>.</p></section>
 </main>
