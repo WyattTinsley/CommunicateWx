@@ -48,4 +48,10 @@ for v, lo, hi in ((0, 0, 0), (.3, .1, .6), (1.5, .7, 2)):
 M = {"nws": one(40), "cwxai": one(42)}
 assert proof.combined(dt.datetime(2027, 1, 1), M, None) == proof.both(M["cwxai"]["f"], M["nws"]["f"])
 W = nwsmix.misses(dt.datetime(2027, 2, 1), lambda d: {"KBOS": [40, 25, 0, 0]}, lambda d: {"models": {"nws": one(42)}}); assert abs(W["nws", "KBOS", "hi", 0] - .8 * 60 / 35) < 1e-9, W
+# with the 18Z runs and the airport reports: used when they are all there, the first set of trees when one is missing
+M = {"nws": one(40), "cwxai": one(42), "aifs": one(41), "gfs": one(43), "hrrr": one(41), "ifs": one(40)}; I = {"gfs12": one(43), "hrrr12": one(41), "hrrr36": {"f": {"KBOS": {"lo": [None, 26]}}}, "air": {"KBOS": [-6, 10, 2, 0, 28]}}; go = lambda **k: nwsmix.mix(dt.datetime(2027, 1, 1), {**M, **k}, {}.get, {}.get)["KBOS"]
+assert set(nwsmix.fresh({**M, "_in": I}, {}, "KBOS", "lo", 0, 26)[1:]) == {"lo0a"} and nwsmix.fresh({**M, "_in": {"gfs12": one(4)}}, {}, "KBOS", "hi", 0, 41) is None
+m = go(_in=I); assert all(36 < x < 46 for x in m["hi"]) and all(20 < x < 32 for x in m["lo"]) and m["lo"] != go()["lo"], m
+assert go(_in={"air": I["air"]}) == go()
+a = proof.airport(dt.datetime(2027, 1, 1), ["KBOS", "KXYZ"], lambda: "station,valid,tmpf,dwpf,sknt,skyc1,skyc2,skyc3\nBOS,2026-12-31 22:10,30,20,5,CLR,,\nBOS,2026-12-31 22:54,29,21,6,FEW,BKN,\nXYZ,2026-12-31 22:54,M,21,6,FEW,BKN,\n"); assert a == {"KBOS": [29, 21, 6, .8]}, a
 print("proof.py: all checks passed")
