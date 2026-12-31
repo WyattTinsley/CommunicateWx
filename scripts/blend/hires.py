@@ -130,7 +130,7 @@ def base(k, h):
     return value(("g_" if k in ("z5", "z10") else "r_") + k, h)
 def ours(C, k, h, last):
     """How far our k is from the base model's at hour h, between our two nearest looks."""
-    a, b, f = around(h, last); m = "h" if h <= 48 else "r"; g = lambda c: c.get(f"c_{m}_{k}", c.get("c_" + k)); return (1 - f) * g(C[a]) + f * g(C[b])
+    a, b, f = around(h, last); m = "h" if h <= 48 else "r"; g = lambda c: c.get(f"c_{m}_{k}", c.get("c_" + k)); return g(C[a]) if f == 0 else (1 - f) * g(C[a]) + f * g(C[b])
 
 _m = {}; TREES = ("t2", "d2", "gust", "gusthi", "ws", "wshi", "pr", "type", "snow", *("o" + k for k in feat.ODDS)); SPECIAL = ("ceil", "vis", *more.STORM)      # SPECIAL: only the versions with the RRFS and REFS have these
 def learned(k):
