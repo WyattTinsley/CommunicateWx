@@ -20,7 +20,7 @@ from scipy.ndimage import uniform_filter
 import lock, models, pack, feeds, more, solo, world
 from feeds import LAT, LON, KEYS, fresh, single
 from model import pmm
-D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"; STAGES = ("early", "live", "first", "full"); KEEP = 3
+D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"; STAGES = ("early", "live", "trial", "first", "full"); KEEP = 3
 BOX = (slice(68, 145), slice(80, 251))                          # the US map: 56 to 18 N, 140 to 55 W (every second point of feeds.py's)
 FAR = 30                                                        # half degrees over which the US run eases into the mix
 sm = lambda a, n: uniform_filter(a, n, mode=("nearest", "wrap"))
@@ -63,10 +63,10 @@ def mix(h):
     X.setdefault("z1000", (o["msl"] - 1e5) / 12); return track(h, {**F, **X})
 def track(h, F):
     """After day 5 the same single storm track as over the US (solo.py)."""
-    f = f"{J.dir}/d/member.json"
-    if h <= solo.START or not os.path.exists(f): return F
-    b = json.load(open(f)); N = {"t2": "t2m", "msl": "msl", "z5": "z500", "t85": "t850", "pr": "apcp"}
-    A = {N[k]: v for k, v in (solo.forecast(J.run, h, b) if h <= 360 else single(J.run, h, "gfs")).items() if k in N}; X = more.one(J.run, h, b if h <= 360 else "gfs"); A.update({k: v for k, v in X.items() if k in F and k not in A}); F = solo.moved(A, F, h, .5)
+    f = f"{J.dir}/d/member.json"; gfs = J.stage == "trial"
+    if h <= solo.START or not (gfs or os.path.exists(f)): return F
+    b = "gfs" if gfs else json.load(open(f)); gfs = gfs or h > 360; N = {"t2": "t2m", "msl": "msl", "z5": "z500", "t85": "t850", "pr": "apcp"}
+    A = {N[k]: v for k, v in (single(J.run, h, "gfs") if gfs else solo.forecast(J.run, h, b)).items() if k in N}; X = more.one(J.run, h, "gfs" if gfs else b); A.update({k: v for k, v in X.items() if k in F and k not in A}); F = solo.moved(A, F, h, .5)
     if "d2m" in F: F["d2m"] = np.minimum(F["d2m"], F["t2m"])
     return F
 def joined(a, us):
@@ -132,7 +132,7 @@ def publish(st, d, H):
 
 def main():
     global J
-    import run; a = sys.argv[1:] + [""]; J = run.Job(a[0], datetime.strptime(a[1], "%Y%m%d%H")); more.J = J; os.makedirs(f"{J.dir}/nh", exist_ok=True); st = run.Store(a[2]) if os.environ.get("R2_ENDPOINT") else None; t = time.time(); have = []; end = t + 200 * 60; procs = int(os.environ.get("HEMI_PROCS", 2)); bad = 0
+    import run; a = sys.argv[1:] + [""]; J = run.Job(a[0], datetime.strptime(a[1], "%Y%m%d%H")); more.J = J; solo.begin(J); os.makedirs(f"{J.dir}/nh", exist_ok=True); st = run.Store(a[2]) if os.environ.get("R2_ENDPOINT") else None; t = time.time(); have = []; end = t + 200 * 60; procs = int(os.environ.get("HEMI_PROCS", 2)); bad = 0
     while len(have) < len(J.hours) and time.time() < end:
         H = []
         for h in J.hours[len(have):len(have) + 8]:

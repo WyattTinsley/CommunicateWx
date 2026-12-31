@@ -58,8 +58,12 @@ def totals():
     for h in sorted(R):
         r = R[h]; P = [ptype.shares(x, R[x]["t2"], R[x]["t85"]) for x in (h - 6, h) if x in R]; a, ice = sum(p[1] for p in P) / len(P), sum(p[2] * (p.argmax(0) == 2) for p in P) / len(P); q = q + r["pr"]; s = s + r["pr"] * a; z = z + r["pr"] * ice; k = ratio(h, r)
         ku = None if ku is None or k is None else ku + r["pr"] * a * k / 10; n = inches(h, r)
-        ai = ai + r["pr"] * (a if n is None else n / 10); TOT[h] = (q.copy(), s.copy(), ku, z.copy(), ai)
-_K = {}; _I = {}
+        n = r["pr"] * (a if n is None else n / 10); m = snowed(h); ai = ai + (n if m is None else np.where(np.isfinite(m), m, n)); TOT[h] = (q.copy(), s.copy(), ku, z.copy(), ai)
+_K = {}; _I = {}; _N = {}
+def snowed(h):
+    """The short range's own snowfall (cm in 6 hours) where the run has it in (solo.near)."""
+    if h not in _N: _N[h] = more.final(h).get("sn6") if more.SHOW else None
+    return _N[h]
 def inches(h, r):
     """Inches of snow for each inch of water, learned from measurements (ptype.py). None, and so 10:1 for that hour, if it can't be worked out."""
     if h not in _I:

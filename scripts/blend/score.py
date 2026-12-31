@@ -42,7 +42,7 @@ def update(st, minutes=8):
         for k in sorted(have):
             tag = k[6:].split(".")[0]; run = datetime.strptime(tag[:10], "%Y%m%d%H"); z = None
             if now - run > timedelta(days=17):           # graded; learn.py uses the fullest version of each run until day 45
-                if now - run > timedelta(days=45) or tag.endswith(("live", "early")) or (tag.endswith("first") and tag[:10] in full): old.append(k)
+                if now - run > timedelta(days=45) or tag.endswith(("live", "early", "trial")) or (tag.endswith("first") and tag[:10] in full): old.append(k)
                 continue
             for h in HOURS:
                 v = run + timedelta(hours=h)
