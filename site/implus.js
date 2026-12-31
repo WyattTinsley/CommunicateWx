@@ -92,39 +92,44 @@ async function low(o){
   box();return X}
 
 // ------------------------------------------------------------------ every ensemble member's total snow: all of them side by side, or one on the map
-const memName=nm=>/^(0|c00|000)$/.test(nm)?"Control":"Member "+(String(nm).replace(/^p?0*/,"")||"0");
+const memName=nm=>/[A-Z]/.test(nm)?nm:/^(0|c00|000)$/.test(nm)?"Control":"Member "+(String(nm).replace(/^p?0*/,"")||"0");
 async function mem(o){
-  const M_="snow_mem",able=()=>K.canShow(M_);if(K.area){say("Member maps are for North America.");return null}
+  const SH={snow_mem:["Total Snowfall (10:1)","Total snowfall, member by member"],mem24:["Past 24 Hours","Rain and snow in the past 24 hours, member by member"],stories:["Three Ways It Could Go","Rain and melted snow in 6 hours"]},M_=SH[K.map]&&K.map!=="snow_mem"&&K.canShow(K.map)?K.map:"snow_mem",G_="x_"+M_,story=M_==="stories",able=()=>K.canShow(M_);if(K.area){say("Member maps are for North America.");return null}
   if(!able()){const L=["gefs","eps","geps","aigefs","aifsens","reps"].filter(k=>k!==K.id&&K.entry(k)&&(K.entry(k).params||[]).some(p=>p.id===M_));
     for(const k of L.slice(0,3)){K.setModel(k);for(let i=0;i<80&&!(K.tag&&K.run&&K.run.id===k);i++)await new Promise(r=>setTimeout(r,150));if(able())break}
     if(!able()){K.older("conus",M_,"gefs");return null}}          // no run has the numbers yet: the old maps
-  const names=()=>(K.P(M_)||{}).mem||[];let one=o&&names().includes(o)?names().indexOf(o):-1,all=null;K.setMap(M_);
+  const names=()=>{const p=K.P(M_)||{},n=p.names||p.mem||[];if(Array.isArray(n))return n;const k=Object.keys(n).map(Number).sort((a,b)=>a-b);return n[k.filter(x=>x<=K.f).pop()??k[0]]||[]};let one=o&&names().includes(o)?names().indexOf(o):-1,all=null;K.setMap(M_);
   if(!K.hoursOf().includes(K.f)){const H=K.hoursOf();K.f=H.find(x=>x>K.f)||H[H.length-1]}
-  const cv=el("canvas"),host=el("div",{class:"im-memg",tabindex:"0",role:"img","aria-label":"Total snowfall of every member. Pick one from the list to see it big."},cv),X={grid:true};$.map.append(host);
+  const cv=el("canvas"),host=el("div",{class:"im-memg",tabindex:"0",role:"img","aria-label":SH[M_][0]+", every member. Pick one from the list to see it big."},cv),X={grid:true};$.map.append(host);
   for(const t of["pointerdown","pointermove","pointerup","wheel","dblclick"])host.addEventListener(t,e=>e.stopPropagation());
-  const cut=(G,i)=>{const n=names().length||1,h=G.H/n;return h%1?G:{...G,H:h,v:G.v.subarray(i*h*G.W,(i+1)*h*G.W),t:null}},go=i=>{one=i;K.refresh()};
-  function box(){const N=names(),s=el("select",{"aria-label":"Member"},...[["All members",-1],...N.map((n,i)=>[memName(n),i])].map(([t,v])=>{const q=el("option",{value:v,text:t});q.selected=v===one;return q}));s.onchange=()=>go(+s.value);
-    mode(close(),field("Total snowfall, member by member",s),el("div",{class:"im-seg"},btn("Previous",()=>go(one<0?N.length-1:one-1)),btn("Next",()=>go(one>=N.length-1?-1:one+1))),one<0&&el("p",{class:"im-more",text:"Pick any small map to see it big."}))}
+  const cut=(G,i)=>{const n=names().length||1,h=G.H/n;return h%1?G:{...G,H:h,v:G.v.subarray(i*h*G.W,(i+1)*h*G.W),t:G.t?G.t.subarray(i*h*G.W,(i+1)*h*G.W):null}},go=i=>{one=i;K.refresh()};
+  function box(){const N=names(),s=el("select",{"aria-label":"Member"},...[[story?"All four":"All members",-1],...N.map((n,i)=>[memName(n),i])].map(([t,v])=>{const q=el("option",{value:v,text:t});q.selected=v===one;return q}));s.onchange=()=>go(+s.value);
+    mode(close(),field(SH[M_][1],s),el("div",{class:"im-seg"},btn("Previous",()=>go(one<0?N.length-1:one-1)),btn("Next",()=>go(one>=N.length-1?-1:one+1))),one<0&&el("p",{class:"im-more",text:story?"Members that look alike over these days are one storyline, drawn from its most typical member. The percentage counts members; it is not the odds.":"Pick any small map to see it big."}))}
   // The small maps: as many side by side as fit, never narrower than 150 px
-  let L=null;const B=[-126,-66,23.5,50.5];
+  // Pressure lines on a small map: every st mb, straight through each square of the numbers
+  function lines(y,g,z,m0,st,d){y.setTransform(1,0,0,1,0,0);y.beginPath();const X=j=>(K.mx(g.west+j*g.dx)-K.mx(B[0]))*1e3*z,Y=i=>(K.my(g.north-i*g.dy)-m0)*1e3*z,xs=Array.from({length:g.W},(_,j)=>X(j)),ys=Array.from({length:g.H},(_,i)=>Y(i));
+    for(let i=0;i<g.H-1;i++)for(let j=0;j<g.W-1;j++){const e=i*g.W+j,q=[g.v[e],g.v[e+1],g.v[e+g.W+1],g.v[e+g.W]];if(q.includes(65535))continue;const v=q.map(a=>a*g.st+g.off+.01),P=[[xs[j],ys[i]],[xs[j+1],ys[i]],[xs[j+1],ys[i+1]],[xs[j],ys[i+1]]];
+      for(let c=Math.ceil(Math.min(...v)/st)*st;c<Math.max(...v);c+=st){const o=[];for(let k=0;k<4;k++){const a=v[k],b=v[(k+1)%4];if(a<c!==b<c){const t=(c-a)/(b-a),A=P[k],C=P[(k+1)%4];o.push([A[0]+(C[0]-A[0])*t,A[1]+(C[1]-A[1])*t])}}for(let k=0;k+1<o.length;k+=2){y.moveTo(...o[k]);y.lineTo(...o[k+1])}}}
+    y.strokeStyle=K.on.has("dark")?"rgba(255,255,255,.85)":"rgba(10,20,34,.8)";y.lineWidth=(story?1.1:.6)*d;y.stroke()}
+  let L=null,press=null;const B=[-126,-66,23.5,50.5];
   function sheet(){if(one>=0||!all)return;const P=K.PAD,ph=innerWidth<=820;Object.assign(host.style,{left:P.l+(ph?0:8)+"px",right:(ph?54:P.r)+"px",top:P.t+(ph?0:12)+"px",bottom:P.b+(ph?20:8)+"px"});const W=host.clientWidth-20,H=host.clientHeight-20,N=names(),n=N.length;if(W<100||!n)return;
-    const asp=(K.my(B[2])-K.my(B[3]))/(K.mx(B[1])-K.mx(B[0])),top=16;let c=1;for(c=1;c<12&&(Math.ceil(n/c)*(W/c*asp+top)>H)&&W/(c+1)>=140;c++);
+    const asp=(K.my(B[2])-K.my(B[3]))/(K.mx(B[1])-K.mx(B[0])),top=story?24:16;let c=1;for(c=1;c<(story?ph?1:2:12)&&(Math.ceil(n/c)*(W/c*asp+top)>H)&&W/(c+1)>=140;c++);
     const q=W/c,a=q*asp+top,d=K.dpr,x=cv.getContext("2d"),dk=K.on.has("dark");L={c,q,a};cv.width=Math.round(W*d);cv.height=Math.round(Math.ceil(n/c)*a*d);cv.style.width=W+"px";cv.style.height=Math.ceil(n/c)*a+"px";
-    const key=K.keyOf(M_).map(k=>[k[0],[1,3,5].map(i=>parseInt(k[2].slice(i,i+2),16))]),w=Math.round((q-6)*d),h=Math.round((a-top)*d),G0=K.geo(),z=w/((K.mx(B[1])-K.mx(B[0]))*1e3);
+    const KY=K.keyOf(M_).map(k=>[k[0],[1,3,5].map(i=>parseInt(k[2].slice(i,i+2),16)),k[3]]),by=["rain","rain","snow","sleet","frzr"].map(t=>KY.filter(k=>!k[2]||k[2]===t)),w=Math.round((q-6)*d),h=Math.round((a-top)*d),G0=K.geo(),z=w/((K.mx(B[1])-K.mx(B[0]))*1e3);
     const xs=Array.from({length:w},(_,i)=>B[0]+(B[1]-B[0])*(i+.5)/w),m0=K.my(B[3]),ys=Array.from({length:h},(_,j)=>Math.atan(Math.exp((.5-(m0+j/z/1e3))*2*Math.PI))*360/Math.PI-90);
     x.fillStyle=dk?"#0a121d":"#eef3f8";x.fillRect(0,0,cv.width,cv.height);
     const t=document.createElement("canvas");t.width=w;t.height=h;const y=t.getContext("2d"),land=(clip)=>{y.setTransform(z,0,0,z,-K.mx(B[0])*1e3*z,-m0*1e3*z);if(!clip){y.fillStyle=dk?"#1a2735":"#fff";y.fill(G0.land);return}y.strokeStyle=dk?"rgba(255,255,255,.6)":"rgba(16,35,58,.65)";y.lineWidth=.7*d/z;y.stroke(G0.states);y.stroke(G0.coast)};
     N.forEach((nm,i)=>{const g=cut(all,i),im=y.createImageData(w,h),p=im.data;let ok=false;
       for(let j=0,e=0;j<h;j++){const gy=(g.north-ys[j])/g.dy,r=Math.floor(gy),fy=gy-r;for(let k=0;k<w;k++,e+=4){const gx=(xs[k]-g.west)/g.dx,s=Math.floor(gx),fx=gx-s;if(r<0||s<0||r>=g.H-1||s>=g.W-1)continue;const b=r*g.W+s,A=g.v[b],C=g.v[b+1],D=g.v[b+g.W],E=g.v[b+g.W+1];if(A===65535||C===65535||D===65535||E===65535)continue;ok=true;
-        const v=((A*(1-fx)+C*fx)*(1-fy)+(D*(1-fx)+E*fx)*fy)*g.st+g.off;let u=null;for(const K2 of key){if(v<K2[0])break;u=K2[1]}if(u){p[e]=u[0];p[e+1]=u[1];p[e+2]=u[2];p[e+3]=235}}}
-      y.setTransform(1,0,0,1,0,0);y.fillStyle=dk?"#0a121d":"#cfdce8";y.fillRect(0,0,w,h);if(G0.land)land();const c2=sheet.t=sheet.t||document.createElement("canvas");c2.width=w;c2.height=h;c2.getContext("2d").putImageData(im,0,0);y.setTransform(1,0,0,1,0,0);y.drawImage(c2,0,0);if(G0.states)land(true);
-      const X0=Math.round(i%c*q*d),Y0=Math.round(Math.floor(i/c)*a*d);x.drawImage(t,X0,Y0+top*d);x.fillStyle=dk?"#f4f8fc":"#10233a";x.font=`600 ${12.5*d}px Barlow,Arial,sans-serif`;x.textBaseline="middle";x.fillText(memName(nm)+(ok?"":", no data"),X0+2*d,Y0+top*d/2)})}
+        const v=((A*(1-fx)+C*fx)*(1-fy)+(D*(1-fx)+E*fx)*fy)*g.st+g.off;let u=null;for(const K2 of by[g.t?g.t[b+(fy>.5?g.W:0)+(fx>.5?1:0)]:0]){if(v<K2[0])break;u=K2[1]}if(u){p[e]=u[0];p[e+1]=u[1];p[e+2]=u[2];p[e+3]=235}}}
+      y.setTransform(1,0,0,1,0,0);y.fillStyle=dk?"#0a121d":"#cfdce8";y.fillRect(0,0,w,h);if(G0.land)land();const c2=sheet.t=sheet.t||document.createElement("canvas");c2.width=w;c2.height=h;c2.getContext("2d").putImageData(im,0,0);y.setTransform(1,0,0,1,0,0);y.drawImage(c2,0,0);if(G0.states)land(true);if(press)lines(y,cut(press,i),z,m0,story?4:8,d);
+      const X0=Math.round(i%c*q*d),Y0=Math.round(Math.floor(i/c)*a*d);x.drawImage(t,X0,Y0+top*d);x.fillStyle=dk?"#f4f8fc":"#10233a";x.font=`600 ${12.5*d}px Barlow,Arial,sans-serif`;x.textBaseline="middle";const fm=K.famOf(nm);if(fm){x.beginPath();x.arc(X0+6*d,Y0+top*d/2,4*d,0,7);x.fillStyle=fm[1];x.fill();x.fillStyle=dk?"#f4f8fc":"#10233a"}x.fillText(memName(nm)+(ok?"":", no data"),X0+(fm?13:2)*d,Y0+top*d/2)})}
   cv.onclick=e=>{if(!L)return;const i=Math.floor(e.offsetY/L.a)*L.c+Math.floor(e.offsetX/L.q);if(i<names().length)go(i)};
   const ro=new ResizeObserver(()=>{if(X.on)sheet()});ro.observe($.map);
-  Object.assign(X,{pick:m=>m===M_,model:k=>((K.entry(k)||{}).params||[]).some(p=>p.id===M_),link:()=>one<0?"":names()[one],run(){if(!able()){K.tool("");return}if(one>=names().length)one=-1;box()},sheet:()=>one<0&&all?cv:null,part:g=>g.x_snow_mem?{...g,x_snow_mem:cut(g.x_snow_mem,Math.max(0,one))}:g,
-    async build(v){if(v.map===M_&&v.g.x_snow_mem){v.all=v.g.x_snow_mem;v.g=X.part(v.g)}return v},
-    done(v){all=v.all||null;X.on=true;host.hidden=one>=0||!all;box();requestAnimationFrame(sheet)},
-    title(){$.h.textContent=X.name();$.sub.textContent=X.about()},name:()=>"Total Snowfall (10:1), "+(one<0?"Every Member":memName(names()[one])),about:()=>`${K.nameOf(K.id).replace(/ Mean$/,"")}, ${K.runName(K.tag)} run`,
+  Object.assign(X,{pick:m=>m===M_,model:k=>((K.entry(k)||{}).params||[]).some(p=>p.id===M_),link:()=>one<0?"":names()[one],run(){if(!able()){K.tool("");return}if(one>=names().length)one=-1;box()},sheet:()=>one<0&&all?cv:null,part:g=>g[G_]?{...g,[G_]:cut(g[G_],Math.max(0,one)),...(M_!=="snow_mem"&&{g_msl:g[G_+"_p"]?cut(g[G_+"_p"],Math.max(0,one)):null})}:g,
+    async build(v){if(v.map===M_&&v.g[G_]){v.all=v.g[G_];v.press=v.g[G_+"_p"];v.g=X.part(v.g)}return v},
+    done(v){all=v.all||null;press=v.press||null;X.on=true;host.hidden=one>=0||!all;box();requestAnimationFrame(sheet)},
+    title(){$.h.textContent=X.name();$.sub.textContent=X.about()},name:()=>SH[M_][0]+(one<0?story?"":", Every Member":", "+memName(names()[one])),about:()=>`${K.nameOf(K.id).replace(/ Mean$/,"")}, ${K.runName(K.tag)} run`,
     off(){X.on=false;ro.disconnect();host.remove()}});
   box();return X}
 
