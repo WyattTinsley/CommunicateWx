@@ -32,6 +32,7 @@ window.scoreboardPage=async function(){
   drawOfficial();
 
   const week=h("div",{hidden:true}),called=h("div",{hidden:true}),locked=h("div",{hidden:true});      // filled by proof.js
+  const maps=h("section",{class:"sb-two r",id:"every-map",hidden:true});
   const at={},slot=id=>at[id]=h("div",{hidden:true});      // filled by scores.js
   const main=h("div",{class:"sb nounits"},[
     h("section",{class:"sb-two"},[h("div",{class:"sb-say"},[h("h1",{text:"Our model missed the next day’s temperature by 1.3°. The GFS missed by 2.2°."}),
@@ -39,7 +40,7 @@ window.scoreboardPage=async function(){
     h("nav",{class:"sb-jump sb-in","aria-label":"On this page"},[["explain","What the numbers mean"],["map","Town map"],["report-card","Report card"],["live","This week"],["storms","Storms"],["misses","Our worst misses"],["changes","What we changed"],["guess","Beat the forecast"]].map(([i,t])=>h("a",{href:"#"+i,text:t}))),
     slot("explain"),h("section",{class:"sb-two r",id:"official"},[official,h("div",{class:"sb-say"},[h2("At 114 towns, the Weather Service was closest"),p("We graded 180 evenings of past forecasts, July to December 2026, against the official daily reports. The Weather Service came out ahead of every model a day ahead. Our AI model beat the GFS, the Euro and the HRRR, and tied the Euro AI on highs and lows."),
       nt("Our model in this test learned only from data before July. We’ve changed it since, and the locked forecasts will show if that helped."),h("p",{class:"nt"},[h("a",{href:"grading.html#test",text:"How we ran it"})," · ",h("a",{href:"test-2026.csv",text:"Get the numbers"})])])]),
-    slot("map"),slot("versus"),slot("often"),week,h("section",{class:"sb-two r",id:"live"},[live,liveSay]),called,storms,slot("misses"),slot("months"),slot("changes"),town,
+    slot("map"),slot("versus"),slot("often"),week,h("section",{class:"sb-two r",id:"live"},[live,liveSay]),maps,called,storms,slot("misses"),slot("months"),slot("changes"),town,
     h("section",{class:"sb-two",id:"guess"},[h("div",{class:"sb-say"},[h2("Think you can beat the forecast?"),p("Guess tomorrow’s high in your town. Lock it in, come back the day after, and see who was closest."),nt("Your guess stays on this device. Nothing is sent to us.")]),game]),
     h("section",{class:"sb-sec"},[h("div",{class:"sb-in"},[h2("How the grading works")]),h("ol",{class:"sb-steps"},[["Locked","Every evening each model’s newest forecast is sealed. Outside services sign the time, so nobody can say we changed it."],["Checked","Highs, lows, rain and snow are compared with the National Weather Service’s official daily reports. The live grades use hourly airport readings."],["Graded","Every model is graded the same way, on the same towns and days. Losses stay on the page."]].map(([a,b])=>h("li",{class:"sb-card"},[h("h3",{text:a}),p(b)]))),
       h("div",{class:"sb-in"},[p("The National Weather Service forecast is saved four times a day and graded the same way. We won’t call our model the best until it has 30 days of live grades."),
@@ -49,6 +50,19 @@ window.scoreboardPage=async function(){
     means=C.means;drawTest();drawOfficial();if(drawLive2)drawLive2();if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView()}).catch(e=>{console.warn("score cards:",e);Object.values(at).forEach(x=>x.remove());main.querySelectorAll(".sb-jump a").forEach(a=>{if(!document.getElementById(a.hash.slice(1)))a.remove()})});
   window.proofParts({J,V,p,nt,h2,pills,bars,redraw,NM,ME}).then(x=>{week.replaceWith(x.week);x.storms.childElementCount?called.replaceWith(x.storms):called.remove();x.locks.childElementCount?locked.replaceWith(x.locks):locked.remove()}).catch(e=>{console.warn("locked forecasts:",e);week.remove();called.remove();locked.remove()});
 
+  // every kind of map, graded once a day from the maps themselves (scripts/blend/mapscore.py)
+  J("https://maps.communicatewx.com/aimodel/maps/scores.json?t="+Math.floor(Date.now()/6e5)).then(M=>{
+    if(!M.rows||!M.rows.length)return;
+    const Q={m:M.rows.some(x=>x.m==="cwxai")?"cwxai":"cwxhr",f:null,h:null},key=x=>x.f+"|"+x.what,un=u=>/^[°%]/.test(u)?u:u==="share right"||!u?"":" "+u,card=h("div",{class:"sb-card"});
+    const txt=(x,v)=>x.better==="high"?Math.round(v*100)+"%":v+un(x.unit),lead=n=>n<=48?n+" hours":n/24+" days",name=x=>x.name+(x.what==="average miss"?"":x.what==="near freezing"?": right type":", "+x.what);
+    const draw=()=>{const R=M.rows.filter(x=>x.m===Q.m),F=[...new Map(R.map(x=>[key(x),name(x)]))];if(!F.some(x=>x[0]===Q.f))Q.f=F[0][0];const L=R.filter(x=>key(x)===Q.f);if(!L.some(x=>x.h===Q.h))Q.h=L[0].h;
+      const x=L.find(y=>y.h===Q.h),hi=x.better==="high",r=Object.entries(x.v).sort((a,b)=>hi?b[1]-a[1]:a[1]-b[1]),both=new Set(M.rows.map(y=>y.m)).size>1;
+      redraw(card,()=>[both?pills([["cwxai","16-day model"],["cwxhr","Short range"]],Q.m,v=>{Q.m=v;draw()},"Which of our models"):null,
+        h("select",{"aria-label":"Kind of map",onchange(e){Q.f=e.target.value;draw()}},F.map(([v,t])=>h("option",{value:v,text:t,selected:v===Q.f||false}))),pills(L.map(y=>[y.h,lead(y.h)]),Q.h,v=>{Q.h=v;draw()},"How far ahead"),
+        h("h3",{text:hi?(x.what==="near freezing"?"How often the type was right. Longer is better.":"How well the areas matched. Longer is better."):"Average miss. Shorter is better."}),bars(r.map(([n,v])=>[NM[n]||n,v,txt(x,v),ME.has(n)?"me":""]),hi?1:Math.max(...r.map(y=>y[1]))*1.05),
+        nt(`${x.n} ${x.n===1?"forecast":"forecasts"} graded so far. A model is left out when it has no such map or doesn’t go that far.`)])};
+    draw();maps.replaceChildren(card,h("div",{class:"sb-say"},[h2("Every kind of map, graded"),p("Once a day we grade the maps themselves, not only the towns: same runs, same hours, same measurements for every model."),
+      nt("Ground maps are checked against NOAA’s analysis of measurements, snowfall against NOAA’s snowfall analysis, and precipitation type against airport reports. Upper air is checked halfway between the GFS and Euro analyses, storm maps against the HRRR’s, which helps those models a little. A few days are too few to name a winner.")]));maps.hidden=false}).catch(()=>{});
   J("storms.json").then(L=>storms.replaceChildren(...L.map(s=>h("section",{class:"sb-two"},[h("div",{class:"sb-say"},[h2("Storm report: "+s.title),...s.say.map(t=>p(t))]),h("div",{class:"sb-card"},[h("h3",{text:s.head}),bars(s.rows.map(r=>[r[0],r[2],r[3],r[4]]),s.max),nt(s.note)])])))).catch(()=>storms.remove());
 
   let D=null;try{D=await J(V+"score.json?t="+Math.floor(Date.now()/6e5))}catch(e){}
