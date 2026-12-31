@@ -3,7 +3,7 @@
 // The maps are the finished pictures inside the model's files (scripts/blend). Hours after a run's "locked" hour need Plus: plusid.js gets their addresses from server/plus.py.
 // Buying is Apple's (ios/App/Plus.swift): it gives the page the signed purchase, and our server says yes or no.
 {
-const KIND=[["ptype","Rain and snow"],["t2m","Temperature"],["snow_tot","Total snow"],["qpf_tot","Total rain"],["wind10","Wind"]],AREAS=[["conus","US"],["neast","Northeast"],["seast","Southeast"],["glakes","Great Lakes"],["central","Central"],["east","East"]];
+const KIND=[["ptype","Ptype"],["t2m","2 m Temp"],["snow_tot","Snowfall"],["qpf_tot","Total precip"],["wind10","10 m Wind"]],AREAS=[["conus","US"],["neast","Northeast"],["seast","Southeast"],["glakes","Great Lakes"],["central","Central"],["east","East"]];
 const areaOf=c=>!c||c.lo<-106||c.lo>-66?"conus":c.lo<-95?"central":c.la>39&&c.lo>-80?"neast":c.la>40?"glakes":c.la<37.5?"seast":"east";
 const AI={m:null,x:null,at:0,busy:0,bad:0,f:24,k:"ptype",a:"",img:new Map(),want:0,play:0},ME={v:null,at:0,prices:null,busy:"",yearly:true,mail:"",step:""};
 const on=p=>S.sub===p,again=()=>{if((on("model")||on("plus"))&&!busy())draw(1)},vt=f=>new Date(Date.parse(AI.x.run+"Z")+f*H36),has=()=>!!(ME.v&&ME.v.plus),shut=f=>AI.x.locked!=null&&f>AI.x.locked&&!has();
