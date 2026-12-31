@@ -465,6 +465,7 @@ def main():
         if new: e["fresh"] = f"{run + timedelta(hours=new):%Y%m%d%H}"      # the page says which HRRR the next hours come from
         publish(st, e, stage); import maps; towns.short(st, maps.models.SOURCES["cwxhr"], run, stage, SETS, SHOW, maps.models, DIR); import grade; p6 = lambda h: sum(T[x]["g_p"] for x in range(h - 5, h + 1)) if h % 6 == 0 else None
         grade.save(st, "cwxhr", run, stage, sorted(T), LAT, LON, lambda h: {"t": T[h]["g_t"], "u": T[h]["g_u"], "v": T[h]["g_v"], "p": p6(h)})
+        import mapscore; mapscore.save(st, "cwxhr", run, mapscore.oursHR(T, LAT, LON))
     return True
 if __name__ == "__main__":
     end = time.time() + (2400 if len(sys.argv) > 3 and sys.argv[3] else 0)      # a version asked for by name waits up to 40 minutes for its data; by then one without the RRFS and REFS will do
