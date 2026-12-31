@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np, xarray as xr
 from scipy.ndimage import uniform_filter
-import lock, models, pack, feeds, more, world
+import lock, models, pack, feeds, more, solo, world
 from feeds import LAT, LON, KEYS, fresh, single
 from model import pmm
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"; STAGES = ("early", "live", "first", "full"); KEEP = 3
@@ -60,7 +60,15 @@ def mix(h):
     if "d2m" in X: X["d2m"] = np.minimum(X["d2m"], o["t2"])
     for k in ("tmax", "tmin", "hlcy3", *(more.SHORT if h > 72 else ())): X.pop(k, None)
     if "gust" in X and "u10" in X: X["gust"] = np.maximum(X["gust"], np.hypot(X["u10"], X["v10"]))
-    X.setdefault("z1000", (o["msl"] - 1e5) / 12); return {**F, **X}
+    X.setdefault("z1000", (o["msl"] - 1e5) / 12); return track(h, {**F, **X})
+def track(h, F):
+    """After day 5 the same single storm track as over the US (solo.py)."""
+    f = f"{J.dir}/d/member.json"
+    if h <= solo.START or not os.path.exists(f): return F
+    b = json.load(open(f)); N = {"t2": "t2m", "msl": "msl", "z5": "z500", "t85": "t850", "pr": "apcp"}
+    A = {N[k]: v for k, v in (solo.forecast(J.run, h, b) if h <= 360 else single(J.run, h, "gfs")).items() if k in N}; X = more.one(J.run, h, b if h <= 360 else "gfs"); A.update({k: v for k, v in X.items() if k in F and k not in A}); F = solo.moved(A, F, h, .5)
+    if "d2m" in F: F["d2m"] = np.minimum(F["d2m"], F["t2m"])
+    return F
 def joined(a, us):
     """Our US run inside its map, the mix far from it, one easing into the other in between."""
     d = us - a[BOX]; (y, x), n = d.shape, FAR; p = lambda q: np.pad(q, n, mode="edge"); i = np.arange(-n, y + n)[:, None]; j = np.arange(-n, x + n)[None]

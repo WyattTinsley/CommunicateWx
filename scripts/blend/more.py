@@ -8,6 +8,7 @@ from datetime import timedelta
 import feeds
 from feeds import get, crop, half, there, gfs_url, gefs_url, ec_url, aig_url, DET
 J = None                                                        # set by run.py
+SHOW = False                                                    # solo.show()
 LV = {("UGRD", "u"): (250, 500, 700, 850), ("VGRD", "v"): (250, 500, 700, 850), ("HGT", "z"): (700, 850, 1000), ("TMP", "t"): (500, 700, 925)}
 PL = {(n, f"{l} mb"): f"{c}{l}" for (n, c), ls in LV.items() for l in ls}
 NCEP = {("DPT", "2 m above ground"): "d2m", ("RH", "2 m above ground"): "rh", ("UGRD", "10 m above ground"): "u10", ("VGRD", "10 m above ground"): "v10",
@@ -82,9 +83,10 @@ def saved(h, who):
     except FileNotFoundError: return {}
 
 def final(h):
-    """What combine() saved for our run at one hour."""
+    """What combine() saved for our run at one hour. SHOW: for the maps, after day 5 those of one storm track (solo.py)."""
+    f = f"{J.dir}/d/show{h}.npz"
     try:
-        with np.load(f"{J.dir}/d/more{h}.npz") as z: return {k: z[k] for k in z.files}
+        with np.load(f if SHOW and os.path.exists(f) else f"{J.dir}/d/more{h}.npz") as z: return {k: z[k] for k in z.files}
     except FileNotFoundError: return {}
 
 def mix(P):

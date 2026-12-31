@@ -10,6 +10,7 @@ import extra
 from feeds import get, crop, there, gfs_url, ec_url, DET
 from model import D, ORO, kind, sm
 J = None                                                        # set by run.py
+PLAIN = 999                                                     # solo.show(): maps from this hour on show one single forecast, so its own temperatures decide, not the other models' columns
 ICE = np.array([1, 1, 1.75, 3])[:, None, None]                 # freezing rain and sleet are rare: without this the first two days would hardly ever show them (tested on whole storms left out)
 SETS = ("gfs-ifs-aifs-hrrr", "gfs-aifs-hrrr", "gfs-hrrr", "gfs-ifs-aifs", "gfs-aifs")      # the first one whose models are all there
 NEED = {("TMP", "2 m above ground"): "t2", ("DPT", "2 m above ground"): "d2", ("HGT", "0C isotherm"): "z0", ("CSNOW", "surface"): "csn", ("CRAIN", "surface"): "cra", ("CFRZR", "surface"): "cfz", ("CICEP", "surface"): "cip",
@@ -103,7 +104,7 @@ def inches(h, r, m):
     if "t925" not in m or "t700" not in m: return None
     if "snow" not in _m: _m["snow"] = lgb.Booster(model_str=gzip.open(D + "snow.txt.gz", "rt").read())
     T = {"t925": m["t925"] - 273.15, "t850": r["t85"] - 273.15, "t700": m["t700"] - 273.15}; t2 = r["t2"] - 273.15; no = np.full(ORO.shape, np.nan); z = {}; f = f"{J.dir}/d/type{h}.npz"; day = (J.run + timedelta(hours=h)).timetuple().tm_yday
-    if os.path.exists(f):
+    if os.path.exists(f) and h < PLAIN:
         with np.load(f) as q: z = {k: q[k] for k in ("ec", "gfs", "hrrr") if k in q.files}
     s = shares(h, r["t2"], r["t85"])[1]; warm = np.max([t2] + [np.where(ORO > terrain.LEVEL[l], -99, T[l]) for l in T], 0)
     X = np.stack([np.broadcast_to(a, ORO.shape).ravel() for a in (t2, T["t925"], T["t850"], T["t700"], warm, ORO, 0, z.get("ec", s if not z else no), z.get("gfs", s), z.get("hrrr", no), np.log1p(r["pr"]), day if day < 200 else day - 365)], 1).astype("f4")
@@ -111,7 +112,7 @@ def inches(h, r, m):
 def shares(h, t2, t85):
     """Share of the precipitation that is rain, snow, freezing rain and sleet, on our temperatures."""
     s, i = kind(t2, t85); o = np.stack([~s & ~i, s, i, np.zeros_like(s)]).astype("f4"); f = f"{J.dir}/d/type{h}.npz"
-    if os.path.exists(f):
+    if os.path.exists(f) and h < PLAIN:
         with np.load(f) as z: p = z["p"]
         o = np.where(np.isfinite(p).all(0), p, o)
     F = (t2 - 273.15) * 1.8 + 32; o = np.stack([o[0] * (F > 27), o[1] * (F < 42), o[2] * (F < 35), o[3] * (F < 40)]) + 1e-6      # never against the temperature map

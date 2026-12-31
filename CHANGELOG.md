@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
+- **Our 16-day maps look like one real model run all the way out.** After day 5 they used to turn into something like an ensemble average: wide, weak storms. Now they follow one single storm track, the Euro AI ensemble member closest to our own forecast, moved toward ours (past day 15 the GFS). Pressure on the maps misses 2 to 8% more than the average did, still less than the GFS and Euro AI. Town forecasts keep the more accurate average.
 - **CommunicateWeather One shows only the interactive map now.** The CW One and Pricing pages had finished pictures from the old map style; both have the real map: drag, zoom, tap a spot, play the days. The 13 core model buttons change the map (oneMap in site/app.js).
 - **Social stats: YouTube's subscriber count is marked as rounded.** From 1,000 up YouTube only shows the public three digits, so 1,005 shows as 1,000 until 1,010. The Stats and Growth pages say so now.
 - **Plus is on.** Day 3 and later of CommunicateWeather One, and its whole ensemble, now need Plus ($4.99 a month or $29.99 a year). The first 2 days stay free, and so does everything else on the site. Runs already online stay open until newer ones replace them.
