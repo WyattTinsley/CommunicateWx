@@ -114,6 +114,9 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
 
     // Every link leaves the packed app: website pages (snow.html and so on) open from communicatewx.com, on top of the app.
     func webView(_ w: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        #if PLUS   // the CW One tab's map, in its own frame
+        if action.targetFrame?.isMainFrame == false, action.request.url?.scheme == Self.home.scheme, action.request.url?.path == "/onemap.html" { return decisionHandler(.allow) }
+        #endif
         guard let url = action.request.url, url.path != Self.home.path || url.scheme != Self.home.scheme else { return decisionHandler(.allow) }
         decisionHandler(.cancel)
         open(url)
