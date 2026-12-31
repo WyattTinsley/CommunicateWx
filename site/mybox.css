@@ -1,0 +1,13 @@
+/* mybox.html: the weather on a business's own website */
+*{box-sizing:border-box}html,body{margin:0;background:transparent}
+body{--b:#0a1b30;--p:#16304f;--c:#fff;--m:#c3d0de;--a:#f2b230;font:16px/1.35 Barlow,system-ui,sans-serif}
+body[data-color=white]{--b:#fff;--p:#eaf0f6;--c:#0e1b2a;--m:#4c5f71;--a:#0e1b2a}body[data-color=red]{--b:#8f1820;--p:#a9313a;--m:#ffe1e3;--a:#fff}body[data-color=pine]{--b:#12402f;--p:#1f5743;--m:#cfe5da;--a:#fff}
+#my{background:var(--b);color:var(--c);border-radius:24px;padding:20px;max-width:560px;border:1px solid rgba(120,140,160,.35)}
+h1,.now b,.hrs b,.dys b,.sign{font-family:"Barlow Condensed",Barlow,sans-serif}h1{font-size:26px;line-height:1.1;margin:0 0 12px;overflow-wrap:anywhere}p{margin:0}
+.sign{display:inline-block;background:var(--p);border-radius:999px;padding:6px 14px;font-weight:700;font-size:18px;margin-bottom:12px}.sign.on{background:#1f7a4d;color:#fff}
+.deal{background:#f2a900;color:#111;border-radius:16px;padding:12px 14px;font-weight:600;margin-bottom:12px;overflow-wrap:anywhere}
+.now{display:flex;align-items:center;gap:14px;margin-bottom:14px}.now b{font-size:56px;line-height:1}.now span{color:var(--m)}
+.hrs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:8px}.hrs div,.dys div{background:var(--p);border-radius:14px;padding:9px 4px;text-align:center}.hrs small,.dys small{display:block;color:var(--m);font-size:14px}.hrs b{font-size:23px}
+.dys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.dys b{font-size:19px;display:block}.dys span{font-weight:600}
+.foot{color:var(--m);font-size:14px;margin-top:14px}.foot a{color:var(--a);font-weight:600}.sorry{color:var(--m)}
+@media(max-width:460px){#my{padding:16px}.hrs{grid-template-columns:repeat(3,1fr)}}

@@ -35,6 +35,15 @@ assert S["now"]["yt"]["f"] == 5 and S["now"]["yt"]["at"] == NOW               # 
 new = s.page(S, NOW + D + 60)["newest"]["yt"]
 assert new["u"] == "u" and new["pts"][-1] == [NOW, 7], new
 
+# a video that newer ones push off the list stays in the total; a deleted one doesn't
+S = s.fresh(); x = lambda i, v: {"id": str(i), "t": "a", "u": "u", "at": NOW + i, "v": v}
+def total(t, *vids): s.take(S, "fb", {"f": 1, "v": sum(q["v"] for q in vids), "vids": list(vids)}, t); return S["now"]["fb"]["v"]
+assert [total(NOW, x(1, 900), x(2, 10)), total(NOW + 60, x(2, 11), x(3, 5)), total(NOW + 120, x(2, 12), x(3, 6)), total(NOW + 180, x(2, 12), x(4, 1)), total(NOW + 240, x(1, 950), x(2, 12))] == [910, 916, 918, 913, 962]
+M = {"past": {"fb": [[10, 1, 900], [20, 1, 950], [30, 1, 60]], "tt": []}, "now": {"fb": {"v": 70, "at": 40}}, "vids": {"a": {"s": "fb", "v": 900, "seen": 20}, "b": {"s": "fb", "v": 70, "seen": 40}}}
+s.mend(M); s.mend(M); assert M["whole"] == 2 and [p[2] for p in M["past"]["fb"]] == [900, 950, 960] and M["now"]["fb"]["v"] == 970, M
+H1 = {"whole": 1, "past": {"tt": [[1, 1, 390], [2, 1, 395], [3, 1, 129], [4, 1, 131], [5, 1, 400], [6, 1, 401]]}, "now": {}, "vids": {}}
+s.mend(H1); assert [p[2] for p in H1["past"]["tt"]] == [390, 395, 395, 397, 400, 401], H1
+
 P = [[t, 1, None] for t in range(NOW - 100 * D, NOW, 600)]; T = s.thin(P, NOW)
 assert T[-1] == P[-1] and T[0] == P[0] and 1700 < len(T) < 2000, len(T); assert s.thin(T, NOW) == T
 # Facebook's own API
@@ -45,6 +54,11 @@ real, fb.ask = fb.ask, lambda path, key, **q: A[path]
 got = fb.read({"id": "9", "token": "k"}, s.title)
 assert got == {"f": 5, "v": 1234, "vids": [{"id": "77", "t": "Hi", "u": "https://www.facebook.com/reel/77", "v": 1234, "at": 1798570800}]}, got
 assert fb.page_key("t") == {"id": "9", "token": "PAGEKEY"}
+A["9"].update(id="9", name="CommunicateWeather", access_token="PAGEKEY")       # a Page in a business portfolio is missing from the list
+A["debug_token"]["data"]["granular_scopes"] = [{"scope": "pages_show_list", "target_ids": ["9"]}]
+listed = A["me/accounts"]["data"]; A["me/accounts"]["data"] = []
+assert fb.page_key("t") == {"id": "9", "token": "PAGEKEY"}
+A["me/accounts"]["data"] = listed
 A["debug_token"]["data"]["expires_at"] = NOW                                  # a key that would run out is turned down
 try: fb.page_key("t"); raise SystemExit("accepted a key that runs out")
 except fb.Refused as e: assert "extended" in str(e)

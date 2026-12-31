@@ -3,12 +3,12 @@
 watcher.py starts this next to the radar and the alerts and starts it again if it stops. It opens the same public pages any
 visitor sees, without signing in, and writes nothing private. Facebook goes through its own API once Wyatt's Page key is here (facebook.py):
 
-  R2 social/now.json    every minute (Facebook is read every 3): followers and views of each account, when each was last read, and the newest videos
+  R2 social/now.json    every minute (Facebook every 10, unless its Page key is here): followers and views of each account, when each was last read, and the newest videos
   R2 social/past.json   every 10 minutes: {"yt": [[time, followers, views or null], ...], "fb": ..., "tt": ...}, oldest first;
                          TikTok's have a fourth number, likes, since Dec 28
 
 What "views" is differs by site. YouTube shows a total for the whole channel. Facebook and TikTok only show the ten newest
-videos, and Facebook rounds them (25K). A site that stops answering keeps its last numbers and their time, and is asked less
+videos, and Facebook rounds them (25K); a video that drops off that list stays in the total with its last count. A site that stops answering keeps its last numbers and their time, and is asked less
 and less often until it answers again. X and Instagram turn away anyone who isn't signed in, so they aren't read.
 
 This file watches itself: when an update changes it, it stops, and watcher.py starts the new one.
@@ -25,7 +25,7 @@ BUCKET = os.environ.get("R2_BUCKET", "wyattsweather")
 YT_CHANNEL = "UCZEMFHjVHOe25Yrnn6oNW6A"
 HEAD = {"User-Agent": "Mozilla/5.0", "Accept": "text/html", "Accept-Language": "en-US,en;q=0.9"}
 NO_COOKIES = {"SOCS": "CAI"}                             # the map server is in Europe, where YouTube asks about cookies first: this answers "reject all"
-EVERY, FB_EVERY, FEED_EVERY, PAST_EVERY = 60, 180, 300, 600   # seconds between: account numbers, Facebook's (asked every minute, it began answering with its sign-in page on Dec 29), YouTube's video list, history points
+EVERY, FB_EVERY, FEED_EVERY, PAST_EVERY = 60, 600, 300, 600   # seconds between: account numbers, Facebook's (asked every minute, it began answering with its sign-in page on Dec 29), YouTube's video list, history points
 KEY_EVERY = 600                                           # looking for a new Facebook key
 SLOWEST = 900                                             # a site that keeps failing is asked this often
 DAY = 86400
@@ -127,13 +127,42 @@ def fresh():
 
 def take(S, name, r, now):
     """Put one site's new numbers into the state."""
-    site = name[:2]
-    for x in r.pop("vids", []):
+    site = name[:2]; got = r.pop("vids", [])
+    for x in got:
         k = f'{site}:{x["id"]}'; v = S["vids"].setdefault(k, {"pts": []})
         v.update(s=site, t=x["t"] or v.get("t", ""), u=x["u"], at=x["at"], v=x["v"], seen=now)
         if not v["pts"] or now - v["pts"][-1][0] >= (590 if now - x["at"] < DAY else 1790): v["pts"].append([now, x["v"]])
         v["pts"] = [p for p in v["pts"] if p[0] > now - 2 * DAY]
+    if got and "v" in r: r["v"] += dropped(S, site, {f'{site}:{x["id"]}' for x in got})
     if r: S["now"][site] = {**S["now"].get(site, {}), **r, "at": now}
+
+def dropped(S, site, shown):
+    """The views of videos that were pushed off the site's list of ten by newer ones, at their last count."""
+    off = S.setdefault("off", {}); oldest = min(S["vids"][k]["at"] for k in shown)
+    for k, v in S["vids"].items():
+        if v["s"] != site: continue
+        gone = k not in shown and v["at"] < oldest       # a newer one that's missing was deleted, so it isn't counted
+        new = v["v"] if gone else 0; off[site] = off.get(site, 0) + new - v.get("off", 0); v["off"] = new
+    return off.get(site, 0)
+
+def mend(S):
+    """Once: puts the videos that had already dropped off the lists back into the totals written before Dec 30."""
+    if S.get("whole") == 2: return
+    for site in ("fb", "tt") if not S.get("whole") else ():
+        vids = [v for v in S["vids"].values() if v["s"] == site]; last = max((v["seen"] for v in vids), default=0)
+        gone = [v for v in vids if v["seen"] < last]; add = lambda t: sum(v["v"] for v in gone if v["seen"] < t)
+        for p in S["past"].get(site, []):
+            if p[2] is not None: p[2] += add(p[0])
+        x = S["now"].get(site)
+        if x and "v" in x: x["v"] += add(x["at"])
+    for site in ("fb", "tt"):                             # TikTok's list grew back for a while, so a video that came back left a hole in the history
+        add, last = 0, 0
+        for p in S["past"].get(site, []):
+            if p[2] is None: continue
+            if last and p[2] + add < last * .9: add = last - p[2]
+            elif add and p[2] >= last * .99: add = 0
+            p[2] += add; last = p[2]
+    S["whole"] = 2
 
 def page(S, now):
     vids = sorted((v for v in S["vids"].values() if now - v["seen"] < 3 * DAY), key=lambda v: -v["at"])
@@ -166,6 +195,7 @@ def main():
     folder = pathlib.Path(OUT) if OUT else STATE; folder.mkdir(parents=True, exist_ok=True); keep = folder / "social-state.json"
     try: S = json.loads(keep.read_text())
     except FileNotFoundError: S = fresh()
+    mend(S)
     mine = made()
     due = {k: 0 for k in SITES}; fails = dict.fromkeys(SITES, 0); web = requests.Session(); web.headers.update(HEAD); web.cookies.update(NO_COOKIES); last_past = 0; key, last_key = None, 0
     while True:
