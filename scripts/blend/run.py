@@ -168,7 +168,7 @@ def main():
     a = sys.argv[1:] + ["", "", ""]; run = datetime.strptime(a[1], "%Y%m%d%H") if a[1] else None; st = Store(a[2]) if os.environ.get("R2_ENDPOINT") else None
     stage, run = pick(st, a[0], run)
     if not stage: print("nothing due"); return
-    J = Job(stage, run); print("making", stage, run, flush=True); import maps, score, team; maps.J = more.J = air.J = extra.J = ptype.J = second.J = rainnet.J = solo.J = J; t = time.time()
+    lost = False; J = Job(stage, run); print("making", stage, run, flush=True); import maps, score, team; maps.J = more.J = air.J = extra.J = ptype.J = second.J = rainnet.J = solo.J = J; t = time.time()
     if st:
         try: import learn; learn.fresh(st, f"{J.dir}/learned")  # what it learned from its own misses since (once a month)
         except Exception as e: model.NEW = None; model.learned.cache_clear(); print("using the models in the repo:", type(e).__name__, str(e)[:100], flush=True)
@@ -198,7 +198,9 @@ def main():
         new = [maps.make(maps.Run, J.hours, states=bool(parts))]; print("run drawn", round(time.time() - t), "s", flush=True)
         ok = not st or publish(st, new)                        # the country and its regions first, then the single states, then the ensemble
         if ok and not parts: maps.add_states(maps.Run); new = [maps.make(maps.Run, J.hours)]; print("states drawn", round(time.time() - t), "s", flush=True); ok = not st or publish(st, new)
-        if J.fam and ok: maps.member_totals(); new.append(maps.make(maps.Ens, J.hours)); print("ensemble drawn", round(time.time() - t), "s", flush=True); st and publish(st, new[1:])
+        if J.fam and ok:
+            try: maps.member_totals(); new.append(maps.make(maps.Ens, J.hours)); print("ensemble drawn", round(time.time() - t), "s", flush=True); st and publish(st, new[1:])
+            except Exception as e: print("ENSEMBLE MAPS FAILED, the town files go on:", type(e).__name__, str(e)[:200], flush=True); lost = True
         json.dump(new, open(f"{J.dir}/new.json", "w"))
     if stage != "live": solo.show(maps, None, R)               # towns and their grades: the best estimate
     if len(R) == len(J.whole): towns.world(st, J, R, maps, more, STAGES)
@@ -208,7 +210,7 @@ def main():
         try: import grade; M = {h: more.final(h) for h in J.hours}; grade.save(st, "cwxai", run, stage, J.hours, maps.LAT, maps.LON, lambda h: {"t": R[h]["t2"], "u": M[h].get("u10"), "v": M[h].get("v10"), "p": R[h]["pr"]})
         except Exception as e: print("not handed to the scorecard:", type(e).__name__, str(e)[:100], flush=True)
         if stage == "full": import mapscore; solo.show(maps, S, R); mapscore.save(st, "cwxai", run, mapscore.ours16(maps, maps.R, run))      # the maps people see
-    around_done(); print("done in", round(time.time() - t), "s", flush=True)
+    around_done(); lost and sys.exit("the ensemble maps are missing"); print("done in", round(time.time() - t), "s", flush=True)
 
 def live(st, maps, end, prefix=""):
     """Draws the hours as the GFS and AI GFS post them, a few at a time, and puts each batch online."""

@@ -2,7 +2,7 @@
 
 Two models come out: cwxai (the run) and cwxaiens (the ensemble). Their numbers come from run.py instead of a download.
 Two ensemble maps are drawn here: where each member puts the storms, and every member's last 24 hours side by side."""
-import os, sys, json, numpy as np, xarray as xr
+import os, sys, json, time, numpy as np, xarray as xr
 from datetime import timedelta
 from multiprocessing import Pool
 from pathlib import Path
@@ -198,6 +198,9 @@ def make(S, hours, procs=4, states=True):
         L = [("lows", h) for h in S.hours if h % 12 == 0] + [("mem24", h) for h in S.hours if h % 24 == 0]
         try: L += [("stories", h) for h in S.hours if h % 12 == 0 and SPAN[0][0] <= h <= SPAN[-1][1] and story(h)]
         except Exception as e: print("no storylines:", type(e).__name__, str(e)[:150], flush=True)
+        for k in range(4):                                         # the borders are downloaded once, here: four helpers at the same time spoiled each other's file (Dec 31, 2026)
+            try: outlines(); break
+            except Exception as e: print("borders:", type(e).__name__, str(e)[:80], flush=True); _seg.clear(); time.sleep(5 * (k + 1))
         with Pool(procs) as P: P.map(own, [(p, h, str(fr)) for p, h in L], chunksize=1)
         entry["params"] += [dict(o, regions={"conus": [h for p, h in L if p == o["id"]]}) for o in OWN]
     out = Path(J.dir) / "out"; INDEX[S.id], _, _ = pack.build_hour_packs(entry, fr, out, tag, INDEX.get(S.id)); index = INDEX[S.id]; pack.regions_from_index(entry, index)
