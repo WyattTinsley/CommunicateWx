@@ -88,6 +88,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
             replyHandler(nil, nil)
         case "store":   // the App Store country: outside tips are only allowed in the US store (App Review Guideline 3.1.1(a))
             Task { replyHandler(await Storefront.current?.countryCode ?? "", nil) }
+        #if PLUS
         case "plus-prices", "plus-buy", "plus-now", "plus-restore", "plus-manage":
             let kind = body?["k"]
             Task { @MainActor in
@@ -101,6 +102,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
                     }
                 } catch { replyHandler(nil, (error as? Plus.Problem)?.rawValue ?? "store") }
             }
+        #endif
         case "bar":
             lightBar = value == "light"
             replyHandler(nil, nil)

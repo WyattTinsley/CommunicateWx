@@ -109,6 +109,8 @@ window.webkit={messageHandlers:{native:{postMessage:async o=>o.k==="push"?"0".re
 
 shutil.rmtree(WWW, ignore_errors=True)
 WWW.mkdir(parents=True)
+if not ANDROID:   # Apple bans hidden features, so the purchase code (App/Plus.swift) isn't built at all until then
+    (HERE / "Plus.xcconfig").write_text("SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited)" + (" PLUS" if PLUS else "") + "\n")
 for f in FILES:
     shutil.copy(SITE / f, WWW / f)
 shutil.copytree(VENDOR, WWW, dirs_exist_ok=True)

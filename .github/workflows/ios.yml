@@ -24,6 +24,8 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
       - run: cd ios && "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+      - name: Check the paid plan's code too   # it's left out of the app below until site/plus.json turns it on
+        run: xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 5 -parse-as-library -D PLUS -target x86_64-apple-ios17.0-simulator ios/App/*.swift ios/Shared/*.swift
       - name: Start a simulated iPhone
         run: |
           xcodebuild -version

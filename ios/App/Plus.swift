@@ -1,7 +1,8 @@
+#if PLUS
 import StoreKit
 import UIKit
 
-/// Plus, bought through Apple (ios/model.js is its screen, which isn't in the app until site/plus.json says "app": true). The page gets Apple's signed
+/// Plus, bought through Apple (ios/model.js is its screen). Neither is in the app until site/plus.json says "app": true: ios/prepare.py sets PLUS then. The page gets Apple's signed
 /// purchase as text and sends it to our server (server/plus.py), which checks the signature. Nothing is unlocked here.
 enum Plus {
     private static let ids = ["com.communicateweather.app.plus.year", "com.communicateweather.app.plus.month"]
@@ -52,3 +53,4 @@ enum Plus {
         Task(priority: .background) { for await result in Transaction.updates { if case .verified(let t) = result { await t.finish() } } }
     }
 }
+#endif
