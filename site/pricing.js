@@ -2,6 +2,10 @@
    Payments are Stripe payment links in pricing.html; the email buttons send us the setup. The forecast and the work-hour rules are in workday.js, the website weather is mybox.html. */
 window.pricingPage=function(){
 const MAIL="CommunicateWx@gmail.com",SITE="https://communicatewx.com/",$=id=>document.getElementById(id);
+// ---- Plus: the price, and tomorrow's map from our own model (one of its free days)
+const pay=y=>{$("ppM").setAttribute("aria-pressed",String(!y));$("ppY").setAttribute("aria-pressed",String(y));$("ppP").textContent=y?"$29.99":"$4.99";$("ppPer").textContent=y?"a year":"a month";$("ppNote").textContent=y?"About $2.50 a month. Renews every year until you cancel.":"Renews every month until you cancel."};$("ppM").onclick=()=>pay(false);$("ppY").onclick=()=>pay(true);
+fetch("plus.json").then(r=>r.json()).then(c=>{if(c.on!==true){$("ppBuy").textContent="Opens soon";$("ppBuy").removeAttribute("href")}}).catch(()=>{});
+fetch("https://maps.communicatewx.com/aimodel/live.json?t="+Math.floor(Date.now()/3e5)).then(r=>r.json()).then(L=>{const m=L.models.find(x=>x.id==="cwxai");return hpThumb(m,"conus","ptype",24)}).then(u=>{if(!u)return;const i=$("ppMap");i.src=u;i.alt="Precipitation type map of the United States from the newest CommunicateWeather One run";i.hidden=false}).catch(()=>{});
 const TRADE={roof:["Roofing",30,30,40,"roofing"],paint:["Painting",20,20,45,"painting"],concrete:["Concrete",30,30,40,"concrete"],land:["Landscaping",40,30,35,"landscaping"],tree:["Tree work",40,25,25,"tree work"],patio:["Patio dining",20,20,55,"the patio"],golf:["Golf",40,25,40,"golf"]};
 const keep=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||"null");localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 const own=PLACE.get(),S={p:own&&own.lat!=null&&own.n?{n:own.n,st:own.st,lat:own.lat,lon:own.lon}:{n:"Hampton",st:"VA",lat:37.03,lon:-76.35},mine:!!(own&&own.n),trade:"roof",from:7,to:18,...{rain:30,wind:30,cold:40}};

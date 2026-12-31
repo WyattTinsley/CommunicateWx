@@ -44,7 +44,9 @@ function meteo(){
   let nlSync=null;const left=h("aside",{class:"side prod"}),right=h("aside",{class:"side reg"}),stage=h("div",{class:"stage mstage"}),tip=h("div",{class:"mtip"});
   async function load(st,m=S.m){const k=m.id+(m.mbase||"")+st;
     const get=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
-    if(!S.data[k])S.data[k]=get(`${m.mbase||"data/meteo/"+m.id}/${st}.json?t=${encodeURIComponent(m.v||T)}`)
+    // our own runs: the days past the free ones are in a file of their own, for people who have Plus
+    const u=`${m.mbase}/${st}.json`,all=m.locked!=null&&hasPlus()?plusUrl(new URL(u).pathname.slice(1)).then(get):Promise.reject();all.catch(()=>{});
+    if(!S.data[k])S.data[k]=all.catch(()=>get(`${m.mbase||"data/meteo/"+m.id}/${st}.json?t=${encodeURIComponent(m.v||T)}`))
       .catch(e=>{if(m._old&&m.base)return get(`${m.base}/meteo/${m.id}/${m._old}/${st}.json`);throw e}).catch(e=>{delete S.data[k];throw e});
     return S.data[k]}
   // ---- Run menu (like the Models page): the newest run or one of the 3 before it, and whether a newer run is still coming in
@@ -329,13 +331,13 @@ function meteo(){
   }
   // our own models: what they are made from, the same words as under their maps
   const ownNote=()=>{const m=S.m.cmp?SRM.find(x=>x.src==="aimodel"):S.m;if(!m||m.src!=="aimodel")return[];
-    return[h("p",{class:"note"},[(m.id==="cwxai"?"Daily highs and lows use our temperatures, with the GFS's for the hours in between. Gusts and CAPE cover the first 3 days. ":m.fresh?`The hours ahead were brought up to date with the ${new Date(tagMs(m.fresh)).toLocaleString([],{weekday:"short",hour:"numeric"})} HRRR and measured temperatures. `:"")+"Temperatures include how much each airport usually differs from our map. CommunicateWeather AI is our own experimental model, not an official forecast. Made from "+(m.id==="cwxhr"?"NOAA and ECMWF":"NOAA, ECMWF, DWD and Canadian")+" open data (CC BY 4.0), modified. ",...(m.id==="cwxai"?["Late versions of a run include Google WeatherNext 3, © 2024-6 Google LLC: experimental data, not validated or approved for real world use. ",h("a",{href:"aimodel.html#google",text:"About Google's data"})]:[])])]}
+    return[h("p",{class:"note"},[(m.id==="cwxai"?"Daily highs and lows use our temperatures, with the GFS's for the hours in between. Gusts and CAPE cover the first 3 days. ":m.fresh?`The hours ahead were brought up to date with the ${new Date(tagMs(m.fresh)).toLocaleString([],{weekday:"short",hour:"numeric"})} HRRR and measured temperatures. `:"")+"Temperatures include how much each airport usually differs from our map. CommunicateWeather One is our own experimental model, not an official forecast. Made from "+(m.id==="cwxhr"?"NOAA and ECMWF":"NOAA, ECMWF, DWD and Canadian")+" open data (CC BY 4.0), modified. ",...(m.locked!=null&&!hasPlus()?["The first 2 days are free. ",h("a",{href:"plus.html",text:"The rest is in Plus"}),". "]:[]),...((tagOf(m)||"9")<"2026123106"?["This run also includes Google WeatherNext 3, © 2024-6 Google LLC: experimental data, not validated or approved for real world use. ",h("a",{href:"cwone.html#google",text:"About Google's data"})]:[])])]}
   // ---- Short-range: one model hour by hour, or the HRRR, RRFS and NBM on the same time line
   const SRC=[["Hour by hour",[["sr_all","Everything",""],["sr_temp","Temperature","°F"],["sr_rain","Rain and snow","in"],["sr_wind","Wind and gusts","mph"],["sr_cloud","Cloud cover","%"]]]],SRF=SRC[0][1];
   async function drawShort(){
     const m=S.m,a=find(S.ap),list=m.cmp?SRM:[m],dark=isDark(),C=edPal(dark),MC={cwxhr:dark?"#f2a900":"#9a6a00",hrrr:dark?"#ff8a6b":"#d2452b",rrfs:dark?"#6cb4de":"#1f6fb3",nbm:dark?"#6fd0a0":"#1f8a55"};
     const got=(await Promise.all(list.map(async b=>{try{const D=await load(a.st,b),ap=D.airports[a.id];if(!ap||!ap.v.t2m||!ap.v.t2m.some(x=>x!=null))return null;const run=Date.parse(D.run+"Z"),V=ap.v,t=D.hours.map(f=>run+f*36e5);
-      const from=k=>{const A=V[k];return A&&A.some(x=>x!=null)?A.map((x,i)=>x==null&&D.hours[i]===0?0:x):null};return{id:b.id,name:m.cmp&&b.id==="cwxhr"?"Our AI":b.name,run,t,V,q:from("qpft"),sn:from("snow")||from("snowai"),ap,c:MC[b.id]}}catch(e){if(!m.cmp)throw e;return null}}))).filter(Boolean);
+      const from=k=>{const A=V[k];return A&&A.some(x=>x!=null)?A.map((x,i)=>x==null&&D.hours[i]===0?0:x):null};return{id:b.id,name:m.cmp&&b.id==="cwxhr"?"CW One":b.name,run,t,V,q:from("qpft"),sn:from("snow")||from("snowai"),ap,c:MC[b.id]}}catch(e){if(!m.cmp)throw e;return null}}))).filter(Boolean);
     const ch=SRF.find(c=>c[0]===S.ch);if(!got.length){stage.replaceChildren(h("p",{class:"note",text:m.cmp?"The short-range models have no data for this airport right now.":`The ${m.name} has no data for this airport. It covers the lower 48 states${m.id==="nbm"?", Alaska and Hawaii, at airports with regular weather reports":""}.`}));return}
     const tz=(got.find(g=>g.ap.tz)||{ap:{}}).ap.tz||((await load(a.st,DET).catch(()=>null))||{airports:{}}).airports[a.id]?.tz||"America/New_York",now=Math.floor(Date.now()/36e5)*36e5;
     const t0=Math.min(now,Math.max(...got.map(g=>g.t[g.t.length-1]))-6*36e5),t1=Math.min(t0+60*36e5,Math.max(...got.map(g=>g.t[g.t.length-1])));
@@ -375,7 +377,7 @@ function meteo(){
       head=!b?"The short-range models side by side":b[0]<4?"All of them agree within a few degrees":`Biggest split: ${Math.round(b[0])}° apart at ${end(b[1]).weekday} ${end(b[1]).hour} ${end(b[1]).dayPeriod||""}`}
     const zt=g=>new Date(g.run).toISOString().slice(11,13)+"z",keys=one?[[C.hi,"Temp"],[C.dew,"Dew point"],...(wet?[[C.rain,"Rain"]]:[]),...(white?[[C.snow,"Snow"]]:[]),[C.wind,"Wind"],[C.gust,"Gusts"]]:got.map(g=>[g.c,g.name]);
     show({run:new Date(g0.run).toISOString().slice(0,19)},{...a,...g0.ap,tz,n:a.n,lat:a.lat,lon:a.lon},["",m.cmp?got.map(g=>`${g.name} ${zt(g)}`).join(", "):ch[1],""],edShell(head,`${a.n} · from now, local time`,keys,svg,dark),
-      (m.cmp?`The newest run of each: ${got.map(g=>`${g.name} from ${zt(g)}, to ${til(g)}`).join("; ")}.${got.length<SRM.length?" A model that's missing has no data for this airport right now.":""} `:"")+"Rain and snow count from now on. Our AI model, HRRR and RRFS numbers are the nearest model grid point; NBM numbers are the National Weather Service's blend for the airport itself, hourly for a day and every 3 hours after that.")}
+      (m.cmp?`The newest run of each: ${got.map(g=>`${g.name} from ${zt(g)}, to ${til(g)}`).join("; ")}.${got.length<SRM.length?" A model that's missing has no data for this airport right now.":""} `:"")+"Rain and snow count from now on. CW One, HRRR and RRFS numbers are the nearest model grid point; NBM numbers are the National Weather Service's blend for the airport itself, hourly for a day and every 3 hours after that.")}
   // running totals from the airport JSON (hour 0 counts as zero); falls back to adding up the 6 h amounts
   function totalsOf(V,hrs){
     const z=k=>V[k]&&V[k].some(x=>x!=null)?hrs.map((f,i)=>V[k][i]!=null?V[k][i]:(f===0?0:null)):null;
@@ -478,7 +480,7 @@ function meteo(){
 
   // ---------------------------------------------------------------- ensembles
   const eData={};
-  async function eload(m,tag,st,v){const k=[m.id,tag,st,v].join("/");if(!eData[k])eData[k]=fetch(eurl(m,tag,`${st}/${v}.json`)).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});return eData[k]}
+  async function eload(m,tag,st,v){const k=[m.id,tag,st,v].join("/");if(!eData[k])eData[k]=(m.locked!=null?plusUrl(new URL(eurl(m,tag,`${st}/${v}.json`)).pathname.slice(1)).then(fetch).then(r=>r.ok?r:fetch(eurl(m,tag,`${st}/${v}.json`))):fetch(eurl(m,tag,`${st}/${v}.json`))).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});return eData[k]}
   const tagMs=t=>Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10));
   const isCtl=m=>m==="0"||m==="c00"||m==="000";
   const QPF_LV=[.01,.05,.1,.25,.5,.75,1,1.5,2,3,4,6],QPF_C=["#e3f7d9","#b5e6a3","#7cce6a","#3fae49","#1c8a4a","#2a78d6","#1d4fb8","#5a3fc4","#8d3fc4","#c04fc0","#e06aa8","#f2a6c8"];
@@ -496,7 +498,7 @@ function meteo(){
   async function drawEns(){
     const m=S.m,E=m.ensmeteo,a=find(S.ap);if(!a)return;
     const okv=c=>!E.vars||E.vars.includes(EVAR(c[0])),ch=EFLAT.find(c=>c[0]===S.ch&&okv(c))||EFLAT.find(okv)||EFLAT[0],tz=a.tz,v=EVAR(ch[0]);
-    let svg,note="Each line or row is one ensemble member at the nearest model grid point (not a station observation). Snow uses a 10:1 snow-to-liquid ratio.";const own=m.id==="cwxaiens"?" Our ensemble puts NOAA's GEFS (G), the Euro ensemble (E) and the Euro AI ensemble (A) together, with each model's usual temperature miss taken out. An experimental model, not an official forecast. Made from NOAA and ECMWF open data (CC BY 4.0), modified.":"";
+    let svg,buy=null,note="Each line or row is one ensemble member at the nearest model grid point (not a station observation). Snow uses a 10:1 snow-to-liquid ratio.";const own=m.id==="cwxaiens"?" Our ensemble puts NOAA's GEFS (G), the Euro ensemble (E) and the Euro AI ensemble (A) together, with each model's usual temperature miss taken out. An experimental model, not an official forecast. Made from NOAA and ECMWF open data (CC BY 4.0), modified.":"";
     const fmtRun=ms=>{const r=new Date(ms);return`${String(r.getUTCHours()).padStart(2,"0")}z ${r.getUTCMonth()+1}/${r.getUTCDate()}`};
     const run=tagMs(E.tag);
     try{
@@ -520,11 +522,11 @@ function meteo(){
         else if(c.startsWith("spread")){note="Each box shows how the members spread out for the total through that day: dark box 25th–75th percentile, light box 10th–90th, whiskers the lowest and highest member, line the median, dot the mean.";svg=ensBoxes(derived(D,A,"cum"),hrs,ms,tz,ch[2],v==="snow"?1:2,ch[1],m);}
         else svg=memberGrid({cols:hrs.map(f=>({ms:ms(f),f})),vals:derived(D,A,"raw")},mem,tz,c,ch,m);
       }
-    }catch(e){svg=null;note="No ensemble data for this airport yet ("+e.message+"). The next build should add it."}
+    }catch(e){svg=null;if(e.plus)buy=h("p",{},[h("a",{class:"btn",href:"plus.html",text:"See Plus"})," ",h("a",{href:"plus.html#account",text:"Already have it? Sign in"})]);note=e.plus?"Our ensemble is in Plus, $4.99 a month or $29.99 a year.":"No ensemble data for this airport yet ("+e.message+"). The next build should add it."}
     stage.replaceChildren(h("div",{class:"mhead"},[h("div",{},[h("b",{text:`${m.name} ${m.res}`})," Init "+fmtRun(run)+" • ",h("b",{text:`${ch[3]==="Member View & Mean"?"Member View & Mean – ":ch[3]==="Multi-run"?"Multi-run ":ch[3]==="Spread"?"Spread – ":""}${ch[1]} (${ch[2]})`})]),
       h("div",{},[h("b",{text:a.n})," • "+S.ap+` [${Math.abs(a.lat).toFixed(4)}°${a.lat>=0?"N":"S"}, ${Math.abs(a.lon).toFixed(4)}°W${a.el!=null?", "+a.el+"ft elev":""}]`]),
       h("div",{text:`Nearest ${m.res} grid point on land · ${E.n} members · times shown in ${tz.replace("_"," ")}`})]),
-      ...(svg?[h("div",{class:"mwrap"},[svg,tip])]:[]),h("p",{class:"note",text:note+own}));
+      ...(svg?[h("div",{class:"mwrap"},[svg,tip])]:[]),...(buy?[buy]:[]),h("p",{class:"note",text:note+own}));
     S.pos={lat:a.lat,lon:a.lon};
   }
   // ---- Ensemble charts in the site's own editorial style (cream or dark panel, headline written from the numbers).

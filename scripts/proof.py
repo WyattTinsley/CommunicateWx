@@ -15,10 +15,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import r2read, verify
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "blend")); import lock      # noqa: E402
 from verify import get_json, put_json, PRE
 
 LEADS = 7
-NAMES = {"cwxai": "CommunicateWeather AI", "cwxhr": "CommunicateWeather AI Short Range", "cwxnws": "CommunicateWeather AI and the Weather Service, combined", "nws": "National Weather Service", "gfs": "GFS", "ifs": "Euro", "aifs": "Euro AI",
+NAMES = {"cwxai": "CommunicateWeather One", "cwxhr": "CommunicateWeather One Short Range", "cwxnws": "CommunicateWeather One and the Weather Service, combined", "nws": "National Weather Service", "gfs": "GFS", "ifs": "Euro", "aifs": "Euro AI",
          "aigfs": "AI GFS", "gefs": "GFS ensemble", "gdps": "Canadian", "ukmo": "UK Met Office", "hrrr": "HRRR", "rrfs": "RRFS"}
 CATS = ("hi", "lo", "pr", "sn")
 WET, SNOWY = .10, 1.0                       # a town and day counts for rain or snow when this much fell or any forecast had it
@@ -126,6 +127,10 @@ def newest_runs(read):
             if m.get("id") == mid: out[mid] = {t: [f"{base}/meteo/{mid}/{t}"] for t in m.get("mruns") or []}
     return out
 
+def town_file(read, f):
+    """One state's airport numbers. Ours are in Plus past the first days, under a name of their own (scripts/blend/lock.py)."""
+    return (f.startswith("aimodel") and lock.on() and read(lock.name(f))) or read(f)
+
 def airport(first, ids, get=None):
     """{town: [temperature F, dew point F, wind knots, sky 0 to 1]} from the last report of the hour before 6 PM EST (22 UTC) that evening."""
     import requests
@@ -151,7 +156,7 @@ def collect(first, read, states, towns, nws=None, past=None, air=None):
     days = [first + k * DAY for k in range(LEADS)]; need = max(1, int(.6 * len(towns))); index = read(f"{PRE}index.json") or {}; runs = newest_runs(read); out, gfs, hr = {}, {}, {}
     def load(mid, tag, folders):
         for folder in folders:
-            with ThreadPoolExecutor(12) as X: got = dict(zip(states, X.map(lambda st: read(f"{folder}/{st}.json"), states)))
+            with ThreadPoolExecutor(12) as X: got = dict(zip(states, X.map(lambda st: town_file(read, f"{folder}/{st}.json"), states)))
             s = {i: series(got[st], i) for st, ids in states.items() if got[st] for i in ids}; s = {i: x for i, x in s.items() if x}
             if len(s) >= need: return s
     def town_series(mid, tag):

@@ -1,7 +1,7 @@
 [
  {
   "date": "2026-12-31",
-  "items": [["improved", "Our 16-day AI model: each run is made once and left alone, four times a day, with NOAA's new 2-mile ensemble in it. It no longer uses any Google data."], ["new", "Scoreboard: our model and the Weather Service combined into one forecast gets its own line, locked every evening and graded."]]
+  "items": [["new", "CommunicateWeather One: our own model has its new name, its own CW One tab with live maps and very early test numbers, and its own group in the Models page."], ["new", "Pricing: Plus, for every day of CommunicateWeather One. Its first 2 days stay free, and so do warnings, radar, the official forecast and every other model."], ["improved", "Our 16-day AI model: each run is made once and left alone, four times a day, with NOAA's new 2-mile ensemble in it. It no longer uses any Google data."], ["new", "Scoreboard: our model and the Weather Service combined into one forecast gets its own line, locked every evening and graded."]]
  },
  {
   "date": "2026-12-30",
