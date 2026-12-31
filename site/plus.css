@@ -1,0 +1,9 @@
+/* plus.html, on top of pricing.css */
+.pl-top{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:16px;align-items:start}.plus .pr-main h2{font-size:32px;line-height:1.1}.pl-list+h2{margin-top:26px}
+.pl-list{list-style:none;margin:10px 0 0;padding:0;font-size:17px}.pl-list li{padding:11px 0;border-top:1px solid var(--ln)}
+.pl-buy .pr-seg{display:grid;grid-template-columns:1fr 1fr}.pl-buy .pr-price{margin:4px 0 0;font-size:19px}.pl-buy :is(.pr-b,.pr-b2){width:100%;margin-top:10px;box-sizing:border-box}
+.pl-two{margin-top:16px}.pl-acct{scroll-margin-top:80px;box-sizing:border-box}.pl-acct .pr-f input{width:100%;box-sizing:border-box}.pl-acct :is(form,#plD)>:is(.pr-b,.pr-b2){width:100%;margin-top:10px;box-sizing:border-box}#plC{font-size:26px;letter-spacing:.3em}
+.pl-line{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:16px 0;border-top:1px solid var(--ln)}.pl-line span{flex:1 1 220px}.pl-line b{display:block;font-size:18px}.pl-line small{font-size:16px;color:var(--mute)}
+.pl-row{display:grid;grid-template-columns:150px minmax(0,1fr) 48px;gap:14px;align-items:center;padding:8px 0;font-size:17px}.pl-row i{height:20px;border-radius:99px;background:#6d8199}.pl-row.own i{background:#f2a900}.pl-row.own span{font-weight:600}
+.pl-row .w66{width:66%}.pl-row .w81{width:81%}.pl-row .w98{width:98%}.pl-row .w99{width:99%}
+@media(max-width:1040px){.pl-top{grid-template-columns:minmax(0,1fr)}.pl-buy{order:-1}}@media(max-width:640px){.pl-row{grid-template-columns:116px minmax(0,1fr) 42px;gap:10px;font-size:16px}.plus .pr-main h2{font-size:29px}}

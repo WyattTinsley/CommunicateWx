@@ -102,7 +102,7 @@ class Plus:
 
     def state(self, person, sub):
         r = self.run("SELECT s.id, s.renews, MAX(p.until) FROM sub s JOIN paid p ON p.sub=s.id WHERE s.person=? OR s.id=? GROUP BY s.id ORDER BY 3 DESC LIMIT 1", person, sub)
-        email = self.run("SELECT email FROM person WHERE id=?", person); on = bool(r) and r[0][2] > time.time()
+        email = self.run("SELECT email FROM person WHERE id=?", person); on = bool(r) and r[0][2] + (2 * DAY if r[0][0][0] == "s" else 0) > time.time()      # Stripe charges a renewal up to a day after the old month ends
         return {"plus": on, "until": r[0][2] if on else None, "renews": None if not on or r[0][1] is None else bool(r[0][1]), "via": ("apple" if r[0][0][0] == "a" else "stripe") if on else None, "email": email[0][0] if email else None, "id": person}      # the id goes with them to the payment page (client_reference_id)
 
     # ---- signing in
@@ -178,7 +178,7 @@ class Plus:
             sub, st = "s:" + o["id"], o["status"]
             if kind.endswith(".deleted") or st == "canceled": self.put(sub, sub, 0, OVER, False)
             else:
-                until = end + 2 * DAY if st in ("active", "trialing") else start + 7 * DAY if st == "past_due" else 0      # a card that failed gets a week while Stripe tries it again
+                until = end if st in ("active", "trialing") else start + 5 * DAY if st == "past_due" else 0      # with the 2 days in state(), a card that failed gets a week while Stripe tries it again
                 self.put(sub, sub, until, ev["created"], not (o.get("cancel_at_period_end") or o.get("cancel_at")))
         return {}
 
