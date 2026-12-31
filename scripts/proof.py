@@ -162,7 +162,7 @@ def collect(first, read, states, towns, nws=None, past=None):
 def combined(first, models, past):
     """High and low from the Weather Service, ours and the other models, weighed by what the last six months taught (nwsmix.py). Halfway between the two if that can't be made."""
     try:
-        import nwsmix; f = nwsmix.mix(first, models, *past); n = [abs(v - w) for i, x in f.items() for k in x for v, w in zip(x[k][:2], models["nws"]["f"][i][k]) if v is not None and w is not None]
+        import nwsmix; f = nwsmix.mix(first, models, *past); n = [abs(v - w) for i, x in f.items() for k in ("hi", "lo") if k in x for v, w in zip(x[k][:2], models["nws"]["f"][i][k]) if v is not None and w is not None]
         if len(f) >= 60 and mean(n) < 5: print(f"  combined with the Weather Service: {len(f)} towns, {mean(n):.1f} F from it on average"); return f
         print("  combined forecast looks wrong, halfway instead:", len(f), n and mean(n))
     except Exception as e: print("  combined forecast not made, halfway instead:", type(e).__name__, str(e)[:120])
@@ -247,7 +247,7 @@ def lock(now, led, read=None, nws=None, stamper=stamp, truth=None):
             if "gfs" not in models or len(models) < 5 or at >= first + dt.timedelta(hours=5): print("not enough forecasts to lock, or too late"); return
             open_ = [s for x in led[-4:] for s in x.get("storms", [])]
             J = {"about": "Every model's newest forecast on file when this was locked. hi, lo: degrees F. pr: rain and melted snow, inches. sn: snow, inches (10 to 1 where a model has no snowfall forecast of its own). sk: snow by the Kuchera method, not graded. One number per day. A day is 06 to 06 UTC. Rules: https://communicatewx.com/grading.html",
-                 "locked": at.strftime("%Y-%m-%dT%H:%M:%SZ"), "days": [S(first + k * DAY) for k in range(LEADS)], "before": led[-1]["sha256"] if led else None, "storms": call_storms(first, models, towns, open_), "towns": towns, "models": models}
+                 "locked": at.strftime("%Y-%m-%dT%H:%M:%SZ"), "days": [S(first + k * DAY) for k in range(LEADS)], "before": led[-1]["sha256"] if led else None, "storms": call_storms(first, {m: v for m, v in models.items() if m != "cwxnws"}, towns, open_), "towns": towns, "models": models}
             data = json.dumps(J, separators=(",", ":")).encode(); put_raw(key, data, "application/json", once=True)
         J = json.loads(data); led.append({"day": S(first), "at": J["locked"], "file": key, "sha256": hashlib.sha256(data).hexdigest(), "before": J["before"], "runs": {m: v["run"] for m, v in J["models"].items()}, "storms": J["storms"], "stamps": []})
         print("locked", key, len(data), "bytes; storms:", [s["id"] for s in J["storms"]], flush=True)
