@@ -3,4 +3,4 @@
 html,body{height:100%;margin:0;background:var(--pn);-webkit-text-size-adjust:100%}body{font:16px/1.4 Barlow,Arial,sans-serif;overflow:hidden auto;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}a{color:var(--blue)}
 .imbox{min-height:100%}.vis-err{padding:28px 20px;color:var(--ink);text-align:center}
 /* not in the app: comparing tools, the pin for the website's home page, website settings */
-.im-offer small,.im .im-foldr,.im .im-tools [aria-pressed],.im .im-tools [aria-label="Settings and old maps"]{display:none!important}
+.im-offer small,.im .im-foldr,.im .im-tools [aria-pressed],.im .im-tools [aria-label="Settings"]{display:none!important}

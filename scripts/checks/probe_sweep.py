@@ -51,7 +51,7 @@ with sync_playwright() as p:
             if not pg.query_selector_all(".rs-radar img, .rs-radar canvas"): note(f"radar {name}", "no radar tiles on the map")
         ctx.close()
     if PART in ("all", "models"):
-        ctx, pg = mk(b); pg.goto(f"{B}/models.html#classic/gfs", wait_until="networkidle", timeout=60000); time.sleep(3)
+        ctx, pg = mk(b); pg.goto(f"{B}/models.html#gfs/nh/t2m", wait_until="networkidle", timeout=60000); time.sleep(3)
         M = pg.evaluate("loadManifest().then(M=>M.models.map(m=>({id:m.id,params:m.params.map(p=>({id:p.id,r:Object.keys(p.regions||{})}))})))")
         for m in M:
             for prm in m["params"]:
