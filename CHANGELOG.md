@@ -5,10 +5,13 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
+- **CommunicateWeather One in a test copy of the iPhone app.** Our own model gets a tab with its 13 core models, the global, short-range and ensemble runs, and Plus with pretend purchases to try out. It goes to TestFlight only, as version 1.1.0; the App Store app and the Android app don't change (ios/model.js, ios/pretend.js).
+- **Sign in with Google or Apple, switched off.** One tap instead of an emailed code, so a rush of new people can't run into the email limit. The emailed code stays as a backup (server/plus.py, plus.html).
+- **Groundwork for a paid plan, switched off.** The server can now sign people in with an emailed code, check payments from Stripe and Apple, and hand out locked map files (server/plus.py). The Plus page (plus.html) and the card on the model map for locked days are built too. The iPhone app has its own model screen and Apple purchase (ios/model.js, ios/App/Plus.swift), left out of every build until site/plus.json turns them on. Nothing on the site or in the app is locked or charged: server/plus.json and site/plus.json both say "on": false, no model run has locked hours, and the page only says it isn't open yet.
 - **Our 16-day AI model no longer uses any Google data.** NOAA's new 2-mile ensemble and the Euro AI ensemble took its place, with a second training step that weighs them. In tests on 100 past runs the next day's temperature miss is 6% smaller than without them. Rain is a little better placed than without Google, but still a step behind the version that had it.
 - **Wind, gusts, dew point and heavy rain are closer to what happens in our 16-day AI model.** They now use the same two ensembles. In tests on 100 past runs the next day's dew point miss is 8% smaller, gusts 6% and wind 5%. Heavy rain was drawn over too small an area and now covers about as much as it really does.
 - **Each run of our 16-day AI model is now made once and left alone.** It comes out four times a day, about seven hours after the run time, with everything in it. Before, a run went online early and was redrawn up to three times.
-- **A new line on the report card:** the plain average of our 16-day model and the Weather Service for highs and lows, locked every evening and graded like the rest.
+- **A new line on the report card:** the Weather Service, our 16-day model and four others combined into one forecast of highs and lows, locked every evening and graded like the rest. It learned from 180 past evenings at 114 towns. Tested on evenings it had not seen, its average miss was 14% smaller than the Weather Service's (1.9 against 2.2 degrees). The live grades will show if that holds. It has rain for the first two days too: 7 to 9% smaller miss than the Weather Service in the same kind of test.
 
 ## December 30, 2026
 

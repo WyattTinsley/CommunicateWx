@@ -1406,6 +1406,7 @@ async function init(){
   if(D.page==="tropical"){document.getElementById("tick")?.remove();window.tropicalApp();return}
   if(D.page==="boxmaker"){document.getElementById("tick")?.remove();window.boxMaker();return}
   if(D.page==="pricing"){document.getElementById("tick")?.remove();window.pricingPage();return}
+  if(D.page==="plus"){document.getElementById("tick")?.remove();window.plusPage();return}
   if(D.page==="snow"){document.getElementById("tick")?.remove();window.snowPage();return}
   if(D.page==="scoreboard"){document.getElementById("tick")?.remove();window.scoreboardPage();return}
   if(["obs","race","accuracy"].includes(D.page)){document.getElementById("tick")?.remove();({obs:window.obsPage,race:window.racePage,accuracy:window.accuracyPage})[D.page]();return}
