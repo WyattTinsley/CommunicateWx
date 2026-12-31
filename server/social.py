@@ -197,7 +197,7 @@ def main():
     except FileNotFoundError: S = fresh()
     mend(S)
     mine = made()
-    due = {k: 0 for k in SITES}; fails = dict.fromkeys(SITES, 0); web = requests.Session(); web.headers.update(HEAD); web.cookies.update(NO_COOKIES); last_past = 0; key, last_key = None, 0
+    due = {k: 0 for k in SITES}; fails = dict.fromkeys(SITES, 0); web = requests.Session(); web.headers.update(HEAD); web.cookies.update(NO_COOKIES); last_past = 0; key, last_key, no_key = None, 0, 0
     while True:
         t0 = time.time()
         if made() != mine: log("updated, starting again"); return
@@ -212,7 +212,11 @@ def main():
             r = None
             try:
                 if name == "fb" and key:
-                    every = EVERY; take(S, name, facebook.read(key, title), int(time.time())); fails[name] = 0; due[name] = t0 + every; continue
+                    try: take(S, name, facebook.read(key, title), int(time.time())); fails[name] = no_key = 0; due[name] = t0 + EVERY; continue
+                    except facebook.Refused as e:                  # the public page is the fallback, and the key is tried again next time
+                        no_key += 1
+                        if no_key == 1 or no_key % 24 == 0: log("fb: the key failed", no_key, "times:", str(e)[:120])
+                        if no_key == 1: due[name] = t0 + EVERY; continue        # often just a hiccup, so once more first
                 r = web.get(url, timeout=20); r.raise_for_status(); r.encoding = "utf-8"
                 take(S, name, reader(r.text), int(time.time())); fails[name] = 0; due[name] = t0 + every
             except Exception as e:
