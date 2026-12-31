@@ -168,7 +168,7 @@ function unitsWatch(){if(UNITS()!=="metric")return;document.documentElement.clas
 function unitToggle(){return h("button",{class:"unitb",text:UNITS()==="metric"?"°C":"°F","aria-label":"Switch between °F and °C units",title:UNITS()==="metric"?"Showing metric (°C, mm, km/h). Tap for °F, inches, mph":"Showing °F, inches, mph. Tap for metric (°C, mm, km/h)",
   onclick(){try{localStorage.setItem("cwx.units",UNITS()==="metric"?"us":"metric")}catch(e){}location.reload()}})}
 // Buy Me a Coffee, top right on every page
-const BMC="https://buymeacoffee.com/communicat0";
+const BMC="https://buymeacoffee.com/communicateweather";
 // A button (not a link to buymeacoffee.com) with a plain class name: ad blockers hide links to that site and "bmc" classes.
 function coffeeBtn(){const b=h("button",{type:"button",class:"supb","aria-label":"Buy me a coffee (opens Buy Me a Coffee)",title:"Help keep the maps running",onclick(){window.open(BMC,"_blank","noopener")}});
   iconLab(b,isPhone()||innerWidth<1500,"cup","Coffee","Buy me a coffee");return b}

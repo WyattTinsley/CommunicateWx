@@ -35,7 +35,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - `models.html` / app.js: model maps (Share, Trend, Compare, color strength, Run + Region dropdowns above the map, favorites; Long Range tab).
 - `meteo.js`: Meteograms (deterministic editorial charts; ensemble Member View & Mean grids, plumes, spread, multi-run).
 - `outlooks.js`, `learn.js` (glossary, help text), `about.html` (bio, links, legal), `tropical.html` (coming soon), `whatsnew.html`.
-- Visitor stats: Cloudflare Web Analytics (Cloudflare → Analytics & Logs → Web Analytics). Support: https://buymeacoffee.com/communicat0.
+- Visitor stats: Cloudflare Web Analytics (Cloudflare → Analytics & Logs → Web Analytics). Support: https://buymeacoffee.com/communicateweather.
 
 ## Testing
 - **check.yml** runs on every pull request and on main: `scripts/checks/check_site.py` (scripts readable, .json whole, files there), Python names, the server and proof tests, the app still packs, and `scripts/checks/open_pages.js` (every page, desktop and phone, no script crashes). update.yml runs check_site.py before publishing: if the newest site files fail, it publishes the last version that passes and leaves an error on the run.
@@ -285,4 +285,3 @@ Wyatt asked for more realistic maps. Rule: grade realism and accuracy together, 
 - Radar: keep improving toward Weatherwise (radar site labels on the map, smoother loop, legend strip).
 - Map style check: new outlines/smoothing on new GFS/Euro runs; consider see-through precip colors if still too heavy.
 - Dec 23 reminder list: NAM, ICON, RGEM/HRDPS, REFS, simulated IR, upper-air extras, soundings anywhere, cross sections, hurricane models.
-- Change the Buy Me a Coffee link from communicat0 to communicatewx if Wyatt renames it (update `BMC` in app.js, index.html + about.html).
