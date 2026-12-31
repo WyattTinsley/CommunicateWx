@@ -29,7 +29,12 @@ class Job:
     def missing(s):
         """What isn't out yet, by each model's last hour."""
         E = {0: [gefs_url(s.run, 384, n) + x for n in (1, 15, 30) for x in (".idx", "")], 1: [ec_url(s.run, 360, "ifs", "ef") + x for x in (".index", ".grib2")], 2: [ec_url(s.run, 360, "aifs-ens", "pf") + x for x in (".index", ".grib2")]}
-        return [m for m, h in s.last.items() if not out(s.run, h, m)] + [("GEFS", "Euro ensemble", "Euro AI ensemble")[f] for f in s.fam if not there(E[f])]
+        m = [m for m, h in s.last.items() if not out(s.run, h, m)] + [("GEFS", "Euro ensemble", "Euro AI ensemble")[f] for f in s.fam if not there(E[f])]
+        if m or 2 not in s.fam: return m
+        from concurrent.futures import ThreadPoolExecutor            # hour 360 can land before hour 60 (Dec 31, 2026): look at every hour
+        with ThreadPoolExecutor(8) as X: late = [h for h, ok in zip(s.hours, X.map(lambda h: h > 360 or there([u.replace("-360h-", f"-{h}h-") for u in E[2]]), s.hours)) if not ok]
+        if late: print("Euro AI ensemble: hours not out yet:", late, flush=True)
+        return ["Euro AI ensemble"] if late else []
     def single(s, h):
         z = np.load(f"{s.dir}/d/det{h}.npz"); R = {}
         for q in z.files: m, k = q.split("_"); R.setdefault(m, {})[k] = z[q]
@@ -47,7 +52,7 @@ def read(h):
                 R = {f"{m}_{q}": a for m in M for q, a in single(J.run, h, m).items()}; np.savez(f.format("det"), **R)
             if J.fam and not os.path.exists(f.format("ens")):
                 fam = J.fam if h <= 360 else (0,); o = members(J.run, h, fam); want = np.isin(FAM, fam)
-                if o["ok"][want].mean() < (.95 if k > 3 else 1): raise IOError(f"ensemble {h}: {o['ok'].sum()} of {want.sum()} members")
+                if o["ok"][want].mean() < (.95 if k > 3 else 1) and not (k == 5 and o["ok"].sum() >= 25): raise IOError(f"ensemble {h}: {o['ok'].sum()} of {want.sum()} members")
                 np.savez(f.format("ens"), **o)
             return
         except Exception as e: print("retry", h, type(e).__name__, str(e)[:120], flush=True); time.sleep(20 * (k + 1))
