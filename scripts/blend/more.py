@@ -118,7 +118,33 @@ def upper(h, S=None):
             else:
                 L = [a] + [gaussian_filter(a, q, mode="nearest") for q in (2, 4, 8, 16)]; a = L[4] + sum(c * (p - q) for c, p, q in zip(at(_W[f"{n}_a"]), L, L[1:]))
             o[k] = np.maximum(a, 0) if k == "pwat" else a
+    if "u500" in o and h < 168 and all("u500" in f and "v500" in f for f in F.values()): o["u500"], o["v500"] = spin(o["u500"], o["v500"], F, h)
     return {N.get(k, k): a.astype("f4") for k, a in o.items()}
+
+def curl(u, v):
+    """Relative vorticity, 1e-5 per second, on our map's grid."""
+    c = np.deg2rad(feeds.LAT)[:, None]; d = 6.371e6 * np.deg2rad(.25); return ((np.gradient(v, axis=1) / np.cos(c) + np.gradient(u, axis=0)) / d + u * np.tan(c) / 6.371e6) * 1e5
+
+def spin(u, v, F, h):
+    """The 500 mb wind with our own vorticity in it. Each model's vorticity is split by size of feature and every size has weights of its own, fitted to be closest.
+    Then the strong centers, which any average flattens, get part of their strength back. The wind changes by just what gives that vorticity. Fades out from day 5 to 7."""
+    from scipy.ndimage import gaussian_filter
+    X = np.log(_W["v_h"] + 24.); at = lambda a: np.interp(np.log(h + 24.), X, a); w = [at(c) for c in _W["v_w"].T]; z = 0
+    for m, f in enumerate(F.values()):
+        a = curl(f["u500"], f["v500"]); L = [a] + [gaussian_filter(a, q, mode="nearest") for q in (2, 4, 8, 16)] + [0]; z = z + sum(c * (p - q) for c, p, q in zip(w[5 * m:5 * m + 5], L, L[1:]))
+    z = z + at(_W["v_k"]) * np.maximum(z - at(_W["v_t"]), 0); z0 = curl(u, v); z = z0 + float(np.clip((168 - h) / 48, 0, 1)) * (z - z0)
+    d = z - z0; z -= gaussian_filter(d, 8, mode="nearest")    # only sizes up to about 4 degrees: wider changes made the wind itself worse
+    for _ in range(2): a, b = turn(z - curl(u, v)); u, v = u + a, v + b
+    return u, v
+
+def turn(z):
+    """The wind (u, v) that has this vorticity without spreading or gathering air, from its stream function (zero at the map's edge)."""
+    from scipy.fft import dst, idst
+    from scipy.linalg import solve_banded
+    k = np.deg2rad(feeds.LAT); r = 6.371e6; d = np.deg2rad(.25); n = z.shape[1] - 2; q = dst(z[1:-1, 1:-1] * 1e-5 * r * r, type=1, axis=1); s = np.zeros(z.shape); t = np.tan(k[1:-1]) / (2 * d); c = np.cos(k[1:-1])
+    for j in range(n):                                         # one wave along the rows at a time; rows go south
+        A = np.zeros((3, len(c))); A[0, 1:] = (1 / d ** 2 + t)[:-1]; A[1] = -2 / d ** 2 + (2 * np.cos(np.pi * (j + 1) / (n + 1)) - 2) / (d * c) ** 2; A[2, :-1] = (1 / d ** 2 - t)[1:]; s[1:-1, j + 1] = solve_banded((1, 1), A, q[:, j])
+    s[1:-1, 1:-1] = idst(s[1:-1, 1:-1], type=1, axis=1); return np.gradient(s, axis=0) / (r * d), np.gradient(s, axis=1) / (r * d * np.cos(k)[:, None])
 
 def clouds(h, F, a):
     """Cloud cover from trees (data/ua-tcc.txt.gz) learned against NOAA's cloud analysis, worked out every half degree. a: the weighted mix."""
