@@ -15,7 +15,7 @@ async function tidesOf(id,full){const b=new Date(Date.now()-36*H36).toISOString(
   const[a,v]=await Promise.all([J(u+"hilo"),full?J(u+"30").catch(()=>null):null]);if(!a.predictions||!a.predictions.length)throw Error("no tides for "+id);
   return{hl:a.predictions.map(p=>[utc(p.t),+p.v,p.type==="H"?1:0]),cv:v&&v.predictions&&v.predictions.length>300?[utc(v.predictions[0].t),v.predictions.map(p=>+p.v)]:null}}
 // the closest gauge within 25 miles with a reading from the last 3 hours
-async function waterOf(c){for(const g of TS.w.map(w=>({w,d:mi(c,w[2],w[3])})).filter(g=>g.d<25).sort((a,b)=>a.d-b.d).slice(0,3)){const r=await J(`${CO}product=water_temperature&time_zone=gmt&station=${g.w[0]}&date=recent&interval=h`),L=(r.data||[]).filter(x=>x.v!==""&&isFinite(x.v)),l=L.at(-1);if(!l||Date.now()-utc(l.t)>3*H36)continue;
+async function waterOf(c){for(const g of TS.w.map(w=>({w,d:mi(c,w[2],w[3])})).filter(g=>g.d<25).sort((a,b)=>a.d-b.d).slice(0,3)){const r=await J.twice(`${CO}product=water_temperature&time_zone=gmt&station=${g.w[0]}&date=recent&interval=h`),L=(r.data||[]).filter(x=>x.v!==""&&isFinite(x.v)),l=L.at(-1);if(!l||Date.now()-utc(l.t)>3*H36)continue;
   const y=L.find(x=>utc(x.t)===utc(l.t)-DAY);return{v:+l.v,t:utc(l.t),y:y?+y.v:null,n:g.w[1],d:g.d}}return null}
 // the part of the office's text for our stretch of coast. Zones look like FLZ124-125 or HIZ003-029>031, then the day and time it runs out
 function surfText(txt,zone,issued){const at=new Date(issued);for(const part of txt.split(/\n\$\$/)){const m=/(?:^|\n)([A-Z]{2}Z\d{3}[-\dA-Z>\n]*?)-?(\d\d)(\d\d)(\d\d)-/.exec(part);if(!m)continue;let st="",hit=0;
@@ -32,7 +32,7 @@ const surfNow=c=>{const s=(BC[c.id]||{}).sf;if(!s||s.x<Date.now())return null;co
   const p=s.p.filter(p=>!/^(Rest of today|Today|This \w+)$/.test(p.l)||p.k===n&&h<20).filter(p=>!/^(Tonight|Overnight)$/.test(p.l)||p.k===n||h<6).map(p=>({...p,l:p.l===nm(n)?"Today":p.l===nm(dayK(c,1))?"Tomorrow":p.l==="Rest of today"?"Today":p.l}));return p.length||s.h.length?{p,h:s.h}:null};
 
 async function beachLoad(){const c=city();if(!ok(c)||!c.tz)return;const id=S.city;if(!TS)try{TS=await(tq=tq||J("tides.json"))}catch(e){tq=0;return}
-  const s=station(c),k=s?s.s[0]:"none",now=Date.now();let b=BC[id];if(!b||b.k!==k||b.la!==c.la||b.lo!==c.lo)b=BC[id]={k,la:c.la,lo:c.lo,at:0,ta:0};if(b.busy||now-b.at<(b.bad?2:30)*MN)return;b.busy=1;b.bad=0;
+  const s=station(c),k=s?s.s[0]:"none",now=Date.now();let b=BC[id];if(!b||b.k!==k||b.la!==c.la||b.lo!==c.lo)b=BC[id]={k,la:c.la,lo:c.lo,at:0,ta:0};if(b.busy||now-b.at<(b.bad?1/3:30)*MN)return;b.busy=1;b.bad=0;
   const job=async(f,set,n)=>{try{set(await f())}catch(e){b.bad=1;console.warn(n+":",e.message)}};
   await Promise.all([s&&now-b.ta>12*H36&&job(()=>tidesOf(k,s.s[5]),v=>{b.hl=v.hl;b.cv=v.cv;b.ta=now},"tides"),job(()=>waterOf(c),v=>{b.w=v},"water"),job(()=>surfOf(s&&s.s[6],c.tz),v=>{b.sf=v},"surf")]);
   b.at=Date.now();delete b.busy;b.got=1;for(const i in BC)if(!S.places[i])delete BC[i];try{localStorage.setItem("cwxapp1.tides",JSON.stringify(BC,(n,v)=>n==="busy"?undefined:v))}catch(e){}

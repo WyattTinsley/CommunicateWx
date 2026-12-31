@@ -7,6 +7,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ app: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         UNUserNotificationCenter.current().delegate = Push.shared
+        #if PLUS
+        Plus.listen()
+        #endif
         window = UIWindow(frame: UIScreen.main.bounds)
         window?.rootViewController = WebController()
         window?.makeKeyAndVisible()

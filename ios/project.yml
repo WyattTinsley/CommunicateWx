@@ -11,6 +11,7 @@ targets:
   CommunicateWeather:
     type: application
     platform: iOS
+    configFiles: { Debug: Plus.xcconfig, Release: Plus.xcconfig }   # written by ios/prepare.py: the paid plan's code is in or out
     sources:
       - path: App
       - path: Shared
