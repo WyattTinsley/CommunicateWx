@@ -22,8 +22,9 @@ def frames_by_hour(entry, frames_root):
         for reg, hrs in p["regions"].items():
             for h in hrs:
                 out.setdefault(h, {})[f"{reg}/{p['id']}"] = Path(frames_root) / entry["id"] / reg / p["id"] / f"{h:03d}.webp"
-    for g, hrs in entry.get("grid", {}).items():                             # numbers for the Interactive map (grids.py)
-        for h in hrs: out.setdefault(h, {})[f"grid/{g}"] = Path(frames_root) / entry["id"] / "grid" / g / f"{h:03d}.webp"
+    for r in ("grid", "gridnh"):                                              # numbers for the Interactive map (grids.py)
+        for g, hrs in entry.get(r, {}).items():
+            for h in hrs: out.setdefault(h, {})[f"{r}/{g}"] = Path(frames_root) / entry["id"] / r / g / f"{h:03d}.webp"
     return out
 
 def build_hour_packs(entry, frames_root, out_root, tag, prev=None):
@@ -64,7 +65,9 @@ def build_hour_packs(entry, frames_root, out_root, tag, prev=None):
 def regions_from_index(entry, index):
     """Rebuild each product's {region: [hours]} from what is actually live in the index."""
     keys = index["keys"]; got = {}
-    entry.pop("grid", None)                                                 # the page finds these in the index
+    entry.pop("grid", None); entry.pop("gridnh", None)                        # the page finds these in the index
+    has = [n for n, k in (("nh", "gridnh/"), ("mem", "grid/x_snow_mem")) if any(x.startswith(k) for x in keys)]
+    if has: entry["has"] = has                                                # what the Interactive map can show of it besides the US maps
     for hs, (name, lens) in index["h"].items():
         for i, n in enumerate(lens):
             if n:

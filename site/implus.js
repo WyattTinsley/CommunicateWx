@@ -91,6 +91,43 @@ async function low(o){
       for(const[x,y,mb]of P){put("L",x,y,"700 26px Barlow,Arial,sans-serif",dk?"#ff7b7b":"#d3121b");if((wide>9||P.length<60)&&!T2.some(q=>Math.abs(q[0]-x)<32&&Math.abs(q[1]-y)<15)&&T2.push([x,y]))put(String(mb),x,y+19,"700 13px Barlow,Arial,sans-serif",dk?"#fff":"#10233a")}}});
   box();return X}
 
+// ------------------------------------------------------------------ every ensemble member's total snow: all of them side by side, or one on the map
+const memName=nm=>/^(0|c00|000)$/.test(nm)?"Control":"Member "+(String(nm).replace(/^p?0*/,"")||"0");
+async function mem(o){
+  const M_="snow_mem",able=()=>K.canShow(M_);if(K.area){say("Member maps are for North America.");return null}
+  if(!able()){const L=["gefs","eps","geps","aigefs","aifsens","reps"].filter(k=>k!==K.id&&K.entry(k)&&(K.entry(k).params||[]).some(p=>p.id===M_));
+    for(const k of L.slice(0,3)){K.setModel(k);for(let i=0;i<80&&!(K.tag&&K.run&&K.run.id===k);i++)await new Promise(r=>setTimeout(r,150));if(able())break}
+    if(!able()){K.older("conus",M_,"gefs");return null}}          // no run has the numbers yet: the old maps
+  const names=()=>(K.P(M_)||{}).mem||[];let one=o&&names().includes(o)?names().indexOf(o):-1,all=null;K.setMap(M_);
+  if(!K.hoursOf().includes(K.f)){const H=K.hoursOf();K.f=H.find(x=>x>K.f)||H[H.length-1]}
+  const cv=el("canvas"),host=el("div",{class:"im-memg",tabindex:"0",role:"img","aria-label":"Total snowfall of every member. Pick one from the list to see it big."},cv),X={grid:true};$.map.append(host);
+  for(const t of["pointerdown","pointermove","pointerup","wheel","dblclick"])host.addEventListener(t,e=>e.stopPropagation());
+  const cut=(G,i)=>{const n=names().length||1,h=G.H/n;return h%1?G:{...G,H:h,v:G.v.subarray(i*h*G.W,(i+1)*h*G.W),t:null}},go=i=>{one=i;K.refresh()};
+  function box(){const N=names(),s=el("select",{"aria-label":"Member"},...[["All members",-1],...N.map((n,i)=>[memName(n),i])].map(([t,v])=>{const q=el("option",{value:v,text:t});q.selected=v===one;return q}));s.onchange=()=>go(+s.value);
+    mode(close(),field("Total snowfall, member by member",s),el("div",{class:"im-seg"},btn("Previous",()=>go(one<0?N.length-1:one-1)),btn("Next",()=>go(one>=N.length-1?-1:one+1))),one<0&&el("p",{class:"im-more",text:"Pick any small map to see it big."}))}
+  // The small maps: as many side by side as fit, never narrower than 150 px
+  let L=null;const B=[-126,-66,23.5,50.5];
+  function sheet(){if(one>=0||!all)return;const P=K.PAD,ph=innerWidth<=820;Object.assign(host.style,{left:P.l+(ph?0:8)+"px",right:(ph?54:P.r)+"px",top:P.t+(ph?0:12)+"px",bottom:P.b+(ph?20:8)+"px"});const W=host.clientWidth-20,H=host.clientHeight-20,N=names(),n=N.length;if(W<100||!n)return;
+    const asp=(K.my(B[2])-K.my(B[3]))/(K.mx(B[1])-K.mx(B[0])),top=16;let c=1;for(c=1;c<12&&(Math.ceil(n/c)*(W/c*asp+top)>H)&&W/(c+1)>=140;c++);
+    const q=W/c,a=q*asp+top,d=K.dpr,x=cv.getContext("2d"),dk=K.on.has("dark");L={c,q,a};cv.width=Math.round(W*d);cv.height=Math.round(Math.ceil(n/c)*a*d);cv.style.width=W+"px";cv.style.height=Math.ceil(n/c)*a+"px";
+    const key=K.keyOf(M_).map(k=>[k[0],[1,3,5].map(i=>parseInt(k[2].slice(i,i+2),16))]),w=Math.round((q-6)*d),h=Math.round((a-top)*d),G0=K.geo(),z=w/((K.mx(B[1])-K.mx(B[0]))*1e3);
+    const xs=Array.from({length:w},(_,i)=>B[0]+(B[1]-B[0])*(i+.5)/w),m0=K.my(B[3]),ys=Array.from({length:h},(_,j)=>Math.atan(Math.exp((.5-(m0+j/z/1e3))*2*Math.PI))*360/Math.PI-90);
+    x.fillStyle=dk?"#0a121d":"#eef3f8";x.fillRect(0,0,cv.width,cv.height);
+    const t=document.createElement("canvas");t.width=w;t.height=h;const y=t.getContext("2d"),land=(clip)=>{y.setTransform(z,0,0,z,-K.mx(B[0])*1e3*z,-m0*1e3*z);if(!clip){y.fillStyle=dk?"#1a2735":"#fff";y.fill(G0.land);return}y.strokeStyle=dk?"rgba(255,255,255,.6)":"rgba(16,35,58,.65)";y.lineWidth=.7*d/z;y.stroke(G0.states);y.stroke(G0.coast)};
+    N.forEach((nm,i)=>{const g=cut(all,i),im=y.createImageData(w,h),p=im.data;let ok=false;
+      for(let j=0,e=0;j<h;j++){const gy=(g.north-ys[j])/g.dy,r=Math.floor(gy),fy=gy-r;for(let k=0;k<w;k++,e+=4){const gx=(xs[k]-g.west)/g.dx,s=Math.floor(gx),fx=gx-s;if(r<0||s<0||r>=g.H-1||s>=g.W-1)continue;const b=r*g.W+s,A=g.v[b],C=g.v[b+1],D=g.v[b+g.W],E=g.v[b+g.W+1];if(A===65535||C===65535||D===65535||E===65535)continue;ok=true;
+        const v=((A*(1-fx)+C*fx)*(1-fy)+(D*(1-fx)+E*fx)*fy)*g.st+g.off;let u=null;for(const K2 of key){if(v<K2[0])break;u=K2[1]}if(u){p[e]=u[0];p[e+1]=u[1];p[e+2]=u[2];p[e+3]=235}}}
+      y.setTransform(1,0,0,1,0,0);y.fillStyle=dk?"#0a121d":"#cfdce8";y.fillRect(0,0,w,h);if(G0.land)land();const c2=sheet.t=sheet.t||document.createElement("canvas");c2.width=w;c2.height=h;c2.getContext("2d").putImageData(im,0,0);y.setTransform(1,0,0,1,0,0);y.drawImage(c2,0,0);if(G0.states)land(true);
+      const X0=Math.round(i%c*q*d),Y0=Math.round(Math.floor(i/c)*a*d);x.drawImage(t,X0,Y0+top*d);x.fillStyle=dk?"#f4f8fc":"#10233a";x.font=`600 ${12.5*d}px Barlow,Arial,sans-serif`;x.textBaseline="middle";x.fillText(memName(nm)+(ok?"":", no data"),X0+2*d,Y0+top*d/2)})}
+  cv.onclick=e=>{if(!L)return;const i=Math.floor(e.offsetY/L.a)*L.c+Math.floor(e.offsetX/L.q);if(i<names().length)go(i)};
+  const ro=new ResizeObserver(()=>{if(X.on)sheet()});ro.observe($.map);
+  Object.assign(X,{pick:m=>m===M_,model:k=>((K.entry(k)||{}).params||[]).some(p=>p.id===M_),link:()=>one<0?"":names()[one],run(){if(!able()){K.tool("");return}if(one>=names().length)one=-1;box()},sheet:()=>one<0&&all?cv:null,part:g=>g.x_snow_mem?{...g,x_snow_mem:cut(g.x_snow_mem,Math.max(0,one))}:g,
+    async build(v){if(v.map===M_&&v.g.x_snow_mem){v.all=v.g.x_snow_mem;v.g=X.part(v.g)}return v},
+    done(v){all=v.all||null;X.on=true;host.hidden=one>=0||!all;box();requestAnimationFrame(sheet)},
+    title(){$.h.textContent=X.name();$.sub.textContent=X.about()},name:()=>"Total Snowfall (10:1), "+(one<0?"Every Member":memName(names()[one])),about:()=>`${K.nameOf(K.id).replace(/ Mean$/,"")}, ${K.runName(K.tag)} run`,
+    off(){X.on=false;ro.disconnect();host.remove()}});
+  box();return X}
+
 // ------------------------------------------------------------------ 4. a forecast against the radar for the same time
 async function real(){
   if(K.area){say("The radar covers the US only.");return null}
@@ -199,4 +236,4 @@ async function gif(F,W,H,ms,tick){const N=new Uint32Array(32768),sum=[0,1,2].map
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const c=ix[y*W+x];if(cur<0){cur=c;continue}const k=cur<<8|c,t=tab.get(k);if(t!==undefined){cur=t;continue}push(cur);if(nx<4096){tab.set(k,nx);if(nx===1<<sz&&sz<12)sz++;nx++}else{push(256);tab=new Map();nx=258;sz=9}cur=c}
     push(cur);push(257);if(bits>0){blk.push(acc&255);if(blk.length===255){by(255,...blk);blk=[]}}if(blk.length)by(blk.length,...blk);by(0);prev=ix}
   by(0x3b);return new Blob([out.slice(0,o)],{type:"image/gif"})}
-return{cmp,chg,low,real,loop}};
+return{mem,cmp,chg,low,real,loop}};
