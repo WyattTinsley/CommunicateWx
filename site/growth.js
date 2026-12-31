@@ -35,7 +35,7 @@ function video(v,past,now){
 }
 if(typeof document==="undefined"){module.exports={project,video};return}
 
-const{$,n,near,day,clock,esc,SITES,chosen,hist,gained,svg,tips,scale,grid,left,start}=SOCIAL;
+const{$,n,near,day,clock,esc,SITES,rounded,chosen,hist,gained,svg,tips,scale,grid,left,start}=SOCIAL;
 // What a number of followers opens up, from each site's own rules (checked Dec 2026). Views are needed too where it says so.
 const GOALS={fb:[[10000,""],[25000,""],[50000,""],[100000,""]],
   yt:[[1000,"Follower part of earning from ads; views are needed too"],[5000,""],[10000,""],[100000,""]],
@@ -94,7 +94,7 @@ start(D=>{
   $("sites").innerHTML=S.map(([k,name,who])=>{const m=(M.find(q=>q[0]===k)||[])[1],top=`<article class="card site"><h2><i class="dot" style="background:var(--${k})"></i>${name}</h2>`;
     if(!m)return top+'<b class="big">–</b><div class="none">Needs 3 days of counts first.</div></article>';
     return top+`<b class="big">${plus}${near(m.mid(ahead)-base(m))}</b><span class="lab">${views?"new views":who} by ${day(m.at+ahead*DAY)}, likely</span><div class="range">Between ${plus}${near(m.lo(ahead)-base(m))} and ${plus}${near(m.hi(ahead)-base(m))}</div>
-<div class="plot" data-k="${k}"></div><div class="foot"><span>${views?`${n(m.now)} counted since ${day(line(k)[0][0])}`:`Now ${n(m.now)}`}</span><span>Pace now: about ${near(m.pace)} a day</span></div></article>`}).join("");
+<div class="plot" data-k="${k}"></div><div class="foot"><span>${views?`${n(m.now)} counted since ${day(line(k)[0][0])}`:`Now ${n(m.now)}${rounded(k,m.now)?" (rounded)":""}`}</span><span>Pace now: about ${near(m.pace)} a day</span></div></article>`}).join("");
   for(const b of document.querySelectorAll("#sites .plot")){const s=SITES.find(q=>q[0]===b.dataset.k);chart(b,s[0],`${s[1]} ${views?"views":s[2]}`,M.find(q=>q[0]===s[0])[1])}
   if(views)return;
   $("goals").innerHTML=M.flatMap(([k,m])=>GOALS[k].filter(g=>g[0]>m.now).slice(0,2).map(([v,why])=>`<tr><td>${n(v)} on ${SITES.find(q=>q[0]===k)[1]}${why?`<small>${why}</small>`:""}</td><td>${when(m.hi,v,m.at)}</td><td>${when(m.mid,v,m.at)}</td><td>${when(m.lo,v,m.at)}</td></tr>`)).join("");

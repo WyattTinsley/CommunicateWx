@@ -8,6 +8,7 @@ const near=x=>{const m=x<1000?10:x<1e4?100:x<1e5?1000:x<1e6?1e4:1e5;return x<1e6
 const day=t=>new Date(t*1e3).toLocaleDateString("en-US",{month:"short",day:"numeric"}),clock=t=>new Date(t*1e3).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}),full=t=>`${day(t)}, ${clock(t)}`;
 const east=(t,o)=>new Date(t*1e3).toLocaleString("en-US",{timeZone:ET,...o}),hourET=t=>+east(t,{hour:"numeric",hourCycle:"h23"}),hr=h=>`${h%12||12} ${h<12?"AM":"PM"}`;
 const SITES=[["fb","Facebook","followers"],["yt","YouTube","subscribers"],["tt","TikTok","followers"]];
+const rounded=(k,x)=>k==="yt"&&x>=1000;                              // YouTube cuts its public count to three digits from 1,000 up (1,005 shows as 1,000)
 const chosen=id=>SITES.filter(s=>!$(id).value||s[0]===$(id).value);
 
 /* ---------- drawing */
@@ -59,5 +60,5 @@ function start(f){                                       // f(D,A) draws the pag
   addEventListener("resize",redraw);setInterval(()=>{if(document.hidden)return;if(Date.now()>=nextAt)load();tick()},1e3);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()>=nextAt)load()});load();
 }
-return{DAY,$,esc,n,short,total,near,day,clock,full,east,hourET,hr,SITES,chosen,svg,tips,scale,grid,left,lines,bars,hist,gained,count,per,start,redraw};
+return{DAY,$,esc,n,short,total,near,day,clock,full,east,hourET,hr,SITES,rounded,chosen,svg,tips,scale,grid,left,lines,bars,hist,gained,count,per,start,redraw};
 })();
