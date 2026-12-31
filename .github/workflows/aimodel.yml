@@ -43,9 +43,4 @@ jobs:
           path: ${{ env.pythonLocation }}
           key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-ai3
       - run: pip install -q -r requirements.txt lightgbm omfiles onnxruntime
-      - if: hashFiles('tmpnet/*') != '' && inputs.part == ''
-        run: |
-          cat tmpnet/rain_net.onnx.part1 tmpnet/rain_net.onnx.part2 tmpnet/rain_net.onnx.part3 tmpnet/rain_net.onnx.part4 > /tmp/n.onnx
-          echo "83f9929ca2dbb1e476a5cc68fa5262ceefbbb12ba2d1ef3ce729617afde112bf  /tmp/n.onnx" | sha256sum -c
-          python -c "import boto3,os;c=boto3.client('s3',endpoint_url=os.environ['R2_ENDPOINT'],region_name='auto');c.upload_file('/tmp/n.onnx',os.environ['R2_BUCKET'],'model/rain-net-1.onnx');print(c.head_object(Bucket=os.environ['R2_BUCKET'],Key='model/rain-net-1.onnx')['ContentLength'])"
       - run: python -u scripts/blend/run.py "$STAGE" "$RUN" "$PREFIX"
