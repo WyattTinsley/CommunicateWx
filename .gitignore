@@ -3,6 +3,7 @@ mcache/
 __pycache__/
 *.pyc
 ios/www/
+ios/Plus.xcconfig
 ios/*.xcodeproj/
 ios/*/Info.plist
 ios/*/*.entitlements

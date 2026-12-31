@@ -1,0 +1,19 @@
+name: Send the Plus secrets to the server
+# Run by hand after adding the secrets PLUS_STRIPE_WEBHOOK, PLUS_MAIL_USER and PLUS_MAIL_PASS. See server/plus_key.py.
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  send:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q cryptography boto3 && python server/plus_key.py
+        env:
+          STRIPE_SECRET: ${{ secrets.PLUS_STRIPE_WEBHOOK }}
+          MAIL_USER: ${{ secrets.PLUS_MAIL_USER }}
+          MAIL_PASS: ${{ secrets.PLUS_MAIL_PASS }}
+          R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

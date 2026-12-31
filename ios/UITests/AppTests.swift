@@ -23,6 +23,21 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(found, "never saw: \(part)")
     }
 
+    /// What a government site answers when asked from this Mac, to tell its bad moments from ours
+    private func ask(_ address: String) -> String {
+        let answer = expectation(description: address); var body = ""
+        URLSession.shared.dataTask(with: URL(string: address)!) { d, r, e in body = "\((r as? HTTPURLResponse)?.statusCode ?? 0) \(e?.localizedDescription ?? "") " + String(decoding: d ?? Data(), as: UTF8.self); answer.fulfill() }.resume()
+        wait(for: [answer], timeout: 70)
+        print("asked \(address): \(body.prefix(90)) ... \(body.suffix(160))")
+        return body
+    }
+
+    private func uvIsToday(_ zip: String) -> Bool {
+        let day = DateFormatter(); day.locale = Locale(identifier: "en_US_POSIX"); day.timeZone = TimeZone(identifier: "America/New_York"); day.dateFormat = "MMM/dd/yyyy"
+        let body = ask("https://data.epa.gov/efservice/getEnvirofactsUVDAILY/ZIP/\(zip)/JSON")
+        return body.lowercased().contains("\"" + day.string(from: Date()).lowercased() + "\"")
+    }
+
     func test1PickTownRadarAndReopen() {
         app.resetAuthorizationStatus(for: .location)
         app.launch()
@@ -63,7 +78,8 @@ final class AppTests: XCTestCase {
         sleep(6)
         shot("2 today")
         app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Air'")).firstMatch.tap()
-        see("Highest UV today")
+        // The EPA posts the day's number some hours after midnight, and until then the app must not show yesterday's
+        if uvIsToday("14202") { see("Highest UV today") } else { sleep(8); XCTAssertFalse(text("Highest UV today").exists, "an old UV number is showing") }
         shot("2d air")
         app.webViews.buttons["Today"].firstMatch.tap()
         app.webViews.buttons["Forecast"].firstMatch.tap()
@@ -87,6 +103,7 @@ final class AppTests: XCTestCase {
         shot("3a velocity")
         app.webViews.descendants(matching: .any)["Radar + future"].firstMatch.tap()
         sleep(12)
+        XCTAssertTrue(app.webViews.buttons["12 hr ahead"].firstMatch.waitForExistence(timeout: 60), "the future radar didn't load")
         app.webViews.buttons["12 hr ahead"].firstMatch.tap()   // a test can't drag a web slider
         see("model forecast")
         sleep(8)
@@ -100,6 +117,7 @@ final class AppTests: XCTestCase {
         shot("5 more")
         app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tools'")).firstMatch.tap()
         app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Beach and tides'")).firstMatch.tap()
+        _ = ask("https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?units=english&format=json&product=water_temperature&time_zone=gmt&station=9063020&date=recent&interval=h")
         see("Water temperature is a NOAA reading")   // Buffalo has a water gauge and no tides
         shot("5b beach")
         app.webViews.buttons["More"].firstMatch.tap()
@@ -146,5 +164,44 @@ final class AppTests: XCTestCase {
         app.webViews.switches["Forecast changed"].firstMatch.tap()
         sleep(3)
         shot("9 alert settings")
+    }
+
+    /// CommunicateWeather One and Plus. Only in the test copy (prepare.py --test), where purchases and sign-in are pretend.
+    func test4OneAndPlus() throws {
+        app.launch()
+        let web = app.webViews
+        func tap(_ label: String, sheet: Bool = false) {
+            // Buttons that stay pressed count as switches here. The labels of other parts are skipped.
+            let b = web.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %lu OR elementType == %lu) AND label BEGINSWITH %@", XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.switch.rawValue, label)).firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 40), "no button: \(label)")
+            func drag(_ from: CGFloat, _ to: CGFloat) { app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: from)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: to))); sleep(1) }
+            for _ in 0..<8 where !sheet && b.frame.midY > app.frame.height - 140 { drag(0.7, 0.4) }   // out from under the tab bar
+            for _ in 0..<8 where b.frame.midY < 90 { drag(0.4, 0.7) }
+            b.tap()
+        }
+        guard web.buttons["CW One"].firstMatch.waitForExistence(timeout: 40) else { throw XCTSkip("CommunicateWeather One isn't in this copy") }
+        tap("CW One", sheet: true)
+        see("Core models", 90)
+        XCTAssertTrue(web.images.matching(NSPredicate(format: "label BEGINSWITH 'Precipitation Type'")).firstMatch.waitForExistence(timeout: 90), "no map")
+        shot("10 one")
+        tap("2 m Temp"); sleep(5); shot("11 temperature")
+        tap("Short range"); sleep(20); shot("12 short range")
+        tap("Ensemble")
+        see("The ensemble is in Plus", 90)
+        shot("13 ensemble locked")
+        tap("See Plus")
+        see("$29.99 a year")
+        shot("14 plus")
+        tap("Subscribe")
+        tap("Pretend to pay", sheet: true)
+        see("Paid through")
+        shot("15 plus is on")
+        tap("Continue with Google")
+        tap("Continue as tester", sheet: true)
+        see("tester@example.com")
+        shot("16 signed in")
+        tap("Open CommunicateWeather One")
+        XCTAssertTrue(web.images.matching(NSPredicate(format: "label BEGINSWITH '2 m Temperature'")).firstMatch.waitForExistence(timeout: 90), "the ensemble didn't open")
+        shot("17 ensemble open")
     }
 }

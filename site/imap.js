@@ -157,7 +157,7 @@ async function readIndex(c,id){const k=c.base+"|"+id+"|"+c.tag+"|"+c.v;if(!idx.h
 async function openRun(t,mid=id){let best=null;
   for(const c of copies(mid).filter(x=>x.tag===t)){const X=await readIndex(c,mid);if(!X||!X.keys.some(k=>k.startsWith("grid/")))continue;const at={};
     for(const[hh,[name,len]]of Object.entries(X.h)){let o=0;len.forEach((n,i)=>{if(n&&X.keys[i].startsWith("grid/"))(at[hh]=at[hh]||{})[X.keys[i].slice(5)]=[name,o,n];o+=n})}
-    const hours=Object.keys(at).map(Number).sort((a,b)=>a-b);if(hours.length&&(!best||hours.length>best.hours.length))best={id:mid,tag:t,run:X.run,base:c.base,at,hours,all:X}}
+    const hours=Object.keys(at).map(Number).sort((a,b)=>a-b);if(hours.length&&(!best||hours.length>best.hours.length))best={id:mid,tag:t,run:X.run,base:c.base,at,hours,all:X,locked:X.locked}}
   if(best&&goesFar(mid)&&!area)best.nh=await farRun(t,mid);return best}
 let farAt=0,farL=null;            // what is online of the hemisphere, asked for at most once a minute
 async function farRun(t,mid){try{const b=(entry(mid)||{}).base;if(!b)return null;if(!farL||Date.now()-farAt>6e4){farAt=Date.now();farL=fetch(`${b}/nh/live.json?t=${farAt}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)}
@@ -178,9 +178,13 @@ async function decode(b){const d=new DataView(b.buffer,b.byteOffset,b.byteLength
 async function need(x,gs,r=run){const[a,b]=await Promise.all([need1(x,gs,r),r.nh&&far&&r.nh.at[x]?need1(x,gs,r.nh).catch(()=>null):null]);if(b)for(const g of gs)if(a[g]&&b[g])a[g].nh=b[g];return a}
 let far=false;                    // the map has been moved past the US numbers: the rest of the hemisphere is loaded too
 const wrap=lo=>((lo+180)%360+360)%360-180;
+// Hours after a run's "locked" hour are for Plus: their files are in private storage, and plusid.js asks our server for an address that works for an hour. No run has it yet.
+const paid=async(r,file)=>{if(!window.PLUS)await script("plusid.js");const k=n=>`${new URL(r.base).pathname.slice(1)}/h/${r.id}/${r.tag}/${n}`;
+  if(PLUS.token())for(const x of r.hours)if(x>r.locked)for(const n of new Set(Object.values(r.at[x]).map(a=>a[0])))PLUS.url(k(n+".pk")).catch(()=>{});      // the whole run in one question
+  return PLUS.url(k(file))};
 function need1(x,gs,r){const A=r.at[x]||{},miss=gs.filter(g=>A[gn(g)]&&!store.has(gk(x,g,r))).sort((a,b)=>A[gn(a)][1]-A[gn(b)][1]),groups=[];
   for(const g of miss){const[,o,n]=A[gn(g)],q=groups[groups.length-1];if(q&&q.end===o){q.end+=n;q.g.push(g)}else groups.push({o,end:o+n,g:[g]})}
-  for(const q of groups){const get=()=>fetch(`${r.base}/h/${r.id}/${r.tag}/${A[gn(q.g[0])][0]}.pk`,{headers:{Range:`bytes=${q.o}-${q.end-1}`}}),pr=get().catch(()=>new Promise(ok=>setTimeout(ok,700)).then(get)).then(async z=>{if(!z.ok)throw Error(z.status);const b=new Uint8Array(await z.arrayBuffer());return z.status===206?b:b.subarray(q.o,q.end)});
+  for(const q of groups){const file=A[gn(q.g[0])][0]+".pk",src=x>(r.locked??1e9)?paid(r,file):Promise.resolve(`${r.base}/h/${r.id}/${r.tag}/${file}`),get=()=>src.then(u=>fetch(u,{headers:{Range:`bytes=${q.o}-${q.end-1}`}})),pr=get().catch(e=>{if(e.plus)throw e;return new Promise(ok=>setTimeout(ok,700)).then(get)}).then(async z=>{if(!z.ok)throw Error(z.status);const b=new Uint8Array(await z.arrayBuffer());return z.status===206?b:b.subarray(q.o,q.end)});
     for(const g of q.g){const k=gk(x,g,r),[,o,n]=A[gn(g)],p=pr.then(b=>decode(b.subarray(o-q.o,o-q.o+n)));store.set(k,p);p.then(G=>{if(store.get(k)===p){p.n=G.v.length*(G.t?3:2);held+=p.n}},()=>{if(store.get(k)===p)store.delete(k)})}}
   const ks=gs.map(g=>gk(x,g,r)),out=ks.map(k=>{const p=store.get(k);if(p){store.delete(k);store.set(k,p)}return p||null});
   for(const k of[...store.keys()]){if(held<ROOM)break;if(!ks.includes(k)&&store.get(k).n)drop(k)}
@@ -425,10 +429,13 @@ const fields=(m=map)=>[...new Set([...spec(m).f,...[...on].flatMap(l=>layerSets(
 const canLayer=l=>!(area&&l==="county")&&(!run||run.hours.some(x=>layerSets(l,map).every(g=>has(x,g))));
 // Load everything the chosen map needs, then switch the screen over in one go
 const make=async(m,x,r)=>{const v={map:m,f:x,tag:r.tag,id:r.id,g:await need(x,fields(m),r)};return X&&X.build?X.build(v,r):v};
+// An hour that is in Plus, for someone who doesn't have it: says so over the map, which stays on the last free hour
+function offer(x){if(!$.offer){if(x==null)return;$.root.append(mk("offer","section",{class:"im-offer","aria-live":"polite"}))}$.offer.hidden=x==null;if(x==null)return;
+  $.offer.replaceChildren(el("h2",{text:`${vt(x).toLocaleDateString([],{weekday:"long",month:"short",day:"numeric"})} is in Plus`}),el("p",{text:"See our model's whole 16 days for $4.99 a month or $29.99 a year. Works on the website and in the app."}),el("a",{class:"im-go",href:"plus.html",text:"See Plus"}),el("a",{href:"plus.html#account",text:"Already have it? Sign in"}),btn("Back to the free days",()=>go(run.locked)),el("small",{text:"The GFS, Euro, HRRR and other models are still free."}))}
 async function refresh(){const n=++want;if(!run)return;const H=hoursOf();if(!H.length){V=null;draw();msg("This map isn't in for this run yet");return}
   if(!H.includes(f))f=H.reduce((a,b)=>Math.abs(b-f)<Math.abs(a-f)?b:a);labels();chart();const m=map,x=f,r=run,st=storm,late=setTimeout(()=>{if(n===want)msg("Loading "+title1(m))},180);
-  try{const nv=await make(m,x,r);if(n!==want)return;const G0=nv.g[spec(m).f[0]];if(X&&X.done)X.done(nv);V=nv;follow(G0,st);msg("");title();draw();windOn();marks();if(hov)tip(...hov);if($.key.dataset.m!==id+m+(V.diff||""))keyBar();if($.snd&&!$.snd.hidden)sounding();preload()}
-  catch(e){if(n===want){console.error(e);msg("This map did not load. Tap it again to retry.")}}finally{clearTimeout(late)}}
+  try{const nv=await make(m,x,r);if(n!==want)return;offer();const G0=nv.g[spec(m).f[0]];if(X&&X.done)X.done(nv);V=nv;follow(G0,st);msg("");title();draw();windOn();marks();if(hov)tip(...hov);if($.key.dataset.m!==id+m+(V.diff||""))keyBar();if($.snd&&!$.snd.hidden)sounding();preload()}
+  catch(e){if(n===want&&e.plus){stop();msg("");offer(x)}else if(n===want){console.error(e);msg("This map did not load. Tap it again to retry.")}}finally{clearTimeout(late)}}
 // The hurricane model's numbers move with the storm: keep the storm where it is on the screen
 let mid0=null;
 const edges=()=>run&&run.nh&&!area?LIM_NH:LIM[area];
