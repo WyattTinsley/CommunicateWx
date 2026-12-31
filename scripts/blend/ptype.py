@@ -1,4 +1,5 @@
-"""Rain, snow, freezing rain or sleet: learned from what 2,000 US airports reported (143 winter runs, 2025-2026).
+"""Rain, snow, freezing rain or sleet: learned from what 2,000 US airports reported (143 winter runs, 2025-2026; the first two
+days also 1,245 storm times from the winters since 2021).
 
 It reads the air from the ground to 700 mb in each model (temperature and wet bulb), and the models' own guesses. Hours that
 can't be read, and everything past hour 360, fall back on the temperature rule in model.py (kind)."""
@@ -9,6 +10,7 @@ import extra
 from feeds import get, crop, there, gfs_url, ec_url, DET
 from model import D, ORO, kind, sm
 J = None                                                        # set by run.py
+ICE = np.array([1, 1, 1.75, 3])[:, None, None]                 # freezing rain and sleet are rare: without this the first two days would hardly ever show them (tested on whole storms left out)
 SETS = ("gfs-ifs-aifs-hrrr", "gfs-aifs-hrrr", "gfs-hrrr", "gfs-ifs-aifs", "gfs-aifs")      # the first one whose models are all there
 NEED = {("TMP", "2 m above ground"): "t2", ("DPT", "2 m above ground"): "d2", ("HGT", "0C isotherm"): "z0", ("CSNOW", "surface"): "csn", ("CRAIN", "surface"): "cra", ("CFRZR", "surface"): "cfz", ("CICEP", "surface"): "cip",
         **{(n, f"{l} mb"): f"{c}{l}" for n, c in (("TMP", "t"), ("RH", "r"), ("DPT", "d")) for l in (925, 850, 700)}}
@@ -67,6 +69,7 @@ def read(h):
             except Exception as e: print("type", m, h, type(e).__name__, str(e)[:80], flush=True)
         for n in [s for s in SETS if all(q in Z for q in s.split("-"))]:
             b = learned(n); F = {**{k: v for q in n.split("-") for k, v in Z[q].items()}, "ele": ORO}; no = np.full(ORO.shape, np.nan, "f4"); X = np.stack([np.broadcast_to(F.get(k, no), ORO.shape).ravel() for k in b.feature_name()], 1).astype("f4"); P = b.predict(X, num_threads=1).T.reshape(4, *ORO.shape)
+            if "hrrr" in n: P = P * ICE; P = P / P.sum(0)
             ok = np.ones(ORO.shape, bool)
             if "hrrr" in n: ok = np.isfinite(Z["hrrr"]["hrrr_t850"]) & np.isfinite(Z["hrrr"]["hrrr_t2"])
             P = np.where(ok, P, np.nan); p = P if p is None else np.where(np.isfinite(p), p, P)
