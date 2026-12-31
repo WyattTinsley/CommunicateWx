@@ -15,7 +15,7 @@ async function tidesOf(id,full){const b=new Date(Date.now()-36*H36).toISOString(
   const[a,v]=await Promise.all([J(u+"hilo"),full?J(u+"30").catch(()=>null):null]);if(!a.predictions||!a.predictions.length)throw Error("no tides for "+id);
   return{hl:a.predictions.map(p=>[utc(p.t),+p.v,p.type==="H"?1:0]),cv:v&&v.predictions&&v.predictions.length>300?[utc(v.predictions[0].t),v.predictions.map(p=>+p.v)]:null}}
 // the closest gauge within 25 miles with a reading from the last 3 hours
-async function waterOf(c){for(const g of TS.w.map(w=>({w,d:mi(c,w[2],w[3])})).filter(g=>g.d<25).sort((a,b)=>a.d-b.d).slice(0,3)){const r=await J(`${CO}product=water_temperature&time_zone=gmt&station=${g.w[0]}&date=recent&interval=h`),L=(r.data||[]).filter(x=>x.v!==""&&isFinite(x.v)),l=L.at(-1);if(!l||Date.now()-utc(l.t)>3*H36)continue;
+async function waterOf(c){for(const g of TS.w.map(w=>({w,d:mi(c,w[2],w[3])})).filter(g=>g.d<25).sort((a,b)=>a.d-b.d).slice(0,3)){const r=await J.twice(`${CO}product=water_temperature&time_zone=gmt&station=${g.w[0]}&date=recent&interval=h`),L=(r.data||[]).filter(x=>x.v!==""&&isFinite(x.v)),l=L.at(-1);if(!l||Date.now()-utc(l.t)>3*H36)continue;
   const y=L.find(x=>utc(x.t)===utc(l.t)-DAY);return{v:+l.v,t:utc(l.t),y:y?+y.v:null,n:g.w[1],d:g.d}}return null}
 // the part of the office's text for our stretch of coast. Zones look like FLZ124-125 or HIZ003-029>031, then the day and time it runs out
 function surfText(txt,zone,issued){const at=new Date(issued);for(const part of txt.split(/\n\$\$/)){const m=/(?:^|\n)([A-Z]{2}Z\d{3}[-\dA-Z>\n]*?)-?(\d\d)(\d\d)(\d\d)-/.exec(part);if(!m)continue;let st="",hit=0;
