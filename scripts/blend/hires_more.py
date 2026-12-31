@@ -1,0 +1,179 @@
+"""What the short-range specialists look at: the HRRR, GFS and Euro AI as before (hires_feat.py), plus NOAA's RRFS (r, to 84 h) and its
+2-mile ensemble REFS (e, to 60 h). The same code for training and live. get(name, h): values, temperatures in K, or None."""
+import json, re, warnings, numpy as np
+from scipy.ndimage import uniform_filter as uf, maximum_filter as mf
+import extra, feeds, hires_feat as feat
+from feeds import get as load, gfs_url, ec_url
+from hires_feat import wet, dew, dewq
+warnings.filterwarnings("ignore", "Mean of empty slice|All-NaN|Degrees of freedom|invalid value")
+K = 273.15; MODELS = "hrega"
+PROB = {"vis": ("400", "800", "1600", "4829", "8049"), "hgt": ("152.4", "305", "610", "915", "1830"), "cape": ("500", "1000", "2000"), "hlcy": ("100", "200", "400"), "vwsh": ("15.4", "20.6"), "wind": ("10.3", "15.4")}
+
+def tools(get, P, h):
+    nan = np.full(len(P["lat"]), np.nan, "f4"); g = lambda k, hh=h: (lambda v: nan if v is None else v)(get(k, hh))
+    d6 = lambda k: nan if get(k, h) is None or (h > 6 and get(k, h - 6) is None) else np.maximum(get(k, h) - (get(k, h - 6) if h > 6 else 0), 0)
+    return nan, g, d6
+mean = lambda *a: np.nanmean(np.stack(a), 0)
+def ground(P, h, hour, doy=None):
+    """The place and the time of day. Only the long-trained trees get the season (doy)."""
+    F = {k: P[k] for k in feat.STAT if k not in ("lat", "lon")}; n = len(P["lat"]); f = lambda x: np.full(n, x, "f4")
+    F.update(v5=P["oro"] - P["oro15"], v41=P["oro"] - P["oro41"], lead=f(h), sh=f(np.sin(np.pi * hour / 12)), ch=f(np.cos(np.pi * hour / 12))); return F
+def surface(get, P, h, hour, doy):
+    """Temperature, dew point, wind and gusts, every 3 hours."""
+    nan, g, _ = tools(get, P, h); F = ground(P, h, hour)
+    for m in MODELS: t, d = g(m + "_t2") - K, g(m + "_d2") - K; F[m + "t"], F[m + "d"], F[m + "w"] = t, d, wet(t, d); F[m + "s"] = np.hypot(g(m + "_u"), g(m + "_v"))
+    for q in "tdws": A = np.stack([F[m + q] for m in MODELS]); F[q + "m"] = np.nanmean(A, 0); F[q + "sd"] = np.nanstd(A, 0)
+    F["es"] = np.fmax(F["es"], g("e_ws"))
+    for m in "hrg": F[m + "g"] = g(m + "_gu")
+    F["gm"] = mean(F["hg"], F["rg"], F["gg"])
+    for m in "hr": F[m + "t_m"] = g(m + "_t2") - g(m + "_t2m"); F[m + "t_w"] = g(m + "_t2") - g(m + "_t2w"); F[m + "pbl"] = g(m + "_pbl"); F[m + "refm"] = g(m + "_refcm")
+    for m in "hregaa"[:5]: F[m + "cl"] = g(m + "_cl"); F[m + "lc"] = g(m + "_lc"); F[m + "vis"] = np.minimum(g(m + "_vis"), 2e4)
+    F["hu"], F["hv"] = g("h_u"), g("h_v"); F["st2"] = g("e_st2"); F["sws"] = g("e_sws"); F["w10"] = g("e_qwind10.3"); F["w15"] = g("e_qwind15.4"); F["skin"] = g("h_skin") - g("h_t2"); F["rskin"] = g("r_skin") - g("r_t2")
+    for k in ("wet", "snod", "snowc", "veg", "sun", "dlw", "mc", "hc"): F["e_" + k] = g("h_" + k)
+    F["cy"] = np.full(len(nan), np.cos(2 * np.pi * (doy - 15) / 365), "f4"); return out(F)
+def rain(get, P, h, hour, doy):
+    """The 6 hours ending at h: how much, what kind, how much snow."""
+    nan, g, d6 = tools(get, P, h); F = feat.step(lambda k, x: None if k[0] == "i" else get(k, x), P, h, hour, doy, True)
+    F.update(rt=g("r_t2") - K, rd=g("r_d2") - K, et=g("e_t2") - K, ed=g("e_d2") - K); F["rw"], F["ew"] = wet(F["rt"], F["rd"]), wet(F["et"], F["ed"])
+    F.update(rp=d6("r_tp"), rpm=d6("r_tpm"), rpw=d6("r_tpw"), rpx=d6("r_tpx"), r_as=d6("r_as") * 1000, ep=g("e_p6"), elp=g("e_lp6"), esp=g("e_sp6"), eas=g("e_as6") * 1000, esas=g("e_sas6") * 1000)
+    for k in ("apcp12.7", "apcp25.4", "asnow0.025", "asnow0.076", "asnow0.152", "cs", "cz", "ci", "cr"): F["q" + k] = g("e_q" + k)
+    for m in "hr":
+        for k in ("cs", "cz", "ci", "cr"): F[f"{m}_{k}"] = g(f"{m}_{k}")
+    for k in ("cz", "ci"): F["g" + k] = g("g_" + k)
+    for l in (925, 850, 700): F[f"rt{l}"] = g(f"r_t{l}") - K; F[f"et{l}"] = g(f"e_t{l}") - K
+    F["wbz"] = g("r_wbz") - P["oro"]
+    old = [F["hp"], F["gp"], F["ap"], F["rp"]]; F["pm3"] = np.nanmean(np.stack(old + [F["ep"]]), 0); F["px3"] = np.nanmax(np.stack(old + [F["ep"], F["elp"]]), 0); F["pn3"] = np.nanmin(np.stack(old + [F["ep"]]), 0)
+    F["tm3"] = mean(F["ht"], F["gt"], F["at"], F["rt"], F["et"]); F["wm3"] = mean(F["hw"], F["gw"], F["aw"], F["rw"], F["ew"]); return out(F)
+def sky(get, P, h, hour, doy):
+    """Cloud ceiling (height above the ground) and visibility."""
+    F = surface(get, P, h, hour, doy); nan, g, _ = tools(get, P, h); base = P["oro"]
+    for m in "hreg":
+        c = g(m + "_ceil"); F[m + "ceil"] = np.log(np.clip(np.where(np.isfinite(c), c - (base if m != "g" else base * 0), 2e4), 15, 2e4)) if get(m + "_ceil", h) is not None else nan; F[m + "vis"] = np.log(np.clip(g(m + "_vis"), 50, 3e4)); F[m + "dep"] = F[m + "t"] - F[m + "d"]
+    for m in "hr":
+        for k in ("lowm", "loww", "fogm", "fogw"): F[m + k] = g(f"{m}_{k}")
+        b = g(m + "_base"); F[m + "base"] = np.where(np.isfinite(b), b - base, nan)
+    for k in ("vis", "hgt"):
+        for t in PROB[k]: F[f"q{k}{t}"] = g(f"e_q{k}{t}")
+    for m in "hga":
+        for l in (925, 850): F[f"{m}rh{l}"] = relh(m, l, g)
+    F["ha925"] = (g("h_t925") - g("h_t2")); return out(F)
+def relh(m, l, g):
+    if m == "g": return g(f"g_r{l}")
+    t = g(f"{m}_t{l}") - K; d = g(f"h_d{l}") - K if m == "h" else dewq(g(f"a_q{l}"), float(l)); return 100 * np.exp(17.625 * d / (243.04 + d) - 17.625 * t / (243.04 + t))
+def storm(get, P, h, hour, doy):
+    """CAPE, wind shear and helicity."""
+    nan, g, _ = tools(get, P, h); F = ground(P, h, hour)
+    for m in MODELS:
+        t, d = g(m + "_t2") - K, g(m + "_d2") - K; F[m + "t"], F[m + "d"] = t, d
+        for k in ("cape", "ml", "mu", "mlcin", "cin", "srh3", "srh1", "c03", "pbl", "mlm", "mlw", "mum", "muw", "srh3m", "srh3w"):
+            if (m in "hr") or (m in "eg" and k in ("cape", "ml", "mu", "mlcin", "cin", "srh3")): F[m + k] = g(f"{m}_{k}")
+    for m in "hga":
+        for l in (925, 850, 700, 500):
+            t = g(f"{m}_t{l}") - K; F[f"{m}t{l}"] = t; F[f"{m}d{l}"] = dew(t, g(f"g_r{l}")) if m == "g" else dewq(g(f"a_q{l}"), float(l)) if m == "a" else g(f"h_d{l}") - K
+            F[f"{m}s{l}"] = np.hypot(g(f"{m}_u{l}") - g(f"{m}_u"), g(f"{m}_v{l}") - g(f"{m}_v"))
+        F[m + "lap"] = F[m + "t700"] - F[m + "t500"]
+    F["hs6"] = np.hypot(g("h_us6"), g("h_vs6")); F["rs6"] = np.hypot(g("r_us6"), g("r_vs6")); F["hs1"] = np.hypot(g("h_us1"), g("h_vs1")); F["es6"] = g("e_s6")
+    for k in ("sml", "ssrh3", "ss6"): F["e" + k] = g("e_" + k)
+    for k in ("cape", "hlcy", "vwsh"):
+        for t in PROB[k]: F[f"q{k}{t}"] = g(f"e_q{k}{t}")
+    for q in ("cape", "ml", "mu", "srh3"): F[q + "_"] = mean(*[F[m + q] for m in "hreg"])
+    F["s6_"] = mean(F["hs6"], F["rs6"], F["es6"], F["gs500"], F["as500"]); F["srh1_"] = mean(F["hsrh1"], F["rsrh1"]); return out(F)
+STORM = {"sb": "cape_", "ml": "ml_", "mu": "mu_", "srh1": "srh1_", "srh3": "srh3_", "s6": "s6_"}      # what storm() is for, and the average it starts from
+def out(F): return {k: np.asarray(v, "f4") for k, v in F.items()}
+
+# ---- reading the models. Names: h HRRR, r RRFS, e REFS, g GFS, a Euro AI, then the field
+OPS = "https://noaa-rrfs-ops-pds.s3.amazonaws.com"; AG = "2 m above ground"; AT = "entire atmosphere"; AS = AT + " (considered as a single layer)"
+TQ = {("TMP", AG): "t2", ("DPT", AG): "d2", ("UGRD", "10 m above ground"): "u", ("VGRD", "10 m above ground"): "v", ("GUST", "surface"): "gu", ("VIS", "surface"): "vis", ("HGT", "cloud ceiling"): "ceil", ("HGT", "cloud base"): "base", ("CAPE", "surface"): "cape", ("CIN", "surface"): "cin", ("LCDC", "low cloud layer"): "lc", ("HPBL", "surface"): "pbl"}
+SV = {("CAPE", "180-0 mb above ground"): "mu", ("CAPE", "90-0 mb above ground"): "ml", ("CIN", "90-0 mb above ground"): "mlcin", ("CAPE", "0-3000 m above ground"): "c03", ("HLCY", "3000-0 m above ground"): "srh3", ("HLCY", "1000-0 m above ground"): "srh1", ("VUCSH", "0-6000 m above ground"): "us6", ("VVCSH", "0-6000 m above ground"): "vs6", ("VUCSH", "0-1000 m above ground"): "us1", ("VVCSH", "0-1000 m above ground"): "vs1"}
+PT = {("CSNOW", "surface"): "cs", ("CICEP", "surface"): "ci", ("CFRZR", "surface"): "cz", ("CRAIN", "surface"): "cr"}
+GR = {("TMP", "surface"): "skin", ("MSTAV", "0 m underground"): "wet", ("SNOD", "surface"): "snod", ("SNOWC", "surface"): "snowc", ("VEG", "surface"): "veg", ("DSWRF", "surface"): "sun", ("DLWRF", "surface"): "dlw", ("MCDC", "middle cloud layer"): "mc", ("HCDC", "high cloud layer"): "hc", ("TCDC", AT): "cl", ("REFC", AT): "refc"}
+LV = [(n, l, k) for l in (925, 850, 700, 500) for n, k in (("TMP", "t"), ("DPT", "d"), ("RH", "r"), ("UGRD", "u"), ("VGRD", "v"))]
+UP = {(n, f"{l} mb"): f"{k}{l}" for n, l, k in LV if k != "r"} | {("DZDT", "700 mb"): "w700"}; UG = {(n, f"{l} mb"): f"{k}{l}" for n, l, k in LV if k != "d"}
+RR = {("TMP", "914 m above mean sea level"): "t925", ("TMP", "1524 m above mean sea level"): "t850", ("TMP", "2743 m above mean sea level"): "t700", ("REFC", AS): "refc", ("TCDC", AS): "cl", ("HGT", "lowest level of the wet bulb zero"): "wbz"}
+EM = {**{k: v for k, v in TQ.items() if v not in ("base", "pbl", "gu")}, **{k: v for k, v in SV.items() if v in ("mu", "ml", "mlcin", "srh3")}, ("VWSH", "0-6000 m above ground"): "s6", ("TMP", "925 mb"): "t925", ("TMP", "850 mb"): "t850", ("TMP", "700 mb"): "t700", ("DPT", "850 mb"): "d850", **PT, ("WIND", "10 m above ground"): "ws", ("TCDC", AS): "cl"}
+ES = {k: k for k in ("t2", "ml", "srh3", "s6", "ws")}
+EP = {"VIS": ("surface", PROB["vis"]), "HGT": ("cloud ceiling", PROB["hgt"]), "CAPE": ("90-0 mb above ground", PROB["cape"]), "HLCY": ("3000-0 m above ground", PROB["hlcy"]), "VWSH": ("0-6000 m above ground", PROB["vwsh"]), "APCP": ("6", ("12.7", "25.4")), "ASNOW": ("6", ("0.025", "0.076", "0.152")), "WIND": ("10 m above ground", PROB["wind"])}
+G1 = {**{k: v for k, v in TQ.items() if v not in ("base", "pbl")}, **{k: v for k, v in SV.items() if v in ("mu", "ml", "mlcin", "srh3")}}
+HA = {"APCP": "tp", "WEASD": "we", "FRZR": "fz", "ASNOW": "as"}; WIDE = {"t2", "tp", "as", "refc", "ml", "mu", "srh3"}
+CORE = {"t2", "d2", "u", "v", "gu", "cape", "refc", "msl", "z5", "z10"}      # every hour; the rest every 3 or 6
+MAPS = {("MSLMA", "mean sea level"): "msl", ("MSLET", "mean sea level"): "msl", ("HGT", "500 mb"): "z5", ("HGT", "1000 mb"): "z10"}
+total = lambda h: f"0-{h // 24} day acc fcst" if h % 24 == 0 else f"0-{h} hour acc fcst"
+six = lambda h: f"{h - 6}-{h} hour acc fcst"
+inst = lambda l: not any(x in l[5] for x in ("ave", "acc", "max", "min"))
+def pull(u, pick):
+    """{name: message} of one NOAA file. pick(index line) -> name or None. Neighbours are read together."""
+    L = extra.index(u); W = {}; R = []; o = {}
+    for a, l in enumerate(L):
+        k = pick(l)
+        if k: W.setdefault(k, a)
+    for k, a in sorted(W.items(), key=lambda x: x[1]):
+        s = int(L[a][1]); e = int(L[a + 1][1]) if a + 1 < len(L) else s + 9000000
+        if R and s - R[-1][1] < 300000: R[-1][1] = e; R[-1][2].append((k, s, e))
+        else: R.append([s, e, [(k, s, e)]])
+    for s, e, ks in R:
+        b = load(u, (s, e - 1))
+        for k, x, y in ks if b else (): o[k] = b[x - s:y - s]
+    return o
+def rrfs_url(d, h): return f"{OPS}/rrfs.{d:%Y%m%d}/{d:%H}/rrfs.t{d:%H}z.2dfld.3km.f{h:03d}.conus.grib2"
+def refs_url(d, h, k): return f"{OPS}/refs.{d:%Y%m%d}/{d:%H}/ensprod/refs.t{d:%H}z.{k}.f{h:02d}.conus.grib2"
+def fields(m, d, h):
+    """One model's hour h."""
+    full = h % 6 == 0; some = h % 3 == 0
+    if m in "hr":
+        W = {**MAPS, **TQ, **SV, **(GR if m == "h" else RR), **(PT if full else {}), **(UP if full and m == "h" else {})}; W = W if some else {k: v for k, v in W.items() if v in CORE or v in ("us6", "vs6")}
+        return pull(extra.url("hrrr", d, h) if m == "h" else rrfs_url(d, h), lambda l: HA.get(l[3]) if (full or l[3] == "APCP") and l[4] == "surface" and l[5] == total(h) else W.get((l[3], l[4])) if inst(l) else None)
+    if m == "g":
+        W = {**G1, **(UG if full else {}), **({k: v for k, v in MAPS.items() if v != "msl"} if h > 48 else {})}
+        return pull(gfs_url(d, h), lambda l: "tp" if full and l[3] == "APCP" and l[5] == total(h) else PT.get((l[3], l[4])) if full and "ave" in l[5] and l[3] in ("CSNOW", "CICEP", "CFRZR", "CRAIN") else W.get((l[3], l[4])) if inst(l) and (l[3], l[4]) not in PT else None)
+    if m == "a":
+        u = ec_url(d, h, "aifs-single", "fc"); ix = load(u + ".index"); o = {}
+        for l in (ix or b"").decode().strip().split("\n") if ix else []:
+            q = json.loads(l); p = q["param"]; lv = str(q.get("levelist", "")); k = p if p in ("tp", "sf") else {"2t": "t2", "2d": "d2", "10u": "u", "10v": "v", "lcc": "lc", "tcc": "cl"}.get(p) or (p + lv if p in "tquv" and q["levtype"] == "pl" and lv in ("925", "850", "700", "500") else None)
+            if k and k not in o: o[k] = (q["_offset"], q["_offset"] + q["_length"] - 1)
+        return {k: load(u + ".grib2", r) for k, r in o.items()}
+    s = six(h); u = lambda k: refs_url(d, h, k); acc = lambda l: {"APCP": "p6", "ASNOW": "as6"}.get(l[3]) if l[5] == s else None
+    def odds(l):
+        if l[3] in ("CSNOW", "CFRZR", "CICEP", "CRAIN"): return "q" + PT[l[3], "surface"]
+        q = EP.get(l[3])
+        if not q or (l[5] != s if q[0] == "6" else l[4] != q[0] or not inst(l)): return None
+        t = l[6].split()[-1].lstrip("<>="); return f"q{l[3].lower()}{t}" if t in q[1] else None
+    o = pull(u("mean"), lambda l: acc(l) or (EM.get((l[3], l[4])) if inst(l) else None)); o.update({"s" + k: v for k, v in pull(u("sprd"), lambda l: acc(l) or (ES.get(EM.get((l[3], l[4]))) if inst(l) else None)).items()}); o.update(pull(u("prob"), odds))
+    if full: o.update({"l" + k: v for k, v in pull(u("lpmm"), lambda l: "p6" if l[5] == s else None).items()})
+    return o
+def around(m, k, v, at, oro):
+    """A field at our points, and for some what is near it (fractions of low cloud and fog, averages, the largest)."""
+    o = {k: at(v)}
+    if m not in "hr": return o
+    if k in WIDE:
+        z = np.nan_to_num(v); o[k + "m"] = at(uf(z, 9)); o[k + "w"] = at(uf(z, 41))
+        if k == "tp": o["tpx"] = at(mf(z, 9))
+    if k == "ceil": z = (np.nan_to_num(v, nan=3e4) < oro + 1000).astype("f4"); o["lowm"] = at(uf(z, 9)); o["loww"] = at(uf(z, 41))
+    if k == "vis": z = (v < 5000).astype("f4"); o["fogm"] = at(uf(z, 9)); o["fogw"] = at(uf(z, 41))
+    return o
+HOT = re.compile(r"(t|d)(2|2m|2w|925|850|700|500)$|skin$"); MOIST = re.compile(r"a_q\d")
+def small(k, v):
+    """Half the space on disk. Temperatures in C, moisture in g/kg."""
+    n = k[2:]
+    if n in ("msl", "z5", "z10"): return v
+    return np.clip(v - 273.15 if HOT.match(n) else v * 1000 if MOIST.match(k) else v, -6e4, 6e4).astype("f2")
+def big(k, v): v = v.astype("f4"); return v + 273.15 if HOT.match(k[2:]) else v / 1000 if MOIST.match(k) else v
+
+# ---- snowfall: the steps before and after, and the odds of a big one
+NEAR = ("px3", "wm3", "tm3", "gp", "asf", "tm925", "r_as", "eas")
+def near(F, S, j):
+    """Like hires_feat.near(), with all five models. S: the 24 hours' four steps {name: values}; j: which one F is."""
+    nan = np.full(len(F["px3"]), np.nan, "f4"); Z = [np.nan_to_num(s["px3"]) for s in S]; r = lambda p, s: np.where(np.nan_to_num(p) > .5, s / np.maximum(p, .5), np.nan).astype("f4")
+    for a, i in (("b_", j - 1), ("n_", j + 1)):
+        for k in NEAR: F[a + k] = S[i][k] if 0 <= i < 4 else nan
+    F["px24"] = sum(Z); F["px0"] = sum(Z[:j], 0 * Z[0]); F["g_r"] = np.where(np.nan_to_num(F["gp"]) > .5, F["gcs"], np.nan); F["a_r"] = r(F["ap"], F["asf"]); F["h_r"] = r(F["hp"], F["h_as"]); F["r_r"] = r(F["rp"], F["r_as"]); F["e_r"] = r(F["ep"], F["eas"])
+    F["ga_r"] = np.fmax(F["g_r"], F["a_r"]); return F
+SUM = tuple(dict.fromkeys((*feat.SUM, *NEAR, "pm3", "rp", "ep", "esas", "qasnow0.025", "qasnow0.076", "qasnow0.152")))
+def odds(g, ours, oro, v41, lead, have):
+    """What the odds of 3, 6 and 12 inches in 24 hours are worked out from. g(name) -> (spots, 4 steps)."""
+    s = lambda k: np.nan_to_num(g(k)); gone = lambda k: ~np.isfinite(g(k)).any(1); F = feat.odds(g, ours, oro, v41, lead, have)
+    for n, k in (("rr", "r_as"), ("er", "eas"), ("ers", "esas")): F[n] = np.where(gone(k), np.nan, s(k).sum(1) / 25.4)
+    for k in ("px3", "pm3", "rp", "ep"): F[k] = s(k).sum(1)
+    for k in ("qasnow0.025", "qasnow0.076", "qasnow0.152"): F[k + "x"] = np.where(gone(k), np.nan, s(k).max(1)); F[k + "s"] = np.where(gone(k), np.nan, s(k).sum(1))
+    W = s("px3") + 1e-3
+    for k in ("wm3", "tm3"): F[k] = (s(k) * W).sum(1) / W.sum(1)
+    M = np.stack([F["hr"], F["gf"], F["ai"], F["rr"], F["er"]]); F["mx"] = np.nanmax(M, 0); F["mn"] = np.nanmin(M, 0); F["md"] = np.nanmean(M, 0); return out(F)

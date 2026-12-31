@@ -839,7 +839,7 @@ const SCHED=[
   ["ECMWF AIFS","Planned",[0,6,12,18],[7,0],"AI model, out to day 15"],
   ["NOAA AIGFS","Planned",[0,6,12,18],[4,30],"AI model, out to day 16"],
   ["CommunicateWeather AI","Live",[0,6,12,18],[3,5],"Our own AI model, out to day 16. The first 7 days come out ahead of the GFS, from Germany's AI model and the HRRR. Then hour by hour with the GFS, then updated with the Euro models"],
-  ["CommunicateWeather AI Short Range","Live",[0,6,12,18],[2,20],"Our own 2-mile model for the lower 48 states, out to 48 h. First from the HRRR, then updated with the GFS and the Euro AI"],
+  ["CommunicateWeather AI Short Range","Live",[0,6,12,18],[2,20],"Our own 2-mile model for the lower 48 states, out to 84 h. First from the HRRR (to 48 h), then updated with the RRFS, REFS, GFS and the Euro AI"],
   ["CMC GDPS","Planned",[0,12],[4,30],"Out to day 10"],
   ["HRRR","Planned",[...Array(24).keys()],[1,0],"Hourly; 00/06/12/18z reach 48 h, others 18 h"],
   ["RRFS","Planned",[0,6,12,18],[2,0],"Replaces NAM (retired Aug 31, 2026). 3 km; maps out to 60 h from the 00/06/12/18z runs"],
