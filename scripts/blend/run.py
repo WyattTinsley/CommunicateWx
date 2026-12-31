@@ -14,7 +14,7 @@ import multiprocessing; from multiprocessing import Pool
 multiprocessing.set_start_method("fork"); os.environ.setdefault("OMP_NUM_THREADS", "1")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from feeds import *
-import air, extra, lock, model, more, ptype, rainnet, recent, second, towns
+import air, extra, lock, model, more, ptype, rainnet, recent, second, solo, towns
 from model import blend, bias, pmm, sm
 WT = np.cos(np.deg2rad(LAT))[:, None]; STAGES = ("early", "live", "first", "full"); FMOD = ("gfs", "ifs", "aifs")
 now = lambda: datetime.now(timezone.utc).replace(tzinfo=None)
@@ -168,7 +168,7 @@ def main():
     a = sys.argv[1:] + ["", "", ""]; run = datetime.strptime(a[1], "%Y%m%d%H") if a[1] else None; st = Store(a[2]) if os.environ.get("R2_ENDPOINT") else None
     stage, run = pick(st, a[0], run)
     if not stage: print("nothing due"); return
-    J = Job(stage, run); print("making", stage, run, flush=True); import maps, score, team; maps.J = more.J = air.J = extra.J = ptype.J = second.J = rainnet.J = J; t = time.time()
+    J = Job(stage, run); print("making", stage, run, flush=True); import maps, score, team; maps.J = more.J = air.J = extra.J = ptype.J = second.J = rainnet.J = solo.J = J; t = time.time()
     if st:
         try: import learn; learn.fresh(st, f"{J.dir}/learned")  # what it learned from its own misses since (once a month)
         except Exception as e: model.NEW = None; model.learned.cache_clear(); print("using the models in the repo:", type(e).__name__, str(e)[:100], flush=True)
@@ -189,7 +189,8 @@ def main():
         rainnet.fetch()
         with Pool(4) as P: R = build(P, J.hours); P.map(more.combine, [(h, R[h]["t2"]) for h in J.hours])
         print("built", round(time.time() - t), "s", flush=True)
-        maps.R = R; maps.totals(); around(maps, J.hours, a[2]); parts = team.ask(st, J, R, a[2]) if st and stage != "early" else []
+        with Pool(4, fresh) as P: S = solo.make(P, R)
+        solo.show(maps, S, R); around(maps, J.hours, a[2]); parts = team.ask(st, J, maps.R, a[2]) if st and stage != "early" else []
         for n in range(8, len(J.hours), 8) if stage == "early" else ():      # this one is about being first: online 8 hours at a time
             e = maps.make(maps.Run, J.hours[:n], states=False); print("drawn to hour", J.hours[n - 1], round(time.time() - t), "s", flush=True)
             if st and not publish(st, [e]): break
@@ -199,13 +200,14 @@ def main():
         if ok and not parts: maps.add_states(maps.Run); new = [maps.make(maps.Run, J.hours)]; print("states drawn", round(time.time() - t), "s", flush=True); ok = not st or publish(st, new)
         if J.fam and ok: maps.member_totals(); new.append(maps.make(maps.Ens, J.hours)); print("ensemble drawn", round(time.time() - t), "s", flush=True); st and publish(st, new[1:])
         json.dump(new, open(f"{J.dir}/new.json", "w"))
+    if stage != "live": solo.show(maps, None, R)               # towns and their grades: the best estimate
     if len(R) == len(J.whole): towns.world(st, J, R, maps, more, STAGES)
     if J.fam and len(R) == len(J.whole): towns.members(st, J, maps)
     if st and len(R) == len(J.hours):
         st.put(lock.name(f"{st.p}score/{run:%Y%m%d%H}-{stage}.npz")[len(st.p):], score.pack(J, R), "application/octet-stream"); score.update(st); recent.keep(st, run, R)
         try: import grade; M = {h: more.final(h) for h in J.hours}; grade.save(st, "cwxai", run, stage, J.hours, maps.LAT, maps.LON, lambda h: {"t": R[h]["t2"], "u": M[h].get("u10"), "v": M[h].get("v10"), "p": R[h]["pr"]})
         except Exception as e: print("not handed to the scorecard:", type(e).__name__, str(e)[:100], flush=True)
-        if stage == "full": import mapscore; mapscore.save(st, "cwxai", run, mapscore.ours16(maps, R, run))
+        if stage == "full": import mapscore; solo.show(maps, S, R); mapscore.save(st, "cwxai", run, mapscore.ours16(maps, maps.R, run))      # the maps people see
     around_done(); print("done in", round(time.time() - t), "s", flush=True)
 
 def live(st, maps, end, prefix=""):

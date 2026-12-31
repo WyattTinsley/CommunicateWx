@@ -6,7 +6,7 @@ doesn't deliver are drawn by the first machine, so nothing depends on them."""
 import io, json, os, pickle, tarfile, time, requests
 from datetime import timedelta
 from pathlib import Path
-import maps
+import maps, solo
 N = 3
 def api(path, **body):
     h = {"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json"}; u = f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/{path}"
@@ -28,13 +28,13 @@ def ask(st, J, R, prefix):
         busy = sum(api(f"actions/runs?status={s}&per_page=1")["total_count"] for s in ("queued", "requested")); print("runs waiting for a machine:", busy, flush=True)
         if busy: return []
         st.drop([k for k in st.keys("team/") if k.split("/")[1][:10] < f"{J.run - timedelta(days=1):%Y%m%d%H}"] + st.keys(key(J, 0)[:-5])); d = Path(J.dir) / "d"; pickle.dump(R, open(d / "R.pkl", "wb"))
-        st.put(key(J, 0), pack([d / "R.pkl"] + [f for h in J.hours for f in (d / f"more{h}.npz", d / f"type{h}.npz") if f.exists()], d), "application/x-tar")
+        st.put(key(J, 0), pack([d / "R.pkl"] + [f for h in J.hours for f in (d / f"more{h}.npz", d / f"show{h}.npz", d / f"type{h}.npz") if f.exists()], d), "application/x-tar")
         for p in range(1, N): api("actions/workflows/aimodel.yml/dispatches", ref=os.environ.get("GITHUB_REF_NAME", "main"), inputs=dict(stage=J.stage, run=f"{J.run:%Y%m%d%H}", prefix=prefix, part=str(p)))
         return list(range(1, N))
     except Exception as e: print("drawing alone:", type(e).__name__, str(e)[:150], flush=True); return []
 def help_out(st, J, part):
     """What a helper does."""
-    d = Path(J.dir) / "d"; unpack(st.get(key(J, 0)), d); maps.R = pickle.load(open(d / "R.pkl", "rb")); maps.totals(); maps.Run.hours = J.hours; H = share(J, part); maps.draw(maps.Run, H)
+    d = Path(J.dir) / "d"; unpack(st.get(key(J, 0)), d); R = pickle.load(open(d / "R.pkl", "rb")); one = any(d.glob("show*.npz")); solo.show(maps, R if one else None, R); maps.Run.hours = J.hours; H = share(J, part); maps.draw(maps.Run, H)
     w = Path(J.dir) / "maps"; F = [f for f in w.rglob("*") if f.is_file() and f.name != "run.txt"]; st.put(key(J, part), pack(F, w), "application/x-tar"); print("delivered", len(H), "hours,", len(F), "files", flush=True)
 def collect(st, J, parts, minutes=12):
     """Wait a little for the helpers' pictures. What doesn't come is drawn here afterwards."""
