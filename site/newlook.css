@@ -855,6 +855,7 @@ html.nl .fc-head .fc-src{margin:2px 0 6px;color:var(--mute)}
 /* Home: the tour waits for a tap */
 .nl-tourbtn{position:absolute;right:18px;bottom:18px;z-index:5;background:var(--acc,#f2a900);color:#111;border:0;border-radius:999px;padding:10px 18px;font:700 15px Barlow,sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 
+.vplus{max-width:440px;margin:0 auto;padding:72px 20px;text-align:center}.vplus h2{font-size:33px;margin:0}.vplus p{font-size:17px;line-height:1.45}.vplus .btn{display:block;margin:18px 0 14px}
 /* Models: a spinner until the first map is drawn (it used to be an empty white box) */
 .vstage.ldg{position:relative;min-height:300px}
 .vstage.ldg .mapcv{visibility:hidden}
@@ -1436,8 +1437,6 @@ html.nl:not(.phone) .fp-today .fc-nws{grid-template-columns:minmax(0,1fr) minmax
 html.nl .fp-today .rn-more{grid-template-columns:repeat(3,minmax(0,1fr))}html.nl .fp-today .n2 h3{font-size:22px}html.nl .fp-today .n2 .ptl-say{font-size:20px}.fp-today .n2 .ptl-sub{display:none}
 html.nl.phone .fc-top h1{display:none}html.nl.phone .fc-top .myp-wrap{flex:1 1 100%;max-width:100%}
 
-/* the note under our own AI model (aimodel.html) */
-.ownote{max-width:900px;margin:18px auto 40px;padding:0 16px}
 .meta .owncap{flex-basis:100%}
 /* under a town forecast or a state snow page: the next days in words, towns nearby (written by scripts/seo.py) */
 html.nl .town-more{background:var(--pn);border-radius:var(--r);box-shadow:var(--sh);padding:20px 22px;margin:0 12px 14px}

@@ -7,14 +7,14 @@ It runs inside alerts.py's HTTPS server (alerts.communicatewx.com:8443). Everyth
   /v1/plus/signin  {"email", "code"}       gives this phone or browser its token
   /v1/plus/apple   {"jws", "token"?}       a purchase the iPhone app made (StoreKit 2's signed transaction). Works without an email; with a token it joins that account
   /v1/plus/me      {"token"}               is it paid, until when, and where it was bought
-  /v1/plus/files   {"token", "keys"}       addresses for the locked map files that work for an hour
+  /v1/plus/files   {"token", "keys"}       addresses for the locked map files (scripts/blend/lock.py), for people who have Plus
   /v1/plus/out     {"token"}               signs out
   /v1/plus/delete  {"token", "sure"?}      deletes the account
   /v1/plus/stripe, /v1/plus/apple-note     Stripe and Apple telling us about payments, renewals, cancelled plans and refunds
 
 Kept in STATE/plus.db: an email address (none with Apple), Google's or Apple's number for the person, the payment's number at Stripe or Apple and until when it is paid. No names, no cards. Tokens and codes are kept only as hashes.
 Money is only believed when Stripe's or Apple's signature on it is right. To refund someone on Stripe, cancel the subscription right away there too: that is what ends Plus.
-The product numbers and the switch are in server/plus.json; the two secrets come sealed through server/plus_key.py.
+The product numbers and the switch are in server/plus.json; the secrets come sealed through server/plus_key.py.
 Tests: python server/test_plus.py"""
 import base64, datetime as dt, hashlib, hmac, json, os, pathlib, re, secrets, smtplib, sqlite3, ssl, threading, time, urllib.request
 from email.message import EmailMessage
@@ -23,7 +23,8 @@ HERE = pathlib.Path(__file__).parent
 BUNDLE = "com.communicateweather.app"
 APPLE_ROOT = "63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179"      # Apple Root CA - G3, SHA-256, from support.apple.com/en-ae/149945
 DAY = 86400; CODE_TIME = 600; TRIES = 5; CODES_HOUR = 5; MAILS_DAY = 400; FRESH = 900; DEVICES = 8; IDLE = 180 * DAY; LINK_TIME = 3600
-KEYS = re.compile(r"(aimodel|aimodel-hr)/[A-Za-z0-9_./-]{1,200}")
+KEYS = re.compile(r"(aimodel|aimodel-hr)/[A-Za-z0-9_./-]{1,200}\.(pk|json)")
+MAPS = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstrip("/")
 IDP = {"google": (("https://accounts.google.com", "accounts.google.com"), "https://www.googleapis.com/oauth2/v3/certs"), "apple": (("https://appleid.apple.com",), "https://appleid.apple.com/auth/keys")}      # who signs, and their public keys
 OVER = 1 << 62                                         # the time stamp of a Stripe plan that has ended: nothing later can bring that one back
 P = None                                               # the running Plus, or None while it is off
@@ -280,15 +281,19 @@ class Plus:
         if not self.state(*self.who(j["token"]))["plus"]: raise No(402, "plus")
         K = j["keys"]
         if not isinstance(K, list) or not 0 < len(K) <= 200 or not all(isinstance(k, str) and KEYS.fullmatch(k) and ".." not in k for k in K): raise No(400, "keys")
-        if not self.s3 or not self.conf["bucket"]: raise No(503, "files")
-        return {"urls": {k: self.s3.generate_presigned_url("get_object", Params={"Bucket": self.conf["bucket"], "Key": k}, ExpiresIn=LINK_TIME) for k in K}, "for": LINK_TIME}
+        key = self.conf.get("files")
+        if not key: raise No(503, "files")
+        def name(k): a, _, b = k.rpartition("."); return f"{a}.{hmac.new(key.encode(), k.encode(), hashlib.sha256).hexdigest()[:24]}.{b}"      # as in scripts/blend/lock.py
+        return {"urls": {k: f"{MAPS}/{name(k)}" for k in K}, "for": LINK_TIME}
 
     def tidy(self):
-        """Twice a day: drops what is no longer needed, and keeps a copy of the payments in the locked storage in case this machine is lost."""
+        """Twice a day: drops what is no longer needed, and keeps a copy of the payments, encrypted with the key GitHub also has, in the map storage in case this machine is lost.
+        To read one: Fernet(base64.urlsafe_b64encode(bytes.fromhex(lock.key()))).decrypt(...)"""
         now = int(time.time()); self.run("DELETE FROM code WHERE at<?", now - CODE_TIME); self.run("DELETE FROM device WHERE at<?", now - IDLE); self.run("DELETE FROM used WHERE at<?", now - 2 * FRESH)
-        if self.s3 and self.conf["bucket"]:
+        if self.s3 and self.conf.get("files"):
+            from cryptography.fernet import Fernet
             copy = sqlite3.connect(":memory:"); self.db.backup(copy); data = "\n".join(copy.iterdump()).encode(); copy.close()
-            self.s3.put_object(Bucket=self.conf["bucket"], Key="backup/plus.sql", Body=data)
+            self.s3.put_object(Bucket=os.environ.get("R2_BUCKET", "wyattsweather"), Key="srv/plus/backup.bin", Body=Fernet(base64.urlsafe_b64encode(bytes.fromhex(self.conf["files"]))).encrypt(data), CacheControl="no-store")
 
 
 # ------------------------------------------------------------------ the web part, called by alerts.py

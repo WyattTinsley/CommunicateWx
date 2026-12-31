@@ -15,10 +15,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import r2read, verify
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "blend")); import lock      # noqa: E402
 from verify import get_json, put_json, PRE
 
 LEADS = 7
-NAMES = {"cwxai": "CommunicateWeather AI", "cwxhr": "CommunicateWeather AI Short Range", "cwxnws": "CommunicateWeather AI and the Weather Service, combined", "nws": "National Weather Service", "gfs": "GFS", "ifs": "Euro", "aifs": "Euro AI",
+NAMES = {"cwxai": "CommunicateWeather One", "cwxhr": "CommunicateWeather One Short Range", "cwxnws": "CommunicateWeather One and the Weather Service, combined", "nws": "National Weather Service", "gfs": "GFS", "ifs": "Euro", "aifs": "Euro AI",
          "aigfs": "AI GFS", "gefs": "GFS ensemble", "gdps": "Canadian", "ukmo": "UK Met Office", "hrrr": "HRRR", "rrfs": "RRFS"}
 CATS = ("hi", "lo", "pr", "sn")
 WET, SNOWY = .10, 1.0                       # a town and day counts for rain or snow when this much fell or any forecast had it
@@ -126,28 +127,62 @@ def newest_runs(read):
             if m.get("id") == mid: out[mid] = {t: [f"{base}/meteo/{mid}/{t}"] for t in m.get("mruns") or []}
     return out
 
-def collect(first, read, states, towns, nws=None, past=None):
+def town_file(read, f):
+    """One state's airport numbers. Ours are in Plus past the first days, under a name of their own (scripts/blend/lock.py)."""
+    return (f.startswith("aimodel") and lock.on() and read(lock.name(f))) or read(f)
+
+def airport(first, ids, get=None):
+    """{town: [temperature F, dew point F, wind knots, sky 0 to 1]} from the last report of the hour before 6 PM EST (22 UTC) that evening."""
+    import requests
+    p = {"station": [i[1:] for i in ids], "data": ["tmpf", "dwpf", "sknt", "skyc1", "skyc2", "skyc3"], "sts": (first - 2 * dt.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%MZ"), "ets": (first - dt.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%MZ"), "tz": "Etc/UTC", "format": "onlycomma", "missing": "empty", "trace": "empty", "report_type": 3, "latlon": "no"}
+    text = (get or (lambda: requests.get(verify.IEM, params=p, headers={"User-Agent": "model-scorecard"}, timeout=60).text))(); out = {}; sky = {"CLR": 0, "FEW": .2, "SCT": .4, "BKN": .8, "OVC": 1, "VV ": 1}
+    for r in csv.DictReader(io.StringIO(text)):
+        try: out["K" + r["station"]] = [float(r["tmpf"]), float(r["dwpf"]), float(r["sknt"]), max(sky.get(r[c], 0) for c in ("skyc1", "skyc2", "skyc3"))]
+        except (KeyError, TypeError, ValueError): pass
+    return out
+def inputs(first, out, S18, older, air):
+    """What the combined forecast uses besides the locked ones, kept in the lock file so its misses can be learned: the HRRR and GFS runs 6 hours before the
+    locked 18Z ones, the HRRR's lowest in the first half of the second day, and how far off the HRRR was at 6 PM EST at each airport."""
+    I = {}; six = dt.timedelta(hours=6)
+    if any(m not in out or out[m]["run"] != (first - six).isoformat() + "Z" for m in ("gfs", "hrrr")): return I
+    for m in ("gfs", "hrrr"):
+        if f := older(m, first - 2 * six): I[m + "12"] = {"run": (first - 2 * six).isoformat() + "Z", "f": f}
+    H = {i: x["t"] for i, x in S18.items()}; I["hrrr36"] = {"run": out["hrrr"]["run"], "f": {i: {"lo": [None, r_(min(t[h] for h in range(36, 49, 3)), 1)]} for i, t in H.items() if all(h in t for h in range(36, 49, 3))}}
+    try: I["air"] = {i: [r_(a[0] - H[i][5], 1), *[a[k] for k in (1, 2, 3, 0)]] for i, a in air().items() if i in H and 5 in H[i]}
+    except Exception as e: print("  airport reports left out:", type(e).__name__, str(e)[:100])
+    print("  also used by the combined forecast:", {k: len(v.get("f", v)) for k, v in I.items()}, flush=True); return I
+def collect(first, read, states, towns, nws=None, past=None, air=None):
     """{model: {"name", "run", "f": {town: {"hi": [7 days], ...}}}}: the newest forecast on file that covers the first day."""
-    days = [first + k * DAY for k in range(LEADS)]; need = max(1, int(.6 * len(towns))); index = read(f"{PRE}index.json") or {}; runs = newest_runs(read); out, gfs = {}, {}
+    days = [first + k * DAY for k in range(LEADS)]; need = max(1, int(.6 * len(towns))); index = read(f"{PRE}index.json") or {}; runs = newest_runs(read); out, gfs, hr = {}, {}, {}
     def load(mid, tag, folders):
         for folder in folders:
-            with ThreadPoolExecutor(12) as X: got = dict(zip(states, X.map(lambda st: read(f"{folder}/{st}.json"), states)))
+            with ThreadPoolExecutor(12) as X: got = dict(zip(states, X.map(lambda st: town_file(read, f"{folder}/{st}.json"), states)))
             s = {i: series(got[st], i) for st, ids in states.items() if got[st] for i in ids}; s = {i: x for i, x in s.items() if x}
             if len(s) >= need: return s
+    def town_series(mid, tag):
+        s = load(mid, tag, runs[mid][tag]) if tag in runs.get(mid, {}) else None
+        if s is None:
+            C = read(f"{PRE}own/{mid}/{tag}.json") if mid in verify.OWN else None; C = C or (read(f"{PRE}fc/{mid}/{tag}.json") if tag in index.get(mid, []) else None)
+            s = C and {i: x for i in towns if (x := copy_series(C, i))}
+        return s
+    def values(mid, run, s, G):
+        f = {}
+        for i, x in s.items():
+            v = [day_values(x, run, d, G.get(i)) for d in days]
+            if "hi" in v[0]: f[i] = {k: [o.get(k) for o in v] for k in ("hi", "lo", "pr", "sn", "sk") if any(k in o for o in v)}
+        return f
+    def older(mid, run):
+        s = town_series(mid, run.strftime("%Y%m%d%H")); f = values(mid, run, s, gfs) if s else {}
+        return {i: {k: x[k] for k in ("hi", "lo") if k in x} for i, x in f.items()} if len(f) >= need else None
     for mid in ["gfs"] + [m for m in NAMES if m not in ("gfs", "nws", "cwxnws")]:
         tags = set(runs.get(mid, {})) | set(index.get(mid, []))
         if mid in verify.OWN and not tags & set(recent(first)): tags |= set(recent(first))      # no whole run online: the scorecard's copy
         for tag in sorted((t for t in tags if verify.tag_time(t) <= first + 5 * dt.timedelta(hours=1) and int(t[8:]) % 6 == 0), reverse=True)[:5]:
-            run = verify.tag_time(tag); s = load(mid, tag, runs[mid][tag]) if tag in runs.get(mid, {}) else None
-            if s is None:
-                C = read(f"{PRE}own/{mid}/{tag}.json") if mid in verify.OWN else None; C = C or (read(f"{PRE}fc/{mid}/{tag}.json") if tag in index.get(mid, []) else None)
-                if not C: continue
-                s = {i: x for i in towns if (x := copy_series(C, i))}
-            f = {}
-            for i, x in s.items():
-                g = gfs.get(i) if mid != "gfs" else None; v = [day_values(x, run, d, g) for d in days]
-                if "hi" in v[0]: f[i] = {k: [o.get(k) for o in v] for k in ("hi", "lo", "pr", "sn", "sk") if any(k in o for o in v)}
+            run = verify.tag_time(tag); s = town_series(mid, tag)
+            if s is None: continue
+            f = values(mid, run, s, gfs)
             if len(f) < need: print(f"  {mid} {tag}: covers the first day at only {len(f)} towns, trying an older run"); continue
+            if mid == "hrrr": hr = s
             if mid == "gfs": gfs = {i: (x, run) for i, x in s.items()}
             out[mid] = {"name": NAMES[mid], "run": run.isoformat() + "Z", "f": f}; print(f"  {mid} {tag}: {len(f)} towns", flush=True); break
         else: print(f"  {mid}: nothing to lock")
@@ -157,7 +192,10 @@ def collect(first, read, states, towns, nws=None, past=None):
         if "hi" in v[0]: f[i] = {k: [o.get(k) for o in v] for k in ("hi", "lo", "pr", "sn") if any(k in o for o in v)}
     if len(f) >= need: out["nws"] = {"name": NAMES["nws"], "run": None, "f": f}
     print(f"  nws: {len(f)} towns", flush=True)
-    if "nws" in out and "cwxai" in out: out["cwxnws"] = {"name": NAMES["cwxnws"], "run": out["cwxai"]["run"], "f": combined(first, out, past)}
+    try: I = inputs(first, out, hr, older, air or (lambda: {} if nws else airport(first, towns)))
+    except Exception as e: I = {}; print("  18Z extras left out:", type(e).__name__, str(e)[:100])
+    if "nws" in out and "cwxai" in out: out["_in"] = I; out["cwxnws"] = {"name": NAMES["cwxnws"], "run": out["cwxai"]["run"], "f": combined(first, out, past)}
+    if not out.get("_in"): out.pop("_in", None)
     return out
 def combined(first, models, past):
     """High and low from the Weather Service, ours and the other models, weighed by what the last six months taught (nwsmix.py). Halfway between the two if that can't be made."""
@@ -243,11 +281,11 @@ def lock(now, led, read=None, nws=None, stamper=stamp, truth=None):
         if data is None:
             states, meta = verify.sample_states(read); towns = {i: [CITY.get(i) or m["n"], "OH" if i == "KCVG" else m["st"], m["lat"], m["lon"]] for i, m in sorted(meta.items())}
             if len(towns) < 60: print("no airport list; nothing locked"); return
-            models = collect(first, read, states, towns, nws, ((truth or {}).get, before(led))); at = dt.datetime.utcnow() if stamper is stamp else now
+            models = collect(first, read, states, towns, nws, ((truth or {}).get, before(led))); at = dt.datetime.utcnow() if stamper is stamp else now; more = models.pop("_in", None)
             if "gfs" not in models or len(models) < 5 or at >= first + dt.timedelta(hours=5): print("not enough forecasts to lock, or too late"); return
             open_ = [s for x in led[-4:] for s in x.get("storms", [])]
             J = {"about": "Every model's newest forecast on file when this was locked. hi, lo: degrees F. pr: rain and melted snow, inches. sn: snow, inches (10 to 1 where a model has no snowfall forecast of its own). sk: snow by the Kuchera method, not graded. One number per day. A day is 06 to 06 UTC. Rules: https://communicatewx.com/grading.html",
-                 "locked": at.strftime("%Y-%m-%dT%H:%M:%SZ"), "days": [S(first + k * DAY) for k in range(LEADS)], "before": led[-1]["sha256"] if led else None, "storms": call_storms(first, {m: v for m, v in models.items() if m != "cwxnws"}, towns, open_), "towns": towns, "models": models}
+                 "locked": at.strftime("%Y-%m-%dT%H:%M:%SZ"), "days": [S(first + k * DAY) for k in range(LEADS)], "before": led[-1]["sha256"] if led else None, "storms": call_storms(first, {m: v for m, v in models.items() if m != "cwxnws"}, towns, open_), "towns": towns, "models": models, **({"inputs": more} if more else {})}
             data = json.dumps(J, separators=(",", ":")).encode(); put_raw(key, data, "application/json", once=True)
         J = json.loads(data); led.append({"day": S(first), "at": J["locked"], "file": key, "sha256": hashlib.sha256(data).hexdigest(), "before": J["before"], "runs": {m: v["run"] for m, v in J["models"].items()}, "storms": J["storms"], "stamps": []})
         print("locked", key, len(data), "bytes; storms:", [s["id"] for s in J["storms"]], flush=True)

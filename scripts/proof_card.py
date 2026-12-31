@@ -2,7 +2,7 @@
 import datetime as dt, io, os
 from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__)); FONTS = os.path.join(HERE, "..", "ios", "vendor", "fonts"); _f = {}
-SHORT = {"cwxai": "CommunicateWeather AI", "cwxhr": "CommunicateWeather Short Range", "cwxnws": "Ours + Weather Service", "nws": "Weather Service", "gfs": "GFS", "ifs": "Euro", "aifs": "Euro AI", "aigfs": "AI GFS", "gefs": "GFS ensemble", "gdps": "Canadian", "ukmo": "UK Met Office", "hrrr": "HRRR", "rrfs": "RRFS"}
+SHORT = {"cwxai": "CommunicateWeather One", "cwxhr": "CW One Short Range", "cwxnws": "Ours + Weather Service", "nws": "Weather Service", "gfs": "GFS", "ifs": "Euro", "aifs": "Euro AI", "aigfs": "AI GFS", "gefs": "GFS ensemble", "gdps": "Canadian", "ukmo": "UK Met Office", "hrrr": "HRRR", "rrfs": "RRFS"}
 ROWS = (("hi", "Highs", lambda v: f"{v:.1f}°"), ("lo", "Lows", lambda v: f"{v:.1f}°"), ("pr", "Rain", lambda v: f"{v:.2f}″"), ("sn", "Snow", lambda v: f"{v:.1f}″"))
 def font(name, size):
     if name not in _f:
