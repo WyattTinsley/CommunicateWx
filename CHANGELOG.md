@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 30, 2026
 
+- **The coffee buttons work again.** The Buy Me a Coffee page moved to buymeacoffee.com/communicateweather and the old address stopped working, so the buttons on every page, About, Home and the phone app now use the new one. The Terms cover memberships and shop items there.
 - **You can pay on the Pricing page.** Business (free for 7 days, no card), weather on your website, trip forecasts and event forecasts now have buttons that open a Stripe page. Customers can cancel or change their card themselves. The Terms and Privacy pages say how it works.
 - **New Pricing page.** Business ($29 a month), weather on your website ($15 a month) and trip forecasts ($15). The tools work on any US town: the hours that fit a crew's own rain, gust and cold limits, the morning email written from them, and the website weather with a name, a color, an open or closed sign and a rainy day deal. Forecasts come from the National Weather Service, with our short-range model next to them. Nothing can be paid for yet; the buttons write an email. About and Terms now say the site is free and the extras are separate (site/pricing.html, pricing.js, workday.js, mybox.html).
 - **Social stats: Facebook is live again, every minute.** It now comes from Facebook's own data service with a key for the Page, instead of the public page that kept turning us away. Facebook views are exact now, not rounded (server/facebook.py).
