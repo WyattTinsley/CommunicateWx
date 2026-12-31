@@ -1,6 +1,6 @@
 // communicatewx.com/stats.html: the social accounts' public numbers. server/social.py writes them; social-lib.js loads them every minute.
 {
-const{DAY,$,esc,n,short,total,day,clock,full,hr,SITES,chosen,lines,bars,hist,gained,count,per,start}=SOCIAL;
+const{DAY,$,esc,n,short,total,day,clock,full,hr,SITES,rounded,chosen,lines,bars,hist,gained,count,per,start}=SOCIAL;
 const LINKS={fb:["https://www.facebook.com/CommunicateWeather","https://www.facebook.com/professional_dashboard/"],yt:["https://www.youtube.com/@CommunicateWeather","https://studio.youtube.com/"],tt:["https://www.tiktok.com/@communicatewx","https://www.tiktok.com/tiktokstudio/analytics"]};
 const ago=s=>s<5400?`${Math.round(s/60)} min ago`:s<129600?`${Math.round(s/3600)} h ago`:`${Math.round(s/DAY)} days ago`;
 
@@ -39,8 +39,8 @@ start((D,A)=>{
       // One bar an hour for 24 hours, one a day for longer, or one an hour until there are two days of counts
       const steps=(a,w)=>{const hours=days===1||a[a.length-1][0]-a[0][0]<2*DAY,step=hours?3600:DAY,b=per(a,from,step),every=Math.ceil(b.length/4);
         return b.map((q,i)=>[`<b>${n(q[1])}</b> ${w}<br>${hours?`${day(q[0])}, ${clock(q[0])} to ${clock(q[0]+step)}`:day(q[0]+step/2)}`,q[1],i%every===every>>1?hours?hr(new Date((q[0]+1800)*1e3).getHours()):day(q[0]+step/2):""])};
-      if(show==="f"){const[g,w]=gain(F);big=n(s.f);lab=`${who}, <span class="${g>0?"up":""}">${signed(g)}</span> ${w}`;draw=b=>lines(b,k,cut(F),who)}
-      if(show==="nf"){const[g,w]=gain(F);big=signed(g);lab=`new ${who} ${w}`;draw=b=>bars(b,k,steps(F,`new ${who}`),150,`${name}: ${signed(g)} ${who} ${w}`)}
+      if(show==="f"){const[g,w]=gain(F);big=n(s.f);lab=`${who}${rounded(k,s.f)?" (rounded)":""}, <span class="${g>0?"up":""}">${signed(g)}</span> ${w}`;draw=b=>lines(b,k,cut(F),who)}
+      if(show==="nf"){const[g,w]=gain(F);big=signed(g);lab=`new ${who} ${w}${rounded(k,s.f)?" (rounded)":""}`;draw=b=>bars(b,k,steps(F,`new ${who}`),150,`${name}: ${signed(g)} ${who} ${w}`)}
       if(show==="v"){big=total(s.v);lab=`views, ${newest}`;draw=b=>lines(b,k,cut(V),"views")}
       if(show==="nv"&&V.length){const[g,w]=gain(gained(k));big="+"+total(g);lab=`new views ${w}, ${newest}`;
         if(k==="yt"&&days===1)none="YouTube only updates its channel total about twice a day, so there's no hourly chart.";else draw=b=>bars(b,k,steps(gained(k),"new views"),150,`${name}: ${short(g)} new views ${w}`)}
