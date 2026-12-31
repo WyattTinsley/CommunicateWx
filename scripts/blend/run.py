@@ -171,7 +171,9 @@ def main():
     if stage == "live": R = live(st, maps, time.time() + 190 * 60, a[2])
     else:
         while m := J.missing():
-            if time.time() - t > 100 * 60: raise SystemExit(f"still not out after 100 minutes: {m}")
+            if time.time() - t > 170 * 60:                      # ECMWF's ensemble files can be an hour late or more; a run needs about 30 of the job's 230 minutes
+                if m != ["Euro AI ensemble"]: raise SystemExit(f"still not out after 170 minutes: {m}")
+                J.fam = (0,); print("going on without the Euro AI ensemble", flush=True); break
             print(f"{now():%H:%M}Z waiting for", m, flush=True); time.sleep(60)
         t = time.time()
         with Pool(4, fresh) as P:
