@@ -22,7 +22,7 @@ def ours(b):
     finally: eccodes.codes_release(h)
     k, w, _ = grid(); return (v[k] * w).sum(1).reshape(len(LAT), len(LON)).astype("f4")
 def field(a):
-    b = get(url(*a))
+    b = get(url(*a), None, 3, 20)                              # DWD's server is sometimes very slow, and nothing may wait for it
     if b is None: raise IOError(f"aicon {a[1:]} isn't there")
     return ours(b)
 

@@ -149,9 +149,9 @@ def pick(st, stage, run):
 
 def beside(P, H, far=()):
     """Everything that makes the run better but must not hold it up: the extra models, precipitation type, the other maps' fields."""
-    A = [P.map_async(extra.world, far, chunksize=1), P.map_async(ptype.read, H, chunksize=1), P.map_async(extra.read, [(h, m) for h in H for m in extra.LAST], chunksize=1), P.map_async(more.read, [(h, m) for h in H for m, e in J.last.items() if h <= e], chunksize=1), P.map_async(air.read, [(h, m) for h in H for m in air.wanted(J.stage)], chunksize=1)]; b = time.time(); end = b + 1200
+    A = [P.map_async(extra.world, far, chunksize=1), P.map_async(ptype.read, H, chunksize=1), P.map_async(extra.read, [(h, m) for h in H for m in extra.LAST if m != "aicon"], chunksize=1), P.map_async(more.read, [(h, m) for h in H for m, e in J.last.items() if h <= e], chunksize=1), P.map_async(air.read, [(h, m) for h in H for m in air.wanted(J.stage)], chunksize=1), P.map_async(second.read, H if J.stage == "full" else [], chunksize=1), P.map_async(extra.read, [(h, "aicon") for h in H], chunksize=1)]; b = time.time(); end = b + 1200      # Germany's last: its server can be slow
     try:
-        for n, x in zip(("world", "types", "extra models", "other maps", "wind, clouds and ground"), A): x.get(timeout=max(1, end - time.time())); len(H) > 8 and print(f"  {n} read {time.time() - b:.0f} s", flush=True)
+        for n, x in zip(("world", "types", "extra models", "other maps", "wind, clouds and ground", "ensemble wind", "AICON"), A): x.get(timeout=max(1, end - time.time())); len(H) > 8 and print(f"  {n} read {time.time() - b:.0f} s", flush=True)
     except multiprocessing.TimeoutError: print("some extras took too long, going on without them", flush=True)
 
 def main():
@@ -159,7 +159,7 @@ def main():
     a = sys.argv[1:] + ["", "", ""]; run = datetime.strptime(a[1], "%Y%m%d%H") if a[1] else None; st = Store(a[2]) if os.environ.get("R2_ENDPOINT") else None
     stage, run = pick(st, a[0], run)
     if not stage: print("nothing due"); return
-    J = Job(stage, run); print("making", stage, run, flush=True); import maps, score, team; maps.J = more.J = air.J = extra.J = ptype.J = J; t = time.time()
+    J = Job(stage, run); print("making", stage, run, flush=True); import maps, score, team; maps.J = more.J = air.J = extra.J = ptype.J = second.J = J; t = time.time()
     if st:
         try: import learn; learn.fresh(st, f"{J.dir}/learned")  # what it learned from its own misses since (once a month)
         except Exception as e: model.NEW = None; model.learned.cache_clear(); print("using the models in the repo:", type(e).__name__, str(e)[:100], flush=True)

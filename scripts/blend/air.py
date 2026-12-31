@@ -57,16 +57,17 @@ def trees(k, use):
     return _t[k, use]
 def corrected(h, v):
     """Our own wind speed, gust (m/s) and dew point (C) in the trained area, or {} without the fields. They learned from NOAA's measured maps."""
-    import model
+    import model, second
     W = saved(h); use = "ga" if "a_u" in W else "g"
     if "g_u" not in W or any(trees(k, use) is None for k in ("ws", "wshi", "d2")): return {}
     O = model.ORO[IN]; y = v.timetuple().tm_yday * 2 * np.pi / 365.25; sp = lambda m, a, b: np.hypot(W[f"{m}_{a}"], W[f"{m}_{b}"]); near = lambda n: O - uniform_filter(O, n, mode="nearest")
     F = dict(W, lat=model.la, lon=model.lo, oro=O, hi=near(5), hw=near(21), lead=h, hour=v.hour, sd=np.sin(y), cd=np.cos(y), **{f"{m}_ws": sp(m, "u", "v") for m in use}, **{f"{m}_ws8": sp(m, "u850", "v850") for m in use})
     def ask(k): g = trees(k, use); return g.predict(np.stack([np.broadcast_to(np.ravel(F[q]), O.size) for q in g.feature_name()], 1).astype("f4"), num_threads=1).reshape(O.shape)
-    mean = lambda q: sum(F[f"{m}_{q}"] for m in use) / len(use); o = {"d2": mean("d2") + ask("d2")}
+    mean = lambda q: sum(F[f"{m}_{q}"] for m in use) / len(use); p = {"ws": mean("ws") + ask("ws"), "d2": mean("d2") + ask("d2")}; E = second.winds(h) if use == "ga" else {}
+    step = lambda k, base, q: q + second.wind(k, h, F, base, q, p["ws"] if k == "d2" else q, q if k == "d2" else mean("d2"), E); o = {"d2": step("d2", mean("d2"), p["d2"])}
     for k, base, lo, span, part in (("ws", mean("ws"), 14, 8, .5), ("gu", W["g_gust"], 25, 15, 1)):
         if k == "gu" and (h > 72 or trees("gu", use) is None): continue
-        a = base + ask(k); b = np.maximum(base + ask(k + "hi"), a); r = np.clip((b * 2.237 - lo) / span, 0, 1) * part; o[k] = np.maximum(a * (1 - r) + b * r, 0)      # the best guess alone misses strong wind: lean to the high side there
+        a = step(k, base, p["ws"] if k == "ws" else base + ask(k)); b = np.maximum(base + ask(k + "hi"), a); r = np.clip((b * 2.237 - lo) / span, 0, 1) * part; o[k] = np.maximum(a * (1 - r) + b * r, 0)      # the best guess alone misses strong wind: lean to the high side there
     return {k: a.astype("f4") for k, a in o.items()}
 def wanted(stage): return {"early": "", "live": "g"}.get(stage, "ga")
 def saved(h):

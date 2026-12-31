@@ -42,6 +42,9 @@ def refs(d, h):
         for k, a in ((None if q == "lpmm" else {"mean": "t2", "sprd": "sd"}[q], ("TMP", "2 m above ground")), ({"mean": "pr", "sprd": "ps", "lpmm": "lp"}[q], ("APCP", "surface", lab))):
             b = piece(u, L, *a) if k and L and a[-1] else None
             if b is not None: o[k] = fine(b)
+        for k, *a in (("ws", "WIND", "10 m above ground"), ("d2", "DPT", "2 m above ground")) if q != "lpmm" and L else ():      # wind and dew point, for second.wind
+            b = piece(u, L, *a)
+            if b is not None: o[k + q[0]] = fine(b)
     return o
 def noaa(m, d, h):
     if m == "refs": return refs(d, h)
