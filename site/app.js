@@ -50,7 +50,7 @@ const ownGet=async()=>{const c=await(ownAt=ownAt||fetch("/cdn-cgi/trace").then(r
   return {models:L}};   // our own AI model and its short-range version (scripts/blend/run.py and hires.py)
 const hasPlus=()=>{try{return!!localStorage.getItem("cwx.plus")}catch(e){return false}},plusUrl=async k=>{if(!window.PLUS)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="plusid.js";s.onload=ok;s.onerror=no;document.head.append(s)});return PLUS.url(k)},
   plusHours=X=>{if(X.more&&hasPlus())X.h={...X.h,...X.more};return X};
-const ownOn=()=>["models","meteo","one","pricing"].includes(document.body.dataset.page);
+const ownOn=()=>["models","meteo","one","pricing","home"].includes(document.body.dataset.page);
 const EU_IDS=["gfs","ifs"],isEu=r=>/^eu(_|$)/.test(r||""),euGet=(id,x="")=>fetch(`https://maps.communicatewx.com/eu/live/lane-${id}${x}.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
 // Until a real photo.jpg is added, show initials in the photo's frame instead of an empty box
 function photoFallback(sel){document.querySelectorAll(sel).forEach(i=>{i.loading="eager";const sw=()=>{if(!i.isConnected)return;const d=h("div",{class:i.className+" photofb","aria-label":i.alt,role:"img",text:(i.alt||"").split(/\s+/).map(w=>w[0]||"").join("").slice(0,2)});i.replaceWith(d)};
@@ -247,7 +247,7 @@ async function models(){
   {const q=decodeURIComponent(location.hash.slice(1)).split("/");if(q[0]==="classic")q.shift();if(isEu(q[1])&&EU_IDS.includes(q[0])||q[0]==="interactive"&&q[3]==="eu")await Promise.all(EU_IDS.map(euLoad))}
   const soon=["HRRR","RRFS"].filter(n=>!MS.some(x=>x.name.includes(n)));
   if(!MS.length){app.append(h("h1",{text:"Models"}),h("p",{class:"note",text:"No model maps in the latest build. Check the Actions tab for the model maps step."}));return}
-  const hp=decodeURIComponent(location.hash.slice(1)).split("/"),old=hp[0]==="classic";if(old)hp.shift();
+  const hp=decodeURIComponent(location.hash.slice(1)).split("/"),old=onlyOld((hp[0]==="classic"?hp.splice(0,1)&&hp:hp)[1],hp[2],hp[0]);   // an old classic link opens the new map too, unless only the old one has it
   const nowF=m=>{const r=Date.parse((m&&m.run||"")+"Z");return isFinite(r)?Math.max(0,Math.round((Date.now()-r)/3600e3)):0};   // open on the hour closest to now, not the run start
   const IM={on:false,stale:false};                                  // the interactive map (imap.js), a second way to look at every model
   const S={m:MS.find(x=>x.id===hp[0])||D.own&&MS.find(x=>x.id==="cwxai")||MS.find(x=>x.id==="gfs")||MS[0],r:hp[1],p:hp[2],f:0,pop:false,speed:1,open:{},q:"",playing:false,gen:0};
@@ -722,7 +722,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     tipEl=h("div",{class:"tips tips-mini",role:"note"},[tipT,tipList,
       h("button",{class:"tips-x",text:"Got it",onclick(){try{localStorage.setItem("cwx.tips1","1")}catch(e){}tipEl.remove()}})])}}catch(e){}
   setTimeout(()=>{if(stage.classList.contains("ldg")&&!drawn)stage.classList.add("miss");stage.classList.remove("ldg")},20000);   // nothing after 20 s: say so instead of an empty box
-  // The page is the interactive map (imap.js). The old classic maps open from its settings button, from #classic/ links, and when a browser can't draw the map.
+  // The page is the interactive map (imap.js). The old maps open only for what it can't show yet (onlyOld), and when a browser can't draw it.
   const swEl=h("div",{class:"mapkind"},[h("button",{type:"button","aria-pressed":"true",text:"← Back to the new map",onclick(){goInter()}})]),imBox=h("div",{class:"imbox"});
   const barH=()=>{const t=imBox.getBoundingClientRect().top+scrollY;if(IM.on)document.documentElement.style.setProperty("--bar",Math.round(t)+"px")};new ResizeObserver(barH).observe(document.querySelector(".top"));addEventListener("resize",barH);
   const mark=()=>{document.documentElement.classList.toggle("im-on",IM.on)};
@@ -732,9 +732,9 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     catch(err){console.error(err);IM.on=false;mark();history.replaceState(null,"",o?"#":hash0);if(IM.stale){IM.stale=false;setView()}toast("The new map did not load in this browser. Here are the old maps.")}}
   app.append(h("h1",{text:"Models"}),swEl,mtabs2,imBox,h("div",{class:"vwrap modwrap"},[left,h("div",{class:"vmid"},[tipEl,selbar,optbar,bar,stage]),right]));
   document.onkeydown=e=>{if(IM.on||e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(MX.key(e)){e.preventDefault();return}if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
-  // #interactive/model/map/area/fHOUR/run, or an old link: #model/region/map/fHOUR/run. Only the old maps have the hemisphere, Alaska, Hawaii, single members and change maps.
+  // #interactive/model/map/area/fHOUR/run, or an old link: #model/region/map/fHOUR/run. See onlyOld for what is still only on the old maps.
   if(hp[0]==="interactive"){const F=+(/^f(\d+)$/.exec(hp[4]||"")||[])[1],t=/^\d{10}$/.test(hp[5]||"")?hp[5]:null,t0=t&&Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8));goInter({model:hp[1]||"gfs",map:hp[2]||"ptype",when:t&&F>=0?t0+F*36e5:Date.now(),run:t,area:/^(eu|ak)$/.test(hp[3]||"")?hp[3]:"",tool:hp[6]})}
-  else if(!old&&!/^(nh|s_ak|s_hi)$/.test(hp[1]||"")&&!/^(d_|snow_mem)/.test(hp[2]||""))goInter({model:S.m.id,map:hp[2]||"ptype",when:Date.parse((S.m.run||"")+"Z")+S.f*36e5||Date.now(),run:wantRun,...(isEu(hp[1])?{area:"eu"}:hp[1]?{place:hp[1]}:{})});
+  else if(!old)goInter({tool:/^d_/.test(hp[2]||"")?"chg":"",model:S.m.id,map:hp[2]||"ptype",when:Date.parse((S.m.run||"")+"Z")+S.f*36e5||Date.now(),run:wantRun,...(isEu(hp[1])?{area:"eu"}:/^s_(ak|hi)$/.test(hp[1]||"")?{area:"ak",place:hp[1]}:hp[1]?{place:hp[1]}:{})});
   barH();side();setView();
   if(wantRun&&wantRun!==(S.m.tag||tagOf(S.m))){const f0=S.f;openRun(S.m,wantRun).then(()=>{if(wantF&&hrs().includes(+wantF[1])){S.f=+wantF[1];render()}});void f0}
   if(!EU.size)setTimeout(()=>Promise.all(EU_IDS.map(euLoad)).then(()=>{if(!EU.size)return;if(!IM.on)runPanel();else if(IM.map)IM.map.lists()}),2500);
@@ -1239,7 +1239,7 @@ function homeTour(){const ph=isPhone();tour([
   {t:"Welcome to CommunicateWeather",d:"The maps the pros use, explained for everyone. Want a 30-second look around?"},
   {sel:".ht",t:"Start here",d:"Radar is live. Models has the same maps forecasters use. Meteograms chart one town. Forecast gives your town's week from every model."},
   {sel:"#yourwx",t:"Your weather",d:"Pick your town and this line shows what it's doing there now, any alerts and the week. Tap Full forecast for the rest."},
-  {sel:"#latest",t:"Latest maps",d:"Tap any map to open it. On the Models page, ☆ pins a map to this page and Share copies the image or a link."},
+  {sel:"#latest",t:"Latest maps",d:"Pick a map, then drag, zoom or press Play. On the Models page, ☆ pins a map to this page and Share copies the image or a link."},
   {sel:".modeb",t:"Simple or Expert",d:"Simple view lists the most-used products. Expert view lists every product."},
   {sel:ph?".ptabs":"header nav",t:"Getting around",d:ph?"These tabs take you anywhere. Under More you'll find Meteograms, Learn, Outlooks and the °F/°C switch.":"Every page is here. Learn explains how to read every map. The °F button in the corner switches to metric."}])}
 function favs(){try{return JSON.parse(localStorage.getItem("cwx.favs")||"[]")}catch(e){return[]}}
@@ -1268,32 +1268,24 @@ async function oneMap(host,map,told=()=>{}){
   await get();await imLoad();const box=await window.openInteractive(host,{model:"cwxai",map,when:Date.now()+12*36e5,embed:told},()=>true,src);
   setInterval(()=>{if(!document.hidden)get().then(()=>box.lists()).catch(()=>{})},3e5);
   return map=>box.start({model:"cwxai",map})}
-async function hpThumb(m,r,p,f){const src=m.alt&&m.src&&m.src[r+"/"+p]?m.alt:m;
-  const X=await fetch(`${src.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(src.v||"")}`).then(x=>x.json());const e=X.h[String(f)];if(!e)return null;
-  const i=X.keys.indexOf(r+"/"+p),L=e[1];if(i<0||!L[i])return null;let o=0;for(let k=0;k<i;k++)o+=L[k];
-  const res=await fetch(`${src.base}/h/${m.id}/${m.tag}/${e[0]}.pk`,{headers:{Range:`bytes=${o}-${o+L[i]-1}`}});if(!res.ok)return null;
-  const b=await res.arrayBuffer();return URL.createObjectURL(new Blob([res.status===206?b:b.slice(o,o+L[i])],{type:"image/webp"}))}
-// Maps the visitor starred on the Models page, newest run, the hour closest to now
-function yourMaps(){const box=document.getElementById("favs"),row=document.getElementById("fvRow");if(!box||!M)return;
-  const F=favs(),cards=[];
-  for(const x of F){const m=(M.models||[]).find(y=>y.id===x.m&&y.hp);if(!m)continue;const p=(m.params||[]).find(q=>q.id===x.p);const H=p&&p.regions&&p.regions[x.r];if(!H||!H.length)continue;
-    const reg=(m.regions||[]).find(r=>r.id===x.r),r0=Date.parse(m.run+"Z"),want=(Date.now()-r0)/36e5,f=H.reduce((b,v)=>Math.abs(v-want)<Math.abs(b-want)?v:b,H[0]);
-    const img=h("img",{alt:"",loading:"lazy"}),vt=new Date(r0+f*36e5).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric"});
-    const del=h("button",{class:"fvx",text:"✕","aria-label":"Remove from Your maps",title:"Remove",onclick(e){e.preventDefault();saveFavs(favs().filter(y=>y.k!==x.k));yourMaps()}});
-    const card=h("a",{class:"lm",href:`models.html#${x.m}/${x.r}/${x.p}`},[del,h("span",{class:"lmi"},img),h("b",{text:`${m.name} ${p.label||p.name||x.p}`}),h("span",{text:`${reg?reg.label:x.r} · ${m.init||""} · ${vt}`})]);cards.push(card);
-    hpThumb(m,x.r,x.p,f).then(u=>{if(u)img.src=u}).catch(()=>{})}
-  if(!cards.length){box.hidden=true;return}
-  cards.push(h("a",{class:"lm nl-pin",href:"models.html"},[h("span",{class:"nl-pinp",text:"+"}),h("span",{text:"Star a map on the Models page to pin it here"})]));row.replaceChildren(...cards);box.hidden=false}
-async function latestMaps(){const box=document.getElementById("latest"),row=document.getElementById("lmRow");if(!box||!M)return;
-  const pick=[["hrrr","refc",3,"HRRR future radar"],["gfs","t2m",24,"GFS temperature"],["ifs","qpf_tot",1e4,"Euro total precipitation"],["gfs","snow_tot",1e4,"GFS total snowfall"]];
-  const cards=[];for(const [id,pid,ahead,label] of pick){const m=(M.models||[]).find(x=>x.id===id&&x.hp);if(!m)continue;const p=(m.params||[]).find(x=>x.id===pid);const H=p&&p.regions&&p.regions.conus;if(!H||!H.length)continue;
-    const r0=Date.parse(m.run+"Z"),want=ahead>=1e4?H[H.length-1]:(Date.now()-r0)/36e5+ahead,f=H.reduce((b,x)=>Math.abs(x-want)<Math.abs(b-want)?x:b,H[0]);
-    const img=h("img",{alt:label,loading:"lazy"}),vt=new Date(r0+f*36e5).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric"});
-    cards.push(h("a",{class:"lm",href:`models.html#${id}/conus/${pid}`},[h("span",{class:"lmi"},img),h("b",{text:label}),h("span",{text:`${m.name} ${m.init||""} · ${ahead>=1e4?"through "+vt:vt}`})]));
-    hpThumb(m,"conus",pid,f).then(u=>{if(u){img.src=u;if(pid==="t2m")document.getElementById("htModels")?.replaceChildren(h("img",{src:u,alt:""}))}else img.closest(".lm").remove()}).catch(()=>img.closest(".lm").remove())}
-  const nav=document.getElementById("lmModels"),NM={gfs:"GFS",ifs:"Euro",hrrr:"HRRR",rrfs:"RRFS",aigfs:"AI GFS",aifs:"AI Euro",gdps:"Canadian",ukmo:"UKMO"},MS=(M.models||[]).filter(x=>x.hp);
-  if(nav&&MS.length)nav.replaceChildren(...Object.keys(NM).filter(k=>MS.some(x=>x.id===k)).map(k=>h("a",{href:"models.html#"+k,text:NM[k]})),h("a",{class:"on",href:"models.html",text:`All ${MS.length} models`}));
-  row.replaceChildren(...cards);box.hidden=!cards.length&&!MS.length}
+// The home page's map: the visitor's starred maps and a few favorites as buttons, all on one interactive map. Maps it can't draw yet open on the Models page
+const onlyOld=(r,p,m)=>r==="nh"||/^snow_mem/.test(p||"")||/^s_(ak|hi)$/.test(r||"")&&!["gfs","ifs","nbm","hrrrak"].includes(m);
+async function homeMap(){const box=document.getElementById("latest"),row=document.getElementById("lmPick"),host=document.getElementById("lmLive"),go=document.getElementById("lmOpen");if(!box||!M)return;
+  const MS=(M.models||[]).filter(x=>x.hp),nav=document.getElementById("lmModels"),NM={gfs:"GFS",ifs:"Euro",hrrr:"HRRR",rrfs:"RRFS",aigfs:"AI GFS",aifs:"AI Euro",gdps:"Canadian",ukmo:"UKMO"},has=(id,p)=>MS.some(m=>m.id===id&&(m.params||[]).some(q=>q.id===p&&Object.keys(q.regions||{}).length));
+  if(!MS.length){box.hidden=true;return}
+  nav.replaceChildren(...Object.keys(NM).filter(k=>MS.some(x=>x.id===k)).map(k=>h("a",{href:"models.html#"+k,text:NM[k]})),h("a",{class:"on",href:"models.html",text:`All ${MS.length} models`}));
+  const HR=36e5,END=1e5*HR,now=()=>Date.now(),pick=[["hrrr","refc",3*HR,"HRRR future radar"],["gfs","t2m",24*HR,"GFS temperature"],["ifs","qpf_tot",END,"Euro total precipitation"],["gfs","snow_tot",END,"GFS total snowfall"]].filter(x=>has(x[0],x[1])).map(([m,p,ahead,t])=>({m,p,r:"conus",ahead,t}));
+  let cur=null,map=null;const link=x=>`models.html#${x.m}/${x.r}/${x.p}`,opt=x=>({model:x.m,map:x.p,when:now()+x.ahead,place:x.r});
+  const mark=()=>row.querySelectorAll("[data-k]").forEach(b=>b.setAttribute("aria-pressed",String(!!cur&&b.dataset.k===cur.m+x3(cur))));const x3=x=>"/"+x.r+"/"+x.p;
+  const show=x=>{if(host.hidden){location.href=link(x);return}cur=x;mark();go.href=link(x);if(map)map.start(opt(x))};
+  const list=()=>{const mine=favs().filter(x=>has(x.m,x.p)).map(x=>{const m=MS.find(y=>y.id===x.m),p=m.params.find(q=>q.id===x.p);return{...x,mine:1,ahead:0,t:`${m.name} ${p.label||x.p}`}});
+    row.replaceChildren(...mine.map(x=>h("span",{class:"lp-mine"},[onlyOld(x.r,x.p,x.m)?h("a",{href:link(x),text:"★ "+x.t}):h("button",{type:"button","data-k":x.m+x3(x),text:"★ "+x.t,onclick(){show(x)}}),
+      h("button",{class:"lp-x",type:"button",text:"✕","aria-label":`Remove ${x.t} from your maps`,title:"Remove",onclick(){saveFavs(favs().filter(y=>y.k!==x.k));list()}})])),...pick.map(x=>h("button",{type:"button","data-k":x.m+x3(x),text:x.t,onclick(){show(x)}})));mark();return[...mine.filter(x=>!onlyOld(x.r,x.p,x.m)),...pick]};
+  const first=list()[0];if(!first){host.hidden=go.hidden=true;return}show(first);
+  try{await imLoad();const x=cur;map=await window.openInteractive(host,{...opt(x),embed:()=>{}},()=>true,()=>"about.html");document.getElementById("lmSay")?.remove();if(cur!==x)map.start(opt(cur));
+    setInterval(()=>{if(!document.hidden)loadManifest().then(m=>{M=m;map.lists()}).catch(()=>{})},3e5);
+    const u=await map.shot();if(u)document.getElementById("htModels")?.replaceChildren(h("img",{src:u,alt:""}))}
+  catch(e){console.warn("home map:",e.message);host.hidden=go.hidden=true}}
 // New look: line icons on the menu, and on phones the round buttons sit at the top under the logo
 const NLI={pricing:"M20.500 12.500L12 21l-9-9V3h9zM7.500 6.500a1 1 0 1 0 0 2a1 1 0 1 0 0-2",pin:"M12 21c4-4.500 6.500-7.700 6.500-11a6.500 6.500 0 0 0-13 0c0 3.300 2.500 6.500 6.500 11zM12 7.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5",snow:"M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5",accuracy:"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 11.5v1",search:"M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L20 20",moon:"M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",home:"M3 11l9-7 9 7v9h-6v-6H9v6H3z",forecast:"M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8",
   radar:"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 12l5.5-5.5",models:"M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",meteo:"M3 17l5-6 4 3 6-8 3 3",
@@ -1414,7 +1406,7 @@ async function init(){
         looping=true;pb.textContent="Loading the loop…";const im=new Image();im.onload=()=>{if(!looping)return;sky.removeAttribute("srcset");sky.src=im.src;pb.textContent="■ Stop";cap.textContent="The last hour from GOES-19"};
         im.onerror=()=>{looping=false;pb.textContent="Loop not available right now"};im.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/GOES19-CONUS-GEOCOLOR-625x375.gif?t="+Math.floor(Date.now()/300000)}});
       cap.after(pb)}
-    try{M=await loadManifest()}catch(e){}homeTown().catch(e=>console.warn("your town:",e));yourMaps();latestMaps();(window.requestIdleCallback||setTimeout)(()=>homeRadar().catch(()=>{}));
+    try{M=await loadManifest()}catch(e){}homeTown().catch(e=>console.warn("your town:",e));(window.requestIdleCallback||setTimeout)(()=>{homeRadar().catch(()=>{});homeMap().catch(e=>console.warn("home map:",e))});
     if(firstOnce("cwx.tourHome")){const b=h("button",{class:"nl-tourbtn",text:"New here? Take the 1-minute tour",onclick(){b.remove();homeTour()}});document.querySelector(".hm").before(b)}return}
   if(D.page==="towns"){document.getElementById("tick")?.remove();return}
   if(D.page==="tropical"){document.getElementById("tick")?.remove();window.tropicalApp();return}
