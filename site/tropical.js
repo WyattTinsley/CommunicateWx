@@ -217,6 +217,24 @@ window.tropicalApp=async function(){
     [[2,"#1b8a45"],[1,"#d62a22"]].forEach(([i,c])=>G.append(s("polyline",{points:d.lv.map(v=>x(v[i],v[0]).toFixed(1)+","+y(v[0]).toFixed(1)).join(" "),fill:"none",stroke:c,"stroke-width":3,"stroke-linejoin":"round"})));
     let ly=1e9;d.wn.filter(w=>w[0]>pt).forEach(w=>{const Y=y(w[0]);if(ly-Y<24)return;ly=Y;const q=barb(w[1],w[2],cat(w[2])[2],20),k=s("g",{transform:`translate(${W-20} ${Y})`},[q]);g.append(k)});return g}
 
+  // ---- the model maps of live storms: the site's interactive map (imap.js), with this page's own lists of models, maps and places
+  let LIVE_=null;const PLACES_=[["Atlantic and Gulf",[-100,-50,10,45]],["Gulf",[-98,-80,17.5,31]],["Caribbean",[-90,-58,9,25]],["Southeast coast",[-91,-68,23,38]],["United States",[-125,-66,23,50]],["Whole Atlantic",[-100,-8,3,52],1],["Eastern Pacific and Hawaii",[-165,-92,3,33],1]];
+  function liveMaps(E,TC,want){const V=S.lv||(S.lv={m:null,r:null,p:"tcwind"}),host=h("div",{class:"tr-live"},[note("Loading the map…")]),mod=h("div",{class:"tr-seg wrap"}),reg=h("select",{"aria-label":"Place"}),prod=h("div",{class:"tr-prod"}),info=card("tr-info",[]),full=h("a",{class:"tr-p",text:"Open in Models"}),runl=h("span",{class:"tr-run"});
+    const cur=()=>E.find(m=>m.id===V.m),has=(m,p)=>m.params.some(x=>x.id===p),tcs=m=>TC(m),places=m=>PLACES_.filter(x=>!x[2]||hasIn(m.id,"nh"));let map=null;
+    const opt=(where,when)=>{const m=cur(),t=tcs(m).find(r=>r.id===V.r),b=places(m).find(x=>x[0]===V.r);return{model:m.id,map:V.p,...(when?{when:Date.now()}:{}),...(where?(t?{storm:t.id}:{box:b[1],place:"conus"}):{})}};
+    const ui=()=>{const m=cur();mod.replaceChildren(...E.map(x=>pill(GM.find(g=>g[0]===x.id)[1],x===m,()=>{const a=V.r;pick(x);ui();if(map)map.start(opt(a!==V.r))})));
+      const T=tcs(m);reg.replaceChildren(...(T.length?T.map(r=>[r.id,"Follow "+r.label]):places(m).map(x=>[x[0],x[0]])).map(([v,t])=>h("option",{value:v,text:t,selected:v===V.r})));
+      prod.replaceChildren(...PG.flatMap(([g,L_])=>{const X=L_.filter(([id])=>has(m,id));return X.length?[h("h3",{text:g}),...X.map(([id,n])=>h("button",{type:"button","aria-pressed":String(id===V.p),text:n,onclick(){V.p=id;ui();if(map)map.start(opt(false))}}))]:[]}));
+      full.href=`models.html#interactive/${m.id}/${V.p}`;runl.textContent=`${m.name.replace(" Hurricane","")} · ${day(Date.parse(m.run+"Z"),{month:"short",day:"numeric"})} run`};
+    const pick=m=>{V.m=m.id;const T=tcs(m);if(T.length)V.r=(T.find(r=>r.id===V.r)||T.find(r=>r.id===want)||T[0]).id;else if(!places(m).some(x=>x[0]===V.r))V.r=PLACES_[0][0];if(!has(m,V.p))V.p=PG.flatMap(g=>g[1]).map(q=>q[0]).find(id=>has(m,id))};
+    reg.onchange=()=>{V.r=reg.value;if(map)map.start(opt(true))};
+    pick(cur()||E.find(m=>m.id==="hafs"&&(!want||tcs(m).some(r=>r.id===want)))||E.find(m=>!/^hafs/.test(m.id))||E[0]);ui();info.hidden=true;
+    // the strongest wind and lowest pressure the model has for the storm picked on this page, at the hour on the map
+    const told=(id,p,f,tag)=>{const k={hafs:"HFSA",hafsb:"HFSB",gfs:"AVNO",ifs:"EC",gdps:"CMC",aifs:"AIFS"}[id],T=S.D&&S.D.tracks[k],t=f==null||!tag?0:Date.UTC(+tag.slice(0,4),+tag.slice(4,6)-1,+tag.slice(6,8),+tag.slice(8))+f*36e5,w=T&&T.pts.find(q=>cyc(T.cycle)+q[0]*36e5===t);
+      info.hidden=!w||!w[3];if(!info.hidden)info.replaceChildren(h("h2",{text:"This hour"}),h("p",{class:"tr-big",text:mph1(w[3])+" mph"}),...(w[4]?[h("p",{class:"tr-big",text:w[4]+" mb"})]:[]),note(`${(GM.find(g=>g[0]===id)||[0,id])[1]}'s strongest wind and lowest pressure at this time.`))};
+    (async()=>{try{await imLoad();if(LIVE_){host.replaceChildren(LIVE_.el);LIVE_.told=told;map=LIVE_.map;map.start(opt(true,true))}else{const el=h("div");host.replaceChildren(el);LIVE_={el,told};LIVE_.map=map=await window.openInteractive(el,{...opt(true,true),embed:(...a)=>LIVE_.told(...a)},()=>true,()=>"about.html")}clean.push(()=>map.stop())}
+      catch(e){console.warn("tropical map:",e.message);LIVE_=null;host.replaceChildren(note("The map didn't load in this browser. Try the Models page."))}})();
+    return[h("div",{class:"tr-mbar"},[mod,h("div",{class:"tr-seg wrap"},[runl,reg,full])]),h("div",{class:"tr-gm tr-gm2"},[h("div",{},[card("tr-pc",[prod]),info]),host])]}
   // ---- hurricane model maps: the storm-following HAFS maps, and the big global models over the U.S.
   const GM=[["hafs","HAFS-A"],["hafsb","HAFS-B"],["gfs","GFS"],["ifs","Euro"],["gdps","Canadian"],["aifs","Euro AI"]];
   const PG=[["Storm",[["tcwind","Wind and pressure"],["gust","Wind gusts"],["wind10","Wind speed"],["refc","Simulated radar"],["qpf_tot","Total rain"],["mslp","Sea level pressure"],["pwat","Moisture (PWAT)"]]],["Steering",[["vort500","500 mb height and spin"],["z500","500 mb height"],["jet250","Jet stream (250 mb)"],["vort850","850 mb height and spin"]]]];
@@ -230,6 +248,8 @@ window.tropicalApp=async function(){
       if(!E.length){root.replaceChildren(card("tr-empty",[h("h2",{text:"No maps to show"}),note("The model maps didn't load. Try again in a minute, or open the Models page.")]));return}
       const TC=m=>m.regions.filter(r=>/^tc/.test(r.id)&&m.params.some(p=>(p.regions[r.id]||[]).length)),want=tcOf(S.rep?null:S.id);
       E=E.filter(m=>m.id==="hafs"||m.id==="hafsb"?TC(m).length:true);
+      if(!S.rep){M=MAN;const H_=E.find(m=>m.id==="hafs");root.replaceChildren(...(H_&&!S.storms.length?[note(`Storms elsewhere in the world: HAFS-A, NOAA's hurricane model, is following ${TC(H_).map(r=>r.label.replace(/ \(\w+\)/,"")).join("; ")}.`)]:[]),...liveMaps(E,TC,want));return}
+      // the replay's maps are finished pictures of a past storm's run
       const V=S.v&&S.v.rep===!!S.rep?S.v:(S.v={rep:!!S.rep,m:null,r:null,p:"tcwind",f:24});let playing=0;const cache=new Map();
       const cv=h("img",{class:"tr-mapimg",alt:"Model map"}),lab=h("b",{class:"tr-when"}),sl=h("input",{type:"range",min:0,max:0,step:1,"aria-label":"Forecast hour"}),play=h("button",{class:"tr-go sm",type:"button",text:"Play"}),miss=h("p",{class:"tr-miss",hidden:true,text:"This map didn't load. Try another hour."});
       const mod=h("div",{class:"tr-seg wrap"}),reg=h("select",{"aria-label":"Area"}),prod=h("div",{class:"tr-prod"}),hrs=h("div",{class:"tr-hrs"}),info=h("div",{}),full=h("a",{class:"tr-p",text:"Open in Models"});

@@ -15,7 +15,7 @@ function buy(){$("plM").setAttribute("aria-pressed",String(!yearly));$("plY").se
 function show(m){ME=m;buy();$("plBuy").hidden=!!(m&&m.plus);$("plIn").hidden=!!m;if(!m)return only("plA");const w=(m.with||[])[0],who=m.email?`Signed in as ${m.email}.`:w?`Signed in with ${w==="apple"?"Apple":"Google"}.`:"";if(!m.plus&&!paid){$("plWho1").textContent=who;return only("plC1")}only("plD");
   const day=m.until&&new Date(m.until*1e3).toLocaleDateString([],{month:"long",day:"numeric",year:"numeric"});
   $("plWho").textContent=who;$("plPhone").hidden=!m.plus;$("plS").textContent=m.plus?"You have Plus":"Your payment is on its way";
-  $("plU").textContent=!m.plus?"This can take a minute. The page checks by itself.":(m.renews===false?`Cancelled. It works until ${day}.`:`Paid through ${day}.`)+(m.via==="apple"?" Bought in the iPhone app, so change it in your iPhone's Settings, under Subscriptions.":"");
+  $("plU").textContent=!m.plus?"This can take a minute. The page checks by itself.":m.via==="free"?"Free on this account, with no end date.":(m.renews===false?`Cancelled. It works until ${day}.`:`Paid through ${day}.`)+(m.via==="apple"?" Bought in the iPhone app, so change it in your iPhone's Settings, under Subscriptions.":"");
   $("plMg").hidden=!m.plus||m.via!=="stripe"||!C.manage;if(C.manage)$("plMg").href=C.manage;$("plGo").hidden=!m.plus;sure=false;$("plDel").textContent="Delete";$("plDelT").textContent="This erases your sign-in from our list."}
 let sure=false;
 const busy=(b,f)=>async e=>{e.preventDefault();if(b.disabled)return;b.disabled=true;say("");try{await f()}catch(x){oops(x)}finally{b.disabled=false}};
@@ -29,7 +29,7 @@ $("plB").onsubmit=busy($("plB").querySelector("button"),async()=>{const a=await 
 $("plBack").onclick=()=>{say("");only("plA");mailOn(true);$("plE").focus()};
 const out=b=>busy(b,async()=>{await PLUS.call("out",{token:PLUS.token()});PLUS.token("");show(null);say("You're signed out.")});$("plOut").onclick=out($("plOut"));$("plOut1").onclick=out($("plOut1"));
 $("plDel").onclick=busy($("plDel"),async()=>{
-  if(!sure){sure=true;$("plDel").textContent="Yes, delete it";$("plDelT").textContent=ME.plus&&ME.renews!==false?"Your plan keeps charging until you cancel it, so cancel first. Deleting also ends Plus here right away.":ME.plus?"This also ends Plus here right away.":"This can't be undone.";return}
+  if(!sure){sure=true;$("plDel").textContent="Yes, delete it";$("plDelT").textContent=ME.plus&&ME.via==="free"?"This erases your sign-in. Signing in again brings Plus back.":ME.plus&&ME.renews!==false?"Your plan keeps charging until you cancel it, so cancel first. Deleting also ends Plus here right away.":ME.plus?"This also ends Plus here right away.":"This can't be undone.";return}
   try{await PLUS.call("delete",{token:PLUS.token(),sure:$("plDel").dataset.sure==="1"})}catch(e){if(e.why!=="cancel")throw e;$("plDel").dataset.sure="1";say("Your plan would keep charging your card. Tap Change or cancel first, or tap Yes, delete it again to delete anyway.");return}
   PLUS.token("");delete $("plDel").dataset.sure;show(null);say("Your account is deleted.")});
 show(null);

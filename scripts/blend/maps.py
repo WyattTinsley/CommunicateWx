@@ -8,7 +8,7 @@ from multiprocessing import Pool
 from pathlib import Path
 os.environ.setdefault("MODEL_SKIP_REGIONS", "na,nh,s_ak,s_hi")              # past the edge of our map
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import models, pack                                             # noqa: E402  (the site's map code)
+import models, pack, grids                                             # noqa: E402  (the site's map code)
 from feeds import LAT, LON, FAM
 from model import kind, sm, ORO
 import more, ptype, terrain
@@ -177,8 +177,44 @@ def mem24(h):
         for sp in ax.spines.values(): sp.set(color=FC[FAM[q]], linewidth=1.4)
         ax.set_title(f"{['GFS', 'Euro', 'Euro AI'][FAM[q]]} {q - [100, 0, 50][FAM[q]] + 1}", fontsize=7, pad=1.5, color="#0a1b30")
     fig.text(.004, .007, "Past 24 hours of rain (green to red) and snow (blue to purple), 0.1, 0.25, 0.5, 1, 1.5 and 2 inches of water or more, with pressure. Border: orange GFS, blue Euro, green Euro AI.", fontsize=10, color="#333"); strip(fig, h, f"{OWN[1]['label']} ({n} members)"); return fig
+# ---- the same three maps as numbers, for the Interactive map (site/implus.js): the members one below the other, like grids.members
+def centers(o, ok):
+    """Each member's lows, 1010 mb or deeper: [(lat, lon, mb)] per member. Members without data have None."""
+    from scipy.ndimage import minimum_filter
+    out = []
+    for i in range(len(ok)):
+        if not ok[i]: out.append(None); continue
+        g = sm(o["msl"][i], 5); a, b = np.nonzero((g == minimum_filter(g, 45)) & (o["msl"][i] < 101000))
+        out.append([(LAT[x], LON[y], g[x, y] / 100) for x, y in zip(a, b) if 24 < LAT[x] < 50 and -126 < LON[y] < -66])
+    return out
+def stack(v, off, step, by=1, t=None):
+    v = v[:, ::by, ::by]; n, h, w = v.shape; la = LAT[::by][:h]; t = None if t is None else t[:, ::by, ::by].reshape(n * h, w)
+    return grids.pack(v.reshape(n * h, w), LON[::by], la[0] - np.arange(n * h) * (la[0] - la[-1]) / (h - 1), off, step, t)
+def numbers(pid, h):
+    """{name: file} of one of the three maps. Types: 1 rain, 2 snow, 4 ice."""
+    o, ok = J.ens(h)
+    if pid == "lows":
+        C = centers(o, ok); a = np.full((len(C), 3 * max([len(c) for c in C if c] + [1])), np.nan)
+        for i, c in enumerate(C):
+            if c: a[i, :3 * len(c)] = np.ravel(c)
+        return {"x_lows": grids.pack(a, np.arange(a.shape[1]), -np.arange(len(a)), -200, .05)}                # a row a member: latitude, longitude, mb, and so on
+    if pid == "mem24":
+        a = np.load(f"{J.dir}/d/tot{h}.npz"); b = np.load(f"{J.dir}/d/tot{h-24}.npz") if h > 24 else {"q": 0, "s": 0}; p = a["q"].astype("f4") - b["q"]; s = a["s"].astype("f4") - b["s"]
+        t = np.where(s > p / 2, 2, 1); p = np.where(ok[:, None, None], p / 25.4, np.nan); m = np.stack([sm(x, 5) for x in o["msl"]]); m[~ok] = np.nan
+        return {"x_mem24": stack(p, 0, .01, 2, t), "x_mem24_p": stack(m / 100, 850, .5, 4)}
+    r = R[h]; P = ptype.shares(h, r["t2"], r["t85"]).argmax(0); S = [(r["msl"], r["pr"], np.select([P == 1, P >= 2], [2, 4], 1))]
+    for i, _ in story(h): s, ice = kind(o["t2"][i], o["t85"][i]); S.append((o["msl"][i], o["pr"][i], np.select([s, ice], [2, 4], 1)))
+    m, p, t = (np.stack(x) for x in zip(*S)); return {"x_stories": stack(p / 25.4, 0, .005, 1, t), "x_stories_p": stack(np.stack([sm(x, 5) for x in m]) / 100, 850, .2, 2)}
+def names(hours):
+    """What each of the small maps is called. The storylines' depend on the days: {first hour: names}."""
+    f = [f"{['GFS', 'Euro', 'Euro AI'][FAM[q]]} {q - [100, 0, 50][FAM[q]] + 1}" for q in range(len(FAM))]
+    st = {s[0]: ["Our run"] + [f"Storyline {'ABC'[n]}: {share * 100:.0f}% of members are closest" for n, (_, share) in enumerate(story(s[0]) or [])] for s in SPAN if any(s[0] <= h <= s[1] for h in hours)}
+    return {"lows": f, "mem24": f, "stories": st}
 def own(a):
     pid, h, root = a; import matplotlib.pyplot as plt
+    try:
+        for g, b in numbers(pid, h).items(): d = Path(root) / Ens.id / "grid" / g; d.mkdir(parents=True, exist_ok=True); (d / f"{h:03d}.webp").write_bytes(b)
+    except Exception as e: print("numbers", pid, h, type(e).__name__, str(e)[:150], flush=True)       # the picture still goes out
     d = Path(root) / Ens.id / "conus" / pid; d.mkdir(parents=True, exist_ok=True); fig = {"lows": lows, "mem24": mem24, "stories": stories}[pid](h); models.to_webp(fig, d / f"{h:03d}.webp"); plt.close(fig)
 
 SKIP0 = set(models._SKIP_REGIONS)
@@ -206,7 +242,10 @@ def make(S, hours, procs=4, states=True):
             try: outlines(); break
             except Exception as e: print("borders:", type(e).__name__, str(e)[:80], flush=True); _seg.clear(); time.sleep(5 * (k + 1))
         with Pool(procs) as P: P.map(own, [(p, h, str(fr)) for p, h in L], chunksize=1)
-        entry["params"] += [dict(o, regions={"conus": [h for p, h in L if p == o["id"]]}) for o in OWN]
+        N = names([h for p, h in L if p == "stories"]); entry["params"] += [dict(o, names=N[o["id"]], regions={"conus": [h for p, h in L if p == o["id"]]}) for o in OWN]
+        for g in ("x_lows", "x_mem24", "x_mem24_p", "x_stories", "x_stories_p"):
+            H = sorted(int(f.stem) for f in (fr / Ens.id / "grid" / g).glob("*.webp") if int(f.stem) in S.hours)
+            if H: entry.setdefault("grid", {})[g] = H
     out = Path(J.dir) / "out"; INDEX[S.id], _, _ = pack.build_hour_packs(entry, fr, out, tag, INDEX.get(S.id)); index = INDEX[S.id]; pack.regions_from_index(entry, index)
     used = {r for p in entry["params"] for r in p["regions"]}; entry["regions"] = [r for r in entry["regions"] if r["id"] in used]
     lost = [h for h in S.hours if str(h) not in index["h"]]

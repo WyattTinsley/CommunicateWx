@@ -51,14 +51,11 @@
 
 <section class="hs" id="yourwx" aria-label="Your weather"><p class="al-none">Pick your town to see its weather, official alerts and 7-day forecast from every model.</p></section>
 
-<section class="latest" id="favs" aria-labelledby="fv-h" hidden>
-  <div class="yw-top"><h2 id="fv-h">Your maps</h2><a href="models.html">Add more</a></div>
-  <div class="lm-row" id="fvRow"></div>
-</section>
-
 <section class="latest" id="latest" aria-labelledby="lm-h">
   <div class="yw-top"><h2 id="lm-h">Latest maps</h2><nav class="lm-m" id="lmModels" aria-label="Models"><a href="models.html">All models</a></nav></div>
-  <div class="lm-row" id="lmRow"></div>
+  <div class="lm-pick" id="lmPick" role="group" aria-label="Pick a map"></div>
+  <div class="lm-live" id="lmLive"><p class="note" id="lmSay">Loading the map…</p></div>
+  <a class="lm-open" id="lmOpen" href="models.html">Open this map full size</a>
 </section>
 
 <nav class="hm" aria-label="More tools"><a href="snow.html">Snow by state</a><a href="obs.html">Observations</a><a href="outlooks.html">NWS outlooks</a><a href="tropical.html">Tropical</a><a href="race.html">Race weather</a><a href="learn.html">Learn the maps</a><a href="accuracy.html">Which model is right?</a></nav>

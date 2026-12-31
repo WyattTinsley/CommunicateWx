@@ -456,7 +456,7 @@ function cardFacts(a,days,story,tz){
   const inch=v=>v<1?"<1\"":Math.round(v)+'"';
   if(!d){const t=V[0];Object.assign(o,{head:t.view.kind+" "+nm(t),big:Math.round(t.hi)+"°",sub:["high "+nm(t),t.lo==null?"":`low ${Math.round(t.lo)}° ${t.i===0?"tonight":"at night"}`,`${p(t.view.chance)} chance of rain or snow`]})}
   else if(x.snowy&&x.s50>=.5&&!x.icy)Object.assign(o,{head:"Snow "+nm(d),big:inch(x.s50),sub:["most likely",x.s90!=null&&x.s90>x.s50+.5?`up to ${inch(x.s90)} possible`:"",`${p(x.s1)} of model runs show 1" or more`],map:"snow_tot"});
-  else if(x.icy)Object.assign(o,{head:"Ice possible "+nm(d),big:waterTxt(x.zr)+'"',sub:["of ice on trees and roads","in the typical model",`${p(x.chance)} chance of rain or snow`],map:"zr_tot"});
+  else if(x.icy)Object.assign(o,{head:"Ice possible "+nm(d),big:waterTxt(x.zr)+'"',sub:["of ice on trees and roads","in the typical model",`${p(x.chance)} chance of rain or snow`],map:"frzr_tot"});
   else Object.assign(o,{head:(x.kind.replace(/ possible$/,"")||"Rain")+" "+nm(d),big:waterTxt(x.q50)+'"',sub:["most likely",x.q90>x.q50+.05?`up to ${waterTxt(x.q90)}" possible`:"",`${p(x.chance)} chance of rain or snow`],map:"qpf_tot"});
   if(d&&story&&!story.dry&&FC.dayKey(story.t0,tz)<=d.key&&FC.dayKey(story.t1,tz)>=d.key)o.story=story;
   o.to=d?d.ms+24*36e5:0;return o}
@@ -486,9 +486,12 @@ async function drawCard(o,tall,tz,map){
   if(tall&&map){const mw=W-2*X,mh=H-150-y,s=Math.min(mw/map.width,mh/map.height),dw=map.width*s,dh=map.height*s;c.save();c.imageSmoothingQuality="high";c.beginPath();const mx=(W-dw)/2,my=y+(mh-dh)/2;c.roundRect?c.roundRect(mx,my,dw,dh,22):c.rect(mx,my,dw,dh);c.clip();c.drawImage(map,mx,my,dw,dh);c.restore()}
   txt(o.foot||"Get yours free",X,H-(tall?66:46),tall?38:32,"#cfdbe8",600);txt("communicatewx.com",W-X,H-(tall?66:46),tall?66:54,"#f2b230",700,"right");
   return cv}
-// the newest total map for the town's part of the country that covers the day on the card, for the tall picture; none is fine
-async function cardMap(a,o){if(!o.map)return null;try{const pid=o.map,st=a.st,rid=(/^(AK|HI)$/.test(st)&&"s_"+st.toLowerCase())||(Object.entries({neast:"ME NH VT MA RI CT NY NJ PA",seast:"NC SC GA FL AL MS",glakes:"MI OH IN IL WI",east:"DE MD DC VA WV KY TN",central:"TX OK KS NE IA MO AR LA"}).find(e=>e[1].split(" ").includes(st))||["conus"])[0];for(const id of["gfs","ifs","nam"]){const m=(M.models||[]).find(x=>x.id===id&&x.hp),p=m&&(m.params||[]).find(x=>x.id===pid),L=p&&p.regions&&p.regions[rid];if(!L||!L.length)continue;
-    const want=(o.to-Date.parse(m.run+"Z"))/36e5,f=L.reduce((b,v)=>Math.abs(v-want)<Math.abs(b-want)?v:b,L[0]),u=await hpThumb(m,rid,pid,f);if(!u)continue;const im=new Image();im.src=u;await im.decode();return im}}catch(e){}return null}
+// the newest total map around the town, for the day on the card, drawn by the interactive map off to the side; none is fine
+let cardIm=null;
+async function cardMap(a,o){if(!o.map)return null;let box=null;try{const pid=o.map,m=["gfs","ifs"].map(id=>(M.models||[]).find(x=>x.id===id&&x.hp&&x.params.some(p=>p.id===pid))).find(Boolean);if(!m)return null;
+    box=h("div",{class:"fc-draw","aria-hidden":"true"});document.body.append(box);await imLoad();const far=/^(AK|HI)$/.test(a.st),opt={model:m.id,map:pid,when:o.to,place:"s_"+a.st.toLowerCase(),...(far?{area:"ak"}:{}),embed:()=>{},fresh:1};
+    if(cardIm){document.body.append(cardIm.host);cardIm.map.start(opt)}else cardIm={host:box,map:await window.openInteractive(box,opt,()=>true,()=>"")};
+    const u=await cardIm.map.shot();if(!u||cardIm.map.area()!==(far?"ak":""))return null;const im=new Image();im.src=u;await im.decode();return im}catch(e){console.warn("card map:",e.message)}finally{if(cardIm){cardIm.map.stop();cardIm.host.remove()}else if(box)box.remove()}return null}
 // The panel under the town name: both pictures, each with one button (share sheet on phones, download elsewhere)
 async function sharePanel(box,o,a,tz,name){
   box.hidden=false;box.replaceChildren(h("p",{class:"note",text:"Making your pictures…"}));
