@@ -1,13 +1,15 @@
 """python server/test_plus.py     (made-up payments signed with made-up keys; nothing here talks to Stripe, Apple or an email server)"""
 import base64, datetime as dt, hashlib, hmac, http.client, http.server, json, os, pathlib, tempfile, threading, time, unittest
 os.environ["CWX_STATE"] = tempfile.mkdtemp(); os.environ["ALERTS_PORT"] = "18444"
-import alerts, alerts_key, plus, plus_key
+import sys; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts" / "blend"))
+import alerts, alerts_key, lock, plus, plus_key      # noqa: E402
 from cryptography import x509
+from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa, utils
 
 SECRET = "whsec_test"; NOW = int(time.time()); DAY = 86400
-CONF = {"on": True, "stripe_product": "prod_plus", "stripe_links": ["plink_plus"], "apple_products": ["m", "y"], "google": "g-client", "apple": "a-client", "bucket": "locked", "stripe_secret": SECRET, "mail_host": "", "mail_port": 587, "mail_from": ""}
+CONF = {"on": True, "stripe_product": "prod_plus", "stripe_links": ["plink_plus"], "apple_products": ["m", "y"], "google": "g-client", "apple": "a-client", "files": "ab" * 32, "stripe_secret": SECRET, "mail_host": "", "mail_port": 587, "mail_from": ""}
 
 def cert(name, key, by=None, bykey=None, ca=True, oid=None):
     n = lambda x: x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, x)]); at = dt.datetime.now(dt.timezone.utc)
@@ -34,7 +36,6 @@ class Shop:
 SHOP = Shop()
 class R2:
     def __init__(self): self.f = {}
-    def generate_presigned_url(self, op, Params, ExpiresIn): return f"https://r2/{Params['Bucket']}/{Params['Key']}?{ExpiresIn}"
     def put_object(self, Bucket, Key, Body, **k): self.f[Bucket, Key] = Body
     def get_object(self, Bucket, Key): import io; return {"Body": io.BytesIO(self.f[Bucket, Key])}
     def delete_object(self, Bucket, Key): self.f.pop((Bucket, Key))
@@ -149,22 +150,22 @@ class T(unittest.TestCase):
 
     # ---- files, deleting, tidying
     def test_files(self):
-        t = self.p.apple({"jws": SHOP.buy()})["token"]; k = "aimodel/h/cwxai/2026123100/a-1.pk"; self.assertEqual(self.p.files({"token": t, "keys": [k]})["urls"], {k: f"https://r2/locked/{k}?3600"})
+        t = self.p.apple({"jws": SHOP.buy()})["token"]; k = "aimodel/h/cwxai/2026123100/a-1.pk"; self.assertEqual(self.p.files({"token": t, "keys": [k]})["urls"], {k: f"{plus.MAPS}/{lock.name(k, CONF['files'])}"})
         for K in (["backup/plus.sql"], ["aimodel/../backup/plus.sql"], ["srv/alerts/key.bin"], [], "aimodel/x", [k] * 201, [5]): self.no("keys", self.p.files, {"token": t, "keys": K})
     def test_delete(self):
         t = self.login(); self.checkout(); self.plan(); self.no("cancel", self.p.delete, {"token": t}); self.p.delete({"token": t, "sure": True})
         self.no("signin", self.p.me, {"token": t}); self.assertNotIn("a@b.co", "\n".join(self.p.db.iterdump()))
-        t = self.login(); self.p.tidy(); self.assertIn(b"a@b.co", self.s3.f["locked", "backup/plus.sql"]); self.p.run("UPDATE device SET at=1"); self.p.tidy(); self.no("signin", self.p.me, {"token": t})
+        t = self.login(); self.p.tidy(); b = self.s3.f["wyattsweather", "srv/plus/backup.bin"]; self.assertNotIn(b"a@b.co", b); self.assertIn(b"a@b.co", Fernet(base64.urlsafe_b64encode(bytes.fromhex(CONF["files"]))).decrypt(b)); self.p.run("UPDATE device SET at=1"); self.p.tidy(); self.no("signin", self.p.me, {"token": t})
 
     # ---- the switch, the secrets and the real server
     def test_switched_off(self):
-        self.assertIs(json.loads((plus.HERE / "plus.json").read_text())["on"], False); d = tempfile.mkdtemp(); plus.start(d, None); self.assertIsNone(plus.P); self.assertEqual(os.listdir(d), [])
+        d = tempfile.mkdtemp(); plus.start(d, None, {**CONF, "on": False}); self.assertIsNone(plus.P); self.assertEqual(os.listdir(d), [])
     def test_secrets_sealed(self):
         d, s3 = tempfile.mkdtemp(), R2(); alerts_key.fetch(d, s3); self.assertIsNone(plus_key.fetch(d, s3)); keep, alerts_key.r2 = alerts_key.r2, lambda: s3
-        os.environ.update(STRIPE_SECRET="whsec_abc", MAIL_USER="u", MAIL_PASS="pw123")
+        os.environ.update(R2_SECRET_ACCESS_KEY="r2", STRIPE_SECRET="whsec_abc", MAIL_USER="u", MAIL_PASS="pw123")
         try: plus_key.main()
         finally: alerts_key.r2 = keep
-        self.assertNotIn(b"whsec_abc", s3.f[alerts_key.BUCKET, plus_key.SEALED]); self.assertEqual(plus_key.fetch(d, s3), {"stripe_secret": "whsec_abc", "mail_user": "u", "mail_pass": "pw123"}); self.assertFalse(plus_key.sent(s3))
+        self.assertNotIn(b"whsec_abc", s3.f[alerts_key.BUCKET, plus_key.SEALED]); self.assertEqual(plus_key.fetch(d, s3), {"stripe_secret": "whsec_abc", "mail_user": "u", "mail_pass": "pw123", "files": lock.key()}); self.assertFalse(plus_key.sent(s3))
     def test_server(self):
         web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), alerts.Signup); threading.Thread(target=web.serve_forever, daemon=True).start()
         def post(path, body, **head):

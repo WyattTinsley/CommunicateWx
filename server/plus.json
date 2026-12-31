@@ -1,12 +1,11 @@
 {
-  "on": false,
-  "stripe_product": "",
-  "stripe_links": [],
+  "on": true,
+  "stripe_product": "prod_VudrdF7xBoXkex",
+  "stripe_links": ["plink_1UsoaoL3J174Uus00KLcUN5M", "plink_1UsobuL3J174Uus03X4LumgI"],
   "apple_products": ["com.communicateweather.app.plus.month", "com.communicateweather.app.plus.year"],
-  "google": "",
+  "google": "865755362757-2kocs4fprfb4b1netooe2e6dhn8ir34h.apps.googleusercontent.com",
   "apple": "",
-  "bucket": "",
-  "mail_host": "",
+  "mail_host": "smtp.gmail.com",
   "mail_port": 587,
-  "mail_from": ""
+  "mail_from": "CommunicateWeather <communicatewx@gmail.com>"
 }
