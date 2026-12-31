@@ -26,7 +26,7 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 120      # up to 40 waiting for data, 15 for the forecast, and 50 of drawing when GitHub has no helpers free
     env:
       R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
       R2_BUCKET: wyattsweather
