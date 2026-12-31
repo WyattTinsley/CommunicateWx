@@ -44,7 +44,12 @@ function addLane(P,L){const e=L&&L.models&&L.models[0],ms=P.models||[],i=e?ms.fi
 const NO_AI=["JP","KR","ID","CU","IR","KP","UA"];let ownAt;
 const ownGet=async()=>{const c=await(ownAt=ownAt||fetch("/cdn-cgi/trace").then(r=>r.ok?r.text():"").then(t=>(/^loc=(\w+)/m.exec(t)||[])[1]).catch(()=>""));if(NO_AI.includes(c))return null;
   const [a,b]=await Promise.all(["aimodel","aimodel-hr"].map(k=>fetch(`https://maps.communicatewx.com/${k}/live.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)));
-  return {models:[...(a&&a.models||[]),...(b&&b.models||[])]}};   // our own AI model and its short-range version (scripts/blend/run.py and hires.py)
+  const L=[...(a&&a.models||[]),...(b&&b.models||[])];
+  // Hours in Plus (scripts/blend/lock.py): the old classic maps list them only for someone who is signed in
+  if(!hasPlus())for(const m of L)if(m.locked!=null)for(const p of m.params||[])for(const r in p.regions)p.regions[r]=p.regions[r].filter(f=>f<=m.locked);
+  return {models:L}};   // our own AI model and its short-range version (scripts/blend/run.py and hires.py)
+const hasPlus=()=>{try{return!!localStorage.getItem("cwx.plus")}catch(e){return false}},plusUrl=async k=>{if(!window.PLUS)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="plusid.js";s.onload=ok;s.onerror=no;document.head.append(s)});return PLUS.url(k)},
+  plusHours=X=>{if(X.more&&hasPlus())X.h={...X.h,...X.more};return X};
 const ownOn=()=>["models","meteo"].includes(document.body.dataset.page);
 const EU_IDS=["gfs","ifs"],isEu=r=>/^eu(_|$)/.test(r||""),euGet=(id,x="")=>fetch(`https://maps.communicatewx.com/eu/live/lane-${id}${x}.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
 // Until a real photo.jpg is added, show initials in the photo's frame instead of an empty box
@@ -89,7 +94,7 @@ applyPhone();PHONE_MQ.addEventListener?.("change",()=>{applyPhone();phoneSides()
 function phoneToggle(){const b=h("button",{class:"phoneb",title:"Phone view: bigger buttons, a tab bar at the bottom and swipeable panels",onclick(){
     try{localStorage.setItem("cwxPhone",isPhone()?"off":"on")}catch(e){}applyPhone();phoneSides()}});
   iconLab(b,isPhone()||innerWidth<1500,isPhone()?"desk":"phone",isPhone()?"Desktop":"Phone","Phone view");b.title=isPhone()?"Switch to the full desktop layout":"Phone view: bigger buttons, a tab bar at the bottom and swipeable panels";return b}
-const NAV_ICON={accuracy:"✓",snow:"❄",home:"⌂",forecast:"☀",radar:"◉",models:"▦",meteo:"📈",learn:"?",mjo:"↻",outlooks:"⚠",tropical:"🌀",obs:"◎",race:"⚑",pricing:"$",about:"i"};
+const NAV_ICON={accuracy:"✓",snow:"❄",home:"⌂",forecast:"☀",radar:"◉",models:"▦",one:"①",meteo:"📈",learn:"?",mjo:"↻",outlooks:"⚠",tropical:"🌀",obs:"◎",race:"⚑",pricing:"$",about:"i"};
 function phoneTabs(){
   if(document.querySelector(".ptabs"))return;
   const main=["home","forecast","radar","models"],more=NAV.filter(([k])=>!main.includes(k));
@@ -118,7 +123,7 @@ function phoneSides(){
   const host=document.querySelector(".vwrap,.mwrap2,.mgrid")||sides[0].parentElement;const slot=document.querySelector(".nl-mtitle");if(slot&&(D.page==="models"||D.page==="meteo"))slot.append(bar);else host.parentElement.insertBefore(bar,host);document.body.append(scrim);
   sides.forEach(el=>{if(el._pc)return;el._pc=1;el.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&!b.matches(".gh,.pclose,.linkb,[aria-expanded]")&&el.classList.contains("open"))setTimeout(()=>{el.classList.remove("open");const sc=document.querySelector(".pscrim");if(sc)sc.hidden=true},150)})});
 }
-const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast"],["radar","radar.html","Radar"],["models","models.html","Models"],["meteo","meteograms.html","Meteograms"],["obs","obs.html","Observations"],["learn","learn.html","Learn"],["outlooks","outlooks.html","NWS Outlooks"],["tropical","tropical.html","Tropical"],["race","race.html","Race Weather"],["pricing","pricing.html","Pricing"],["about","about.html","About"]];
+const NAV=[["home","index.html","Home"],["forecast","forecast.html","My Forecast"],["radar","radar.html","Radar"],["models","models.html","Models"],["one","cwone.html","CW One"],["meteo","meteograms.html","Meteograms"],["obs","obs.html","Observations"],["learn","learn.html","Learn"],["outlooks","outlooks.html","NWS Outlooks"],["tropical","tropical.html","Tropical"],["race","race.html","Race Weather"],["pricing","pricing.html","Pricing"],["about","about.html","About"]];
 // (style goes through the CSS object model: the pages' security policy blocks style="..." attributes)
 const h=(t,a={},k=[])=>{const e=document.createElement(t);for(const n in a){if(n==="class")e.className=a[n];else if(n==="text")e.textContent=a[n];else if(n==="style")e.style.cssText=a[n];else if(n.startsWith("on"))e[n]=a[n];else if(a[n]!==false)e.setAttribute(n,a[n]===true?"":a[n])}[].concat(k).forEach(c=>c!=null&&e.append(c));return e};
 const D=document.body.dataset,app=document.getElementById("app");
@@ -290,16 +295,16 @@ async function models(){
     return new Blob([P.whole.subarray(o,o+l)],{type:"image/webp"})}
   // Live runs: one file per forecast hour with every region/product frame, plus one index per run (see scripts/pack.py)
   const hidx=new Map();
-  const SRC_URL={cwxai:"aimodel.html#about",cwxhr:"aimodel.html#short",cwxaiens:"aimodel.html#about",gfs:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gefs:"https://registry.opendata.aws/noaa-gefs/",hrrr:"https://registry.opendata.aws/noaa-hrrr-pds/",rrfs:"https://nomads.ncep.noaa.gov/",
+  const SRC_URL={cwxai:"cwone.html#about",cwxhr:"cwone.html#short",cwxaiens:"cwone.html#about",gfs:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gefs:"https://registry.opendata.aws/noaa-gefs/",hrrr:"https://registry.opendata.aws/noaa-hrrr-pds/",rrfs:"https://nomads.ncep.noaa.gov/",
   aigfs:"https://nomads.ncep.noaa.gov/",aigefs:"https://nomads.ncep.noaa.gov/",gefsx:"https://registry.opendata.aws/noaa-gefs/",cfs:"https://registry.opendata.aws/noaa-cfs/",icon:"https://opendata.dwd.de/weather/nwp/",rgem:"https://dd.weather.gc.ca/",nbm:"https://registry.opendata.aws/noaa-nbm/",hrrrak:"https://registry.opendata.aws/noaa-hrrr-pds/",iconeu:"https://opendata.dwd.de/weather/nwp/",icond2:"https://opendata.dwd.de/weather/nwp/",arome:"https://www.data.gouv.fr/datasets/paquets-arome-resolution-0-025deg",ukv:"https://registry.opendata.aws/met-office-uk-deterministic/",ifs:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifs:"https://www.ecmwf.int/en/forecasts/datasets/open-data",
   eps:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifsens:"https://www.ecmwf.int/en/forecasts/datasets/open-data",gdps:"https://eccc-msc.github.io/open-data/msc-data/nwp_gdps/readme_gdps_en/",
   geps:"https://eccc-msc.github.io/open-data/msc-data/nwp_geps/readme_geps_en/",reps:"https://eccc-msc.github.io/open-data/msc-data/nwp_reps/readme_reps_en/",
   ukmo:"https://registry.opendata.aws/met-office-global-deterministic/",gfswave:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gfssat:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gfsplus:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",ifsplus:"https://www.ecmwf.int/en/forecasts/datasets/open-data",rrfsplus:"https://nomads.ncep.noaa.gov/",refs:"https://nomads.ncep.noaa.gov/",hafs:"https://registry.opendata.aws/noaa-nws-hafs-pds/",hafsb:"https://registry.opendata.aws/noaa-nws-hafs-pds/"};
 const srcUrl=id=>SRC_URL[id]||"https://registry.opendata.aws/noaa-gfs-bdp-pds/";
-function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const pr=fetch(`${m.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(m.v)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(X=>{X.ki=new Map(X.keys.map((k,i)=>[k,i]));X.cum={};return X});hidx.set(k,pr);pr.catch(()=>hidx.delete(k))}return hidx.get(k)}
+function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const pr=fetch(`${m.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(m.v)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(plusHours).then(X=>{X.ki=new Map(X.keys.map((k,i)=>[k,i]));X.cum={};return X});hidx.set(k,pr);pr.catch(()=>hidx.delete(k))}return hidx.get(k)}
   async function hpBlob(f,m=S.m,pp=S.p){const r0=S.r,X=await hpIndex(m),e=X.h[String(f)];if(!e)return null;const i=X.ki.get(r0+"/"+pp),L=e[1];if(i==null||i>=L.length||!L[i])return null;
     let c=X.cum[f];if(!c){c=[0];for(const n of L)c.push(c[c.length-1]+n);X.cum[f]=c}
-    const o=c[i],l=L[i],u=`${m.base}/h/${m.id}/${m.tag}/${e[0]}.pk`,r=await fetch(u,{headers:{Range:`bytes=${o}-${o+l-1}`}});
+    const o=c[i],l=L[i],u0=`${m.base}/h/${m.id}/${m.tag}/${e[0]}.pk`,u=+f>(X.locked??1e9)?await plusUrl(new URL(u0).pathname.slice(1)):u0,r=await fetch(u,{headers:{Range:`bytes=${o}-${o+l-1}`}});
     if(r.status===206)return new Blob([await r.arrayBuffer()],{type:"image/webp"});
     if(r.ok){const b=new Uint8Array(await r.arrayBuffer());return new Blob([b.subarray(o,o+l)],{type:"image/webp"})}return null}
   function fetchFrame(f,m=S.m,pp=S.p){const key=url(f,m,pp);if(cache.has(key))return cache.get(key);
@@ -644,7 +649,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const runCache=new Map();
   function runEntry(live,tag){const k=(live.area||"")+live.id+"|"+tag;if(runCache.has(k))return runCache.get(k);
     const one=async(e)=>{const p=(e.prev||[]).find(x=>x.tag===tag);if(!p)return null;const base=p.base||e.base;
-      const X=await fetch(`${base}/h/${e.id}/${tag}/index.json?v=${encodeURIComponent(p.v||"")}`).then(r=>r.json());const reg={};
+      const X=await fetch(`${base}/h/${e.id}/${tag}/index.json?v=${encodeURIComponent(p.v||"")}`).then(r=>r.json()).then(plusHours);const reg={};
       X.keys.forEach((k,i)=>{const[r,pid]=k.split("/");const hs=Object.entries(X.h).filter(([f,v])=>v[1][i]>0).map(([f])=>+f).sort((a,b)=>a-b);if(hs.length)(reg[pid]=reg[pid]||{})[r]=hs});
       const params=[...(live.params||[]),...((o2&&o2.params)||[])].filter((q,i,a)=>a.findIndex(z=>z.id===q.id)===i&&reg[q.id]).map(q=>({...q,regions:reg[q.id]}));
       return{...e,alt:undefined,src:undefined,all:undefined,mbase:undefined,sig:X.sig||"",tag,run:p.run,init:p.init,v:p.v,base,nh:p.nh,params,hp:true,prev:e.prev}};
@@ -666,6 +671,8 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
     if(S.cmp!=null||isChg(S.p)||wasT!==S.trend+trMode)layout();render();preload();if(!IM.on)history.replaceState(null,"","#"+["classic",S.m.id,S.r,S.p].join("/"));favState();
   }
   async function render(){
+    if(!hrs().length&&S.m.locked!=null){stop();stage.classList.remove("ldg","miss");stage.replaceChildren(h("div",{class:"vplus"},[h("h2",{text:"This model is in Plus"}),h("p",{text:"Every day from CommunicateWeather One, the ensemble too, for $4.99 a month or $29.99 a year."}),h("a",{class:"btn",href:"plus.html",text:"See Plus"}),h("a",{href:"plus.html#account",text:"Already have it? Sign in"})]));stage.dataset.plus=1;return}
+    if(stage.dataset.plus){delete stage.dataset.plus;layout()}
     const p=cur(),H=hrs(),f=S.f;slider.setIdx(H.indexOf(f));hsel.value=f;slider.setAttribute("aria-valuetext",dayLab(f)||"Hour "+f);runPanel();options();
     lab.textContent=`Init: ${S.m.init}   Hour: ${f} / ${H[H.length-1]}`;
     const vt=new Date(Date.parse(S.m.run+"Z")+f*3600e3),rg=S.m.regions.find(r=>r.id===S.r);
@@ -838,8 +845,8 @@ const SCHED=[
   ["ECMWF IFS","Planned",[0,12],[8,0],"Out to day 15; 06z and 18z runs reach day 6"],
   ["ECMWF AIFS","Planned",[0,6,12,18],[7,0],"AI model, out to day 15"],
   ["NOAA AIGFS","Planned",[0,6,12,18],[4,30],"AI model, out to day 16"],
-  ["CommunicateWeather AI","Live",[0,6,12,18],[3,5],"Our own AI model, out to day 16. The first 7 days come out ahead of the GFS, from Germany's AI model and the HRRR. Then hour by hour with the GFS, then updated with the Euro models"],
-  ["CommunicateWeather AI Short Range","Live",[0,6,12,18],[2,20],"Our own 2-mile model for the lower 48 states, out to 84 h. First from the HRRR (to 48 h), then updated with the RRFS, REFS, GFS and the Euro AI"],
+  ["CommunicateWeather One Global","Live",[0,6,12,18],[3,5],"Our own AI model, out to day 16. The first 7 days come out ahead of the GFS, from Germany's AI model and the HRRR. Then hour by hour with the GFS, then updated with the Euro models"],
+  ["CommunicateWeather One Short Range","Live",[0,6,12,18],[2,20],"Our own 2-mile model for the lower 48 states, out to 84 h. First from the HRRR (to 48 h), then updated with the RRFS, REFS, GFS and the Euro AI"],
   ["CMC GDPS","Planned",[0,12],[4,30],"Out to day 10"],
   ["HRRR","Planned",[...Array(24).keys()],[1,0],"Hourly; 00/06/12/18z reach 48 h, others 18 h"],
   ["RRFS","Planned",[0,6,12,18],[2,0],"Replaces NAM (retired Aug 31, 2026). 3 km; maps out to 60 h from the 00/06/12/18z runs"],
@@ -851,7 +858,7 @@ function schedule(){
   const z=document.getElementById("sched");if(!z)return;
   const base=new Date();base.setUTCHours(0,0,0,0);
   const loc=(hh,[dh,dm])=>{const d=new Date(base.getTime()+((hh+dh)*60+dm)*60000);return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})};
-  const IDS={"CommunicateWeather AI":"cwxai","CommunicateWeather AI Short Range":"cwxhr","GFS":"gfs","GEFS":"gefs","ECMWF IFS":"ifs","ECMWF AIFS":"aifs","NOAA AIGFS":"aigfs","CMC GDPS":"gdps","HRRR":"hrrr","RRFS":"rrfs","NOAA REFS":"refs","UKMO Global":"ukmo","CMC REPS":"reps","GFS-Wave":"gfswave"},byId=new Map(SCHED.map(r=>[IDS[r[0]],r]));
+  const IDS={"CommunicateWeather One Global":"cwxai","CommunicateWeather One Short Range":"cwxhr","GFS":"gfs","GEFS":"gefs","ECMWF IFS":"ifs","ECMWF AIFS":"aifs","NOAA AIGFS":"aigfs","CMC GDPS":"gdps","HRRR":"hrrr","RRFS":"rrfs","NOAA REFS":"refs","UKMO Global":"ukmo","CMC REPS":"reps","GFS-Wave":"gfswave"},byId=new Map(SCHED.map(r=>[IDS[r[0]],r]));
   // every model in the menus, in the menus' order. A model without its own line in SCHED gets its run times from the runs the
   // site has, and its reach from its hours; the site doesn't guess when its maps are ready.
   const MS=((M&&M.models)||[]),row=m=>{const r=byId.get(m.id);if(r)return[m.name,"Live",...r.slice(2)];
@@ -1296,9 +1303,9 @@ async function nlSearchIndex(){if(nlSearchIndex.c)return nlSearchIndex.c;const o
   [["Weather alerts and warnings map","radar.html","alerts warnings watches advisories tornado severe"],["Alerts for my town","forecast.html","alert notifications"],["Satellite images","radar.html#sat","goes clouds visible infrared water vapor"],["Satellite on the radar map","radar.html#satmap","goes clouds"],["Rain or snow radar","radar.html","us national live"],["Future radar","radar.html#future","hrrr"]].forEach(([t,u,s])=>out.push({t,u,k:"Page",s}));
   if(typeof GUIDES!=="undefined")GUIDES.forEach(([id,t])=>out.push({t,u:"learn.html#"+id,k:"Learn",s:{snow:"snow ratio ratios",severe:"cape shear",runs:"update times schedule"}[id]||""}));
   try{const m=M||await loadManifest();M=M||m;
-    const NICK={cwxai:"our own model communicatewx ai blend",cwxaiens:"our own model communicatewx ai ensemble blend members",cwxhr:"our own model communicatewx ai short range high resolution snow hrrr",gfs:"american us",gfsplus:"american us gfs advection frontogenesis heat index lapse rate supercell cape humidity",ifsplus:"euro european ecmwf advection frontogenesis heat index lapse rate humidity",cfs:"seasonal outlook months climate winter",ifs:"euro european ecmwf hres",eps:"euro ensemble european",aifs:"euro ai european",aifsens:"euro ai ensemble european",gdps:"canadian ggem cmc",geps:"canadian ensemble",rgem:"canadian regional",reps:"canadian ensemble regional",ukmo:"uk met office ukmet british",icon:"german dwd",nbm:"blend",hrrr:"high resolution rapid refresh",rrfs:"nam",rrfsplus:"nam high resolution severe supercell tornado cape cap helicity hail lapse rate vorticity satellite smoke",gefs:"gfs ensemble american",aigfs:"american ai graphcast",aigefs:"american ai ensemble",hafs:"hurricane",gfswave:"waves ocean surf",gfssat:"simulated satellite infrared clouds",refs:"href ensemble",gefsx:"long range month 35 day"};
+    const NICK={cwxai:"our own model cw one communicatewx ai blend",cwxaiens:"our own model communicatewx ai ensemble blend members",cwxhr:"our own model communicatewx ai short range high resolution snow hrrr",gfs:"american us",gfsplus:"american us gfs advection frontogenesis heat index lapse rate supercell cape humidity",ifsplus:"euro european ecmwf advection frontogenesis heat index lapse rate humidity",cfs:"seasonal outlook months climate winter",ifs:"euro european ecmwf hres",eps:"euro ensemble european",aifs:"euro ai european",aifsens:"euro ai ensemble european",gdps:"canadian ggem cmc",geps:"canadian ensemble",rgem:"canadian regional",reps:"canadian ensemble regional",ukmo:"uk met office ukmet british",icon:"german dwd",nbm:"blend",hrrr:"high resolution rapid refresh",rrfs:"nam",rrfsplus:"nam high resolution severe supercell tornado cape cap helicity hail lapse rate vorticity satellite smoke",gefs:"gfs ensemble american",aigfs:"american ai graphcast",aigefs:"american ai ensemble",hafs:"hurricane",gfswave:"waves ocean surf",gfssat:"simulated satellite infrared clouds",refs:"href ensemble",gefsx:"long range month 35 day"};
     (m.models||[]).forEach(x=>out.push({t:x.name+" maps",u:"models.html#"+x.id,k:"Model",s:x.id+" "+(NICK[x.id]||"")}));
-    if(!(m.models||[]).some(x=>x.id==="cwxai"))out.push({t:"CommunicateWeather AI maps",u:"models.html#cwxai",k:"Model",s:NICK.cwxai},{t:"CommunicateWeather AI Ensemble maps",u:"models.html#cwxaiens",k:"Model",s:NICK.cwxaiens});
+    if(!(m.models||[]).some(x=>x.id==="cwxai"))out.push({t:"CommunicateWeather One maps",u:"models.html#cwxai",k:"Model",s:NICK.cwxai},{t:"CommunicateWeather One Ensemble maps",u:"models.html#cwxaiens",k:"Model",s:NICK.cwxaiens});
     const g=(m.models||[]).find(x=>x.id==="gfs")||(m.models||[])[0];
     if(g)(g.params||[]).forEach(p=>out.push({t:(p.label||p.name||p.id),u:`models.html#${g.id}/conus/${p.id}`,k:"Map"}));
     const mm=(m.models||[]).find(x=>x.meteo&&x.meteo.length);
@@ -1406,6 +1413,7 @@ async function init(){
   if(D.page==="tropical"){document.getElementById("tick")?.remove();window.tropicalApp();return}
   if(D.page==="boxmaker"){document.getElementById("tick")?.remove();window.boxMaker();return}
   if(D.page==="pricing"){document.getElementById("tick")?.remove();window.pricingPage();return}
+  if(D.page==="one"){document.getElementById("tick")?.remove();window.onePage();return}
   if(D.page==="plus"){document.getElementById("tick")?.remove();window.plusPage();return}
   if(D.page==="snow"){document.getElementById("tick")?.remove();window.snowPage();return}
   if(D.page==="scoreboard"){document.getElementById("tick")?.remove();window.scoreboardPage();return}

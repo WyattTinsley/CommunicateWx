@@ -5,7 +5,7 @@ import gzip, json, os, time, numpy as np
 from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import daily
+import daily, lock
 from feeds import FAM
 KEEP = 4                                                        # runs kept, for the charts that compare runs
 ALL = ("d2m", "u10", "v10", "gust", "cape", "pwat", "tcc", "t700", "t925")
@@ -43,7 +43,7 @@ def put(st, models, mid, run, stage, order, points, where):
     better = lambda e: (e.get("mst") or {}).get(tag, -1) > order.index(stage)      # a version with more models behind it got here first
     L, e = entry()
     if not e or better(e): return
-    with ThreadPoolExecutor(8) as X: list(X.map(lambda f: st.put(f"meteo/{mid}/{tag}/{f.name}", f.read_bytes(), cache="public, max-age=300"), F))
+    with ThreadPoolExecutor(8) as X: list(X.map(lambda f: [st.put(n, z, cache="public, max-age=300") for n, z in lock.towns(st, f"meteo/{mid}/{tag}/{f.name}", f.read_bytes(), mid)], F))
     L, e = entry(); runs = sorted({tag, *(e.get("mruns") or [])}, reverse=True)[:KEEP]
     if better(e): return
     e.update(mruns=runs, mst={**{t: s for t, s in (e.get("mst") or {}).items() if t in runs}, tag: order.index(stage)}, mbase=f"{e['base']}/meteo/{mid}/{runs[0]}"); e["meteo" if mid == "cwxai" else "hourly"] = [s["st"] for s in idx]
@@ -75,7 +75,7 @@ def members(st, J, maps):
             P[h] = {"_members": names[ok], "t2m": g["t2"] + gap, "t850": g["t85"], "z500": g["z5"], "apcp": g["pr"], "snow": g["pr"] * maps.kind(o["t2"][ok], o["t85"][ok])[0][:, iy, ix]}
         d = Path(J.dir) / "towns-ens"; e = E.write_points("cwxaiens", J.run, d, P, m.AIRPORTS); tag = e["tag"]; F = [f for f in d.rglob("*.json")]; print("members at the airports:", len(F), "files,", round(time.time() - b), "s", flush=True)
         if not st: return
-        def up(f): z = gzip.compress(f.read_bytes(), 6); st.c.put_object(Bucket=st.b, Key=f"{st.p}ens/{f.relative_to(d)}", Body=z, ContentType="application/json", ContentEncoding="gzip", CacheControl="public, max-age=300"); return len(z)
+        def up(f): z = gzip.compress(f.read_bytes(), 6); st.c.put_object(Bucket=st.b, Key=lock.name(f"{st.p}ens/{f.relative_to(d)}") if lock.on() and f.name != "index.json" else f"{st.p}ens/{f.relative_to(d)}", Body=z, ContentType="application/json", ContentEncoding="gzip", CacheControl="public, max-age=300"); return len(z)
         with ThreadPoolExecutor(8) as X: n = sum(X.map(up, F))
         L = json.loads(st.get("live.json") or b'{"models":[]}'); x = next((x for x in L["models"] if x["id"] == "cwxaiens"), None)
         if not x or (x.get("ensmeteo") or {}).get("tag", "") > tag: return

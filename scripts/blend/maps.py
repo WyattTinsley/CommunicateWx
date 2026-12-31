@@ -23,7 +23,7 @@ def da(a): return xr.DataArray(np.asarray(a, "float32"), coords={"latitude": LAT
 def shared(t2, msl, z5, t85, pr): return {"t2m": t2, "msl": msl, "z500": z5, "t850": t85, "apcp": pr, "z1000": (msl - 1e5) / 12}      # z1000: close enough; the map only needs it to be there
 
 class Run:
-    id, name, res, ai, ens, meteo, hours = "cwxai", "CommunicateWeather AI", "0.25°", True, False, False, []
+    id, name, res, ai, ens, meteo, hours = "cwxai", "CommunicateWeather One Global", "0.25°", True, False, False, []
     fields = {k: 1 for k in ("t2m", "msl", "z500", "z1000", "t850", "apcp", "crain", "csnow", "cicep", "cfrzr", "qpf_tot", "snow_tot", "qpf24", "snow24", "snow6", "snow_kuch", "snow_ai", "snow24_ai", "frzr_tot", "qpf7d", "snow7d", "d2m", "u10", "v10", "gust", "pwat", "cape", "tcc", "t500", "t700", "z700", "z850", "ushr6", "vshr6", "hlcy3", *(c + l for c in "uv" for l in ("250", "500", "700", "850")))}
     extras = True
     @classmethod
@@ -39,7 +39,7 @@ class Run:
         return {k: da(v) for k, v in F.items()}
 
 class Ens:
-    id, name, res, ai, ens, meteo, spread, hours = "cwxaiens", "CommunicateWeather AI Ensemble", "0.25°", True, True, False, True, []
+    id, name, res, ai, ens, meteo, spread, hours = "cwxaiens", "CommunicateWeather One Ensemble", "0.25°", True, True, False, True, []
     fields = {k: 1 for k in ("t2m", "msl", "z500", "z1000", "t850", "apcp", "crain", "csnow", "cicep", "cfrzr", "qpf_tot", "snow_tot", "ps1", "ps3", "ps6", "pq05", "pq1")}
     @classmethod
     def load(cls, run, f, need):

@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import Pool, get_context
 from scipy.ndimage import uniform_filter as uf, maximum_filter as mf, minimum_filter as nf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import feeds, extra, towns, quicktrees, nowcast, hires_feat as feat, hires_more as more
+import feeds, extra, lock, towns, quicktrees, nowcast, hires_feat as feat, hires_more as more
 from feeds import get, gfs_url, ec_url
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"
 LAT = np.arange(24, 50.01, .03); LON = np.arange(-126, -64.99, .03); LAST = 48; SHOW = [*range(1, 25), *range(27, 49, 3)]      # the lower 48 states. reach() sets the hours
@@ -379,7 +379,7 @@ def source(T):
     import maps
     quick(maps.models)
     class HR:
-        id, name, res, ai, ens, meteo, short, hours = "cwxhr", "CommunicateWeather AI Short Range", "2 mi", True, False, False, True, sorted(T); extras = True
+        id, name, res, ai, ens, meteo, short, hours = "cwxhr", "CommunicateWeather One Short Range", "2 mi", True, False, False, True, sorted(T); extras = True
         params_only = ["refc", "t2m", "d2m", "ptype", "ptype_d", "precip1", "wind10", "gust", "mslp", "wchill", "qpf_tot", "snow_ai", "snow24_ai", "snow_hi24", "ps3_24", "ps6_24", "ps12_24", "frzr_tot", "ceil", "vis", "cape", "mlcape", "mucape", "shear6", "srh1", "srh3", "stp"]; regions_only = REG
         fields = {k: 1 for k in ("t2m", "d2m", "gust", "u10", "v10", "msl", "refc", "z500", "z1000", "apcp", "apcp1", "crain", "csnow", "cfrzr", "cicep", "qpf_tot", "snow_ai", "snow24_ai", "snow_hi24", "ps3_24", "ps6_24", "ps12_24", "frzr_tot", "ceil", "vis", "cape", "mlcape", "mucape", "ushr6", "vshr6", "hlcy1", "hlcy3")}
         @classmethod
@@ -428,11 +428,11 @@ def publish(st, e, stage):
     from run import now; order = SETS; cur = online(st)
     if cur and (cur["tag"], order.index(cur["stage"])) > (e["tag"], order.index(stage)): print("something newer is online already", flush=True); return
     root = f"{DIR}/out"; F = [os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if f.endswith(".pk")]
-    with ThreadPoolExecutor(8) as X: list(X.map(lambda f: st.put(f, open(f"{root}/{f}", "rb").read(), "application/octet-stream", "public, max-age=31536000, immutable"), F))
-    k = f"h/cwxhr/{e['tag']}/"; body = open(f"{root}/{k}index.json", "rb").read(); st.put(k + "index.json", body, cache="public, max-age=60"); e["base"] = f"{os.environ.get('R2_PUBLIC_URL', 'https://maps.communicatewx.com')}/{st.p[:-1]}"
+    with ThreadPoolExecutor(8) as X: list(X.map(lambda f: st.put(lock.place(st, f, "cwxhr"), open(f"{root}/{f}", "rb").read(), "application/octet-stream", "public, max-age=31536000, immutable"), F))
+    k = f"h/cwxhr/{e['tag']}/"; body = open(f"{root}/{k}index.json", "rb").read(); st.put(k + "index.json", lock.index(body, "cwxhr"), cache="public, max-age=60"); e["locked"] = lock.free("cwxhr"); e["base"] = f"{os.environ.get('R2_PUBLIC_URL', 'https://maps.communicatewx.com')}/{st.p[:-1]}"
     back = [{q: cur.get(q) for q in ("tag", "run", "init", "v", "nh", "base")}] + cur.get("prev", []) if cur else []; e["prev"] = [p for p in back if p["tag"] != e["tag"]][:KEEP - 1]; towns.carry(e, cur)
-    st.put("live.json", json.dumps({"generated": f"{now():%Y-%m-%dT%H:%M:%SZ}", "models": [e]}, separators=(",", ":"))); live = {v[0] for v in json.loads(body)["h"].values()}; tags = {e["tag"], *(p["tag"] for p in e["prev"])}
-    st.drop([x for x in st.keys("h/") if x.split("/")[2] not in tags or (x.startswith(k) and x.endswith(".pk") and x[len(k):-3] not in live)]); print(f"{now():%H:%M:%S}Z online: {e['tag']} {stage}", flush=True)
+    st.put("live.json", json.dumps({"generated": f"{now():%Y-%m-%dT%H:%M:%SZ}", "models": [e]}, separators=(",", ":"))); gone = lock.old(st, k, body); tags = {e["tag"], *(p["tag"] for p in e["prev"])}
+    st.drop([x for x in st.keys("h/") if x.split("/")[2] not in tags or x in gone]); print(f"{now():%H:%M:%S}Z online: {e['tag']} {stage}", flush=True)
 SETS = ("h", "hg", "hgre", "hga", "hgrea", "now")               # what a version is made from: h HRRR, g GFS, r RRFS, e REFS, a Euro AI; now: the same once more with the HRRR from 6 hours later
 trees = lambda s: "hgrea" if s == "now" else s
 def ready(r, s):

@@ -14,7 +14,7 @@ import multiprocessing; from multiprocessing import Pool
 multiprocessing.set_start_method("fork"); os.environ.setdefault("OMP_NUM_THREADS", "1")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from feeds import *
-import air, extra, model, more, ptype, rainnet, recent, second, towns
+import air, extra, lock, model, more, ptype, rainnet, recent, second, towns
 from model import blend, bias, pmm, sm
 WT = np.cos(np.deg2rad(LAT))[:, None]; STAGES = ("early", "live", "first", "full"); FMOD = ("gfs", "ifs", "aifs")
 now = lambda: datetime.now(timezone.utc).replace(tzinfo=None)
@@ -128,15 +128,15 @@ def publish(st, new):
         print("what's online still reaches further", flush=True); return True
     elif cur and (cur["tag"], STAGES.index(cur["stage"])) > mine: print("something newer is online already", flush=True); return False
     root = f"{J.dir}/out"; F = [os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs if f.endswith(".pk")]
-    def up(f): st.put(f, open(f"{root}/{f}", "rb").read(), "application/octet-stream", "public, max-age=31536000, immutable"); os.remove(f"{root}/{f}")
+    def up(f): st.put(lock.place(st, f, f.split("/")[1]), open(f"{root}/{f}", "rb").read(), "application/octet-stream", "public, max-age=31536000, immutable"); os.remove(f"{root}/{f}")
     with ThreadPoolExecutor(8) as X: list(X.map(up, F))
     L = online(); cur = L.get(new[0]["id"])                    # again: the upload takes a while and another version may have gone online meanwhile
     if cur and cur["tag"] == mine[0] and STAGES.index(cur["stage"]) > mine[1]: print("something newer went online", flush=True); return False
     base = f"{os.environ.get('R2_PUBLIC_URL', 'https://maps.communicatewx.com')}/{st.p[:-1]}"; gone = []
     for e in new:
-        k = f"h/{e['id']}/{e['tag']}/"; body = open(f"{root}/{k}index.json", "rb").read(); st.put(k + "index.json", body, cache="public, max-age=60"); live = {v[0] for v in json.loads(body)["h"].values()}
-        if e["nh"] == e["all_n"]: gone += [x for x in st.keys(k) if x.endswith(".pk") and x[len(k):-3] not in live]
-        old = L.get(e["id"]); e["base"] = base; towns.carry(e, old); brief = lambda x: {q: x.get(q) for q in ("tag", "run", "init", "v", "nh", "base", "wn") if q != "wn" or x.get(q)}
+        k = f"h/{e['id']}/{e['tag']}/"; body = open(f"{root}/{k}index.json", "rb").read(); st.put(k + "index.json", lock.index(body, e["id"]), cache="public, max-age=60")
+        if e["nh"] == e["all_n"]: gone += lock.old(st, k, body)
+        old = L.get(e["id"]); e["base"] = base; e["locked"] = lock.free(e["id"]); towns.carry(e, old); brief = lambda x: {q: x.get(q) for q in ("tag", "run", "init", "v", "nh", "base", "wn") if q != "wn" or x.get(q)}
         if old and old["tag"] > e["tag"]: old["prev"] = sorted([p for p in old.get("prev", []) if p["tag"] != e["tag"]] + [brief(e)], key=lambda p: p["tag"], reverse=True)[:KEEP - 1]; continue
         back = [brief(old)] + old.get("prev", []) if old else []
         e["prev"] = [p for p in back if p["tag"] != e["tag"]][:KEEP - 1]; L[e["id"]] = e

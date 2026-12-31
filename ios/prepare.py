@@ -31,8 +31,6 @@ CSP = ("default-src 'none'; script-src app: 'self'; style-src app: 'self' 'unsaf
 ANDROID = "--android" in sys.argv
 TEST = "--test" in sys.argv
 PLUS = not ANDROID and (TEST or "--plus" in sys.argv or json.loads((SITE / "plus.json").read_text())["app"] is True)   # our AI model's screen and the paid plan (model.js): out until site/plus.json says so
-if PLUS:
-    CSP += " https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com"   # the locked map files
 FILES += ["visnorm.json"]   # each month's usual visibility (more.js)
 if ANDROID:
     # There the app's address is https://communicatewx.com/_app/ (MainActivity.kt answers it from the packed files), so the map server answers it directly.

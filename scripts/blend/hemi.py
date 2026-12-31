@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np, xarray as xr
 from scipy.ndimage import uniform_filter
-import models, pack, feeds, more, world
+import lock, models, pack, feeds, more, world
 from feeds import LAT, LON, KEYS, fresh, single
 from model import pmm
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"; STAGES = ("early", "live", "first", "full"); KEEP = 3
@@ -88,7 +88,7 @@ def one(h):
     except Exception as e: print("hemisphere", h, type(e).__name__, str(e)[:150], flush=True); return None
 
 class Run:
-    id, name, res, ai, ens, meteo, extras, hours = "cwxai", "CommunicateWeather AI", "0.5°", True, False, False, True, []
+    id, name, res, ai, ens, meteo, extras, hours = "cwxai", "CommunicateWeather One Global", "0.5°", True, False, False, True, []
     fields = {k: 1 for k in ("t2m", "msl", "z500", "z1000", "t850", "apcp", "crain", "csnow", "cicep", "cfrzr", "qpf_tot", "snow_tot", "qpf24", "snow24", "snow6", "qpf7d", "snow7d", "d2m", "u10", "v10", "gust", "pwat", "cape", "tcc", "t500", "t700", "z700", "z850", "ushr6", "vshr6", *(c + l for c in "uv" for l in ("250", "500", "700", "850")))}
     @classmethod
     def load(cls, run, f, need):
@@ -117,10 +117,10 @@ def publish(st, d, H):
     if old and (STAGES.index(old["stage"]), old["nh"]) > (rank, 0) and STAGES.index(old["stage"]) != rank: print("a better hemisphere is online", flush=True); return False
     if old and STAGES.index(old["stage"]) < rank and old["nh"] > len(H) and J.stage != "full": return True      # the earlier version still reaches further
     F = sorted(d.glob("*.pk"))
-    with ThreadPoolExecutor(6) as X: list(X.map(lambda f: (st.put(k + f.name, f.read_bytes(), "application/octet-stream", "public, max-age=31536000, immutable"), f.unlink()), F))
-    st.put(k + "index.json", (d / "index.json").read_bytes(), cache="public, max-age=60"); R = L(); R[tag] = {"stage": J.stage, "nh": len(H), "v": f"{tag}-{J.stage}-{len(H)}-{models.RENDER_VERSION}"}; R = {t: R[t] for t in sorted(R, reverse=True)[:KEEP]}
-    st.put("nh/live.json", json.dumps({"runs": R}, separators=(",", ":"))); live = {v[0] for v in INDEX["h"].values()}
-    st.drop([x for x in st.keys("nh/h/cwxai/") if x.split("/")[3] not in R and x.split("/")[3] < max(R)] + ([x for x in st.keys(k) if x.endswith(".pk") and x[len(k):-3] not in live] if len(H) == len(J.hours) else [])); print(f"hemisphere online: {tag} {J.stage}, {len(H)} of {len(J.hours)} hours", flush=True); return True
+    with ThreadPoolExecutor(6) as X: list(X.map(lambda f: (st.put(lock.place(st, k + f.name, "cwxai"), f.read_bytes(), "application/octet-stream", "public, max-age=31536000, immutable"), f.unlink()), F))
+    body = (d / "index.json").read_bytes(); st.put(k + "index.json", lock.index(body, "cwxai"), cache="public, max-age=60"); R = L(); R[tag] = {"stage": J.stage, "nh": len(H), "v": f"{tag}-{J.stage}-{len(H)}-{models.RENDER_VERSION}"}; R = {t: R[t] for t in sorted(R, reverse=True)[:KEEP]}
+    st.put("nh/live.json", json.dumps({"runs": R}, separators=(",", ":")))
+    st.drop([x for x in st.keys("nh/h/cwxai/") if x.split("/")[3] not in R and x.split("/")[3] < max(R)] + (lock.old(st, k, body) if len(H) == len(J.hours) else [])); print(f"hemisphere online: {tag} {J.stage}, {len(H)} of {len(J.hours)} hours", flush=True); return True
 
 def main():
     global J

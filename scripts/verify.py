@@ -25,7 +25,7 @@ KEEP_FC_DAYS = 11                   # a run's copy is needed until its last scor
 KEEP_AGG_DAYS = 60
 MAX_DAY = 10                        # score forecasts up to 10 days ahead
 SKIP = {"gefsx", "nbm"}             # no airport data, or not a model run in the usual sense
-OWN = {"cwxai": "CommunicateWeather AI", "cwxhr": "CommunicateWeather AI Short Range"}; OWN_FINAL = {"cwxai": 11, "cwxhr": 8}      # hours until a run's last version is in
+OWN = {"cwxai": "CommunicateWeather One", "cwxhr": "CommunicateWeather One Short Range"}; OWN_FINAL = {"cwxai": 11, "cwxhr": 8}      # hours until a run's last version is in
 IEM = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
 
 # ----------------------------------------------------------------------------- storage

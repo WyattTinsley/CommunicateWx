@@ -18,13 +18,13 @@ const AREAS=()=>[...new Set(R().x.keys.map(k=>k.split("/")[0]))].filter(a=>a!=="
 const near=t=>{const H=HRS();return H.reduce((a,b)=>Math.abs(vt(b)-t)<Math.abs(vt(a)-t)?b:a)};
 async function modelLoad(k=AI.r){const r=R(),d=RUNS[k];if(!d.src||r.busy||Date.now()-r.at<(r.x?10:1)*6e4)return;r.busy=1;r.at=Date.now();try{const m=(await J(`${MAPS}/${d.src}/live.json?t=${Date.now()}`)).models.find(m=>m.id===d.id);
     const full=m.nh>=m.all_n?m:(m.prev||[]).find(p=>p.nh>=m.all_n);r.part=full&&full!==m?m:null;const p=r.now&&r.part?m:full||m;   // a run that is still being made is offered, not opened
-    if(!r.x||r.v!==p.v){const x=await J(`${MAPS}/${d.src}/h/${d.id}/${p.tag}/index.json?v=${encodeURIComponent(p.v)}`),t=r.x?+vt(AI.f):AI.t;Object.assign(r,{m,x,v:p.v,tag:p.tag});for(const[i,q]of AI.img)if(i.startsWith(k+"|")&&!i.startsWith(`${k}|${p.v}|`)){AI.img.delete(i);q.then(URL.revokeObjectURL,()=>{})}
+    if(!r.x||r.v!==p.v){const x=await J(`${MAPS}/${d.src}/h/${d.id}/${p.tag}/index.json?v=${encodeURIComponent(p.v)}`),t=r.x?+vt(AI.f):AI.t;x.h={...x.h,...x.more};Object.assign(r,{m,x,v:p.v,tag:p.tag});for(const[i,q]of AI.img)if(i.startsWith(k+"|")&&!i.startsWith(`${k}|${p.v}|`)){AI.img.delete(i);q.then(URL.revokeObjectURL,()=>{})}
       if(k===AI.r)fit(t)}r.bad=0}catch(e){console.warn("our model:",e.message);r.bad=1}r.busy=0;if(k===AI.r)again()}
 // after a new run or another kind of run: stay on the same day and the same map if it has them
 function fit(t){const H=HRS();AI.f=t?near(t):H.includes(AI.f)?AI.f:H[0];if(!haveK(AI.k)){const c=CORE.find(c=>c.slice(1).flat().includes(AI.k)),k=c&&c[1].find(haveK);AI.k=k||"ptype"}}
 // one finished map, as a picture the page can show
 function pic(f,k=AI.k,a=area()){const r=R(),d=RUNS[AI.r],id=[AI.r,r.v,f,k,a].join("|");if(!AI.img.has(id)){const lock=stop()!=null&&f>stop(),p=(async()=>{const[file,L]=r.x.h[f],i=r.x.keys.indexOf(a+"/"+k),n=L[i];if(i<0||!n)throw Error("not made");const o=L.slice(0,i).reduce((s,v)=>s+v,0),key=`${d.src}/h/${d.id}/${r.tag}/${file}.pk`;
-      const u=lock&&!FAKE?await PLUS.url(key):`${MAPS}/${key}`,q=await fetch(u,{headers:{Range:`bytes=${o}-${o+n-1}`}});if(!q.ok)throw Error(q.status);const b=await q.arrayBuffer();return URL.createObjectURL(new Blob([q.status===206?b:b.slice(o,o+n)],{type:"image/webp"}))})();
+      const u=lock&&!FAKE?(await PLUS.url(key)).replace("https://maps.communicatewx.com",MAPS):`${MAPS}/${key}`,q=await fetch(u,{headers:{Range:`bytes=${o}-${o+n-1}`}});if(!q.ok)throw Error(q.status);const b=await q.arrayBuffer();return URL.createObjectURL(new Blob([q.status===206?b:b.slice(o,o+n)],{type:"image/webp"}))})();
     AI.img.set(id,p);p.catch(()=>AI.img.delete(id));if(AI.img.size>90){const[i,q]=AI.img.entries().next().value;AI.img.delete(i);q.then(URL.revokeObjectURL,()=>{})}}return AI.img.get(id)}
 const nameOf=k=>{const p=(R().m.params||[]).find(p=>p.id===k);return p?p.label:k};
 async function mapShow(){const n=++AI.want,f=AI.f,t=$("#aiw"),im=$("#aim"),of=$("#aio");if(!t)return;t.textContent=when(f);$("#aih").textContent="Hour "+f;$("#ais").value=HRS().indexOf(f);$("#ais").setAttribute("aria-valuetext",when(f));

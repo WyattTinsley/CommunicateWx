@@ -5,11 +5,11 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="newlook.css" id="nlcss"><link rel="stylesheet" href="pricing.css"><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="CommunicateWeather">
-<meta name="description" content="See which hours your crew can work, put hourly weather on your own website for $15 a month, or get a forecast written for your trip. Try the tools with your own town.">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="newlook.css" id="nlcss"><link rel="stylesheet" href="pricing.css"><link rel="stylesheet" href="cwone.css"><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="CommunicateWeather">
+<meta name="description" content="CommunicateWeather One, our own weather model, for $4.99 a month. Plus work hours for your crew, weather for your own website and forecasts written for your trip.">
 <meta name="theme-color" content="#f2a900">
 <meta property="og:type" content="website"><meta property="og:site_name" content="CommunicateWeather">
-<meta property="og:title" content="Business Weather and Trip Forecasts: Pricing | CommunicateWeather"><meta property="og:description" content="See which hours your crew can work, put hourly weather on your own website for $15 a month, or get a forecast written for your trip. Try the tools with your own town.">
+<meta property="og:title" content="Business Weather and Trip Forecasts: Pricing | CommunicateWeather"><meta property="og:description" content="CommunicateWeather One, our own weather model, for $4.99 a month. Plus work hours for your crew, weather for your own website and forecasts written for your trip.">
 <meta property="og:url" content="https://communicatewx.com/pricing.html"><meta property="og:image" content="https://communicatewx.com/og-image.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="CommunicateWeather: Weather you can actually understand.">
 <meta name="twitter:card" content="summary_large_image">
@@ -18,8 +18,18 @@
 </head>
 <body class="pricing" data-page="pricing" data-title="Pricing">
 <main id="app">
-<section class="pr-hero"><h1>Weather made for your work, your website or your trip</h1>
-<p>Everything on this site stays free, and warnings always will be. These are extra. Pick your town and try them below.</p></section>
+<section class="pr-hero"><h1>Get the whole forecast from CommunicateWeather One</h1>
+<p>Warnings, radar and the official forecast are always free, and so is every other model on this site. Plus opens the rest of our own.</p></section>
+
+<section id="plus" class="pp" aria-labelledby="ppH"><figure class="on-map"><img id="ppMap" alt="" width="1200" height="800" hidden></figure>
+<div class="pr-main"><h2 id="ppH">Plus</h2><div class="pr-seg" role="group" aria-label="How to pay"><button type="button" id="ppM" aria-pressed="false">Monthly</button><button type="button" id="ppY" aria-pressed="true">Yearly</button></div>
+<p class="pr-price"><b id="ppP">$29.99</b> <span id="ppPer">a year</span></p><p id="ppNote" class="note">About $2.50 a month. Renews every year until you cancel.</p>
+<ul><li>CommunicateWeather One’s full 16 days</li><li>Short range: 84 hours in 2-mile detail</li><li>The ensemble: mean, spread and probabilities</li><li>All thirteen core models</li></ul>
+<a class="pr-b" id="ppBuy" href="plus.html#account">Get Plus</a><a class="pr-b2" href="cwone.html">How CommunicateWeather One works</a><p class="note">It’s new. See its <a href="cwone.html#numbers">very early numbers</a> before you pay.</p></div></section>
+
+<section class="pr-main pp-tab" aria-labelledby="ppT"><h2 id="ppT">Free and Plus, side by side</h2><table><thead><tr><th scope="col"><span class="pp-sr">What</span></th><th scope="col">Free</th><th scope="col">Plus</th></tr></thead><tbody><tr><th scope="row">Warnings and alerts</th><td><span class="pp-y" role="img" aria-label="Yes"></span></td><td><span class="pp-y" role="img" aria-label="Yes"></span></td></tr><tr><th scope="row">The official forecast for your town</th><td><span class="pp-y" role="img" aria-label="Yes"></span></td><td><span class="pp-y" role="img" aria-label="Yes"></span></td></tr><tr><th scope="row">Live radar</th><td><span class="pp-y" role="img" aria-label="Yes"></span></td><td><span class="pp-y" role="img" aria-label="Yes"></span></td></tr><tr><th scope="row">The GFS, Euro, HRRR and every other model</th><td><span class="pp-y" role="img" aria-label="Yes"></span></td><td><span class="pp-y" role="img" aria-label="Yes"></span></td></tr><tr><th scope="row">The scoreboard, good days and bad</th><td><span class="pp-y" role="img" aria-label="Yes"></span></td><td><span class="pp-y" role="img" aria-label="Yes"></span></td></tr><tr><th scope="row">CommunicateWeather One Global</th><td>First 2 days</td><td>All 16 days</td></tr><tr><th scope="row">CommunicateWeather One Short Range</th><td>First 2 days</td><td>All 84 hours</td></tr><tr><th scope="row">All thirteen core models</th><td>First 2 days</td><td>Every day</td></tr><tr><th scope="row">CommunicateWeather One Ensemble: mean, spread and probabilities</th><td><span aria-label="No">–</span></td><td><span class="pp-y" role="img" aria-label="Yes"></span></td></tr><tr><th scope="row">Meteograms from our own models</th><td>First 2 days</td><td>Every day</td></tr></tbody></table></section>
+
+<section class="pp-biz"><h2>For your work, your website or a trip</h2><p>These are separate from Plus. Pick your town and try them below.</p></section>
 
 <section class="pr-cards" aria-label="Prices">
 <article><h2>Business</h2><p class="pr-price"><b>$29</b> a month</p><p>For crews, farms, venues and events.</p>
@@ -59,9 +69,9 @@
 <div class="pr-main"><p class="note">How it looks, with the live forecast. The deal shows only when the rain chance in the next 12 hours reaches your number.</p><iframe id="wbFrame" title="Preview of the weather on your website"></iframe></div></section>
 
 <section class="pr-faq"><h2>Good to know</h2>
-<details><summary>How accurate is the forecast?</summary><p>The work hours, email and website weather use the National Weather Service. We checked its forecasts at 114 towns over six months, and the next day's high was within 3 degrees 81% of the time. <a href="scoreboard.html">See how the models score</a>.</p></details>
+<details><summary>How accurate is the forecast?</summary><p>For CommunicateWeather One, see <a href="cwone.html#numbers">its very early numbers</a>. The work hours, email and website weather use the National Weather Service. We checked its forecasts at 114 towns over six months, and the next day's high was within 3 degrees 81% of the time. <a href="scoreboard.html">See how the models score</a>.</p></details>
 <details><summary>Do you send text messages?</summary><p>No. Everything comes by email, so it works on any phone or computer.</p></details>
-<details><summary>Can I cancel?</summary><p>Yes, any time. <a href="https://billing.stripe.com/p/login/9B6aEYa6RcUPc71e1TaEE00">Open your plan</a> with the email you signed up with and cancel it there. It runs until the end of the month you paid for.</p></details>
+<details><summary>Can I cancel?</summary><p>Yes, any time. For Plus, open <a href="plus.html#account">your account</a>. For the others, <a href="https://billing.stripe.com/p/login/9B6aEYa6RcUPc71e1TaEE00">open your plan</a> with the email you signed up with and cancel it there. It runs until the end of the month or year you paid for.</p></details>
 <details><summary>Can I use this for safety decisions?</summary><p>No. It's for planning. Forecasts can be wrong, and storms can form fast. Follow National Weather Service warnings and your own safety rules.</p></details>
 <p>Questions? Email <a href="mailto:CommunicateWx@gmail.com">CommunicateWx@gmail.com</a>.</p></section>
 </main>
