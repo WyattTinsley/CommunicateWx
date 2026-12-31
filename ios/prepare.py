@@ -31,6 +31,8 @@ CSP = ("default-src 'none'; script-src app: 'self'; style-src app: 'self' 'unsaf
 ANDROID = "--android" in sys.argv
 TEST = "--test" in sys.argv
 PLUS = not ANDROID and (TEST or "--plus" in sys.argv or json.loads((SITE / "plus.json").read_text())["app"] is True)   # our AI model's screen and the paid plan (model.js): out until site/plus.json says so
+if PLUS:
+    CSP += "; frame-src app: 'self'"   # the CW One tab's map (onemap.html)
 FILES += ["visnorm.json"]   # each month's usual visibility (more.js)
 if ANDROID:
     # There the app's address is https://communicatewx.com/_app/ (MainActivity.kt answers it from the packed files), so the map server answers it directly.
@@ -134,6 +136,18 @@ if ANDROID:
 
 (WWW / "phone.js").write_text(android_script() if ANDROID else app_script())
 (WWW / "extras.css").write_text((HERE / "extras.css").read_text() + (SITE / "brief.css").read_text() + ((HERE / "model.css").read_text() if PLUS else ""))
+if PLUS:   # the CW One tab's map: the website's own (imap.js), with the pieces of the website's code it leans on
+    learn, web = (SITE / "learn.js").read_text(), (SITE / "app.js").read_text()
+    def piece(pattern, text):
+        found = re.findall(pattern, text, flags=re.S | re.M)
+        if len(found) != 1:
+            raise SystemExit(f"prepare.py: expected one match for {pattern!r}, found {len(found)}")
+        return found[0]
+    pieces = [piece(r"^const SIMPLE_MAPS=.*?\]\];", learn), piece(r"^const SECTIONS=.*?\]\]\];", learn), piece(r"^const sectionOf=[^\n]*", learn), piece(r"^const AVGD=[^\n]*", web), piece(r"^function mapDay\(.*?\n  return null\}", web)]
+    (WWW / "onemap.js").write_text("\n".join(pieces) + "\n" + (HERE / "onemap.js").read_text())
+    (WWW / "onemap.html").write_text(sub('(?<=content=")CSP', CSP, (HERE / "onemap.html").read_text()))
+    (WWW / "onemap.css").write_text((SITE / "imap.css").read_text() + (HERE / "onemap.css").read_text())
+    shutil.copy(HERE / "onestart.js", WWW / "onestart.js"); (WWW / "imap.js").write_text(sub(r'cwxai:"CW One Global",cwxhr:"CW One Short Range",cwxaiens:"CW One Ensemble"', 'cwxai:"Global",cwxhr:"Short range",cwxaiens:"Ensemble"', (SITE / "imap.js").read_text())); shutil.copytree(SITE / "mapgeo", WWW / "mapgeo")
 if ANDROID:   # MainActivity.kt measures the status bar and the gesture bar, because older Android web views don't tell the page
     for f in ("phone.css", "extras.css"):
         t = (WWW / f).read_text()

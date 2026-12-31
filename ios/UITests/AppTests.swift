@@ -181,15 +181,14 @@ final class AppTests: XCTestCase {
         }
         guard web.buttons["CW One"].firstMatch.waitForExistence(timeout: 40) else { throw XCTSkip("CommunicateWeather One isn't in this copy") }
         tap("CW One", sheet: true)
-        see("Core models", 90)
-        XCTAssertTrue(web.images.matching(NSPredicate(format: "label BEGINSWITH 'Precipitation Type'")).firstMatch.waitForExistence(timeout: 90), "no map")
-        shot("10 one")
-        tap("2 m Temp"); sleep(5); shot("11 temperature")
-        tap("Short range"); sleep(20); shot("12 short range")
-        tap("Ensemble")
-        see("The ensemble is in Plus", 90)
+        XCTAssertTrue(web.buttons["Model: Global"].firstMatch.waitForExistence(timeout: 90), "no map")   // the website's map, in a frame (onemap.html)
+        sleep(15); shot("10 one")
+        tap("Temperature", sheet: true); sleep(8); shot("11 temperature")
+        tap("Model: Global", sheet: true); tap("Short range", sheet: true); sleep(20); shot("12 short range")
+        tap("Model: Short range", sheet: true); tap("Ensemble", sheet: true)
+        see("This model is in Plus", 90)
         shot("13 ensemble locked")
-        tap("See Plus")
+        let offer = web.links["See Plus"].firstMatch; XCTAssertTrue(offer.waitForExistence(timeout: 20)); offer.tap()
         see("$29.99 a year")
         shot("14 plus")
         tap("Subscribe")
@@ -201,7 +200,7 @@ final class AppTests: XCTestCase {
         see("tester@example.com")
         shot("16 signed in")
         tap("Open CommunicateWeather One")
-        XCTAssertTrue(web.images.matching(NSPredicate(format: "label BEGINSWITH '2 m Temperature'")).firstMatch.waitForExistence(timeout: 90), "the ensemble didn't open")
-        shot("17 ensemble open")
+        XCTAssertTrue(web.buttons["Model: Ensemble"].firstMatch.waitForExistence(timeout: 90), "the ensemble didn't open")
+        sleep(15); shot("17 ensemble open")
     }
 }

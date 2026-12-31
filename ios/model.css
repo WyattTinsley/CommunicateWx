@@ -10,3 +10,6 @@
 .plw{display:grid;gap:10px;margin-bottom:10px}.plw button{min-height:52px;border-radius:99px;border:1px solid #747775;background:#fff;color:#1f1f1f;font-weight:600;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px}.plw .ap{background:#000;color:#fff;border-color:#000}.plw .ap svg{margin-top:-3px}
 #tabs button{min-width:0}@media(max-width:360px){#tabs button{font-size:11.5px}#tabs span{width:40px}}
 [data-scr=one] .hd h1{font-size:min(24px,5.4vw);line-height:1.2;white-space:nowrap}.fseg+.btn+.mu{margin:10px 0 0}
+/* the CW One tab's map (onemap.html) */
+#onef{position:absolute;left:0;width:100%;border:0;background:var(--card);z-index:1}#onef.off{visibility:hidden;pointer-events:none}.rb.onep{width:auto;padding:0 18px;font-weight:600;font-size:16px}
+[data-scr=one] .hd{padding-bottom:12px}
