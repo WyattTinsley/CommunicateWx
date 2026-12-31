@@ -1,0 +1,10 @@
+{
+  "on": false,
+  "stripe_product": "",
+  "stripe_links": [],
+  "apple_products": ["com.communicateweather.app.plus.month", "com.communicateweather.app.plus.year"],
+  "bucket": "",
+  "mail_host": "",
+  "mail_port": 587,
+  "mail_from": ""
+}

@@ -17,7 +17,7 @@ import base64, collections, datetime as dt, hashlib, http.server, io, json, os, 
 from zoneinfo import ZoneInfo
 import numpy as np, requests
 from PIL import Image
-import alerts_key, canada, radar
+import alerts_key, canada, plus, plus_key, radar
 
 STATE = pathlib.Path(os.environ.get("CWX_STATE", "/var/lib/cwx"))
 PORT = int(os.environ.get("ALERTS_PORT", "8443"))
@@ -150,6 +150,7 @@ class Signup(http.server.BaseHTTPRequestHandler):
         self.answer(200, Signup.list[1])
 
     def do_POST(self):
+        if self.path.startswith("/v1/plus/"): return plus.post(self)      # subscriptions, off for now (server/plus.py)
         try: n = int(self.headers.get("Content-Length", 0))
         except ValueError: n = 0
         if not 0 < n <= 8192: return self.answer(413)
@@ -586,6 +587,13 @@ class Sender:
             except Exception as e: log("rain or snow soon failed:", area, type(e).__name__, str(e)[:200])
 
 
+def subscriptions(s3, tidy=None):
+    """Plus (server/plus.py) at the start, and every 10 minutes after it is on. Whatever goes wrong there never stops the alerts."""
+    try:
+        if tidy is None or plus_key.sent(s3): plus.start(STATE, s3)
+        if tidy and plus.P: plus.P.tidy()
+    except Exception as e: log("Plus failed:", type(e).__name__, str(e)[:200])
+
 def main():
     global S3
     s3 = S3 = alerts_key.r2(); request(s3); key = alerts_key.fetch(STATE, s3)
@@ -593,10 +601,11 @@ def main():
     while not key: time.sleep(60); key = alerts_key.fetch(STATE, s3) if alerts_key.sent(s3) else None
     if not CERT.exists(): log("waiting for the certificate")
     while not CERT.exists(): time.sleep(60)
-    store = Store(STATE / "alerts.db"); s = Sender(store, Apple(key)); serve(store); threading.Thread(target=s.calm, daemon=True).start(); log("running,", len(store.phones()), "phones"); k = 0; put = None
+    subscriptions(s3); store = Store(STATE / "alerts.db"); s = Sender(store, Apple(key)); serve(store); threading.Thread(target=s.calm, daemon=True).start(); log("running,", len(store.phones()), "phones"); k = 0; put = None
     while True:
         t = time.time(); s.step()
         if k % 720 == 0: store.tidy()
+        if plus.P and k % 10 == 5: subscriptions(s3, k % 720 == 5)
         try: put = publish(store, s3, put)
         except Exception as e: log("couldn't save the app page's counts:", type(e).__name__)
         try:

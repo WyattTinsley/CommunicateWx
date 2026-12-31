@@ -3,6 +3,10 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 31, 2026
+
+- **Groundwork for a paid plan, switched off.** The server can now sign people in with an emailed code, check payments from Stripe and Apple, and hand out locked map files (server/plus.py). Nothing on the site or in the app is locked or charged: server/plus.json says "on": false, and while it does the server doesn't answer any of it.
+
 ## December 30, 2026
 
 - **The coffee buttons work again.** The Buy Me a Coffee page moved to buymeacoffee.com/communicateweather and the old address stopped working, so the buttons on every page, About, Home and the phone app now use the new one. The Terms cover memberships and shop items there.
