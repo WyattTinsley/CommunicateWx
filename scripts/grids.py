@@ -7,6 +7,8 @@ name of their own below; every other map stores its own values as "x_" + map id.
 
 They travel inside the hour packs next to the map frames, under the made-up region "grid" ("grid/a_t2m", ...). Whoever draws
 CONUS for an hour (server, fast lane or site build) also writes these, and upload, run menu and clean-up work as for any map.
+The rest of the northern hemisphere, Alaska and Hawaii included, goes under "gridnh" at half a degree, from whoever draws that hour's
+hemisphere (far_ids says which maps). The browser reads it once someone moves past the North America numbers.
 The first letter keeps fields that are read together next to each other in the pack: one request gets both.
 
 File: b"CWG1", uint16 width, uint16 height, float32 x6 (west, north, step east, step south, offset, scale), uint8 has type,
@@ -57,6 +59,11 @@ def ids(params, fine=False):
     if fine: out.update({k: 1 for k, v in SMALL.items() if v in out})
     return sorted(out)
 
+def far_ids(params, more=()):
+    """The numbers that also go out for the whole hemisphere: every map except the ones that only make sense or only exist over North
+    America. more: maps that reach just Alaska and Hawaii (the totals)."""
+    return set(ids([p for p in params if not p.get("members") and (p["id"] in more or not p.get("na") and (not p.get("only") or "nh" in p["only"]))]))
+
 def needs(gid, byid):
     """The model fields behind one set of numbers."""
     return byid[gid[2:]]["need"] if gid.startswith("x_") else FIELDS[gid][0]
@@ -66,12 +73,16 @@ def _step(p):
     lv = [float(x) for x in p["levels"]]; d = min(b - a for a, b in zip(lv, lv[1:])) / 10
     return min(d, {"\u00b0F": .2, "\u00b0C": .1, "%": .5}.get(p["units"], d))
 
-def window(da):
-    """The North America (or Europe) part of a field: values with north first, longitudes -180..180, latitudes."""
+def window(da, far=False):
+    """The North America (or Europe) part of a field: values with north first, longitudes -180..180, latitudes. far: the hemisphere, half a degree or coarser."""
+    west, east, south, north = (-180, 180, 0, 90) if far else (WEST, EAST, SOUTH, NORTH)
     d = da.assign_coords(longitude=(np.asarray(da.longitude.values, "float64") + 180) % 360 - 180).sortby("longitude").sortby("latitude", ascending=False)
-    d = d.sel(longitude=slice(WEST - .01, EAST + .01), latitude=slice(NORTH + .01, SOUTH - .01))
+    d = d.sel(longitude=slice(west - .01, east + .01), latitude=slice(north + .01, south - .01))
     v, lon = np.asarray(d.values, "float64"), d.longitude.values
-    if os.environ.get("CWX_AREA") == "nh": v = np.concatenate([v, v[:, :1]], 1); lon = np.append(lon, lon[0] + 360)      # all the way around: the last column is the first one again
+    if far:
+        k = max(1, round(.5 / abs(float(lon[1] - lon[0])))); j = max(1, round(.5 / abs(float(d.latitude.values[0] - d.latitude.values[1])))); d = d[::j, ::k]; v, lon = v[::j, ::k], lon[::k]
+        far = lon[-1] - lon[0] + (lon[1] - lon[0]) * 1.5 > 360
+    if far or os.environ.get("CWX_AREA") == "nh": v = np.concatenate([v, v[:, :1]], 1); lon = np.append(lon, lon[0] + 360)      # all the way around: the last column is the first one again
     return v, lon, d.latitude.values
 
 def whole(da):
@@ -93,7 +104,7 @@ def members(F, p):
     v = np.asarray(p["fill"]({p["need"][0]: d}).values, "float64"); n, h, w = v.shape; lat = d.latitude.values
     return pack(v.reshape(n * h, w), (d.longitude.values + 180) % 360 - 180, lat[0] - np.arange(n * h) * (lat[0] - lat[-1]) / (h - 1), 0, .1)
 
-def make(gid, F, p=None, clim=None, storm=None):
+def make(gid, F, p=None, clim=None, storm=None, far=False):
     """One file from the hour's loaded fields, or None if a field isn't there (no rain in hour 0, no gusts in some models).
     p: the map's PARAMS row for an "x_" set; clim(key, field): the normal for that hour, for maps of the difference from normal;
     storm: the hurricane model's storm id."""
@@ -103,13 +114,13 @@ def make(gid, F, p=None, clim=None, storm=None):
     if storm:
         if any(storm not in F[k] for k in need): return None
         F = {k: F[k][storm] for k in need}
-    W = {k: (whole if storm else window)(F[k]) for k in need}; _, lon, lat = W[need[0]]; A = {k: x[0] for k, x in W.items()}
+    W = {k: whole(F[k]) if storm else window(F[k], far) for k in need}; _, lon, lat = W[need[0]]; A = {k: x[0] for k, x in W.items()}
     kind = None
     if gid in ("b_ptype", "0_ptype"):                                      # the main type at each point, chosen like models.ptype_fields does
         st = np.stack([np.nan_to_num(A[k]) for k in TYPES]); top = np.argmax(st * np.array([1.0, 1.02, 1.04, 1.06])[:, None, None], axis=0)
         kind = np.where(st.max(0) < .05, 0, top) + 1
     if p:
-        if p["anom"]: v = p["anom"][1](A, window(clim(p["anom"][0], F[p["anom"][0]]))[0])
+        if p["anom"]: v = p["anom"][1](A, window(clim(p["anom"][0], F[p["anom"][0]]), far)[0])
         elif p["id"] == "refc": v = np.clip(A["refc"], 0, None)       # the map leaves out everything under 5 dBZ; kept here so the edges of the rain are smooth
         else: v = p["fill"](A)
         neg = np.nanmin(v, initial=0) < 0

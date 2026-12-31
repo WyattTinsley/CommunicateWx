@@ -734,7 +734,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   document.onkeydown=e=>{if(IM.on||e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(MX.key(e)){e.preventDefault();return}if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
   // #interactive/model/map/area/fHOUR/run, or an old link: #model/region/map/fHOUR/run. See onlyOld for what is still only on the old maps.
   if(hp[0]==="interactive"){const F=+(/^f(\d+)$/.exec(hp[4]||"")||[])[1],t=/^\d{10}$/.test(hp[5]||"")?hp[5]:null,t0=t&&Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8));goInter({model:hp[1]||"gfs",map:hp[2]||"ptype",when:t&&F>=0?t0+F*36e5:Date.now(),run:t,area:/^(eu|ak)$/.test(hp[3]||"")?hp[3]:"",tool:hp[6]})}
-  else if(!old)goInter({tool:/^d_/.test(hp[2]||"")?"chg":"",model:S.m.id,map:hp[2]||"ptype",when:Date.parse((S.m.run||"")+"Z")+S.f*36e5||Date.now(),run:wantRun,...(isEu(hp[1])?{area:"eu"}:/^s_(ak|hi)$/.test(hp[1]||"")?{area:"ak",place:hp[1]}:hp[1]?{place:hp[1]}:{})});
+  else if(!old)goInter({tool:/^d_/.test(hp[2]||"")?"chg":"",model:S.m.id,map:hp[2]||"ptype",when:(wantRun&&wantF?Date.UTC(+wantRun.slice(0,4),+wantRun.slice(4,6)-1,+wantRun.slice(6,8),+wantRun.slice(8)):Date.parse((S.m.run||"")+"Z"))+S.f*36e5||Date.now(),run:wantRun,...(isEu(hp[1])?{area:"eu"}:/^s_(ak|hi)$/.test(hp[1]||"")?{area:"ak",place:hp[1]}:hp[1]?{place:hp[1]}:{})});
   barH();side();setView();
   if(wantRun&&wantRun!==(S.m.tag||tagOf(S.m))){const f0=S.f;openRun(S.m,wantRun).then(()=>{if(wantF&&hrs().includes(+wantF[1])){S.f=+wantF[1];render()}});void f0}
   if(!EU.size)setTimeout(()=>Promise.all(EU_IDS.map(euLoad)).then(()=>{if(!EU.size)return;if(!IM.on)runPanel();else if(IM.map)IM.map.lists()}),2500);
@@ -1269,7 +1269,9 @@ async function oneMap(host,map,told=()=>{}){
   setInterval(()=>{if(!document.hidden)get().then(()=>box.lists()).catch(()=>{})},3e5);
   return map=>box.start({model:"cwxai",map})}
 // The home page's map: the visitor's starred maps and a few favorites as buttons, all on one interactive map. Maps it can't draw yet open on the Models page
-const onlyOld=(r,p,m)=>r==="nh"||/^snow_mem/.test(p||"")||/^s_(ak|hi)$/.test(r||"")&&!["gfs","ifs","nbm","hrrrak"].includes(m);
+// hasIn: what a model's numbers cover besides the US ("nh" the hemisphere, "mem" every ensemble member), from scripts/pack.py
+const hasIn=(id,k)=>{const m=((M&&M.models)||[]).find(x=>x.id===id);return!!m&&[m,m.live,m.alt,m.older].some(e=>e&&(e.has||[]).includes(k))};
+const onlyOld=(r,p,m)=>/^snow_mem/.test(p||"")&&!hasIn(m,"mem")||r==="nh"&&!hasIn(m,"nh")||/^s_(ak|hi)$/.test(r||"")&&!["gfs","ifs","nbm","hrrrak"].includes(m)&&!hasIn(m,"nh");
 async function homeMap(){const box=document.getElementById("latest"),row=document.getElementById("lmPick"),host=document.getElementById("lmLive"),go=document.getElementById("lmOpen");if(!box||!M)return;
   const MS=(M.models||[]).filter(x=>x.hp),nav=document.getElementById("lmModels"),NM={gfs:"GFS",ifs:"Euro",hrrr:"HRRR",rrfs:"RRFS",aigfs:"AI GFS",aifs:"AI Euro",gdps:"Canadian",ukmo:"UKMO"},has=(id,p)=>MS.some(m=>m.id===id&&(m.params||[]).some(q=>q.id===p&&Object.keys(q.regions||{}).length));
   if(!MS.length){box.hidden=true;return}

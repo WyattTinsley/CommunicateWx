@@ -2,7 +2,7 @@
 // what it takes from the website's app.js. prepare.py adds a few pieces of the website's code above it. ios/model.js (parent.cwxOne) says who has Plus and which colors to use.
 const A=parent.cwxOne,HOST="https://maps.communicatewx.com",MAPSRV="/_maps",M={models:[],keys:{}};
 const UNITS=()=>A.metric()?"metric":"us",isSimple=()=>{try{return localStorage.getItem("cwxapp1.onemode")==="simple"}catch(e){return false}},setMode=m=>{try{localStorage.setItem("cwxapp1.onemode",m)}catch(e){}location.reload()};
-const MGROUPS=[],mgroup=()=>"",mrank=()=>0,favs=()=>[],saveFavs=()=>{},euroNote=()=>"";
+const hasIn=()=>false,MGROUPS=[],mgroup=()=>"",mrank=()=>0,favs=()=>[],saveFavs=()=>{},euroNote=()=>"";
 const CA=new Set(["AB","BC","MB","NB","NL","NS","NT","NU","ON","PE","QC","SK","YT"]);let PLACES=null;const loadPlaces=()=>PLACES||(PLACES=fetch("places.json").then(r=>r.json()).then(L=>L.filter(p=>!CA.has(p[1]))));
 {const r=document.documentElement,c=parent.getComputedStyle(parent.document.getElementById("app"));r.dataset.dark=A.dark()?1:0;for(const[a,b]of Object.entries({bg:"bg",pn:"card",ink:"ink",mute:"mute",ln:"line",blue:"blue"}))r.style.setProperty("--"+a,c.getPropertyValue("--"+b))}      // the app's own colors
 // The map server is reached through the app. Alaska's and Europe's lists belong to other models, so they aren't asked for.

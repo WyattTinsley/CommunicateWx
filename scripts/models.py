@@ -3127,10 +3127,14 @@ def work(args):
                 except Exception as e:
                     notes.append(f"f{f:03d} {p['id']}/{region}: {type(e).__name__}: {str(e)[:100]}")
                     if os.environ.get("MODEL_TRACE"): traceback.print_exc()
+        far = far_ids(S) if gs else ()
         for g in gs:                                           # a problem here is only printed: it must never hold up the maps
             try:
                 nd = _grids.needs(g, PBYID); storms = sorted(F[nd[0]]) if isinstance(F.get(nd[0]), ByRegion) else [None]
-                for sid in storms:
+                if g in far and storms == [None]:
+                    b = _grids.make(g, F, PBYID.get(g[2:]) if g.startswith("x_") else None, normal, far=True)
+                    if b: d = outroot / mid / "gridnh" / g; d.mkdir(parents=True, exist_ok=True); (d / f"{f:03d}.webp").write_bytes(b); done.append((g, "gridnh"))
+                for sid in storms if AREA or _draws("conus") else ():
                     b = _grids.make(g, F, PBYID.get(g[2:]) if g.startswith("x_") else None, normal, sid); gn = f"{g}@{sid}" if sid else g
                     if b:
                         d = outroot / mid / "grid" / gn; d.mkdir(parents=True, exist_ok=True)
@@ -3216,6 +3220,11 @@ def model_params(S):
     return [p for p in PARAMS if all(k in keys or (k in free and p["id"] == "ptype") for k in p["need"]) and (only is None or p["id"] in only) and (p["id"] != "tcwind" or getattr(S, "tropical", False))
             and (p["id"] not in EXTRA_IDS or getattr(S, "extras", False))]
 
+FAR = {"gfs", "ifs", "gdps", "icon", "ukmo", "aifs", "aigfs", "gefs", "eps", "geps", "aigefs", "aifsens"}
+def far_ids(S):
+    """Numbers for the whole hemisphere, from whoever draws its pictures: the global models."""
+    return _grids.far_ids(model_params(S), STATE_PARAMS) if S.id in FAR and not AREA and _draws("nh") else set()
+
 def _sig(run, ids):
     # run + map style only: adding a new map (like vorticity) must not throw away the hours already drawn for this run;
     # the new map simply starts with the next hours drawn and the next run.
@@ -3254,7 +3263,7 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=Fal
     # With processors to spare (one new hour, two or four of them) the hour's maps are shared out between them, so a fresh
     # hour is on the site in a fraction of the time. Maps that need the run's totals stay together: those are worked out once.
     np_ = procs or getattr(S, "procs", None) or os.cpu_count() or 2
-    gids = _grids.ids(model_params(S), getattr(S, "GRID", (1,) * 5)[4] < .06) if only is None and (AREA or _draws("conus")) else []
+    gids = _grids.ids(model_params(S), getattr(S, "GRID", (1,) * 5)[4] < .06) if only is None and (AREA or _draws("conus") or far_ids(S)) else []
     if S.id == "arome": gids = [g for g in gids if g != "k_thk"]
     parts = 1
     if split and todo and np_ >= 2 * len(todo) and len(ids) > 8:
@@ -3366,13 +3375,14 @@ def assemble(mid, outroot, run, cache, hrs):
         params.append(e)
     params += mlist
     nums = {g: sorted(r_["grid"]) for g, r_ in sorted(have.items()) if "grid" in r_}         # for pack.py only, which takes it out again
+    farn = {g: sorted(r_["gridnh"]) for g, r_ in sorted(have.items()) if "gridnh" in r_}
     if NUMBERS:                                                     # no pictures: a map is there when all its numbers are
         for p in PARAMS:
             if mid == "arome" and p["id"] == "ptype_d": continue                  # (that one is about the thickness)
             hs = [set(nums.get("x_" + p["id"] if g is _grids._X else g, ())) for g in _grids.MAPS.get(p["id"], [_grids._X]) if not (mid == "arome" and g == "k_thk")]
             if hs and set.intersection(*hs): params.append({"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "regions": {AREA: sorted(set.intersection(*hs))}})
     entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), **({"numbers": True} if NUMBERS else {}), "init": f"{run:%HZ %m/%d}", "ens": bool(getattr(S, "ens", False)), "ai": bool(getattr(S, "ai", False)), "long": bool(getattr(S, "long", False)), "sig": f"v{RENDER_VERSION}-" + "-".join(sorted(REGIONS))[:0] + str(sum(v["group"] != "Cities" for v in REGIONS.values())),
-             "regions": [{"id": k, "label": v["label"], "group": v["group"]} for k, v in REGIONS.items()], "params": params, **({"grid": nums} if nums else {})}
+             "regions": [{"id": k, "label": v["label"], "group": v["group"]} for k, v in REGIONS.items()], "params": params, **({"grid": nums} if nums else {}), **({"gridnh": farn} if farn else {})}
     if S.meteo:
         try: entry["meteo"] = write_meteo(mid, run, outroot, pbh)
         except Exception as e: notes.append(f"meteo json: {type(e).__name__}: {str(e)[:100]}")
