@@ -1,5 +1,5 @@
 """Grades every run against NOAA's measured temperature and precipitation maps (URMA) once the day has passed.
-Kept in R2: aimodel/score/{run}-{stage}.npz (what was forecast) and aimodel/scores.json (the grades)."""
+Kept in R2: aimodel/score/{run}-{stage}.{ending}.npz (what was forecast; the ending is lock.py's, because this is most of a run) and aimodel/scores.json (the grades)."""
 import io, json, time, numpy as np, eccodes, extra
 from datetime import datetime, timedelta
 from feeds import get, LAT, LON
@@ -38,11 +38,11 @@ def grade(z, h, T):
 def update(st, minutes=8):
     """Grade whatever can be graded now. Never stops a run from going out."""
     try:
-        end = time.time() + minutes * 60; S = json.loads(st.get("scores.json") or b"{}"); now = datetime.utcnow(); seen = {}; old = []; have = set(st.keys("score/"))
+        end = time.time() + minutes * 60; S = json.loads(st.get("scores.json") or b"{}"); now = datetime.utcnow(); seen = {}; old = []; have = set(st.keys("score/")); full = {k[6:16] for k in have if "-full." in k}
         for k in sorted(have):
-            tag = k[6:-4]; run = datetime.strptime(tag[:10], "%Y%m%d%H"); z = None
+            tag = k[6:].split(".")[0]; run = datetime.strptime(tag[:10], "%Y%m%d%H"); z = None
             if now - run > timedelta(days=17):           # graded; learn.py uses the fullest version of each run until day 45
-                if now - run > timedelta(days=45) or tag.endswith(("live", "early")) or (tag.endswith("first") and f"score/{tag[:10]}-full.npz" in have): old.append(k)
+                if now - run > timedelta(days=45) or tag.endswith(("live", "early")) or (tag.endswith("first") and tag[:10] in full): old.append(k)
                 continue
             for h in HOURS:
                 v = run + timedelta(hours=h)

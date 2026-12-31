@@ -202,7 +202,7 @@ def main():
     if len(R) == len(J.whole): towns.world(st, J, R, maps, more, STAGES)
     if J.fam and len(R) == len(J.whole): towns.members(st, J, maps)
     if st and len(R) == len(J.hours):
-        st.put(f"score/{run:%Y%m%d%H}-{stage}.npz", score.pack(J, R), "application/octet-stream"); score.update(st); recent.keep(st, run, R)
+        st.put(lock.name(f"{st.p}score/{run:%Y%m%d%H}-{stage}.npz")[len(st.p):], score.pack(J, R), "application/octet-stream"); score.update(st); recent.keep(st, run, R)
         try: import grade; M = {h: more.final(h) for h in J.hours}; grade.save(st, "cwxai", run, stage, J.hours, maps.LAT, maps.LON, lambda h: {"t": R[h]["t2"], "u": M[h].get("u10"), "v": M[h].get("v10"), "p": R[h]["pr"]})
         except Exception as e: print("not handed to the scorecard:", type(e).__name__, str(e)[:100], flush=True)
     around_done(); print("done in", round(time.time() - t), "s", flush=True)
