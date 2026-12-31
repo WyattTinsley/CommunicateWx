@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
+- **Our 16-day AI model draws rain to hour 60 with a network that sees the whole map.** It was trained overnight on a graphics card and looks at the GFS, Euro AI, HRRR and two ensembles together. In tests on 100 past runs it placed areas with half an inch of rain 2 to 6% better than the version before at five of six hours, the same at hour 60, and its average miss was smaller at all six.
 - **Social stats: a backup for Facebook.** When Facebook refuses the Page's key, the page goes back to the public numbers every 10 minutes and keeps trying the key (server/social.py). Its log now says Facebook's reason.
 - **CommunicateWeather One in a test copy of the iPhone app.** Our own model gets a tab with its 13 core models, the global, short-range and ensemble runs, and Plus with pretend purchases to try out. It goes to TestFlight only, as version 1.1.0; the App Store app and the Android app don't change (ios/model.js, ios/pretend.js).
 - **Sign in with Google or Apple, switched off.** One tap instead of an emailed code, so a rush of new people can't run into the email limit. The emailed code stays as a backup (server/plus.py, plus.html).
