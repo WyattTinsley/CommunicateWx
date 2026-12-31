@@ -55,6 +55,7 @@ openssl ts -reply -in 2026-12-31.digicert.tsr -text</code></pre>
     <li><strong>Snow.</strong> Our model has its own snowfall forecast. For the others we use 10 inches of snow per inch of water, the usual way on weather maps, which can be too much or too little. The National Weather Service forecasts snow itself. The locked files also have the Kuchera method where we have it.</li>
     <li><strong>One point per town.</strong> A model's number is for its grid square near the airport, which can be miles wide.</li>
     <li><strong>We have two models in this,</strong> a 16-day one and a short-range one. When we say "our AI model" we mean the 16-day one.</li>
+    <li><strong>A mix is graded on its own.</strong> From December 31, 2026 we also lock the plain average of our 16-day model and the Weather Service for highs and lows. It has its own line and never counts as our model alone. It has no rain or snow, because there the Weather Service by itself did as well in our test.</li>
     <li><strong>Our model uses the others.</strong> It learns from the GFS, the European models and more, and combines them. It couldn't exist without the public forecasts it's graded against.</li>
     <li><strong>These are 114 airports,</strong> not the whole country, and one week is a small sample.</li>
   </ul>

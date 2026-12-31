@@ -3,6 +3,12 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## December 31, 2026
+
+- **Our 16-day AI model no longer uses any Google data.** NOAA's new 2-mile ensemble and the Euro AI ensemble took its place, with a second training step that weighs them. In tests on 100 past runs the next day's temperature miss is 6% smaller than without them. Rain is a little better placed than without Google, but still a step behind the version that had it.
+- **Each run of our 16-day AI model is now made once and left alone.** It comes out four times a day, about seven hours after the run time, with everything in it. Before, a run went online early and was redrawn up to three times.
+- **A new line on the report card:** the plain average of our 16-day model and the Weather Service for highs and lows, locked every evening and graded like the rest.
+
 ## December 30, 2026
 
 - **The coffee buttons work again.** The Buy Me a Coffee page moved to buymeacoffee.com/communicateweather and the old address stopped working, so the buttons on every page, About, Home and the phone app now use the new one. The Terms cover memberships and shop items there.
