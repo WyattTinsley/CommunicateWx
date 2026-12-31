@@ -190,9 +190,11 @@ def request(s3):
         subprocess.run(["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=alerts.communicatewx.com", "-keyout", str(k), "-out", str(r)], check=True, capture_output=True, umask=0o077)
     s3.put_object(Bucket=alerts_key.BUCKET, Key="srv/alerts/request.pem", Body=r.read_bytes(), ContentType="text/plain", CacheControl="no-store")
 
+class Web(http.server.ThreadingHTTPServer): request_queue_size = 256      # Python's own 5 turns people away when many arrive in the same second
+
 def serve(store):
     """Cloudflare talks to this over HTTPS and checks the certificate (its "Full (strict)" setting)."""
-    Signup.store = store; web = http.server.ThreadingHTTPServer(("", PORT), Signup)
+    Signup.store = store; web = Web(("", PORT), Signup)
     c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.minimum_version = ssl.TLSVersion.TLSv1_2; c.load_cert_chain(CERT, STATE / "alerts-tls.pem"); web.socket = c.wrap_socket(web.socket, server_side=True, do_handshake_on_connect=False)
     threading.Thread(target=web.serve_forever, daemon=True).start()
 

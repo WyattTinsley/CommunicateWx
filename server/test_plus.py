@@ -4,10 +4,10 @@ os.environ["CWX_STATE"] = tempfile.mkdtemp(); os.environ["ALERTS_PORT"] = "18444
 import alerts, alerts_key, plus, plus_key
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec, utils
+from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa, utils
 
 SECRET = "whsec_test"; NOW = int(time.time()); DAY = 86400
-CONF = {"on": True, "stripe_product": "prod_plus", "stripe_links": ["plink_plus"], "apple_products": ["m", "y"], "bucket": "locked", "stripe_secret": SECRET, "mail_host": "", "mail_port": 587, "mail_from": ""}
+CONF = {"on": True, "stripe_product": "prod_plus", "stripe_links": ["plink_plus"], "apple_products": ["m", "y"], "google": "g-client", "apple": "a-client", "bucket": "locked", "stripe_secret": SECRET, "mail_host": "", "mail_port": 587, "mail_from": ""}
 
 def cert(name, key, by=None, bykey=None, ca=True, oid=None):
     n = lambda x: x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, x)]); at = dt.datetime.now(dt.timezone.utc)
@@ -40,16 +40,28 @@ class R2:
     def delete_object(self, Bucket, Key): self.f.pop((Bucket, Key))
     def list_objects_v2(self, Bucket, Prefix): return {"Contents": [1]} if (Bucket, Prefix) in self.f else {}
 
+class Who:
+    """Stands in for Google's and Apple's sign-in."""
+    def __init__(self, kid="k1"): self.key = rsa.generate_private_key(65537, 2048); self.kid = kid; self.asked = 0
+    def keys(self, url=None):
+        self.asked += 1; n = self.key.public_key().public_numbers(); b = lambda x: base64.urlsafe_b64encode(x).rstrip(b"=").decode(); return [{"kty": "RSA", "kid": self.kid, "n": b(n.n.to_bytes(256, "big")), "e": b(n.e.to_bytes(3, "big"))}]
+    def sign(self, nonce, sub="1", w="google", head=None, **k):
+        b = lambda x: base64.urlsafe_b64encode(x).rstrip(b"=").decode(); now = int(time.time())
+        j = {"iss": plus.IDP[w][0][0], "aud": CONF[w], "sub": sub, "iat": now, "exp": now + 600, "nonce": nonce, **k}; s = b(json.dumps({"alg": "RS256", "kid": self.kid, **(head or {})}).encode()) + "." + b(json.dumps(j).encode())
+        return s + "." + b(self.key.sign(s.encode(), padding.PKCS1v15(), hashes.SHA256()))
+WHO = Who()
+
 def signed(ev, secret=SECRET, t=None):
     body, t = json.dumps(ev).encode(), str(t or int(time.time())); return body, f"t={t},v1={'0' * 64},v1={hmac.new(secret.encode(), t.encode() + b'.' + body, hashlib.sha256).hexdigest()},v0=x"
 
 class T(unittest.TestCase):
     def setUp(self):
-        self.s3 = R2(); self.p = p = plus.Plus(":memory:", CONF, self.s3, SHOP.root); self.sent = []; p.post = lambda to, c: self.sent.append((to, c))
+        self.s3 = R2(); self.p = p = plus.Plus(":memory:", CONF, self.s3, SHOP.root); self.sent = []; p.post = lambda to, c: self.sent.append((to, c)); p.keys.get = WHO.keys
     def no(self, why, f, *a):
         with self.assertRaises(plus.No) as e: f(*a)
         self.assertEqual(e.exception.why, why)
     def login(self, email="a@b.co"): self.p.code({"email": email}); return self.p.signin({"email": email, "code": self.sent[-1][1]})["token"]
+    def tap(self, w="google", by=WHO, **k): a = self.p.start({}); return self.p.idp({"with": w, "key": a["key"], "id_token": by.sign(a["nonce"], w=w, **k)})
     def plan(self, status="active", kind="updated", at=0, days=30, product="prod_plus", start=0, **k):
         self.p.stripe(*signed({"type": "customer.subscription." + kind, "created": NOW + at, "data": {"object": {"id": "sub_1", "status": status, "items": {"data": [{"price": {"product": product}, "current_period_end": NOW + days * DAY, "current_period_start": NOW + start * DAY}]}, **k}}}))
     def checkout(self, email="a@b.co", link="plink_plus", ref=None):
@@ -72,6 +84,29 @@ class T(unittest.TestCase):
     def test_devices(self):
         a = self.p.person("a@b.co"); T = [self.p.device(person=a) for _ in range(9)]; self.no("signin", self.p.me, {"token": T[0]}); self.p.me({"token": T[1]}); self.p.me({"token": T[8]})
         for t in ("", None, 5, "x" * 43): self.no("signin", self.p.me, {"token": t})
+
+    # ---- Google and Apple
+    def test_google(self):
+        a = self.tap(email="A@gmail.com", email_verified=True); self.assertEqual((a["email"], a["with"], a["plus"]), ("a@gmail.com", ["google"], False)); self.assertEqual(self.tap(email="a@gmail.com", email_verified=True)["id"], a["id"]); self.assertEqual(self.sent, [])
+        self.assertEqual(self.p.me({"token": self.login("a@gmail.com")})["id"], a["id"])      # the same address by code is the same account
+        self.checkout("card@b.co", ref=a["id"]); self.plan(); self.assertTrue(self.on(a["token"])); self.assertTrue(self.tap()["plus"])
+        self.assertTrue(self.p.apple({"jws": SHOP.buy(), "token": self.tap("google", sub="7")["token"]})["plus"])
+    def test_google_doesnt_take_over(self):
+        mine = self.p.me({"token": self.login("a@work.co")})["id"]
+        for i, k in enumerate(({"email": "a@work.co", "email_verified": True}, {"email": "a@work.co", "email_verified": False, "hd": "work.co"}, {"email": "a@work.co"})): self.assertNotEqual(self.tap(sub=f"x{i}", **k)["id"], mine)
+        self.assertEqual(self.tap(sub="y", email="a@work.co", email_verified=True, hd="work.co")["id"], mine)
+    def test_apple_id(self):
+        a = self.tap("apple"); self.assertEqual((a["email"], a["with"]), (None, ["apple"])); self.assertEqual(self.tap("apple")["id"], a["id"]); self.assertNotEqual(self.tap("google")["id"], a["id"])
+        self.p.delete({"token": a["token"]}); self.no("signin", self.p.me, {"token": a["token"]}); self.assertNotIn("apple:1", "\n".join(self.p.db.iterdump())); self.assertNotEqual(self.tap("apple")["id"], a["id"])
+    def test_idp_fakes(self):
+        a = self.p.start({}); go = lambda t, **k: self.p.idp({"with": "google", "key": a["key"], "id_token": t, **k}); other = Who()
+        for t in (other.sign(a["nonce"]), WHO.sign("x"), WHO.sign(a["key"]), WHO.sign(a["nonce"], w="apple"), WHO.sign(a["nonce"], aud="else"), WHO.sign(a["nonce"], aud=["g-client"]), WHO.sign(a["nonce"], iss="https://evil"), WHO.sign(a["nonce"], exp=NOW - 9), WHO.sign(a["nonce"], iat=NOW - 1000), WHO.sign(a["nonce"], iat=NOW + 999), WHO.sign(a["nonce"], sub=""), WHO.sign(a["nonce"], head={"alg": "none"}), WHO.sign(a["nonce"], head={"alg": "HS256"}), WHO.sign(a["nonce"], head={"kid": "zz"}), WHO.sign(a["nonce"])[:-5] + "AAAAA", "", "a.b.c", "x" * 9000): self.no("signature", go, t)
+        good = WHO.sign(a["nonce"]); go(good); self.no("expired", go, good); self.no("with", self.p.idp, {"with": "facebook", "key": "x", "id_token": good}); self.p.conf = {**CONF, "google": ""}; self.no("with", go, good)
+    def test_idp_keys(self):
+        n = WHO.asked; self.tap(); self.tap(); self.assertEqual(WHO.asked, n + 1); new = Who("k2"); self.p.keys.get = new.keys
+        self.no("signature", lambda: self.tap(by=new)); at, K = self.p.keys.have["google"]; self.p.keys.have["google"] = (at - 61, K); self.tap(by=new)      # new keys are looked up, at most once a minute
+        def down(url): raise OSError
+        self.p.keys.get = down; at, K = self.p.keys.have["google"]; self.p.keys.have["google"] = (at - 4000, K); self.tap(by=new); self.p.keys.have = {}; self.no("keys", lambda: self.tap(by=new))
 
     # ---- Stripe
     def test_stripe_buys_and_cancels(self):

@@ -1,6 +1,8 @@
 """Plus: who has paid for our own AI model. OFF until server/plus.json says "on": true; while it is off every /v1/plus/ address answers 404 and nothing is stored.
 
 It runs inside alerts.py's HTTPS server (alerts.communicatewx.com:8443). Everything is a POST with JSON in and out:
+  /v1/plus/start   {}                      a one-time number for a Google or Apple sign-in
+  /v1/plus/idp     {"with", "key", "id_token"}   what Google or Apple signed about who this is; gives this phone or browser its token. Nothing is emailed, so a rush of people can't run into a limit
   /v1/plus/code    {"email"}               emails a 6-digit code that works for 10 minutes
   /v1/plus/signin  {"email", "code"}       gives this phone or browser its token
   /v1/plus/apple   {"jws", "token"?}       a purchase the iPhone app made (StoreKit 2's signed transaction). Works without an email; with a token it joins that account
@@ -10,18 +12,19 @@ It runs inside alerts.py's HTTPS server (alerts.communicatewx.com:8443). Everyth
   /v1/plus/delete  {"token", "sure"?}      deletes the account
   /v1/plus/stripe, /v1/plus/apple-note     Stripe and Apple telling us about payments, renewals, cancelled plans and refunds
 
-Kept in STATE/plus.db: an email address, the payment's number at Stripe or Apple and until when it is paid. No names, no cards. Tokens and codes are kept only as hashes.
+Kept in STATE/plus.db: an email address (none with Apple), Google's or Apple's number for the person, the payment's number at Stripe or Apple and until when it is paid. No names, no cards. Tokens and codes are kept only as hashes.
 Money is only believed when Stripe's or Apple's signature on it is right. To refund someone on Stripe, cancel the subscription right away there too: that is what ends Plus.
 The product numbers and the switch are in server/plus.json; the two secrets come sealed through server/plus_key.py.
 Tests: python server/test_plus.py"""
-import base64, datetime as dt, hashlib, hmac, json, os, pathlib, re, secrets, smtplib, sqlite3, ssl, threading, time
+import base64, datetime as dt, hashlib, hmac, json, os, pathlib, re, secrets, smtplib, sqlite3, ssl, threading, time, urllib.request
 from email.message import EmailMessage
 
 HERE = pathlib.Path(__file__).parent
 BUNDLE = "com.communicateweather.app"
 APPLE_ROOT = "63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179"      # Apple Root CA - G3, SHA-256, from support.apple.com/en-ae/149945
-DAY = 86400; CODE_TIME = 600; TRIES = 5; CODES_HOUR = 5; MAILS_DAY = 400; DEVICES = 8; IDLE = 180 * DAY; LINK_TIME = 3600
+DAY = 86400; CODE_TIME = 600; TRIES = 5; CODES_HOUR = 5; MAILS_DAY = 400; FRESH = 900; DEVICES = 8; IDLE = 180 * DAY; LINK_TIME = 3600
 KEYS = re.compile(r"(aimodel|aimodel-hr)/[A-Za-z0-9_./-]{1,200}")
+IDP = {"google": (("https://accounts.google.com", "accounts.google.com"), "https://www.googleapis.com/oauth2/v3/certs"), "apple": (("https://appleid.apple.com",), "https://appleid.apple.com/auth/keys")}      # who signs, and their public keys
 OVER = 1 << 62                                         # the time stamp of a Stripe plan that has ended: nothing later can bring that one back
 P = None                                               # the running Plus, or None while it is off
 
@@ -64,18 +67,58 @@ def apple_signed(jws, root=APPLE_ROOT):
     except Exception: raise No(400, "signature")
 
 
+class Keys:
+    """Google's and Apple's public keys, kept for an hour. A key we haven't seen asks for them again, at most once a minute."""
+    def __init__(self): self.have, self.lock = {}, threading.Lock()
+    @staticmethod
+    def get(url):
+        with urllib.request.urlopen(url, timeout=8) as r: return json.loads(r.read(200000))["keys"]
+    def find(self, who, kid):
+        with self.lock:
+            at, K = self.have.get(who, (0, {})); old = time.time() - at
+            if old > 3600 or kid not in K and old > 60:
+                try: K = {k["kid"]: k for k in self.get(IDP[who][1]) if k.get("kty") == "RSA"}; self.have[who] = (time.time(), K)
+                except Exception as x:
+                    log(f"{who}'s keys didn't load, failed:", type(x).__name__)
+                    if kid not in K: raise No(503, "keys")
+                    self.have[who] = (time.time() - 3540, K)      # the ones we have still work: try again in a minute
+        if kid not in K: raise No(400, "signature")
+        return K[kid]
+
+def idp_signed(who, token, key, aud, keys):
+    """What Google or Apple signed about a person: for this site, just now, and for the sign-in that was started with this key."""
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding, rsa
+    b = lambda x: base64.urlsafe_b64decode(x + "=" * (-len(x) % 4))
+    try:
+        if len(token) > 8000: raise ValueError("size")
+        head, body, sig = token.split("."); H, J = json.loads(b(head)), json.loads(b(body))
+        if H["alg"] != "RS256": raise ValueError("alg")
+        k = keys.find(who, str(H["kid"])); n, e = (int.from_bytes(b(k[x]), "big") for x in "ne")
+        rsa.RSAPublicNumbers(e, n).public_key().verify(b(sig), f"{head}.{body}".encode(), padding.PKCS1v15(), hashes.SHA256()); now = time.time()
+        if J["iss"] not in IDP[who][0] or not aud or J["aud"] != aud or not J["sub"] or J["exp"] < now or not now - FRESH < J["iat"] < now + 120: raise ValueError("claims")
+        if not hmac.compare_digest(str(J["nonce"]).encode(), h(key).encode()): raise ValueError("nonce")
+        return J
+    except No: raise
+    except Exception: raise No(400, "signature")
+
+
 # ------------------------------------------------------------------ who has paid
 class Plus:
     def __init__(self, path, conf, s3=None, root=APPLE_ROOT):
-        self.conf, self.s3, self.root, self.lock = conf, s3, root, threading.RLock()
+        self.conf, self.s3, self.root, self.lock, self.keys = conf, s3, root, threading.RLock(), Keys()
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
-        self.db.executescript("""PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON;
-            CREATE TABLE IF NOT EXISTS person(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, at INTEGER NOT NULL);
+        self.db.executescript("""PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA secure_delete=ON;
+            CREATE TABLE IF NOT EXISTS person(id TEXT PRIMARY KEY, email TEXT UNIQUE, at INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS way(id TEXT PRIMARY KEY, person TEXT NOT NULL, email TEXT);
+            CREATE TABLE IF NOT EXISTS used(hash TEXT PRIMARY KEY, at INTEGER NOT NULL);
+            CREATE INDEX IF NOT EXISTS way_person ON way(person);
             CREATE TABLE IF NOT EXISTS code(email TEXT PRIMARY KEY, hash TEXT NOT NULL, at INTEGER NOT NULL, tries INTEGER NOT NULL);
-            CREATE TABLE IF NOT EXISTS mail(email TEXT, at INTEGER);
+            CREATE TABLE IF NOT EXISTS mail(email TEXT, at INTEGER); CREATE INDEX IF NOT EXISTS mail_email ON mail(email, at);
             CREATE TABLE IF NOT EXISTS device(hash TEXT PRIMARY KEY, person TEXT, sub TEXT, at INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS sub(id TEXT PRIMARY KEY, person TEXT, renews INTEGER);
-            CREATE TABLE IF NOT EXISTS paid(id TEXT PRIMARY KEY, sub TEXT NOT NULL, until INTEGER NOT NULL, stamp INTEGER NOT NULL);""")
+            CREATE TABLE IF NOT EXISTS paid(id TEXT PRIMARY KEY, sub TEXT NOT NULL, until INTEGER NOT NULL, stamp INTEGER NOT NULL);
+            CREATE INDEX IF NOT EXISTS device_person ON device(person); CREATE INDEX IF NOT EXISTS device_sub ON device(sub); CREATE INDEX IF NOT EXISTS sub_person ON sub(person); CREATE INDEX IF NOT EXISTS paid_sub ON paid(sub);""")
 
     def run(self, sql, *a):
         with self.lock: return self.db.execute(sql, a).fetchall()
@@ -102,8 +145,8 @@ class Plus:
 
     def state(self, person, sub):
         r = self.run("SELECT s.id, s.renews, MAX(p.until) FROM sub s JOIN paid p ON p.sub=s.id WHERE s.person=? OR s.id=? GROUP BY s.id ORDER BY 3 DESC LIMIT 1", person, sub)
-        email = self.run("SELECT email FROM person WHERE id=?", person); on = bool(r) and r[0][2] + (2 * DAY if r[0][0][0] == "s" else 0) > time.time()      # Stripe charges a renewal up to a day after the old month ends
-        return {"plus": on, "until": r[0][2] if on else None, "renews": None if not on or r[0][1] is None else bool(r[0][1]), "via": ("apple" if r[0][0][0] == "a" else "stripe") if on else None, "email": email[0][0] if email else None, "id": person}      # the id goes with them to the payment page (client_reference_id)
+        email = self.run("SELECT email FROM person WHERE id=? AND email IS NOT NULL UNION ALL SELECT email FROM way WHERE person=? AND email IS NOT NULL", person, person); W = self.run("SELECT id FROM way WHERE person=? ORDER BY rowid DESC", person); on = bool(r) and r[0][2] + (2 * DAY if r[0][0][0] == "s" else 0) > time.time()      # Stripe charges a renewal up to a day after the old month ends
+        return {"plus": on, "until": r[0][2] if on else None, "renews": None if not on or r[0][1] is None else bool(r[0][1]), "via": ("apple" if r[0][0][0] == "a" else "stripe") if on else None, "email": email[0][0] if email else None, "with": [w[0].partition(":")[0] for w in W], "id": person}      # the id goes with them to the payment page (client_reference_id)
 
     # ---- signing in
     @staticmethod
@@ -111,6 +154,26 @@ class Plus:
         x = x.strip().lower() if isinstance(x, str) else ""
         if len(x) > 254 or not re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", x): raise No(400, "email")
         return x
+
+    def start(self, j):
+        """The page keeps the key and sends the nonce along to Google or Apple, who sign it: a sign-in that somebody else started can't be used here."""
+        k = secrets.token_urlsafe(32); return {"key": k, "nonce": h(k)}
+
+    def idp(self, j):
+        w, key = j["with"], str(j["key"])
+        if w not in IDP or not self.conf.get(w): raise No(400, "with")
+        J = idp_signed(w, str(j["id_token"]), key, self.conf[w], self.keys); now = int(time.time()); way = f"{w}:{J['sub']}"; e = None
+        if J.get("email") and J.get("email_verified") in (True, "true"):
+            try: e = self.email(J["email"])
+            except No: pass
+        with self.lock:
+            if self.run("SELECT 1 FROM used WHERE hash=?", h(key)): raise No(400, "expired")
+            self.run("INSERT INTO used VALUES(?,?)", h(key), now); r = self.run("SELECT person FROM way WHERE id=?", way)
+            if r: p = r[0][0]
+            elif e and w == "google" and (e.endswith("@gmail.com") or J.get("hd")): p = self.person(e)      # the only addresses Google runs itself, so only these join an account made with an emailed code
+            else: p = secrets.token_hex(12); self.run("INSERT INTO person VALUES(?,NULL,?)", p, now)
+            self.run("INSERT INTO way VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET email=COALESCE(excluded.email, email)", way, p, e)
+        return {"token": self.device(person=p), **self.state(p, None)}
 
     def code(self, j):
         e = self.email(j["email"]); now = int(time.time()); c = f"{secrets.randbelow(10 ** 6):06d}"
@@ -142,7 +205,7 @@ class Plus:
     def out(self, j): self.run("DELETE FROM device WHERE hash=?", h(str(j["token"]))); return {}
 
     def delete(self, j):
-        """Deletes the email and signs every device out. A Stripe plan would go on charging, so that has to be cancelled first, or the person has to say they are sure."""
+        """Deletes the email, or the Google or Apple sign-in, and signs every device out. A Stripe plan would go on charging, so that has to be cancelled first, or the person has to say they are sure."""
         p, _ = self.who(j["token"])
         if not p: return self.out(j)
         s = self.state(p, None)
@@ -150,7 +213,7 @@ class Plus:
         with self.lock:
             e = self.run("SELECT email FROM person WHERE id=?", p)[0][0]
             for t in ("code", "mail"): self.run(f"DELETE FROM {t} WHERE email=?", e)
-            self.run("UPDATE sub SET person=NULL WHERE person=?", p); self.run("DELETE FROM device WHERE person=?", p); self.run("DELETE FROM person WHERE id=?", p)
+            self.run("UPDATE sub SET person=NULL WHERE person=?", p); self.run("DELETE FROM device WHERE person=?", p); self.run("DELETE FROM way WHERE person=?", p); self.run("DELETE FROM person WHERE id=?", p)
         return {}
 
     # ---- payments
@@ -222,14 +285,14 @@ class Plus:
 
     def tidy(self):
         """Twice a day: drops what is no longer needed, and keeps a copy of the payments in the locked storage in case this machine is lost."""
-        now = int(time.time()); self.run("DELETE FROM code WHERE at<?", now - CODE_TIME); self.run("DELETE FROM device WHERE at<?", now - IDLE)
+        now = int(time.time()); self.run("DELETE FROM code WHERE at<?", now - CODE_TIME); self.run("DELETE FROM device WHERE at<?", now - IDLE); self.run("DELETE FROM used WHERE at<?", now - 2 * FRESH)
         if self.s3 and self.conf["bucket"]:
             copy = sqlite3.connect(":memory:"); self.db.backup(copy); data = "\n".join(copy.iterdump()).encode(); copy.close()
             self.s3.put_object(Bucket=self.conf["bucket"], Key="backup/plus.sql", Body=data)
 
 
 # ------------------------------------------------------------------ the web part, called by alerts.py
-LIMIT = {"code": 10, "signin": 30, "apple": 60, "me": 600, "files": 600, "out": 60, "delete": 20}      # an hour from one address
+LIMIT = {"start": 300, "idp": 300, "code": 10, "signin": 30, "apple": 60, "me": 600, "files": 600, "out": 60, "delete": 20}      # an hour from one address
 
 def answer(web, code, j):
     b = json.dumps(j, separators=(",", ":")).encode(); web.send_response(code)
