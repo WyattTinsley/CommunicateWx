@@ -50,7 +50,7 @@ const ownGet=async()=>{const c=await(ownAt=ownAt||fetch("/cdn-cgi/trace").then(r
   return {models:L}};   // our own AI model and its short-range version (scripts/blend/run.py and hires.py)
 const hasPlus=()=>{try{return!!localStorage.getItem("cwx.plus")}catch(e){return false}},plusUrl=async k=>{if(!window.PLUS)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="plusid.js";s.onload=ok;s.onerror=no;document.head.append(s)});return PLUS.url(k)},
   plusHours=X=>{if(X.more&&hasPlus())X.h={...X.h,...X.more};return X};
-const ownOn=()=>["models","meteo"].includes(document.body.dataset.page);
+const ownOn=()=>["models","meteo","one","pricing"].includes(document.body.dataset.page);
 const EU_IDS=["gfs","ifs"],isEu=r=>/^eu(_|$)/.test(r||""),euGet=(id,x="")=>fetch(`https://maps.communicatewx.com/eu/live/lane-${id}${x}.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
 // Until a real photo.jpg is added, show initials in the photo's frame instead of an empty box
 function photoFallback(sel){document.querySelectorAll(sel).forEach(i=>{i.loading="eager";const sw=()=>{if(!i.isConnected)return;const d=h("div",{class:i.className+" photofb","aria-label":i.alt,role:"img",text:(i.alt||"").split(/\s+/).map(w=>w[0]||"").join("").slice(0,2)});i.replaceWith(d)};
@@ -727,7 +727,7 @@ function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const p
   const barH=()=>{const t=imBox.getBoundingClientRect().top+scrollY;if(IM.on)document.documentElement.style.setProperty("--bar",Math.round(t)+"px")};new ResizeObserver(barH).observe(document.querySelector(".top"));addEventListener("resize",barH);
   const mark=()=>{document.documentElement.classList.toggle("im-on",IM.on)};
   async function goInter(o){if(IM.on&&!o)return;stop();const hash0=location.hash;IM.on=true;mark();
-    try{if(!window.openInteractive)await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="imap.js?v="+(((document.querySelector('script[src^="app.js"]')||{}).src||"").split("?v=")[1]||"");sc.onload=ok;sc.onerror=no;document.head.append(sc)});
+    try{await imLoad();
       const M1=await window.openInteractive(imBox,o||{model:S.m.id,map:S.p,when:Date.parse(S.m.run+"Z")+S.f*3600e3,...(S.m.area?{area:S.m.area,place:(S.m.regions.find(r=>r.id===S.r)||{}).label}:{})},()=>IM.on,srcUrl,EU);IM.map=M1}
     catch(err){console.error(err);IM.on=false;mark();history.replaceState(null,"",o?"#":hash0);if(IM.stale){IM.stale=false;setView()}toast("The new map did not load in this browser. Here are the old maps.")}}
   app.append(h("h1",{text:"Models"}),swEl,mtabs2,imBox,h("div",{class:"vwrap modwrap"},[left,h("div",{class:"vmid"},[tipEl,selbar,optbar,bar,stage]),right]));
@@ -1261,6 +1261,13 @@ async function whatsNew(){const box=document.getElementById("wnList");if(!box)re
     L.forEach(d=>d.items.forEach(x=>{if(x[0]==="fix")x[0]="fixed"}));box.replaceChildren(...L.map(d=>h("article",{class:"wn-day"},[h("h2",{text:new Date(d.date+"T12:00:00").toLocaleDateString([],{weekday:"long",month:"long",day:"numeric",year:"numeric"})}),
       ...["new","improved","fixed"].filter(k=>d.items.some(x=>x[0]===k)).map(k=>h("div",{class:"wn-grp"},[h("h3",{class:"wn-tag wn-"+k,text:TAG[k]}),h("ul",{},d.items.filter(x=>x[0]===k).map(x=>h("li",{text:x[1]})))]))])))}
   catch(e){box.replaceChildren(h("p",{class:"note",text:"Couldn't load the list. Try again in a minute."}))}}
+const imLoad=async()=>{if(!window.openInteractive)await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="imap.js?v="+(((document.querySelector('script[src^="app.js"]')||{}).src||"").split("?v=")[1]||"");sc.onload=ok;sc.onerror=no;document.head.append(sc)});};
+// The interactive map with only our own model in it, inside another page (cwone.html, pricing.html). told(model, map) hears what is on it. Gives back a function that shows another map
+async function oneMap(host,map,told=()=>{}){
+  const get=async()=>{const m=await loadManifest();m.models=m.models.filter(x=>/^cwx(ai|hr|aiens)$/.test(x.id));if(!m.models.length)throw Error("no runs");M=m},src=()=>"cwone.html#about";
+  await get();await imLoad();const box=await window.openInteractive(host,{model:"cwxai",map,when:Date.now()+12*36e5,embed:told},()=>true,src);
+  setInterval(()=>{if(!document.hidden)get().then(()=>box.lists()).catch(()=>{})},3e5);
+  return map=>box.start({model:"cwxai",map})}
 async function hpThumb(m,r,p,f){const src=m.alt&&m.src&&m.src[r+"/"+p]?m.alt:m;
   const X=await fetch(`${src.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(src.v||"")}`).then(x=>x.json());const e=X.h[String(f)];if(!e)return null;
   const i=X.keys.indexOf(r+"/"+p),L=e[1];if(i<0||!L[i])return null;let o=0;for(let k=0;k<i;k++)o+=L[k];
