@@ -18,7 +18,7 @@ import r2read, verify
 from verify import get_json, put_json, PRE
 
 LEADS = 7
-NAMES = {"cwxai": "CommunicateWeather AI", "cwxhr": "CommunicateWeather AI Short Range", "nws": "National Weather Service", "gfs": "GFS", "ifs": "Euro", "aifs": "Euro AI",
+NAMES = {"cwxai": "CommunicateWeather AI", "cwxhr": "CommunicateWeather AI Short Range", "cwxnws": "CommunicateWeather AI and the Weather Service, combined", "nws": "National Weather Service", "gfs": "GFS", "ifs": "Euro", "aifs": "Euro AI",
          "aigfs": "AI GFS", "gefs": "GFS ensemble", "gdps": "Canadian", "ukmo": "UK Met Office", "hrrr": "HRRR", "rrfs": "RRFS"}
 CATS = ("hi", "lo", "pr", "sn")
 WET, SNOWY = .10, 1.0                       # a town and day counts for rain or snow when this much fell or any forecast had it
@@ -126,7 +126,7 @@ def newest_runs(read):
             if m.get("id") == mid: out[mid] = {t: [f"{base}/meteo/{mid}/{t}"] for t in m.get("mruns") or []}
     return out
 
-def collect(first, read, states, towns, nws=None):
+def collect(first, read, states, towns, nws=None, past=None):
     """{model: {"name", "run", "f": {town: {"hi": [7 days], ...}}}}: the newest forecast on file that covers the first day."""
     days = [first + k * DAY for k in range(LEADS)]; need = max(1, int(.6 * len(towns))); index = read(f"{PRE}index.json") or {}; runs = newest_runs(read); out, gfs = {}, {}
     def load(mid, tag, folders):
@@ -134,7 +134,7 @@ def collect(first, read, states, towns, nws=None):
             with ThreadPoolExecutor(12) as X: got = dict(zip(states, X.map(lambda st: read(f"{folder}/{st}.json"), states)))
             s = {i: series(got[st], i) for st, ids in states.items() if got[st] for i in ids}; s = {i: x for i, x in s.items() if x}
             if len(s) >= need: return s
-    for mid in ["gfs"] + [m for m in NAMES if m not in ("gfs", "nws")]:
+    for mid in ["gfs"] + [m for m in NAMES if m not in ("gfs", "nws", "cwxnws")]:
         tags = set(runs.get(mid, {})) | set(index.get(mid, []))
         if mid in verify.OWN and not tags & set(recent(first)): tags |= set(recent(first))      # no whole run online: the scorecard's copy
         for tag in sorted((t for t in tags if verify.tag_time(t) <= first + 5 * dt.timedelta(hours=1) and int(t[8:]) % 6 == 0), reverse=True)[:5]:
@@ -157,7 +157,19 @@ def collect(first, read, states, towns, nws=None):
         if "hi" in v[0]: f[i] = {k: [o.get(k) for o in v] for k in ("hi", "lo", "pr", "sn") if any(k in o for o in v)}
     if len(f) >= need: out["nws"] = {"name": NAMES["nws"], "run": None, "f": f}
     print(f"  nws: {len(f)} towns", flush=True)
+    if "nws" in out and "cwxai" in out: out["cwxnws"] = {"name": NAMES["cwxnws"], "run": out["cwxai"]["run"], "f": combined(first, out, past)}
     return out
+def combined(first, models, past):
+    """High and low from the Weather Service, ours and the other models, weighed by what the last six months taught (nwsmix.py). Halfway between the two if that can't be made."""
+    try:
+        import nwsmix; f = nwsmix.mix(first, models, *past); n = [abs(v - w) for i, x in f.items() for k in x for v, w in zip(x[k][:2], models["nws"]["f"][i][k]) if v is not None and w is not None]
+        if len(f) >= 60 and mean(n) < 5: print(f"  combined with the Weather Service: {len(f)} towns, {mean(n):.1f} F from it on average"); return f
+        print("  combined forecast looks wrong, halfway instead:", len(f), n and mean(n))
+    except Exception as e: print("  combined forecast not made, halfway instead:", type(e).__name__, str(e)[:120])
+    return both(models["cwxai"]["f"], models["nws"]["f"])
+def both(a, b):
+    """High and low halfway between two forecasts, for each town and day both have. No rain or snow: there the Weather Service alone did as well in the test, and a copy of it must not count twice when a storm is called."""
+    return {i: {k: [r_((x + y) / 2, 1) if x is not None and y is not None else None for x, y in zip(a[i][k], b[i][k])] for k in ("hi", "lo") if k in a[i] and k in b[i]} for i in a if i in b}
 def recent(first): return [(first - dt.timedelta(hours=6 * k)).strftime("%Y%m%d%H") for k in range(0, 5)]
 
 def nws_fetch(ids):
@@ -215,7 +227,14 @@ def stamp(data, base):
                 except Exception as e: print(f"  time stamp, {by}:", type(e).__name__, str(e)[:120], flush=True); time.sleep(4)
     return out
 
-def lock(now, led, read=None, nws=None, stamper=stamp):
+def before(led):
+    """day -> what was locked that evening, or None."""
+    F = {x["day"]: x["file"] for x in led[-40:]}; memo = {}
+    def get(d):
+        if d in F and d not in memo: b = get_raw(F[d]); memo[d] = json.loads(b) if b else None
+        return memo.get(d)
+    return get
+def lock(now, led, read=None, nws=None, stamper=stamp, truth=None):
     """Make today's lock if it's time and there is none. led: the list of locks, newest last (changed in place)."""
     read = read or r2read.get_json; first = now.replace(hour=0, minute=0, second=0, microsecond=0); key = f"{PRE}lock/{S(first)}.json"
     if now.hour >= 5: return
@@ -224,7 +243,7 @@ def lock(now, led, read=None, nws=None, stamper=stamp):
         if data is None:
             states, meta = verify.sample_states(read); towns = {i: [CITY.get(i) or m["n"], "OH" if i == "KCVG" else m["st"], m["lat"], m["lon"]] for i, m in sorted(meta.items())}
             if len(towns) < 60: print("no airport list; nothing locked"); return
-            models = collect(first, read, states, towns, nws); at = dt.datetime.utcnow() if stamper is stamp else now
+            models = collect(first, read, states, towns, nws, ((truth or {}).get, before(led))); at = dt.datetime.utcnow() if stamper is stamp else now
             if "gfs" not in models or len(models) < 5 or at >= first + dt.timedelta(hours=5): print("not enough forecasts to lock, or too late"); return
             open_ = [s for x in led[-4:] for s in x.get("storms", [])]
             J = {"about": "Every model's newest forecast on file when this was locked. hi, lo: degrees F. pr: rain and melted snow, inches. sn: snow, inches (10 to 1 where a model has no snowfall forecast of its own). sk: snow by the Kuchera method, not graded. One number per day. A day is 06 to 06 UTC. Rules: https://communicatewx.com/grading.html",
@@ -374,7 +393,7 @@ CITY = dict(zip("KABQ KALB KAMA KATL KAUS KAVL KBDL KBGR KBHM KBIL KBIS KBNA KBO
 
 def main():
     now = dt.datetime.utcnow(); led = get_json(f"{PRE}lock/index.json") or []; state = get_json(f"{PRE}proof_state.json") or {}
-    try: lock(now, led)
+    try: lock(now, led, truth=state.get("truth"))
     finally: put_json(f"{PRE}lock/index.json", led, cache="public, max-age=300")
     out = publish(dt.datetime.utcnow(), led, state); put_json(f"{PRE}proof_state.json", state, cache="no-cache"); put_json(f"{PRE}proof.json", out)
     print("weeks:", [(w["from"], len(w["graded"]), w["done"]) for w in out["weeks"]], "storms:", [(s["id"], s["done"]) for s in out["storms"]], "locks:", len(led))

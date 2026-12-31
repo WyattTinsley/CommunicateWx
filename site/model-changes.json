@@ -1,5 +1,17 @@
 [
  {
+  "date": "2026-12-31",
+  "title": "Google’s WeatherNext out, two ensembles in",
+  "added": true,
+  "say": "The next day’s temperature miss got 6% smaller in the test. Rain in the first 12 hours is a step behind the version with Google."
+ },
+ {
+  "date": "2026-12-31",
+  "title": "One run, made once",
+  "added": true,
+  "say": "Each run waits for all its data and isn’t redrawn. Leaving out the Euro cost 0.02° to day 5 in the test and up to 0.07° after that."
+ },
+ {
   "date": "2026-12-30",
   "title": "Its own wind in the short-range model",
   "added": true,

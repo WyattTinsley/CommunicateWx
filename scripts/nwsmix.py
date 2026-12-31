@@ -1,0 +1,54 @@
+"""Tomorrow's and the next day's high and low from the Weather Service, our 16-day model and four others, weighed by small trees.
+
+Learned from 180 evenings in July to December 2026 at the 114 towns of the report card (data: scripts/blend/data/nws-mix.json.gz, training: project
+files ai-blend/proof-test/train-mix.py). Every forecast first gets most of its own usual miss of the last 30 days taken out, town by town.
+Evenings after the ones each version learned from, average miss, Weather Service / halfway between it and ours / this: next day's high 2.00 / 1.80 / 1.69 F,
+low 2.19 / 2.01 / 1.93, two days ahead 2.32 / 2.04 / 1.92 and 2.34 / 2.14 / 2.08 (walk-forward-mix.py, same folder). From the third day on it is halfway between the Weather Service and ours.
+Plain Python on purpose: the evening lock must not depend on anything else."""
+import datetime as dt, functools, gzip, json, math, os
+USE = {0: ("cwxai", "aifs", "gfs", "hrrr", "ifs"), 1: ("cwxai", "aifs", "gfs", "ifs")}
+S = lambda d: d.strftime("%Y-%m-%d")
+@functools.lru_cache(None)
+def data():
+    with gzip.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "blend", "data", "nws-mix.json.gz"), "rt") as f: return json.load(f)
+def ask(T, x):
+    """Sum of trees. A tree: a number, or [which value, limit, tree if at or under the limit, tree if over]."""
+    s = 0
+    for t in T:
+        while isinstance(t, list): t = t[2] if x[t[0]] <= t[1] else t[3]
+        s += t
+    return s
+def misses(first, truth, locks):
+    """{(model, town, hi or lo, 0 or 1): 80% of its average miss} from the 30 days before the last one that's over. truth, locks: day -> what happened, that evening's file."""
+    old = data()["miss"]; A = {}
+    for back in range(2, 32):
+        day = first - back * dt.timedelta(days=1); T = truth(S(day)); O = old.get(S(day)) if not T else None
+        for lead in (0, 1):
+            if O:
+                for m, V in O.items():
+                    for i, v in V.items():
+                        for n, k in enumerate(("hi", "lo")):
+                            if (x := v[2 * n + lead]) is not None: A.setdefault((m, i, k, lead), []).append(x / 10)
+            L = locks(S(day - lead * dt.timedelta(days=1))) if T else None
+            for m in ("nws", *USE[0]) if L else ():
+                for i, f in (L["models"].get(m) or {"f": {}})["f"].items():
+                    for n, k in enumerate(("hi", "lo")):
+                        v = f.get(k); o = (T.get(i) or [None] * 4)[n]
+                        if v and v[lead] is not None and o is not None: A.setdefault((m, i, k, lead), []).append(v[lead] - o)
+    return {q: .8 * sum(v) / (len(v) + 5) for q, v in A.items()}
+def mix(first, models, truth, locks):
+    """{town: {"hi": [7 days], "lo": [7 days]}}. models: the evening's forecasts (proof.collect)."""
+    N, C = models["nws"]["f"], models["cwxai"]["f"]; out = {}; W = misses(first, truth, locks); D = data()["trees"]; clean = lambda m, i, k, l, x: x - W.get((m, i, k, l), 0)
+    for i in N:
+        if i not in C: continue
+        for k in ("hi", "lo"):
+            if k not in N[i] or k not in C[i]: continue
+            o = []
+            for l, (n, c) in enumerate(zip(N[i][k], C[i][k])):
+                if n is None or c is None: o.append(None); continue
+                if l > 1: o.append((n + c) / 2); continue
+                a = clean("nws", i, k, l, n); F = [clean("cwxai", i, k, l, c)]; h = (n + F[0]) / 2
+                for m in USE[l][1:]: v = ((models.get(m) or {"f": {}})["f"].get(i) or {}).get(k); F.append(clean(m, i, k, l, v[l]) if v and v[l] is not None else h)
+                A = [n, a, *F]; g = sum(A) / len(A); x = [n - h, a - h, *[y - h for y in F], math.sqrt(sum((y - g) ** 2 for y in A) / len(A)), h]; o.append(h + max(-6, min(6, ask(D[k][l], x))))
+            out.setdefault(i, {})[k] = [None if y is None else round(y, 1) for y in o]
+    return out
