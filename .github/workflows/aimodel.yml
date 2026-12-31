@@ -40,7 +40,9 @@ jobs:
         with: { python-version: "3.11" }
       - uses: actions/cache@v4
         with:
-          path: ${{ env.pythonLocation }}
-          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-ai3
+          path: |
+            ${{ env.pythonLocation }}
+            ~/.local/share/cartopy
+          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-ai4
       - run: pip install -q -r requirements.txt lightgbm omfiles onnxruntime
       - run: python -u scripts/blend/run.py "$STAGE" "$RUN" "$PREFIX"
