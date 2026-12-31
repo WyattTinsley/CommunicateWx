@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       mode: { type: choice, options: [key, check, setup, upload], default: check }
+      test: { type: boolean, default: false, description: 'The test copy: CommunicateWeather One with pretend purchases, as version 1.1.0. Only for TestFlight' }
 permissions:
   contents: read
 concurrency: { group: ios-release }
@@ -32,7 +33,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - run: python3 ios/prepare.py
+      - run: python3 ios/prepare.py ${{ inputs.test && '--test' || '' }}
       - name: Make the Xcode project
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip
@@ -47,7 +48,7 @@ jobs:
           set -o pipefail
           xcodebuild -version
           xcodebuild archive -project ios/CommunicateWeather.xcodeproj -scheme CommunicateWeather -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath app.xcarchive CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error|warning: |ARCHIVE" | tail -n 60
+            -archivePath app.xcarchive CURRENT_PROJECT_VERSION=${{ github.run_number }} ${{ inputs.test && 'MARKETING_VERSION=1.1.0' || '' }} CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error|warning: |ARCHIVE" | tail -n 60
           # Signing while building needs a registered iPhone, so it is built unsigned. This puts each part's permissions on it, and the
           # next step signs it with Apple's certificate and keeps them.
           APP=app.xcarchive/Products/Applications/CommunicateWeather.app

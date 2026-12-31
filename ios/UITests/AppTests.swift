@@ -23,6 +23,14 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(found, "never saw: \(part)")
     }
 
+    private func uvIsToday(_ zip: String) -> Bool {
+        let day = DateFormatter(); day.locale = Locale(identifier: "en_US_POSIX"); day.timeZone = TimeZone(identifier: "America/New_York"); day.dateFormat = "MMM/dd/yyyy"
+        let answer = expectation(description: "EPA"); var body = ""
+        URLSession.shared.dataTask(with: URL(string: "https://data.epa.gov/efservice/getEnvirofactsUVDAILY/ZIP/\(zip)/JSON")!) { d, _, _ in body = String(decoding: d ?? Data(), as: UTF8.self); answer.fulfill() }.resume()
+        wait(for: [answer], timeout: 70)
+        return body.lowercased().contains("\"" + day.string(from: Date()).lowercased() + "\"")
+    }
+
     func test1PickTownRadarAndReopen() {
         app.resetAuthorizationStatus(for: .location)
         app.launch()
@@ -63,7 +71,8 @@ final class AppTests: XCTestCase {
         sleep(6)
         shot("2 today")
         app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Air'")).firstMatch.tap()
-        see("Highest UV today")
+        // The EPA posts the day's number some hours after midnight, and until then the app must not show yesterday's
+        if uvIsToday("14201") { see("Highest UV today") } else { sleep(8); XCTAssertFalse(text("Highest UV today").exists, "an old UV number is showing") }
         shot("2d air")
         app.webViews.buttons["Today"].firstMatch.tap()
         app.webViews.buttons["Forecast"].firstMatch.tap()
@@ -146,5 +155,40 @@ final class AppTests: XCTestCase {
         app.webViews.switches["Forecast changed"].firstMatch.tap()
         sleep(3)
         shot("9 alert settings")
+    }
+
+    /// CommunicateWeather One and Plus. Only in the test copy (prepare.py --test), where purchases and sign-in are pretend.
+    func test4OneAndPlus() throws {
+        app.launch()
+        let web = app.webViews
+        func tap(_ label: String) {
+            let b = web.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 40), "no button: \(label)")
+            b.tap()
+        }
+        guard web.buttons["CW One"].firstMatch.waitForExistence(timeout: 40) else { throw XCTSkip("CommunicateWeather One isn't in this copy") }
+        tap("CW One")
+        see("Core models", 90)
+        XCTAssertTrue(web.images.matching(NSPredicate(format: "label BEGINSWITH 'Precipitation Type'")).firstMatch.waitForExistence(timeout: 90), "no map")
+        shot("10 one")
+        tap("2 m Temp"); sleep(5); shot("11 temperature")
+        tap("Short range"); sleep(20); shot("12 short range")
+        tap("Ensemble")
+        see("The ensemble is in Plus", 90)
+        shot("13 ensemble locked")
+        tap("See Plus")
+        see("$29.99 a year")
+        shot("14 plus")
+        tap("Subscribe")
+        tap("Pretend to pay")
+        see("Paid through")
+        shot("15 plus is on")
+        tap("Continue with Google")
+        tap("Continue as tester")
+        see("tester@example.com")
+        shot("16 signed in")
+        tap("Open CommunicateWeather One")
+        XCTAssertTrue(web.images.matching(NSPredicate(format: "label BEGINSWITH '2 m Temperature'")).firstMatch.waitForExistence(timeout: 90), "the ensemble didn't open")
+        shot("17 ensemble open")
     }
 }

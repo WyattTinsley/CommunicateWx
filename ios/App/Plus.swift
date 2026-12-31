@@ -1,4 +1,5 @@
 #if PLUS
+import AuthenticationServices
 import StoreKit
 import UIKit
 
@@ -46,6 +47,28 @@ enum Plus {
     @MainActor static func manage(in scene: UIWindowScene?) async throws {
         guard let scene else { throw Problem.missing }
         try await AppStore.showManageSubscriptions(in: scene)
+    }
+
+    /// Google's or Apple's own sign-in page, in the sheet iPhones have for it. It ends at communicatewx.com/plus.html, which hands the answer back to this app; our server checks who signed it.
+    @MainActor static func signIn(_ address: String, over window: UIWindow?) async throws -> String {
+        guard let url = URL(string: address), url.scheme == "https", ["accounts.google.com", "appleid.apple.com"].contains(url.host ?? ""), let window else { throw Problem.missing }
+        let host = Anchor(window)
+        return try await withCheckedThrowingContinuation { done in
+            let s = ASWebAuthenticationSession(url: url, callbackURLScheme: "communicatewx") { back, error in
+                host.session = nil
+                if let part = back.flatMap({ URLComponents(url: $0, resolvingAgainstBaseURL: false)?.percentEncodedFragment }) { done.resume(returning: part) }
+                else { done.resume(throwing: (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin ? Problem.cancelled : Problem.missing) }
+            }
+            s.presentationContextProvider = host
+            host.session = s   // both stay alive until the sheet closes
+            if !s.start() { host.session = nil; done.resume(throwing: Problem.missing) }
+        }
+    }
+    private final class Anchor: NSObject, ASWebAuthenticationPresentationContextProviding {
+        let window: UIWindow
+        var session: ASWebAuthenticationSession?
+        init(_ w: UIWindow) { window = w }
+        func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { window }
     }
 
     /// Renewals and approvals that arrive while the app is open or closed: marks them as received.

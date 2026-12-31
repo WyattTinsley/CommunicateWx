@@ -7,6 +7,8 @@ so it can be tried without an iPhone app. The site build runs it, so it always h
 
 python ios/prepare.py --plus   the iPhone copy with our AI model's screen and the paid plan, to try before they are switched on.
 
+python ios/prepare.py --test   the same, but purchases, sign-in and our server are pretend (pretend.js), so all of it can be tried before any of it is real.
+
 python ios/prepare.py --android   makes the copy inside the Android app (android/) instead."""
 import hashlib, json, re, shutil, sys
 from pathlib import Path
@@ -27,7 +29,8 @@ CSP = ("default-src 'none'; script-src app: 'self'; style-src app: 'self' 'unsaf
        f"connect-src app: 'self' {CONNECT} https://api.weather.gov https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov {SCANS} {MRMS} {EPA} {TIDES} {CANADA} {REPORTS}")
 
 ANDROID = "--android" in sys.argv
-PLUS = not ANDROID and ("--plus" in sys.argv or json.loads((SITE / "plus.json").read_text())["app"] is True)   # our AI model's screen and the paid plan (model.js): out until site/plus.json says so
+TEST = "--test" in sys.argv
+PLUS = not ANDROID and (TEST or "--plus" in sys.argv or json.loads((SITE / "plus.json").read_text())["app"] is True)   # our AI model's screen and the paid plan (model.js): out until site/plus.json says so
 if PLUS:
     CSP += " https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com"   # the locked map files
 FILES += ["visnorm.json"]   # each month's usual visibility (more.js)
@@ -61,7 +64,9 @@ def sub(pattern, new, text):
 def app_script():
     """phone.js with extras.js, picks.js, forecast-tab.js, touch.js, week.js, scope.js, north.js, more.js, beach.js, sun.js, score.js, outside.js, brief.js, drive.js and canada.js inside its block, after its last function and before it starts drawing."""
     t = (SITE / "phone.js").read_text()
-    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "scope.js", "north.js", "more.js", "beach.js", "sun.js", "score.js", "outside.js", "brief.js", "drive.js", "canada.js", *(["../site/plusid.js", "model.js"] if PLUS else [])))
+    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "scope.js", "north.js", "more.js", "beach.js", "sun.js", "score.js", "outside.js", "brief.js", "drive.js", "canada.js", *(["../site/plusid.js", *(["pretend.js"] if TEST else []), "model.js"] if PLUS else [])))
+    if PLUS:      # Google's and Apple's public numbers for our sign-in
+        extras = "window.cwxIds=" + json.dumps({k: json.loads((SITE / "plus.json").read_text())[k] for k in ("google", "apple")}) + ";\n" + extras
     t = sub(r"(?=\n// ---- start: a town already picked)", "\n" + extras, t)
     t = sub(r"\n    try\{const j=await J\(IEM\+\"/data/gis/images/4326/hrrr/refp_1080.*?(?=P\.now=P\.length-1;)", "\n    try{const F=await futureHours();", t)
     # The website's map pictures are Esri's, which need a paid plan in an app: here the background is a plain color with state and county lines.
