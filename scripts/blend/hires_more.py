@@ -170,6 +170,13 @@ def near(F, S, j):
 def lean(ours, refs):
     """24 hours of snow (inches), up to 40% of the way to the REFS average where either has more than 2 in: our own average is too low for the big ones."""
     r = .4 * np.clip((np.maximum(ours, refs) - 2) / 4, 0, 1); return (1 - r) * ours + r * refs
+LIGHT = ((27, 42, 57, 75), (5.6, 5.8, 5.4, 5.))      # hours ahead, and the inches on our map that were as rare as 6 in really was: an average draws the big ones too light
+def day(first, snowy, refs, e):
+    """24 hours of snow (inches) ending at hour e. first: the 6-hour trees' total; snowy: what the trees trained on snowy days only say; refs: the REFS average (first where there is none).
+    Half way to the snowy days' trees, 30% of the way to the REFS, then the big amounts are lifted so that 6 in shows up as often as it falls."""
+    f = np.clip((first - 10) / 10, 0, 1); snowy = (1 - f) * snowy + f * np.maximum(snowy, first)      # trees can't go far past what they learned from: from 10 to 20 in they stop holding the biggest totals down
+    r = lambda a, b: np.clip((np.maximum(a, b) - 1.5) / 2, 0, 1); k = .5 * r(first, snowy); v = (1 - k) * first + k * snowy; k = .3 * r(v, refs); v = (1 - k) * v + k * refs
+    u = np.interp(e, *LIGHT); return v + (6 - u) * np.clip((v / u - .6) / .4, 0, 2)
 SUM = tuple(dict.fromkeys((*feat.SUM, *NEAR, "pm3", "rp", "ep", "esas", "qasnow0.025", "qasnow0.076", "qasnow0.152")))
 def odds(g, ours, oro, v41, lead, have):
     """What the odds of 3, 6 and 12 inches in 24 hours are worked out from. g(name) -> (spots, 4 steps)."""
