@@ -167,6 +167,9 @@ def near(F, S, j):
         for k in NEAR: F[a + k] = S[i][k] if 0 <= i < 4 else nan
     F["px24"] = sum(Z); F["px0"] = sum(Z[:j], 0 * Z[0]); F["g_r"] = np.where(np.nan_to_num(F["gp"]) > .5, F["gcs"], np.nan); F["a_r"] = r(F["ap"], F["asf"]); F["h_r"] = r(F["hp"], F["h_as"]); F["r_r"] = r(F["rp"], F["r_as"]); F["e_r"] = r(F["ep"], F["eas"])
     F["ga_r"] = np.fmax(F["g_r"], F["a_r"]); return F
+def lean(ours, refs):
+    """24 hours of snow (inches), up to 40% of the way to the REFS average where either has more than 2 in: our own average is too low for the big ones."""
+    r = .4 * np.clip((np.maximum(ours, refs) - 2) / 4, 0, 1); return (1 - r) * ours + r * refs
 SUM = tuple(dict.fromkeys((*feat.SUM, *NEAR, "pm3", "rp", "ep", "esas", "qasnow0.025", "qasnow0.076", "qasnow0.152")))
 def odds(g, ours, oro, v41, lead, have):
     """What the odds of 3, 6 and 12 inches in 24 hours are worked out from. g(name) -> (spots, 4 steps)."""

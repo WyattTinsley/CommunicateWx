@@ -132,7 +132,7 @@ def ours(C, k, h, last):
     """How far our k is from the base model's at hour h, between our two nearest looks."""
     a, b, f = around(h, last); m = "h" if h <= 48 else "r"; g = lambda c: c.get(f"c_{m}_{k}", c.get("c_" + k)); return g(C[a]) if f == 0 else (1 - f) * g(C[a]) + f * g(C[b])
 
-_m = {}; TREES = ("t2", "d2", "gust", "gusthi", "ws", "wshi", "pr", "type", "snow", *("o" + k for k in feat.ODDS)); SPECIAL = ("ceil", "vis", *more.STORM)      # SPECIAL: only the versions with the RRFS and REFS have these
+_m = {}; TREES = ("t2", "d2", "gust", "gusthi", "ws", "wshi", "pr", "type", "snow", *("o" + k for k in feat.ODDS)); SPECIAL = ("prfar", "ceil", "vis", *more.STORM)      # SPECIAL: only the versions with the RRFS and REFS have these
 def learned(k):
     if k not in _m:
         f = f"{DATA}hr-{k}-{SET}.txt.gz"
@@ -161,8 +161,9 @@ def step2(h):
     for k in o: o[k] = (o[k] + own[k.split("_")[2]]).astype("f4")
     del F; o.update(special(h, when))
     if h % 6 == 0:
-        F = more.rain(value, where.P, *when); q = np.maximum(ask("pr", F, nm("pr")), 0) ** 2; o["q"] = q.astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hrga" if np.isfinite(F[m + "p"]).any()]); o["sum"] = {k: F[k].astype("f2") for k in more.SUM}
-        o["type"] = ask("type", F, nm("type"), (q > .02) | (np.nan_to_num(F["px3"]) > .1), np.nan).astype("f4")
+        F = more.rain(value, where.P, *when); old = more.rain(lambda k, x: None if k[0] in "re" else value(k, x), where.P, *when)      # without the RRFS and REFS: they made freezing rain worse, and heavy rain after hour 60
+        q = np.maximum(ask("pr", F, nm("pr")) if h <= 60 else ask("prfar", old, nm("prfar")), 0) ** 2; o["q"] = q.astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hrga" if np.isfinite(F[m + "p"]).any()]); o["sum"] = {k: F[k].astype("f2") for k in more.SUM}
+        o["type"] = ask("type", old, nm("type"), (q > .02) | (np.nan_to_num(F["px3"]) > .1), np.nan).astype("f4")
     Z.clear(); return h, o
 def step(h):
     """Our own temperature, dew point and gust every 3 hours, and the 6 hours' precipitation and snowfall."""
@@ -193,6 +194,12 @@ def snow_all(C, last):
     J = []; N_ = more.NEAR if "r" in SET else feat.NEAR
     for h in range(6, last + 1, 6): e = min((h + 23) // 24 * 24, max(last, 24)); W = [x for x in range(e - 18, e + 1, 6)]; J.append((h, [{k: C[x]["sum"][k] if x in C else np.full(where.lat.size, np.nan, "f4") for k in N_} for x in W]))
     with Pool(2) as P: [C[h].update(snow=s) for h, s in P.map(snowfall, J, chunksize=1)]
+    if "e" not in SET: return
+    for e in range(24, last + 24, 24):          # leaning to the REFS works on a day's total, so the four steps keep their shares
+        W = [x for x in range(e - 18, e + 1, 6) if x in C and np.isfinite(C[x]["sum"]["eas"]).any()]
+        if not W: continue
+        R = [np.nan_to_num(C[x]["sum"]["eas"].astype("f4")) / 25.4 for x in W]; o, r = sum(C[x]["snow"] for x in W), sum(R); v = more.lean(o, r); k = np.where(np.abs(r - o) > .01, (v - o) / np.where(np.abs(r - o) > .01, r - o, 1), 0)      # v = o + k (r - o)
+        for x, q in zip(W, R): C[x]["snow"] = (C[x]["snow"] * (1 - k) + k * q).astype("f4")
 CUTS = {}      # ceiling and visibility: how likely "below this" has to be before the map says so (data/hr-sky.json)
 def height(k, p):
     """The ceiling (ft) or visibility (mi) from the odds of being below each step. p: (spots, steps). NaN: none, or 7 miles and more."""
