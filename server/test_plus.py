@@ -152,6 +152,11 @@ class T(unittest.TestCase):
     def test_files(self):
         t = self.p.apple({"jws": SHOP.buy()})["token"]; k = "aimodel/h/cwxai/2026123100/a-1.pk"; self.assertEqual(self.p.files({"token": t, "keys": [k]})["urls"], {k: f"{plus.MAPS}/{lock.name(k, CONF['files'])}"})
         for K in (["backup/plus.sql"], ["aimodel/../backup/plus.sql"], ["srv/alerts/key.bin"], [], "aimodel/x", [k] * 201, [5]): self.no("keys", self.p.files, {"token": t, "keys": K})
+    def test_free(self):
+        self.p.conf = {**CONF, "free": ["me@gmail.com"]}; t = self.login("me@gmail.com"); m = self.p.me({"token": t}); self.assertEqual((m["plus"], m["via"], m["until"]), (True, "free", None)); self.p.delete({"token": t})
+        self.assertFalse(self.on(self.login("you@gmail.com"))); self.assertTrue(self.tap(email="me@gmail.com", email_verified=True)["plus"])
+        for x in (self.tap(sub="8", email="me@gmail.com", email_verified=False), self.tap("apple", sub="9", email="me@gmail.com", email_verified=True)): self.assertFalse(x["plus"])          # said, not proven
+        self.assertFalse(self.p.state(None, "a:1")["plus"])
     def test_delete(self):
         t = self.login(); self.checkout(); self.plan(); self.no("cancel", self.p.delete, {"token": t}); self.p.delete({"token": t, "sure": True})
         self.no("signin", self.p.me, {"token": t}); self.assertNotIn("a@b.co", "\n".join(self.p.db.iterdump()))

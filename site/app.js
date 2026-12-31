@@ -1271,7 +1271,7 @@ async function oneMap(host,map,told=()=>{}){
 // The home page's map: the visitor's starred maps and a few favorites as buttons, all on one interactive map. Maps it can't draw yet open on the Models page
 // hasIn: what a model's numbers cover besides the US ("nh" the hemisphere, "mem" every ensemble member), from scripts/pack.py
 const hasIn=(id,k)=>{const m=((M&&M.models)||[]).find(x=>x.id===id);return!!m&&[m,m.live,m.alt,m.older].some(e=>e&&(e.has||[]).includes(k))};
-const onlyOld=(r,p,m)=>/^snow_mem/.test(p||"")&&!hasIn(m,"mem")||r==="nh"&&!hasIn(m,"nh")||/^s_(ak|hi)$/.test(r||"")&&!["gfs","ifs","nbm","hrrrak"].includes(m)&&!hasIn(m,"nh");
+const onlyOld=(r,p,m)=>/^(lows|mem24|stories)$/.test(p||"")&&!hasIn(m,"own")||/^snow_mem/.test(p||"")&&!hasIn(m,"mem")||r==="nh"&&!hasIn(m,"nh")||/^s_(ak|hi)$/.test(r||"")&&!["gfs","ifs","nbm","hrrrak"].includes(m)&&!hasIn(m,"nh");
 async function homeMap(){const box=document.getElementById("latest"),row=document.getElementById("lmPick"),host=document.getElementById("lmLive"),go=document.getElementById("lmOpen");if(!box||!M)return;
   const MS=(M.models||[]).filter(x=>x.hp),nav=document.getElementById("lmModels"),NM={gfs:"GFS",ifs:"Euro",hrrr:"HRRR",rrfs:"RRFS",aigfs:"AI GFS",aifs:"AI Euro",gdps:"Canadian",ukmo:"UKMO"},has=(id,p)=>MS.some(m=>m.id===id&&(m.params||[]).some(q=>q.id===p&&Object.keys(q.regions||{}).length));
   if(!MS.length){box.hidden=true;return}

@@ -66,7 +66,7 @@ def regions_from_index(entry, index):
     """Rebuild each product's {region: [hours]} from what is actually live in the index."""
     keys = index["keys"]; got = {}
     entry.pop("grid", None); entry.pop("gridnh", None)                        # the page finds these in the index
-    has = [n for n, k in (("nh", "gridnh/"), ("mem", "grid/x_snow_mem")) if any(x.startswith(k) for x in keys)]
+    has = [n for n, k in (("nh", "gridnh/"), ("mem", "grid/x_snow_mem"), ("own", "grid/x_lows")) if any(x.startswith(k) for x in keys)]
     if has: entry["has"] = has                                                # what the Interactive map can show of it besides the US maps
     for hs, (name, lens) in index["h"].items():
         for i, n in enumerate(lens):

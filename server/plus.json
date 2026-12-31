@@ -5,6 +5,7 @@
   "apple_products": ["com.communicateweather.app.plus.month", "com.communicateweather.app.plus.year"],
   "google": "865755362757-2kocs4fprfb4b1netooe2e6dhn8ir34h.apps.googleusercontent.com",
   "apple": "",
+  "free": ["communicatewx@gmail.com"],
   "mail_host": "smtp.gmail.com",
   "mail_port": 587,
   "mail_from": "CommunicateWeather <communicatewx@gmail.com>"
