@@ -1,9 +1,9 @@
 """Wyatt's Facebook Page through Facebook's own API, for social.py. (Without a sign-in Facebook often sends the server to its sign-in page.)
 
 The Page's key gets here the way the push key does (server/alerts_key.py): Wyatt puts FB_TOKEN in GitHub's secrets, .github/workflows/facebook-key.yml
-asks Facebook for the Page's own key with it and seals that for this server. No key is ever printed: only error numbers are.
+asks Facebook for the Page's own key with it and seals that for this server. No key is ever printed: only error numbers and Facebook's reason are.
   python server/facebook.py     the GitHub side; needs FB_TOKEN and the R2 settings"""
-import json, os, pathlib, sys, time
+import json, os, pathlib, re, sys, time
 import datetime as dt
 import requests
 
@@ -19,7 +19,10 @@ def ask(path, key, **q):
     except requests.RequestException as e: raise Refused(f"no answer ({type(e).__name__})") from None
     try: d = r.json()
     except ValueError: raise Refused(f"answer {r.status_code} isn't readable") from None
-    if "error" in d: raise Refused(f"{path.split('/')[-1] if '/' in path else 'page'}: error {d['error'].get('code')}/{d['error'].get('error_subcode')} ({d['error'].get('type')})")
+    if "error" in d:
+        e = d["error"]; why = " ".join(str(e.get(k) or "") for k in ("error_user_title", "error_user_msg", "message")).replace(key, "***")
+        why = re.sub(r"[A-Za-z0-9_|%-]{20,}|\d{6,}", "***", why)[:300]             # the log is public: nothing that looks like a key or an id
+        raise Refused(f"{path.split('/')[-1] if '/' in path else 'page'}: error {e.get('code')}/{e.get('error_subcode')} ({e.get('type')}): {why}")
     return d
 
 def read(key, title):
