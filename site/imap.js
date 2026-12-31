@@ -77,7 +77,7 @@ mk("root","div",{class:"im nounits"},
   mk("layp","div",{class:"im-card im-pop",hidden:""},el("h3",{text:"Layers"}),mk("lays","div",{class:"im-lb"}),el("label",{class:"im-rng"},"Color strength",mk("op","input",{type:"range",min:"20",max:"100",value:"85"}))),
   mk("findp","div",{class:"im-card im-pop",hidden:""},el("h3",{text:"Find a town"}),mk("q","input",{type:"search",placeholder:"Town name","aria-label":"Find a town",autocomplete:"off"}),mk("hits","div",{class:"im-hits"})),
   mk("sharep","div",{class:"im-card im-pop",hidden:""},el("h3",{text:"Share or save"}),btn("Copy a link to this map",()=>copyLink(),{class:"im-mi"}),btn("Save a picture",()=>picture(false),{class:"im-mi"}),btn("Save a loop (video or GIF)",()=>{pop("");tool("loop")},{class:"im-mi"}),mk("cpb","button",{type:"button",class:"im-mi",text:"Copy the picture"})),
-  mk("plusp","div",{class:"im-card im-pop im-plus",hidden:""},el("h3",{text:"Compare and more"}),...[["cmp","Compare two models","Drag a line between them"],["chg","Change since an earlier run","What the newest run did differently"],["low","Low tracks","Every ensemble member's storm center"],["real","Forecast or real","A past hour against the radar, or against measured rain and snow"],["loop","Save a loop","Video or GIF for X and TikTok"]].map(([k,t,d])=>el("button",{type:"button",class:"im-mi im-mi2","data-k":k,on:{click(){pop("");tool(k)}}},el("b",{text:t}),el("span",{text:d})))),
+  mk("plusp","div",{class:"im-card im-pop im-plus",hidden:""},el("h3",{text:"Compare and more"}),...[["cmp","Compare two models","Drag a line between them"],["chg","Change since an earlier run","What the newest run did differently"],["mem","Every member's snow","Total snowfall from every run of an ensemble"],["low","Low tracks","Every ensemble member's storm center"],["real","Forecast or real","A past hour against the radar, or against measured rain and snow"],["loop","Save a loop","Video or GIF for X and TikTok"]].map(([k,t,d])=>el("button",{type:"button",class:"im-mi im-mi2","data-k":k,on:{click(){pop("");tool(k)}}},el("b",{text:t}),el("span",{text:d})))),
   mk("schedp","div",{class:"im-card im-pop im-sched",hidden:""},btn("×",()=>sched(false),{class:"im-x","aria-label":"Close"})),
   mk("bar","div",{class:"im-card im-time"},el("div",{class:"im-btns"},mk("prev","button",{type:"button","aria-label":"Back one map"},ico("M15 5l-7 7l7 7")),mk("play","button",{type:"button",class:"im-play",text:"Play"}),mk("next","button",{type:"button","aria-label":"Forward one map"},ico("M9 5l7 7l-7 7"))),
     mk("hr","input",{type:"range",min:"0",max:"1",value:"0","aria-label":"Forecast hour"}),mk("when","button",{type:"button",class:"im-when","aria-expanded":"false"}),el("div",{class:"im-key"},mk("key","div"))),
@@ -397,7 +397,7 @@ async function chartData(){if(!pin||!run)return;const n=++want2,p=pin,r=run,m=ma
   $.pn.textContent=p.name;$.ps.textContent="Loading the chart";$.pc.replaceChildren();CD=null;$.ty.hidden=own||!Q.p;$.cm.hidden=!Q.t||isSimple()||/^(t2m|ptype|ptype_d)$/.test(m);$.cm.replaceChildren(...[["Temperature and rain",false],[title1(m),true]].map(([t,v])=>btn(t,()=>{chartMap=v;chartData()},{"aria-pressed":String(own===v)})));
   const H=(own?hoursOf(m):r.hours).filter(x=>(own||x<=168)&&(x<=(r.locked??1e9)||hasPlus())&&F.slice(0,1).every(g=>has(x,g)));if(!H.length){$.ps.textContent="Nothing to chart for this run yet.";return}
   if(own&&H.reduce((a,x)=>a+F.reduce((b,g)=>b+(r.at[x][gn(g)]||[0,0,0])[2],0),0)>14e6){$.ps.textContent="This model is too detailed to chart every hour of this map. Pick Temperature and rain, or hover over the map hour by hour.";return}
-  try{const D=[],q=H.slice();let bad=0;const work=async()=>{while(q.length&&n===want2){const x=q.shift(),g=await need(x,F);if(n!==want2)return;const step=x-(H[H.indexOf(x)-1]??x);
+  try{const D=[],q=H.slice();let bad=0;const work=async()=>{while(q.length&&n===want2){const x=q.shift(),g0=await need(x,F),g=X&&X.part?X.part(g0):g0;if(n!==want2)return;const step=x-(H[H.indexOf(x)-1]??x);
       if(own)D.push({x,t:val(g,m,p.lo,p.la),a:0,k:0});
       else{const t=at(g[Q.t],p.lo,p.la),v=Q.p?at(g[Q.p],p.lo,p.la):0;D.push({x,t,s:step,a:Math.max(0,v||0)*step,k:v>=.0017?typeAt(g[Q.p],p.lo,p.la):0})}}};
     await Promise.all([work(),work(),work(),work()]);if(n!==want2)return;const ok=D.filter(e=>e.t!=null).sort((a,b)=>a.x-b.x);if(!ok.length){$.ps.textContent=/^(wave_|swell_)/.test(m)?"No waves here: this spot is on land or outside the wave model.":"That spot is outside the area this map covers.";return}
@@ -495,7 +495,7 @@ function ui(){modelMenu();starred();maps();regions();runPanel();for(const i of $
   const newest=tags()[0];$.runs.replaceChildren(...tags().filter(t=>!none.has(area+id+t)).map(t=>{const o=el("option",{value:t,text:runName(t).replace(/ \w+,/,""),title:t===newest?"Newest run":""});o.selected=t===tag;return o}));$.runs.disabled=!run;hash()}
 const hash=()=>{if(emb){if(active)emb(id,map);return}if(active)history.replaceState(null,"",`#interactive/${id}/${map}${area?"/"+area:""}`)};
 function setMap(m){map=m;on=new Set([...spec(m).on,...["county","dark"].filter(l=>on.has(l))])}
-function pick(m){asked0=m;if(X&&X.pick&&!X.pick(m))tool("");setMap(m);ui();refresh();if(pin&&!$.pt.hidden&&(!isSimple()||CD&&CD.own))chartData()}
+function pick(m){asked0=m;if(m==="snow_mem"&&toolOn!=="mem"){setMap(m);ui();return tool("mem")}if(X&&X.pick&&!X.pick(m))tool("");setMap(m);ui();refresh();if(pin&&!$.pt.hidden&&(!isSimple()||CD&&CD.own))chartData()}
 for(const l in LAYERS){const i=el("input",{type:"checkbox","data-l":l});i.onchange=()=>{i.checked?on.add(l):on.delete(l);ui();refresh()};$.lays.append(el("label",{class:"im-lay"},i,LAYERS[l]))}
 $.op.oninput=()=>{op=$.op.value/100;draw()};
 $.runs.onchange=()=>{stop();const was=run&&R0()+f*36e5;tag=$.runs.value;open(was,true)};
@@ -536,7 +536,7 @@ async function copyLink(){pop("");const u=linkTo();if(matchMedia("(pointer:coars
 // The map as a picture: the drawing itself with its title, colors and our name, without the panels
 async function drawing(){if(!V||!$.key.firstChild)throw Error("no map");const c=document.createElement("canvas"),W=$.base.width,H=$.base.height,q=Math.max(1,W/1100),A=Math.round(64*q),B=Math.round(56*q),x=c.getContext("2d");c.width=W;c.height=A+H+B;
   const s=$.key.firstChild.cloneNode(true),kw=+s.getAttribute("width");s.setAttribute("xmlns","http://www.w3.org/2000/svg");s.setAttribute("viewBox",`0 0 ${kw} 36`);s.insertAdjacentHTML("afterbegin","<style>text{font:600 12.5px Arial,sans-serif;fill:#10233a}</style>");const im=new Image();im.src="data:image/svg+xml,"+encodeURIComponent(s.outerHTML);await im.decode();
-  x.fillStyle="#fff";x.fillRect(0,0,W,c.height);gliding=false;base();if(glOK)paint();if(X&&X.paint)X.paint();for(const k of["base","gl","pic","wind"])x.drawImage($[k],0,A);bare=true;over();bare=false;x.drawImage($.over,0,A);if(X&&X.V2){x.fillStyle="#10233a";x.fillRect(X.cut()*dpr-2,A,4,H)}
+  x.fillStyle="#fff";x.fillRect(0,0,W,c.height);gliding=false;base();if(glOK)paint();if(X&&X.paint)X.paint();const sh=X&&X.sheet&&X.sheet();if(sh){const z=Math.min(W/sh.width,H/sh.height);x.drawImage(sh,(W-sh.width*z)/2,A,sh.width*z,sh.height*z)}else{for(const k of["base","gl","pic","wind"])x.drawImage($[k],0,A);bare=true;over();bare=false;x.drawImage($.over,0,A)}if(X&&X.V2){x.fillStyle="#10233a";x.fillRect(X.cut()*dpr-2,A,4,H)}
   x.fillStyle="#10233a";x.textBaseline="middle";x.font=`700 ${26*q}px "Barlow Condensed",Arial,sans-serif`;x.fillText(X&&X.name?X.name():title1(V.map),18*q,24*q);x.font=`${15*q}px Barlow,Arial,sans-serif`;x.fillText(`${X&&X.about?X.about():`${nameOf(V.id)}, ${runName(V.tag)} run`}, valid ${mapDay(V.map,run.run,V.f)||loc(vt(V.f))} (hour ${V.f})`,18*q,48*q);
   x.textAlign="right";x.font=`700 ${20*q}px "Barlow Condensed",Arial,sans-serif`;x.fillText("communicatewx.com",W-18*q,32*q);const z=Math.min((W-36*q)/kw,(B-12*q)/36);x.drawImage(im,18*q,A+H+9*q,kw*z,36*z);draw();
   return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error("picture")),"image/png"))}
@@ -551,11 +551,12 @@ $.cpb.hidden=!(navigator.clipboard&&window.ClipboardItem);$.cpb.onclick=async()=
 let T=null,asked=0,toolOn="";
 async function tool(k,o){const n=++asked;if(k==="loop"&&!V)return;if(!k&&!X)return;if(k&&storm&&k!=="loop"){say("Not for the hurricane model.");return}
   try{if(k&&!T){if(!window.imPlus)await script("implus.js");T=window.imPlus(K)}}catch(e){say("That tool did not load. Try again.");return}if(n!==asked&&k)return;
-  if(k==="loop"){stop();return T.loop()}
+  if(k==="loop"){stop();if(X&&X.sheet&&X.sheet()){say("Pick one member first to save a loop.");return}return T.loop()}
   if(X){const x=X;X=null;toolOn="";if(x.off)x.off()}$.mode.replaceChildren();$.mode.hidden=true;$.root.classList.remove("im-x","im-plain");$.key.dataset.m="";
+  if(k!=="mem"&&map==="snow_mem")setMap(canShow("snow_tot")?"snow_tot":mapList()[0].id);
   if(k){const x=await T[k](o);if(n!==asked){if(x&&x.off)x.off();return}if(x){X=x;toolOn=k;$.mode.hidden=false;$.root.classList.add("im-x");$.root.classList.toggle("im-plain",k==="low")}}
   hide();if(run){ui();await refresh()}}
-const K={decode,$,el,btn,sel,spec,P:m=>P(m),px,ll,at,val,need,openRun,tags,entry,nameOf,runName,title1,loc,say,refresh,tool,go,stop,setModel,mapDay:(...a)=>mapDay(...a),fitBox,view,draw,keyOf,isDiff,isSnow,inUnits,show,mk,make,base,paint,over,windOn,hoursOf,has,script,young,pick,canShow,mgroups:()=>MGROUPS,mgroup:x=>mgroup(x),mrank:x=>mrank(x),models:()=>area?areaIds(area).map(k=>inArea(area,k)):M.models||[],S,geo,on,mx,my,clampS,
+const K={decode,geo,setMap:m=>setMap(m),older:(...a)=>older(...a),$,el,btn,sel,spec,P:m=>P(m),px,ll,at,val,need,openRun,tags,entry,nameOf,runName,title1,loc,say,refresh,tool,go,stop,setModel,mapDay:(...a)=>mapDay(...a),fitBox,view,draw,keyOf,isDiff,isSnow,inUnits,show,mk,make,base,paint,over,windOn,hoursOf,has,script,young,pick,canShow,mgroups:()=>MGROUPS,mgroup:x=>mgroup(x),mrank:x=>mrank(x),models:()=>area?areaIds(area).map(k=>inArea(area,k)):M.models||[],S,on,mx,my,clampS,
   get id(){return id},get tag(){return tag},get run(){return run},get map(){return map},get f(){return f},set f(v){f=v},get V(){return V},set V(v){V=v},get X(){return X},get w(){return w},get h(){return h},get dpr(){return dpr},get PAD(){return PAD},get area(){return area},get active(){return active},get met(){return met},get oc(){return oc},
   size(a,b,c){w=a;h=b;dpr=c;for(const q of $.map.querySelectorAll("canvas")){q.width=Math.round(a*c);q.height=Math.round(b*c)}},hold(v){hold=v},bare(v){bare=v},resize(){size();draw(2)}};
 const stamp=()=>copies().slice(0,4).map(c=>c.tag+c.v).join();
@@ -571,13 +572,14 @@ async function borders(a){if(G["ask"+a])return;G["ask"+a]=1;try{const b=await j(
   try{const b=await j("base");for(const k of["land","lakes","states","coast"])G[k]=path(b[k]);G.land.addPath(path(b.us));draw()}catch(e){console.error("borders",e)}
   try{places=await loadPlaces();stateViews();draw()}catch(e){}
   try{const m=await j("more");G.counties=path(m.counties);G.ponds=path(m.ponds);draw()}catch(e){}})();
-const page={shot,model:()=>picked?id:null,area:()=>area,on:()=>id,lists:()=>{if(active)ui()},start(o={}){active=true;if(o.fresh)V=null;if(o.tool)setTimeout(()=>{const[k,...z]=o.tool.split("-");if(["cmp","chg","low","real"].includes(k))tool(k,z.join("-"))},900);picked=false;$.root.hidden=false;if(!glOK)throw Error("no graphics");
+const page={shot,model:()=>picked?id:null,area:()=>area,on:()=>id,lists:()=>{if(active)ui()},start(o={}){active=true;if(o.fresh)V=null;picked=false;$.root.hidden=false;if(!glOK)throw Error("no graphics");
     // a link to a model or area that only this map has: its list comes first
     const own=ONLY[o.model],far=own?own[0]:o.area;if(far&&!o.ready&&!(far==="eu"&&EU.has(o.model))){msg("Loading the map");allMore(1).then(()=>{if(active)page.start({...o,area:far,ready:1})});return}
     allMore().then(()=>{if(active){modelMenu();regions()}});
     if(o.model&&(own?inArea(own[0],o.model):(M.models||[]).some(m=>m.id===o.model))&&o.model!==id){id=o.model;tag=null;run=null;storm=null}
     const a=o.area&&inArea(o.area,id)?o.area:"";if(a!==area||o.place)setArea(a,o.place?placeOf(o.place):own&&own[2]);
-    let m=OLD[o.map]||o.map;if(m)m=/^snow_mem/.test(m)?"snow_tot":m==="d_msl"?"mslp":m.replace(/^d_/,"");if(m){asked0=m;if(run?canShow(m):SP[m]||(entry()||{params:[]}).params.some(p=>p.id===m)){if(m!==map)setMap(m)}}
+    let m=OLD[o.map]||o.map;if(m)if(/^snow_mem/.test(m)){if(!o.tool)o.tool="mem"+(m.length>8?"-"+m.slice(9):"");m="snow_tot"}if(m)m=m==="d_msl"?"mslp":m.replace(/^d_/,"");if(m){asked0=m;if(run?canShow(m):SP[m]||(entry()||{params:[]}).params.some(p=>p.id===m)){if(m!==map)setMap(m)}}
+    if(o.tool)setTimeout(()=>{const[k,...z]=o.tool.split("-");if(["cmp","chg","low","real","mem"].includes(k))tool(k,z.join("-"))},900);
     ui();size();if(o.run&&tags().includes(o.run)){tag=o.run;open(o.when,true)}else if(!run)open(o.when);else{if(o.when!=null)f=Math.max(0,Math.round((o.when-R0())/36e5));keyBar();refresh()}},
   stop(){active=false;stop();pop("");models(false);sched(false);cancelAnimationFrame(wt);hide();$.root.hidden=true;preload.k=null}};return page
 }
