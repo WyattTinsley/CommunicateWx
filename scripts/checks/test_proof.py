@@ -38,4 +38,11 @@ st = next(x for x in out["storms"] if x["id"] == s[0][0]["id"]); assert st["done
 read.now += dt.timedelta(hours=16); out = proof.publish(read.now, led, state, cli); assert out["weeks"][0]["done"] and out["wins"]["aifs"]["hi"] == 1
 p = os.path.join(os.environ["VERIF_LOCAL"], led[1]["file"]); b = open(p).read(); open(p, "w").write(b.replace("52", "51")); assert len(proof.publish(read.now, led, {}, cli)["weeks"][-1]["graded"]) == 7
 assert proof.publish(read.now, led, {}, cli)["weeks"][0]["r"]["1"]["hi"]["n"] == 5 * len(ids), "a changed lock file is never graded"
+# the mix with the Weather Service: close to its parts, works with models missing, and falls back to halfway
+import nwsmix
+one = lambda v: {"f": {"KBOS": {"hi": [v] * 7, "lo": [v - 15] * 7}}}
+for M in ({"nws": one(40), "cwxai": one(42), "aifs": one(41), "gfs": one(43), "hrrr": one(41), "ifs": one(40)}, {"nws": one(40), "cwxai": one(42)}):
+    m = nwsmix.mix(dt.datetime(2027, 1, 1), M, {}.get, {}.get)["KBOS"]; assert all(36 < x < 46 for x in m["hi"]) and all(20 < x < 32 for x in m["lo"]) and m["hi"][2:] == [41] * 5, m
+assert proof.combined(dt.datetime(2027, 1, 1), M, None) == proof.both(M["cwxai"]["f"], M["nws"]["f"])
+W = nwsmix.misses(dt.datetime(2027, 2, 1), lambda d: {"KBOS": [40, 25, 0, 0]}, lambda d: {"models": {"nws": one(42)}}); assert abs(W["nws", "KBOS", "hi", 0] - .8 * 60 / 35) < 1e-9, W
 print("proof.py: all checks passed")
