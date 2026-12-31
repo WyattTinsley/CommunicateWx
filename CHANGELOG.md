@@ -5,7 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
-- **Groundwork for a paid plan, switched off.** The server can now sign people in with an emailed code, check payments from Stripe and Apple, and hand out locked map files (server/plus.py). The Plus page (plus.html) and the card on the model map for locked days are built too. Nothing on the site or in the app is locked or charged: server/plus.json and site/plus.json both say "on": false, no model run has locked hours, and the page only says it isn't open yet.
+- **Groundwork for a paid plan, switched off.** The server can now sign people in with an emailed code, check payments from Stripe and Apple, and hand out locked map files (server/plus.py). The Plus page (plus.html) and the card on the model map for locked days are built too. The iPhone app has its own model screen and Apple purchase (ios/model.js, ios/App/Plus.swift), left out of every build until site/plus.json turns them on. Nothing on the site or in the app is locked or charged: server/plus.json and site/plus.json both say "on": false, no model run has locked hours, and the page only says it isn't open yet.
 
 ## December 30, 2026
 

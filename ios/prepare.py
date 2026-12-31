@@ -5,6 +5,8 @@ Each change below must match exactly once, so a change to the site that breaks o
 python ios/prepare.py --web   makes communicatewx.com/iphone-test.html instead: the same app for a phone's browser, hidden from search,
 so it can be tried without an iPhone app. The site build runs it, so it always has the newest phone app. No real alerts from there.
 
+python ios/prepare.py --plus   the iPhone copy with our AI model's screen and the paid plan, to try before they are switched on.
+
 python ios/prepare.py --android   makes the copy inside the Android app (android/) instead."""
 import hashlib, json, re, shutil, sys
 from pathlib import Path
@@ -25,6 +27,9 @@ CSP = ("default-src 'none'; script-src app: 'self'; style-src app: 'self' 'unsaf
        f"connect-src app: 'self' {CONNECT} https://api.weather.gov https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov {SCANS} {MRMS} {EPA} {TIDES} {CANADA} {REPORTS}")
 
 ANDROID = "--android" in sys.argv
+PLUS = not ANDROID and ("--plus" in sys.argv or json.loads((SITE / "plus.json").read_text())["app"] is True)   # our AI model's screen and the paid plan (model.js): out until site/plus.json says so
+if PLUS:
+    CSP += " https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com"   # the locked map files
 FILES += ["visnorm.json"]   # each month's usual visibility (more.js)
 if ANDROID:
     # There the app's address is https://communicatewx.com/_app/ (MainActivity.kt answers it from the packed files), so the map server answers it directly.
@@ -56,7 +61,7 @@ def sub(pattern, new, text):
 def app_script():
     """phone.js with extras.js, picks.js, forecast-tab.js, touch.js, week.js, scope.js, north.js, more.js, beach.js, sun.js, score.js, outside.js, brief.js, drive.js and canada.js inside its block, after its last function and before it starts drawing."""
     t = (SITE / "phone.js").read_text()
-    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "scope.js", "north.js", "more.js", "beach.js", "sun.js", "score.js", "outside.js", "brief.js", "drive.js", "canada.js"))
+    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "scope.js", "north.js", "more.js", "beach.js", "sun.js", "score.js", "outside.js", "brief.js", "drive.js", "canada.js", *(["../site/plusid.js", "model.js"] if PLUS else [])))
     t = sub(r"(?=\n// ---- start: a town already picked)", "\n" + extras, t)
     t = sub(r"\n    try\{const j=await J\(IEM\+\"/data/gis/images/4326/hrrr/refp_1080.*?(?=P\.now=P\.length-1;)", "\n    try{const F=await futureHours();", t)
     # The website's map pictures are Esri's, which need a paid plan in an app: here the background is a plain color with state and county lines.
@@ -123,7 +128,7 @@ if ANDROID:
 (WWW / "index.html").write_text(h)
 
 (WWW / "phone.js").write_text(android_script() if ANDROID else app_script())
-(WWW / "extras.css").write_text((HERE / "extras.css").read_text() + (SITE / "brief.css").read_text())
+(WWW / "extras.css").write_text((HERE / "extras.css").read_text() + (SITE / "brief.css").read_text() + ((HERE / "model.css").read_text() if PLUS else ""))
 if ANDROID:   # MainActivity.kt measures the status bar and the gesture bar, because older Android web views don't tell the page
     for f in ("phone.css", "extras.css"):
         t = (WWW / f).read_text()
