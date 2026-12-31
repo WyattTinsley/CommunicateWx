@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
+- **Our 16-day maps look like one real model run all the way out.** After day 5 they used to turn into something like an ensemble average: wide, weak storms. Now they follow one single storm track, the Euro AI ensemble member closest to our own forecast, moved toward ours (past day 15 the GFS). Pressure on the maps misses 2 to 8% more than the average did, still less than the GFS and Euro AI. Town forecasts keep the more accurate average.
 - **Plus is on.** Day 3 and later of CommunicateWeather One, and its whole ensemble, now need Plus ($4.99 a month or $29.99 a year). The first 2 days stay free, and so does everything else on the site. Runs already online stay open until newer ones replace them.
 - **App test copy: the CW One tab has the website's interactive map** in place of the pictures: drag, zoom, tap a spot, pick any map (ios/onemap.html). The App Store app doesn't have the tab yet.
 - **Our 16-day AI model tells rain, snow, freezing rain and sleet apart a bit better in the first two days.** It learned from 522,000 airport reports, now including the ice and snow storms of the last five winters. On storms it never saw, freezing rain areas match what airports reported 0.27 of the time instead of 0.23, near-freezing hours are right 82.5% of the time instead of 82.0%, and rain and snow gained a little. It now finds some of the sleet too. Past two days nothing changed.
