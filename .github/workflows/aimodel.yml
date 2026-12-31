@@ -41,6 +41,6 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ${{ env.pythonLocation }}
-          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-ai2
-      - run: pip install -q -r requirements.txt lightgbm omfiles
+          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-ai3
+      - run: pip install -q -r requirements.txt lightgbm omfiles onnxruntime
       - run: python -u scripts/blend/run.py "$STAGE" "$RUN" "$PREFIX"

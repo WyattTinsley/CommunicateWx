@@ -14,7 +14,7 @@ import multiprocessing; from multiprocessing import Pool
 multiprocessing.set_start_method("fork"); os.environ.setdefault("OMP_NUM_THREADS", "1")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from feeds import *
-import air, extra, model, more, ptype, recent, second, towns
+import air, extra, model, more, ptype, rainnet, recent, second, towns
 from model import blend, bias, pmm, sm
 WT = np.cos(np.deg2rad(LAT))[:, None]; STAGES = ("early", "live", "first", "full"); FMOD = ("gfs", "ifs", "aifs")
 now = lambda: datetime.now(timezone.utc).replace(tzinfo=None)
@@ -69,11 +69,12 @@ def estimate(h):
     B = blend(S, h, v, extra.saved(h), extra.now(), air.saved(h)) if h <= 360 or J.stage == "live" else G      # the version with only the GFS and AI GFS has both to the end
     if G and h <= 360: a = (366 - h) / 36; B = {k: a * B[k] + (1 - a) * G[k] for k in KEYS}; B["pr"] = pmm(B["pr"], [S[m]["pr"] for m in S])
     if J.fam:
-        o, ok = J.ens(h); A = everyone(o, ok, h); B = second.apply(B, h, v, second.spread(o, ok, v), extra.saved(h).get("refs")); w = .8 * min(h / 336, 1); n = float(np.clip((h - second.LAST) / 96, 0, 1)); x = w * (.5 + .5 * n); C = {k: (1 - y) * B[k] + y * A[k] for k in KEYS for y in [x if k in ("t2", "pr") else w]}; M = np.flatnonzero(ok)[::7]
+        o, ok = J.ens(h); A = everyone(o, ok, h); B = second.apply(B, h, v, second.spread(o, ok, v), (E := extra.saved(h)).get("refs"), S, E); net = B.get("net"); mine = B["pr"]; w = .8 * min(h / 336, 1); n = float(np.clip((h - second.LAST) / 96, 0, 1)); x = w * (.5 + .5 * n); C = {k: (1 - y) * B[k] + y * A[k] for k in KEYS for y in [x if k in ("t2", "pr") else w]}; M = np.flatnonzero(ok)[::7]
         for k in ("msl", "z5"): C[k] = lively(C[k], o[k][M]) if h > 72 else C[k]
         e = x + (.5 + .3 * n - x) * min(2 * n, 1); q = lambda a: a / max(float(a.mean()), 1e-6); p = (1 - e) * q(B["pr"]) + e * q(A["pr"]); g = .5 * float(np.clip((h - 120) / 120, 0, 1))      # late in the run the heaviest amounts are toned down: nobody knows them that well
         C["pr"] = (1 - g) * pmm(p, o["pr"][M]) + g * p * float(o["pr"][M].mean()) if h > 48 else B["pr"]; B = C
     if h > 48 and "gfs" in S: B["pr"] = model.alive(B["pr"], S["ifs" if "ifs" in S else "gfs"]["pr"], [a["pr"] for a in S.values()])
+    if J.fam and net is not None: B["pr"] = net * mine + (1 - net) * B["pr"]      # to hour 60 the rain network has the last word on where and how much
     if J.fam:                                                  # pressure, 500 mb height and 850 mb temperature: weights by lead time (more.upper)
         try: B.update(more.upper(h, S))
         except Exception as e: print("pressure and upper air stay the old mix:", h, type(e).__name__, str(e)[:100], flush=True)
@@ -162,7 +163,7 @@ def main():
     a = sys.argv[1:] + ["", "", ""]; run = datetime.strptime(a[1], "%Y%m%d%H") if a[1] else None; st = Store(a[2]) if os.environ.get("R2_ENDPOINT") else None
     stage, run = pick(st, a[0], run)
     if not stage: print("nothing due"); return
-    J = Job(stage, run); print("making", stage, run, flush=True); import maps, score, team; maps.J = more.J = air.J = extra.J = ptype.J = second.J = J; t = time.time()
+    J = Job(stage, run); print("making", stage, run, flush=True); import maps, score, team; maps.J = more.J = air.J = extra.J = ptype.J = second.J = rainnet.J = J; t = time.time()
     if st:
         try: import learn; learn.fresh(st, f"{J.dir}/learned")  # what it learned from its own misses since (once a month)
         except Exception as e: model.NEW = None; model.learned.cache_clear(); print("using the models in the repo:", type(e).__name__, str(e)[:100], flush=True)
@@ -178,6 +179,7 @@ def main():
             P.map(read, J.hours, chunksize=1); print("read", round(time.time() - t), "s", flush=True); extra.readings()
         with Pool(10, fresh) as P: beside(P, J.hours, list(extra.WORLD))
         print("extras read", round(time.time() - t), "s", flush=True)
+        rainnet.fetch()
         with Pool(4) as P: R = build(P, J.hours); P.map(more.combine, [(h, R[h]["t2"]) for h in J.hours])
         print("built", round(time.time() - t), "s", flush=True)
         maps.R = R; maps.totals(); around(maps, J.hours, a[2]); parts = team.ask(st, J, R, a[2]) if st and stage != "early" else []

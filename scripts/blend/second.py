@@ -3,7 +3,7 @@
 REFS (NOAA, 14 forecasts at 3 km, to hour 60, public domain; x-refs-{h}.npz from extra.py) and the Euro AI ensemble (50 forecasts, CC BY 4.0).
 Trees: data/mix-{t2,pr}-near (with REFS) and -far (without), learned from past runs Jul to Dec 2026 on forecasts the first trees had not seen.
 It took the place of Google's WeatherNext on Dec 31, 2026 (Wyatt's ask). Scores: PROJECT_NOTES.md."""
-import functools, gzip, json, os, numpy as np, lightgbm as lgb
+import functools, gzip, json, os, numpy as np, lightgbm as lgb, rainnet
 from feeds import LAT, LON, FAM
 from model import D, EDGE, IN, ORO, bias, ease, pmm, sm
 LA, LO = np.meshgrid(LAT[IN[0]], LON[IN[1]], indexing="ij")
@@ -20,14 +20,17 @@ def row(t, p, h, v, *more): return [t, p, sm(p, 5), sm(p, 15), np.full(t.shape, 
 def say(z, F):
     X = np.stack(F, -1).reshape(-1, len(F)).astype("f4"); s = F[0].shape
     return trees("t2-" + z).predict(X, num_threads=1).reshape(s), np.maximum(trees("pr-" + z).predict(X, num_threads=1).reshape(s), 0) ** 2
-def apply(B, h, v, e, r=None):
-    """B: our fields so far. e: spread(), r: REFS or None. Returns B with the final temperature and rain."""
+def apply(B, h, v, e, r=None, S=None, ex=None):
+    """B: our fields so far. e: spread(), r: REFS or None. Returns B with the final temperature and rain; "net": how much of the rain is the network's (rainnet.py, to hour 60), if any. S, ex: what the network needs."""
     if e is None: return B
     t, p = B["t2"][IN], B["pr"][IN]; e = {k: a[IN] for k, a in e.items()}; E = [e["t2"] - t, e["sd"], e["pr"], sm(e["pr"], 9), e["w5"]]; d, q = say("far", row(t, p, h, v, *E))
     if h <= 60 and r and all(k in r for k in ("t2", "pr", "sd", "lp", "ps")):
         r = {k: r[k][IN] for k in ("t2", "pr", "sd", "lp", "ps")}; ok = np.isfinite(sum(r.values())); g = ease(ok); a, b = say("near", row(t, p, h, v, r["t2"] - t, r["sd"], r["pr"], sm(np.nan_to_num(r["pr"]), 9), r["lp"], r["ps"], *E)); d, q = g * a + (1 - g) * d, g * b + (1 - g) * q
     f = float(np.clip((336 - h) / (336 - LAST), 0, 1)); B = dict(B); T, P = B["t2"].copy(), B["pr"].copy(); k = EDGE[IN] * f
-    T[IN] += k * d; P[IN] = (1 - k) * p + k * q; B["t2"], B["pr"] = T, lift(pmm(P, [B["pr"]]), h); return B
+    T[IN] += k * d; P[IN] = (1 - k) * p + k * q; B["t2"], B["pr"] = T, lift(pmm(P, [B["pr"]]), h)
+    if S and r and (n := rainnet.rain(h, S, ex, q, e)) is not None:
+        g = EDGE[IN] * ease(np.isfinite(n)); N = np.zeros(P.shape, "f4"); N[IN] = g; P = B["pr"].copy(); P[IN] = (1 - g) * P[IN] + g * np.nan_to_num(n); B["pr"], B["net"] = P, N
+    return B
 def lift(p, h):
     """Heavy rain drawn as wide as it really is: on 100 past runs our map had only 58 to 74% of the area with half an inch. Amounts over 0.1 in rise, by a quarter from half an inch on.
     To hour 48; later the ensembles' own amounts do this (run.py)."""
