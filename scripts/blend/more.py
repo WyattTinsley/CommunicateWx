@@ -11,47 +11,58 @@ J = None                                                        # set by run.py
 LV = {("UGRD", "u"): (250, 500, 700, 850), ("VGRD", "v"): (250, 500, 700, 850), ("HGT", "z"): (700, 850, 1000), ("TMP", "t"): (500, 700, 925)}
 PL = {(n, f"{l} mb"): f"{c}{l}" for (n, c), ls in LV.items() for l in ls}
 NCEP = {("DPT", "2 m above ground"): "d2m", ("RH", "2 m above ground"): "rh", ("UGRD", "10 m above ground"): "u10", ("VGRD", "10 m above ground"): "v10",
-        ("GUST", "surface"): "gust", ("CAPE", "surface"): "cape", ("HLCY", "3000-0 m above ground"): "hlcy3", ("TCDC", "entire atmosphere"): "tcc", ("TMAX", "2 m above ground"): "tmax", ("TMIN", "2 m above ground"): "tmin", **PL}
-EC_SFC = {"2d": "d2m", "10u": "u10", "10v": "v10", "10fg": "gust", "10fg3": "gust", "10fg6": "gust", "mucape": "cape", "tcc": "tcc"}
+        ("GUST", "surface"): "gust", ("CAPE", "surface"): "cape", ("HLCY", "3000-0 m above ground"): "hlcy3", ("TCDC", "entire atmosphere"): "tcc", ("TMAX", "2 m above ground"): "tmax", ("TMIN", "2 m above ground"): "tmin",
+        ("LCDC", "low cloud layer"): "lcc", ("MCDC", "middle cloud layer"): "mcc", ("HCDC", "high cloud layer"): "hcc", ("RH", "700 mb"): "rh700", ("RH", "850 mb"): "rh850", **PL}
+EC_SFC = {"2d": "d2m", "10u": "u10", "10v": "v10", "10fg": "gust", "10fg3": "gust", "10fg6": "gust", "mucape": "cape", "tcc": "tcc", "lcc": "lcc", "mcc": "mcc", "hcc": "hcc", "2t": "t2m"}
 EC_PL = {("u", "u"): LV["UGRD", "u"], ("v", "v"): LV["VGRD", "v"], ("gh", "z"): LV["HGT", "z"], ("z", "z"): LV["HGT", "z"], ("t", "t"): LV["TMP", "t"]}
 EC_PL = {(p, str(l)): f"{c}{l}" for (p, c), ls in EC_PL.items() for l in ls}
+# Upper air, pressure, moisture and clouds have weights of their own by lead time (upper(), data/ua-weights.npz). They also need the GFS ensemble's
+# average ("gem") and ten members of the Euro AI ensemble ("ae"): only these fields, z500, t850 and msl among them.
+UA = {"z500": ("z500",), "t850": ("t850",), "msl": ("msl",), "pwat": ("pwat",), "tcc": ("tcc",), "wind250": ("u250", "v250"), "wind500": ("u500", "v500"), "wind850": ("u850", "v850")}
+UA_K = {k for ks in UA.values() for k in ks}; UA_N = {("HGT", "500 mb"): "z500", ("TMP", "850 mb"): "t850", ("PRMSL", "mean sea level"): "msl"}; UA_E = {("gh", "500"): "z500", ("z", "500"): "z500", ("t", "850"): "t850"}
+CLOUDS = ("lcc", "mcc", "hcc", "rh700", "rh850", "t2m", "tcc_s")      # only for our own cloud cover (clouds()), never a map of their own
 PAIRS = [("u10", "v10")] + [(f"u{l}", f"v{l}") for l in LV["UGRD", "u"]]
 SHORT = ("gust", "cape", "hlcy3")                              # only to hour 72
 
-def ncep(u, h, cut, skip=()):
+def ncep(u, h, cut, skip=(), only=None):
     ix = get(u + ".idx"); W = {}
     if not ix: return {}
     L = [l.split(":") for l in ix.decode().strip().split("\n")]
     for a, l in enumerate(L):
-        k = "pwat" if l[3] == "PWAT" and l[4].startswith("entire atmosphere") else NCEP.get((l[3], l[4]))
-        if k and k not in skip and (l[5] == f"{h} hour fcst" or (k in ("tmax", "tmin") and l[5].startswith(f"{h - 6}-{h} hour")) or (k == "tcc" and k not in W)): W[k] = (int(l[1]), int(L[a + 1][1]) - 1 if a + 1 < len(L) else "")
+        k = "pwat" if l[3] == "PWAT" and l[4].startswith("entire atmosphere") else NCEP.get((l[3], l[4])) or (only and UA_N.get((l[3], l[4])))
+        if k and k not in skip and (not only or k in only) and (l[5] == f"{h} hour fcst" or (k in ("tmax", "tmin") and l[5].startswith(f"{h - 6}-{h} hour")) or (k == "tcc" and k not in W)): W[k] = (int(l[1]), int(L[a + 1][1]) - 1 if a + 1 < len(L) else "")
     return fetch({k: (u, r, 1) for k, r in W.items()}, cut)
 
 def fetch(W, cut, n=6):
     def one(k): b = get(*W[k][:2]); return k, None if b is None else cut(b) * W[k][2]
     with ThreadPoolExecutor(n) as T: return {k: v for k, v in T.map(one, W) if v is not None and np.isfinite(v).all()}
 
-def ecmwf(d, h, m, kind, num=None):
+def ecmwf(d, h, m, kind, num=None, only=None, skip=()):
     u = ec_url(d, h, m, kind); ix = get(u + ".index"); W = {}
     for l in (ix or b"").decode().strip().split("\n") if ix else []:
         q = json.loads(l); p = q["param"]
         if num and (q["type"] != "pf" or int(q.get("number", 0) or 0) != num): continue
-        k = ("pwat" if p == ("tcwv" if m == "ifs" else "tcw") else EC_SFC.get(p)) if q["levtype"] == "sfc" else EC_PL.get((p, str(q.get("levelist", "")))) if q["levtype"] == "pl" else None
-        if k and (k not in W or p == "gh"): W[k] = (u + ".grib2", (q["_offset"], q["_offset"] + q["_length"] - 1), 1 / 9.80665 if p == "z" else 1)
+        k = ("pwat" if p == ("tcwv" if m == "ifs" else "tcw") else EC_SFC.get(p) or (only and p == "msl" and p)) if q["levtype"] == "sfc" else EC_PL.get(x := (p, str(q.get("levelist", "")))) or (only and UA_E.get(x)) if q["levtype"] == "pl" else None
+        if k and k not in skip and (not only or k in only) and (k not in W or p == "gh"): W[k] = (u + ".grib2", (q["_offset"], q["_offset"] + q["_length"] - 1), 1 / 9.80665 if p == "z" else 1)
     return fetch(W, crop)
 
-def one(d, h, who):
+def one(d, h, who, skip=CLOUDS):
     """The extra fields of one forecast: a model's name, or an ensemble member's number (0-49 Euro, 50-99 Euro AI, 100-129 GFS)."""
     if who == "aicon": import aicon; o = {k: a for k, a in aicon.hour(d, h).items() if k not in feeds.KEYS}
     elif who == "gfs":
-        s = 0 if there([gfs_url(d, h) + x for x in (".idx", "")]) else 1; o = ncep(gfs_url(d, h, s), h, crop, () if h <= 72 else SHORT)
+        s = 0 if there([gfs_url(d, h) + x for x in (".idx", "")]) else 1; o = ncep(gfs_url(d, h, s), h, crop, (() if h <= 72 else SHORT) + tuple(skip))
     elif who == "aigfs":
         o = {}
-        for kind in ("sfc", "pres"): s = 0 if there([aig_url(d, h, kind) + ".idx"]) else 1; o.update(ncep(aig_url(d, h, kind, s), h, crop))
-    elif isinstance(who, str): o = ecmwf(d, h, DET[who], "fc")
-    elif who > 99: o = ncep(gefs_url(d, h, who - 99), h, half, SHORT)
-    else: o = ecmwf(d, h, "ifs" if who < 50 else "aifs-ens", "ef" if who < 50 else "pf", who % 50 + 1)
-    if "tcc" in o and o["tcc"].max() <= 1.5: o["tcc"] = o["tcc"] * 100      # a share, not percent
+        for kind in ("sfc", "pres"): s = 0 if there([aig_url(d, h, kind) + ".idx"]) else 1; o.update(ncep(aig_url(d, h, kind, s), h, crop, skip))
+    elif who == "gem": o = ncep(f"{feeds.GEFS}/gefs.{d:%Y%m%d}/{d:%H}/atmos/pgrb2ap5/geavg.t{d:%H}z.pgrb2a.0p50.f{h:03d}", h, half, only=UA_K)
+    elif who == "ae":
+        A = [ecmwf(d, h, "aifs-ens", "pf", n, UA_K) for n in range(1, 51, 5)]
+        if min(map(len, A)) < len(UA_K): raise IOError("a member isn't complete")
+        o = {k: np.mean([a[k] for a in A], 0) for k in UA_K}; o["tcc_s"] = np.std([a["tcc"] for a in A], 0, ddof=1)
+    elif isinstance(who, str): o = ecmwf(d, h, DET[who], "fc", skip=skip)
+    elif who > 99: o = ncep(gefs_url(d, h, who - 99), h, half, SHORT + tuple(skip))
+    else: o = ecmwf(d, h, "ifs" if who < 50 else "aifs-ens", "ef" if who < 50 else "pf", who % 50 + 1, skip=skip)
+    if "tcc" in o and o["tcc"].max() <= 1.5: o.update({k: o[k] * 100 for k in ("tcc", "tcc_s", "lcc", "mcc", "hcc") if k in o})      # a share, not percent
     return o
 
 def read(a):
@@ -60,7 +71,7 @@ def read(a):
     for k in range(3):
         if os.path.exists(f): return
         try:
-            o = one(J.run, h, who)
+            o = one(J.run, h, who, ())
             if len(o) >= 8: np.savez(f, **o); return
             why = f"only {len(o)} fields"
         except Exception as e: why = f"{type(e).__name__} {str(e)[:100]}"
@@ -83,6 +94,45 @@ def mix(P):
         if u in K and v in K and len(P) > 1: s = sum(w * np.hypot(f[u], f[v]) for w, f in P) / W; r = np.clip(s / np.maximum(np.hypot(o[u], o[v]), .1), 1, 3); o[u] = o[u] * r; o[v] = o[v] * r
     return o
 
+_W = {}
+def upper(h, S=None):
+    """Our upper air, pressure, moisture and clouds at one hour: weights by lead time for the GFS, its ensemble's average, the Euro AI and its ensemble's
+    average. That mix is closest to what happens but flat, so each size of feature gets a part of its usual strength back. S: the single
+    forecasts, for z5, t85 and msl (run.py); without it wind, moisture and clouds (combine()). What can't be made is left out. How it was tested: PROJECT_NOTES.md, "Upper air"."""
+    from scipy.ndimage import gaussian_filter
+    if not _W: _W.update(np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "ua-weights.npz")))
+    F = {m: dict(saved(h, m)) for m in ("gfs", "gem", "aifs", "ae")}; o = {}; v = (J.run + timedelta(hours=h)).hour // 6
+    N = {"z500": "z5", "t850": "t85", "msl": "msl"}
+    for m in F.keys() & (S or {}).keys(): F[m].update({n: S[m][k] for n, k in N.items()})
+    x = np.log(min(h, 360) + 24.); X = np.log(_W["h"] + 24.); at = lambda a: np.array([np.interp(x, X, c) for c in a.T]); fade = float(np.clip((366 - h) / 36, 0, 1))      # the Euro AI ends at 360
+    for n, ks in UA.items():
+        if (n in N) != (S is not None): continue
+        w = dict(zip(F, at(_W[f"{n}_w"]) * (1, 1, fade, fade))); w["gem"] += 1 - sum(w.values()); w = {m: a for m, a in w.items() if a > .005}; w = {m: a / sum(w.values()) for m, a in w.items()}
+        if any(k not in F[m] for m in w for k in ks): continue
+        for k in ks:
+            a = sum(c * F[m][k] for m, c in w.items())
+            if n == "tcc":                                     # clouds: each model's usual miss against NOAA's cloud analysis comes out, then trees that also see the layers
+                b = sum(c * _W["tcc_b"][list(F).index(m), v, 0 if h <= 60 else 1 if h <= 130 else 2] for m, c in w.items()); a = np.clip(a - np.repeat(np.repeat(b, 2, 0), 2, 1)[:a.shape[0], :a.shape[1]], 0, 100)
+                try: a = a if not fade else a + fade * (clouds(h, F, a) - a)
+                except Exception as e: print("clouds stay the weighted mix:", h, type(e).__name__, str(e)[:100], flush=True)
+            else:
+                L = [a] + [gaussian_filter(a, q, mode="nearest") for q in (2, 4, 8, 16)]; a = L[4] + sum(c * (p - q) for c, p, q in zip(at(_W[f"{n}_a"]), L, L[1:]))
+            o[k] = np.maximum(a, 0) if k == "pwat" else a
+    return {N.get(k, k): a.astype("f4") for k, a in o.items()}
+
+def clouds(h, F, a):
+    """Cloud cover from trees (data/ua-tcc.txt.gz) learned against NOAA's cloud analysis, worked out every half degree. a: the weighted mix."""
+    import gzip, lightgbm as lgb, model
+    from scipy.ndimage import zoom
+    if "trees" not in _W: _W["trees"] = lgb.Booster(model_str=gzip.open(model.D + "ua-tcc.txt.gz", "rt").read())
+    g, e, x = F["gfs"], {**F["aifs"], **{n: J.single(h)["aifs"][k] for n, k in (("z500", "z5"), ("t850", "t85"), ("msl", "msl"))}}, F["ae"]; sm = model.sm; v = J.run + timedelta(hours=h); q = lambda z: z[::2, ::2]; m = q(a); y = v.timetuple().tm_yday * 2 * np.pi / 365.25
+    es = lambda t: 17.67 * (t - 273.15) / (t - 29.65); X = {"mix": m, "spread": q(x["tcc_s"]), "mix9": sm(m, 9), "mix31": sm(m, 31), "gfs9": sm(q(g["tcc"]), 9), "ae9": sm(q(x["tcc"]), 9), **{n: q(F[n]["tcc"]) for n in F}, **{k: q(e[k] + x[k]) / 2 for k in ("pwat", "t850", "u850", "v850", "msl", "z500")}}
+    X.update({f"{n}_{k}": q(f[k]) for n, f in (("g", g), ("a", e)) for k in ("lcc", "mcc", "hcc")}, g_rh700=q(g["rh700"]), g_rh850=q(g["rh850"]), g_rh2=q(g["rh"]), a_rh2=q(100 * np.exp(es(e["d2m"]) - es(e["t2m"]))))
+    X.update(msl15=X["msl"] - sm(X["msl"], 15), z500a=X["z500"] - sm(X["z500"], 15), g_lcc9=sm(X["g_lcc"], 9), a_lcc9=sm(X["a_lcc"], 9), lat=feeds.LAT[::2, None], lon=feeds.LON[::2], oro=q(model.ORO), h=h, hour=v.hour, sin=np.sin(y), cos=np.cos(y))
+    t = _W["trees"]; p = m + t.predict(np.stack([np.broadcast_to(X[n], m.shape).ravel() for n in t.feature_name()], 1).astype("f4"), num_threads=1).reshape(m.shape); c = sm(p, 31)
+    p = np.clip(c + (p - c) * (1.5 + .3 * np.clip((h - 120) / 48, 0, 1)), 0, 100)      # the best guess is flat: stretched, it finds overcast and clear skies better at little cost
+    return np.clip(a + zoom((p - m) * _W["tcc_in"], (a.shape[0] / m.shape[0], a.shape[1] / m.shape[1]), order=1, grid_mode=False), 0, 100)
+
 def ours(o, h, t2):
     """Wind, gust and dew point as our AI learned them (air.py), in place of the plain mix. From day 5 on it keeps a part of the mix: 30% by day 10."""
     import air, model
@@ -94,10 +144,12 @@ def ours(o, h, t2):
 def combine(a):
     """The extra fields of our run at one hour, saved for the maps. t2: our temperature (the dew point can't be above it)."""
     h, t2 = a; D = [saved(h, m) for m, e in J.last.items() if h <= e]; o = {}
-    for g in PAIRS + [(k,) for k in sorted({k for x in D for k in x} - {k for p in PAIRS for k in p})]: o.update(mix([(1, {k: x[k] for k in g}) for x in D if all(k in x for k in g)]))
+    for g in PAIRS + [(k,) for k in sorted({k for x in D for k in x} - {k for p in PAIRS for k in p} - set(CLOUDS))]: o.update(mix([(1, {k: x[k] for k in g}) for x in D if all(k in x for k in g)]))
     if h > 336 and "aigfs" not in J.last: o = mix([(max(366 - h, 0) / 36, o), (min(h - 330, 36) / 36, saved(h, "gfs"))])      # the Euro models stop at 360
     try: ours(o, h, t2)
     except Exception as e: print("wind and dew point stay the plain mix:", h, type(e).__name__, str(e)[:100], flush=True)
+    try: o.update(upper(h))
+    except Exception as e: print("upper air stays the plain mix:", h, type(e).__name__, str(e)[:100], flush=True)
     if "rh" in o:
         e = np.clip(o.pop("rh"), 1, 100) / 100 * np.exp(17.67 * (t2 - 273.15) / (t2 - 29.65)); g = np.log(e); o.setdefault("d2m", 243.5 * g / (17.67 - g) + 273.15)
     if "d2m" in o: o["d2m"] = np.minimum(o["d2m"], t2)
@@ -106,4 +158,4 @@ def combine(a):
     if "gust" in o and "u10" in o: o["gust"] = np.maximum(o["gust"], np.hypot(o["u10"], o["v10"]))
     if "u500" in o and "u10" in o: o["ushr6"] = o["u500"] - o["u10"]; o["vshr6"] = o["v500"] - o["v10"]
     for k in ("tmax", "tmin"): o.pop(k, None)                  # the GFS's own: towns.py puts them on our run
-    np.savez(f"{J.dir}/d/more{h}.npz", **{k: v.astype("f4") for k, v in o.items()})
+    np.savez(f"{J.dir}/d/more{h}.npz", **{k: v.astype("f4") for k, v in o.items() if k not in CLOUDS})
