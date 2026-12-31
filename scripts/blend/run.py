@@ -236,7 +236,7 @@ def live(st, maps, end, prefix=""):
     while len(R) < len(J.hours) and time.time() < end:
         H = []
         reach = N.look() if N and len(R) < solo.NEAR // 6 else 999; late = (now() - J.run).total_seconds() / 3600 > LATEST
-        for h in J.hours[len(R):len(R) + 4]:                   # in order: the totals need every hour before
+        for h in J.hours[len(R):len(R) + (8 if N and len(R) >= 8 else 4)]:      # in order: the totals need every hour before
             if not late and h > reach and h <= solo.NEAR or not all(out(J.run, h, m) for m in J.last): break
             H.append(h)
         if not H:                                              # waiting for the short range: meanwhile fetch what the later hours need
