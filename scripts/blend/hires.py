@@ -10,14 +10,15 @@ from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import Pool, get_context
 from scipy.ndimage import uniform_filter as uf, maximum_filter as mf, minimum_filter as nf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import feeds, extra, towns, quicktrees, hires_feat as feat
+import feeds, extra, towns, quicktrees, nowcast, hires_feat as feat, hires_more as more
 from feeds import get, gfs_url, ec_url
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"
-LAT = np.arange(24, 50.01, .03); LON = np.arange(-126, -64.99, .03); LAST = 48; SHOW = [*range(1, 25), *range(27, 49, 3)]      # the lower 48 states
+LAT = np.arange(24, 50.01, .03); LON = np.arange(-126, -64.99, .03); LAST = 48; SHOW = [*range(1, 25), *range(27, 49, 3)]      # the lower 48 states. reach() sets the hours
 S = {("TMP", "2 m above ground"): "t2", ("DPT", "2 m above ground"): "d2", ("UGRD", "10 m above ground"): "u", ("VGRD", "10 m above ground"): "v", ("GUST", "surface"): "gu", ("CAPE", "surface"): "cape", ("TCDC", "entire atmosphere"): "cl", ("HPBL", "surface"): "pbl", ("REFC", "entire atmosphere"): "refc", ("MSLMA", "mean sea level"): "msl", ("HGT", "500 mb"): "z5", ("HGT", "1000 mb"): "z10"}
 A = {("TMP", "925 mb"): "t925", ("DPT", "925 mb"): "d925", ("TMP", "850 mb"): "t850", ("DPT", "850 mb"): "d850", ("TMP", "700 mb"): "t700", ("DPT", "700 mb"): "d700", ("UGRD", "850 mb"): "u850", ("VGRD", "850 mb"): "v850", ("DZDT", "700 mb"): "w700"}
 G = {("TMP", "2 m above ground"): "t2", ("DPT", "2 m above ground"): "d2", ("GUST", "surface"): "gu", ("TMP", "925 mb"): "t925", ("RH", "925 mb"): "r925", ("TMP", "850 mb"): "t850", ("RH", "850 mb"): "r850", ("TMP", "700 mb"): "t700", ("RH", "700 mb"): "r700"}
 E = {("TMP", "surface"): "skin", ("MSTAV", "0 m underground"): "wet", ("SNOD", "surface"): "snod", ("SNOWC", "surface"): "snowc", ("VEG", "surface"): "veg", ("DSWRF", "surface"): "sun", ("DLWRF", "surface"): "dlw", ("LCDC", "low cloud layer"): "lc", ("MCDC", "middle cloud layer"): "mc", ("HCDC", "high cloud layer"): "hc", ("VIS", "surface"): "vis"}   # the ground and the sky, for temperature, dew point and gusts
+TO = {"h": 48, "r": 84, "e": 60}      # how far each of NOAA's 2-mile models goes; the RRFS carries our run on from hour 49
 HACC = {"APCP": "tp", "WEASD": "we", "FRZR": "fz", "ASNOW": "as"}
 
 def grid(b):
@@ -41,6 +42,10 @@ def pieces(u, h, want, acc):
         if b is None: continue
         for k, x, y in ks: o[k] = b[x - s:y - s]
     return o
+def reach(set_):
+    """How far this version goes, and the hours that get maps."""
+    global SET, LAST, SHOW
+    SET = set_; LAST = 84 if "r" in SET else 48; SHOW = [*range(1, 25), *range(27, LAST + 1, 3)]
 def euro_ai(d, h):
     u = ec_url(d, h, "aifs-single", "fc"); ix = get(u + ".index"); o = {}
     for l in (ix or b"").decode().strip().split("\n") if ix else []:
@@ -54,7 +59,7 @@ class Place:
         from scipy.spatial import cKDTree
         u = extra.url("hrrr", run, 6); L = extra.index(u); b = extra.piece(u, L, "HGT", "surface"); oro = grid(b); land = grid(extra.piece(u, L, "LAND", "surface"))
         h = eccodes.codes_new_from_message(b); la, lo = eccodes.codes_get_array(h, "latitudes"), (eccodes.codes_get_array(h, "longitudes") + 180) % 360 - 180; eccodes.codes_release(h)
-        LA, LO = np.meshgrid(LAT, LON, indexing="ij"); s.shape = LA.shape; c = np.cos(np.deg2rad(39)); far, i = cKDTree(np.c_[la, lo * c]).query(np.c_[LA.ravel(), LO.ravel() * c], workers=-1); s.none = far > .06
+        LA, LO = np.meshgrid(LAT, LON, indexing="ij"); s.shape = LA.shape; s.oro = oro; c = np.cos(np.deg2rad(39)); far, i = cKDTree(np.c_[la, lo * c]).query(np.c_[LA.ravel(), LO.ravel() * c], workers=-1); s.none = far > .06
         s.i, s.j = np.unravel_index(i, oro.shape); s.lat, s.lon = la[i], lo[i]; a = lambda v: v[s.i, s.j].astype("f4"); gy, gx = np.gradient(uf(oro, 9), 3000.)
         s.P = dict(oro=a(oro), oromax=a(mf(oro, 21)), oromin=a(nf(oro, 21)), land=a(uf(land, 9)), gx=a(gx), gy=a(gy), lat=s.lat.astype("f4"), lon=s.lon.astype("f4"), **{f"oro{n}": a(uf(oro, n)) for n in (5, 15, 41)})
     def fine(s, b, wide=False):
@@ -77,6 +82,7 @@ def read1(h):
     """Everything about one hour, on our grid. The HRRR has to be there; the others when they are out."""
     f = f"{DIR}/in{h}.npz"
     if os.path.exists(f): return
+    if "r" in SET: return read2(h, f)
     o = {}; full = h % 6 == 0; H = pieces(extra.url("hrrr", run, h), h, {**S, **(A if full else {}), **(E if h % 3 == 0 else {})}, HACC)
     if "t2" not in H or "tp" not in H: raise IOError(f"HRRR hour {h} isn't complete")
     for k, b in H.items():
@@ -87,12 +93,46 @@ def read1(h):
     if "a" in SET and full:
         for k, b in euro_ai(run, h).items(): o[f"a_{k}"] = where.coarse(b)
     np.savez(f + ".t.npz", **o); os.replace(f + ".t.npz", f)
+_uses = {}
+def uses():
+    """What the versions with the RRFS and REFS need of each field: "all" points, or only every "second" one. Nothing else is kept: a run would take 30 GB."""
+    if not _uses:
+        P = {k: v[:1] for k, v in where.P.items()}; one = np.ones(1, "f4"); ask_ = lambda how: lambda k, h: _uses.setdefault(k, how) and one
+        for F in (more.surface, more.rain): F(ask_("all"), P, 12, 0, 1)
+        for m in "hr": [ask_("all")(f"{m}_{k}", 0) for k in ("t2", "d2", "u", "v", "gu", "tp", "refc", "msl", "z5", "z10", "us6", "vs6")]
+        [ask_("all")(k, 0) for k in ("g_z5", "g_z10")]; [F(ask_("second"), P, 12, 0, 1) for F in (more.sky, more.storm)]
+    return _uses
+def second():
+    """Every second point each way."""
+    a = np.zeros(where.shape, bool); a[::2, ::2] = True; return np.flatnonzero(a.ravel())
+def read2(h, f):
+    """The same for the versions with the RRFS and REFS: their fields are read by hires_more.py, with the names the trees learned."""
+    U = uses(); half = second()
+    o = {}; some = h % 3 == 0
+    for m in SET:
+        if h > TO.get(m, 999) or (m in "eg" and not some) or (m == "a" and h % 6) or (m == "r" and h < 48 and not some): continue
+        B = more.fields(m, run, h)
+        if m == ("h" if h <= 48 else "r") and not {"t2", "tp", "u", "v", "refc", "gu"} <= set(B): raise IOError(f"{m} hour {h} isn't complete")
+        for k, b in B.items():
+            if not b: continue
+            for q, v in (more.around(m, k, grid(b), lambda x: x[where.i, where.j].astype("f4"), where.oro) if m in "hre" else {k: where.coarse(b)}).items():
+                u = U.get(f"{m}_{q}")
+                if u: o[f"{m}_{q}"] = more.small(f"{m}_{q}", v if u == "all" else v[half])
+    np.savez(f + ".t.npz", **o); os.replace(f + ".t.npz", f)
 def value(k, h):
-    if h not in Z:
-        with np.load(f"{DIR}/in{h}.npz") as z: Z[h] = {q: z[q] for q in z.files}
-    return Z[h].get(k)
+    if h not in Z: Z[h] = {"": np.load(f"{DIR}/in{h}.npz")}
+    z = Z[h]
+    if k not in z: v = z[""]; v = v[k] if k in v.files else None; z[k] = more.big(k, v) if v is not None and v.dtype == "f2" else v
+    return z[k]
+def base(k, h):
+    """The 2-mile model our own numbers are drawn on: the HRRR to hour 48, the RRFS after it. Pressure heights come from the GFS then."""
+    if h <= 48: return value("h_" + k, h)
+    return value(("g_" if k in ("z5", "z10") else "r_") + k, h)
+def ours(C, k, h, last):
+    """How far our k is from the base model's at hour h, between our two nearest looks."""
+    a, b, f = around(h, last); m = "h" if h <= 48 else "r"; g = lambda c: c.get(f"c_{m}_{k}", c.get("c_" + k)); return g(C[a]) if f == 0 else (1 - f) * g(C[a]) + f * g(C[b])
 
-_m = {}; TREES = ("t2", "d2", "gust", "gusthi", "ws", "wshi", "pr", "type", "snow", *("o" + k for k in feat.ODDS))
+_m = {}; TREES = ("t2", "d2", "gust", "gusthi", "ws", "wshi", "pr", "type", "snow", *("o" + k for k in feat.ODDS)); SPECIAL = ("prfar", "ceil", "vis", *more.STORM)      # SPECIAL: only the versions with the RRFS and REFS have these
 def learned(k):
     if k not in _m:
         f = f"{DATA}hr-{k}-{SET}.txt.gz"
@@ -107,8 +147,27 @@ def ask(k, F, names, at=None, fill=0., n=2):
     if at is not None:
         j = np.flatnonzero(at); a = ask(k, {q: F[q][j] for q in names}, names, None, fill, n) if j.size else np.zeros((0, m.num_model_per_iteration())).squeeze(); o = np.full((at.size, *a.shape[1:]), fill, "f8"); o[j] = a; return o
     return np.concatenate([m.predict(np.stack([F[q][i:i + 250000] for q in names], 1), num_threads=n) for i in range(0, len(F[names[0]]), 250000)])
+def lean(a, hi, lo, wide, u=2.237):
+    """The best guess misses strong wind: from lo mph up it leans to the high side."""
+    r = np.clip((hi * u - lo) / wide, 0, 1); return a * (1 - r) + np.maximum(hi, a) * r
+def step2(h):
+    """Every 3 hours with all five models: temperature, dew point, wind, gusts, cloud ceiling, visibility and storm fuel; every 6 the precipitation."""
+    v = run + timedelta(hours=h); when = (h, v.hour, v.timetuple().tm_yday); o = {}; F = more.surface(value, where.P, *when); nm = lambda k: learned(k).feature_name()
+    for m in ("h", "r"):
+        if value(m + "_t2", h) is None or (m == "r" and h < 48): continue
+        o.update({f"c_{m}_{k}": -F[m + q] for k, q in (("t2", "t"), ("d2", "d"), ("ws", "s"), ("gust", "g"))})
+    own = {k: F[q + "m"] + ask(k, F, nm(k)) for k, q in (("t2", "t"), ("d2", "d"), ("ws", "s"), ("gust", "g"))}
+    for k, q, lo, wide in (("ws", "s", 14, 8), ("gust", "g", 25, 15)): own[k] = lean(own[k], F[q + "m"] + ask(k + "hi", F, nm(k + "hi"), own[k] > 4), lo, wide)
+    for k in o: o[k] = (o[k] + own[k.split("_")[2]]).astype("f4")
+    del F; o.update(special(h, when))
+    if h % 6 == 0:
+        F = more.rain(value, where.P, *when); old = more.rain(lambda k, x: None if k[0] in "re" else value(k, x), where.P, *when)      # without the RRFS and REFS: they made freezing rain worse, and heavy rain after hour 60
+        q = np.maximum(ask("pr", F, nm("pr")) if h <= 60 else ask("prfar", old, nm("prfar")), 0) ** 2; o["q"] = q.astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hrga" if np.isfinite(F[m + "p"]).any()]); o["sum"] = {k: F[k].astype("f2") for k in more.SUM}
+        o["type"] = ask("type", old, nm("type"), (q > .02) | (np.nan_to_num(F["px3"]) > .1), np.nan).astype("f4")
+    Z.clear(); return h, o
 def step(h):
     """Our own temperature, dew point and gust every 3 hours, and the 6 hours' precipitation and snowfall."""
+    if "r" in SET: return step2(h)
     v = run + timedelta(hours=h); doy = v.timetuple().tm_yday; o = {}; F = feat.step(value, where.P, h, v.hour, doy, False)
     for k in E.values(): e = value("h_" + k, h); F["e_" + k] = np.full(where.lat.size, np.nan, "f4") if e is None else e - value("h_t2", h) if k == "skin" else np.minimum(e, 2e4) if k == "vis" else e
     mean = lambda q: np.nanmean(np.stack([F[m + q] for m in "hgai"]), 0)
@@ -124,16 +183,54 @@ def step(h):
     Z.clear(); return h, o
 def snowfall(a):
     """Inches in the 6 hours ending at h. S: the four steps of its 24 hours."""
-    h, S = a; v = run + timedelta(hours=h); F = feat.near(feat.step(value, where.P, h, v.hour, v.timetuple().tm_yday, True), S, (h - 6) // 6 % 4); px = np.nan_to_num(F["px"]); Z.clear()
+    h, S = a; v = run + timedelta(hours=h); S = [{k: x.astype("f4") for k, x in s.items()} for s in S]
+    if "r" in SET:
+        F = more.near(more.rain(value, where.P, h, v.hour, v.timetuple().tm_yday), S, (h - 6) // 6 % 4); px = np.nan_to_num(F["px3"]); Z.clear()
+        return h, (np.clip(ask("snow", F, learned("snow").feature_name(), px > 0), 0, 40) * px / 25.4).astype("f4")
+    F = feat.near(feat.step(value, where.P, h, v.hour, v.timetuple().tm_yday, True), S, (h - 6) // 6 % 4); px = np.nan_to_num(F["px"]); Z.clear()
     return h, (np.clip(ask("snow", F, learned("snow").feature_name(), px > 0), 0, 40) * px / 25.4).astype("f4")
 def snow_all(C, last):
     """Adds the snowfall to every 6-hour step up to hour last."""
-    J = []
-    for h in range(6, last + 1, 6): e = min((h + 23) // 24 * 24, max(last, 24)); W = [x for x in range(e - 18, e + 1, 6)]; J.append((h, [C[x]["sum"] if x in C else {k: np.full(where.lat.size, np.nan, "f4") for k in feat.NEAR} for x in W]))
+    J = []; N_ = more.NEAR if "r" in SET else feat.NEAR
+    for h in range(6, last + 1, 6): e = min((h + 23) // 24 * 24, max(last, 24)); W = [x for x in range(e - 18, e + 1, 6)]; J.append((h, [{k: C[x]["sum"][k] if x in C else np.full(where.lat.size, np.nan, "f4") for k in N_} for x in W]))
     with Pool(2) as P: [C[h].update(snow=s) for h, s in P.map(snowfall, J, chunksize=1)]
+    if "e" not in SET: return
+    for e in range(24, last + 24, 24):          # leaning to the REFS works on a day's total, so the four steps keep their shares
+        W = [x for x in range(e - 18, e + 1, 6) if x in C and np.isfinite(C[x]["sum"]["eas"]).any()]
+        if not W: continue
+        R = [np.nan_to_num(C[x]["sum"]["eas"].astype("f4")) / 25.4 for x in W]; o, r = sum(C[x]["snow"] for x in W), sum(R); v = more.lean(o, r); k = np.where(np.abs(r - o) > .01, (v - o) / np.where(np.abs(r - o) > .01, r - o, 1), 0)      # v = o + k (r - o)
+        for x, q in zip(W, R): C[x]["snow"] = (C[x]["snow"] * (1 - k) + k * q).astype("f4")
+CUTS = {}      # ceiling and visibility: how likely "below this" has to be before the map says so (data/hr-sky.json)
+def height(k, p):
+    """The ceiling (ft) or visibility (mi) from the odds of being below each step. p: (spots, steps). NaN: none, or 7 miles and more."""
+    if not CUTS: CUTS.update(json.load(open(f"{DATA}hr-sky.json")))
+    t = np.log(np.array(CUTS[k]["steps"], "f8")); d = np.maximum.accumulate(p - np.array(CUTS[k]["cuts"]), 1); i = (d >= 0).argmax(1); j = np.maximum(i - 1, 0); n = np.arange(len(p)); f = np.where(i > 0, -d[n, j] / np.maximum(d[n, i] - d[n, j], 1e-6), 0)
+    return np.where(d[:, -1] < 0, np.nan, np.exp(np.where(i > 0, t[j] + (t[i] - t[j]) * np.clip(f, 0, 1), t[0]))).astype("f4")
+def special(h, when):
+    """Ceiling, visibility, CAPE, shear and helicity, on every second point (they need the most trees)."""
+    sub = second(); P = {k: v[sub] for k, v in where.P.items()}; get = lambda k, x: (lambda v: v if v is None or v.size == sub.size else v[sub])(value(k, x)); o = {}
+    F = more.sky(get, P, *when)
+    for k in ("ceil", "vis"): o["x_" + k] = height(k, np.cumsum(ask(k, F, learned(k).feature_name()), 1)[:, :-1])
+    if h % 6 == 0:
+        F = more.storm(get, P, *when)
+        for k, b in more.STORM.items():
+            a = F[b] + ask(k, F, learned(k).feature_name()); o["x_" + k] = (np.where(np.fmax(F[b], a) < 25, 0, np.maximum(a, 0)) if k in ("ml", "mu", "sb") else a).astype("f4")
+    return o
+def full(v):
+    """From every second point to all of them."""
+    a = v.reshape(-(-where.shape[0] // 2), -1); i = np.arange(where.shape[0]) / 2; j = np.arange(where.shape[1]) / 2; y = np.minimum(i.astype(int), a.shape[0] - 1); x = np.minimum(j.astype(int), a.shape[1] - 1); y1 = np.minimum(y + 1, a.shape[0] - 1); x1 = np.minimum(x + 1, a.shape[1] - 1); fy = (i - y)[:, None]; fx = j - x
+    return ((a[y][:, x] * (1 - fx) + a[y][:, x1] * fx) * (1 - fy) + (a[y1][:, x] * (1 - fx) + a[y1][:, x1] * fx) * fy).ravel().astype("f4")
+def shown(C, h):
+    """The special fields at hour h, between the two nearest looks."""
+    o = {}; a, b, f = around(h, LAST); e, g = max(h // 6 * 6, 6), min(max(-(-h // 6) * 6, 6), LAST); w = 0 if e == g else (h - e) / 6; far = {"ceil": 3e4, "vis": 10.}
+    for k in far: x, y = (np.log(np.nan_to_num(C[q]["x_" + k], nan=far[k])) for q in (a, b)); v = np.exp((1 - f) * full(x) + f * full(y)); o[k] = np.where(v < far[k] * (.5 if k == "ceil" else .75), v, far[k])
+    x = {k: full((1 - w) * C[e]["x_" + k] + w * C[g]["x_" + k]) for k in more.STORM}; u, v = value(("h" if h <= 48 else "r") + "_us6", h), value(("h" if h <= 48 else "r") + "_vs6", h)
+    o.update(cape=x["sb"], mlcape=x["ml"], mucape=x["mu"], hlcy1=x["srh1"], hlcy3=x["srh3"])
+    if u is not None: s = np.maximum(np.hypot(u, v), .5); o.update(ushr6=u / s * x["s6"], vshr6=v / s * x["s6"])
+    return o
 def odds(a):
     """The high end (1 in 10 chance of more, inches) and the chance of 3, 6 and 12 inches in the 24 hours ending at e, from past storms where the models looked like this."""
-    e, S, ours = a; have = [m for m in "hga" if m in SET]; F = feat.odds(lambda k: np.stack([s[k] for s in S], 1), ours, where.P["oro"], where.P["oro"] - where.P["oro41"], e, have); N = list(F)
+    e, S, ours = a; have = [m for m in "hga" if m in SET]; F = (more if "r" in SET else feat).odds(lambda k: np.stack([s[k].astype("f4") for s in S], 1), ours, where.P["oro"], where.P["oro"] - where.P["oro41"], e, have); N = list(F)
     dry = np.maximum(ours, F["mx"]) < .05; o = {k: ask("o" + k, F, N, ~dry).astype("f4") for k in feat.ODDS}
     for k in o: o[k] = np.where(dry, 0, np.maximum(o[k], ours) if k == "hi" else np.clip(o[k], 0, 1))
     o["p6"] = np.minimum(o["p6"], o["p3"]); o["p12"] = np.minimum(o["p12"], o["p6"]); return e, o
@@ -208,7 +305,7 @@ def wind(u, v, c):
     """The HRRR's wind with our speed. c: how much ours differs (m/s). The direction stays."""
     s = np.hypot(u, v); k = np.clip((s + c) / np.maximum(s, .3), 0, 3); return u * k, v * k
 def around(h, last): a = min(max(h, 3), last) // 3 * 3; b = min(a + 3, last); return a, b, 0 if a == b else np.clip((h - a) / 3, 0, 1)
-def fell(z, h): return np.maximum(z("h_tp", h) - (z("h_tp", h - 1) if h > 1 else 0), 0)      # the HRRR's precipitation of one hour
+def fell(z, h): m = "h_tp" if h <= 48 else "r_tp"; return np.maximum(z(m, h) - (z(m, h - 1) if h > 1 else 0), 0)      # the HRRR's (after hour 48 the RRFS's) precipitation of one hour
 def hourly(H, P6):
     """Our 6 hours of precipitation as hours. H: the HRRR's own hours, kept sharp and scaled to our total (at most tripled); only what is left after
     that goes where the HRRR has something nearby. The 6 hours stay exactly ours. Until Dec 30 2026 every hour was a blurred share, which
@@ -222,7 +319,7 @@ def radar(r, p, H):
 def make(new=0, seen=0):
     """({hour: fields} for hours 1 to 48, hours to the newer HRRR run in it or 0). new, seen: from newest()."""
     b = time.time(); say = lambda x: print(f"  {x} {time.time() - b:.0f} s", flush=True)
-    done = f"{DIR}/trees"; W = get_context("fork").Process(target=lambda: open(done, "w").write(str(quicktrees.translate([f"{DATA}hr-{k}-{s}.txt.gz" for s in {SET, *(["h"] if new else [])} for k in TREES], 2)))); W.start()
+    done = f"{DIR}/trees"; W = get_context("fork").Process(target=lambda: open(done, "w").write(str(quicktrees.translate([f"{DATA}hr-{k}-{s}.txt.gz" for s in {SET, *(["h"] if new else [])} for k in TREES + SPECIAL * ("r" in s)], 2)))); W.start()
     with Pool(4, feeds.fresh) as P: P.map(read, range(1, LAST + 1), chunksize=1)
     say("read"); W.join(); say(f"trees ready, {open(done).read() if os.path.exists(done) else 'none'} translated")
     with Pool(2) as P: C = dict(P.map(step, range(3, LAST + 1, 3), chunksize=1))
@@ -231,23 +328,23 @@ def make(new=0, seen=0):
     with Pool(2) as P: O = dict(P.map(odds, [(e, [C[x]["sum"] for x in w4(e)], sum(C[x]["snow"] for x in w4(e))) for e in ends], chunksize=1))
     say("odds")
     T = {}; tot = snow = ice = 0; z = lambda k, h: value(k, h); S6 = {}
-    def own(k, h): a, b_, f = around(h, LAST); return z({"gust": "h_gu"}.get(k, "h_" + k), h) + (1 - f) * C[a]["c_" + k] + f * C[b_]["c_" + k]
-    def ours(h): a, b_, f = around(h, LAST); return wind(z("h_u", h), z("h_v", h), (1 - f) * C[a]["c_ws"] + f * C[b_]["c_ws"])
+    def own(k, h): return base({"gust": "gu"}.get(k, k), h) + ours(C, k, h, LAST)
+    def blow(h): return wind(base("u", h), base("v", h), ours(C, "ws", h, LAST))
     try: F = Fresh(new)
     except Exception as x: print("not freshened:", type(x).__name__, str(x)[:200], flush=True); new, F = 0, Fresh(0)
     try: seen and F.measure(seen, lambda h: (own("t2", h), np.minimum(own("t2", h), own("d2", h))))
     except Exception as x: print("no measured temperatures:", type(x).__name__, str(x)[:200], flush=True)
-    say("brought up to date")
+    say("brought up to date"); seen_rain = nowcast.Radar(run + timedelta(hours=new or 0), where.lat, where.lon); say("live radar")
     for e in range(6, LAST + 1, 6):
         P6 = halves(C[e]["q"], C[e]["parts"]); hrs = range(e - 5, e + 1); H = [fell(z, h) for h in hrs]; w = {h: x + 1e-6 for h, x in zip(hrs, hourly(H, P6))}; s = sum(w.values()); S6[e] = 0; M = {}
         for h, x in zip(hrs, H):
-            t, (u, v), p = own("t2", h), ours(h), P6 * w[h] / s; plain = dict(g_t=t, g_u=u, g_v=v, g_p=p)      # graded like every other model: only what the run knew from its own time
-            M[h] = plain, *F.mix(h, t, own("d2", h), own("gust", h), u, v, z("h_refc", h), p, C[e]["snow"] * w[h] / s, C[e]["type"], x)
+            t, (u, v), p = own("t2", h), blow(h), P6 * w[h] / s; plain = dict(g_t=t, g_u=u, g_v=v, g_p=p)      # graded like every other model: only what the run knew from its own time
+            M[h] = plain, *F.mix(h, t, own("d2", h), own("gust", h), u, v, base("refc", h), p, C[e]["snow"] * w[h] / s, C[e]["type"], x)
         Q, N6 = sum(M[h][7] for h in hrs), sum(M[h][8] for h in hrs); w = {h: x + 1e-6 for h, x in zip(hrs, hourly([M[h][10] for h in hrs], Q))}; s = sum(w.values())      # two HRRR runs averaged hour by hour would blur again: the newest one says when, our mix how much
         for h in hrs:
-            plain, t, d, g, u, v, r, p, sn, ty, x = M.pop(h); p, sn = Q * w[h] / s, N6 * w[h] / s; r = radar(r, p, x); d = np.minimum(d, t); g = np.maximum(g, np.hypot(u, v)); S6[e] = S6[e] + sn
+            plain, t, d, g, u, v, r, p, sn, ty, x = M.pop(h); p, sn = Q * w[h] / s, N6 * w[h] / s; q = seen_rain.mix(h - (new or 0), p); sn = sn if q is p else sn * np.clip(q / np.maximum(p, .02), 0, 4); p = q; r = radar(r, p, x); d = np.minimum(d, t); g = np.maximum(g, np.hypot(u, v)); S6[e] = S6[e] + sn
             c = kind(C[e - 6]["type"] if e > 6 else None, ty, (h - e + 6) / 6, t); frz = c == 2; wetp = p > .1; tot = tot + p; snow = snow + sn * 2.54; ice = ice + p * frz
-            T[h] = keep(h, dict(t2m=t, d2m=d, gust=g, u10=u, v10=v, msl=z("h_msl", h), refc=r, cape=z("h_cape", h), z500=z("h_z5", h), z1000=z("h_z10", h), apcp=6 * p, apcp1=p, crain=(c == 0) & wetp, csnow=(c == 1) & wetp, cfrzr=(c == 2) & wetp, cicep=(c == 3) & wetp, qpf_tot=tot, snow_ai=snow, frzr_tot=ice, **plain))
+            T[h] = keep(h, dict(t2m=t, d2m=d, gust=g, u10=u, v10=v, msl=base("msl", h), refc=r, z500=base("z5", h), z1000=base("z10", h), **(shown(C, h) if "r" in SET else {"cape": z("h_cape", h)}), apcp=6 * p, apcp1=p, crain=(c == 0) & wetp, csnow=(c == 1) & wetp, cfrzr=(c == 2) & wetp, cicep=(c == 3) & wetp, qpf_tot=tot, snow_ai=snow, frzr_tot=ice, **plain))
         if e in O:
             day = sum(S6[x] for x in w4(e)); T[e].update(keep(e, dict(snow24_ai=day * 2.54, snow_hi24=np.maximum(O[e]["hi"], day) * 2.54, **{f"ps{n}_24": O[e][f"p{n}"] for n in (3, 6, 12)})))
         for h in hrs:
@@ -283,8 +380,8 @@ def source(T):
     quick(maps.models)
     class HR:
         id, name, res, ai, ens, meteo, short, hours = "cwxhr", "CommunicateWeather AI Short Range", "2 mi", True, False, False, True, sorted(T); extras = True
-        params_only = ["refc", "t2m", "d2m", "ptype", "ptype_d", "precip1", "wind10", "gust", "mslp", "wchill", "qpf_tot", "snow_ai", "snow24_ai", "snow_hi24", "ps3_24", "ps6_24", "ps12_24", "frzr_tot"]; regions_only = REG
-        fields = {k: 1 for k in ("t2m", "d2m", "gust", "u10", "v10", "msl", "refc", "z500", "z1000", "apcp", "apcp1", "crain", "csnow", "cfrzr", "cicep", "qpf_tot", "snow_ai", "snow24_ai", "snow_hi24", "ps3_24", "ps6_24", "ps12_24", "frzr_tot")}
+        params_only = ["refc", "t2m", "d2m", "ptype", "ptype_d", "precip1", "wind10", "gust", "mslp", "wchill", "qpf_tot", "snow_ai", "snow24_ai", "snow_hi24", "ps3_24", "ps6_24", "ps12_24", "frzr_tot", "ceil", "vis", "cape", "mlcape", "mucape", "shear6", "srh1", "srh3", "stp"]; regions_only = REG
+        fields = {k: 1 for k in ("t2m", "d2m", "gust", "u10", "v10", "msl", "refc", "z500", "z1000", "apcp", "apcp1", "crain", "csnow", "cfrzr", "cicep", "qpf_tot", "snow_ai", "snow24_ai", "snow_hi24", "ps3_24", "ps6_24", "ps12_24", "frzr_tot", "ceil", "vis", "cape", "mlcape", "mucape", "ushr6", "vshr6", "hlcy1", "hlcy3")}
         @classmethod
         def load(cls, r, f, need):
             import xarray as xr
@@ -336,12 +433,17 @@ def publish(st, e, stage):
     back = [{q: cur.get(q) for q in ("tag", "run", "init", "v", "nh", "base")}] + cur.get("prev", []) if cur else []; e["prev"] = [p for p in back if p["tag"] != e["tag"]][:KEEP - 1]; towns.carry(e, cur)
     st.put("live.json", json.dumps({"generated": f"{now():%Y-%m-%dT%H:%M:%SZ}", "models": [e]}, separators=(",", ":"))); live = {v[0] for v in json.loads(body)["h"].values()}; tags = {e["tag"], *(p["tag"] for p in e["prev"])}
     st.drop([x for x in st.keys("h/") if x.split("/")[2] not in tags or (x.startswith(k) and x.endswith(".pk") and x[len(k):-3] not in live)]); print(f"{now():%H:%M:%S}Z online: {e['tag']} {stage}", flush=True)
-SETS = ("h", "hg", "hga", "now")                                # what a version is made from: HRRR alone, + GFS, + Euro AI, the same once more with the HRRR from 6 hours later
-trees = lambda s: "hga" if s == "now" else s
+SETS = ("h", "hg", "hgre", "hga", "hgrea", "now")               # what a version is made from: h HRRR, g GFS, r RRFS, e REFS, a Euro AI; now: the same once more with the HRRR from 6 hours later
+trees = lambda s: "hgrea" if s == "now" else s
 def ready(r, s):
-    if s == "now": s = "hga"; q = r + timedelta(hours=6); late = [extra.url("hrrr", q, h) + ".idx" for h in (1, 6, 12, 18)]
+    if s == "now": s = "hgrea"; q = r + timedelta(hours=6); late = [extra.url("hrrr", q, h) + ".idx" for h in (1, 6, 12, 18)]
     else: late = []
-    U = late + [extra.url("hrrr", r, LAST) + ".idx"] + ([gfs_url(r, LAST) + ".idx"] if "g" in s else []) + ([ec_url(r, LAST, "aifs-single", "fc") + ".index"] if "a" in s else []); return feeds.there(U)
+    U = late + [extra.url("hrrr", r, 48) + ".idx"]; far = 84 if "r" in s else 48
+    if "r" in s: U += [more.rrfs_url(r, 84) + ".idx"] + [more.refs_url(r, TO["e"], k) + ".idx" for k in ("mean", "sprd", "prob", "lpmm")]
+    U += ([gfs_url(r, far) + ".idx"] if "g" in s else []) + ([ec_url(r, far, "aifs-single", "fc") + ".index"] if "a" in s else []); return feeds.there(U)
+def wanted(name, r, t):
+    """The versions a start by name stands for. The ones without the RRFS and REFS are only for when those are missing."""
+    late = (t - r).total_seconds() / 3600; return {"hg": ["hgre"] + ["hg"] * (late > 4.4), "hga": ["hgrea"] + ["hga"] * (late > 5.9), "": [s for s in SETS if (s != "hg" or late > 4.4) and (s != "hga" or late > 5.9)]}.get(name, [name])
 def main():
     global run, where, SET, DIR
     from run import Store, now
@@ -351,10 +453,10 @@ def main():
     if os.environ.get("PART"): todo = datetime.strptime(a[0], "%Y%m%d%H"), a[2]
     else:
       for r in [datetime.strptime(a[0], "%Y%m%d%H")] if a[0] else (c, c - timedelta(hours=6)):
-        have = -1 if not cur or cur["tag"] < f"{r:%Y%m%d%H}" else 9 if cur["tag"] > f"{r:%Y%m%d%H}" else SETS.index(cur["stage"]); S_ = [s for i, s in enumerate(SETS) if i > have and os.path.exists(f"{DATA}hr-op12-{trees(s)}.txt.gz") and (not a[2] or s == a[2]) and ready(r, s)]
+        have = -1 if not cur or cur["tag"] < f"{r:%Y%m%d%H}" else 9 if cur["tag"] > f"{r:%Y%m%d%H}" else SETS.index(cur["stage"]); S_ = [s for i, s in enumerate(SETS) if i > have and os.path.exists(f"{DATA}hr-op12-{trees(s)}.txt.gz") and s in wanted(a[2], r, t) and ready(r, s)]
         if S_: todo = r, S_[-1]; break
     if not todo: return False
-    run, stage = todo; SET = trees(stage); DIR = os.environ.get("BLEND_DIR") or f"/tmp/aimodel/{run:%Y%m%d%H}-hr-{stage}"; os.makedirs(f"{DIR}/out", exist_ok=True); b = time.time(); print("making", run, stage, flush=True); where = Place(run)
+    run, stage = todo; reach(trees(stage)); DIR = os.environ.get("BLEND_DIR") or f"/tmp/aimodel/{run:%Y%m%d%H}-hr-{stage}"; os.makedirs(f"{DIR}/out", exist_ok=True); b = time.time(); print("making", run, stage, flush=True); where = Place(run)
     part = int(os.environ.get("PART") or 0); fresh = [int(x) for x in os.environ["FRESH"].split(",")] if os.environ.get("FRESH") else newest(); print("newest HRRR and readings, hours after the run:", *fresh, flush=True); parts = ask_help(st, a[1], stage, fresh) if st and not part else []
     T, new = make(*fresh); print("made", round(time.time() - b), "s", flush=True)
     if st and not part and not parts: parts = ask_help(st, a[1], stage, fresh)                          # GitHub was busy at the start: maybe not any more
@@ -365,7 +467,7 @@ def main():
         grade.save(st, "cwxhr", run, stage, sorted(T), LAT, LON, lambda h: {"t": T[h]["g_t"], "u": T[h]["g_u"], "v": T[h]["g_v"], "p": p6(h)})
     return True
 if __name__ == "__main__":
-    end = time.time() + (1500 if len(sys.argv) > 3 and sys.argv[3] else 0)      # a version asked for by name waits up to 25 minutes for its data
+    end = time.time() + (2400 if len(sys.argv) > 3 and sys.argv[3] else 0)      # a version asked for by name waits up to 40 minutes for its data; by then one without the RRFS and REFS will do
     while not main():
         if time.time() > end: print("nothing new"); break
         time.sleep(45)

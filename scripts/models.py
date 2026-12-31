@@ -181,6 +181,8 @@ STP_C = ["#dcdcdc", "#ffe14a", "#f9a12b", "#ee6f1e", "#d92420", "#8c0f1c", "#9a4
 UH_C = ["#eceff2", "#d3d9df", "#ffe14a", "#f9942b", "#d92420", "#8c0f1c", "#9a4fd6", "#5a1b8a"]
 HAIL_C = ["#f0f0f0", "#e0e0e0", "#cecece", "#ffe75e", "#fdd02e", "#f9a12b", "#ee7420", "#d92420", "#a81220", "#8a35c0"]
 PARAMS += [
+    P("ceil", "Surface · Clouds", "Cloud Ceiling", "ft above ground", ["ceil"], lambda f: np.where(f["ceil"] < 10000, f["ceil"], np.nan), [0, 200, 500, 1000, 2000, 3000, 5000, 7500, 10000], ListedColormap(["#5a1b8a", "#c0147c", "#d92420", "#f28c28", "#f7d84a", "#8fcf7a", "#6cb4de", "#c5dcee"]), extend="neither"),
+    P("vis", "Surface · Clouds", "Visibility", "mi", ["vis"], lambda f: np.where(f["vis"] < 7, f["vis"], np.nan), [0, 0.25, 0.5, 1, 2, 3, 5, 7], ListedColormap(["#5a1b8a", "#c0147c", "#d92420", "#f28c28", "#f7d84a", "#8fcf7a", "#c5dcee"]), extend="neither"),
     P("shear6", "Surface · Convection", "0–6 km Bulk Shear", "kt", ["ushr6", "vshr6"], lambda f: np.hypot(f["ushr6"], f["vshr6"]) * 1.94384, _SH_LV, ramp(SHEAR, _SH_LV), wind=("ushr6", "vshr6"), extend="max"),
     P("srh3", "Surface · Convection", "0–3 km Storm-Relative Helicity", "m²/s²", ["hlcy3"], lambda f: f["hlcy3"].clip(0), _SRH_LV, ramp(SRH, _SRH_LV), extend="max"),
     P("srh1", "Surface · Convection", "0–1 km Storm-Relative Helicity", "m²/s²", ["hlcy1"], lambda f: f["hlcy1"].clip(0), _SRH1_LV, ramp(SRH, _SRH1_LV), extend="max"),
