@@ -132,7 +132,7 @@ def ours(C, k, h, last):
     """How far our k is from the base model's at hour h, between our two nearest looks."""
     a, b, f = around(h, last); m = "h" if h <= 48 else "r"; g = lambda c: c.get(f"c_{m}_{k}", c.get("c_" + k)); return g(C[a]) if f == 0 else (1 - f) * g(C[a]) + f * g(C[b])
 
-_m = {}; TREES = ("t2", "d2", "gust", "gusthi", "ws", "wshi", "pr", "type", "snow", *("o" + k for k in feat.ODDS)); SPECIAL = ("prfar", "ceil", "vis", *more.STORM)      # SPECIAL: only the versions with the RRFS and REFS have these
+_m = {}; TREES = ("t2", "d2", "gust", "gusthi", "ws", "wshi", "pr", "type", "snow", *("o" + k for k in feat.ODDS)); SPECIAL = ("prfar", "snowbig", "ceil", "vis", *more.STORM)      # SPECIAL: only the versions with the RRFS and REFS have these
 def learned(k):
     if k not in _m:
         f = f"{DATA}hr-{k}-{SET}.txt.gz"
@@ -195,11 +195,22 @@ def snow_all(C, last):
     for h in range(6, last + 1, 6): e = min((h + 23) // 24 * 24, max(last, 24)); W = [x for x in range(e - 18, e + 1, 6)]; J.append((h, [{k: C[x]["sum"][k] if x in C else np.full(where.lat.size, np.nan, "f4") for k in N_} for x in W]))
     with Pool(2) as P: [C[h].update(snow=s) for h, s in P.map(snowfall, J, chunksize=1)]
     if "e" not in SET: return
-    for e in range(24, last + 24, 24):          # leaning to the REFS works on a day's total, so the four steps keep their shares
+    raw = {x: C[x]["snow"] for x in C if "snow" in C[x]}; ends = [*range(24, last + 1, 24), *([last] if last % 24 else [])]
+    with Pool(2) as P: big = dict(P.map(snowy, [(e, [C[x]["sum"] for x in range(e - 18, e + 1, 6)], sum(raw[x] for x in range(e - 18, e + 1, 6))) for e in ends], chunksize=1))
+    for e in range(24, last + 24, 24):          # the odds were learned from a day's total that leans to the REFS: that one stays theirs ("snow0")
         W = [x for x in range(e - 18, e + 1, 6) if x in C and np.isfinite(C[x]["sum"]["eas"]).any()]
         if not W: continue
-        R = [np.nan_to_num(C[x]["sum"]["eas"].astype("f4")) / 25.4 for x in W]; o, r = sum(C[x]["snow"] for x in W), sum(R); v = more.lean(o, r); k = np.where(np.abs(r - o) > .01, (v - o) / np.where(np.abs(r - o) > .01, r - o, 1), 0)      # v = o + k (r - o)
-        for x, q in zip(W, R): C[x]["snow"] = (C[x]["snow"] * (1 - k) + k * q).astype("f4")
+        R = [np.nan_to_num(C[x]["sum"]["eas"].astype("f4")) / 25.4 for x in W]; o, r = sum(raw[x] for x in W), sum(R); v = more.lean(o, r); k = np.where(np.abs(r - o) > .01, (v - o) / np.where(np.abs(r - o) > .01, r - o, 1), 0)      # v = o + k (r - o)
+        for x, q in zip(W, R): C[x]["snow0"] = (raw[x] * (1 - k) + k * q).astype("f4")
+    for e in ends:          # what the maps show. The last, short day takes its lift from the 24 hours before the end
+        W = list(range(e - 18, e + 1, 6)); mine = [x for x in W if x > (e - 1) // 24 * 24]; o = sum(raw[x] for x in W); R = [C[x]["sum"]["eas"].astype("f4") / 25.4 for x in W]; ok = np.isfinite(np.stack(R)).all(0); r = np.where(ok, sum(np.nan_to_num(q) for q in R), o); v = more.day(o, big[e], r, e)
+        k = np.where(o < .1, 1, 0) * (r > .1)          # shares of the four steps: ours, or the REFS's where we have next to nothing
+        for x, q in zip(W, R):
+            if x in mine: s = np.where(k, np.nan_to_num(q) / np.maximum(r, .1), raw[x] / np.maximum(o, 1e-6)); C[x]["snow"] = np.where(np.abs(v - o) > 1e-3, v * s, raw[x]).astype("f4")
+def snowy(a):
+    """Inches in the 24 hours ending at e, from trees trained only on days with 2 in or more around. ours: the 6-hour trees' total."""
+    e, S, ours = a; F = more.odds(lambda k: np.stack([s[k].astype("f4") for s in S], 1), ours, where.P["oro"], where.P["oro"] - where.P["oro41"], e, [m for m in "hga" if m in SET])
+    b = ask("snowbig", F, learned("snowbig").feature_name(), (F["mx"] >= 2) | (ours >= 1.5), np.nan); return e, np.where(np.isfinite(b), np.maximum(b, 0), ours).astype("f4")
 CUTS = {}      # ceiling and visibility: how likely "below this" has to be before the map says so (data/hr-sky.json)
 def height(k, p):
     """The ceiling (ft) or visibility (mi) from the odds of being below each step. p: (spots, steps). NaN: none, or 7 miles and more."""
@@ -325,7 +336,7 @@ def make(new=0, seen=0):
     with Pool(2) as P: C = dict(P.map(step, range(3, LAST + 1, 3), chunksize=1))
     say("steps"); snow_all(C, LAST); say("snowfall")
     ends = [e for e in range(24, LAST + 1, 6)]; w4 = lambda e: range(e - 18, e + 1, 6)
-    with Pool(2) as P: O = dict(P.map(odds, [(e, [C[x]["sum"] for x in w4(e)], sum(C[x]["snow"] for x in w4(e))) for e in ends], chunksize=1))
+    with Pool(2) as P: O = dict(P.map(odds, [(e, [C[x]["sum"] for x in w4(e)], sum(C[x].get("snow0", C[x]["snow"]) for x in w4(e))) for e in ends], chunksize=1))
     say("odds")
     T = {}; tot = snow = ice = 0; z = lambda k, h: value(k, h); S6 = {}
     def own(k, h): return base({"gust": "gu"}.get(k, k), h) + ours(C, k, h, LAST)
