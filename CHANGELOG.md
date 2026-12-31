@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
+- **Plus is on.** Day 3 and later of CommunicateWeather One, and its whole ensemble, now need Plus ($4.99 a month or $29.99 a year). The first 2 days stay free, and so does everything else on the site. Runs already online stay open until newer ones replace them.
+- **App test copy: the CW One tab has the website's interactive map** in place of the pictures: drag, zoom, tap a spot, pick any map (ios/onemap.html). The App Store app doesn't have the tab yet.
 - **CommunicateWeather One has its own tab and a place on the Pricing page.** The new CW One tab (cwone.html) shows the newest map from each of the 13 core models and its very early test numbers, with where it loses. In the Models page our three runs are a group of their own at the top. Pricing has Plus ($4.99 a month or $29.99 a year) with a free and Plus table. The Terms and Privacy pages cover it.
 - **The lock for Plus.** Once site/plus.json says "on": true, map files past the free 2 days (and the whole ensemble) go online under names nobody can guess, and the server gives the names to people who have Plus (scripts/blend/lock.py, server/plus.py).
 - **Town forecasts get the newest data right before the evening lock.** The combined forecast (the Weather Service, ours and other models) now also uses the afternoon HRRR and GFS runs and the 6 PM airport readings. On 120 past evenings it hadn't learned from, the average miss was: next day's high 1.62 degrees (1.69 before, 2.00 for the Weather Service alone), next low 1.86 (1.93, 2.19), second day 1.90 and 2.02 (1.92 and 2.08, 2.32 and 2.34). If any of it is late, it uses yesterday's method (scripts/nwsmix.py, scripts/proof.py).
