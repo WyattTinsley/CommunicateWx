@@ -18,13 +18,18 @@ IN = (slice(16, 137), slice(48, 301))                                  # the par
 KEYS = ("t2", "msl", "z5", "t85", "pr")
 DET = {"ifs": "ifs", "aifs": "aifs-single"}
 
-def get(u, rng=None):
-    """The bytes, or None if the file isn't out."""
-    for k in range(6):
+def get(u, rng=None, tries=6, most=90):
+    """The bytes, or None if the file isn't out. most: seconds for one try, because a server can also drip a file for an hour."""
+    for k in range(tries):
         try:
-            r = S.get(u, headers={"Range": "bytes=%s-%s" % rng} if rng else {}, timeout=60)
-            if r.status_code == 404: return None
-            if r.status_code in (200, 206): return r.content
+            with S.get(u, headers={"Range": "bytes=%s-%s" % rng} if rng else {}, timeout=min(60, most), stream=True) as r:
+                if r.status_code == 404: return None
+                if r.status_code in (200, 206):
+                    t = time.time(); B = []
+                    for x in r.iter_content(1 << 18):
+                        B.append(x)
+                        if time.time() - t > most: raise requests.Timeout("too slow")
+                    return b"".join(B)
         except requests.RequestException: pass
         time.sleep(2 ** k)
     raise IOError(f"could not read {u}")
