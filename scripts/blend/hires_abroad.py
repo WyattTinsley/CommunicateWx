@@ -29,8 +29,13 @@ def keep(run, patience=5400):
     """Gets ICON's run as its hours come out, and leaves our part of it in the storage."""
     if kept(run): print("ICON is here already", flush=True); return
     b = time.time(); I = np.load(MESH)["id"]; H = range(0, 85, 3); K = [(v, h) for h in H for V in VARS["ic"].values() for v in V if h or v == "T_2M"]
+    def part(v, h):
+        x = icon(run, v, h, b + patience)[I]; done.append(h)
+        if len(done) % 25 == 0: print(f"  {len(done)} of {len(K)}, {time.time() - b:.0f} s", flush=True)
+        return x
+    done = []
     try:
-        with ThreadPoolExecutor(16) as T: F = dict(zip(K, T.map(lambda a: icon(run, *a, b + patience)[I], K)))
+        with ThreadPoolExecutor(16) as T: F = dict(zip(K, T.map(lambda a: part(*a), K)))
     except IOError as e: print("ICON didn't come:", e, flush=True); return
     print(f"ICON {run:%Y%m%d%H}: {len(K)} fields, {time.time() - b:.0f} s", flush=True)
     o = io.BytesIO(); np.savez_compressed(o, **{v: np.stack([F.get((v, h), np.zeros(len(I), "f4")) for h in H], -1) for v in {k[0] for k in K}}); s = store(); s.put(f"{run:%Y%m%d%H}.npz", o.getvalue(), "application/octet-stream")
@@ -46,16 +51,21 @@ def out(run, models=("ic", "ca"), last=84):
     return ("ca" not in models or {*range(0, last + 1, 3)} <= set(hours(run))) and kept(run)
 def icon(run, v, h, end=0):
     """One ICON field for the whole world, as its own points, straight from the German weather service. end: how long to wait for it to come out."""
-    t = 0
-    while t < 4 or time.time() < end:
+    t, got, all_ = 0, b"", -1; u = f"{DWD}{v}/r/{run:%Y-%m-%dT%H}%3A00/s/PT{h:03d}H00M.grib2"
+    while len(got) != all_ and (t < 6 or time.time() < end):           # a connection that crawls is dropped after 12 seconds, and the next one goes on where it stopped
+        b = time.time(); n = len(got)
         try:
-            x = requests.get(f"{DWD}{v}/r/{run:%Y-%m-%dT%H}%3A00/s/PT{h:03d}H00M.grib2", timeout=60)
-            if x.status_code == 200: break
+            with requests.get(u, headers={"Range": f"bytes={n}-"}, timeout=15, stream=True) as x:
+                if x.status_code == 206:
+                    all_ = int(x.headers["Content-Range"].split("/")[1])
+                    for c in x.iter_content(65536):
+                        got += c
+                        if time.time() - b > 12: break
         except requests.RequestException: pass
-        t += 1; time.sleep(min(2 * t, 30))
-    else: raise IOError(f"no ICON {v} hour {h}")
+        if len(got) == n: t += 1; time.sleep(min(2 * t, 30))
+    if len(got) != all_: raise IOError(f"no ICON {v} hour {h}")
     with LOCK:
-        m = eccodes.codes_new_from_message(x.content)
+        m = eccodes.codes_new_from_message(got)
         try: return eccodes.codes_get_values(m).astype("f4")
         finally: eccodes.codes_release(m)
 def three(a, h):
@@ -86,6 +96,7 @@ class Abroad:
         try:
             with ThreadPoolExecutor(2) as U:
                 C = U.map(s.canada, [(k, hours(s.run)) for k in VARS["ca"] if "ca" in s.models]); Z = np.load(io.BytesIO(store().get(f"{s.run:%Y%m%d%H}.npz"))); I = {k: sum(Z[v] for v in V) - 273.15 * (k == "t2") for k, V in VARS["ic"].items()}
+                print(f"  ICON {time.time() - b:.0f} s", flush=True)
                 for k, v in zip(VARS["ca"], C): s.save("ca", k, v)
             t = I["t2"]; d = np.diff(I["sn"], axis=-1); d[(t[:, 1:] + t[:, :-1]) / 2 > 2.5] = 0; I["sn"][:, 1:] = np.cumsum(np.maximum(d, 0), -1)      # the archive we learned from drops snow that falls into air this warm
             for k, v in I.items(): s.save("ic", k, v)
