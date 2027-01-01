@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
+- **Fixed: tonight's locked forecasts weren't made.** Turning Plus on uncovered a name mix-up in scripts/proof.py (the word "lock" meant two things), so the evening lock stopped with an error. Fixed inside the same evening's window.
 - **Our 16-day maps come out along with the GFS, as a trial.** From the 00Z run on, hours appear as they are ready instead of all at once 6 and a half hours after the run time. Over the lower 48 the first 84 hours are our short-range model, then the 16-day model runs on its own to day 16 on one storm track. It no longer waits for the Euro AI, which costs some accuracy after hour 84. The full version still runs behind the scenes for the ensemble, town forecasts, the evening lock and the grades, and the two get compared. Going back is one line (TRIAL in scripts/blend/solo.py).
 - **The Northern Hemisphere from above the pole is back, now on the interactive map:** Region, then Northern Hemisphere, from above. Values under the pointer, pressure or height lines, highs and lows, and saved pictures and loops work; old hemisphere links open it. Dark map now also darkens the member maps.
 - **The Tropical page's model maps are the interactive map now.** Same models and map list; it follows a storm when the hurricane model has one, and has its own list of places when it doesn't. The replay of a past hurricane keeps its saved pictures (no numbers were kept for it).
