@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **More accurate highs and lows from CommunicateWeather One at every airport, days 1 to 3:** they now come from trees trained on 22 months of forecasts and measured temperatures at 1,147 airports. On July to December 2026, which it had not seen, the average miss on tomorrow's high went from 1.9° to 1.5° and on the low from 2.0° to 1.6°. These are past forecasts; the scoreboard's live grades will show if it holds. The maps are unchanged.
 - **New bubbles on every page, matching our X graphics:** cards and buttons have tighter corners, a white outline and a shadow. The picked button is yellow and slightly tilted, the other choices are black, and the main buttons on Home are red. Nothing moved: the layout, top bar, logo and map colors are the same. Works in light and dark.
 - **Warmer, more accurate highs on My Forecast, Home and the weather box:** most models have a temperature only every 6 hours, which skipped the warmest part of the afternoon. The GFS's own peak now fills that gap. On December 31 at 113 airports the average miss on the high went from 4.2° to 2.4°. Nighttime lows are filled in the same way.
 - **Rain chances less too high:** a model day counts as wet from 0.03 in instead of 0.01, because models drizzle on days that stay dry. Checked against six months of measured rain at 114 towns and five ensembles on December 31.
