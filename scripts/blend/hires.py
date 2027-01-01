@@ -163,6 +163,11 @@ def learned(k):
             import lightgbm as lgb
             _m[k] = lgb.Booster(model_str=gzip.open(f, "rt").read())
     return _m[k]
+def network(k):
+    """The small neural network that our trees for k are mixed with (hires_more.Network), or None when this version has none. PROJECT_NOTES.md, "A network next to the trees"."""
+    f = f"{DATA}hr-net-{k}-{SET}.npz"
+    if "net-" + k not in _m: _m["net-" + k] = more.Network(f) if os.path.exists(f) else None
+    return _m["net-" + k]
 def ask(k, F, names, at=None, fill=0., n=2):
     """What a set of trees says. at: only these points matter, the others get fill (saves a third of the work)."""
     m = learned(k)
@@ -192,13 +197,17 @@ def step2(h):
         if value(m + "_t2", h) is None or (m == "r" and h < 48): continue
         o.update({f"c_{m}_{k}": -F[m + q] for k, q in (("t2", "t"), ("d2", "d"), ("ws", "s"), ("gust", "g"))})
     own = {k: F[q + "m"] + ask(k, F, nm(k)) for k, q in (("t2", "t"), ("d2", "d"), ("ws", "s"), ("gust", "g"))}
+    if N := network("surface"):
+        for (k, q, w), v in zip((("t2", "t", .65), ("d2", "d", .65), ("ws", "s", 0), ("gust", "g", .5)), N(F).T): own[k] = (1 - w) * own[k] + w * (F[q + "m"] + v)
     up = {"gust": nudge(own, F, h) if EURO else 0}
     for k, q, *w in (("ws", "s", 10, 10, 18), ("gust", "g", 20, 12, 30)): own[k] = lean(own[k], F[q + "m"] + ask(k + "hi", F, nm(k + "hi"), own[k] > (2.5 if k == "ws" else 4)) + up.get(k, 0), h, *w)
     for k in o: o[k] = (o[k] + own[k.split("_")[2]]).astype("f4")
     del F; o.update(special(h, when))
     if h % 6 == 0:
         F = more.rain(value, where.P, *when); old = more.rain(lambda k, x: None if k[0] in "re" else value(k, x), where.P, *when)      # without the RRFS and REFS: they made freezing rain worse, and heavy rain after hour 60
-        q = np.maximum(ask("pr", F, nm("pr")) if h <= 60 else ask("prfar", old, nm("prfar")), 0) ** 2; o["q"] = q.astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hrga" if np.isfinite(F[m + "p"]).any()]); o["sum"] = {k: F[k].astype("f2") for k in more.SUM}
+        k, G = ("pr", F) if h <= 60 else ("prfar", old); q = ask(k, G, nm(k))
+        if N := network(k): j = np.flatnonzero((q > .03) | (np.nan_to_num(G["px3"]) > .02)); q[j] = .5 * q[j] + .5 * N({x: G[x][j] for x in {*N.names, *N.minus.values()}})[:, 0]      # dry places (six in ten) stay the trees': same score, far less work
+        q = np.maximum(q, 0) ** 2; o["q"] = q.astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hrga" if np.isfinite(F[m + "p"]).any()]); o["sum"] = {k: F[k].astype("f2") for k in more.SUM}
         o["type"] = ask("type", old, nm("type"), (q > .02) | (np.nan_to_num(F["px3"]) > .1), np.nan).astype("f4"); o["type"] = netted(h, o["type"], F["tm3"])
     Z.clear(); return h, o
 def step(h):
@@ -258,11 +267,16 @@ def special(h, when):
     """Ceiling, visibility, CAPE, shear and helicity, on every second point (they need the most trees)."""
     sub = second(); P = {k: v[sub] for k, v in where.P.items()}; get = lambda k, x: (lambda v: v if v is None or v.size == sub.size else v[sub])(value(k, x)); o = {}
     F = more.sky(get, P, *when)
-    for k in ("ceil", "vis"): o["x_" + k] = height(k, np.cumsum(ask(k, F, learned(k).feature_name()), 1)[:, :-1])
+    N = network("sky"); N = N(F) if N else None
+    for j, k in enumerate(("ceil", "vis")): p = np.cumsum(ask(k, F, learned(k).feature_name()), 1)[:, :-1]; o["x_" + k] = height(k, p if N is None else .5 * p + .5 * N[:, 7 * j:7 * j + 7])
     if h % 6 == 0:
         F = more.storm(get, P, *when)
-        for k, b in more.STORM.items():
-            a = F[b] + ask(k, F, learned(k).feature_name()); o["x_" + k] = storms(k, np.where(np.fmax(F[b], a) < 25, 0, np.maximum(a, 0)) if k in ("ml", "mu", "sb") else a, h).astype("f4")
+        N = network("storm"); N = N(F) if N else None
+        for j, (k, b) in enumerate(more.STORM.items()):
+            a = F[b] + ask(k, F, learned(k).feature_name()); cap = k in ("ml", "mu", "sb"); a = np.where(np.fmax(F[b], a) < 25, 0, np.maximum(a, 0)) if cap else a
+            if N is not None:      # half the network, but for CAPE nothing of it from 2,500 up: it draws the extremes too low
+                v = F[b] + N[:, j]; v = np.maximum(v, 0) if cap else v; m = a + (.5 * np.clip((2500 - np.maximum(a, v)) / 1500, 0, 1) if cap else .5) * (v - a); a = np.where(np.maximum(a, m) < 25, 0, m) if cap else m
+            o["x_" + k] = storms(k, a, h).astype("f4")
     return o
 def full(v):
     """From every second point to all of them."""

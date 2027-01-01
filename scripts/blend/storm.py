@@ -51,6 +51,11 @@ def trees(k, s):
     import lightgbm as lgb
     if (k, s) not in _T: _T[k, s] = lgb.Booster(model_str=gzip.open(f"{D}st-{k}-{s}.txt.gz", "rt").read())
     return _T[k, s]
+def network(s):
+    """The small neural networks that the trees are mixed with (data/st-net-*.npz), or None without the file. PROJECT_NOTES.md, "A network next to the trees"."""
+    import hires_more; f = f"{D}st-net-{s}.npz"
+    if ("net", s) not in _T: _T["net", s] = hires_more.Network(f) if os.path.exists(f) else None
+    return _T["net", s]
 def often(k, s, v, h):
     """Half of the way to the amount that the balloons have as often, by hours ahead (data/st-often.json, from left-out runs): the trees alone draw strong CAPE,
     shear and helicity on too little of the map, most of all late. Helicity only from 50 up. PROJECT_NOTES.md, "Storm maps to day 10"."""
@@ -63,7 +68,11 @@ def maps(run, h, euro, shear):
     G = read(run, h, "gfs")
     if not G: return {}
     A = read(run, h, "aifs") if euro else {}; s = "ga" if A else "g"; F = features(G, A or None, h, (run + timedelta(hours=h)).timetuple().tm_yday); o = {}
-    for k in ("sb", "srh3", "s6"): t = trees(k, s); o[k] = often(k, s, t.predict(np.stack([F[n].ravel() for n in t.feature_name()], 1), num_threads=1).reshape(G["t2"].shape), h)
+    N = network(s); N = N({k: F[k].ravel() for k in N.names}).reshape(*G["t2"].shape, 3) if N else None
+    for j, k in enumerate(("sb", "srh3", "s6")):
+        t = trees(k, s); p = t.predict(np.stack([F[n].ravel() for n in t.feature_name()], 1), num_threads=1).reshape(G["t2"].shape)
+        if N is not None: q = N[..., j]; p, q = (p, q) if k == "srh3" else (np.maximum(p, 0), np.maximum(q, 0)); p = p + (.5 * np.clip((2500 - np.maximum(p, q)) / 1500, 0, 1) if k == "sb" else .5) * (q - p)      # half the network, but for CAPE nothing of it from 2,500 up: it draws the extremes too low
+        o[k] = often(k, s, p, h)
     u, v = shear; b = np.hypot(u, v); near = lambda p, q: q + gaussian_filter(p - q, 3, mode="nearest")      # the trees are right about amounts but soft: the small shapes stay the GFS's and the maps' own. Costs next to nothing (day 7 overlap .60 both for shear, .29 / .28 for helicity) and has twice the detail
     r = np.clip(np.maximum(near(o["s6"], b), 0) / np.maximum(b, .2), 0, 20)
     w = np.load(D + "st-near.npy").astype("f4")                # 1 within about 300 km of a balloon station, 0 beyond 800: over the open sea the trees would only be guessing (too much CAPE off Baja California), so there it's the GFS
