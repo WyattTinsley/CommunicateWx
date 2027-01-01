@@ -47,8 +47,6 @@ const NO_AI=["JP","KR","ID","CU","IR","KP","UA"];let ownAt;
 const ownGet=async()=>{const c=await(ownAt=ownAt||fetch("/cdn-cgi/trace",within(6)).then(r=>r.ok?r.text():"").then(t=>(/^loc=(\w+)/m.exec(t)||[])[1]).catch(()=>""));if(NO_AI.includes(c))return null;
   const [a,b]=await Promise.all(["aimodel","aimodel-hr"].map(k=>fetch(`https://maps.communicatewx.com/${k}/live.json?t=${Date.now()}`,within(10,{cache:"no-store"})).then(r=>r.ok?r.json():null).catch(()=>null)));
   const L=[...(a&&a.models||[]),...(b&&b.models||[])];
-  // Hours in Plus (scripts/blend/lock.py): the old classic maps list them only for someone who is signed in
-  if(!hasPlus())for(const m of L)if(m.locked!=null)for(const p of m.params||[])for(const r in p.regions)p.regions[r]=p.regions[r].filter(f=>f<=m.locked);
   return {models:L}};   // our own AI model and its short-range version (scripts/blend/run.py and hires.py)
 const hasPlus=()=>{try{return!!localStorage.getItem("cwx.plus")}catch(e){return false}},plusUrl=async k=>{if(!window.PLUS)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="plusid.js";s.onload=ok;s.onerror=no;document.head.append(s)});return PLUS.url(k)},
   plusHours=X=>{if(X.more&&hasPlus())X.h={...X.h,...X.more};return X};
@@ -228,16 +226,7 @@ function creditBar(c,W,y,bh,left){c.save();c.fillStyle="#0b0f17";c.fillRect(0,y,
   c.font=`600 ${fs}px system-ui,sans-serif`;c.textAlign="left";c.fillStyle="#cfd6e4";let t=left;const room=W-bw-30;
   while(t.length>4&&c.measureText(t).width>room)t=t.slice(0,-2);if(t!==left)t=t.replace(/.$/,"…");c.fillText(t,10,y+bh/2);c.restore()}
 window.creditBar=creditBar;
-// Maps recoloured in a map version: a map drawn before it is never put next to one drawn after it, or read with the new colour key.
-const RECOLORED={11:/^(snow|snod|hail|uh$|stp$|wchill|pwat)/},styleOf=m=>+(/^v(\d+)/.exec(m&&m.sig||"")||[])[1]||0;
-const sameColors=(pid,a,b)=>{if(!a||!b||a===b)return true;const[lo,hi]=a<b?[a,b]:[b,a];return!Object.entries(RECOLORED).some(([v,re])=>+v>lo&&+v<=hi&&re.test(pid))};
-const SNOW_RATIO=[["snow_ai","AI-trained"],["snow_tot","10:1 ratio"],["snow_kuch","Kuchera ratio"]];
-// Change maps (newest run minus the run before it): which one goes with each product. They live behind the Trend button, not in the product list.
-const CHG={snow_tot:"d_snow_tot",snow_kuch:"d_snow_tot",qpf_tot:"d_qpf_tot",z500:"d_z500",z500_anom:"d_z500",mslp:"d_msl",t2m:"d_t2m",t2m_anom:"d_t2m"},CHG_MODELS=["gfs","ifs","aifs","aigfs","gdps"],
-  isChg=id=>/^d_/.test(id||""),chgBase=id=>Object.keys(CHG).find(k=>CHG[k]===id),
-  CHG_KEY={d_snow_tot:[["#3f86d3","More snow than the last run"],["#e87421","Less snow"]],d_qpf_tot:[["#3a9f4a","Wetter than the last run"],["#ae7a35","Drier"]],d_z500:[["#db5a45","Higher heights than the last run"],["#4f8fd2","Lower heights (deeper dip)"]],
-    d_msl:[["#3aa390","Higher pressure than the last run"],["#8762d2","Lower pressure (stronger storm)"]],d_t2m:[["#db5a45","Warmer than the last run"],["#4f8fd2","Colder"]]};
-// Maps that stand for a day, a stretch of days or a month say so instead of an hour, on the classic and the interactive map ("Fri, Dec 25", "Dec 24 to Dec 31", "January 2027")
+// Maps that stand for a day, a stretch of days or a month say so instead of an hour ("Fri, Dec 25", "Dec 24 to Dec 31", "January 2027")
 const AVGD={t2m_a5:5,t2m_a7:7,t2m_a10:10};
 function mapDay(p,run,f,short){const r0=Date.parse(run+"Z"),D=(ms,o)=>new Date(ms).toLocaleDateString("en-US",{timeZone:"UTC",...o}),md={month:"short",day:"numeric"},e=r0+f*36e5;
   if(p==="hiday")return D(e-432e5,{weekday:"short"})+(short?" "+D(e-432e5,{day:"numeric"}):", "+D(e-432e5,md));
@@ -245,529 +234,36 @@ function mapDay(p,run,f,short){const r0=Date.parse(run+"Z"),D=(ms,o)=>new Date(m
   if(AVGD[p])return D(e-AVGD[p]*864e5,md)+" to "+D(e,md);
   if(p==="t2m_mon")return D(e,short?{month:"short"}:{month:"long",year:"numeric"});
   return null}
-async function models(){
-  const MS=M.models||[];
-  const EU=new Map(),euLoad=async id=>{const L=await euGet(id),e=L&&L.models&&L.models[0];if(e&&(e.params||[]).length&&e.nh)EU.set(id,{...e,area:"eu"});return EU.get(id)},usOf=m=>m.area?MS.find(x=>x.id===m.id)||m:m;
-  {const q=decodeURIComponent(location.hash.slice(1)).split("/");if(q[0]==="classic")q.shift();if(isEu(q[1])&&EU_IDS.includes(q[0])||q[0]==="interactive"&&q[3]==="eu")await Promise.all(EU_IDS.map(euLoad))}
-  const soon=["HRRR","RRFS"].filter(n=>!MS.some(x=>x.name.includes(n)));
-  if(!MS.length){app.append(h("h1",{text:"Models"}),h("p",{class:"note",text:"No model maps in the latest build. Check the Actions tab for the model maps step."}));return}
-  const hp=decodeURIComponent(location.hash.slice(1)).split("/"),old=onlyOld((hp[0]==="classic"?hp.splice(0,1)&&hp:hp)[1],hp[2],hp[0]);   // an old classic link opens the new map too, unless only the old one has it
-  const nowF=m=>{const r=Date.parse((m&&m.run||"")+"Z");return isFinite(r)?Math.max(0,Math.round((Date.now()-r)/3600e3)):0};   // open on the hour closest to now, not the run start
-  const IM={on:false,stale:false};                                  // the interactive map (imap.js), a second way to look at every model
-  const S={m:MS.find(x=>x.id===hp[0])||D.own&&MS.find(x=>x.id==="cwxai")||MS.find(x=>x.id==="gfs")||MS[0],r:hp[1],p:hp[2],f:0,pop:false,speed:1,open:{},q:"",playing:false,gen:0};
-  S.f=nowF(S.m);
-  const wantF=/^f(\d+)$/.exec(hp[3]||""),wantRun=/^\d{10}$/.test(hp[4]||"")?hp[4]:null;
-  if(wantF)S.f=+wantF[1];
-  window.addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1)).split("/")[0];if(id&&(id==="interactive"||id==="classic"||MS.some(x=>x.id===id)))location.reload()});   // a pasted map link (same model too, e.g. an older run) opens it
-  const cur=()=>S.m.params.find(p=>p.id===S.p);
-  const regOK=(r,p)=>!!p.regions[r];
-  // A new run starts with only the big maps; the states and regions follow. Until the region on screen is drawn for the
-  // new run, keep showing it from the run before instead of dropping it from the menu.
-  const lacks=(m,r)=>!m.params.some(p=>(p.regions[r]||[]).length);
-  const holdOver=()=>{if(S.m.area)return;const L=S.m.auto?S.m.live:S.m,from=S.m;if(L.old||!S.r)return;
-    if(L.older&&lacks(L,S.r)&&!lacks(L.older,S.r)){if(!S.m.auto||S.m.tag!==L.older.tag)S.m={...L.older,old:true,auto:true,live:L}}else if(S.m.auto)S.m=L;
-    if(S.m!==from&&S.m.run!==from.run)S.f=Math.max(0,S.f+Math.round((Date.parse(from.run+"Z")-Date.parse(S.m.run+"Z"))/3600e3))};   // same valid time in the other run
-  // Europe's maps are a separate entry of the same model: swap it in or out when the region changes, at the same valid time
-  const euSwap=()=>{const from=S.m,to=isEu(S.r)?(S.m.area?S.m:EU.get(S.m.id)):usOf(S.m);if(!to||to===from)return;S.m=to;S.f=Math.max(0,S.f+Math.round((Date.parse(from.run+"Z")-Date.parse(to.run+"Z"))/3600e3))};
-  const fix=()=>{
-    euSwap();holdOver();
-    if(isChg(S.p)&&!(cur()&&regOK(S.r,cur())))S.p=S.base||chgBase(S.p);          // no change map for this model or area: back to the map itself
-    const has=r=>S.m.regions.some(x=>x.id===r)&&S.m.params.some(p=>regOK(r,p)&&(p.regions[r]||[]).length);   // region with at least one map hour
-    if(!has(S.r))S.r=has("conus")?"conus":(S.m.regions.find(x=>has(x.id))||S.m.regions[0]).id;
-    if(!cur()||!regOK(S.r,cur()))S.p=(["t2m","tcwind","wave_h","t2m_mon"].map(id=>S.m.params.find(p=>p.id===id&&regOK(S.r,p))).find(Boolean)||S.m.params.find(p=>regOK(S.r,p))||S.m.params[0]).id;   // each kind of model opens on its main map
-    // Simple view offers the everyday maps, but a link to a specific map (shared, or from the guide pages) opens that map
-    if(typeof isSimple==="function"&&isSimple()&&!SIMPLE_MAPS.some(x=>x[0]===S.p)&&!(S.p===hp[2]&&cur())&&!isChg(S.p)){const e=SIMPLE_MAPS.map(x=>S.m.params.find(p=>p.id===x[0]&&regOK(S.r,p))).find(Boolean);if(e)S.p=e.id}};
-  fix();
-  const pad=n=>String(n).padStart(3,"0"),srcFor=(m,pp=S.p)=>m.alt&&m.src&&m.src[S.r+"/"+pp]?m.alt:m,url=(f,m=S.m,pp=S.p)=>m.hp?`hp:${srcFor(m,pp).base}/${m.id}/${m.tag}/${m.sig||""}/${S.r}/${pp}/${pad(f)}`:`${m.base?m.base+"/":"data/models/"}${m.id}/${S.r}/${pp}/${pad(f)}.webp?r=${encodeURIComponent(m.v||m.run)}`;
-  const tagOf=m=>m.tag||(m.run||"").replace(/[-:T]/g,"").slice(0,10);
-  const hrs=()=>cur().regions[S.r]||[];
-  // ---- frame cache + canvas: every frame is decoded before it is shown, so stepping and playing never flicker
-  const cache=new Map(),cv=h("canvas",{class:"mapcv"}),ctx=cv.getContext("2d");
-  const status=h("span",{class:"ldg"});
-  // Bundled maps: one .pk file per model/region/product holds every hour. Read its index once (small Range
-  // request), then each hour's bytes with another Range request. If Range is refused, fetch the file once.
-  const packs=new Map();
-  function packIdx(m=S.m,pp=S.p){const pu=`${m.base}/${m.id}/${S.r}/${pp}.pk?v=${encodeURIComponent(m.v||m.run)}`;if(packs.has(pu))return packs.get(pu);
-    const pr=(async()=>{const r=await fetch(pu);if(!r.ok)throw new Error(r.status);const b=new Uint8Array(await r.arrayBuffer()),dv=new DataView(b.buffer);
-      if(String.fromCharCode(...b.slice(0,4))!=="WWP1")throw new Error("bad bundle");const n=dv.getUint16(4,true),idx=new Map();
-      for(let i=0;i<n;i++){const o=6+10*i;idx.set(dv.getUint16(o,true),[dv.getUint32(o+2,true),dv.getUint32(o+6,true)])}
-      return {pu,idx,whole:r.status===200?b:null}})();
-    packs.set(pu,pr);pr.catch(()=>packs.delete(pu));return pr}
-  async function packBlob(f,m=S.m,pp=S.p){const P=await packIdx(m,pp),e=P.idx.get(f);if(!e)return null;const [o,l]=e;
-    if(!P.whole){try{const r=await fetch(P.pu,{headers:{Range:`bytes=${o}-${o+l-1}`}});if(r.status===206)return new Blob([await r.arrayBuffer()],{type:"image/webp"});
-        if(r.ok)P.whole=new Uint8Array(await r.arrayBuffer())}catch(err){P.whole=P.whole||new Uint8Array(await (await fetch(P.pu)).arrayBuffer())}}
-    return new Blob([P.whole.subarray(o,o+l)],{type:"image/webp"})}
-  // Live runs: one file per forecast hour with every region/product frame, plus one index per run (see scripts/pack.py)
-  const hidx=new Map();
-  const SRC_URL={cwxai:"cwone.html#about",cwxhr:"cwone.html#short",cwxaiens:"cwone.html#about",gfs:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gefs:"https://registry.opendata.aws/noaa-gefs/",hrrr:"https://registry.opendata.aws/noaa-hrrr-pds/",rrfs:"https://nomads.ncep.noaa.gov/",
+// The Models page is the interactive map (imap.js): this finds the map a link asks for, opens it, and keeps the model list fresh.
+// Links: #interactive/model/map/area/fHOUR/run, or from before 2027: #model/region/map/fHOUR/run, with or without "classic/" in front.
+const SRC_URL={cwxai:"cwone.html#about",cwxhr:"cwone.html#short",cwxaiens:"cwone.html#about",gfs:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gefs:"https://registry.opendata.aws/noaa-gefs/",hrrr:"https://registry.opendata.aws/noaa-hrrr-pds/",rrfs:"https://nomads.ncep.noaa.gov/",
   aigfs:"https://nomads.ncep.noaa.gov/",aigefs:"https://nomads.ncep.noaa.gov/",gefsx:"https://registry.opendata.aws/noaa-gefs/",cfs:"https://registry.opendata.aws/noaa-cfs/",icon:"https://opendata.dwd.de/weather/nwp/",rgem:"https://dd.weather.gc.ca/",nbm:"https://registry.opendata.aws/noaa-nbm/",hrrrak:"https://registry.opendata.aws/noaa-hrrr-pds/",iconeu:"https://opendata.dwd.de/weather/nwp/",icond2:"https://opendata.dwd.de/weather/nwp/",arome:"https://www.data.gouv.fr/datasets/paquets-arome-resolution-0-025deg",ukv:"https://registry.opendata.aws/met-office-uk-deterministic/",ifs:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifs:"https://www.ecmwf.int/en/forecasts/datasets/open-data",
   eps:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifsens:"https://www.ecmwf.int/en/forecasts/datasets/open-data",gdps:"https://eccc-msc.github.io/open-data/msc-data/nwp_gdps/readme_gdps_en/",
   geps:"https://eccc-msc.github.io/open-data/msc-data/nwp_geps/readme_geps_en/",reps:"https://eccc-msc.github.io/open-data/msc-data/nwp_reps/readme_reps_en/",
   ukmo:"https://registry.opendata.aws/met-office-global-deterministic/",gfswave:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gfssat:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gfsplus:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",ifsplus:"https://www.ecmwf.int/en/forecasts/datasets/open-data",rrfsplus:"https://nomads.ncep.noaa.gov/",refs:"https://nomads.ncep.noaa.gov/",hafs:"https://registry.opendata.aws/noaa-nws-hafs-pds/",hafsb:"https://registry.opendata.aws/noaa-nws-hafs-pds/"};
 const srcUrl=id=>SRC_URL[id]||"https://registry.opendata.aws/noaa-gfs-bdp-pds/";
-function hpIndex(m=S.m){const k=m.base+"|"+m.id+"|"+m.v;if(!hidx.has(k)){const pr=fetch(`${m.base}/h/${m.id}/${m.tag}/index.json?v=${encodeURIComponent(m.v)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(plusHours).then(X=>{X.ki=new Map(X.keys.map((k,i)=>[k,i]));X.cum={};return X});hidx.set(k,pr);pr.catch(()=>hidx.delete(k))}return hidx.get(k)}
-  async function hpBlob(f,m=S.m,pp=S.p){const r0=S.r,X=await hpIndex(m),e=X.h[String(f)];if(!e)return null;const i=X.ki.get(r0+"/"+pp),L=e[1];if(i==null||i>=L.length||!L[i])return null;
-    let c=X.cum[f];if(!c){c=[0];for(const n of L)c.push(c[c.length-1]+n);X.cum[f]=c}
-    const o=c[i],l=L[i],u0=`${m.base}/h/${m.id}/${m.tag}/${e[0]}.pk`,u=+f>(X.locked??1e9)?await plusUrl(new URL(u0).pathname.slice(1)):u0,r=await fetch(u,{headers:{Range:`bytes=${o}-${o+l-1}`}});
-    if(r.status===206)return new Blob([await r.arrayBuffer()],{type:"image/webp"});
-    if(r.ok){const b=new Uint8Array(await r.arrayBuffer());return new Blob([b.subarray(o,o+l)],{type:"image/webp"})}return null}
-  function fetchFrame(f,m=S.m,pp=S.p){const key=url(f,m,pp);if(cache.has(key))return cache.get(key);
-    const im=new Image();im.decoding="async";const pr=new Promise(res=>{im.onload=()=>{(im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>res(im))};im.onerror=()=>res(null)});
-    if(m.hp)hpBlob(f,srcFor(m,pp),pp).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());
-    else if(m.pack)packBlob(f,m,pp).then(b=>{if(b)im.src=URL.createObjectURL(b);else res0()}).catch(()=>res0());else im.src=key;
-    function res0(){im.onerror()}
-    cache.set(key,pr);pr.then(v=>{if(!v)setTimeout(()=>{if(cache.get(key)===pr)cache.delete(key)},15000);if(v){cache.set(key+"#",v);if(m===S.m&&pp===S.p)markHour(f)}});return pr}
-  const ready=f=>cache.get(url(f)+"#");
-  // Changing product, region or member keeps the newest frames, so going back and forth doesn't download them again
-  function trimCache(keep){const ks=[...cache.keys()].filter(k=>!k.endsWith("#"));for(const k of ks.slice(0,Math.max(0,ks.length-keep))){const v=cache.get(k+"#");if(v&&v.src.startsWith("blob:"))URL.revokeObjectURL(v.src);cache.delete(k);cache.delete(k+"#")}}
-  let drawn="";
-  // layers over the picture, and keyboard shortcuts (mapx.js)
-  const MX_A={region:()=>S.r,value:()=>null,busy:()=>false,again(){if(!cv.isConnected)return;drawn="";show(S.f);if(S.cmp!=null)renderB(S.f)},times(){setView()},toast:t=>toast(t),keepIn:m=>keepIn(m),compare:()=>cmpb.click(),
-    hour(end){const H=hrs();stop();S.f=end?H[H.length-1]:H[0];render()},
-    map(d){const L=S.m.params.filter(p=>regOK(S.r,p)&&(p.regions[S.r]||[]).length&&!isChg(p.id)&&!p.memof&&(!isSimple()||SIMPLE_MAPS.some(x=>x[0]===p.id))),i=L.findIndex(p=>p.id===S.p);if(!L.length)return;stop();S.p=L[(i+d+L.length)%L.length].id;setView();side()}};
-  const MX=MapX(MX_A);
-  // Color strength: maps are drawn on white, so fading the colors toward white is the same as lowering their opacity.
-  // Dark gray lines and text (borders, coastlines, isobars, labels) are left alone so they stay crisp, but a gray or near-gray
-  // that is one of this map's own colours fades like the rest. Rain maps and the rain/snow type map start at 70%; snow, ice,
-  // sleet, snow chances and everything else at 100%. Each visitor's choice is remembered on their device.
-  const WINTER=/^(snow|snod|frzr|sleet|ps\d|pr_s\d)/,PRECIP=/^(refc|precip\d|ptype|qpf|pq)/,opKey=()=>WINTER.test(S.p)?"winter":PRECIP.test(S.p)?"precip":"other";
-  const keyOf=()=>{const K=M&&M.keys,p=cur();if(!K||!p||!sameColors(S.p,M.style||10,styleOf(S.m)))return null;const id=p.memof||S.p;return S.r!=="nh"&&K[id+"@bc"]||K[id]||null};   // this map's colour scale
-  const opGet=()=>{try{const v=localStorage.getItem("cwx.op."+opKey());if(v!=null)return +v}catch(e){}return opKey()==="precip"?.7:1};
-  function fade(c,cx){const a=opGet();if(a>=.995||!c.width)return;const W=c.width,H=c.height,y0=Math.round(H*.07),y1=H;
-    const own=(keyOf()||[]).map(k=>parseInt(k[2].slice(1),16)).map(v=>[v>>16,(v>>8)&255,v&255]).filter(q=>Math.max(...q)<206&&Math.max(...q)-Math.min(...q)<48);   // the map's own grays and browns
-    const d=cx.getImageData(0,y0,W,y1-y0),p=d.data,k=1-a;
-    for(let i=0;i<p.length;i+=4){const r=p[i],g=p[i+1],b=p[i+2],mx=r>g?(r>b?r:b):(g>b?g:b),mn=r<g?(r<b?r:b):(g<b?g:b);
-      if(mx-mn<30&&mx<200){let hit=false;for(const q of own)if(Math.abs(r-q[0])<15&&Math.abs(g-q[1])<15&&Math.abs(b-q[2])<15){hit=true;break}if(!hit)continue}p[i]=r+(255-r)*k;p[i+1]=g+(255-g)*k;p[i+2]=b+(255-b)*k}
-    cx.putImageData(d,0,y0)}
-  const raw=document.createElement("canvas"),rctx=raw.getContext("2d",{willReadFrequently:true});
-  function show(f){const im=ready(f);if(!im)return false;if(cv.width!==im.naturalWidth||cv.height!==im.naturalHeight){cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.style.setProperty("--ar",(im.naturalWidth/im.naturalHeight).toFixed(4))}else ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0);
-    if(raw.width!==cv.width||raw.height!==cv.height){raw.width=cv.width;raw.height=cv.height}rctx.drawImage(im,0,0);fade(cv,ctx);MX.draw(ctx,cv.width);drawn=url(f);stage.classList.remove("ldg","miss");return true}
-  // safety net: if the map on screen isn't the one selected (a refresh or a slow first load got in the way), draw it again
-  setInterval(()=>{if(document.hidden||S.playing||!cv.isConnected||drawn===url(S.f))return;if(!show(S.f))fetchFrame(S.f).then(()=>show(S.f))},2000);
-  async function preload(){const g=++S.gen,H=hrs(),i0=Math.max(H.indexOf(S.f),0),order=[...H.slice(i0),...H.slice(0,i0)];let n=0;
-    const q=order.slice();const worker=async()=>{while(q.length&&g===S.gen){const f=q.shift();await fetchFrame(f);n++;if(g===S.gen)status.textContent=n<order.length?`Loading ${n}/${order.length}`:""}};
-    await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()])}
-  const left=h("aside",{class:"side prod"}),right=h("aside",{class:"side reg"}),bar=h("div",{class:"vbar"}),stage=h("div",{class:"stage vstage ldg"}),cap=h("div",{class:"meta"});
-  // custom slider on pointer events: mouse, touch and pen all drag and click-to-seek the same way
-  const fill=h("div",{class:"sf"}),thumb=h("div",{class:"st"}),slider=h("div",{class:"slider",role:"slider",tabindex:"0","aria-label":"Forecast hour"},[h("div",{class:"sr"}),fill,thumb]);
-  slider.setIdx=i=>{const n=hrs().length-1,pc=n>0?i/n*100:0;fill.style.width=pc+"%";thumb.style.left=pc+"%"};
-  const seek=e=>{const r=slider.getBoundingClientRect(),H=hrs(),i=Math.round(Math.min(1,Math.max(0,(e.clientX-r.left)/r.width))*(H.length-1));if(H[i]!==S.f){S.f=H[i];render()}};
-  slider.addEventListener("pointerdown",e=>{stop();slider.setPointerCapture(e.pointerId);slider.dragging=true;seek(e);e.preventDefault()});
-  slider.addEventListener("pointermove",e=>{if(slider.dragging)seek(e)});
-  const end=e=>{slider.dragging=false;try{slider.releasePointerCapture(e.pointerId)}catch(_){}};
-  slider.addEventListener("pointerup",end);slider.addEventListener("pointercancel",end);
-  slider.addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();e.stopPropagation();stop();step(e.key==="ArrowRight"?1:-1)}});
-  const lab=h("span",{class:"hr"}),play=h("button",{class:"go",text:"Play"});
-  const hsel=h("select",{class:"hsel","aria-label":"Forecast hour",onchange(){stop();S.f=+hsel.value;render()}});
-  // hour menus lead with your local time; Expert view adds the forecast hour and Z time forecasters use
-  const dayLab=(f,short)=>mapDay(S.p,S.m.run,f,short);
-  const utc=()=>MX.utc(),inUtc=()=>utc()?{timeZone:"UTC",hour12:false,hour:"2-digit"}:{},locLabel=f=>new Date(Date.parse(S.m.run+"Z")+f*3600e3).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",...inUtc()})+(utc()?"Z":""),
-    hourOpt=f=>dayLab(f)||(isSimple()||utc()?`${locLabel(f)} (+${f} h)`:`${locLabel(f)} · ${hrLabel(f)}`);
-  const hrLabel=f=>{const dl=dayLab(f);if(dl)return dl;const d=new Date(Date.parse(S.m.run+"Z")+f*3600e3);return "F"+String(f).padStart(3,"0")+" · "+["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getUTCDay()]+" "+String(d.getUTCHours()).padStart(2,"0")+"Z"};
-  // Copy / save the map exactly as shown, with a small credit line so it can be pasted into a post or chat
-  function mapPng(){return new Promise((ok,no)=>{const pad=26,o=document.createElement("canvas");o.width=cv.width;o.height=cv.height+pad;const c=o.getContext("2d");
-    c.fillStyle="#0b0f17";c.fillRect(0,0,o.width,o.height);c.drawImage(cv,0,0);
-    const p=(S.m.params||[]).find(q=>q.id===S.p);creditBar(c,o.width,cv.height,pad,`${S.m.name} · ${p?(p.label||p.name):S.p} · ${S.m.init} run · ${hrLabel(S.f)}`);
-    o.toBlob(b=>b?ok(b):no(new Error("no image")),"image/png")})}
-  const mapName=()=>[S.m.id,S.m.tag||tagOf(S.m),S.r,S.p,"f"+pad(S.f)].join("-")+".png";
-  function saveBlob(b,n){const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
-  const copyb=h("button",{class:"mi",text:"Copy image",title:"Copy this map image to paste into a post or message",async onclick(){
-    stop();try{if(!navigator.clipboard||!window.ClipboardItem)throw new Error("no clipboard");
-      await navigator.clipboard.write([new ClipboardItem({"image/png":mapPng()})]);toast("Map copied. Paste it anywhere.")}
-    catch(e){try{saveBlob(await mapPng(),mapName());toast("This browser can't copy images, so it was saved instead")}catch(_){toast("Couldn't copy the map")}}}});
-  const saveb=h("button",{class:"mi",text:"Download image",title:"Download this map as a PNG",async onclick(){stop();try{saveBlob(await mapPng(),mapName())}catch(e){toast("Couldn't save the map")}}});
-  // Post-ready pictures: the map on a branded card sized for social apps. Square (1080 x 1080) suits Instagram, Facebook
-  // and X posts; tall (1080 x 1920) suits stories, Reels and TikTok. The title, valid time and site address are drawn big
-  // enough to read on a phone, so a shared map always says what it is and where it came from.
-  function socialPng(tall){return new Promise((ok,no)=>{if(!cv.width)return no(new Error("no map"));
-    const W=1080,H=tall?1920:1080,o=document.createElement("canvas");o.width=W;o.height=H;const c=o.getContext("2d"),F='"Barlow Condensed",Barlow,system-ui,sans-serif';
-    const p=cur(),rg=S.m.regions.find(r=>r.id===S.r),vt=new Date(Date.parse(S.m.run+"Z")+S.f*3600e3);
-    const fit=(t,max,size,wt)=>{let fs=size;do{c.font=`${wt} ${fs}px ${F}`;if(c.measureText(t).width<=max)break;fs-=2}while(fs>18);return fs};
-    c.fillStyle="#0a1b30";c.fillRect(0,0,W,H);
-    const headH=tall?430:226,footH=tall?300:106,avail=H-headH-footH,sc=Math.min(W/cv.width,avail/cv.height),mw=Math.round(cv.width*sc),mh=Math.round(cv.height*sc),mx=Math.round((W-mw)/2),my=headH+Math.round((avail-mh)/2);
-    c.fillStyle="#06101f";c.fillRect(0,headH,W,avail);c.imageSmoothingQuality="high";c.drawImage(cv,mx,my,mw,mh);
-    // brand row: the logo
-    const by=tall?120:58,ls=tall?1.75:1.5;c.save();c.translate(36,by-22*ls);c.scale(ls,ls);c.strokeStyle="#ffffff";
-    for(const[f,d,w]of LOGO){const q=new Path2D(d);c.fillStyle=f;c.fill(q);if(w){c.lineWidth=w;c.stroke(q)}}c.restore();c.textBaseline="middle";
-    c.textAlign="right";c.fillStyle="#9fb0c6";c.font=`600 ${tall?30:26}px ${F}`;c.fillText(`${S.m.name} · ${S.m.init} run`,W-40,by);
-    const title=p?(p.label||p.name||S.p):S.p,when=dayLab(S.f)||vt.toLocaleString([],{weekday:"long",month:"short",day:"numeric",hour:"numeric",timeZoneName:"short"});
-    c.textAlign="left";c.fillStyle="#ffffff";fit(title,W-80,tall?76:58,700);c.fillText(title,40,tall?250:128);
-    c.fillStyle="#f2b230";fit(when,W-80,tall?50:36,700);c.fillText(when,40,tall?335:182);
-    if(tall){c.fillStyle="#cfd6e4";c.font=`600 34px ${F}`;c.fillText(`${rg?rg.label:""} · forecast hour ${S.f}`,40,395)}
-    // footer: where to get the map
-    const fy=H-footH/2;c.fillStyle="#f2b230";c.textAlign="right";c.font=`700 ${tall?64:44}px ${F}`;c.fillText("communicatewx.com",W-40,tall?fy+80:fy);
-    c.textAlign="left";c.fillStyle="#cfd6e4";c.font=`600 ${tall?36:26}px ${F}`;
-    if(tall){c.fillText("Free weather model maps, radar",40,fy-64);c.fillText("and forecasts for your town",40,fy-18)}else c.fillText(`${rg?rg.label+" · ":""}free model maps`,40,fy);
-    o.toBlob(b=>b?ok(b):no(new Error("no image")),"image/png")})}
-  async function socialSave(tall){stop();try{const b=await socialPng(tall),n=mapName().replace(/\.png$/,tall?"-story.png":"-post.png");
-      // on a phone, hand the picture to the share sheet so it can go straight into an app; elsewhere save it
-      if(matchMedia("(pointer:coarse)").matches&&navigator.canShare){const f=new File([b],n,{type:"image/png"});if(navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e&&e.name==="AbortError")return}}}
-      saveBlob(b,n);toast(tall?"Saved a story-size picture (1080 × 1920) for Instagram, Facebook or TikTok stories":"Saved a square picture (1080 × 1080) ready to post")}
-    catch(e){toast("Couldn't make the picture")}}
-  const postb=h("button",{class:"mi",text:"Post picture (square)",title:"A square, branded picture of this map, sized for Instagram, Facebook and X posts",onclick(){socialSave(false)}});
-  const storyb=h("button",{class:"mi",text:"Story picture (tall)",title:"A tall 9:16 picture of this map for stories, Reels and TikTok",onclick(){socialSave(true)}});
-  // Link that opens exactly this map: model, region, field, hour and run (older runs too)
-  // popular US maps have a share page whose link preview shows the map itself (built each run: data/og.json)
-  let OG=[];fetch("data/og.json?t="+Math.floor(Date.now()/36e5)).then(r=>r.ok?r.json():[]).then(x=>{OG=x||[]}).catch(()=>{});
-  const shareURL=()=>{const hs="#"+["classic",S.m.id,S.r,S.p,"f"+pad(S.f),S.m.tag||tagOf(S.m)].join("/"),k=`${S.m.id}-${S.p}`;
-    return(S.r==="conus"&&OG.includes(k)?`${location.origin}/map-${k}.html`:location.origin+location.pathname)+hs};
-  const linkb=h("button",{class:"mi",text:"Copy link",title:"Copy a link that opens this exact map",async onclick(){shareMenu.hidden=true;const u=shareURL();
-    try{await navigator.clipboard.writeText(u);toast("Link copied. Anyone who opens it sees this exact map.")}catch(e){prompt("Copy this link:",u)}}});
-  const nshb=navigator.share?h("button",{class:"mi",text:"Share…",title:"Open your device's share sheet",async onclick(){shareMenu.hidden=true;stop();
-    const p=cur();try{let files;try{const f=new File([await mapPng()],mapName(),{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]}))files=[f]}catch(_){}
-      await navigator.share({title:`${S.m.name} ${p?p.label||p.name:""}`,text:`${S.m.name} · ${hrLabel(S.f)} · CommunicateWeather`,url:shareURL(),...(files?{files}:{})})}catch(e){}}}):null;
-  const shareMenu=h("div",{class:"smenu",hidden:true,role:"menu"},[nshb,linkb,copyb,saveb,postb,storyb].filter(Boolean));
-  const keepIn=m=>{m.style.marginLeft="";if(m.hidden)return;const x=m.getBoundingClientRect().right-document.documentElement.clientWidth+8;if(x>0)m.style.marginLeft=-x+"px"};   // a menu near the right edge slides back onto the screen
-  const shareb=h("button",{class:"shareb",text:"Share ▾","aria-haspopup":"menu",title:"Share or save this map",onclick(e){e.stopPropagation();gifFill();shareMenu.hidden=!shareMenu.hidden;keepIn(shareMenu)}});
-  // Right-click the map (desktop): Copy image / Download / Copy link right where you clicked. Shift+right-click still gives the browser's menu.
-  const ctxm=h("div",{class:"smenu ctxm",hidden:true,role:"menu"});document.body.append(ctxm);
-  cv.addEventListener("contextmenu",e=>{if(e.shiftKey||matchMedia("(pointer:coarse)").matches)return;e.preventDefault();
-    const it=(t,fn)=>h("button",{class:"mi",text:t,onclick(){ctxm.hidden=true;fn()}});
-    ctxm.replaceChildren(it("Copy image",()=>copyb.onclick()),it("Download image",()=>saveb.onclick()),it("Copy link to this map",()=>linkb.onclick()),it("Sounding here",()=>cv._snd&&cv._snd(e)));
-    ctxm.hidden=false;ctxm.style.left=Math.min(innerWidth-ctxm.offsetWidth-8,e.clientX)+"px";ctxm.style.top=Math.min(innerHeight-ctxm.offsetHeight-8,e.clientY)+"px"});
-  document.addEventListener("click",()=>{ctxm.hidden=true});addEventListener("scroll",()=>{ctxm.hidden=true},{passive:true});
-  // Ctrl/Cmd+C on the Models page copies the map when nothing is selected
-  document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="c"&&!String(getSelection())&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||""))copyb.onclick()});
-  document.addEventListener("click",e=>{if(!shareMenu.hidden&&!shareMenu.contains(e.target)&&e.target!==shareb)shareMenu.hidden=true});
-  shareMenu.addEventListener("click",e=>{if(e.target.classList.contains("mi")&&e.target!==linkb&&e.target!==gifb)setTimeout(()=>shareMenu.hidden=true,50)});
-  const shareWrap=h("span",{class:"swrap"},[shareb,shareMenu]);
-  const opLab=h("span",{class:"op-lab"}),opIn=h("input",{type:"range",min:30,max:100,step:5,"aria-label":"Map color strength",oninput(){
-      try{localStorage.setItem("cwx.op."+opKey(),String(opIn.value/100))}catch(e){}opSync();drawn="";show(S.f);if(S.cmp!=null)renderB(S.f)}});
-  const opReset=h("button",{class:"mi",text:"Reset",onclick(){try{localStorage.removeItem("cwx.op."+opKey())}catch(e){}opSync();drawn="";show(S.f);if(S.cmp!=null)renderB(S.f)}});
-  const opMenu=h("div",{class:"smenu opmenu",hidden:true},[h("div",{class:"op-h"},[opLab]),opIn,h("div",{class:"op-ends"},[h("span",{text:"Lighter"}),h("span",{text:"Stronger"})]),opReset]);
-  const opb=h("button",{class:"opb",text:"◐","aria-haspopup":"true",title:"Map color strength (lighter shows the borders and towns underneath better)","aria-label":"Map color strength",onclick(e){e.stopPropagation();opSync();opMenu.hidden=!opMenu.hidden;shareMenu.hidden=true;keepIn(opMenu)}});
-  function opSync(){const v=Math.round(opGet()*100);opIn.value=v;opLab.textContent=({precip:"Rain map colors: ",winter:"Snow and ice colors: "}[opKey()]||"Map colors: ")+v+"%"}
-  document.addEventListener("click",e=>{if(!opMenu.hidden&&!opMenu.contains(e.target)&&e.target!==opb)opMenu.hidden=true});
-  const opWrap=h("span",{class:"swrap"},[opb,opMenu]);
-  // Favorites: star a map to get a one-tap shortcut on the Home page
-  const favb=h("button",{class:"favb","aria-pressed":"false",onclick(){const F=favs(),k=[S.m.id,S.r,S.p].join("/"),i=F.findIndex(x=>x.k===k);
-    if(i>=0){F.splice(i,1);toast("Removed from your Home page")}else{F.unshift({k,m:S.m.id,r:S.r,p:S.p});toast("Added to Your maps on the Home page")}saveFavs(F.slice(0,12));favState()}});
-  const favState=()=>{favb.hidden=isEu(S.r);const on=favs().some(x=>x.k===[S.m.id,S.r,S.p].join("/"));favb.textContent=on?"★":"☆";favb.setAttribute("aria-pressed",on);
-    favb.title=on?"Remove from Your maps on the Home page":"Add to Your maps on the Home page";favb.setAttribute("aria-label",favb.title)};
-  const gifb=h("button",{class:"mi",text:"Save loop as GIF",title:"Save this loop as an animated GIF",async onclick(){
-    if(gifb.disabled)return;stop();gifb.disabled=true;const A=hrs(),a0=+gfrom.value,a1=+gto.value,lo=Math.min(a0,a1),hi=Math.max(a0,a1);
-    const H=A.filter(f=>f>=lo&&f<=hi),key=[S.m.id,S.r,S.p,"f"+pad(lo)+"-"+pad(hi)].join("-");if(!H.length){gifb.disabled=false;return}
-    try{const {GIFEncoder,quantize,applyPalette}=await import("https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js");
-      // every frame carries the same credit bar as the saved image: what it is on the left, communicatewx.com on the right
-      const g=GIFEncoder(),W=Math.min(cv.width,760),Mh=Math.round(cv.height*W/cv.width),bh=24,Hh=Mh+bh,oc=document.createElement("canvas");oc.width=W;oc.height=Hh;const oc2=oc.getContext("2d",{willReadFrequently:true});
-      const p=(S.m.params||[]).find(q=>q.id===S.p),what=`${S.m.name} · ${p?(p.label||p.name):S.p} · ${S.m.init} run`;
-      for(let i=0;i<H.length;i++){gifb.textContent=`GIF ${i+1}/${H.length}`;const im=await fetchFrame(H[i]);if(!im)continue;
-        oc2.fillStyle="#0b0f17";oc2.fillRect(0,0,W,Hh);oc2.drawImage(im,0,0,W,Mh);MX.draw(oc2,W,false);creditBar(oc2,W,Mh,bh,`${what} · ${hrLabel(H[i])}`);
-        const d=oc2.getImageData(0,0,W,Hh).data,pal=quantize(d,256);g.writeFrame(applyPalette(d,pal),W,Hh,{palette:pal,delay:i===H.length-1?1200:Math.round(450/S.speed)});await new Promise(r=>setTimeout(r))}
-      g.finish();const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([g.bytes()],{type:"image/gif"}));a.download=key+".gif";document.body.append(a);a.click();a.remove()
-    }catch(e){status.textContent="GIF failed";console.error(e)}
-    gifb.disabled=false;gifb.textContent="Save loop as GIF"}});
-  // GIF hour range (e.g. 228 to 384): two pickers above the GIF button, filled when the menu opens
-  const gfrom=h("select",{"aria-label":"GIF from hour"}),gto=h("select",{"aria-label":"GIF to hour"});
-  const gifRow=h("div",{class:"gifrow"},[h("span",{text:"GIF hours"}),gfrom,h("span",{text:"to"}),gto]);
-  function gifFill(){const H=hrs(),k=[S.m.id,S.r,S.p].join("/"),o=f=>h("option",{value:f,text:"F"+pad(f)});
-    if(gifFill.k===k&&gfrom.options.length===H.length)return;gifFill.k=k;gfrom.replaceChildren(...H.map(o));gto.replaceChildren(...H.map(o));gfrom.value=H[0];gto.value=H[H.length-1]}
-  [gfrom,gto].forEach(x=>x.addEventListener("click",e=>e.stopPropagation()));
-  // Phones: a plain picture of the map, so press-and-hold gives the phone's own Copy / Save / Share
-  const holdb=h("button",{class:"mi",text:"Open image to copy",title:"Opens the map as a picture: press and hold it to copy or save",async onclick(){stop();
-    try{const u=URL.createObjectURL(await mapPng()),close=()=>{w.remove();URL.revokeObjectURL(u)};
-      const w=h("div",{class:"imgview",onclick(e){if(e.target===w)close()}},[h("div",{class:"iv-top"},[h("span",{text:matchMedia("(pointer:coarse)").matches?"Press and hold the map to copy or save it":"Right-click the map to copy or save it"}),h("button",{class:"sm-x",text:"✕","aria-label":"Close",onclick:close})]),h("img",{src:u,alt:"Map image"})]);
-      document.body.append(w)}catch(e){toast("Couldn't make the image")}}});
-  const spd=h("select",{"aria-label":"Playback speed",onchange(){S.speed=+spd.value}},[[.5,"0.5×"],[1,"1×"],[2,"2×"],[4,"4×"]].map(([v,t])=>h("option",{value:v,text:t,selected:v===1})));
-  let raf=0;
-  function stop(){S.playing=false;cancelAnimationFrame(raf);play.textContent="Play"}
-  const step=d=>{const H=hrs(),i=H.indexOf(S.f);S.f=H[(Math.max(i,0)+d+H.length)%H.length];render()};
-  function loop(){ // advance only when the next frame is decoded; dwell on the last frame
-    let last=0;const tick=async t=>{if(!S.playing)return;const H=hrs(),nx=H[(H.indexOf(S.f)+1)%H.length],dwell=H.indexOf(S.f)===H.length-1?900:0;
-      if(t-last>=(450/S.speed)+dwell){const im=await fetchFrame(nx);if(!S.playing)return;if(im){last=t;S.f=nx;render()}}
-      raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}
-  play.onclick=()=>{if(S.playing){stop();return}S.playing=true;play.textContent="Pause";loop()};
-  bar.append(h("button",{text:"⏮","aria-label":"First hour",onclick(){stop();S.f=hrs()[0];render()}}),h("button",{text:"◀","aria-label":"Previous hour",onclick(){stop();step(-1)}}),play,h("button",{text:"▶","aria-label":"Next hour",onclick(){stop();step(1)}}),h("button",{text:"⏭","aria-label":"Last hour",onclick(){stop();const H=hrs();S.f=H[H.length-1];render()}}),slider,hsel,spd,shareWrap,opWrap,...MX.el,favb,lab,status);shareMenu.append(holdb,gifRow,gifb);
-  // ---- compare: the same product, region and valid time from a second model, side by side or with a swipe divider
-  const cv2=h("canvas",{class:"mapcv"}),ctx2=cv2.getContext("2d"),labA=h("div",{class:"cmpl"}),labB=h("div",{class:"cmpl"}),
-    paneA=h("div",{class:"cmpp"},[labA]),paneB=h("div",{class:"cmpp"},[labB,cv2]),cmpWrap=h("div",{class:"cmpw"}),msgB=h("div",{class:"cmpmsg"});
-  const cmpSel=h("select",{"aria-label":"Model to compare with",onchange(){S.cmp=cmpSel.value;render()}}),cmpMode=h("select",{"aria-label":"Compare layout",onchange(){S.cmode=cmpMode.value;layout();render()}},[["side","Side by side"],["swipe","Swipe"]].map(([v,t])=>h("option",{value:v,text:t})));
-  const swipe=h("input",{type:"range",min:0,max:100,value:50,class:"swipe","aria-label":"Swipe position",oninput(){paneB.style.clipPath=`inset(0 0 0 ${swipe.value}%)`}});
-  const cmpBar=h("div",{class:"cmpbar"},[h("span",{text:"Compare with"}),cmpSel,cmpMode,h("a",{href:"learn.html#models",text:"Why models disagree →"})]);
-  const cmpb=h("button",{class:"cmpb",text:"Compare",title:"Show a second model next to this one",onclick(){S.cmp=S.cmp?null:"";if(S.cmp!=null){S.trend=false;trLoopStop()}layout();render()}});
-  const cmpMS=()=>S.m.area?[...EU.values()]:MS,cmpOK=m=>m!==S.m&&m.params.some(p=>p.id===S.p&&p.regions[S.r]);
-  function layout(){cmpb.setAttribute("aria-pressed",S.cmp!=null?"true":"false");trendb.setAttribute("aria-pressed",S.trend?"true":"false");
-    trSync();if(S.trend&&trMode==="change"){trKey.replaceChildren(...(CHG_KEY[S.p]||[]).map(([c,t])=>h("span",{},[h("i",{style:"background:"+c}),t])),h("span",{class:"note",text:"Newest run minus the run before it, for the same moment. The top of the map names both."}));stage.replaceChildren(trBar,trKey,cv,cap,helpBox);return}
-    if(S.trend){stage.replaceChildren(trBar,trMsg,trMode==="grid"?trGrid:h("div",{class:"trloop"},[trBigLab,trBig]),cap,helpBox);return}
-    if(S.cmp==null){stage.replaceChildren(cv,cap,helpBox);return}
-    const opts=cmpMS().filter(cmpOK);if(!opts.some(m=>m.id===S.cmp))S.cmp=(opts.find(m=>m.id===(S.m.id==="ifs"?"gfs":"ifs"))||opts[0]||{}).id||"";
-    cmpSel.replaceChildren(...opts.map(m=>h("option",{value:m.id,text:m.name,selected:m.id===S.cmp})));
-    cmpWrap.className="cmpw "+(S.cmode==="swipe"?"swp":"side");paneA.replaceChildren(labA,cv);paneB.style.clipPath=S.cmode==="swipe"?`inset(0 0 0 ${swipe.value}%)`:"";
-    cmpWrap.replaceChildren(paneA,paneB,...(S.cmode==="swipe"?[swipe]:[]));stage.replaceChildren(cmpBar,cmpWrap,msgB,cap,helpBox)}
-  async function renderB(f){stage.classList.remove("ldg");const B=cmpMS().find(m=>m.id===S.cmp);labA.textContent=`${S.m.name} · Init ${S.m.init}`;if(!B){msgB.textContent=opts0()?"":"No other model has this map for this region.";return}
-    const vt=Date.parse(S.m.run+"Z")+f*3600e3,fB=Math.round((vt-Date.parse(B.run+"Z"))/3600e3),pB=B.params.find(p=>p.id===S.p),HB=pB&&pB.regions[S.r]||[];
-    labB.textContent=`${B.name} · Init ${B.init} · F${pad(fB)}`;
-    if(!HB.includes(fB)){ctx2.clearRect(0,0,cv2.width,cv2.height);msgB.textContent=`${B.name} has no map for this exact time (its run started at a different hour or hasn't reached it yet). Step to another hour.`;return}
-    if(!sameColors(S.p,styleOf(S.m),styleOf(B))){ctx2.clearRect(0,0,cv2.width,cv2.height);msgB.textContent=`${styleOf(B)<styleOf(S.m)?B.name:S.m.name} is still being redrawn in the new colors, so the two can't be compared yet. Check back within a few hours.`;return}
-    msgB.textContent="";const im=await fetchFrame(fB,B);if(!im||S.f!==f)return;if(cv2.width!==im.naturalWidth||cv2.height!==im.naturalHeight){cv2.width=im.naturalWidth;cv2.height=im.naturalHeight}else ctx2.clearRect(0,0,cv2.width,cv2.height);ctx2.drawImage(im,0,0);fade(cv2,ctx2);MX.draw(ctx2,cv2.width,false)}
-  const opts0=()=>cmpMS().some(cmpOK);
-  const helpBox=h("div",{class:"helpbox"});
-  // ---- Trend: the same map, region and valid time from the last few runs, oldest first, to see how the forecast changed
-  const trendb=h("button",{class:"cmpb",text:"Trend",title:"See how this forecast changed: the same time from the last few runs",onclick(){S.trend=!S.trend;if(S.trend){S.cmp=null;const c=chgOf();if(c){trMode="change";trGo(c)}else if(trMode==="change")trMode="grid"}else if(isChg(S.p))trGo(S.base||chgBase(S.p));trLoopStop();layout();render()}});
-  // the change map for the product on screen, when this run has one
-  const chgOf=()=>{const id=CHG[S.p],p=id&&S.m.params.find(q=>q.id===id);return p&&(p.regions[S.r]||[]).length?id:null};
-  const trGo=id=>{if(id===S.p)return;stop();if(isChg(id))S.base=S.p;S.p=id;setView();side()};
-  // keeps the Trend mode and the product in step, whichever one changed (a new product, area or model, or a shared link)
-  function trSync(){if(isChg(S.p)){if(!S.base)S.base=chgBase(S.p);if(!S.trend||trMode!=="change"){S.trend=true;S.cmp=null;trMode="change"}}
-    else if(S.trend&&trMode==="change"){const c=chgOf();if(c){S.base=S.p;S.p=c}else trMode="grid"}
-    const b=trSeg.children,can=isChg(S.p)||chgOf(),why=can?"":S.m.area?"Change maps are made for North America only":!CHG[S.p]?"Change maps are made for snowfall, precipitation, 500 mb heights, pressure and temperature":!CHG_MODELS.includes(S.m.id)?"Change maps are made for the GFS, Euro, Canadian and the two AI models":"The change map for this run and area isn't out yet";
-    [...b].forEach(x=>{x.setAttribute("aria-pressed",String(x.dataset.k===trMode));if(x.dataset.k==="change"){x.disabled=!can;x.title=why}});trWhy.textContent=why?why+".":""}
-  const trGrid=h("div",{class:"trgrid"}),trBig=h("canvas",{class:"mapcv"}),trBigLab=h("div",{class:"cmpl"}),trMsg=h("p",{class:"note trmsg"});
-  let trMode="grid",trTimer=0,trFrames=[];
-  const trSeg=h("div",{class:"trseg",role:"group","aria-label":"Trend layout"},[["change","Change map"],["grid","Side by side"],["loop","Loop"]].map(([k,t])=>h("button",{type:"button","data-k":k,"aria-pressed":"false",text:t,onclick(){if(trMode===k)return;trMode=k;trLoopStop();
-    const to=k==="change"?chgOf():isChg(S.p)?S.base||chgBase(S.p):null;if(to)trGo(to);layout();render()}}))),trWhy=h("span",{class:"note"}),trKey=h("div",{class:"trkey"});
-  const trBar=h("div",{class:"cmpbar"},[h("b",{text:"Trend"}),trSeg,trWhy,h("a",{href:"learn.html#models",text:"Why forecasts change →"})]);
-  function trLoopStop(){clearInterval(trTimer);trTimer=0}
-  function drawOn(c,im){if(c.width!==im.naturalWidth||c.height!==im.naturalHeight){c.width=im.naturalWidth;c.height=im.naturalHeight}const x=c.getContext("2d",{willReadFrequently:true});x.clearRect(0,0,c.width,c.height);x.drawImage(im,0,0);fade(c,x);MX.draw(x,c.width,false)}
-  async function renderTrend(f){stage.classList.remove("ldg");const live=S.m.live||S.m,vt=Date.parse(S.m.run+"Z")+f*3600e3,gen=++trGen;
-    const tags=[...new Set([live.tag,...(live.prev||[]).map(p=>p.tag),...((live.alt&&live.alt.prev)||[]).map(p=>p.tag)].filter(Boolean))].sort().reverse().slice(0,live.id==="hrrr"?6:5).reverse();
-    const ents=await Promise.all(tags.map(t=>t===live.tag?Promise.resolve(live):runEntry(live,t).catch(()=>null)));if(gen!==trGen)return;
-    const newest=Math.max(...ents.map(styleOf));const items=ents.map((e,i)=>{if(!e)return{tag:tags[i],miss:"not saved"};const fr=Math.round((vt-Date.parse(e.run+"Z"))/3600e3),p=e.params.find(q=>q.id===S.p),H=p&&p.regions[S.r]||[];
-      return{e,fr,tag:tags[i],miss:!p?"no such map":fr<0?"starts later":!H.includes(fr)?"not out yet":!sameColors(S.p,newest,styleOf(e))?"drawn in the old colors":null}});
-    const lab=it=>`${(it.e||live).name} · ${it.e?it.e.init:it.tag.slice(8)+"Z"} run${it.e&&!it.miss?" · F"+pad(it.fr):""}`;
-    trMsg.textContent=`Valid ${new Date(vt).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric"})}. When run after run lands in the same place, confidence is higher; big jumps mean the models are still unsure.`;
-    if(trMode==="grid"){trGrid.replaceChildren(...items.map(it=>{const c=h("canvas",{class:"mapcv"}),cell=h("div",{class:"trcell"},[h("div",{class:"cmpl",text:lab(it)}),it.miss?h("div",{class:"trmiss",text:it.miss}):c]);
-        if(!it.miss)fetchFrame(it.fr,it.e).then(im=>{if(im&&gen===trGen)drawOn(c,im)});return cell}))}
-    else{trFrames=await Promise.all(items.filter(it=>!it.miss).map(async it=>({it,im:await fetchFrame(it.fr,it.e)})));if(gen!==trGen)return;trFrames=trFrames.filter(x=>x.im);
-      let k=0;const step=()=>{if(!trFrames.length){trBigLab.textContent="No saved runs reach this time yet.";return}const x=trFrames[k%trFrames.length];drawOn(trBig,x.im);trBigLab.textContent=lab(x.it)+(k%trFrames.length===trFrames.length-1?" (newest)":"");k++};
-      trLoopStop();step();trTimer=setInterval(step,1100)}}
-  let trGen=0;
-  bar.prepend(trendb);bar.prepend(cmpb);stage.append(cv,cap,helpBox);
-  // ---- Member snowfall (ensembles): the grid of every member (click one) and each member's own map, with ‹ › to step through them
-  const memBar=h("div",{class:"membar",hidden:true}),memSide=h("div",{class:"memside",hidden:true}),memImg=h("img",{alt:"Every member's snowfall. Click one to open it."}),memHi=h("div",{class:"memhi"});
-  memSide.append(h("div",{class:"memt",text:"All members (click one)"}),h("div",{class:"memwrap"},[memImg,memHi]));
-  stage.insertBefore(memBar,cv);cv.after(memSide);
-  const memBase=()=>{const p=cur();return !p?null:p.mem?p:p.memof?S.m.params.find(q=>q.id===p.memof&&q.mem)||null:null};
-  const memLab=nm=>/^(0|c00|000)$/.test(nm)?"Control":"#"+(String(nm).replace(/^p?0*/,"")||"0");
-  const memGo=pid=>{if(!S.m.params.some(q=>q.id===pid&&regOK(S.r,q))){toast("That member's map isn't ready yet");return}stop();S.p=pid;setView();side()};
-  const memPick=(B,x,y)=>{const g=B.grid,c=Math.floor((x-g.x0)/g.gw),r=Math.floor((y-g.y0)/g.gh);if(c<0||c>=g.cols||r<0||r>=g.rows)return null;const i=r*g.cols+c;return i<B.mem.length?B.mem[i]:null};
-  function memUI(){const B=memBase(),p=cur(),one=!!(B&&p.memof);stage.classList.toggle("memmode",one);stage.classList.toggle("memgrid",!!(B&&!one));memBar.hidden=!B;memSide.hidden=!one;
-    if(!B)return;
-    const i=one?B.mem.indexOf(p.id.slice(B.id.length+1)):-1,pidOf=k=>k>=0&&k<B.mem.length?B.id+"_"+B.mem[k]:null;
-    const btn=(t,pid,ttl)=>h("button",{text:t,title:ttl,disabled:!pid,onclick(){if(pid)memGo(pid)}});
-    memBar.replaceChildren(...(one?[btn("‹ "+(i>0?memLab(B.mem[i-1]):""),pidOf(i-1),"Previous member"),h("b",{text:(i>=0?(memLab(B.mem[i])==="Control"?"Control run":"Member "+memLab(B.mem[i]).slice(1)):"")+` · ${B.mem.length} in all`}),
-        btn((i<B.mem.length-1?memLab(B.mem[i+1]):"")+" ›",pidOf(i+1),"Next member"),btn("▦ All members",B.id,"Back to the grid of every member")]
-      :[h("b",{text:`${B.mem.length} members`}),h("span",{text:"Click any small map to open that member big, then step through them with ‹ ›."})]));
-    if(one){const g=B.grid,key=url(S.f,S.m,B.id);memHi.hidden=i<0||!memImg.getAttribute("src");      // the highlight moves at once; the picture only changes with the hour or run
-      if(i>=0){const c=i%g.cols,r=Math.floor(i/g.cols);Object.assign(memHi.style,{left:(g.x0+c*g.gw)*100+"%",top:(g.y0+r*g.gh)*100+"%",width:g.gw*100+"%",height:g.gh*100+"%"})}
-      if(memImg._k!==key)fetchFrame(S.f,S.m,B.id).then(im=>{if(!im||S.f+S.m.id+B.id!==f0)return;memImg._k=key;memImg.src=im.src;memHi.hidden=i<0});
-      const f0=S.f+S.m.id+B.id;[i+1,i-1].forEach(k=>{const id=pidOf(k);if(id)fetchFrame(S.f,S.m,id)})}}      // the members next door load ahead, so ‹ › is instant
-  memImg.addEventListener("click",e=>{const B=memBase();if(!B)return;const r=memImg.getBoundingClientRect(),nm=memPick(B,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);if(nm)memGo(B.id+"_"+nm)});
-  // swipe left/right on the map to step through hours (set up before the member click below, which stops the event: the swipe has to hear the release first, or hovering keeps changing the hour)
-  {let x0=null,acc=0;cv.style.touchAction="pan-y";cv.addEventListener("pointerdown",e=>{x0=e.clientX;acc=0;cv.setPointerCapture(e.pointerId);stop()});
-  cv.addEventListener("pointermove",e=>{if(x0===null)return;const n=Math.trunc((e.clientX-x0)/28);if(n!==acc){step(n-acc);acc=n}});
-  const up=()=>{x0=null};cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up)}
-  {let md=null;cv.addEventListener("pointerdown",e=>{md=[e.clientX,e.clientY]});
-   cv.addEventListener("pointerup",e=>{const p=cur();if(!p||!p.mem)return;e.stopImmediatePropagation();const tap=md&&Math.hypot(e.clientX-md[0],e.clientY-md[1])<6;md=null;if(!tap)return;   // the member grid: a click opens that member (no sounding)
-     const r=cv.getBoundingClientRect(),nm=memPick(p,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);if(nm)memGo(p.id+"_"+nm)})}
-  // Point at (or tap) the map to read the value: the colour under the pointer is matched to the map's colour scale.
-  {const tip=h("div",{class:"valtip",hidden:true,role:"status"});document.body.append(tip);let tHide=0,down=null;
-    const fmt=v=>v==null?"":Math.abs(v)>=100?String(Math.round(v)):String(+v.toFixed(Math.abs(v)<1?2:1)).replace(/^0\./,".").replace(/^-0\./,"-.");
-    const TY={rain:"Rain",frzr:"Freezing rain",sleet:"Sleet",snow:"Snow"};
-    const valAt=e=>valPx(e.offsetX/cv.clientWidth,e.offsetY/cv.clientHeight);
-    // One pixel can be a border, a coast or a printed number, so a small square around the town votes. Only close matches to the
-    // color bar count, and a mostly white square is "nothing here", so a line's color can never turn into an inch of snow.
-    MX_A.value=(fx,fy,short)=>{const v=vote(fx,fy,short,110);return v==null&&/°/.test(cur().units||"")?vote(fx,fy,short,45):v};      // temperature covers all land, so a town under a printed number looks a little wider
-    const vote=(fx,fy,short,part)=>{const key=keyOf();if(!key||!cv.width)return null;const R=Math.max(5,Math.round(cv.width/part)),x=Math.round(fx*cv.width)-R,y=Math.round(fy*cv.height)-R;if(x<0||y<0||x+2*R>=cv.width||y+2*R>=cv.height)return null;
-      const d=rctx.getImageData(x,y,2*R+1,2*R+1).data,C=key.map(k=>parseInt(k[2].slice(1),16)),n=key.map(()=>0),N=d.length/4;let white=0;
-      for(let i=0;i<d.length;i+=4){let j=-1,m=150;C.forEach((c,q)=>{const v=(d[i]-(c>>16))**2+(d[i+1]-((c>>8)&255))**2+(d[i+2]-(c&255))**2;if(v<m){m=v;j=q}});if(j>=0)n[j]++;else if(d[i]>246&&d[i+1]>246&&d[i+2]>246)white++}
-      const tot=n.reduce((q,v)=>q+v,0);if(tot<N*.08||white>tot&&!/°/.test(cur().units||""))return null;let h2=tot/2,j=0;const ty=key.some(k=>k[3]);
-      if(ty)j=n.indexOf(Math.max(...n));else while(h2>n[j]&&j<n.length-1)h2-=n[j++];                                   // the middle value of the square, or the most common type
-      return say(key[j],short)};
-    // true where the picture already has a number printed (temperature and snow or rain total maps)
-    MX_A.busy=(x,y,w,ht)=>{if(!cv.width)return true;const d=rctx.getImageData(Math.round((x-w/2)*cv.width),Math.round((y-ht/2)*cv.height),Math.max(1,Math.round(w*cv.width)),Math.max(1,Math.round(ht*cv.height))).data;let n=0;for(let i=0;i<d.length;i+=4){const a=d[i],b=d[i+1],c=d[i+2];if(a<60&&b<60&&c<60&&Math.abs(a-b)<12&&Math.abs(b-c)<12)n++}return n>d.length/4*.035};show(S.f);
-    // the value at a spot (0 to 1 across and down)
-    function valPx(fx,fy){const key=keyOf();if(!key||!cv.width)return null;
-      const x=Math.round(fx*cv.width),y=Math.round(fy*cv.height);if(x<0||y<0||x>=cv.width||y>=cv.height)return null;
-      const d=rctx.getImageData(Math.max(0,x-1),Math.max(0,y-1),3,3).data;let r=0,g=0,b=0,n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>200){r+=d[i];g+=d[i+1];b+=d[i+2];n++}if(!n)return null;r/=n;g/=n;b/=n;
-      let best=null,bd=1e9;for(const k of key){const c=parseInt(k[2].slice(1),16),dd=(r-(c>>16))**2+(g-((c>>8)&255))**2+(b-(c&255))**2;if(dd<bd){bd=dd;best=k}}
-      if(!best||bd>26*26)return null;return say(best)}
-    // `short` gives one number for the city numbers: the middle of a color band, or its low end on rain and snow maps
-    function say(best,short){const u=cur().units||"";
-      if(short)return best[3]?TY[best[3]]:best[1]==null||/^(in|in\/hr)$/.test(u)?(best[0]>0||best[1]==null?fmt(best[0])+(u==="in"?"\u2033":""):null):String(Math.round((best[0]+best[1])/2*(Math.abs(best[1])<10?10:1))/(Math.abs(best[1])<10?10:1))+(u[0]==="°"?"°":"");
-      const rng=best[1]==null?`${fmt(best[0])}+ ${u}`:`${fmt(best[0])}–${fmt(best[1])} ${u}`;return(best[3]?TY[best[3]]+" · ":"")+rng.trim()}
-    function showTip(e,txt){if(!txt){tip.hidden=true;return}tip.textContent="≈ "+txt;tip.hidden=false;const W=innerWidth;tip.style.left=Math.min(W-tip.offsetWidth-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-38)+"px"}
-    cv.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"&&!e.buttons)showTip(e,valAt(e))});cv.title="Click for a sounding at that spot";cv.style.cursor="crosshair";
-    cv.addEventListener("pointerleave",()=>{tip.hidden=true});
-    cv.addEventListener("pointerdown",e=>{down=[e.clientX,e.clientY]});
-    cv.addEventListener("pointerup",e=>{const tap=down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<6;down=null;if(!tap)return;
-      if(e.pointerType==="mouse"){soundAt(e);return}
-      tip.textContent="";const v=valAt(e);tip.append((v?"≈ "+v+"  ":""),h("button",{class:"sndbtn",text:"Sounding here ›",onclick(){tip.hidden=true;soundAt(e)}}));
-      tip.hidden=false;tip.style.left=Math.min(innerWidth-tip.offsetWidth-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-38)+"px";clearTimeout(tHide);tHide=setTimeout(()=>tip.hidden=true,5000)});
-    // Click the map for a sounding at that spot (like Tropical Tidbits): pixel -> lat/lon from data/geo/{region}.json, then tools.js draws it
-    const geo={};cv._snd=e=>soundAt(e);async function soundAt(e){const x=e.offsetX*cv.width/cv.clientWidth,y=e.offsetY*cv.height/cv.clientHeight;
-      try{const G=geo[S.r]||(geo[S.r]=await fetch(`data/geo/${S.r}.json`).then(r=>r.ok?r.json():Promise.reject(r.status)));
-        const sx=G.w/cv.width,fx=x*sx/G.step,fy=y*sx/G.step,i=Math.floor(fx),j=Math.floor(fy);if(i<0||j<0||i>=G.nx-1||j>=G.ny-1)return;
-        const c=[G.ll[j*G.nx+i],G.ll[j*G.nx+i+1],G.ll[(j+1)*G.nx+i],G.ll[(j+1)*G.nx+i+1]];if(c.some(q=>!q))return toast("No sounding off the map edge.");
-        const ax=fx-i,ay=fy-j,uw=c.map(q=>q[0]);if(Math.max(...uw)-Math.min(...uw)>180)return;
-        const lerp=k=>(c[0][k]*(1-ax)+c[1][k]*ax)*(1-ay)+(c[2][k]*(1-ax)+c[3][k]*ax)*ay,lat=lerp(1),lon=lerp(0);
-        if(!window.openSounding)await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="tools.js?v="+(((document.querySelector('script[src^="app.js"]')||{}).src||"").split("?v=")[1]||"");sc.onload=ok;sc.onerror=no;document.head.append(sc)});
-        window.openSounding(lat,lon,S.m.id,Date.parse(S.m.run+"Z")+S.f*3600e3)}catch(err){toast("Soundings aren't available for this map yet.")}}
-    addEventListener("scroll",()=>{tip.hidden=true},{passive:true})}
-  const runp=h("div",{class:"runp"}),selbar=h("div",{class:"selbar"}),optbar=h("div",{class:"cmpbar optbar",hidden:true});
-  // Quick picks above the map for the maps that come in a few flavors: high or low and the day, 5/7/10 days, smoke at the ground or in the whole sky, the month, the city
-  const FLAV=[[["hiday","High"],["loday","Low"]],[["t2m_a5","5 days"],["t2m_a7","7 days"],["t2m_a10","10 days"]],[["smoke","Near the ground"],["smoke_col","Whole sky"]]];
-  function options(){const seg=(lab,items)=>items.length>1?[h("div",{class:"trseg",role:"group","aria-label":lab},items.map(([t,on,go])=>h("button",{type:"button","aria-pressed":String(!!on),text:t,onclick(){if(!on){stop();go()}}})))]:[];
-    const fl=(FLAV.find(x=>x.some(y=>y[0]===S.p))||[]).filter(([id])=>S.m.params.some(p=>p.id===id&&(p.regions[S.r]||[]).length)),rg=S.m.regions.find(r=>r.id===S.r),
-      city=rg&&rg.group==="Cities"?S.m.regions.filter(r=>r.group==="Cities"&&S.m.params.some(p=>(p.regions[r.id]||[]).length)):[],days=["hiday","loday","t2m_mon"].includes(S.p)?hrs():[];
-    const kids=[...seg("Kind of map",fl.map(([id,t])=>[t,id===S.p,()=>{const e=S.f;S.p=id;S.f=hrs().find(f=>f>=e)??hrs()[hrs().length-1]??e;setView();side()}])),
-      ...seg("Day",days.map(f=>[dayLab(f,true),f===S.f,()=>{S.f=f;render()}])),
-      ...seg("City",city.length?[...city.map(r=>[r.label,r.id===S.r,()=>{S.r=r.id;fix();setView();side()}]),["← Whole US",false,()=>{S.r="conus";fix();setView();side()}]]:[])];
-    if(S.p==="t2m_mon")kids.push(h("span",{class:"note",text:"A lean, not a forecast: seasonal outlooks are often wrong for any one place."}));
-    optbar.hidden=!kids.length;optbar.replaceChildren(...kids)}
-  const fmtLocal=ms=>{const d=new Date(ms);if(utc())return`${String(d.getUTCHours()).padStart(2,"0")}Z ${d.toLocaleDateString([],{month:"short",day:"numeric",timeZone:"UTC"})}`;return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+" "+d.toLocaleDateString([],{month:"short",day:"numeric"})};
-  function runPanel(){
-    const m=S.m,daily=!!memBase(),all=(m.all&&m.all.length?m.all:hrs()).filter(f=>!daily||(f>0&&f%24===0)||hrs().includes(f)).sort((a,b)=>a-b),have=new Set(hrs()),r0=Date.parse(m.run+"Z");
-    // complete = every hour of the run is in. Hours are drawn in parallel, so the last one can land before the middle ones:
-    // the last hour alone only counts when the model's own hour count says nothing is missing (some maps have no hour 0).
-    const lastAll=all[all.length-1],lastHave=Math.max(0,...have),whole=!(m.all_n>0&&m.nh>=0)||m.old||m.nh>=m.all_n,done=have.size>=all.length||(lastHave>=lastAll&&whole);
-    // Run menu: the newest run plus the last few, kept on R2
-    const live=m.live||m,rl=t=>{const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10)));return`${t.slice(8,10)}Z ${d.toLocaleString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})}`};
-    const o2=live.alt||live.older,tags=[...new Set([live.tag,live.older&&live.older.tag,...(live.prev||[]).map(p=>p.tag),...((o2&&o2.prev)||[]).map(p=>p.tag)].filter(Boolean))].sort().reverse().slice(0,8);
-    const sel=h("select",{class:"runsel","aria-label":"Run time",title:"Pick an older run to compare",onchange(){openRun(live,sel.value)}},
-      tags.map((t,i)=>h("option",{value:t,text:isPhone()?rl(t)+(i===0?" · new":""):rl(t)+" run"+(live.id==="hrrr"&&+t.slice(8,10)%6===0?" · 48 h":"")+(i===0?" · latest":""),selected:t===(m.tag||tagOf(m))})));
-    const grid=h("div",{class:"hgrid",role:"group","aria-label":"Forecast hours"},(dayLab(S.f)?all.filter(f=>have.has(f)):all).map(f=>{const ok=have.has(f),ld=!!ready(f);
-      return h("button",{"data-f":f,class:ok?(ld?"ld":"nl"):"un",disabled:!ok,"aria-current":f===S.f?"true":false,title:ok?dayLab(f)||fmtLocal(r0+f*3600e3):"Not out yet",text:pad(f),onclick(){stop();S.f=f;render()}})}));
-    const um=m.area?usOf(m):m,eu=m.area?live:EU.get(m.id),older=!um.old&&um.older,here=new Set(um.regions.filter(r=>r.id===S.r||um.params.some(p=>regOK(r.id,p))).map(r=>r.id)),        // regions the new run doesn't have yet come from the run before
-      regs=[...um.regions.filter(r=>here.has(r.id)),...(older?older.regions.filter(r=>!here.has(r.id)&&!lacks(older,r.id)).map(r=>({...r,run:older.init.slice(0,3)})):[]),...(eu?eu.regions.filter(r=>!lacks(eu,r.id)).map(r=>({...r,run:eu.tag<(um.live||um).tag?eu.init.slice(0,3):""})):[])];
-    const rsel=h("select",{class:"regsel","aria-label":"Region",title:"Pick the area of the map",onchange(){const id=rsel.value,was=S.m;stop();S.r=id;
-        fix();if(S.m!==was){tabs();if(S.m.auto)toast(`The ${live.init.slice(0,3)} maps for this area are still being drawn. Showing the ${S.m.init.slice(0,3)} run until they're in.`);else if(S.m.area&&S.m.tag<(usOf(S.m).tag||""))toast(`Europe maps are drawn after the US ones. Showing the ${S.m.init.slice(0,3)} run for now.`)}setView();side()}},
-      [...new Set(regs.map(r=>r.group))].map(g=>{const rs=regs.filter(r=>r.group===g);
-        return rs.length?h("optgroup",{label:g},rs.map(r=>h("option",{value:r.id,text:r.label+(r.run?" · "+r.run+" run":""),selected:r.id===S.r}))):null}).filter(Boolean));
-    // Snow ratio: the 10:1 and Kuchera snowfall maps are the same forecast with a different snow-to-liquid ratio, so on
-    // either one a small menu flips to the other (same run, region and hour) without hunting through the product list.
-    const rt=SNOW_RATIO.filter(([id])=>S.m.params.some(p=>p.id===id&&(p.regions[S.r]||[]).length));
-    const ratio=rt.length>1&&rt.some(([id])=>id===S.p)?h("label",{class:"selb ratiob",title:"10:1 counts every inch of water as 10 inches of snow. Kuchera changes the ratio with the temperature above the ground: more in cold, fluffy snow, less in wet snow."+(rt[0][0]==="snow_ai"?" AI-trained is learned from millions of real snow measurements.":"")},[h("span",{text:"Snow ratio"}),
-      h("select",{class:"ratiosel","aria-label":"Snow ratio",onchange(e){const id=e.target.value;if(id===S.p)return;stop();S.p=id;try{localStorage.setItem("cwx.slr",id)}catch(_){}setView();side()}},rt.map(([id,t])=>h("option",{value:id,text:t,selected:id===S.p})))]):null;
-    selbar.replaceChildren(h("label",{class:"selb"},[h("span",{text:"Run"}),sel]),h("label",{class:"selb"},[h("span",{text:"Region"}),rsel]),ratio);
-    if(isSimple()&&!m.old){runp.hidden=true;selbar.firstChild.hidden=true;return}          // Simple view: Play, the slider and one date; the run menu and the hour grid are in Expert view
-    runp.hidden=false;
-    runp.replaceChildren(h("div",{class:"ftl",text:dayLab(S.f)?"This map is for:":utc()?"Forecast time (UTC):":"Forecast time (local):"}),h("div",{class:"ftv"},[h("b",{text:`(+${S.f} hr) `}),dayLab(S.f)||fmtLocal(r0+S.f*3600e3)]),
-      h("div",{class:"prog"+(done?" done":""),text:done?`Model run complete: ${lastHave}/${lastAll}`:`Model run in progress: ${lastHave}/${lastAll}`}),
-      h("div",{class:"hleg"},[h("span",{class:"ld",text:"Loaded"}),h("span",{class:"nl",text:"Not Loaded"}),h("span",{class:"un",text:"Unavailable"})]),grid,
-      daily?h("p",{class:"note",text:"Member maps are made once a day of the forecast: hour 24, 48, 72 and so on."}):null,
-      ...(["ifs","eps"].includes(m.id)?[euroNote()]:[]));
-  }
-  // Load an older run: its maps' hours come from that run's index on R2; labels come from the newest run's entry
-  // An older run's entry (hours per map from that run's index on R2; labels from the newest run). Cached.
-  const runCache=new Map();
-  function runEntry(live,tag){const k=(live.area||"")+live.id+"|"+tag;if(runCache.has(k))return runCache.get(k);
-    const one=async(e)=>{const p=(e.prev||[]).find(x=>x.tag===tag);if(!p)return null;const base=p.base||e.base;
-      const X=await fetch(`${base}/h/${e.id}/${tag}/index.json?v=${encodeURIComponent(p.v||"")}`).then(r=>r.json()).then(plusHours);const reg={};
-      X.keys.forEach((k,i)=>{const[r,pid]=k.split("/");const hs=Object.entries(X.h).filter(([f,v])=>v[1][i]>0).map(([f])=>+f).sort((a,b)=>a-b);if(hs.length)(reg[pid]=reg[pid]||{})[r]=hs});
-      const params=[...(live.params||[]),...((o2&&o2.params)||[])].filter((q,i,a)=>a.findIndex(z=>z.id===q.id)===i&&reg[q.id]).map(q=>({...q,regions:reg[q.id]}));
-      return{...e,alt:undefined,src:undefined,all:undefined,mbase:undefined,sig:X.sig||"",tag,run:p.run,init:p.init,v:p.v,base,nh:p.nh,params,hp:true,prev:e.prev}};
-    const o2=live.alt||live.older;
-    const pr=(async()=>{let a=await one(live).catch(()=>null),b=!o2?null:o2.tag===tag?{...o2}:await one(o2).catch(()=>null);if(!a&&b){a=b;b=null}if(!a)return null;const e=b?mergeSrc(a,b):a;e.live=live;e.old=true;return e})();
-    runCache.set(k,pr);pr.then(v=>{if(!v)runCache.delete(k)});return pr}
-  async function openRun(live,tag){
-    if(tag===live.tag){stop();if(lacks(live,S.r)){const n=(S.m.regions.find(r=>r.id===S.r)||{}).label;S.r="conus";toast(`The newest run isn't drawn for ${n||"that area"} yet, so here is CONUS`)}S.m=live;fix();tabs();side();setView();return}
-    try{const e=await runEntry(live,tag);if(!e){toast("That run isn't saved anymore");return}stop();S.m=e;
-      if(!hrs().includes(S.f))S.f=(hrs()[0]??0);fix();tabs();side();setView();toast(`Showing the older ${e.name} ${e.init} run`)}
-    catch(err){toast("Couldn't load that run")}}
-  function markHour(f){const b=runp.querySelector(`[data-f="${f}"]`);if(b&&b.className==="nl")b.className="ld"}
-  function setView(){ // new product or region: restart the frame cache
-    if(IM.on){IM.stale=true;return}                                 // hidden behind the interactive map: catch up when it is back on screen
-    const wasT=S.trend+trMode;trSync();
-    S.gen++;trimCache(isPhone()?40:90);const H=hrs();if(!H.includes(S.f))S.f=H.reduce((a,b)=>Math.abs(b-S.f)<Math.abs(a-S.f)?b:a,H[0]);
-    hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hourOpt(f)})));
-    if(typeof helpCard==="function"){const sn=(typeof SIMPLE_MAPS!=="undefined"&&isSimple())?(SIMPLE_MAPS.find(x=>x[0]===S.p)||[])[1]:null;helpBox.replaceChildren(helpCard((cur()&&cur().memof)||S.p,sn))}
-    if(S.cmp!=null||isChg(S.p)||wasT!==S.trend+trMode)layout();render();preload();if(!IM.on)history.replaceState(null,"","#"+["classic",S.m.id,S.r,S.p].join("/"));favState();
-  }
-  async function render(){
-    if(!hrs().length&&S.m.locked!=null){stop();stage.classList.remove("ldg","miss");stage.replaceChildren(h("div",{class:"vplus"},[h("h2",{text:"This model is in Plus"}),h("p",{text:"Every day from CommunicateWeather One, the ensemble too, for $4.99 a month or $29.99 a year."}),h("a",{class:"btn",href:"plus.html",text:"See Plus"}),h("a",{href:"plus.html#account",text:"Already have it? Sign in"})]));stage.dataset.plus=1;return}
-    if(stage.dataset.plus){delete stage.dataset.plus;layout()}
-    const p=cur(),H=hrs(),f=S.f;slider.setIdx(H.indexOf(f));hsel.value=f;slider.setAttribute("aria-valuetext",dayLab(f)||"Hour "+f);runPanel();options();
-    lab.textContent=`Init: ${S.m.init}   Hour: ${f} / ${H[H.length-1]}`;
-    const vt=new Date(Date.parse(S.m.run+"Z")+f*3600e3),rg=S.m.regions.find(r=>r.id===S.r);
-    cap.replaceChildren(h("span",{text:`${S.m.name} ${S.m.res} · ${p.label} · ${rg.label}`}),h("span",{text:dayLab(f)||"Valid "+vt.toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"})+(isSimple()?"":" ("+vt.toUTCString().slice(17,22)+"Z)")}),h("a",{href:srcUrl(S.m.id),target:"_blank",rel:"noopener",text:"Data source"}),h("a",{href:"accuracy.html",text:"Which model has been closest lately?"}),...(S.m.src==="aimodel"?[h("span",{class:"owncap",text:"Our own experimental model, not an official forecast. Made from "+(S.m.id==="cwxhr"?"NOAA and ECMWF":"NOAA, ECMWF, DWD and Canadian")+" open data (CC BY 4.0), modified."+(S.m.wn?" Includes Google WeatherNext 3, © 2024-6 Google LLC: experimental data, not validated or approved for real world use.":"")}),...(S.m.wn?[h("a",{class:"owncap",href:"aimodel.html#google",text:"About Google's data"})]:[])]:[]));
-    if(S.cmp!=null)renderB(f);
-    if(S.trend&&trMode!=="change")renderTrend(f);
-    memUI();
-    if(!show(f)){await fetchFrame(f);if(S.f===f)show(f)}
-  }
-  function side(){
-    const filt=h("div",{class:"seg"},[["All",false],["Popular",true]].map(([t,v])=>h("button",{text:t,"aria-current":S.pop===v?"true":false,onclick(){S.pop=v;side()}})));
-    const avail=S.m.params.filter(p=>regOK(S.r,p)&&!p.memof&&!isChg(p.id)),selP=(cur()&&cur().memof)||(isChg(S.p)?S.base||chgBase(S.p):S.p),groups=[...new Set(avail.map(p=>p.group))];
-    const easy=typeof isSimple==="function"&&isSimple()?SIMPLE_MAPS.map(([id,nm])=>[avail.find(p=>p.id===id),nm]).filter(x=>x[0]):[];
-    const fam=(FLAV.find(x=>x.some(y=>y[0]===S.p))||[]).map(y=>y[0]),lit=p=>p.id===selP||(fam.includes(p.id)&&!easy.some(([q])=>q.id===selP));   // 5 or 10 days lights up the 7-day entry, Low lights up High
-    if(easy.length&&cur()&&!isChg(S.p)&&!easy.some(([p])=>lit(p)))easy.push([cur(),cur().label]);       // the map a link opened stays in the list
-    if(easy.length)left.replaceChildren(h("h3",{text:"Main products"}),...easy.map(([p,nm])=>h("button",{class:"pi",text:nm,"aria-current":lit(p)?"true":false,onclick(){stop();S.p=p.id;setView();side()}})),
-        h("p",{class:"simple-more"},["Simple view shows the most-used products. ",h("button",{class:"linkb",text:`Show all ${avail.length} products (Expert view)`,onclick(){setMode("expert")}})]));
-    else{const secs=typeof sectionOf==="function"?[...new Map(groups.map(g=>{const x=sectionOf(g);return[x[0],x]})).values()].sort((a,b)=>{const i=x=>{const k=SECTIONS.findIndex(y=>y[0]===x[0]);return k<0?99:k};return i(a)-i(b)}):groups.map(g=>[g,"",[g]]);
-      left.replaceChildren(h("h3",{text:"Product Selection"}),filt,...secs.map(([name,ico,gs])=>{
-        const inside=gs.filter(g=>groups.includes(g)),ps=avail.filter(p=>inside.includes(p.group)&&(!S.pop||p.popular));if(!ps.length)return null;
-        const op=S.open[name]!==undefined?S.open[name]:ps.some(p=>p.id===selP);
-        const items=inside.flatMap(g=>{const q=ps.filter(p=>p.group===g);if(!q.length)return[];const sh=inside.length>1&&typeof SUBHEAD!=="undefined"?SUBHEAD[g]:null;
-          return[sh?h("div",{class:"psub",text:sh}):null,...q.map(p=>h("button",{class:"pi",text:p.label+" ("+p.units+")","aria-current":p.id===selP?"true":false,onclick(){stop();S.p=p.id;setView();side()}}))]});
-        return h("div",{class:"grp"},[h("button",{class:"gh sec","aria-expanded":op?"true":"false",onclick(){S.open[name]=!op;side()}},[ico?h("span",{class:"sico","aria-hidden":"true",text:ico}):null,h("span",{text:name}),h("span",{class:"scount",text:String(ps.length)}),h("span",{class:"chev",text:op?"▾":"▸"})]),...(op?items:[])]);
-      }))}
-    // companion models (GFS satellite, the "More maps" sets) are drawn as models of their own so they never hold up the main maps: link them both ways
-    const COMP={gfs:[["gfssat","Simulated Satellite (Infrared)"],["gfsplus","More maps: advection, frontogenesis, severe"]],ifs:[["ifsplus","More maps: advection, frontogenesis, moisture"]],rrfs:[["rrfsplus","More maps: severe, winter, upper air"]]};
-    const PAR={gfssat:"gfs",gfsplus:"gfs",ifsplus:"ifs",rrfsplus:"rrfs"},par=PAR[S.m.id]&&MS.find(m=>m.id===PAR[S.m.id]);
-    const links=par?[[par,"← All "+(par.id==="ifs"?"Euro":par.name)+" maps"]]:(COMP[S.m.id]||[]).map(([id,t])=>[MS.find(m=>m.id===id),t]).filter(x=>x[0]);
-    const more=left.querySelector(".simple-more");
-    for(const[to,t]of links)(more||left).insertAdjacentElement(more?"beforebegin":"beforeend",h("button",{class:"pi",text:t,onclick(){const r=S.r;pick(to);if(S.r!==r)toast(`Showing ${S.m.regions.find(x=>x.id===S.r).label}`)}}));
-    right.replaceChildren(runp);   // the Run and Region menus sit above the map (selbar), so the map gets the room
-  }
-  const pick=m=>{if(m===S.m)return;stop();S.m=m;S.f=nowF(m);S.open={};fix();tabs();side();setView()};
-  const MT=modelTabs(MS,()=>S.m,pick,soon),mtabs2=MT.el;const tabs=MT.render;
-  tabs();
-  // One-time tips for first visitors (dismissed for good on this device)
-  let tipEl=null;try{if(!localStorage.getItem("cwx.tips1")&&(FIRST||!localStorage.getItem("cwx.tipsSeen"))){localStorage.setItem("cwx.tipsSeen","1");const ph=isPhone();
-    const li=(b,t)=>h("li",{},[h("b",{text:b}),t]);
-    const tipList=h("ul",{hidden:true},[
-      li(ph?"Maps ▴ ":"Left column: ","pick what to show, such as temperature, snow or radar."),
-      li("Run and Region ","menus above the map pick an older run or another area."+(isSimple()?"":(ph?" Hours ▴ ":" The right column ")+"shows which forecast hours are loaded.")),
-      li("▶ Play ","animates the forecast. "+(ph?"Swipe the slider":"Use the ← → keys")+" to step hour by hour."),
-      li("Share ▾ ","copies the image or a link to this exact map."),
-      li("☆ ","pins the map to Your maps on the Home page.")]);
-    const tipT=h("button",{class:"tips-h tips-open","aria-expanded":"false",text:"New here? Quick tips ▾",onclick(){const o=tipList.hidden;tipList.hidden=!o;tipT.setAttribute("aria-expanded",String(o));tipT.textContent=o?"New here? Quick tips ▴":"New here? Quick tips ▾"}});
-    tipEl=h("div",{class:"tips tips-mini",role:"note"},[tipT,tipList,
-      h("button",{class:"tips-x",text:"Got it",onclick(){try{localStorage.setItem("cwx.tips1","1")}catch(e){}tipEl.remove()}})])}}catch(e){}
-  setTimeout(()=>{if(stage.classList.contains("ldg")&&!drawn)stage.classList.add("miss");stage.classList.remove("ldg")},20000);   // nothing after 20 s: say so instead of an empty box
-  // The page is the interactive map (imap.js). The old maps open only for what it can't show yet (onlyOld), and when a browser can't draw it.
-  const swEl=h("div",{class:"mapkind"},[h("button",{type:"button","aria-pressed":"true",text:"← Back to the new map",onclick(){goInter()}})]),imBox=h("div",{class:"imbox"});
-  const barH=()=>{const t=imBox.getBoundingClientRect().top+scrollY;if(IM.on)document.documentElement.style.setProperty("--bar",Math.round(t)+"px")};new ResizeObserver(barH).observe(document.querySelector(".top"));addEventListener("resize",barH);
-  const mark=()=>{document.documentElement.classList.toggle("im-on",IM.on)};
-  async function goInter(o){if(IM.on&&!o)return;stop();const hash0=location.hash;IM.on=true;mark();
-    try{await imLoad();
-      const M1=await window.openInteractive(imBox,o||{model:S.m.id,map:S.p,when:Date.parse(S.m.run+"Z")+S.f*3600e3,...(S.m.area?{area:S.m.area,place:(S.m.regions.find(r=>r.id===S.r)||{}).label}:{})},()=>IM.on,srcUrl,EU);IM.map=M1}
-    catch(err){console.error(err);IM.on=false;mark();history.replaceState(null,"",o?"#":hash0);if(IM.stale){IM.stale=false;setView()}toast("The new map did not load in this browser. Here are the old maps.")}}
-  app.append(h("h1",{text:"Models"}),swEl,mtabs2,imBox,h("div",{class:"vwrap modwrap"},[left,h("div",{class:"vmid"},[tipEl,selbar,optbar,bar,stage]),right]));
-  document.onkeydown=e=>{if(IM.on||e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target===slider)return;if(MX.key(e)){e.preventDefault();return}if(e.key==="ArrowRight"){stop();step(1)}if(e.key==="ArrowLeft"){stop();step(-1)}if(e.key===" "){e.preventDefault();play.click()}};
-  // #interactive/model/map/area/fHOUR/run, or an old link: #model/region/map/fHOUR/run. See onlyOld for what is still only on the old maps.
-  if(hp[0]==="interactive"){const F=+(/^f(\d+)$/.exec(hp[4]||"")||[])[1],t=/^\d{10}$/.test(hp[5]||"")?hp[5]:null,t0=t&&Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8));goInter({model:hp[1]||"gfs",map:hp[2]||"ptype",when:t&&F>=0?t0+F*36e5:Date.now(),run:t,area:/^(eu|ak)$/.test(hp[3]||"")?hp[3]:"",tool:hp[6]})}
-  else if(!old)goInter({tool:/^d_/.test(hp[2]||"")?"chg":hp[1]==="nh"?"pole":"",model:S.m.id,map:hp[2]||"ptype",when:(wantRun&&wantF?Date.UTC(+wantRun.slice(0,4),+wantRun.slice(4,6)-1,+wantRun.slice(6,8),+wantRun.slice(8)):Date.parse((S.m.run||"")+"Z"))+S.f*36e5||Date.now(),run:wantRun,...(isEu(hp[1])?{area:"eu"}:/^s_(ak|hi)$/.test(hp[1]||"")?{area:"ak",place:hp[1]}:hp[1]?{place:hp[1]}:{})});
-  barH();side();setView();
-  if(wantRun&&wantRun!==(S.m.tag||tagOf(S.m))){const f0=S.f;openRun(S.m,wantRun).then(()=>{if(wantF&&hrs().includes(+wantF[1])){S.f=+wantF[1];render()}});void f0}
-  if(!EU.size)setTimeout(()=>Promise.all(EU_IDS.map(euLoad)).then(()=>{if(!EU.size)return;if(!IM.on)runPanel();else if(IM.map)IM.map.lists()}),2500);
-  let lastV=Object.fromEntries(MS.map(m=>[m.id,m.v])),lastStamp=null;liveStamp().then(x=>{lastStamp=x}).catch(()=>{});
-  let tick=0;
-  async function poll(){
-    if(document.hidden)return;
-    if(++tick%3&&!(((S.m.live||S.m).nh||0)<((S.m.live||S.m).all_n||0)))return;        // every 20 s while a run is coming in, every minute otherwise
-    if(S.m.area&&!S.m.old){const e0=S.m,v=await euGet(e0.id,"-v");
-      if(v&&v.v!==e0.v){const had=hrs().length,e=await euLoad(e0.id);if(e&&S.m===e0){S.m=e;S.f+=Math.round((Date.parse(e0.run+"Z")-Date.parse(e.run+"Z"))/3600e3);fix();tabs();side();setView();
-        if(e.tag!==e0.tag)toast(`${e.name} ${e.init} run is coming in for Europe`);else if(hrs().length>had)toast(`New ${e.name} hours for Europe`)}}}
-    if(IM.on&&IM.map&&IM.map.area()){const i=IM.map.on(),v=await euGet(i,"-v");if(v&&v.v!==(EU.get(i)||{}).v)await euLoad(i)}      // imap.js notices the new entry by itself
-    let L;try{L=await liveStamp()}catch(e){return}
-    if(L===lastStamp)return;lastStamp=L;
-    let N;try{N=await loadManifest()}catch(e){return}
-    const before=hrs().slice(),oldTag=tagOf(S.m);
-    (N.models||[]).forEach(n=>{const m=MS.find(x=>x.id===n.id);if(m&&m.v!==n.v){for(const k in m)delete m[k];Object.assign(m,n)}});
-    lastV=Object.fromEntries(MS.map(m=>[m.id,m.v]));T=N.generated||T;
-    fix();tabs();
-    if(S.m.old){runPanel();return}                                  // looking at an older run: leave it alone
-    if(tagOf(S.m)!==oldTag){S.f=nowF(S.m);side();setView();toast(`${S.m.name} ${S.m.init} run is coming in`);return}
-    const H=hrs(),add=H.filter(f=>!before.includes(f));
-    hsel.replaceChildren(...H.map(f=>h("option",{value:f,text:hourOpt(f)})));render();
-    if(add.length){add.forEach(f=>fetchFrame(f));toast(`New ${S.m.name} hours: F${pad(add[0])}${add.length>1?"–F"+pad(add[add.length-1]):""}`)}
-  }
-  const tst=h("div",{class:"toast",role:"status"});document.body.append(tst);
-  function toast(t){if(IM.on)return;tst.textContent=t;tst.classList.add("on");clearTimeout(tst._t);tst._t=setTimeout(()=>tst.classList.remove("on"),6000)}
-  setInterval(poll,20000);document.addEventListener("visibilitychange",()=>{if(!document.hidden){tick=2;poll()}});
-}
+async function models(){
+  const MS=M.models||[],EU=new Map(),euLoad=async id=>{const L=await euGet(id),e=L&&L.models&&L.models[0];if(e&&(e.params||[]).length&&e.nh)EU.set(id,{...e,area:"eu"});return EU.get(id)};
+  if(!MS.length){app.append(h("h1",{text:"Models"}),h("p",{class:"note",text:"The model maps didn't load. Try again in a minute."}));return}
+  const hp=decodeURIComponent(location.hash.slice(1)).split("/");if(hp[0]==="classic")hp.shift();
+  if(isEu(hp[1])&&EU_IDS.includes(hp[0])||hp[0]==="interactive"&&hp[3]==="eu")await Promise.all(EU_IDS.map(euLoad));
+  addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1)).split("/")[0];if(id&&(id==="interactive"||id==="classic"||MS.some(x=>x.id===id)))location.reload()});   // a pasted map link opens it
+  const runAt=t=>/^\d{10}$/.test(t||"")?Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8)):null,hour=x=>+(/^f(\d+)$/.exec(x||"")||[])[1];
+  const box=h("div",{class:"imbox"}),bar=()=>document.documentElement.style.setProperty("--bar",Math.round(box.getBoundingClientRect().top+scrollY)+"px");let map=null,o;
+  app.append(h("h1",{text:"Models"}),box);document.documentElement.classList.add("im-on");new ResizeObserver(bar).observe(document.querySelector(".top"));addEventListener("resize",bar);bar();
+  if(hp[0]==="interactive"){const t=runAt(hp[5]),F=hour(hp[4]);o={model:hp[1]||"gfs",map:hp[2]||"ptype",when:t&&F>=0?t+F*36e5:Date.now(),run:t?hp[5]:null,area:/^(eu|ak)$/.test(hp[3]||"")?hp[3]:"",tool:hp[6]}}
+  else{const m=MS.find(x=>x.id===hp[0])||D.own&&MS.find(x=>x.id==="cwxai")||MS.find(x=>x.id==="gfs")||MS[0],r=hp[1]||"",p=hp[2]||"",F=hour(hp[3]),t=runAt(hp[4]),t0=t||Date.parse((m.run||"")+"Z");
+    o={model:m.id,map:p||"ptype",tool:/^d_/.test(p)?"chg":r==="nh"?"pole":"",when:F>=0&&t0?t0+F*36e5:Date.now(),run:t?hp[4]:null,...(isEu(r)?{area:"eu"}:/^s_(ak|hi)$/.test(r)?{area:"ak",place:r}:r?{place:r}:{})}}
+  imLoad().then(()=>window.openInteractive(box,o,()=>true,srcUrl,EU)).then(x=>{map=x}).catch(e=>{console.error(e);
+    box.replaceChildren(h("div",{class:"vplus"},[h("h2",{text:"The map didn't load"}),h("p",{text:"Check your connection and try again. If it keeps happening, update your browser."}),h("button",{class:"btn",type:"button",text:"Try again",onclick(){location.reload()}})]))});
+  setTimeout(()=>Promise.all(EU_IDS.map(euLoad)).then(()=>{if(EU.size&&map)map.lists()}),2500);
+  // New hours: every 20 s while a run is coming in, every minute otherwise. imap.js notices a changed model entry by itself.
+  let last=null,n=0;liveStamp().then(x=>{last=x}).catch(()=>{});
+  const poll=async()=>{if(document.hidden||!map)return;const m=MS.find(x=>x.id===map.on());if(++n%3&&!(m&&(m.nh||0)<(m.all_n||0)))return;
+    if(map.area()){const i=map.on(),v=await euGet(i,"-v");if(v&&v.v!==(EU.get(i)||{}).v)await euLoad(i)}
+    let N;try{const L=await liveStamp();if(L===last)return;N=await loadManifest();last=L}catch(e){return}
+    (N.models||[]).forEach(x=>{const m=MS.find(y=>y.id===x.id);if(m&&m.v!==x.v){for(const k in m)delete m[k];Object.assign(m,x)}});T=N.generated||T};
+  setInterval(poll,2e4);document.addEventListener("visibilitychange",()=>{if(!document.hidden){n=2;poll()}})}
 // Model tabs shared by the Models and Meteograms pages: regular models, then one button per group
 // (AI Single, Ensembles) that opens a second row with that group's models.
 // Three dropdowns: short-range (hours to 2–3 days), global (out to 1–2 weeks, AI models at the end) and ensembles.
@@ -1282,10 +778,9 @@ async function oneMap(host,map,told=()=>{}){
   await get();await imLoad();const box=await window.openInteractive(host,{model:"cwxai",map,when:Date.now()+12*36e5,embed:told},()=>true,src);
   setInterval(()=>{if(!document.hidden)get().then(()=>box.lists()).catch(()=>{})},3e5);
   return map=>box.start({model:"cwxai",map})}
-// The home page's map: the visitor's starred maps and a few favorites as buttons, all on one interactive map. Maps it can't draw yet open on the Models page
+// The home page's map: the visitor's starred maps and a few favorites as buttons, all on one interactive map.
 // hasIn: what a model's numbers cover besides the US ("nh" the hemisphere, "mem" every ensemble member), from scripts/pack.py
 const hasIn=(id,k)=>{const m=((M&&M.models)||[]).find(x=>x.id===id);return!!m&&[m,m.live,m.alt,m.older].some(e=>e&&(e.has||[]).includes(k))};
-const onlyOld=(r,p,m)=>/^(lows|mem24|stories)$/.test(p||"")&&!hasIn(m,"own")||/^snow_mem/.test(p||"")&&!hasIn(m,"mem")||r==="nh"&&!hasIn(m,"nh")||/^s_(ak|hi)$/.test(r||"")&&!["gfs","ifs","nbm","hrrrak"].includes(m)&&!hasIn(m,"nh");
 async function homeMap(){const box=document.getElementById("latest"),row=document.getElementById("lmPick"),host=document.getElementById("lmLive"),go=document.getElementById("lmOpen");if(!box||!M)return;
   const MS=(M.models||[]).filter(x=>x.hp),nav=document.getElementById("lmModels"),NM={gfs:"GFS",ifs:"Euro",hrrr:"HRRR",rrfs:"RRFS",aigfs:"AI GFS",aifs:"AI Euro",gdps:"Canadian",ukmo:"UKMO"},has=(id,p)=>MS.some(m=>m.id===id&&(m.params||[]).some(q=>q.id===p&&Object.keys(q.regions||{}).length));
   if(!MS.length){box.hidden=true;return}
@@ -1295,8 +790,8 @@ async function homeMap(){const box=document.getElementById("latest"),row=documen
   const mark=()=>row.querySelectorAll("[data-k]").forEach(b=>b.setAttribute("aria-pressed",String(!!cur&&b.dataset.k===cur.m+x3(cur))));const x3=x=>"/"+x.r+"/"+x.p;
   const show=x=>{if(host.hidden){location.href=link(x);return}cur=x;mark();go.href=link(x);if(map)map.start(opt(x))};
   const list=()=>{const mine=favs().filter(x=>has(x.m,x.p)).map(x=>{const m=MS.find(y=>y.id===x.m),p=m.params.find(q=>q.id===x.p);return{...x,mine:1,ahead:0,t:`${m.name} ${p.label||x.p}`}});
-    row.replaceChildren(...mine.map(x=>h("span",{class:"lp-mine"},[onlyOld(x.r,x.p,x.m)?h("a",{href:link(x),text:"★ "+x.t}):h("button",{type:"button","data-k":x.m+x3(x),text:"★ "+x.t,onclick(){show(x)}}),
-      h("button",{class:"lp-x",type:"button",text:"✕","aria-label":`Remove ${x.t} from your maps`,title:"Remove",onclick(){saveFavs(favs().filter(y=>y.k!==x.k));list()}})])),...pick.map(x=>h("button",{type:"button","data-k":x.m+x3(x),text:x.t,onclick(){show(x)}})));mark();return[...mine.filter(x=>!onlyOld(x.r,x.p,x.m)),...pick]};
+    row.replaceChildren(...mine.map(x=>h("span",{class:"lp-mine"},[h("button",{type:"button","data-k":x.m+x3(x),text:"★ "+x.t,onclick(){show(x)}}),
+      h("button",{class:"lp-x",type:"button",text:"✕","aria-label":`Remove ${x.t} from your maps`,title:"Remove",onclick(){saveFavs(favs().filter(y=>y.k!==x.k));list()}})])),...pick.map(x=>h("button",{type:"button","data-k":x.m+x3(x),text:x.t,onclick(){show(x)}})));mark();return[...mine,...pick]};
   const first=list()[0];if(!first){host.hidden=go.hidden=true;return}show(first);
   try{await imLoad();const x=cur;map=await window.openInteractive(host,{...opt(x),embed:()=>{}},()=>true,()=>"about.html");document.getElementById("lmSay")?.remove();if(cur!==x)map.start(opt(cur));
     setInterval(()=>{if(!document.hidden)loadManifest().then(m=>{M=m;map.lists()}).catch(()=>{})},3e5);
@@ -1368,24 +863,6 @@ function nlInit(){
     if(pb)sheet.append(h("button",{class:"psu",onclick(){pb.click()}},[h("span",{class:"pti"},[nlSvg("models",20)]),"Desktop view"]));
     sheet.append(h("button",{class:"psu nlcoffee",onclick(){window.open(BMC,"_blank","noopener")}},[h("span",{class:"pti"},[nlSvg("coffee",20)]),"Coffee"]))}
 }
-// New look, Models: "How to read" and "Model update times" become two small buttons next to Play, so the map gets the room
-function nlModels(){const bar=document.querySelector(".modwrap .vbar"),vmid=document.querySelector(".modwrap .vmid"),sw=document.querySelector(".schedwrap");if(!bar||!vmid)return;
-  vmid.classList.add("nl-hidehelp");
-  const hb=h("button",{class:"nl-tb","aria-pressed":"false",onclick(){const on=vmid.classList.toggle("nl-showhelp");hb.setAttribute("aria-pressed",String(on));if(on)document.querySelector(".modwrap .helpbox")?.scrollIntoView({block:"nearest",behavior:"smooth"})}},[nlSvg("about",16),h("span",{class:"nl-tbl",text:"How to read"})]);hb.title="How to read this map";
-  const sb=sw&&h("button",{class:"nl-tb","aria-pressed":"false",onclick(){const on=sw.classList.toggle("nl-on");sw.open=on;sb.setAttribute("aria-pressed",String(on));if(on)sw.scrollIntoView({block:"nearest",behavior:"smooth"})}},[nlSvg("mjo",16),h("span",{class:"nl-tbl",text:"Model update times"})]);if(sb)sb.title="Model update times";
-  const ab=h("a",{class:"nl-tb nl-tba",href:"accuracy.html",title:"Model accuracy: how close each model has been to real airport readings"},[nlSvg("accuracy",16),h("span",{class:"nl-tbl",text:"Model accuracy"})]);
-  if(sw)vmid.append(sw);
-  // one row: step and play, the slider, the time, then My town, Layers, Share, the star, and Tools with everything used less often
-  const q=c=>bar.querySelector(c),menu=h("div",{class:"smenu nl-tools",hidden:true}),tb=h("button",{class:"nl-toolb","aria-expanded":"false",text:"Tools ▾",onclick(){const o=menu.hidden;menu.hidden=!o;tb.setAttribute("aria-expanded",String(o))}}),tw=h("span",{class:"swrap"},[tb,menu]);
-  const shut=()=>{menu.hidden=true;tb.setAttribute("aria-expanded","false")};
-  menu.append(...[...bar.querySelectorAll(":scope>.cmpb"),hb,sb,ab,h("div",{class:"nl-toolr"},[q("[aria-label='First hour']"),q("[aria-label='Last hour']"),q("[aria-label='Playback speed']")]),q(".opb")?.closest(".swrap")].filter(Boolean));menu.querySelector(".opb")?.append(" Map color strength");
-  menu.addEventListener("click",e=>{if(e.target.closest(".cmpb,.nl-tb"))shut()});
-  document.addEventListener("pointerdown",e=>{if(!tw.contains(e.target))shut()});document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!menu.hidden){shut();tb.focus()}});
-  const lit=()=>tb.classList.toggle("on",!!menu.querySelector("[aria-pressed=true]"));new MutationObserver(lit).observe(menu,{subtree:true,attributes:true,attributeFilter:["aria-pressed"]});lit();
-  bar.append(tw);
-  // title row from the Final mockup: Models, the model groups, then Run and Region on the right
-  const h1=document.querySelector("main>h1"),mt=document.querySelector(".mtabwrap"),sel=document.querySelector(".modwrap .selbar"),sw2=document.querySelector(".mapkind");
-  if(h1&&mt){const row=h("div",{class:"nl-mtitle"});h1.before(row);row.append(...[h1,sw2,mt].filter(Boolean));if(sel)row.append(sel)}}
 // About: the legal text folds into sections, beside where the data comes from (the rest of the page is laid out in about.html)
 function nlAbout(){
   const q=c=>document.querySelector(c);
@@ -1442,15 +919,14 @@ async function init(){
       const sp=a.querySelector("span");if(sp)sp.textContent="Coming soon";else a.append(h("span",{text:"Coming soon"}))});nlAbout();return}
   if(D.page!=="mjo")document.getElementById("tick").remove();
 
-  if(D.page==="models"&&!/^#classic/.test(location.hash)){const v=(((document.querySelector('script[src^="app.js"]')||{}).src||"").split("?v=")[1]||"");for(const[as,u]of[["script","imap.js"],["style","imap.css"]])document.head.append(h("link",{rel:"preload",as,href:u+"?v="+v}))}      // the map's own files come in while the model list does
+  if(D.page==="models"){const v=(((document.querySelector('script[src^="app.js"]')||{}).src||"").split("?v=")[1]||"");for(const[as,u]of[["script","imap.js"],["style","imap.css"]])document.head.append(h("link",{rel:"preload",as,href:u+"?v="+v}))}      // the map's own files come in while the model list does
   for(let k=0;k<2&&!M;k++)try{if(k)await new Promise(r=>setTimeout(r,1500));M=await loadManifest();T=M.generated}catch(e){}      // one more try: a phone that just woke up often loses its first request
   if(D.page==='mjo'&&document.getElementById('tick'))ticker();
   if(!M){app.append(h("h1",{text:"This page didn't load"}),h("p",{class:"note",text:"We couldn't get the newest weather data. Check your connection, or try again in a minute."}),h("a",{class:"btn",href:location.href,text:"Try again",onclick(e){e.preventDefault();location.reload()}}));return}
   await ({models,mjo,outlooks:window.outlooksPage,enso:groupPage,tele,meteo:window.meteo,radar:window.radar,forecast:window.forecastPage,learn:window.learnPage})[D.page]();
   setTimeout(phoneSides,600);
   if(M.errors&&M.errors.length)console.warn("Build notes:",M.errors);          // for the site owner, not visitors
-  if(D.page==="models"){const z=h("section",{class:"sched",id:"sched"});app.append(h("details",{class:"schedwrap"},[h("summary",{text:"When each model updates"}),z]));schedule()
-    nlModels()}
+  if(D.page==="models"){const z=h("section",{class:"sched",id:"sched"});app.append(h("details",{class:"schedwrap"},[h("summary",{text:"When each model updates"}),z]));schedule()}
 }
 init();setInterval(()=>{if(!document.hidden&&D.page!=="box"&&D.page!=="boxmaker"&&D.page!=="models"&&D.page!=="meteo"&&D.page!=="home"&&D.page!=="radar")location.reload()},30*60*1000);
 // Home: current conditions, alerts and the next 18 hours go stale. Coming back to a Home tab opened over 20 minutes ago reloads it.

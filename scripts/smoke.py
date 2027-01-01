@@ -1,5 +1,6 @@
 """Smoke test: python scripts/smoke.py MODEL [HOUR]. Loads one hour, reports what loaded, renders sample maps into site/data/models."""
 import datetime as dt, os, sys, pathlib
+os.environ.setdefault("CWX_PICTURES", "1")                        # finished pictures, to look at (the site has had none since Jan 1, 2027)
 if len(sys.argv) > 1 and not sys.argv[1].startswith("hafs"): os.environ.setdefault("MODEL_REGIONS", "conus,na,neast")     # (the hurricane model has only its own storm views)
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import numpy as np

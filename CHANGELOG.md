@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **The classic maps are gone:** every model map on the site is now the interactive one, on older browsers too, and the pictures on shared map links come from the same maps. No map was dropped. New hours come out faster because the old pictures are no longer drawn.
 - **Memberships on Home and Pricing:** the $3 a month Supporter and $5 a month The Week Ahead memberships are now listed on both pages, separate from Plus. The buttons open Buy Me a Coffee.
 - **Our 16-day model, rain after day 5:** rain stays attached to its lows and fronts again. A step added last night to place it better was folding it into hooks and stray heavy spots.
 - **Our AI ensemble, two new maps:** the chance of at least 1 inch and of at least 2 inches of rain (or melted snow) in 6 hours, for the first 60 hours over the lower 48. On 100 past runs the network hadn't seen, the percentages matched what fell: places given about 34% for 1 inch got it 36% of the time. The 2 inch map stops at 40%, because higher numbers didn't hold up.
