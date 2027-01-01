@@ -348,7 +348,7 @@ function scope(box,sw){
     (async()=>{try{const a=typeof myTown==="function"?myTown():null;if(!a){nowC.querySelector("p").replaceChildren(h("a",{href:"forecast.html",text:"Pick your town"})," to see its weather here.");return}
       const o=await nwsObs(a),F=c=>c==null?null:Math.round(c*9/5+32),t=F(o.temperature.value),w=o.windSpeed.value==null?null:Math.round(o.windSpeed.value/1.609),d=o.windDirection.value,tx=(o.textDescription||"").toLowerCase();
       const ic=/snow|flurr/.test(tx)?"🌨️":/thunder/.test(tx)?"⛈️":/rain|drizzle|shower/.test(tx)?"🌧️":/fog|mist|haze/.test(tx)?"🌫️":/overcast|cloudy/.test(tx)?(/partly|mostly clear/.test(tx)?"⛅":"☁️"):(a.lat!=null&&typeof sunUp==="function"&&!sunUp(a.lat,a.lon)?"🌙":"☀️");
-      nowC.replaceChildren(h("h2",{text:"Right now near you"}),h("div",{class:"nl-rnowb"},[h("span",{class:"nl-rnowi",text:ic}),h("b",{text:t==null?"–":t+"°"}),h("div",{},[h("span",{text:o.textDescription||""}),h("span",{text:w==null?"":w<1?"Calm":`${d==null?"":["N","NE","E","SE","S","SW","W","NW"][Math.round(d/45)%8]+" "}${w} mph`})])]),
+      nowC.replaceChildren(h("h2",{text:"Right now near you"}),h("div",{class:"nl-rnowb"},[h("span",{class:"nl-rnowi"},[wxi(ic)]),h("b",{text:t==null?"–":t+"°"}),h("div",{},[h("span",{text:o.textDescription||""}),h("span",{text:w==null?"":w<1?"Calm":`${d==null?"":["N","NE","E","SE","S","SW","W","NW"][Math.round(d/45)%8]+" "}${w} mph`})])]),
         h("small",{class:"nl-rwhere",text:a.n}))}catch(e){nowC.querySelector("p").textContent="Current conditions aren't available right now."}})();
     let openEv=null;
     nlList=()=>{const B=map.getBounds(),items=[];

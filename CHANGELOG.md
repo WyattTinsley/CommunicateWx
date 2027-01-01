@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **The website looks less like a template.** Home opens with the iPhone app beside the real satellite picture, then your town with the week as a small chart, a wide live radar, and your town's own hourly temperature line where an example picture used to be. The second row of page buttons is gone (they are in the top bar and the footer). Weather icons are our own drawings instead of emoji, on every page. Cards have a thin line instead of a shadow, readings sit on lines instead of each in its own bubble, and the text is a little bigger. "Fog and Fog/Mist" now says "Fog".
 - **The classic maps are gone:** every model map on the site is now the interactive one, on older browsers too, and the pictures on shared map links come from the same maps. No map was dropped. New hours come out faster because the old pictures are no longer drawn.
 - **Memberships on Home and Pricing:** the $3 a month Supporter and $5 a month The Week Ahead memberships are now listed on both pages, separate from Plus. The buttons open Buy Me a Coffee.
 - **Our 16-day model, rain after day 5:** rain stays attached to its lows and fronts again. A step added last night to place it better was folding it into hooks and stray heavy spots.

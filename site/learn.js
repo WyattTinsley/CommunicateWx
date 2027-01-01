@@ -272,7 +272,7 @@ function nlLearnHome(show){
   inp.oninput=find;inp.onkeydown=e=>{if(e.key==="Enter"){find();const b=res.querySelector("button");if(b)b.click()}};
   const quick=[["Rain or snow simulator","@sim"],["Why my town gets what it gets","@real"],["Snow ratios","snow"],["Reading radar","radar"]].map(([t,id])=>h("button",{text:t,onclick(){open(id)}}));
   const hero=h("section",{class:"nl-lhero"},[h("h1",{text:"What do you want to understand?"}),h("div",{class:"nl-lsearch"},[inp,h("button",{class:"nl-lgo",text:"Search",onclick(){find();inp.focus()}})]),h("div",{class:"nl-lquick"},quick),res]);
-  const grid=h("div",{class:"nl-ltopics"},NL_TOPICS.map(([ic,t,ids])=>h("div",{class:"nl-ltopic"},[h("span",{class:"nl-lti",text:ic}),h("h2",{text:t}),
+  const grid=h("div",{class:"nl-ltopics"},NL_TOPICS.map(([ic,t,ids])=>h("div",{class:"nl-ltopic"},[h("h2",{text:t}),
     h("ul",{},ids.map(id=>h("li",{},[h("button",{text:tname(id),"data-g":id,onclick(){open(id)}})]))),h("div",{class:"nl-lft"},[h("button",{class:"nl-lmore",text:`${ids.length} guides ›`,onclick(){open(ids[0])}}),h("button",{class:"nl-lqb","data-q":t,onclick(){quiz(t)}})])])));
   const prog=h("div",{class:"nl-lprog"}),qbox=h("section",{class:"nl-lquiz",hidden:true});
   // what's read, how far along, and each topic's quick check
@@ -287,7 +287,7 @@ function nlLearnHome(show){
     const end=()=>{const p=LP.get();p.q[t]=Math.max(p.q[t]||0,ok);LP.set(p);paint();qbox.replaceChildren(h("h2",{text:`${ok} of 3 right`}),h("p",{text:ok===3?`You know your ${t.toLowerCase()==="start here"?"basics":t.toLowerCase()}. Pick another topic.`:"Read the guides in this topic and try again. Your best score is kept."}),h("div",{class:"nl-lqa"},[h("button",{type:"button",text:"Try again",onclick(){quiz(t)}}),h("button",{type:"button",text:"Close",onclick(){qbox.hidden=true}})]))};
     ask();qbox.scrollIntoView({block:"center",behavior:"smooth"})}
   addEventListener("cwx-learn",paint);paint();
-  const path=h("div",{class:"nl-lpath"},[h("span",{class:"nl-lpi",text:"🎓"}),h("div",{},[h("b",{text:"New to weather maps?"}),h("span",{text:'Read the four "Start here" guides in order, about 10 minutes total.'})]),h("button",{text:document.documentElement.classList.contains("phone")?"Start":"Start the path",onclick(){open("maps")}})]);
+  const path=h("div",{class:"nl-lpath"},[h("div",{},[h("b",{text:"New to weather maps?"}),h("span",{text:'Read the four "Start here" guides in order, about 10 minutes total.'})]),h("button",{text:document.documentElement.classList.contains("phone")?"Start":"Start the path",onclick(){open("maps")}})]);
   app.append(hero,prog,qbox,grid,path)}
 function readBtn(id){const nx=NL_TOPICS.flatMap(t=>t[2]).filter(x=>x[0]!=="@"),n=nx[nx.indexOf(id)+1],nt=n&&(GUIDES.find(g=>g[0]===n)||[])[1];
   const b=h("button",{type:"button",class:"nl-lread",onclick(){const p=LP.get();if(p.r[id])delete p.r[id];else p.r[id]=1;LP.set(p);dispatchEvent(new Event("cwx-learn"))}}),pt=()=>{const on=!!LP.get().r[id];b.textContent=on?"✓ Read":"Mark as read";b.setAttribute("aria-pressed",String(on))};pt();addEventListener("cwx-learn",pt);
@@ -453,7 +453,7 @@ function townPicker(all,cur,onPick,loadState,withGeo,onFar){
   if(cur)sync(cur);else fill(ss.value);
   {const p=PLACE.get();if(p&&p.ap===cur){const a=all.find(x=>x.id===cur);if(a)zmsg.textContent=`${p.n}, ${p.st}. Model numbers come from ${a.n} (${a.id}), the nearest airport with model data.`}}
   return{el:h("div",{class:"tpick"},[h("div",{class:"tprow"},[h("label",{class:"tplab",text:"Your town"}),wrap,go,geo]),zmsg,
-    h("p",{class:"privacy",text:"🔒 What you type never leaves your device. The site downloads the town and ZIP lists once and finds your spot right in your browser. We don't store, send or track it. Only the town you pick is remembered, on this device, so the page opens there next time."}),
+    h("p",{class:"privacy",text:"What you type never leaves your device. The site downloads the town and ZIP lists once and finds your spot right in your browser. We don't store, send or track it. Only the town you pick is remembered, on this device, so the page opens there next time."}),
     h("div",{class:"tprow"},[h("label",{class:"tplab",text:"Or pick an airport"}),ss,as])]),sync}}
 
 // ---------------------------------------------------------------- shared header pieces (called from app.js shell())
