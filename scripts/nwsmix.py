@@ -1,16 +1,16 @@
 """Tomorrow's and the next day's high, low and rain from the Weather Service, our 16-day model and four others, weighed by small trees.
 
-Learned from 180 evenings in July to December 2026 at the 114 towns of the report card (data: scripts/blend/data/nws-mix.json.gz, training: project
-files ai-blend/proof-test/train-mix.py). Every forecast first gets most of its own usual miss of the last 30 days taken out, town by town.
-Evenings after the ones each version learned from, average miss, Weather Service / halfway between it and ours / this: next day's high 2.00 / 1.80 / 1.69 F,
-low 2.19 / 2.01 / 1.93, two days ahead 2.32 / 2.04 / 1.92 and 2.34 / 2.14 / 2.08 (walk-forward-mix.py, same folder).
-When the evening's 18Z HRRR and GFS are in, they are used beside the 12Z ones ("inputs" in the lock file), with the 6 PM ET airport reports for the first low: 1.62 and 1.86, two
-days ahead 1.90 and 2.02 (get18.py). Without them it's the first set of trees. From the third day on it is halfway between the Weather Service and ours.
+Learned from every evening of 2026 at 1,147 airports (data: scripts/blend/data/nws-mix.json.gz, training: project files ai-blend/highlow/mixf.py), next to our trained
+highs and lows (blend/highlow.py) as they were for evenings those had not learned from. Every forecast first gets most of its own usual miss of the last 30 days taken out, town by town.
+Exam: learned to August, graded September to December 2026 at the report card's towns, average miss Weather Service / ours alone / this: next day's high 1.99 / 1.52 / 1.49 F,
+low 2.18 / 1.66 / 1.65, two days ahead 2.30 / 1.75 / 1.75 and 2.34 / 1.85 / 1.85. So it is hardly better than ours alone now.
+When the evening's 18Z HRRR and GFS are in, they are used beside the 12Z ones ("inputs" in the lock file), with the 6 PM ET airport reports for the first low. Without them it's the first set of trees. From the third day on it is halfway between the Weather Service and ours.
 Rain (two days, liquid): halfway between the Weather Service and what the trees make of all of them. Same kind of test, where 0.10 inch fell or was forecast, average miss
 Weather Service / this: 0.215 / 0.199 inch the next day, 0.245 / 0.223 two days ahead. It puts 1 inch or more on fewer towns than really get it (0.7 and 0.5 of them).
 Plain Python on purpose: the evening lock must not depend on anything else."""
 import datetime as dt, functools, gzip, json, math, os
 USE = {0: ("cwxai", "aifs", "gfs", "hrrr", "ifs"), 1: ("cwxai", "aifs", "gfs", "ifs")}
+TRAINED = "2027-01-01T12"                                     # our runs from here on have the trained highs and lows: what older ones got wrong says nothing about them
 S = lambda d: d.strftime("%Y-%m-%d")
 @functools.lru_cache(None)
 def data():
@@ -35,6 +35,7 @@ def misses(first, truth, locks):
                             if (x := v[2 * n + lead]) is not None: A.setdefault((m, i, k, lead), []).append(x / 10)
             L = locks(S(day - lead * dt.timedelta(days=1))) if T else None
             for m in ("nws", *USE[0], "gfs12", "hrrr12", "hrrr36") if L else ():
+                if m == "cwxai" and (L["models"].get(m) or {}).get("run", TRAINED) < TRAINED: continue
                 for i, f in (L["models"].get(m) or (L.get("inputs") or {}).get(m) or {"f": {}})["f"].items():
                     for n, k in enumerate(("hi", "lo")):
                         v = f.get(k); o = (T.get(i) or [None] * 4)[n]
