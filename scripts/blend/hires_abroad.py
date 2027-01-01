@@ -99,5 +99,5 @@ def snow(a, v, hrs):
 def odds3(a, p, ours, e):
     """The chance of 3 inches in the 24 hours ending at e, with their snow in it. p: our chance, ours: our inches (the ones the odds learned from). Same runs as snow():
     skill .398 / .421 on days 1 and 2, .282 / .328 on days 3 and 4. 6 and 12 inches didn't gain."""
-    S = [sum(np.maximum(a.get(m, "s6", x), 0) for x in range(e - 18, e + 1, 6)) / 2.54 for m in NAME]; S = [np.nan_to_num(v) for v in S]; c = np.clip(p, 1e-4, 1 - 1e-4); z = -4.483 + .266 * np.log(c / (1 - c)) + (.293 * np.sqrt(S[0]) + .454 * np.sqrt(S[1]) + 1.629 * np.sqrt(np.maximum(ours, 0))) / 3 ** .5
+    S = [sum(np.maximum(a.get(m, "s6", x), 0) for x in range(e - 18, e + 1, 6)) / 2.54 for m in NAME]; S = [np.nan_to_num(v) for v in S]; c = np.clip(p, 1e-4, 1 - 1e-4); z = -4.483 + .266 * np.log(c / (1 - c)) + .293 * np.sqrt(S[0]) + .454 * np.sqrt(S[1]) + 1.629 * np.sqrt(np.maximum(ours, 0))
     return np.where(np.maximum(ours, np.maximum(*S)) < .05, p, 1 / (1 + np.exp(-z))).astype("f4")
