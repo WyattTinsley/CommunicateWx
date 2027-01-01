@@ -15,7 +15,7 @@ import multiprocessing; from multiprocessing import Pool
 multiprocessing.set_start_method("fork"); os.environ.setdefault("OMP_NUM_THREADS", "1")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from feeds import *
-import aicon, air, extra, lock, model, more, ptype, rainnet, recent, second, solo, towns
+import aicon, air, extra, icenet, lock, model, more, ptype, rainnet, recent, second, solo, towns
 from model import blend, bias, pmm, sm
 WT = np.cos(np.deg2rad(LAT))[:, None]; STAGES = ("early", "live", "trial", "first", "full"); FMOD = ("gfs", "ifs", "aifs")
 now = lambda: datetime.now(timezone.utc).replace(tzinfo=None)
@@ -40,12 +40,12 @@ class Job:
         z = np.load(f"{s.dir}/d/det{h}.npz"); R = {}
         for q in z.files: m, k = q.split("_"); R.setdefault(m, {})[k] = z[q]
         return R
-    best = None                                                # the finished best estimate. From then on the members' 2 m and 850 mb temperatures move half of the way their average is off it, less after
-                                                               # hour 168, none from 216. 9 past runs: chances' error (CRPS) 3 to 8% smaller on days 1 to 4, 5, 4 and 1% on days 5 to 7, at 850 mb 10 to 2%; still honest (PROJECT_NOTES.md)
+    best = None                                                # the finished best estimate. From then on the members' temperatures move half of the way their average is off it, pressure and 500 mb height .7, less after
+                                                               # hour 168, none from 216. 9 past runs: chances' error (CRPS) 3 to 8% smaller on days 1 to 4, 5, 4 and 1% on days 5 to 7, at 850 mb 10 to 2%, pressure and height 15 to 3%; still honest (PROJECT_NOTES.md)
     def ens(s, h):
         e = np.load(f"{s.dir}/d/ens{h}.npz"); o = {k: unpack(k, e[k]) for k in KEYS}; o["t2"] += np.stack([bias(m, (s.run + timedelta(hours=h)).hour) for m in FMOD])[FAM]
-        if s.best is not None and h in s.best and (c := .5 * float(np.clip((216 - h) / 48, 0, 1))):
-            for k in ("t2", "t85"): o[k] += c * (s.best[h][k] - o[k][e["ok"]].mean(0))
+        if s.best is not None and h in s.best and h < 216:
+            for k in ("t2", "t85", "msl", "z5"): o[k] += float(np.interp(h, (120, 168, 216), (.7 if k in ("msl", "z5") else .5, .5, 0))) * (s.best[h][k] - o[k][e["ok"]].mean(0))
         return o, e["ok"]
 J = None
 
@@ -190,20 +190,20 @@ def main():
     a = sys.argv[1:] + ["", "", ""]; run = datetime.strptime(a[1], "%Y%m%d%H") if a[1] else None; st = Store(a[2]) if os.environ.get("R2_ENDPOINT") else None
     stage, run = pick(st, a[0], run)
     if not stage: print("nothing due"); return
-    lost = False; J = Job(stage, run); print("making", stage, run, flush=True); import maps, score, team; maps.J = more.J = air.J = extra.J = ptype.J = second.J = rainnet.J = J; solo.begin(J); t = time.time(); shown = False
+    lost = False; J = Job(stage, run); print("making", stage, run, flush=True); import maps, score, team; maps.J = more.J = air.J = extra.J = ptype.J = second.J = rainnet.J = icenet.J = J; solo.begin(J); t = time.time(); shown = False
     if st:
         try: import learn; learn.fresh(st, f"{J.dir}/learned")  # what it learned from its own misses since (once a month)
         except Exception as e: model.NEW = None; model.learned.cache_clear(); print("using the models in the repo:", type(e).__name__, str(e)[:100], flush=True)
     if st: recent.prepare(st, run)
     if os.environ.get("PART"): return team.help_out(st, J, int(os.environ["PART"]))
-    if J.quick: R = live(st, maps, time.time() + 190 * 60, a[2])
+    if J.quick: icenet.fetch(); R = live(st, maps, time.time() + 190 * 60, a[2])
     else:
         while m := J.missing():
             if time.time() - t > 170 * 60:                      # ECMWF's ensemble files can be an hour late or more; a run needs about 30 of the job's 230 minutes
                 if m != ["Euro AI ensemble"]: raise SystemExit(f"still not out after 170 minutes: {m}")
                 J.fam = (0,); print("going on without the Euro AI ensemble", flush=True); break
             print(f"{now():%H:%M}Z waiting for", m, flush=True); time.sleep(60)
-        t = time.time()
+        t = time.time(); icenet.fetch()
         with Pool(4, fresh) as P:
             P.map(read, J.hours, chunksize=1); print("read", round(time.time() - t), "s", flush=True); extra.readings()
         with Pool(10, fresh) as P: beside(P, J.hours, list(extra.WORLD))
