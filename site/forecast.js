@@ -371,7 +371,7 @@ function precipStory(dets,hrly){
   const seg=(H)=>{const L=[];H.forEach(x=>{const k=x.p>=.005?x.ty:-1,l=L[L.length-1];if(l&&l.k===k)l.b=x.t;else L.push({k,a:x.t-36e5,b:x.t})});return L};
   // the changes worth saying out loud: skip dry gaps, and one-hour flickers when the spell is long
   const talk=ev=>{let L=seg(ev.H).filter(x=>x.k>=0);if(ev.H.length>6&&L.length>2)L=L.filter((x,i)=>x.b-x.a>36e5||i===0);const o=[];L.forEach(x=>{const l=o[o.length-1];if(l&&l.k===x.k)l.b=x.b;else o.push({...x})});return o};
-  const ev=pick.ev,other=R.find(r=>r!==pick&&r.last>=Math.min(ev.t1,ev.t0+6*36e5)&&r.hrs[0].t<=ev.t0+2*36e5);
+  const ev=pick.ev,other=R.find(r=>r.s.name!==pick.s.name&&r.last>=Math.min(ev.t1,ev.t0+6*36e5)&&r.hrs[0].t<=ev.t0+2*36e5);
   return{...ev,src:pick.s,hrs:pick.hrs,seg,talk:talk(ev),other:other?{src:other.s,ev:other.ev,talk:other.ev?talk(other.ev):[]}:null}}
 function storyWords(S,tz){
   const now=Date.now(),day=t=>FC.dayKey(t,tz),clock=t=>new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric"}).format(new Date(t));
