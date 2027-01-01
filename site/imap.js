@@ -443,7 +443,7 @@ function offer(x){if(!$.offer){if(x==null)return;$.root.append(mk("offer","secti
 async function refresh(){const n=++want;if(!run)return;const H=hoursOf();if(!H.length){V=null;draw();msg("This map isn't in for this run yet");return}
   if(!H.includes(f))f=H.reduce((a,b)=>Math.abs(b-f)<Math.abs(a-f)?b:a);labels();chart();const m=map,x=f,r=run,st=storm,late=setTimeout(()=>{if(n===want)msg("Loading "+title1(m))},180);
   try{const nv=await make(m,x,r);if(n!==want)return;offer();const G0=nv.g[spec(m).f[0]];if(X&&X.done)X.done(nv);V=nv;follow(G0,st);msg("");title();if(emb)hash();draw();windOn();marks();if(hov)tip(...hov);if($.key.dataset.m!==id+m+(V.diff||""))keyBar();if($.snd&&!$.snd.hidden)sounding();preload()}
-  catch(e){if(n===want&&e.plus){stop();msg("");offer(x)}else if(n===want){console.error(e);msg("This map did not load. Tap it again to retry.")}}finally{clearTimeout(late)}}
+  catch(e){if(n===want&&e.plus){stop();msg("");if(!V){$.h.textContent=X&&X.name&&X.pick(m)?X.name():title1(m);$.sub.textContent=`${nameOf(id)}, ${runName(tag)} run`}offer(x)}else if(n===want){console.error(e);msg("This map did not load. Tap it again to retry.")}}finally{clearTimeout(late)}}
 // The hurricane model's numbers move with the storm: keep the storm where it is on the screen
 let mid0=null;
 const edges=()=>run&&run.nh&&!area?LIM_NH:LIM[area];
