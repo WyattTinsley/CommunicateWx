@@ -69,7 +69,7 @@ def track(h, F):
     if h <= J.last.get(n, 0):
         try: I = {N[k]: v for k, v in single(J.run, h, n).items() if k in N}; I.update({k: v for k, v in more.one(J.run, h, n).items() if k not in I})
         except Exception as e: print("hemisphere on the GFS's storms alone:", h, type(e).__name__, str(e)[:80], flush=True)
-    F = solo.moved(solo.storms(A, I, h, .5, J.last.get(n, 384)), F, h, .5, solo.FINER); F["apcp"] = solo.crisp(F["apcp"], A["apcp"], (.5, 1))
+    F = solo.speeds(solo.moved(solo.storms(A, I, h, .5, J.last.get(n, 384)), F, h, .5, solo.FINER), A, h, n == "aigfs"); F["apcp"] = solo.crisp(F["apcp"], A["apcp"], (.5, 1))
     if "d2m" in F: F["d2m"] = np.minimum(F["d2m"], F["t2m"])
     return F
 def joined(a, us):

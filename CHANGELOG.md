@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **Our 16-day model, stronger wind and jet stream:** our wind maps grew too weak with each day. On 25 past runs, winds over 15 mph on day 7 now cover 92% of the area they really did (it was 68%), and they are in the right place more often. The same goes for the jet stream and the wind at 5,000 and 18,000 feet. The price is a slightly larger average miss, still about level with the Euro AI or better from day 7 on.
 - **CommunicateWeather One, short range, CAPE:** weak CAPE was drawn on too much of the map and extreme CAPE on too little. Corrected with weather balloons: on past dates it hadn't seen, the average miss is about 20% smaller and CAPE of 3,000 and more is placed about 20% better. Strong storm rotation is placed a little better too.
 - **CommunicateWeather One, short range, heavier rain:** 1 inch of rain in 6 hours was drawn on only about half of the area that got it. On past dates it hadn't seen, it is now placed 8% better on day 1, 20% on day 2 and 29% on days 3 and 4. Light rain no longer spreads too far either. Summer rain didn't improve.
 - **CommunicateWeather One, short range, stronger wind:** windy areas were drawn too small, most of all on days 3 and 4. On 260 past runs, gusts of 30 mph or more on that range are now placed 13% better, and they cover about as much area as really got them (it was 6 tenths). The price is a 1 to 2% larger average miss.

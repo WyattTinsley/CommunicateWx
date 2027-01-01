@@ -161,12 +161,22 @@ def moved(A, B, h, cell=.25, finer={}):
         if k in o: o[k] = np.maximum(o[k], 0)
     if "tcc" in o: o["tcc"] = np.clip(o["tcc"], 0, 100)
     return {k: np.asarray(v, "f4") for k, v in o.items()}
+def speeds(O, A, h, early=False):
+    """Strong wind on as much of the map as the GFS (A) has it: our wind fades with each day, because its wide pattern is an average of many forecasts. Each
+    speed moves part of the way to the one of the same rank in the GFS. Direction and places stay ours. 25 past runs, day 7, 10 m wind over 15 and 25 mph, area
+    against the real one: before .68 .32, now .92 .77, in the right place .444 .152 and .491 .220. Test: PROJECT_NOTES.md, "Strong wind"."""
+    c = float(np.interp(h, *(((120, 216), (0, .75)) if early else ((48, 72, 120, 168), (0, .5, .6, .75)))))
+    for v in [k for k in O if k[0] == "v" and k[1:].isdigit()]:
+        u = "u" + v[1:]
+        if c and all(k in X for k in (u, v) for X in (O, A)): s = np.hypot(O[u], O[v]); f = np.clip((s + c * (rank(s, np.hypot(A[u], A[v])) - s) + .3) / (s + .3), .4, 2.5); O[u], O[v] = (O[u] * f).astype("f4"), (O[v] * f).astype("f4")
+    if "gust" in O and "u10" in O: O["gust"] = np.maximum(O["gust"], np.hypot(O["u10"], O["v10"])).astype("f4")
+    return O
 def one(a):
     """Our maps' fields at one hour: the main ones are returned, the rest saved next to more.py's. a: (hour, our best estimate)."""
     h, B = a
     try:
         more.read((h, "gfs")); G = saved(h); S = J.single(h); n = "aifs" if "aifs" in J.last else "aigfs"; last = J.last.get(n, 384)
-        F = moved(storms(S["gfs"], S.get(n, {}), h, last=last), B, h); M = moved(storms({k: v for k, v in more.saved(h, "gfs").items() if k in G}, more.saved(h, n), h, last=last), G, h, finer=FINER)
+        F = moved(storms(S["gfs"], S.get(n, {}), h, last=last), B, h); W = {k: v for k, v in more.saved(h, "gfs").items() if k in G}; M = speeds(moved(storms(W, more.saved(h, n), h, last=last), G, h, finer=FINER), W, h, n == "aigfs")
         if "tcc" in M: M["tcc"] = np.maximum(M["tcc"], 95 * np.clip(F["pr"] / 1.5, 0, 1) * second(h, last)).astype("f4")      # the GFS's clouds, and clouds wherever our rain is
         if "d2m" in M: M["d2m"] = np.minimum(M["d2m"], F["t2"])
         if "u500" in M and "u10" in M: M["ushr6"] = M["u500"] - M["u10"]; M["vshr6"] = M["v500"] - M["v10"]
