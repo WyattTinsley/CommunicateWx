@@ -93,6 +93,7 @@ def need(o, what):
 
 AIG = ("https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod", "https://noaa-nws-graphcastgfs-pds.s3.amazonaws.com")      # newest runs, then NOAA's archive
 def aig_url(d, h, kind, src=0): return f"{AIG[src]}/aigfs.{d:%Y%m%d}/{d:%H}/model/atmos/grib2/aigfs.t{d:%H}z.{kind}.f{h:03d}.grib2"
+def mean_url(d, h, kind): return f"{AIG[0].replace('aigfs', 'aigefs')}/aigefs.{d:%Y%m%d}/{d:%H}/ensstat/products/atmos/grib2/aigefs.t{d:%H}z.{kind}.avg.f{h:03d}.grib2"      # the average of NOAA's AI ensemble (31 forecasts)
 def aigfs(d, h):
     """NOAA's AI GFS. NOMADS counts requests, so neighbouring fields are read in one go."""
     o = {}

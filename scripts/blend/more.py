@@ -22,6 +22,7 @@ EC_PL = {(p, str(l)): f"{c}{l}" for (p, c), ls in EC_PL.items() for l in ls}
 UA = {"z500": ("z500",), "t850": ("t850",), "msl": ("msl",), "pwat": ("pwat",), "tcc": ("tcc",), "wind250": ("u250", "v250"), "wind500": ("u500", "v500"), "wind850": ("u850", "v850")}
 UA_K = {k for ks in UA.values() for k in ks}; UA_N = {("HGT", "500 mb"): "z500", ("TMP", "850 mb"): "t850", ("PRMSL", "mean sea level"): "msl"}; UA_E = {("gh", "500"): "z500", ("z", "500"): "z500", ("t", "850"): "t850"}
 CLOUDS = ("lcc", "mcc", "hcc", "rh700", "rh850", "t2m", "tcc_s")      # only for our own cloud cover (clouds()), never a map of their own
+AG_K = ("z500", "z1000", "t850", "u250", "v250", "u500", "v500", "u850", "v850")
 PAIRS = [("u10", "v10")] + [(f"u{l}", f"v{l}") for l in LV["UGRD", "u"]]
 SHORT = ("gust", "cape", "hlcy3")                              # only to hour 72
 
@@ -56,6 +57,9 @@ def one(d, h, who, skip=CLOUDS):
         o = {}
         for kind in ("sfc", "pres"): s = 0 if there([aig_url(d, h, kind) + ".idx"]) else 1; o.update(ncep(aig_url(d, h, kind, s), h, crop, skip))
     elif who == "gem": o = ncep(f"{feeds.GEFS}/gefs.{d:%Y%m%d}/{d:%H}/atmos/pgrb2ap5/geavg.t{d:%H}z.pgrb2a.0p50.f{h:03d}", h, half, only=UA_K)
+    elif who == "ag":                                          # the average of NOAA's AI ensemble, for the trial (model.joined)
+        o = ncep(feeds.mean_url(d, h, "pres"), h, crop, only=AG_K); o.update(feeds.noaa(feeds.mean_url(d, h, "sfc"), h, crop, ("t2", "msl", "pr")))
+        if min(len(o), 12) < 12: raise IOError(f"only {sorted(o)}")
     elif who == "ae":
         A = [ecmwf(d, h, "aifs-ens", "pf", n, UA_K) for n in range(1, 51, 5)]
         if min(map(len, A)) < len(UA_K): raise IOError("a member isn't complete")
@@ -178,6 +182,8 @@ def combine(a):
     except Exception as e: print("wind and dew point stay the plain mix:", h, type(e).__name__, str(e)[:100], flush=True)
     try: o.update(upper(h))
     except Exception as e: print("upper air stays the plain mix:", h, type(e).__name__, str(e)[:100], flush=True)
+    if J.stage == "trial" and (A := saved(h, "ag")):
+        w = float(np.clip((h - 60) / 24, 0, 1)) * .66; K = [k for k in AG_K if k in o]; o.update(mix([(1 - w, {k: o[k] for k in K}), (w, {k: A[k] for k in K})]))
     if "rh" in o:
         e = np.clip(o.pop("rh"), 1, 100) / 100 * np.exp(17.67 * (t2 - 273.15) / (t2 - 29.65)); g = np.log(e); o.setdefault("d2m", 243.5 * g / (17.67 - g) + 273.15)
     if "d2m" in o: o["d2m"] = np.minimum(o["d2m"], t2)
