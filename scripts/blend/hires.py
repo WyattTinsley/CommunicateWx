@@ -62,18 +62,20 @@ def euro(d, h):
             if k and q["levtype"] == "sfc" and k not in o: o[k] = where.coarse(get(u + ".grib2", (q["_offset"], q["_offset"] + q["_length"] - 1)))
         return {"n_" + k: v - 273.15 if k in ("t2", "d2") else v / 100 - 1000 if k == "msl" else v for k, v in o.items()} if {"t2", "d2", "u", "v", "msl"} <= set(o) else {}
     except Exception as e: print("  no Euro for hour", h, type(e).__name__, str(e)[:80], flush=True); return {}
+WITH = dict(hgre=("ic",), hgrea=("ic", "ca"))      # the RDPS is out 4 hours after the run time, ICON after 3
 ABROAD = None      # ICON and Canada's regional model (hires_abroad.Abroad) when they are in this version: hgrea and now
 def nudge3(own, F, h):
     """Our temperature, dew point, wind and gust moved by what ICON and Canada's regional model (RDPS) still add, and the Euro when it's there: small trees on what our
     own had wrong, from how far each model is from us and from the models' mean. 204 runs since October 3 2026, dates left out, miss smaller on day 1 / day 2 / days 3
     and 4: temperature 1.4 / 2.1 / 3.6%, dew point 2.6 / 3.2 / 3.7%, wind 1.3 / 2.2 / 3.4%, gusts 1.1 / 2.0 / 3.2%; with the Euro 4.3, 4.5, 3.7 and 4.0% on days 3 and 4.
+    The 4-hour version with ICON alone: temperature 2.2 / 3.5 / 7.6%, dew point 4.2 / 4.8 / 7.7%, wind 1.4 / 2.5 / 4.7%, gusts 1.1 / 2.4 / 5.0%.
     Returns how much the strong side of wind (half of it, else 25 mph is drawn a third too often) and gusts moves: gusts of 30 mph and more then overlap .371 instead of
     .345 on days 3 and 4, .435 / .420 on day 2."""
     M = ABROAD.surface(h)
     if EURO and value("n_t2", h) is not None: g = value("n_gu", h); M["eu"] = dict(t2=value("n_t2", h), d2=value("n_d2", h), ws=np.hypot(value("n_u", h), value("n_v", h)), gu=np.full(where.lat.size, np.nan, "f4") if g is None else g)
     Q = (("t2", "t", "t2"), ("d2", "d", "d2"), ("ws", "s", "ws"), ("gust", "g", "gu")); G = {f"{m}_{v}": M[m][v] - F[q + "m"] for m in M for _, q, v in Q}; G.update(lead=np.full(where.lat.size, h, "f4"), **{k: F[k] for k in ("oro", "land", "gx", "gy", "cy")}); up = {}
     for k, q, v in Q:
-        n = ("me" if "eu" in M else "mx") + k; up[k] = ask(n, {**G, "add": own[k] - F[q + "m"], "own": own[k], **{m + "_own": M[m][v] - own[k] for m in M}}, learned(n).feature_name()); own[k] = own[k] + up[k]
+        n = ("me" if "eu" in M else "mx" if "ca" in M else "ix") + k; up[k] = ask(n, {**G, "add": own[k] - F[q + "m"], "own": own[k], **{m + "_own": M[m][v] - own[k] for m in M}}, learned(n).feature_name()); own[k] = own[k] + up[k]
     e = np.clip((h - 18) / 12, 0, 1); return {"ws": .5 * e * up["ws"], "gust": e * up["gust"]}
 def nudge(own, F, h, get=None):
     """Our temperature, dew point, wind and gust moved by what the Euro still adds (small trees on what our own had wrong). 282 runs since August 13 2026, dates left
@@ -315,7 +317,7 @@ def odds(a):
     if SET == "hgrea" and j.size and (M := more.ensemble(DIR, e, where.lat[j], where.lon[j])):      # the chance of 6 inches also from 25 Euro AI ensemble members. Totals and the other odds didn't gain from them
         G = {k: v[j] for k, v in F.items()} | M; o["p6"][j] = ask("op6e", G, learned("op6e").feature_name())
     for k in o: o[k] = np.where(dry, 0, np.maximum(o[k], ours) if k == "hi" else np.clip(o[k], 0, 1))
-    if ABROAD: o["p3"] = hires_abroad.odds3(ABROAD, o["p3"], ours, e)
+    if ABROAD and "ca" in ABROAD.models: o["p3"] = hires_abroad.odds3(ABROAD, o["p3"], ours, e)
     o["p6"] = np.minimum(o["p6"], o["p3"]); o["p12"] = np.minimum(o["p12"], o["p6"]); return e, o
 
 def spread(q, parts):
@@ -418,7 +420,7 @@ def make(new=0, seen=0):
     """({hour: fields} for hours 1 to 48, hours to the newer HRRR run in it or 0). new, seen: from newest()."""
     global ABROAD
     b = time.time(); say = lambda x: print(f"  {x} {time.time() - b:.0f} s", flush=True)
-    done = f"{DIR}/trees"; W = get_context("fork").Process(target=lambda: open(done, "w").write(str(quicktrees.translate([f"{DATA}hr-{k}-{s}.txt.gz" for s in {SET, *(["h"] if new else [])} for k in TREES + SPECIAL * ("r" in s) + ("op6e",) * (s == "hgrea") + tuple((("me" if EURO else "mx") if ABROAD else "eu") + k for k in ("t2", "d2", "ws", "gust")) * bool(EURO or ABROAD) * (s == SET)], 2)))); W.start(); came = f"{DIR}/abroad"
+    done = f"{DIR}/trees"; W = get_context("fork").Process(target=lambda: open(done, "w").write(str(quicktrees.translate([f"{DATA}hr-{k}-{s}.txt.gz" for s in {SET, *(["h"] if new else [])} for k in TREES + SPECIAL * ("r" in s) + ("op6e",) * (s == "hgrea") + tuple((("me" if EURO else "mx" if "ca" in ABROAD.models else "ix") if ABROAD else "eu") + k for k in ("t2", "d2", "ws", "gust")) * bool(EURO or ABROAD) * (s == SET)], 2)))); W.start(); came = f"{DIR}/abroad"
     if ABROAD: A = get_context("fork").Process(target=lambda: ABROAD.fetch() and open(came, "w").close()); A.start()
     with Pool(4, feeds.fresh) as P: P.map(read, range(1, LAST + 1), chunksize=1)
     if ABROAD: A.join(); ABROAD = ABROAD if os.path.exists(came) else None
@@ -575,7 +577,7 @@ def main():
     run, stage = todo; reach(trees(stage)); DIR = os.environ.get("BLEND_DIR") or f"/tmp/aimodel/{run:%Y%m%d%H}-hr-{stage}"; os.makedirs(f"{DIR}/out", exist_ok=True); b = time.time(); print("making", run, stage, flush=True); where = Place(run)
     if stage != "h":
         import icenet; from types import SimpleNamespace; icenet.J = SimpleNamespace(dir=DIR, run=run); icenet.fetch()
-    part = int(os.environ.get("PART") or 0); fresh = [int(x) for x in os.environ["FRESH"].split(",")] if os.environ.get("FRESH") else [*newest(), int(trees(stage) == "hgrea" and bool(feeds.there([ec_url(run, h, "ifs", "fc") + ".index" for h in (3, 84)]))), int(trees(stage) == "hgrea" and hires_abroad.out(run))]; EURO = len(fresh) > 2 and bool(fresh[2]); ABROAD = hires_abroad.Abroad(run, where.lat, where.lon, DIR) if len(fresh) > 3 and fresh[3] else None; print("newest HRRR and readings, hours after the run:", *fresh[:2], "with the regular Euro" if EURO else "without the regular Euro", "with ICON and Canada" if ABROAD else "without ICON and Canada", flush=True); parts = ask_help(st, a[1], stage, fresh) if st and not part else []
+    part = int(os.environ.get("PART") or 0); fresh = [int(x) for x in os.environ["FRESH"].split(",")] if os.environ.get("FRESH") else [*newest(), int(trees(stage) == "hgrea" and bool(feeds.there([ec_url(run, h, "ifs", "fc") + ".index" for h in (3, 84)]))), int(hires_abroad.out(run, WITH[trees(stage)])) if trees(stage) in WITH else 0]; EURO = len(fresh) > 2 and bool(fresh[2]); ABROAD = hires_abroad.Abroad(run, where.lat, where.lon, DIR, WITH[trees(stage)]) if len(fresh) > 3 and fresh[3] else None; print("newest HRRR and readings, hours after the run:", *fresh[:2], "with the regular Euro" if EURO else "without the regular Euro", "with " + " and ".join({"ic": "ICON", "ca": "Canada"}[m] for m in ABROAD.models) if ABROAD else "without ICON", flush=True); parts = ask_help(st, a[1], stage, fresh) if st and not part else []
     T, new = make(*fresh[:2]); print("made", round(time.time() - b), "s", flush=True)
     if st and not part and stage != "now":
         try: share(st, T, stage)

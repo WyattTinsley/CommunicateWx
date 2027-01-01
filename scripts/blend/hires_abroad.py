@@ -17,9 +17,9 @@ def hours(run):
     """The hours of the RDPS's run that are in the archive, [] when it isn't there. The list is written last."""
     try: return [int(h) for h in (np.array([np.datetime64(x[:16]) for x in requests.get(base(run) + "meta.json", timeout=30).json()["valid_times"]]) - np.datetime64(f"{run:%Y-%m-%dT%H}")) / np.timedelta64(1, "h")]
     except Exception: return []
-def out(run, last=84):
-    """Are both there?"""
-    try: return {*range(0, last + 1, 3)} <= set(hours(run)) and all(requests.head(f"{DWD}{v}/r/{run:%Y-%m-%dT%H}%3A00/s/PT{last:03d}H00M.grib2", timeout=30).status_code == 200 for V in VARS["ic"].values() for v in V)
+def out(run, models=("ic", "ca"), last=84):
+    """Are they there?"""
+    try: return ("ca" not in models or {*range(0, last + 1, 3)} <= set(hours(run))) and all(requests.head(f"{DWD}{v}/r/{run:%Y-%m-%dT%H}%3A00/s/PT{last:03d}H00M.grib2", timeout=30).status_code == 200 for V in VARS["ic"].values() for v in V)
     except requests.RequestException: return False
 def icon(run, v, h):
     """One ICON field for the whole world, as its own points, straight from the German weather service."""
@@ -41,10 +41,10 @@ def three(a, h):
         if x in h: o[..., i] = a[..., h.index(x)]
     return o
 class Abroad:
-    """Their fields at our points. lat, lon: our points."""
-    def __init__(s, run, lat, lon, folder):
+    """Their fields at our points. lat, lon: our points. The 4-hour version starts before the RDPS is there: ICON alone."""
+    def __init__(s, run, lat, lon, folder, models=("ic", "ca")):
         from scipy.spatial import cKDTree
-        s.run, s.dir = run, folder; M = np.load(MESH); s.id = M["id"]; la, lo = M["lat"], M["lon"]; r = np.radians; u = lambda a, o: np.c_[np.cos(r(a)) * np.cos(r(o)), np.cos(r(a)) * np.sin(r(o)), np.sin(r(a))]
+        s.run, s.dir, s.models = run, folder, models; M = np.load(MESH); s.id = M["id"]; la, lo = M["lat"], M["lon"]; r = np.radians; u = lambda a, o: np.c_[np.cos(r(a)) * np.cos(r(o)), np.cos(r(a)) * np.sin(r(o)), np.sin(r(a))]
         d, s.i = cKDTree(u(la, lo)).query(u(lat, lon), k=3, workers=-1); w = 1 / (d + 1e-5); s.w = (w / w.sum(1, keepdims=True)).astype("f4")
         (y0, x0), (y1, x1), (y, x) = turned(*ENDS[0]), turned(*ENDS[1]), turned(lat, lon); y = (y - y0) / (y1 - y0) * (SIZE[0] - 1); x = ((x0 - x) % 360) / (x0 - x1) * (SIZE[1] - 1); Y, X = y.astype(int), x.astype(int); s.r0, s.c0 = Y.min(), X.min(); s.shape = Y.max() + 2 - s.r0, X.max() + 2 - s.c0; s.y, s.x, s.fy, s.fx = Y - s.r0, X - s.c0, (y - Y).astype("f4"), (x - X).astype("f4")
     def germany(s, a):
@@ -66,11 +66,11 @@ class Abroad:
         try:
             K = list(VARS["ic"]); H = range(0, 85, 3)
             with ThreadPoolExecutor(8) as T, ThreadPoolExecutor(2) as U:
-                C = U.map(s.canada, [(k, hours(s.run)) for k in VARS["ca"]]); I = T.map(s.germany, [(k, h) for k in K for h in H]); I = {k: np.stack([next(I) for _ in H], -1) for k in K}
+                C = U.map(s.canada, [(k, hours(s.run)) for k in VARS["ca"] if "ca" in s.models]); I = T.map(s.germany, [(k, h) for k in K for h in H]); I = {k: np.stack([next(I) for _ in H], -1) for k in K}
                 for k, v in zip(VARS["ca"], C): s.save("ca", k, v)
             t = I["t2"]; d = np.diff(I["sn"], axis=-1); d[(t[:, 1:] + t[:, :-1]) / 2 > 2.5] = 0; I["sn"][:, 1:] = np.cumsum(np.maximum(d, 0), -1)      # the archive we learned from drops snow that falls into air this warm
             for k, v in I.items(): s.save("ic", k, v)
-            print(f"  ICON and Canada's regional model read, {time.time() - b:.0f} s", flush=True); return True
+            print(f"  ICON{' and Canada' * ('ca' in s.models)} read, {time.time() - b:.0f} s", flush=True); return True
         except Exception as e: print("  no ICON or Canadian model:", type(e).__name__, str(e)[:120], flush=True); return False
     def get(s, m, k, h):
         """One field at hour h on our points. p6, s6: the rain, and the snow as water, of the 6 hours before."""
@@ -83,18 +83,20 @@ class Abroad:
     def surface(s, h):
         """{model: temperature and dew point (C), wind and gust (m/s)}"""
         o = {}
-        for m in NAME:
+        for m in s.models:
             g = lambda k: s.get(m, k, h); t = g("t2"); e = np.log(np.clip(g("rh"), 1, 100) / 100) + 17.625 * t / (243.04 + t); o[m] = dict(t2=t, d2=243.04 * e / (17.625 - e), ws=np.hypot(g("u"), g("v")) if m == "ic" else g("ws"), gu=g("gu"))
         return o
 def rain(a, q, h):
-    """The root of our 6 hours of rain (q) moved a little toward theirs. a: an Abroad. 204 runs since October 3 2026, dates left out: miss 1.5 to 2% smaller (squared, on the root: 1.6 to 2.2%) at every range."""
-    f = np.clip((h - 24) / 36, 0, 1); q = np.maximum(q, 0); d = lambda m: np.nan_to_num(np.sqrt(np.maximum(a.get(m, "p6", h), 0)) - q); return q + (.095 - .012 * f) * d("ic") + (.078 + .023 * f) * d("ca")
+    """The root of our 6 hours of rain (q) moved a little toward theirs. a: an Abroad. 204 runs since October 3 2026, dates left out: miss 1.5 to 2% smaller (squared, on the root: 1.6 to 2.2%) at every range. With ICON alone in the 4-hour version: 2, 3, 4 and 5% on days 1 to 4, half an inch on day 4 .252 / .291."""
+    f = np.clip((h - 24) / 36, 0, 1); q = np.maximum(q, 0); d = lambda m: np.nan_to_num(np.sqrt(np.maximum(a.get(m, "p6", h), 0)) - q)
+    if "ca" not in a.models: return q + (.193 + .142 * f) * d("ic")
+    return q + (.095 - .012 * f) * d("ic") + (.078 + .023 * f) * d("ca")
 def snow(a, v, hrs):
     """(our inches of snow in 24 hours (v) with their say in it, {hour: their snow in the 6 hours before}). The root moves 20% toward ICON's and 20% toward the RDPS's
     (10 inches to 1 of water), less from 3 inches of ours up and not at all from 6: they'd draw big storms too small. 199 runs October to December 2026, 167,319 measured
-    days, before / now: miss 5.7% smaller (4.2 to 8.1), overlap 1 in+ .473 / .488, 3 in+ .370 / .395 (days 3 and 4 .297 / .347), 6 in+ .303 / .302, 12 in+ the same."""
-    S = {m: {x: np.maximum(a.get(m, "s6", x), 0) / 2.54 for x in hrs} for m in NAME}; q = np.sqrt(np.maximum(v, 0)); w = .2 * np.clip((6 - v) / 3, 0, 1)
-    return (q + w * sum(np.nan_to_num(np.sqrt(sum(S[m].values())) - q) for m in NAME)) ** 2, {x: np.nan_to_num(S["ic"][x] + S["ca"][x]) for x in hrs}
+    days, before / now: miss 5.7% smaller (4.2 to 8.1), overlap 1 in+ .473 / .488, 3 in+ .370 / .395 (days 3 and 4 .297 / .347), 6 in+ .303 / .302, 12 in+ the same. The 4-hour version moves 30% toward ICON's: 7.9% smaller, 3 in+ .338 / .361 (days 3 and 4 .235 / .287)."""
+    S = {m: {x: np.maximum(a.get(m, "s6", x), 0) / 2.54 for x in hrs} for m in a.models}; q = np.sqrt(np.maximum(v, 0)); w = (.2 if len(S) > 1 else .3) * np.clip((6 - v) / 3, 0, 1)
+    return (q + w * sum(np.nan_to_num(np.sqrt(sum(S[m].values())) - q) for m in S)) ** 2, {x: np.nan_to_num(sum(S[m][x] for m in S)) for x in hrs}
 def odds3(a, p, ours, e):
     """The chance of 3 inches in the 24 hours ending at e, with their snow in it. p: our chance, ours: our inches (the ones the odds learned from). Same runs as snow():
     skill .398 / .421 on days 1 and 2, .282 / .328 on days 3 and 4. 6 and 12 inches didn't gain."""
