@@ -133,11 +133,13 @@ def storms(A, I, h, cell=.25, last=384):
         a, i = np.asarray(A[k], "f4"), np.asarray(I[k], "f4")
         if k in WET:
             a = np.maximum(a, 0); i = rank(np.maximum(i, 0), a * float(i.mean() / max(a.mean(), 1e-6))); o[k] = rank((1 - PART * c) * np.sqrt(a) + PART * c * np.sqrt(i), a); continue
+        if k == "tcc": o[k] = rank((1 - .6 * c) * a + .6 * c * i, a); continue      # clouds: at .6 as broken up as the real ones, the GFS's alone are 30% too grainy
         if k not in STORMY: continue
         m = (1 - c) * a + c * i; w = np.cos(np.deg2rad(np.linspace(*((90, 0) if cell > .25 else (56, 18)), len(a))))[:, None]; M = [gaussian_filter(m, q, mode="nearest") for q in S]; G = [gaussian_filter(a, q, mode="nearest") for q in S]; r = M[-1]
         for x in range(len(S) - 1):
             b, g = M[x] - M[x + 1], G[x] - G[x + 1]; r = r + b * float(np.clip(np.sqrt((g * g * w).sum() / max((b * b * w).sum(), 1e-9)), 1, 1.8))
         o[k] = (r + a - G[0]).astype("f4")
+    if "gust" in A and "u10" in I: n = lambda x: np.hypot(x["u10"], x["v10"]) + 1; o["gust"] = (A["gust"] * np.clip(n(o) / n(A), .4, 2) ** .6).astype("f4")      # only the GFS has gusts: they go with the new wind
     return o
 PART = .85                                                        # the AI model's share in where the rain is
 STORMY = {"msl", "z5", *(f"z{l}" for l in (500, 700, 850, 1000)), *(f"{c}{l}" for c in "uv" for l in (250, 500, 700, 850)),
