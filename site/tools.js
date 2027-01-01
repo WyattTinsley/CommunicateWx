@@ -402,7 +402,7 @@ window.accuracyPage=async function(){
         ...days.map(d=>{const c=t[d];if(!c)return h("td",{class:"acc-na",text:"–"});
           const td=h("td",{class:c[0]===best[d]?"acc-best":"",title:`${c[2].toLocaleString()} checks`+(S.kind==="p"?`, right about wet or dry ${c[3]}% of the time`:"")},[num(c[0],K),S.kind==="p"?h("small",{text:` ${c[3]}%`}):null]);td.style.background=tone(c[0],K.hi*(S.kind==="p"?1:Math.min(1.6,.6+d*.12)));return td}),
         S.kind==="t"?h("td",{class:"acc-bias",text:Math.abs(b)<.3?"about right":`${num(Math.abs(b),K)}${K.unit} too ${b>0?"warm":"cold"}`}):null])});
-    return h("div",{class:"tw"},[h("table",{class:"acc-t"},[h("thead",{},[head]),h("tbody",{},body)])])}
+    return h("div",{class:"tw",tabindex:"0"},[h("table",{class:"acc-t"},[h("thead",{},[head]),h("tbody",{},body)])])}
   function near(){const T=J.towns||[];if(!T.length)return null;const me=typeof myTown==="function"?myTown():null;
     let best=null,bd=1e9;if(me&&me.lat!=null)T.forEach(t=>{if(t.lat==null)return;const d=(t.lat-me.lat)**2+((t.lon-me.lon)*Math.cos(me.lat*Math.PI/180))**2;if(d<bd){bd=d;best=t}});
     const pick=h("select",{"aria-label":"City",onchange(){draw(T.find(t=>t.id===pick.value))}},T.slice().sort((a,b)=>(a.n||"").localeCompare(b.n||"")).map(t=>h("option",{value:t.id,text:`${t.n||t.id} (${t.st||""})`})));
