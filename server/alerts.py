@@ -43,6 +43,8 @@ class Store:
             CREATE TABLE IF NOT EXISTS told(token TEXT, place TEXT, day TEXT, hi REAL, snow REAL, at INTEGER, PRIMARY KEY(token, place, day));
             CREATE TABLE IF NOT EXISTS seen(id TEXT PRIMARY KEY, kind TEXT NOT NULL, la REAL NOT NULL, lo REAL NOT NULL, at INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS tap(hour INTEGER, what TEXT, src TEXT, n INTEGER NOT NULL, PRIMARY KEY(hour, what, src));""")
+        # until Jan 1 2027 the names of sent alerts ended in a year: without it nobody hears about those again
+        self.db.execute("UPDATE OR IGNORE sent SET what=substr(what, 1, length(what)-3) WHERE what GLOB '*|*|????.??.?.[0-9][0-9][0-9][0-9].[0-9][0-9]'")
 
     def run(self, sql, *a):
         with self.lock: return self.db.execute(sql, a).fetchall()
@@ -271,14 +273,17 @@ def zones(store, p):
     store.run("INSERT OR REPLACE INTO zone VALUES(?,?,?)", spot, json.dumps(codes), int(time.time())); return set(codes)
 
 def event_key(a):
-    """One name for an alert through all its updates: office, kind and number from its VTEC line, plus the event, so an upgrade is sent again."""
-    v = (a["parameters"].get("VTEC") or [""])[0].strip("/").split("."); tail = v[2:6] + [v[6][:2]] if len(v) >= 7 else [a["id"]]
+    """One name for an alert through all its updates: office, kind and number from its VTEC line, plus the event, so an upgrade is sent again.
+    Not its start time: updates have zeros there once the alert has begun."""
+    v = (a["parameters"].get("VTEC") or [""])[0].strip("/").split("."); tail = v[2:6] if len(v) >= 7 else [a["id"]]
     return a["event"] + "|" + ".".join(tail)
 
 def active():
     r = WEB.get(f"{NWS}/alerts/active", params={"status": "actual", "message_type": "alert,update"}, timeout=40); r.raise_for_status(); out = []
     for f in r.json()["features"]:
-        a = f["properties"]; end = a.get("ends") or a.get("expires")
+        a = f["properties"]
+        if re.match(r"/O\.(CAN|UPG)\.", (a["parameters"].get("VTEC") or [""])[0]): continue      # cancelled or replaced, but still on the list for a while
+        end = a.get("ends") or a.get("expires")
         if end and dt.datetime.fromisoformat(end).timestamp() > time.time():
             out.append({"event": a["event"], "geo": f.get("geometry"), "zones": set(a["geocode"].get("UGC", [])), "key": event_key(a), "end": dt.datetime.fromisoformat(end).timestamp(),
                         "words": " ".join(((a["parameters"].get("NWSheadline") or [a.get("headline") or ""])[0]).split())})

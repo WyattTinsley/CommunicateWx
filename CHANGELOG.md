@@ -5,6 +5,9 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **Warmer, more accurate highs on My Forecast, Home and the weather box:** most models have a temperature only every 6 hours, which skipped the warmest part of the afternoon. The GFS's own peak now fills that gap. On December 31 at 113 airports the average miss on the high went from 4.2° to 2.4°. Nighttime lows are filled in the same way.
+- **Rain chances less too high:** a model day counts as wet from 0.03 in instead of 0.01, because models drizzle on days that stay dry. Checked against six months of measured rain at 114 towns and five ensembles on December 31.
+- **Alerts:** one the Weather Service has cancelled or replaced no longer shows as in effect (website, app, widgets), and a phone isn't told twice about the same alert once it begins.
 - **Our 16-day model no longer looks like a copy of the GFS:** its highs, lows and rain are now built from the GFS and NOAA's AI GFS together, at full strength, still out at the same time as the GFS. The updated maps use the Euro AI the same way. On 27 past runs, half-inch rain was placed 22 to 32% better than before on days 3 to 5, and pressure was off by 2 to 7% less through day 8. The 500 mb pattern is a little smoother late in the run.
 - **Scoreboard: us against the Weather Service, kept fair.** A new part grades the Weather Service, our two models, the Euro AI, the Euro, the GFS and the HRRR on exactly the same towns and hours, and shows highs, lows and rain from the locked forecasts next to it. It says how many days are graded and makes no winner claim before 30.
 - **Scoreboard: newer test numbers.** The test charts now show the December 31 tests (100 to 259 past runs) with heavy rain and wind added, each with its test date. The list of model changes has last night's work, including what didn't help.
