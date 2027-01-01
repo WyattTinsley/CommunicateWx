@@ -1,6 +1,6 @@
-"""Each town's usual miss on its high and low, taken out of our 16-day run's airport numbers.
+"""Each airport's high and low in our 16-day run's airport numbers: highlow.py's trees for the first 3 days (the third day halfway), or, when those can't be made, the run's own less its usual miss.
 
-Every run leaves its highs and lows as they were before this correction (R2 aimodel/daily/{run}.json). The Weather Service's daily climate
+The usual miss: Every run leaves its highs and lows as they were before this correction (R2 aimodel/daily/{run}.json). The Weather Service's daily climate
 reports (about 500 airports, by way of Iowa State University) say what happened. A new run gets, for each airport, the average miss of the
 last 30 days taken out: the sum of the misses / (days + 5), so a few days count for little. The 114 scoreboard towns start from what six
 months of past runs got wrong there (data/daily-start.json), which counts as 5 days. The forecast itself still uses only its own run's data.
@@ -37,11 +37,22 @@ def prepare(st, run, ids):
             if i in at: tot[:, :, at[i]] += FEW * np.array(v)
         _c["c"] = -tot / (n + FEW); print("town highs and lows:", len(M), "days known, average change", np.abs(_c["c"][:, 0]).mean(1).round(2), "F", flush=True)
     except Exception as e: _c.clear(); print("town highs and lows not used:", type(e).__name__, str(e)[:100], flush=True)
+def trained(st, run, ids, airports, H):
+    """Aims the first three days at highlow.py's high and low: the first two all the way, the third halfway between them and the run less its usual miss, which did
+    best in the test. Later days stay as they were. H: days(). Never stops a run from going out."""
+    try:
+        import highlow; la, lo, el = (np.array([np.nan if a[k] is None else a[k] for a in airports], float) for k in ("lat", "lon", "elev")); at = {i: n for n, i in enumerate(ids)}; raw = np.full((2, LEADS, len(ids)), np.nan)
+        for i, v in H[1].items(): raw[:, :len(v[0]), at[i]] = v
+        old = _c.get("c", np.zeros(raw.shape)); G = highlow.forecast(st, run, ids, la, lo, el * .3048, reports, datetime.utcnow(), LEADS); G[:, 2] = (G[:, 2] + raw[:, 2] + old[:, 2]) / 2
+        G[1] = np.minimum(G[1], G[0]); d = G - raw; ok = np.isfinite(d).all((0, 1)); far = float(np.median(abs(d[..., ok]))) if ok.any() else 99
+        if ok.mean() < .9 or far > 6: raise ValueError(f"look wrong: {ok.mean():.2f} of the airports, {far:.1f} F from the run")
+        ok &= (abs(d) < 25).all((0, 1)); _c["c"] = np.concatenate([np.where(ok, d, old), old[:, 2:]], 1); _c["aim"] = np.where(ok, G, np.nan); print("town highs and lows: trained,", ok.sum(), "airports,", abs(d[..., ok]).mean(2).round(1).tolist(), "F from the run's own", flush=True)
+    except Exception as e: print("trained highs and lows not used:", type(e).__name__, str(e)[:150], flush=True)
 def shift(run, h, lon):
     """What to add to the temperature, the 6 hours' high and their low at hour h: the high's part counts in the afternoon, the low's at dawn;
-    the third day's miss holds to day 5 and fades out by day 10."""
+    the third day's usual miss holds to day 5 and fades out by day 10."""
     if "c" not in _c: return 0, 0, 0
-    k = max((h - (6 - run.hour) % 24 - 1) // 24, 0); C = _c["c"][:, min(k, LEADS - 1)] * float(np.clip((240 - h) / 120, 0, 1))
+    k = max((h - (6 - run.hour) % 24 - 1) // 24, 0); C = _c["c"][:, min(k, _c["c"].shape[1] - 1)] * float(np.clip((240 - h) / 120, 0, 1))
     w = lambda x: np.interp((run.hour + x + lon / 15) % 24, [0, 4, 5, 7, 11, 12.5, 18, 21, 24], [.35, .05, 0, 0, .8, 1, 1, .6, .35]); f = lambda q: q * C[0] + (1 - q) * C[1]
     W = np.stack([w(h - x) for x in range(7)]); return f(W[0]), f(W.max(0)), f(W.min(0))
 def apply(P, run, lon):
@@ -50,6 +61,18 @@ def apply(P, run, lon):
         if "d2m" in p: p["d2m"] = np.minimum(p["d2m"], p["t2m"])
         if "tmax" in p: p["tmax"] = np.maximum(p["tmax"] + b, p["t2m"])
         if "tmin" in p: p["tmin"] = np.minimum(p["tmin"] + c, p["t2m"])
+    if "aim" not in _c: return
+    a = (6 - run.hour) % 24; top = lambda l, n: np.fmax(_c["aim"][0][l], _c["aim"][0][l + 1]) if n == 24 and l + 1 < LEADS else np.fmax(_c["aim"][0][l], _c["aim"][0][l - 1]) if n == 0 and l else _c["aim"][0][l]
+    low = lambda l, n: np.fmin(_c["aim"][1][l], _c["aim"][1][l + 1]) if n == 24 and l + 1 < LEADS else np.fmin(_c["aim"][1][l], _c["aim"][1][l - 1]) if n == 0 and l else _c["aim"][1][l]
+    for l in range(LEADS):                                       # the day's warmest and coldest come out as the trees say: cut what goes past them, then move the peak there
+        s = a + 24 * l; S = [h for h in range(s + 6, s + 25, 6) if h in P and "tmax" in P[h] and "tmin" in P[h]]
+        if len(S) < 4: break
+        for h in [s] * (s in P) + S:
+            P[h]["t2m"] = np.fmax(np.fmin(P[h]["t2m"], top(l, h - s)), low(l, h - s))
+            if "d2m" in P[h]: P[h]["d2m"] = np.minimum(P[h]["d2m"], P[h]["t2m"])
+        for k, q, best, cut in (("tmax", 0, np.argmax, np.fmin), ("tmin", 1, np.argmin, np.fmax)):
+            G = _c["aim"][q][l]; V = np.stack([P[h][k] for h in S]); n = best(V, 0); V = cut(V, G); V[n, np.arange(V.shape[1])] = np.where(np.isfinite(G), G, V[n, np.arange(V.shape[1])])
+            for h, x in zip(S, V): P[h][k] = (np.maximum if k == "tmax" else np.minimum)(x, P[h]["t2m"])
 def keep(st, run, H, now=None):
     """Leaves this run's own numbers and works out the misses of the days that are over. Never stops a run from going out."""
     try:

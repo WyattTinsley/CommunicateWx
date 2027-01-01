@@ -1,11 +1,12 @@
 """The AI run ("CW One AI", id cwxnet): a neural network makes the whole forecast, with no GFS or Euro FORECAST mixed in. Test version.
 
-Four ArchesWeather networks (by researchers at INRIA, BSD 3-Clause: site/arches-license.txt), used as published and averaged. They start from the
+Four ArchesWeather networks (by researchers at INRIA, BSD 3-Clause: site/arches-license.txt), used as published, and a fifth (ec-orig) that started
+as one of them and was trained further on our PC on the Euro's maps. Averaged, half the weight on ours. They start from the
 Euro's own 00Z maps of today and yesterday (ECMWF open data, CC BY 4.0) and step one day at a time to day 10, on a 1.5 degree grid.
 One map a day, no precipitation: the networks don't make any. Moisture, shear and wind chill are worked out from what they do make.
 Scores on past forecasts and where the weights came from: project files, night-results.md and ai-blend/super/arches/.
 
-Weights: R2 model/arches-*.onnx (173 MB each). One run a day, about 12 minutes on a GitHub machine with 4 cores.
+Weights: R2 model/arches-*.onnx (173 MB each). One run a day, about 25 minutes on a GitHub machine with 4 cores.
 Online: aimodel-net/live.json and aimodel-net/h/cwxnet/RUN/, laid out like every other run.
 
 python net.py [run like 2027010100, empty: today's] [prefix for a test]"""
@@ -16,7 +17,7 @@ from pathlib import Path
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import numpy as np
 LV = [50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 850, 925, 1000]; PL = ["gh", "u", "v", "t", "q", "w"]; SF = ["10u", "10v", "2t", "msl"]; G = 9.80665
-SRC = ("https://storage.googleapis.com/ecmwf-open-data", "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"); NETS = ("m-seed0", "m-seed1", "m-skip-seed0", "m-skip-seed1"); DAYS = 10; KEEP = 3
+SRC = ("https://storage.googleapis.com/ecmwf-open-data", "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"); NETS = {"m-seed0": .125, "m-seed1": .125, "m-skip-seed0": .125, "m-skip-seed1": .125, "ec-orig": .5}; DAYS = 10; KEEP = 3
 DIR = Path(os.environ.get("NET_DIR", "/tmp/net")); F, TER = {}, {}        # {hour: {field: 121 x 240, north first, from 0 E}}; TER["z"]: height of the ground, m
 # ---- the Euro's starting maps
 def get(u, r=None):
@@ -66,14 +67,14 @@ def start(d):
     TER["z"] = x[-1] / G; x = x[:-1]; x[4:17] *= G; return x[None]
 # ---- the forecast
 def forecast(d, x, p, nets, threads=4):
-    """Average of the networks: days x 82 x 121 x 240. One network at a time, about 6 GB of memory."""
+    """Average of the networks, {file: weight}: days x 82 x 121 x 240. One network at a time, about 6 GB of memory."""
     import onnxruntime as ort
     tot = 0
-    for f in nets:
+    for f, w in nets.items():
         t = time.time(); o = ort.SessionOptions(); o.intra_op_num_threads = threads; o.enable_cpu_mem_arena = False; s = ort.InferenceSession(str(f), o, providers=["CPUExecutionProvider"]); a, b, R = x, p, []
         for k in range(DAYS):
             v = d + timedelta(days=k); a, b = s.run(None, {"x": a, "prev": b, "month": np.array([v.month]), "hour": np.array([v.hour])})[0], a; R.append(a[0])
-        del s; tot = tot + np.stack(R) / len(nets); print(f"{os.path.basename(f)}: {time.time() - t:.0f} s", flush=True)
+        del s; tot = tot + np.stack(R) * w; print(f"{os.path.basename(f)}: {time.time() - t:.0f} s", flush=True)
     sane(tot); return tot.astype("f4")
 def sane(a):
     """Stops a broken forecast before it reaches the page."""
@@ -136,14 +137,14 @@ def publish(st, e):
     st.put("live.json", json.dumps({"generated": f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}", "models": [e]}, separators=(",", ":"))); tags = {e["tag"], *(p["tag"] for p in e["prev"])}
     st.drop([x for x in st.keys("h/") if x.split("/")[2] not in tags]); print("online:", e["tag"], flush=True)
 def weights():
-    import r2read; out = []
-    for n in NETS:
+    import r2read; out = {}
+    for n, w in NETS.items():
         f = DIR / f"arches-{n}.onnx"
         if not f.exists():
             b = r2read.get_bytes(f"model/{f.name}")
             if not b: raise IOError(f"{f.name} isn't in storage")
             f.write_bytes(b)
-        out.append(f)
+        out[f] = w
     return out
 def main():
     a = sys.argv[1:] + ["", ""]; now = datetime.now(timezone.utc).replace(tzinfo=None); d = datetime.strptime(a[0], "%Y%m%d%H") if a[0] else now.replace(hour=0, minute=0, second=0, microsecond=0); DIR.mkdir(parents=True, exist_ok=True)

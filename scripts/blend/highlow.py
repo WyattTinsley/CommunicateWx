@@ -1,0 +1,193 @@
+"""Each airport's high and low for the first days of our 16-day run, from trees that learned on what the airports measured.
+
+They see the GFS, the Euro AI and the HRRR of the same run time (never the Weather Service's forecast): each one's own high and low, the temperatures
+through the day, dew point, clouds, sun, wind, snow on the ground, the air above, and each model's usual miss at the airport and around it over
+the last 30 days. Learned from March 2025 to December 2026 at 1,147 airports, all four run times (data/hl-*.txt.gz; training: project files
+ai-blend/highlow/). Scores: PROJECT_NOTES.md, "Town highs and lows". daily.py puts the numbers into the airport files.
+
+Hours are counted so that 18 is 06 UTC on the first whole day, whatever the run time. A day is 06 to 06 UTC; the HRRR also gets each airport's own
+midnight to midnight, which is what the climate reports use."""
+import functools, gzip, json, os, numpy as np
+from datetime import timedelta
+MODELS, CORE, DAYS, FEW = ("g", "a", "h"), ("a", "g", "h"), 30, 5      # GFS, Euro AI, HRRR
+HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+F_ = lambda k: (k - 273.15) * 1.8 + 32
+def first(run): return run + timedelta(hours=(6 - run.hour) % 24)
+# ---- reading
+T2, T10 = "2 m above ground", "10 m above ground"
+GFS = {"t": ("TMP", T2, ""), "mx": ("TMAX", T2, ""), "mn": ("TMIN", T2, ""), "d": ("DPT", T2, ""), "c": ("TCDC", "entire atmosphere", "ave"), "u": ("UGRD", T10, ""), "v": ("VGRD", T10, ""), "s": ("DSWRF", "surface", "ave"),
+       "t925": ("TMP", "925 mb", ""), "sn": ("SNOD", "surface", ""), "z": ("HGT", "surface", ""), "l": ("LAND", "surface", "")}
+AI = {"2t": "t", "2d": "d", "tcc": "c", "10u": "u", "10v": "v", "t925": "t925"}
+def jobs(run):
+    s = 18 - (6 - run.hour) % 24
+    return [("g", q, q - s) for q in range(18, 187, 6)] + [("a", q, q - s) for q in range(18, 187, 6)] + [("h", q, q - s) for q in range(18, 67) if q - s <= 48]
+def wants(m, q): return ("t", "z") if m == "h" and q == 24 else ("t",) if m == "h" else ("t", *(("d", "c", "u", "v", "t925") if 18 < q <= 66 else ())) if m == "a" else ("t",) if q == 18 else ("mx", "mn", *(("t", "d", "c", "u", "v", "s", "t925") if q <= 66 else ()), *(("sn", "z", "l") if q == 24 else ()))
+def fetch(run, la, lo):
+    """{model_field_hour: value at every airport}. What can't be read is left out."""
+    import feeds, eccodes; from extra import HRRR; from concurrent.futures import ThreadPoolExecutor; at = {}; O = {}
+    def point(b, m):
+        h = eccodes.codes_new_from_message(b)
+        try:
+            v = eccodes.codes_get_values(h)
+            if m not in at: y = eccodes.codes_get_array(h, "latitudes"); x = (eccodes.codes_get_array(h, "longitudes") + 180) % 360 - 180; at[m] = np.array([np.argmin((y - a) ** 2 + ((x - o) * np.cos(np.deg2rad(a))) ** 2) for a, o in zip(la, lo)])
+            return v[at[m]].astype("f4")
+        finally: eccodes.codes_release(h)
+    def noaa(u, W):
+        ix = feeds.get(u + ".idx", tries=3); o = {}
+        if not ix: return o
+        L = [l.split(":") for l in ix.decode().strip().split("\n")]
+        for a, l in enumerate(L):
+            for k, (n, lv, st) in W.items():
+                if k not in o and l[3] == n and l[4] == lv and st in l[5]: o[k] = feeds.get(u, (l[1], int(L[a + 1][1]) - 1 if a + 1 < len(L) else ""), tries=3)
+        return o
+    def read(j):
+        m, q, h = j; W = wants(m, q)
+        try:
+            if m == "g": return noaa(feeds.gfs_url(run, h), {k: GFS[k] for k in W})
+            if m == "h": return noaa(f"{HRRR}/hrrr.{run:%Y%m%d}/conus/hrrr.t{run:%H}z.wrfsfcf{h:02d}.grib2", {k: GFS[k] for k in W})
+            u = feeds.ec_url(run, h, "aifs-single", "fc"); o = {}
+            for l in (feeds.get(u + ".index", tries=3) or b"").decode().strip().split("\n"):
+                if not l: continue
+                r = json.loads(l); k = AI.get(r["param"] + (str(r.get("levelist", "")) if r["levtype"] == "pl" else ""))
+                if k in W and k not in o: o[k] = feeds.get(u + ".grib2", (r["_offset"], r["_offset"] + r["_length"] - 1), tries=3)
+            return o
+        except Exception as e: print("highs and lows:", m, h, type(e).__name__, str(e)[:80], flush=True); return {}
+    J = jobs(run)
+    with ThreadPoolExecutor(12) as X:
+        for (m, q, _), o in zip(J, X.map(read, J)):
+            for k, b in o.items():
+                if b: O[f"{m}_{k}_{q}"] = point(b, m)
+    return O
+# ---- one run's numbers by day
+def zone(lo): return np.select([lo > -85.5, lo > -101.5, lo > -114.1], [5, 6, 7], 8)
+def by_day(z, lo):
+    """{name: value at every airport} from what fetch() gives: highs and lows in F for days 0 to 6, and what the days look like."""
+    o = {}; q = z.get; TZ = zone(lo)
+    def put(k, A, f): A = [q(x) for x in A]; o.update({k: f(A).astype("f4")} if all(a is not None for a in A) else {})
+    for l in range(7):
+        H = range(24 + 24 * l, 43 + 24 * l, 6)
+        put(f"g_hi{l}", [f"g_mx_{h}" for h in H], lambda A: F_(np.max(A, 0))); put(f"g_lo{l}", [f"g_mn_{h}" for h in H], lambda A: F_(np.min(A, 0)))
+        H = range(18 + 24 * l, 43 + 24 * l, 6)
+        put(f"a_hs{l}", [f"a_t_{h}" for h in H], lambda A: F_(np.max(A, 0))); put(f"a_ls{l}", [f"a_t_{h}" for h in H], lambda A: F_(np.min(A, 0)))
+    for l in (0, 1):
+        E = [[z[f"a_t_{h}"] - z[f"g_t_{h}"] for h in (b - 6, b)] + [z[f"a_t_{b}"], z[f"a_t_{b - 6}"], z[f"g_mx_{b}"], z[f"g_mn_{b}"]] for b in range(24 + 24 * l, 43 + 24 * l, 6) if all(f"{m}_t_{h}" in z for m in "ag" for h in (b - 6, b)) and f"g_mx_{b}" in z and f"g_mn_{b}" in z]
+        if len(E) == 4:                                        # the Euro AI has a temperature every 6 hours: the GFS's own peak in between, moved by how far apart the two are
+            o[f"a_hi{l}"] = F_(np.max([np.maximum.reduce([e[2], e[3], e[4] + (e[0] + e[1]) / 2]) for e in E], 0)).astype("f4"); o[f"a_lo{l}"] = F_(np.min([np.minimum.reduce([e[2], e[3], e[5] + (e[0] + e[1]) / 2]) for e in E], 0)).astype("f4")
+        put(f"g_lo{l}b", [f"g_mn_{36 + 24 * l}", f"g_mn_{42 + 24 * l}"], lambda A: F_(np.min(A, 0)))
+        put(f"h_hi{l}", [f"h_t_{h}" for h in range(18 + 24 * l, 43 + 24 * l)], lambda A: F_(np.max(A, 0))); put(f"h_lo{l}", [f"h_t_{h}" for h in range(18 + 24 * l, 43 + 24 * l)], lambda A: F_(np.min(A, 0)))
+        put(f"h_lo{l}b", [f"h_t_{h}" for h in range(32 + 24 * l, 43 + 24 * l)], lambda A: F_(np.min(A, 0)))
+        W = {t: [f"h_t_{h}" for h in range(12 + t + 24 * l, 37 + t + 24 * l) if h >= 18] for t in (5, 6, 7, 8)}
+        if all(k in z for w in W.values() for k in w):
+            for n, f in (("hi", np.max), ("lo", np.min)): o[f"hL_{n}{l}"] = F_(np.select([TZ == t for t in W], [f([z[k] for k in w], 0) for w in W.values()])).astype("f4")
+        for m in "ga":
+            for h in (18, 24, 30, 36, 42): put(f"{m}_t{h - 18:02d}_{l}", [f"{m}_t_{h + 24 * l}"], lambda A: F_(A[0]))
+            for n, H in (("nt", (24, 30)), ("dy", (36, 42))):
+                for k in ("d", "c", "s", "t925"): put(f"{m}_{k}{n}_{l}", [f"{m}_{k}_{h + 24 * l}" for h in H], lambda A: F_(np.mean(A, 0)) if k in ("d", "t925") else np.mean(A, 0))
+                put(f"{m}_w{n}_{l}", [f"{m}_{k}_{h + 24 * l}" for h in H for k in "uv"], lambda A: (np.hypot(A[0], A[1]) + np.hypot(A[2], A[3])) / 2)
+                for k in "uv": put(f"{m}_{k}{n}_{l}", [f"{m}_{k}_{h + 24 * l}" for h in H], lambda A: np.mean(A, 0))
+    put("h_hi1p", [f"h_t_{h}" for h in range(42, 61)], lambda A: F_(np.max(A, 0))); put("h_lo1p", [f"h_t_{h}" for h in range(42, 55)], lambda A: F_(np.min(A, 0))); put("snow", ["g_sn_24"], lambda A: A[0])
+    return o
+def name(m, v, l): return f"{m}_{v}{l}" if l < 2 or m != "a" else f"a_{v[0]}s{l}"
+# ---- what the trees see
+def near(la, lo):
+    """The 8 closest of these airports, [airport, 8]."""
+    c = np.cos(np.deg2rad(la)); P = np.stack([c * np.cos(np.deg2rad(lo)), c * np.sin(np.deg2rad(lo)), np.sin(np.deg2rad(la))], -1); return np.stack([np.argsort(-(P @ p), kind="stable")[1:9] for p in P])
+def columns(o, v, l, M, S, run, day):
+    """([names], [airport, column], the plain mix the trees correct). o: by_day(). M[model] = (sum, count of the last 30 days' misses, sum, count of the last 8, sum, count at the neighbors). S: el, gz, hz, gl (heights and land), la, lo."""
+    n = len(S["la"]); no = np.full(n, np.nan, "f4"); X = {}; R = {}; G = {}
+    for m in MODELS:
+        f = o.get(name(m, v, l)); s, k, s8, k8, sn, kn = M.get(m, (np.zeros(n),) * 6)
+        b = s / (k + FEW); R[m] = no if f is None else f; G[m] = R[m] - .8 * b; X[m + "_b"] = np.where(k > 0, b, np.nan); X[m + "_b8"] = np.where(k > 0, (s8 + 2 * b) / (k8 + 2) - b, np.nan); X[m + "_nb"] = np.where(kn > 0, sn / (kn + FEW), np.nan)
+    C = np.stack([G[m] for m in CORE]); ok = np.isfinite(C); h = np.where(ok, C, 0).sum(0) / np.maximum(ok.sum(0), 1); h = np.where(ok.any(0), h, np.nan)
+    for m in MODELS: X[m + "_c"] = R[m] - h; X[m + "_k"] = G[m] - h
+    X["sd"] = np.sqrt(np.where(ok, (C - h) ** 2, 0).sum(0) / np.maximum(ok.sum(0), 1)); X["h"] = h; a = 2 * np.pi * (day.timetuple().tm_yday - 21) / 365.25
+    X.update(dy=np.full(n, np.cos(a)), dys=np.full(n, np.sin(a)), la=S["la"], lo=S["lo"], el=S["el"], up=S["el"] - S["gz"], uph=S["el"] - S["hz"], land=S["gl"], run=np.full(n, (6 - run.hour) % 24), snow=o.get("snow", no))
+    if l > 1: X["lead"] = np.full(n, l)
+    else:
+        for m in "ga":
+            for h_ in (0, 6, 12, 18, 24): X[f"{m}_t{h_:02d}"] = o.get(f"{m}_t{h_:02d}_{l}", no) - h
+            for k in ("d", "c", "s", "t925", "w", "u", "v"):
+                if k == "s" and m == "a": continue
+                for p in ("nt", "dy"): x = o.get(f"{m}_{k}{p}_{l}", no); X[f"{m}_{k}{p}"] = x - h if k in ("d", "t925") else x
+        for k in ("g_lo%db", "h_lo%db", "hL_" + v + "%d"): X[k.replace("%d", "")] = o.get(k % l, no) - h
+        if l: X["h_p"] = o.get(f"h_{v}1p", no) - h
+    return list(X), np.stack([np.asarray(x, "f4") for x in X.values()], -1), h
+# ---- live
+@functools.lru_cache(None)
+def trees(n):
+    import lightgbm as lgb
+    with gzip.open(f"{HERE}/hl-{n}.txt.gz", "rt") as f: return lgb.Booster(model_str=f.read())
+@functools.lru_cache(None)
+def start():
+    """What the last 30 days of past runs got wrong at the 1,147 airports it learned from: counts less every day and is gone after 30."""
+    with np.load(f"{HERE}/hl-start.npz") as z: return {k: z[k] for k in z.files}
+def pack(o, n): return np.stack([[[o.get(name(m, v, l), np.full(n, np.nan)) for l in range(7)] for v in ("hi", "lo")] for m in MODELS])      # [model, high or low, day, airport]
+def ghcn(year, ids, since):
+    """{day: {airport: [high, low]}} F from NOAA's daily station file, for the airports that have no climate report (public domain; two or three days behind)."""
+    import requests, zlib
+    W = {u: i for i, u in ids.items()}; O = {}; d = zlib.decompressobj(31); rest = b""
+    with requests.get(f"https://noaa-ghcn-pds.s3.amazonaws.com/csv.gz/by_year/{year}.csv.gz", stream=True, timeout=60) as r:
+        if r.status_code != 200: return O
+        for c in r.iter_content(1 << 20):
+            *L, rest = (rest + d.decompress(c)).split(b"\n")
+            for x in L:
+                if x[:3] != b"USW" or x[21:25] not in (b"TMAX", b"TMIN"): continue
+                q = x.decode().split(","); i = W.get(q[0])
+                if i and not q[5] and q[7] in ("", "2400") and (t := f"{q[1][:4]}-{q[1][4:6]}-{q[1][6:]}") >= since: O.setdefault(t, {}).setdefault(i, [None, None])[q[2] == "TMIN"] = round(int(q[3]) * .18 + 32)
+    return O
+def measured(st, day, reports, now):
+    """{day: {airport: [high, low]}} of the last 40 days up to `day`, kept in R2 daily/obs.json: climate reports first, NOAA's station file for the rest."""
+    K = json.loads(st.get("daily/obs.json") or b'{"d":{}}'); D = K["d"]; iso = lambda x: x.strftime("%Y-%m-%d"); ids = json.load(open(f"{HERE}/hl-ids.json"))
+    if K.get("g") != iso(now):
+        try:
+            since = iso(now - timedelta(days=12))
+            for y in sorted({(now - timedelta(days=12)).year, now.year}):
+                for t, o in ghcn(y, ids, since).items(): D[t] = {**o, **{i: v for i, v in D.get(t, {}).items() if None not in v}}
+            K["g"] = iso(now)
+        except Exception as e: print("highs and lows: no station file:", type(e).__name__, str(e)[:80], flush=True)
+    for n in range(4):
+        t = iso(day - timedelta(days=n))
+        try: D[t] = {**D.get(t, {}), **{i: v for i, v in reports(t).items() if None not in v}}
+        except Exception as e: print("highs and lows: no reports for", t, type(e).__name__, flush=True)
+    K["d"] = {t: o for t, o in sorted(D.items()) if t > iso(now - timedelta(days=42))}; st.put("daily/obs.json", json.dumps(K, separators=(",", ":"))); return K["d"]
+def misses(st, run, ids, obs):
+    """M for columns(), by [high or low][lead][model]: the same run time's misses on the days that were over and reported when the run was made."""
+    import io
+    d0 = first(run).replace(hour=0); at = {i: k for k, i in enumerate(ids)}; n = len(ids); A = np.zeros((4, 3, 2, 7, n)); z = start(); c = run.hour // 6; end = z["end"].item()
+    F = {k: run.strptime(k[9:19], "%Y%m%d%H") for k in st.keys("daily/hl/")}; F = {k: first(r).replace(hour=0) for k, r in F.items() if r.hour == run.hour and r < run}
+    for k, s0 in F.items():
+        if (d0 - s0).days > 39: continue
+        with np.load(io.BytesIO(st.get(k))) as q: f, I = q["f"] / 10., [at.get(i, -1) for i in q["ids"]]
+        f = np.where(f < -3000, np.nan, f); J = np.array([j for j in I if j >= 0]); f = f[..., [j >= 0 for j in I]]
+        for l in range(7):
+            old = (d0 - s0).days - l - 2; o = obs.get((s0 + timedelta(days=l)).strftime("%Y-%m-%d"))
+            if not 0 <= old < 30 or not o: continue
+            t = np.array([o.get(ids[j]) or [None, None] for j in J], float).T; e = np.clip(f[:, :, l] - t, -15, 15); ok = np.isfinite(e); e = np.where(ok, e, 0)
+            A[0][:, :, l, J] += e; A[1][:, :, l, J] += ok
+            if old < 8: A[2][:, :, l, J] += e; A[3][:, :, l, J] += ok
+    I = [(at[i], j) for j, i in enumerate(z["ids"]) if i in at]; a, b = np.array(I).T; gone = (d0 - run.strptime(end, "%Y-%m-%d")).days
+    for q, w in ((0, 30), (1, 30), (2, 8), (3, 8)):
+        if 0 <= gone < w: A[q][..., a] += z["a"][c, q][..., b] * (1 - gone / w)
+    return A
+def forecast(st, run, ids, la, lo, el, reports, now, days=7):
+    """[high or low, day, airport] in F; NaN where there is none. Also keeps this run's own numbers for the misses to come."""
+    import io
+    raw = fetch(run, la, lo); z = by_day(raw, lo); f = pack(z, len(ids))
+    if not all(np.isfinite(f[m]).any(-1).all() for m in (0, 1)): raise IOError("the GFS or the Euro AI isn't whole")
+    A = misses(st, run, ids, measured(st, first(run) - timedelta(days=2), reports, now))
+    b = io.BytesIO(); np.savez_compressed(b, f=np.nan_to_num(np.round(f * 10), nan=-32000).astype("i2"), ids=np.array(ids)); st.put(f"daily/hl/{run:%Y%m%d%H}.npz", b.getvalue(), "application/octet-stream"); st.drop([k for k in st.keys("daily/hl/") if k[9:19] < f"{run - timedelta(days=42):%Y%m%d%H}"])
+    return predict(z, A, run, S_(raw, la, lo, el), days)
+def S_(z, la, lo, el):
+    """Where the airports are, and how high and how much land the two models think they have there."""
+    no = np.full(len(la), np.nan, "f4"); gz, hz = z.get("g_z_24", no), z.get("h_z_24", no); return dict(la=np.asarray(la, "f4"), lo=np.asarray(lo, "f4"), el=np.where(np.isfinite(el), el, hz).astype("f4"), gz=gz, hz=hz, gl=z.get("g_l_24", no))
+def predict(z, A, run, S, days=7):
+    s, k, s8, k8 = A; n = len(S["la"]); had = np.flatnonzero(k[0, 0, 0] > 0); out = np.full((2, days, n), np.nan); NB = None
+    if len(had) > 20:
+        c = np.cos(np.deg2rad(S["la"])); P = np.stack([c * np.cos(np.deg2rad(S["lo"])), c * np.sin(np.deg2rad(S["lo"])), np.sin(np.deg2rad(S["la"]))], -1).astype("f8"); NB = []
+        for i in range(n): o = np.argsort(-(P[had] @ P[i]), kind="stable")[:9]; o = had[o]; NB.append(o[o != i][:8])
+        NB = np.stack(NB)
+    for q, v in enumerate(("hi", "lo")):
+        for l in range(days):
+            M = {m: [s[j, q, l], k[j, q, l], s8[j, q, l], k8[j, q, l], *((s[j, q, l][NB].sum(-1), k[j, q, l][NB].sum(-1)) if NB is not None else (0 * s[j, q, l],) * 2)] for j, m in enumerate(MODELS)}
+            _, X, h = columns(z, v, l, M, S, run, first(run) + timedelta(days=l)); out[q, l] = h + np.clip(trees(f"{v}{min(l, 2)}").predict(X, num_threads=2), -15, 15)
+    return out
