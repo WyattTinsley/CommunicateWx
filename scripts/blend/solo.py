@@ -52,12 +52,21 @@ def saved(h, shown=False):
     """The other maps' fields at hour h: the mix, or (shown) what one() made of it."""
     with np.load(f"{J.dir}/d/{'show' if shown else 'more'}{h}.npz") as z: return {k: z[k] for k in z.files}
 NAMES = {"t2m": "t2", "msl": "msl", "z500": "z5", "pr": "pr"}; TRACK = ("msl", "z500")
+def eased(h, N, A):
+    """The short range's rain N, which turns into one smooth ribbon on day 3, eased into the GFS's storm shapes A between hour 48 and 84, with N's amounts and wide placement.
+    Else the rain changes its look at hour 90. 50 past runs, hour 60, overlap at 0.1 / 0.5 in, N / halfway: on the spot .445 .230 / .422 .207, within 50 miles .787 .509 / .811 .545 (GFS .323 .146, .731 .450)."""
+    a = float(np.clip((h - 48) / 36, 0, 1)); p = N["pr"]; ok = np.isfinite(p)
+    if a == 0: return N
+    n = np.where(ok, np.maximum(p, 0), A); g = lambda x: gaussian_filter(x, 4, mode="nearest"); w = (1 - a) * np.sqrt(n) + a * np.sqrt(A * np.clip(g(n) / np.maximum(g(A), .05), .35, 2.5)); o = np.full(p.shape, np.nan, "f4")
+    v = w[ok]; z = np.empty(v.size, "f4"); z[np.argsort(v, kind="stable")] = np.sort(n[ok]); o[ok] = z; k = np.nan_to_num(N["snow"]); g = lambda x: gaussian_filter(x, 2, mode="nearest")
+    k = np.where(ok, o * np.clip(g(k) / np.maximum(g(np.where(ok, n, 0)), .02), 0, 4), 0)
+    return {**N, "pr": o, "snow": np.where(ok, k * np.clip(np.nansum(N["snow"]) / max(k.sum(), 1e-3), .6, 1.6), np.nan).astype("f4")}      # as much snow in all as before
 def near(h, F, N, D=None):
     """Hour h (F: what one() made of it) with the short range N on top, eased in over 1.5 degrees at its edge. Pressure and heights stay those of the one storm track, over land and sea alike.
     D: {name: what's left of the difference at hour 84}, for the hours after it. Returns the main fields; the others go next to more.py's. Also saves the rain, snow and ice the short range has."""
     G = saved(h, True); B = F; F = dict(F)
     if N:
-        ok = np.isfinite(N["t2m"]) & np.isfinite(N["pr"]); w = np.clip(distance_transform_edt(np.pad(ok, 1))[1:-1, 1:-1] / 6, 0, 1).astype("f4"); mix = lambda n, b: np.where(w > 0, w * np.nan_to_num(n) + (1 - w) * b, b).astype("f4")
+        N = eased(h, N, F["pr"]); ok = np.isfinite(N["t2m"]) & np.isfinite(N["pr"]); w = np.clip(distance_transform_edt(np.pad(ok, 1))[1:-1, 1:-1] / 6, 0, 1).astype("f4"); mix = lambda n, b: np.where(w > 0, w * np.nan_to_num(n) + (1 - w) * b, b).astype("f4")
         for k, v in N.items():
             if k in TRACK: continue
             if k in NAMES: F[NAMES[k]] = mix(np.where(np.isfinite(v), v, B[NAMES[k]]), B[NAMES[k]])
