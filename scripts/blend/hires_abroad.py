@@ -5,8 +5,8 @@ import json, os, subprocess, tempfile, threading, time, numpy as np, requests
 from concurrent.futures import ThreadPoolExecutor
 import extra
 NAME = {"ic": "dwd_icon_global_native", "ca": "cmc_gem_rdps_10km"}
-VARS = {"ic": dict(t2="temperature_2m", rh="relative_humidity_2m", u="wind_u_component_10m", v="wind_v_component_10m", gu="wind_gusts_10m", pr="precipitation"),
-        "ca": dict(t2="temperature_2m", rh="relative_humidity_2m", ws="wind_speed_10m", gu="wind_gusts_10m", pr="precipitation")}
+VARS = {"ic": dict(t2="temperature_2m", rh="relative_humidity_2m", u="wind_u_component_10m", v="wind_v_component_10m", gu="wind_gusts_10m", pr="precipitation", sn="snowfall_water_equivalent"),
+        "ca": dict(t2="temperature_2m", rh="relative_humidity_2m", ws="wind_speed_10m", gu="wind_gusts_10m", pr="precipitation", sn="snowfall_water_equivalent")}
 MESH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "hr-icon-mesh.npz")      # ICON's points from 23 to 51 N, 128 to 63 W: their number in the file, latitude, longitude
 POLE = -31.758286, 87.596985; ENDS = (-3.771976, -124.61325), (50.039913, 32.107147); SIZE = 1045, 1140      # the RDPS's turned grid: its pole, first and last point, rows and columns (from the archive's own description)
 def turned(la, lo):
@@ -62,8 +62,8 @@ class Abroad:
             for p, q in zip(np.r_[0, n + 1], np.r_[n, len(s.id) - 1]): z = R[0, int(s.id[p]):int(s.id[q]) + 1, :]; v[p:q + 1] = z[s.id[p:q + 1] - s.id[p]]
         else:
             with tempfile.TemporaryDirectory(dir=s.dir) as t: subprocess.run(["curl", "-sfm", "240", "--retry", "3", "-o", t + "/f.om", u], check=True); v = omfiles.OmFileReader(t + "/f.om")[slice(int(s.r0), int(s.r0 + s.shape[0])), slice(int(s.c0), int(s.c0 + s.shape[1])), :]
-        v = np.cumsum(np.nan_to_num(v), -1) if k == "pr" else v; v = three(v, h)
-        if k == "pr": v[..., 0] = 0
+        v = np.cumsum(np.nan_to_num(v), -1) if k in ("pr", "sn") else v; v = three(v, h)
+        if k in ("pr", "sn"): v[..., 0] = 0
         elif not np.isfinite(v[..., 1:]).all(): raise IOError(f"gaps in {m} {k}")
         np.save(f"{s.dir}/{m}-{k}.npy", v)
     def fetch(s):
@@ -74,8 +74,8 @@ class Abroad:
             print(f"  ICON and Canada's regional model read, {time.time() - b:.0f} s", flush=True); return True
         except Exception as e: print("  no ICON or Canadian model:", type(e).__name__, str(e)[:120], flush=True); return False
     def get(s, m, k, h):
-        """One field at hour h on our points."""
-        if k == "p6": f = np.load(f"{s.dir}/{m}-pr.npy", mmap_mode="r"); return s.put(m, f[..., h // 3] - f[..., h // 3 - 2])
+        """One field at hour h on our points. p6, s6: the rain, and the snow as water, of the 6 hours before."""
+        if k in ("p6", "s6"): f = np.load(f"{s.dir}/{m}-{dict(p6='pr', s6='sn')[k]}.npy", mmap_mode="r"); return s.put(m, f[..., h // 3] - f[..., h // 3 - 2])
         return s.put(m, np.load(f"{s.dir}/{m}-{k}.npy", mmap_mode="r")[..., h // 3])
     def put(s, m, v):
         v = np.ascontiguousarray(v)
@@ -90,3 +90,9 @@ class Abroad:
 def rain(a, q, h):
     """The root of our 6 hours of rain (q) moved a little toward theirs. a: an Abroad. 204 runs since October 3 2026, dates left out: miss 1.5 to 2% smaller (squared, on the root: 1.6 to 2.2%) at every range."""
     f = np.clip((h - 24) / 36, 0, 1); q = np.maximum(q, 0); d = lambda m: np.nan_to_num(np.sqrt(np.maximum(a.get(m, "p6", h), 0)) - q); return q + (.095 - .012 * f) * d("ic") + (.078 + .023 * f) * d("ca")
+def snow(a, v, hrs):
+    """(our inches of snow in 24 hours (v) with their say in it, {hour: their snow in the 6 hours before}). The root moves 20% toward ICON's and 20% toward the RDPS's
+    (10 inches to 1 of water), less from 3 inches of ours up and not at all from 6: they'd draw big storms too small. 199 runs October to December 2026, 167,319 measured
+    days, before / now: miss 5.7% smaller (4.2 to 8.1), overlap 1 in+ .473 / .488, 3 in+ .370 / .395 (days 3 and 4 .297 / .347), 6 in+ .303 / .302, 12 in+ the same."""
+    S = {m: {x: np.maximum(a.get(m, "s6", x), 0) / 2.54 for x in hrs} for m in NAME}; q = np.sqrt(np.maximum(v, 0)); w = .2 * np.clip((6 - v) / 3, 0, 1)
+    return (q + w * sum(np.nan_to_num(np.sqrt(sum(S[m].values())) - q) for m in NAME)) ** 2, {x: np.nan_to_num(S["ic"][x] + S["ca"][x]) for x in hrs}

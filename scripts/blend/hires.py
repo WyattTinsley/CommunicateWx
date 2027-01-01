@@ -264,8 +264,11 @@ def snow_all(C, last):
     for e in ends:          # what the maps show. The last, short day takes its lift from the 24 hours before the end
         W = list(range(e - 18, e + 1, 6)); mine = [x for x in W if x > (e - 1) // 24 * 24]; o = sum(raw[x] for x in W); R = [C[x]["sum"]["eas"].astype("f4") / 25.4 for x in W]; ok = np.isfinite(np.stack(R)).all(0); r = np.where(ok, sum(np.nan_to_num(q) for q in R), o); v = more.day(o, big[e], r, e)
         k = np.where(o < .1, 1, 0) * (r > .1)          # shares of the four steps: ours, or the REFS's where we have next to nothing
+        if ABROAD: new, T = hires_abroad.snow(ABROAD, v, W); t = sum(T.values())
         for x, q in zip(W, R):
-            if x in mine: s = np.where(k, np.nan_to_num(q) / np.maximum(r, .1), raw[x] / np.maximum(o, 1e-6)); C[x]["snow"] = np.where(np.abs(v - o) > 1e-3, v * s, raw[x]).astype("f4")
+            if x not in mine: continue
+            s = np.where(k, np.nan_to_num(q) / np.maximum(r, .1), raw[x] / np.maximum(o, 1e-6)); C[x]["snow"] = np.where(np.abs(v - o) > 1e-3, v * s, raw[x]).astype("f4")
+            if ABROAD: C[x].setdefault("snow0", C[x]["snow"]); C[x]["snow"] = np.where(np.abs(new - v) > 1e-3, new * np.where((o < .1) & (r <= .1), T[x] / np.maximum(t, 1e-6), s), C[x]["snow"]).astype("f4")      # the odds keep what they learned from; where neither we nor the REFS have snow, theirs say when
 def snowy(a):
     """Inches in the 24 hours ending at e, from trees trained only on days with 2 in or more around. ours: the 6-hour trees' total."""
     e, S, ours = a; F = more.odds(lambda k: np.stack([s[k].astype("f4") for s in S], 1), ours, where.P["oro"], where.P["oro"] - where.P["oro41"], e, [m for m in "hga" if m in SET])
