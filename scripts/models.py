@@ -370,6 +370,9 @@ REGIONS = dict(BASE_REGIONS)
 AREA = os.environ.get("CWX_AREA", "")
 # Areas that only the interactive map has (scripts/areas.py): no pictures are drawn, only the numbers are written (grids.py). "ak" is Alaska and Hawaii.
 NUMBERS = AREA == "ak" or os.environ.get("CWX_NUMBERS") == "1"
+# Since Jan 1, 2027 no map is drawn as a finished picture: every map on the site is the interactive one, made in the visitor's browser from
+# the numbers. CWX_PICTURES=1 (or True here) draws the pictures too, as before; the site then needs its old viewer back (site/app.js, mapx.js).
+PICTURES = os.environ.get("CWX_PICTURES") == "1"
 EU_PARAMS = ["t2m", "t2m_anom", "wchill", "mslp", "wind10", "gust", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot", "snod_chg", "cloud", "cape", "z500_anom", "vort500", "t850"]
 EU_REGIONS = {  # id: (label, [west, east, south, north], size). The view is widened until it fills the picture.
     "eu": ("Europe", [-13, 41, 34.5, 70.5], (10.4, 8.6)),
@@ -407,6 +410,7 @@ def build_regions():
     R = {k: dict(v, params=None, maxh=999) for k, v in BASE_REGIONS.items()}
     for k, (lab, ext) in US_REGIONS.items():
         R[k] = dict(label=lab, group="US Regions", ext=ext, proj="lcc", size=(9, 6.9), params=REGION_PARAMS, maxh=REGION_MAXH)
+    if not PICTURES: REGIONS.clear(); REGIONS.update(R); return
     try:
         rd = shp.Reader(shp.natural_earth(resolution="50m", category="cultural", name="admin_1_states_provinces"))
         st = []
@@ -2586,30 +2590,6 @@ def _city_base(ax, proj, pc, R, data, P_, snow):
         ax.annotate(t, (px, py), xytext=(0, 5), textcoords="offset points", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color="#0a1b30", zorder=9, linespacing=1.05,
                     path_effects=[pe.withStroke(linewidth=2.6, foreground="#ffffff")])
 
-def region_geo(out_dir, step=40):
-    """For the Models page's click-for-a-sounding: per region, the latitude/longitude at every 40th pixel of the map
-    image (same figure and projection as draw_map), so the page can turn a click into a place by interpolating."""
-    import cartopy.crs as ccrs, json as _json
-    from pathlib import Path
-    build_regions(); out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
-    pc = ccrs.PlateCarree()
-    for region, R in {**REGIONS, **eu_regions()}.items():
-        try:
-            proj = _proj(R)
-            fig = plt.figure(figsize=R["size"], dpi=100); ax = fig.add_axes([0.012, 0.115, 0.976, 0.815], projection=proj)
-            if R["ext"]: _set_extent(ax, R, proj, pc)
-            else: ax.set_extent([-180, 180, 18, 90], pc)
-            fig.canvas.draw(); W, H = fig.canvas.get_width_height()
-            xs = list(range(0, W + 1, step)); ys = list(range(0, H + 1, step))
-            PX = np.array([[x, H - y] for y in ys for x in xs], "float64")
-            bb = ax.get_window_extent()
-            D = ax.transData.inverted().transform(PX); ll = pc.transform_points(proj, D[:, 0], D[:, 1])
-            inside = (PX[:, 0] >= bb.x0) & (PX[:, 0] <= bb.x1) & (PX[:, 1] >= bb.y0) & (PX[:, 1] <= bb.y1) & np.isfinite(ll[:, 0])
-            g = [[round(float(a), 3), round(float(b), 3)] if ok else None for (a, b, _), ok in zip(ll, inside)]
-            (out_dir / f"{region}.json").write_text(_json.dumps({"w": W, "h": H, "step": step, "nx": len(xs), "ny": len(ys), "fr": [round(float(v), 1) for v in (bb.x0, H - bb.y1, bb.x1, H - bb.y0)], "ll": g}, separators=(",", ":")))
-            plt.close(fig)
-        except Exception as e: print("region geo", region, type(e).__name__, str(e)[:80])
-
 def _proj(R):
     """Map projection of a region: Lambert for North America, polar for the hemisphere map, and a plain
     latitude/longitude map centred on the storm for the hurricane model's storm views (they can be anywhere on Earth)."""
@@ -3098,7 +3078,7 @@ def work(args):
                 a0 = arr[0] if isinstance(arr, tuple) else arr
                 print(f"  [trace f{f:03d}] {p['id']}/{region} shape={np.shape(a0)} min={np.nanmin(a0):.3g} max={np.nanmax(a0):.3g} nan={int(np.isnan(a0).sum())}", flush=True)
             draw_map(p, region, arr, cont, wind, plon, plat, title, when, fo, region_label=R.get("label_f") or R["label"], wind_grid=(lon, lat), label_data=((arr0, lon, lat) if p["labels"] else None))
-        for p in ps:
+        for p in ps if PICTURES else ():
             if any(k not in F for k in p["need"]): continue
             for region, R in REGIONS.items():
                 if (f > R["maxh"] and not hasattr(S, "when")) or (R["params"] is not None and p["id"] not in R["params"] and p["id"] not in EXTRA_IDS): continue   # (the "More maps" models choose their regions with regions_only)
@@ -3144,7 +3124,7 @@ def work(args):
                     notes.append(f"f{f:03d} {p['id']}/{region}: {type(e).__name__}: {str(e)[:100]}")
                     if os.environ.get("MODEL_TRACE"): traceback.print_exc()
         far = far_ids(S) if gs else ()
-        for g in gs:                                           # a problem here is only printed: it must never hold up the maps
+        for g in gs:
             try:
                 nd = _grids.needs(g, PBYID); storms = sorted(F[nd[0]]) if isinstance(F.get(nd[0]), ByRegion) else [None]
                 if g in far and storms == [None]:
@@ -3155,7 +3135,9 @@ def work(args):
                     if b:
                         d = outroot / mid / "grid" / gn; d.mkdir(parents=True, exist_ok=True)
                         (d / f"{f:03d}.webp").write_bytes(b); done.append((gn, "grid"))       # (not a picture; named like the frames so it is packed and cleaned up with them)
-            except Exception as e: print(f"  [{mid} f{f:03d}] numbers {g}: {type(e).__name__}: {str(e)[:100]}", flush=True)
+            except Exception as e:
+                print(f"  [{mid} f{f:03d}] numbers {g}: {type(e).__name__}: {str(e)[:100]}", flush=True)
+                if not (PICTURES or NUMBERS): notes.append(f"f{f:03d} {g}: {type(e).__name__}: {str(e)[:100]}")      # these are the maps now: the hour is made again
     except Exception as e:
         notes.append(f"f{f:03d}: {type(e).__name__}: {str(e)[:120]}")
     return done, notes, pts
@@ -3200,7 +3182,7 @@ def _land():
 
 def warm_cartopy():
     """Download Natural Earth files once, before the workers fork."""
-    if NUMBERS: return
+    if NUMBERS or not PICTURES: return
     import cartopy.io.shapereader as shp
     for res in ("50m", "110m"):
         for cat, nm in (("physical", "coastline"), ("cultural", "admin_0_boundary_lines_land")):
@@ -3256,7 +3238,7 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=Fal
     from pathlib import Path
     import shutil
     outroot = Path(outroot); cache = Path(cache); S = SOURCES[mid]
-    ids = [p["id"] for p in model_params(S) if (only is None or p["id"] in only)]
+    ids = [p["id"] for p in model_params(S) if (only is None or p["id"] in only) and (PICTURES or not p["id"].startswith("d_"))]      # (the browser works out the change maps itself)
     pdir = cache / mid / "pts"; rf = cache / mid / "run.txt"; sig = _sig(run, ids)
     if not rf.exists() or rf.read_text().strip().split("|")[:2] != sig.split("|")[:2]:   # new model run or new styling: start clean
         shutil.rmtree(outroot / mid, ignore_errors=True); shutil.rmtree(cache / mid, ignore_errors=True)
@@ -3281,6 +3263,8 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=Fal
     np_ = procs or getattr(S, "procs", None) or os.cpu_count() or 2
     gids = _grids.ids(model_params(S), getattr(S, "GRID", (1,) * 5)[4] < .06) if only is None and (AREA or _draws("conus") or far_ids(S)) else []
     if S.id == "arome": gids = [g for g in gids if g != "k_thk"]
+    if not (PICTURES or AREA or _draws("conus")):                   # someone else makes the US numbers: only what the hemisphere's need is loaded
+        far = far_ids(S); gids = [g for g in gids if g in far]; ids = [i for i in ids if far & set(_grids.ids([PBYID[i]]))]
     parts = 1
     if split and todo and np_ >= 2 * len(todo) and len(ids) > 8:
         chg = [i for i in ids if i.startswith("d_")]                # change maps stay in one share: they read the last run's records once, and need the totals too
@@ -3293,6 +3277,8 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=Fal
             k_ = min(4, len(tot)); have_ = set(getattr(S, "fields", None) or ()); own = [i for i in rest if not have_ or have_ & set(PBYID[i]["need"])][:k_]
             shares = [tot[j::k_] + own[j:j + 1] for j in range(k_)]; more = [i for i in rest if i not in own]
             shares += ([chg + more[:1]] if chg else []); more = more[1:] if chg else more
+            day = [i for i in more if shares and set(PBYID[i]["need"]) <= {"dmax", "dmin"}]; more = [i for i in more if i not in day]
+            if day: shares[0] += day      # (not in every hour's file: alone they would count as not out yet too)
             shares += [more[j::6] for j in range(6) if more[j::6]]; parts = len(shares)
         got_ = [{k for i in x for k in PBYID[i]["need"]} for x in shares]
         for g in gids:                                         # each set of numbers goes where its fields are loaded already, the last such share if several
@@ -3371,14 +3357,19 @@ def assemble(mid, outroot, run, cache, hrs):
                 notes.append(f"F{f:03d} done marker damaged ({type(e).__name__}); skipped"); fn.unlink(missing_ok=True); continue
             for pid, reg in rows: have.setdefault(pid, {}).setdefault(reg, []).append(f)
     params, mlist = [], []
+    def members(p):
+        """The members on a map that shows every one of them, in the order of their numbers."""
+        if not p.get("members"): return {}
+        try: names = [str(x) for x in (_ens.GEFSMem if mid == "gefs" else S).mem_names(run)]
+        except Exception as ex: notes.append(f"member list: {type(ex).__name__}: {str(ex)[:100]}"); names = []
+        return {"mem": names} if names else {}
     for p in PARAMS:
         rr = {reg: sorted(h) for reg, h in have.get(p["id"], {}).items() if reg in REGIONS}
         if not rr: continue
         e = {"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "regions": rr}
         if p.get("members"):                                          # member snowfall: who is where on the grid, and each member's own map
             try:
-                src = _ens.GEFSMem if mid == "gefs" else S
-                names = [str(x) for x in src.mem_names(run)]
+                names = members(p).get("mem")
                 if names:
                     e["mem"] = names; e["grid"] = {k: (round(v, 6) if isinstance(v, float) else v) for k, v in mem_layout(len(names)).items() if k not in ("W", "H")}
                     for nm in names:
@@ -3392,11 +3383,10 @@ def assemble(mid, outroot, run, cache, hrs):
     params += mlist
     nums = {g: sorted(r_["grid"]) for g, r_ in sorted(have.items()) if "grid" in r_}         # for pack.py only, which takes it out again
     farn = {g: sorted(r_["gridnh"]) for g, r_ in sorted(have.items()) if "gridnh" in r_}
-    if NUMBERS:                                                     # no pictures: a map is there when all its numbers are
-        for p in PARAMS:
-            if mid == "arome" and p["id"] == "ptype_d": continue                  # (that one is about the thickness)
-            hs = [set(nums.get("x_" + p["id"] if g is _grids._X else g, ())) for g in _grids.MAPS.get(p["id"], [_grids._X]) if not (mid == "arome" and g == "k_thk")]
-            if hs and set.intersection(*hs): params.append({"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, "regions": {AREA: sorted(set.intersection(*hs))}})
+    if not PICTURES:                                                # a map is there when its numbers are
+        was = {e["id"]: e for e in params}; got = _grids.maps_in({f"{r}/{g}": h for r, n in (("grid", nums), ("gridnh", farn)) for g, h in n.items()}, PARAMS)
+        params = [{**was.get(p["id"], {"id": p["id"], "group": p["group"], "label": p["label"], "units": p["units"], "popular": p["id"] in POPULAR, **members(p)}), "regions": got[p["id"]]}
+                  for p in model_params(S) if p["id"] in got and not (mid == "arome" and p["id"] == "ptype_d")]                  # (that one is about the thickness)
     entry = {"id": mid, "name": S.name, "res": S.res, "run": run.isoformat(), **({"numbers": True} if NUMBERS else {}), "init": f"{run:%HZ %m/%d}", "ens": bool(getattr(S, "ens", False)), "ai": bool(getattr(S, "ai", False)), "long": bool(getattr(S, "long", False)), "sig": f"v{RENDER_VERSION}-" + "-".join(sorted(REGIONS))[:0] + str(sum(v["group"] != "Cities" for v in REGIONS.values())),
              "regions": [{"id": k, "label": v["label"], "group": v["group"]} for k, v in REGIONS.items()], "params": params, **({"grid": nums} if nums else {}), **({"gridnh": farn} if farn else {})}
     if S.meteo:

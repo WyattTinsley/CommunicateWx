@@ -97,7 +97,7 @@ async function mem(o){
   const SH={snow_mem:["Total Snowfall (10:1)","Total snowfall, member by member"],mem24:["Past 24 Hours","Rain and snow in the past 24 hours, member by member"],stories:["Three Ways It Could Go","Rain and melted snow in 6 hours"]},M_=SH[K.map]&&K.map!=="snow_mem"&&K.canShow(K.map)?K.map:"snow_mem",G_="x_"+M_,story=M_==="stories",able=()=>K.canShow(M_);if(K.area){say("Member maps are for North America.");return null}
   if(!able()){const L=["gefs","eps","geps","aigefs","aifsens","reps"].filter(k=>k!==K.id&&K.entry(k)&&(K.entry(k).params||[]).some(p=>p.id===M_));
     for(const k of L.slice(0,3)){K.setModel(k);for(let i=0;i<80&&!(K.tag&&K.run&&K.run.id===k);i++)await new Promise(r=>setTimeout(r,150));if(able())break}
-    if(!able()){K.older("conus",M_,"gefs");return null}}          // no run has the numbers yet: the old maps
+    if(!able()){say("The maps of each member didn't load. Try again in a few minutes.");return null}}
   const names=()=>{const p=K.P(M_)||{},n=p.names||p.mem||[];if(Array.isArray(n))return n;const k=Object.keys(n).map(Number).sort((a,b)=>a-b);return n[k.filter(x=>x<=K.f).pop()??k[0]]||[]};let one=o&&names().includes(o)?names().indexOf(o):-1,all=null;K.setMap(M_);
   if(!K.hoursOf().includes(K.f)){const H=K.hoursOf();K.f=H.find(x=>x>K.f)||H[H.length-1]}
   const cv=el("canvas"),host=el("div",{class:"im-memg",tabindex:"0",role:"img","aria-label":SH[M_][0]+", every member. Pick one from the list to see it big."},cv),X={grid:true};host.hidden=true;$.map.append(host);

@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **The classic maps are gone:** every model map on the site is now the interactive one, on older browsers too, and the pictures on shared map links come from the same maps. No map was dropped. New hours come out faster because the old pictures are no longer drawn.
 - **CommunicateWeather One, short range:** rain, snow, sleet and freezing rain now also come from a network that looks at whole maps of warm and cold air aloft, mixed with our own method. On 647,901 past airport reports it hadn't seen, freezing rain was placed better and called too often less, sleet was caught better, and rain and snow were as good or slightly better.
 - **Radar on a tablet:** the map has the full width with the warnings under it, the play bar is no longer squeezed into a round blob, and the top bar stays on one row.
 - **Phone app, after midnight:** the line under the temperature says "Today's high", not "Tomorrow", for the day that has already started.
