@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **Our 16-day model, no waiting on a failing server:** when Germany's AI model can't be downloaded, the run now skips it for 10 minutes instead of trying every file again. A bad spell this morning made a practice run take 21 minutes instead of 7.
 - **Our 16-day model, highs, lows, ridges and cold spells at full size:** on days 5 to 16 our pattern slowly faded, like an ensemble average. It now keeps the size a single run has. On 25 past runs, strong highs and ridges on day 7 are in the right place 16 to 28% more often and strong cold at 5,000 feet 18% more often. The average miss grows by 0 to 3% there and stays 5 to 11% below the Euro AI's.
 - **Our 16-day model, stronger wind and jet stream:** our wind maps grew too weak with each day. On 25 past runs, winds over 15 mph on day 7 now cover 92% of the area they really did (it was 68%), and they are in the right place more often. The same goes for the jet stream and the wind at 5,000 and 18,000 feet. The price is a slightly larger average miss, still about level with the Euro AI or better from day 7 on.
 - **CW One AI (test) now includes a network we trained ourselves:** half of its average comes from a fifth network, trained further on the Euro's past maps. On 49 past forecasts its misses were up to 5% smaller for 500 mb height and 850 mb temperature, and 4 to 8% smaller for temperature at airports on days 3 to 7.

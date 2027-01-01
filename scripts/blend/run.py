@@ -211,7 +211,7 @@ def main():
         rainnet.fetch(); J.fam and rainnet.fetch_heavy()
         with Pool(4) as P: R = build(P, J.hours); P.map(more.combine, [(h, R[h]["t2"]) for h in J.hours])
         if stage == "full" and st and (N := networks.load(st, run)):
-            try: networks.apply(N, R); networks.winds(N, J.hours, lambda h: f"{J.dir}/d/more{h}.npz"); print("with the four networks", flush=True)
+            try: networks.apply(N, R); networks.winds(N, J.hours, lambda h: f"{J.dir}/d/more{h}.npz"); print("with the networks", flush=True)
             except Exception as e: print("without the networks:", type(e).__name__, str(e)[:150], flush=True)
         print("built", round(time.time() - t), "s", flush=True)
         shown = stage == "full" and by_trial(st, run)
