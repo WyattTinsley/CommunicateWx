@@ -51,8 +51,8 @@ def grid(b):
 def start(d):
     """The Euro's own map at time d (1 x 82 x 121 x 240, in the networks' units). None if it isn't out, an error if a piece is missing."""
     from concurrent.futures import ThreadPoolExecutor
-    for s in SRC:
-        u = f"{s}/{d:%Y%m%d}/{d:%H}z/ifs/0p25/oper/{d:%Y%m%d%H}0000-0h-oper-fc"; ix = get(u + ".index")
+    for m, s in ((m, s) for m in ("aifs-single", "ifs") for s in SRC):      # the Euro AI starts from the same map, and its copy is out 2 hours earlier
+        u = f"{s}/{d:%Y%m%d}/{d:%H}z/{m}/0p25/oper/{d:%Y%m%d%H}0000-0h-oper-fc"; ix = get(u + ".index")
         if ix: break
     else: return None
     J = {}
@@ -105,6 +105,12 @@ def make(run, a):
     e, _ = models.assemble(Net.id, w / "site", run, w / "cache", Net.hours); X, _, _ = pack.build_hour_packs(e, w / "frames", DIR / "out", tag); (DIR / "out/h" / Net.id / tag / "index.json").write_text(json.dumps(X, separators=(",", ":"))); pack.regions_from_index(e, X)
     if sorted(map(int, X["h"])) != Net.hours: raise RuntimeError(f"hours are missing: {list(X['h'])}")
     e.update(tag=tag, hp=1, nh=len(Net.hours), all_n=len(Net.hours), test=1, v=f"{tag}-{models.RENDER_VERSION}"); return e
+def average(st, run, a):
+    """The forecast's own numbers on the 1.5 degree grid, for CommunicateWeather One: avg/RUN.npz."""
+    import io
+    D = [fields(x) | {"t2": x[2]} for x in a]; b = io.BytesIO(); np.savez_compressed(b, lat=90 - np.arange(121, dtype="f4") * 1.5, lon=np.arange(240, dtype="f4") * 1.5, days=np.arange(1, DAYS + 1), **{k: np.stack([x[k] for x in D]).astype("f4") for k in ("z500", "t850", "t2", "msl", *(f"{c}{l}" for l in (250, 500, 850) for c in "uv"))})
+    st.put(f"avg/{run:%Y%m%d%H}.npz", b.getvalue(), "application/octet-stream", "public, max-age=3600"); K = sorted(st.keys("avg/")); print(f"average saved, {len(b.getvalue()) / 1e6:.1f} MB", flush=True)
+    if K[:-KEEP]: st.drop(K[:-KEEP])
 def publish(st, e):
     """Uploads the maps, points the page at them, then deletes runs nobody can open any more."""
     from concurrent.futures import ThreadPoolExecutor
@@ -135,5 +141,5 @@ def main():
         time.sleep(300)
     p = start(d - timedelta(days=1))
     if p is None: raise SystemExit("yesterday's Euro maps are gone")
-    print(f"starting maps read, {time.time() - t:.0f} s", flush=True); publish(st, make(d, forecast(d, x, p, weights()))); print(f"done in {time.time() - t:.0f} s", flush=True)
+    print(f"starting maps read, {time.time() - t:.0f} s", flush=True); a = forecast(d, x, p, weights()); average(st, d, a); publish(st, make(d, a)); print(f"done in {time.time() - t:.0f} s", flush=True)
 if __name__ == "__main__": main()

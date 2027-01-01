@@ -88,8 +88,10 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - Every region and state takes about 50 s of drawing per forecast hour, so a first or full version is about an hour in the making. A full one that finishes after the next run has begun goes in behind it (`publish`).
 
 ### The AI run (cwxnet, Jan 1 2027)
-- `scripts/blend/net.py`, `net.yml` (once a day, 7:50Z, again 10:40Z if that failed): four ArchesWeather networks from INRIA, used as published (not our own training), averaged, from the Euro's 00Z maps of today and yesterday. One map a day to day 10, 1.5 degrees. License: BSD 3-Clause, `site/arches-license.txt` must stay online; don't use INRIA's name to promote it; credit ECMWF (CC BY 4.0, modified). Three helper files in the original code have no clear license, so only the ONNX files are used.
+- `scripts/blend/net.py`, `net.yml` (once a day, 5:25Z, again 8:10Z if that failed): four ArchesWeather networks from INRIA, used as published (not our own training), averaged, from the Euro's 00Z maps of today and yesterday. One map a day to day 10, 1.5 degrees. License: BSD 3-Clause, `site/arches-license.txt` must stay online; don't use INRIA's name to promote it; credit ECMWF (CC BY 4.0, modified). Three helper files in the original code have no clear license, so only the ONNX files are used.
 - Weights: R2 `model/arches-{m-seed0,m-seed1,m-skip-seed0,m-skip-seed1}.onnx` (173 MB each). Originals and a test case: project files ai-blend/super/arches/. To swap in our own trained networks later: new files, `NETS` in net.py, and the text in cwone.html (#ai), which says we didn't train them.
+- The start is read from the Euro AI's hour-0 file (out 5 h 22 after the run time), or the Euro's own (7 h 34) if that isn't there. Jan 1 2027, one network from each: US 500 mb height 1 to 3 m apart to day 5, 6 to 14 m after, and both equally far from the Euro AI. One date only.
+- `aimodel-net/avg/RUN.npz`: the average on 1.5 degrees for CommunicateWeather One (last 3 runs).
 - onnxruntime needs `enable_cpu_mem_arena = False` here: with it memory went to 10 GB.
 - 2 m temperature and 10 m wind come out of the networks but aren't shown: not checked against stations yet. R2 `aimodel-net/` (last 3 runs, 12 MB each). It isn't locked (`lock.py` doesn't know it).
 
