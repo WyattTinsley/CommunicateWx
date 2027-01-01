@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **CW One AI (test) now includes a network we trained ourselves:** half of its average comes from a fifth network, trained further on the Euro's past maps. On 49 past forecasts its misses were up to 5% smaller for 500 mb height and 850 mb temperature, and 4 to 8% smaller for temperature at airports on days 3 to 7.
 - **More accurate highs and lows from CommunicateWeather One at every airport, days 1 to 3:** they now come from trees trained on 22 months of forecasts and measured temperatures at 1,147 airports. On July to December 2026, which it had not seen, the average miss on tomorrow's high went from 1.9° to 1.5° and on the low from 2.0° to 1.6°. These are past forecasts; the scoreboard's live grades will show if it holds. The maps are unchanged.
 - **CommunicateWeather One, short range, CAPE:** weak CAPE was drawn on too much of the map and extreme CAPE on too little. Corrected with weather balloons: on past dates it hadn't seen, the average miss is about 20% smaller and CAPE of 3,000 and more is placed about 20% better. Strong storm rotation is placed a little better too.
 - **CommunicateWeather One, short range, heavier rain:** 1 inch of rain in 6 hours was drawn on only about half of the area that got it. On past dates it hadn't seen, it is now placed 8% better on day 1, 20% on day 2 and 29% on days 3 and 4. Light rain no longer spreads too far either. Summer rain didn't improve.

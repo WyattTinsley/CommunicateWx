@@ -1,5 +1,5 @@
 name: The AI run
-# CW One AI (scripts/blend/net.py): four neural networks make a 10-day forecast from the Euro's 00Z map, once a day. One machine for about 15 minutes.
+# CW One AI (scripts/blend/net.py): five neural networks make a 10-day forecast from the Euro's 00Z map, once a day. One machine for about 25 minutes.
 # The Euro AI's copy of the 00Z map is out at about 5:22Z, the Euro's own at 7:34Z. The second start is for a day the first one didn't work; otherwise it finds nothing to do.
 on:
   schedule:
