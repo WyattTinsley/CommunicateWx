@@ -1,5 +1,77 @@
 [
  {
+  "date": "2027-01-01",
+  "title": "One set of storms all the way in the 16-day maps",
+  "added": true,
+  "say": "On 11 past runs, half-inch rain on day 4 overlapped with what fell 43% of the time, up from 21% and the same as the GFS. It costs a little: the pressure miss got 3 to 5% bigger."
+ },
+ {
+  "date": "2027-01-01",
+  "title": "A network for rain, snow and ice in the short range",
+  "added": true,
+  "say": "On 647,901 airport reports, its freezing rain overlap went from 23% to 25% and sleet from 7% to 12%. Rain and snow stayed about the same. Ice is still hard to forecast."
+ },
+ {
+  "date": "2027-01-01",
+  "title": "The same network in the 16-day model",
+  "added": true,
+  "say": "Freezing rain overlap went from 27% to 30% in the first two days, on only 447 reports. Rain and snow didn’t change."
+ },
+ {
+  "date": "2027-01-01",
+  "title": "That network for towns on days 3 to 7",
+  "added": false,
+  "say": "It was slightly better on days 3 and 5, but worse by day 7, and its odds were worse on all three."
+ },
+ {
+  "date": "2027-01-01",
+  "title": "Our ensemble closer to our best forecast",
+  "added": true,
+  "say": "Its pressure error got 8 to 10% smaller on days 1 to 5, and 5% smaller on day 7, on 25 past runs."
+ },
+ {
+  "date": "2027-01-01",
+  "title": "The chance of 1 and 2 inches of rain",
+  "added": true,
+  "say": "On 100 past runs, places given about 34% for an inch got it 36% of the time. The 2 inch map stops at 40%, because higher numbers didn’t hold up."
+ },
+ {
+  "date": "2027-01-01",
+  "title": "The heavy rain network on the main rain map",
+  "added": false,
+  "say": "It placed 2 inch rain better, but the average rain miss got 1 to 3% worse."
+ },
+ {
+  "date": "2027-01-01",
+  "title": "Easing days 7 to 14 toward normal temperatures",
+  "added": false,
+  "say": "Every day got worse. On day 14 the miss went from 5.7° to 5.8°."
+ },
+ {
+  "date": "2026-12-31",
+  "title": "Three more models after day 3 in the early 16-day maps",
+  "added": true,
+  "say": "On 23 past runs, the day 5 temperature miss went from 3.2° to 2.8° and pressure from 3.0 to 2.6 mb."
+ },
+ {
+  "date": "2026-12-31",
+  "title": "Bigger snow totals in the short range",
+  "added": true,
+  "say": "We drew big snow too light. Overlap for 6 inches or more went from 14% to 24% at hours 54 to 60. Where an inch or more fell, the average miss got a bit worse, 1.43 to 1.44 inches."
+ },
+ {
+  "date": "2026-12-31",
+  "title": "Less snow in the ensemble",
+  "added": true,
+  "say": "Its totals ran 48% too high in November and December. Now it’s 3%."
+ },
+ {
+  "date": "2026-12-31",
+  "title": "The short range out to 84 hours",
+  "added": true,
+  "say": "With two more NOAA models in it, the temperature miss went from 1.61° to 1.58° on the first day and from 2.2° to 2.1° at hours 51 to 60."
+ },
+ {
   "date": "2026-12-31",
   "title": "Google’s WeatherNext out, two ensembles in",
   "added": true,
