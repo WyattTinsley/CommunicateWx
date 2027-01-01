@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **Our 16-day model, gusts at full strength:** strong gusts faded with each day. On 25 past runs, 35 mph gusts on day 7 covered 38% of the area that really got them, now 96%, and they're in the right place 26% more often. The average miss grows by 1 to 6% and stays 8 to 13% below the GFS's. Drizzle also covers less of the map from day 4 on: it was 42% too much, now about as much as in the GFS.
 - **Our 16-day model, heavy rain from day 4 on:** half an inch or more in 6 hours covered only 65% of the area it really does (the GFS about 60%). Now it's 89%, and it's in the right place 6 to 12% more often. Snow is unchanged. Scored on 162 maps of past runs. The price: the average miss is 1 to 2% larger.
 - **CommunicateWeather One's highs and lows, now trained out to day 7:** days 3 to 7 also use the average of the GFS's ensemble and ten of the Euro AI's ensemble forecasts. On July to December 2026, which it had not seen, the average miss for day 3 fell from 2.1° to 2.0° on highs and 2.2° to 2.1° on lows, and every airport now gets a correction out to day 7, also the ones without daily reports.
 - **Our 16-day model, dew point on the early maps:** the maps that come out with the GFS used the GFS's dew point alone. NOAA's AI model now has a say too, through its humidity near the ground. On 14 past runs the average miss got 11 to 13% smaller on days 3 to 7.
