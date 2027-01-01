@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **Our 16-day model, highs, lows, ridges and cold spells at full size:** on days 5 to 16 our pattern slowly faded, like an ensemble average. It now keeps the size a single run has. On 25 past runs, strong highs and ridges on day 7 are in the right place 16 to 28% more often and strong cold at 5,000 feet 18% more often. The average miss grows by 0 to 3% there and stays 5 to 11% below the Euro AI's.
 - **Our 16-day model, stronger wind and jet stream:** our wind maps grew too weak with each day. On 25 past runs, winds over 15 mph on day 7 now cover 92% of the area they really did (it was 68%), and they are in the right place more often. The same goes for the jet stream and the wind at 5,000 and 18,000 feet. The price is a slightly larger average miss, still about level with the Euro AI or better from day 7 on.
 - **CommunicateWeather One, short range, CAPE:** weak CAPE was drawn on too much of the map and extreme CAPE on too little. Corrected with weather balloons: on past dates it hadn't seen, the average miss is about 20% smaller and CAPE of 3,000 and more is placed about 20% better. Strong storm rotation is placed a little better too.
 - **CommunicateWeather One, short range, heavier rain:** 1 inch of rain in 6 hours was drawn on only about half of the area that got it. On past dates it hadn't seen, it is now placed 8% better on day 1, 20% on day 2 and 29% on days 3 and 4. Light rain no longer spreads too far either. Summer rain didn't improve.
