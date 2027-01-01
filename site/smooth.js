@@ -2,6 +2,11 @@
    drawn with WebGL. Between two scans the rain is slid along the motion measured by the server while one scan fades into the
    next, so the loop glides. Light rain is see-through so the map stays readable. The newest scan is always shown exactly as it came in. radar.js uses it for "US radar" and goes
    back to the Iowa State tiles when smoothScans() or the layer fails. */
+// Iowa State's tile address turns away about one tile in five (error 502) since it moved on Dec 31, 2026, and answers the same
+// tile a moment later. So a tile of theirs that fails is asked for again, up to three times, instead of leaving a hole.
+if(window.L){const fail=L.TileLayer.prototype._tileOnError;
+  L.TileLayer.include({_tileOnError(done,img,e){const n=img._again||0,u=img.src;if(n>2||!this._map||!u.startsWith("https://iem.weather.im/"))return fail.call(this,done,img,e);
+    img._again=n+1;setTimeout(()=>{if(this._map&&img.parentNode)img.src=u},500*2**n)}})}
 const SM_BASE="https://maps.communicatewx.com/radar/",SM_PAD=24,SM_STEP=64;
 const SM_LEVELS=[{k:4,w:1752,h:876,c:1,r:1},{k:2,w:1000,h:700,c:4,r:3},{k:1,w:1000,h:700,c:7,r:5}];   // same as LEVELS in radar.py
 {let at=1;SM_LEVELS.forEach(l=>{l.at=at;at+=l.c*l.r})}                                              // part 0 is the motion

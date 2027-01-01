@@ -300,7 +300,7 @@ def measured(day, get=None):
     """{town: [high, low, rain, snow]} from the Weather Service's daily climate reports, midnight to midnight standard time."""
     if get is None:
         import requests
-        get = lambda d: requests.get("https://mesonet.agron.iastate.edu/geojson/cli.py", params={"dt": d}, timeout=60).json()
+        get = lambda d: requests.get("https://iem.weather.im/geojson/cli.py", params={"dt": d}, timeout=60).json()
     num = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0.0 if v == "T" else None; out = {}
     for f in get(day)["features"]:
         p = f["properties"]

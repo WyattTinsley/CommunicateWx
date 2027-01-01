@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en" class="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How We Grade Weather Models | CommunicateWeather</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://cdn.jsdelivr.net 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc=' 'sha256-Izghq9oVwDYztT/zKQ5VDPSF49tUa0r9pEfH6D39RA4='; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://maps.communicatewx.com https://api.weather.gov https://mesonet.agron.iastate.edu; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://cdn.jsdelivr.net 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc=' 'sha256-Izghq9oVwDYztT/zKQ5VDPSF49tUa0r9pEfH6D39RA4='; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://maps.communicatewx.com https://api.weather.gov https://iem.weather.im https://mesonet.agron.iastate.edu; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet"></noscript>
@@ -29,7 +29,7 @@
   <h2>How you know we didn't change it</h2>
   <p>The file's fingerprint (its SHA-256) goes to two outside time stamp services, DigiCert and FreeTSA. They sign it together with the time. If one digit in the file changes, the signature no longer fits. Each file also holds the fingerprint of the one before it, so a file can't be swapped or left out quietly.</p>
   <p>To check one yourself, download the forecasts and the DigiCert stamp from the <a href="scoreboard.html#locks">list of locks</a> and run this on a Mac or Linux computer with OpenSSL. The certificate list is in a different place on some systems.</p>
-  <pre><code>openssl ts -verify -data 2026-12-31.json -in 2026-12-31.digicert.tsr -CAfile /etc/ssl/certs/ca-certificates.crt
+  <pre tabindex="0"><code>openssl ts -verify -data 2026-12-31.json -in 2026-12-31.digicert.tsr -CAfile /etc/ssl/certs/ca-certificates.crt
 openssl ts -reply -in 2026-12-31.digicert.tsr -text</code></pre>
   <p>The first line answers "Verification: OK". The second shows the time it was signed.</p>
 

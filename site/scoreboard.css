@@ -1,5 +1,6 @@
 /* The model scoreboard (scoreboard.html). Always dark, whatever the site's theme. */
 body[data-page=scoreboard]{background:#050d18!important;color:#f4f8fc}
+body[data-page=scoreboard] footer,body[data-page=scoreboard] footer a{color:#9db0c5!important}
 .sb{--c1:#f4f8fc;--c2:#b3c3d5;--c3:#9db0c5;--y:#f2a900;max-width:1460px;margin:0 auto;padding:40px 20px 24px;display:flex;flex-direction:column;gap:88px;font-family:Barlow,sans-serif;color:var(--c1);box-sizing:border-box}
 .sb *{box-sizing:border-box}
 html.nl .sb h1,html.nl .sb h2,html.nl .sb h3{font-family:"Barlow Condensed",sans-serif;font-weight:700;margin:0;color:var(--c1);text-wrap:balance;letter-spacing:0;text-transform:none}
@@ -31,7 +32,7 @@ html.nl .sb h1{font-size:66px;line-height:1;letter-spacing:-.01em}html.nl .sb h2
 html.nl .sb h4{font:600 18px Barlow,sans-serif;margin:8px 0 6px;color:var(--c1);letter-spacing:0;text-transform:none}
 .pf-locks li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 24px;padding:14px 0;border-top:1px solid rgba(165,200,235,.13)}.pf-locks b,.pf-locks small{display:block}.pf-locks b{font-size:18px}.pf-locks small{font-size:15px;color:var(--c2)}.pf-locks code{font-size:14px;color:var(--c3);background:none;padding:0}.pf-locks span{display:flex;flex-wrap:wrap;gap:6px 18px}.pf-locks a{padding:8px 0}
 @media (max-width:1100px){.sb-two,.sb-two.r,.sb-steps{grid-template-columns:minmax(0,1fr);gap:28px}.sb-two.r .sb-say{order:-1}}
-@media (max-width:760px){.sb{padding:28px 10px 20px;gap:56px}html.nl .sb h1{font-size:44px}html.nl .sb h2{font-size:36px}.sb-say,.sb-two.r .sb-say,.sb-in{padding:0 10px}.sb-card{padding:24px 20px}.sb-bars li{grid-template-columns:112px minmax(0,1fr) 60px;gap:12px}.sb-bars li>span:first-child{font-size:16px}.sb-bars b{font-size:22px}.pf-list li{grid-template-columns:58px minmax(0,1fr) auto;gap:12px}.pf-list li>span:first-child{font-size:16px}.pf-n{font-size:28px}.pf-scroll table{font-size:15px}.pf-scroll th,.pf-scroll td{padding:10px 5px}.pf-scroll thead th{font-size:14px}.pf-scroll i{display:none}}
+@media (max-width:760px){.sb{padding:28px 10px 20px;gap:56px}html.nl .sb h1{font-size:44px}html.nl .sb h2{font-size:36px}.sb-say,.sb-two.r .sb-say,.sb-in{padding:0 10px}.sb-card{padding:24px 20px}.sb-bars li{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:8px 0}.sb-bars li>.sb-tr{grid-row:2;grid-column:1/-1}.sb-bars li>span:first-child{font-size:16px}.sb-bars b{font-size:22px}.pf-list li{grid-template-columns:58px minmax(0,1fr) auto;gap:12px}.pf-list li>span:first-child{font-size:16px}.pf-n{font-size:28px}.pf-scroll table{font-size:15px}.pf-scroll th,.pf-scroll td{padding:10px 5px}.pf-scroll thead th{font-size:14px}.pf-scroll i{display:none}}
 /* the cards in scores.js */
 .sc-map svg,.sc-chart svg{display:block;width:100%;height:auto;overflow:visible}.sc-map{position:relative}
 .sc-key{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0;padding:0;list-style:none;font-size:16px;color:var(--c2)}.sc-key i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;vertical-align:-2px}.sc-key b{color:var(--c1)}

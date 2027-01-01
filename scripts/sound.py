@@ -1,7 +1,7 @@
 """Model soundings: GFS temperature, dew point and wind from the ground up to 100 mb at every airport, every 3 to 6
 hours to 5 days. Runs on its own (soundings.yml) after each GFS run, reads only the upper-air messages it needs (HTTP byte
 ranges from the GFS .idx on AWS), and writes one small JSON per state to R2: snd/gfs/{run}/{ST}.json + snd/gfs/latest.json."""
-import os, sys, re, json, gzip, tempfile, datetime as dt, concurrent.futures as cf
+import os, sys, re, json, gzip, tempfile, time, datetime as dt, concurrent.futures as cf
 import numpy as np, requests
 sys.path.insert(0, os.path.dirname(__file__))
 import models, ens
@@ -13,6 +13,15 @@ HOURS = list(range(0, 72, 3)) + list(range(72, 121, 6))      # every 3 hours for
 
 def url(run, f): return f"{B}/gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run:%H}z.pgrb2.0p25.f{f:03d}"
 
+def ask(u, tries=5, **k):
+    """One download, tried again when the line drops or the server errors (one dropped line lost the whole 18Z set on Dec 31 2026)."""
+    for n in range(tries):
+        try:
+            r = requests.get(u, **k); r.raise_for_status(); return r
+        except requests.RequestException as e:
+            if n == tries - 1: raise
+            print("trying again:", type(e).__name__, flush=True); time.sleep(5 * 2 ** n)
+
 def latest_run(now):
     t = now.replace(minute=0, second=0, microsecond=0) - dt.timedelta(hours=4); t = t.replace(hour=t.hour // 6 * 6)
     for k in range(6):
@@ -22,7 +31,7 @@ def latest_run(now):
 
 def fetch_hour(run, f):
     """Byte ranges for TMP/RH/UGRD/VGRD/HGT on our levels, plus surface pressure, 2 m temp/dew point and 10 m wind."""
-    idx = requests.get(url(run, f) + ".idx", timeout=60).text.splitlines()
+    idx = ask(url(run, f) + ".idx", timeout=60).text.splitlines()
     rows = [l.split(":") for l in idx]
     want = []
     for i, r in enumerate(rows):
@@ -38,7 +47,7 @@ def fetch_hour(run, f):
     for a, b in want:
         if merged and merged[-1][1] != "" and a <= merged[-1][1] + 1: merged[-1] = (merged[-1][0], b)
         else: merged.append((a, b))
-    def get(rg): return requests.get(url(run, f), headers={"Range": f"bytes={rg[0]}-{rg[1]}"}, timeout=120).content
+    def get(rg): return ask(url(run, f), headers={"Range": f"bytes={rg[0]}-{rg[1]}"}, timeout=120).content
     with cf.ThreadPoolExecutor(8) as pool: blob = b"".join(pool.map(get, merged))
     import xarray as xr
     fd, fn = tempfile.mkstemp(suffix=".grib2"); os.write(fd, blob); os.close(fd)
@@ -88,15 +97,13 @@ def main():
     for stt, ids in by.items():
         body = json.dumps({"run": run.isoformat(), "levels": levs, "hours": HOURS, "ap": {i: out[i] for i in ids}}, separators=(",", ":")).encode()
         s3.put_object(Bucket=bk, Key=f"snd/gfs/{tag}/{stt}.json", Body=gzip.compress(body), ContentType="application/json", ContentEncoding="gzip", CacheControl="public, max-age=3600")
-    old = None
-    try: old = json.loads(s3.get_object(Bucket=bk, Key="snd/gfs/latest.json")["Body"].read()).get("tag")
-    except Exception: pass
     s3.put_object(Bucket=bk, Key="snd/gfs/latest.json", Body=json.dumps({"tag": tag, "run": run.isoformat(), "base": os.environ.get("R2_PUBLIC_URL", "") + f"/snd/gfs/{tag}"}).encode(),
                   ContentType="application/json", CacheControl="public, max-age=300")
-    if old and old != tag:                                  # keep only the newest run (a few MB)
-        keys = [o["Key"] for o in s3.list_objects_v2(Bucket=bk, Prefix=f"snd/gfs/{old}/").get("Contents", [])]
-        for i in range(0, len(keys), 900):
-            s3.delete_objects(Bucket=bk, Delete={"Objects": [{"Key": k} for k in keys[i:i + 900]]})
+    # keep two days of runs (under 20 MB each): the balloon page compares each launch with the run from before it
+    keep = {f"{run - dt.timedelta(hours=6 * k):%Y%m%d%H}" for k in range(9)}
+    keys = [o["Key"] for pg in s3.get_paginator("list_objects_v2").paginate(Bucket=bk, Prefix="snd/gfs/") for o in pg.get("Contents", [])
+            if re.match(r"snd/gfs/\d{10}/", o["Key"]) and o["Key"].split("/")[2] not in keep]
+    for i in range(0, len(keys), 900): s3.delete_objects(Bucket=bk, Delete={"Objects": [{"Key": k} for k in keys[i:i + 900]]})
     print("published", tag, len(by), "states", flush=True)
 
 if __name__ == "__main__": main()

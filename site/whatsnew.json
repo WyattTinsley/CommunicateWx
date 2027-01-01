@@ -1,7 +1,7 @@
 [
  {
   "date": "2026-12-31",
-  "items": [["fixed", "CommunicateWeather One Ensemble: chances of snow and average snowfall ran too high. They now allow for melting and for wetter snow."], ["improved", "Our 16-day AI model: three more models help it after day 3: NOAA's AI ensemble, Germany's ICON and the Canadian model."], ["improved", "Our 16-day AI model's maps come out along with the GFS, hour by hour, as a trial starting with tonight's 00Z run. The first 84 hours are our short-range model, then the 16-day model runs on its own."], ["improved", "Home page: the latest maps are now one interactive map. Pick a map, drag, zoom and play the hours. Your starred maps are buttons on it."], ["new", "CommunicateWeather One: our own model has its new name, its own CW One tab with live maps and very early test numbers, and its own group in the Models page."], ["new", "Pricing: Plus, for every day of CommunicateWeather One. Its first 2 days stay free, and so do warnings, radar, the official forecast and every other model."], ["improved", "Our 16-day AI model: each run is made once and left alone, four times a day, with NOAA's new 2-mile ensemble in it. It no longer uses any Google data."], ["improved", "Our 16-day AI model's maps look like one real model run after day 5, with sharp storms instead of an average."], ["new", "Scoreboard: our model and the Weather Service combined into one forecast gets its own line, locked every evening and graded."]]
+  "items": [["fixed", "CommunicateWeather One Ensemble: chances of snow and average snowfall ran too high. They now allow for melting and for wetter snow."], ["improved", "Our 16-day AI model: three more models help it after day 3: NOAA's AI ensemble, Germany's ICON and the Canadian model."], ["fixed", "My Forecast: the rain, snow and ice timeline now follows a storm to its real end, up to two days out. It used to stop counting after 18 hours."], ["improved", "Race Weather now uses the National Weather Service's own forecast. Tap-a-spot soundings on the model maps show the GFS at the nearest US airport."], ["improved", "Search understands more: try \"gfs snow\", \"hrrr radar\" or \"mt washington\"."], ["fixed", "My Forecast: the week in a sentence now always agrees with the day cards under it, and alert end times are in the town's own time."], ["fixed", "The storm brief you can share starts with any warning in effect, and with the bigger round of snow instead of the first flakes."], ["fixed", "Broken airport sensors no longer show up as the day's hottest, coldest or wettest spots."], ["fixed", "Radar, warning shapes and airport readings work again after one of our data sources moved to a new address. The Race page now shows our own smooth radar around the track."], ["fixed", "The Canadian model's days 8 to 10 are back, repeated alerts show once, and normal temperatures say which town they're from."], ["improved", "Our 16-day AI model's maps come out along with the GFS, hour by hour, as a trial starting with tonight's 00Z run. The first 84 hours are our short-range model, then the 16-day model runs on its own."], ["improved", "Home page: the latest maps are now one interactive map. Pick a map, drag, zoom and play the hours. Your starred maps are buttons on it."], ["new", "CommunicateWeather One: our own model has its new name, its own CW One tab with live maps and very early test numbers, and its own group in the Models page."], ["new", "Pricing: Plus, for every day of CommunicateWeather One. Its first 2 days stay free, and so do warnings, radar, the official forecast and every other model."], ["improved", "Our 16-day AI model: each run is made once and left alone, four times a day, with NOAA's new 2-mile ensemble in it. It no longer uses any Google data."], ["improved", "Our 16-day AI model's maps look like one real model run after day 5, with sharp storms instead of an average."], ["new", "Scoreboard: our model and the Weather Service combined into one forecast gets its own line, locked every evening and graded."]]
  },
  {
   "date": "2026-12-30",
@@ -425,16 +425,13 @@
     "new",
     "Vorticity maps (500, 700 and 850 mb height & absolute vorticity) for the GFS, Euro, Euro AI, AI GFS, CMC and GEFS."
    ],
-   [
-    "fix",
+   ["fixed",
     "Models page: fixed the white panels, the map shows at its real size, and the product lists use standard names without emojis."
    ],
-   [
-    "fix",
+   ["fixed",
     "Models stopped getting stuck overnight (the map server was running out of open files)."
    ],
-   [
-    "fix",
+   ["fixed",
     "\"Right now\" conditions and alerts load again. Some browsers were being blocked by weather.gov, so they now come from the Iowa Environmental Mesonet's copy of the same NWS data."
    ],
    [
@@ -474,16 +471,13 @@
  {
   "date": "2026-12-17",
   "items": [
-   [
-    "fix",
+   ["fixed",
     "Links to a specific map (like Total Snowfall) now open that map, even in Simple view."
    ],
-   [
-    "fix",
+   ["fixed",
     "Models come in faster and more reliably overnight, especially the Canadian (CMC) and NOAA's AI GFS, and the Euro starts drawing within 90 seconds of its free release."
    ],
-   [
-    "fix",
+   ["fixed",
     "Multi-run meteogram charts load faster."
    ],
    [
@@ -503,16 +497,14 @@
  {
   "date": "2026-12-16",
   "items": [
-   [
-    "fix",
+   ["fixed",
     "Radar is smoother: panning, zooming and the loop no longer stutter, even with lots of warnings on the map."
    ],
    [
     "new",
     "You can now support CommunicateWx with a coffee: the yellow button in the top right of every page, or the links on Home and About. The site stays free with no ads."
    ],
-   [
-    "fix",
+   ["fixed",
     "Ensemble Member View charts no longer go blank when a model skips an hour. Waukesha County Airport added to the ensemble meteograms."
    ],
    [
@@ -539,12 +531,10 @@
     "new",
     "Ensemble meteograms rebuilt: Member View & Mean grids with every member listed down the left and the average on top, for highs, lows, temperature, rain, snow, clouds, gusts, CAPE, precipitable water, 500 mb height and 850 mb temperature. Also new: Daily High/Low, 500 mb & 850 mb, a temperature plume, high/low spread, and multi-run highs, lows and 6-hour amounts. All ensemble charts (including the AI ones) now use the site's own look."
    ],
-   [
-    "fix",
+   ["fixed",
     "Meteograms no longer show the HRRR and RRFS tabs."
    ],
-   [
-    "fix",
+   ["fixed",
     "Maps are easier to read: state lines, borders and coasts now have a thin white edge so they show through any color, zoomed-in regional maps have smooth edges instead of blocky squares, and rain/snow/ice on precip-type maps meet without white gaps. New model runs from now on."
    ],
    [

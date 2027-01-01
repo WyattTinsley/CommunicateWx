@@ -1430,6 +1430,8 @@ class ICON:
     LAT = np.arange(-90, 90.01, 0.2); LON = np.arange(0, 360, 0.2)
     _idx = None
     @classmethod
+    def hours_for(cls, run): return list(range(0, 121, 6)) if run.hour in (6, 18) else list(range(0, 181, 6))      # DWD stops the 06Z and 18Z runs at 5 days
+    @classmethod
     def url(cls, run, f, var, lev=None):
         r = f"r/{run:%Y-%m-%dT%H}%3A00/s/PT{f:03d}H00M.grib2"
         return cls.B + var + ("/lvt1/100/lv1/%d/" % lev if lev else "/") + r
@@ -2098,6 +2100,8 @@ class ICONEU(_Regional, ICON):
     fields = {**ICON.fields, "pwat": ("TQV", None)}
     _idx = None
     @classmethod
+    def hours_for(cls, run): return list(cls.hours)
+    @classmethod
     def ready(cls, run, f):
         import requests
         return all(requests.head(cls.url(run, f, v), timeout=20).status_code == 200 for v in ("T_2M", "WW"))
@@ -2387,6 +2391,13 @@ def write_meteo(mid, run, outroot, pts_by_hour):
     lat = np.array([a["lat"] for a in AIRPORTS]); lon = np.array([a["lon"] for a in AIRPORTS])
     S = SOURCES[mid]; got = {}
     idx = {a["id"]: i for i, a in enumerate(AIRPORTS)}
+    # An hourly model that goes to 3-hour steps (the HRRR after hour 18) gives only the last hour's rain there. The running total knows the
+    # whole step, so each hour gets its average (p1) and the 6-hour rate (apcp) follows.
+    for f0, f in zip(hrs, hrs[1:]):
+        P, Q = pts_by_hour[f0], pts_by_hour[f]
+        if f - f0 > 1 and "p1" in Q and "qpft" in P and "qpft" in Q:
+            p = np.clip(Q["qpft"] - P["qpft"], 0, None) / (f - f0); ok = np.isfinite(p)
+            pts_by_hour[f] = {**Q, "p1": np.where(ok, p, Q["p1"]), "apcp": np.where(ok, p * 6, Q["apcp"])}
     vars_ = sorted({k for p in pts_by_hour.values() for k in p})               # hour 0 has no running totals, later hours do
     na = np.full(len(AIRPORTS), np.nan)
     val = lambda f, k, i: (lambda x: None if not np.isfinite(x) else round(float(x), 2 if k in ("qpft", "zr", "ip", "apcp", "p1") else 1))(pts_by_hour[f].get(k, na)[i])

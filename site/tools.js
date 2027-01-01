@@ -1,6 +1,5 @@
-// CommunicateWeather tools that need no files of our own: Soundings & Cross Sections (any point, any model, from
-// Open-Meteo's free model API), Observations (IEM station data + NOHRSC observed snowfall) and Race Weather.
-const OM="https://api.open-meteo.com/v1/forecast";
+// CommunicateWeather tools: map soundings (the GFS files scripts/sound.py
+// makes), Observations (IEM station data + NOHRSC observed snowfall) and Race Weather.
 const SND_P=[1000,975,950,925,900,850,800,750,700,650,600,550,500,450,400,350,300,250,200,150,100];
 const svgNS="http://www.w3.org/2000/svg";
 const S_=(n,a={},kids=[])=>{const e=document.createElementNS(svgNS,n);for(const k in a)e.setAttribute(k,a[k]);kids.forEach(c=>c&&e.append(c));return e};
@@ -12,16 +11,25 @@ function baseMap(map){const G=dark()?"Dark":"Light",E="https://server.arcgisonli
   L.tileLayer(E+`World_${G}_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,{maxZoom:12,pane:"labels"}).addTo(map)}
 // Leaflet measures its box once; when the page layout settles (fonts, the phone layout) it has to measure again
 const fixSize=(map,el)=>{[60,400,1200].forEach(t=>setTimeout(()=>map.invalidateSize(),t));if(window.ResizeObserver)new ResizeObserver(()=>map.invalidateSize()).observe(el)};
-const omCredit=()=>h("p",{class:"note"},["Model data from ",h("a",{href:"https://open-meteo.com/",target:"_blank",rel:"noopener",text:"Open-Meteo.com"})," (CC BY 4.0), which serves the raw NOAA, ECMWF, DWD and Environment Canada model output."]);
+const nwsCredit=()=>h("p",{class:"note"},["Forecast from the ",h("a",{href:"https://www.weather.gov/",target:"_blank",rel:"noopener",text:"National Weather Service"}),"."]);
 
 // ------------------------------------------------------------------ Soundings: click a Models map (like Tropical Tidbits)
-// Open-Meteo has each model's newest run; the sounding is for the map's valid time from that model (or the closest one it serves).
-const OM_FOR={gfs:["gfs_global","GFS"],gefs:["gfs_global","GFS"],gefsx:["gfs_global","GFS"],aigfs:["gfs_global","GFS","The AI GFS's upper-air profiles aren't served, so this is the GFS."],
-  ifs:["ecmwf_ifs025","ECMWF IFS"],eps:["ecmwf_ifs025","ECMWF IFS"],aifs:["ecmwf_aifs025_single","ECMWF AIFS"],aifsens:["ecmwf_aifs025_single","ECMWF AIFS"],
-  gdps:["gem_global","CMC GDPS"],geps:["gem_global","CMC GDPS"],rgem:["gem_regional","CMC RGEM"],icon:["icon_global","ICON"],hrrr:["ncep_hrrr_conus","HRRR"],
-  rrfs:["ncep_hrrr_conus","HRRR","RRFS profiles aren't served, so this is the HRRR, the closest model."],nbm:["gfs_global","GFS","The National Blend has no upper-air data, so this is the GFS."],aigefs:["gfs_global","GFS"],
-  ukmo:["gfs_global","GFS","The UKMO's upper-air profiles aren't served, so this is the GFS."],gfswave:["gfs_global","GFS"],hafs:["gfs_global","GFS","The hurricane model's profiles aren't served, so this is the GFS."],
-  refs:["ncep_hrrr_conus","HRRR","REFS profiles aren't served, so this is the HRRR, the closest model."],reps:["gem_regional","CMC RGEM","REPS member profiles aren't served, so this is the RGEM, the model the ensemble is built on."]};
+// Our own files (scripts/sound.py): the GFS, from the ground to 100 mb at every US airport, every 3 to 6 hours for 5 days.
+const SND_URL="https://maps.communicatewx.com/snd/gfs/",SND_MI=90,_snd={};
+const sndFile=(tag,st)=>_snd[tag+st]=_snd[tag+st]||fetch(`${SND_URL}${tag}/${st}.json`).then(r=>{if(!r.ok)throw Error("no file "+r.status);return r.json()}).catch(e=>{delete _snd[tag+st];throw e});
+// The profile at the airport nearest to a spot, in the shape the drawings below read: {hourly, elevation, n, mi}. tag: a run, or the newest.
+async function gfsSnd(lat,lon,tag){if(typeof M==="undefined"||!M||!M.ap)M=await loadManifest();
+  const mi=a=>Math.hypot((a.lat-lat)*69,(Math.abs(a.lon-lon)>180?360-Math.abs(a.lon-lon):a.lon-lon)*69*Math.cos(lat*Math.PI/180));
+  const near=Object.entries(M.ap).flatMap(([st,s])=>s.airports.map(a=>({...a,st}))).filter(a=>a.lat!=null).map(a=>({...a,mi:mi(a)})).filter(a=>a.mi<=SND_MI).sort((a,b)=>a.mi-b.mi).slice(0,6);
+  if(!near.length)throw Error("far");
+  tag=tag||(await fetch(SND_URL+"latest.json?t="+Math.floor(Date.now()/3e5)).then(r=>{if(!r.ok)throw Error(r.status);return r.json()})).tag;
+  for(const a of near){const J=await sndFile(tag,a.st),X=J.ap[a.id];if(!X)continue;const run=Date.parse(J.run+"Z"),H={time:J.hours.map(f=>new Date(run+f*36e5).toISOString().slice(0,16))},ws=(u,v)=>Math.hypot(u,v),wd=(u,v)=>(Math.atan2(-u,-v)*180/Math.PI+360)%360;
+    H.surface_pressure=X.s.map(s=>s[0]);H.temperature_2m=X.s.map(s=>s[1]);H.dew_point_2m=X.s.map(s=>s[2]);H.wind_speed_10m=X.s.map(s=>ws(s[3],s[4]));H.wind_direction_10m=X.s.map(s=>wd(s[3],s[4]));
+    SND_P.forEach(p=>{const k=J.levels.indexOf(p),g=f=>J.hours.map((_,i)=>k<0?null:f(i));H[`temperature_${p}hPa`]=g(i=>X.t[i][k]);H[`dew_point_${p}hPa`]=g(i=>X.d[i][k]);H[`wind_speed_${p}hPa`]=g(i=>ws(X.u[i][k],X.v[i][k]));H[`wind_direction_${p}hPa`]=g(i=>wd(X.u[i][k],X.v[i][k]));H[`geopotential_height_${p}hPa`]=g(i=>X.z[i][k])});
+    // the model's ground height, read off the heights around the surface pressure
+    const L=J.levels,ps=X.s[0][0];let k=L.findIndex(p=>p<ps);if(k<0)continue;const z=X.z[0],el=k>0?z[k-1]+(z[k]-z[k-1])*Math.log(L[k-1]/ps)/Math.log(L[k-1]/L[k]):z[0]-8000*Math.log(ps/L[0]);
+    return{hourly:H,elevation:el,n:a.n,mi:Math.round(a.mi),lat:a.lat,lon:a.lon,run}}
+  throw Error("far")}
   // ---- Skew-T log-P
 function skewTView(H,i,j,mname,pt){
     const W=760,Ht=640,Lf=48,Rt=W-70,T0=34,B0=Ht-34,P0=1050,P1=100,y=p=>T0+(Math.log(p)-Math.log(P1))/(Math.log(P0)-Math.log(P1))*(B0-T0);
@@ -61,35 +69,32 @@ function skewTView(H,i,j,mname,pt){
       h("p",{class:"note",text:`${mn} at ${pt[0].toFixed(2)}°, ${pt[1].toFixed(2)}° (model ground ${j.elevation!=null?Math.round(j.elevation*3.281).toLocaleString()+" ft":"?"}). Red: temperature, green: dew point, barbs: wind (kt). Where the lines touch, the air is saturated.`})])])]}
 // host: a box on the page to draw a small one in (the Models page's chart); without it, a window over the page
 window.openSounding=async function(lat,lon,mid,validMs,host){
-  const [om,mname,why]=OM_FOR[mid]||OM_FOR.gfs,pt=[lat,lon];
+  const mname="GFS",why=/^gfs/.test(mid)?"":"Soundings come from the GFS, whichever model the map shows.";let pt=[lat,lon];
   const body=h("div",{class:"sm-body"},[h("p",{class:"note loadmsg",text:"Loading the sounding…"})]),when=h("b",{class:"tl-when"});
   const close=()=>{wrap.remove();removeEventListener("keydown",key)},key=e=>{if(e.key==="Escape")close();if(e.key==="ArrowRight")step(1);if(e.key==="ArrowLeft")step(-1)};
   const prev=h("button",{class:"btn2",text:"◀","aria-label":"Earlier hour",onclick(){step(-1)}}),next=h("button",{class:"btn2",text:"▶","aria-label":"Later hour",onclick(){step(1)}});
   let full=false;try{full=localStorage.getItem("cwx.snd")==="full"}catch(e){}
   const sw=h("div",{class:"seg sm-sw",role:"group","aria-label":"Kind of sounding"},[["Simple",false],["Full",true]].map(([t,v])=>h("button",{type:"button",text:t,"aria-pressed":String(full===v),onclick(){full=v;try{localStorage.setItem("cwx.snd",v?"full":"simple")}catch(e){}sw.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String((b.textContent==="Full")===full)));draw()}})));
+  const head=h("b",{text:mname+" sounding"});
   const wrap=h("div",{class:"sm-wrap",role:"dialog","aria-modal":"true","aria-label":"Sounding",onclick(e){if(e.target===wrap)close()}},[h("div",{class:"sm-box"},[
-    h("div",{class:"sm-head"},[h("b",{text:`${mname} sounding · ${lat.toFixed(2)}°, ${lon.toFixed(2)}°`}),h("button",{class:"sm-x","aria-label":"Close",text:"✕",onclick:close})]),
+    h("div",{class:"sm-head"},[head,h("button",{class:"sm-x","aria-label":"Close",text:"✕",onclick:close})]),
     h("div",{class:"tl-time"},[prev,when,next,sw]),body,
-    h("p",{class:"note"},[why?why+" ":"","Newest run, from ",h("a",{href:"https://open-meteo.com/",target:"_blank",rel:"noopener",text:"Open-Meteo"})," (CC BY 4.0). Tap anywhere else on the map for another spot."])])]);
+    h("p",{class:"note"},[why?why+" ":"","NOAA's GFS at the airport nearest to your spot, out to 5 days. Tap anywhere else on the map for another one."])])]);
   if(host)host.replaceChildren(body);else{document.body.append(wrap);addEventListener("keydown",key)}
   const iso=ms=>new Date(ms).toISOString().slice(0,13)+":00";
   let H=null,j=null,i=0;
   function step(d){if(!H)return;const n=i+d;if(n<0||n>=H.time.length)return;i=n;draw()}
   const small=()=>{const[w0]=skewTView(H,i,j,mname,pt),svg=w0.querySelector("svg"),li=[...w0.querySelectorAll("li")].slice(0,3).map(x=>x.textContent);
-    body.replaceChildren(h("div",{class:"im-snd2"},[svg,h("div",{},[h("h3",{text:"Sounding"}),h("b",{text:new Date(H.time[i]+"Z").toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric"})}),...li.map(t=>h("p",{text:t})),h("p",{class:"im-snd-n",text:`Red: temperature. Green: dew point. ${why||mname+", newest run."} Data: Open-Meteo.`}),h("button",{type:"button",class:"im-sndb",text:"Full sounding",onclick(){window.openSounding(lat,lon,mid,Date.parse(H.time[i]+"Z"))}})])]))};
+    body.replaceChildren(h("div",{class:"im-snd2"},[svg,h("div",{},[h("h3",{text:"Sounding"}),h("b",{text:new Date(H.time[i]+"Z").toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric"})}),...li.map(t=>h("p",{text:t})),h("p",{class:"im-snd-n",text:`Red: temperature. Green: dew point. ${mname} at ${j.n}${j.mi>=3?`, ${j.mi} miles from your spot`:""}.`}),h("button",{type:"button",class:"im-sndb",text:"Full sounding",onclick(){window.openSounding(lat,lon,mid,Date.parse(H.time[i]+"Z"))}})])]))};
   async function draw(){if(!H)return;if(host)return small();wrap.firstChild.classList.toggle("sm-full",full);when.textContent=new Date(H.time[i]+"Z").toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric"});
     prev.disabled=i<=0;next.disabled=i>=H.time.length-1;
-    if(full){try{if(!window.fullSnd)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="sounding.js?v="+(((document.querySelector('script[src*="app.js"]')||{}).src||"").split("?v=")[1]||"");s.onload=ok;s.onerror=no;document.head.append(s)});if(full)body.replaceChildren(fullSnd(omProf(H,i,j.elevation),{title:`${mname} sounding ${lat.toFixed(2)}, ${lon.toFixed(2)} · ${when.textContent}`}));return}catch(e){console.warn("full sounding:",e)}}
+    if(full){try{if(!window.fullSnd)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="sounding.js?v="+(((document.querySelector('script[src*="app.js"]')||{}).src||"").split("?v=")[1]||"");s.onload=ok;s.onerror=no;document.head.append(s)});if(full)body.replaceChildren(fullSnd(omProf(H,i,j.elevation),{title:`${mname} sounding, ${j.n} · ${when.textContent}`}));return}catch(e){console.warn("full sounding:",e)}}
     body.replaceChildren(...skewTView(H,i,j,mname,pt))}
-  try{const v=["temperature","dew_point","wind_speed","wind_direction","geopotential_height"].flatMap(k=>SND_P.map(p=>`${k}_${p}hPa`));
-    const t0=Math.max(Date.now()-6*36e5,validMs-24*36e5),t1=validMs+24*36e5;
-    j=await fetch(`${OM}?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=${v.join(",")},surface_pressure,temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m&models=${om}&wind_speed_unit=kn&timezone=GMT&start_hour=${iso(t0)}&end_hour=${iso(t1)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
-    H=j.hourly;const ok=H.time.map((t,k)=>H.temperature_850hPa[k]!=null);
-    const keep=H.time.map((t,k)=>k).filter(k=>ok[k]);if(!keep.length)throw new Error("no data for that time");
-    const H2={};for(const k in H)H2[k]=keep.map(x=>H[k][x]);H=H2;
+  try{j=await gfsSnd(lat,lon);H=j.hourly;pt=[j.lat,j.lon];head.textContent=`${mname} sounding · ${j.n}`;
+    const last=Date.parse(H.time[H.time.length-1]+"Z");if(validMs>last+3*36e5)throw Error("late");
     i=H.time.reduce((b,t,k)=>Math.abs(Date.parse(t+"Z")-validMs)<Math.abs(Date.parse(H.time[b]+"Z")-validMs)?k:b,0);draw();
     if(host)host.to=ms=>{const T0=H.time.map(t=>Date.parse(t+"Z"));if(ms<T0[0]-54e5||ms>T0[T0.length-1]+54e5)return false;i=T0.reduce((b,t,k)=>Math.abs(t-ms)<Math.abs(T0[b]-ms)?k:b,0);draw();return true}}
-  catch(e){const busy=String(e.message||e)==="429";body.replaceChildren(h("p",{class:"note",text:busy?"The free sounding service is busy right now. Try again in a minute.":`No sounding here for that time. ${mname} may not cover this spot or reach this far ahead.`}))}};
+  catch(e){const w=e.message;body.replaceChildren(h("p",{class:"note",text:w==="far"?"No sounding here: they're made at US airports, and none is within 90 miles.":w==="late"?"No sounding for this hour: they go 5 days ahead.":"The sounding didn't load. Try again in a minute."}))}};
 
 // ------------------------------------------------------------------ Observations (IEM station data, NOHRSC snowfall)
 const OBS_VARS=[["tmpf","Temperature","°F"],["dwpf","Dew point","°F"],["feel","Feels like","°F"],["wind","Wind & gusts","kt"],["max_tmpf","Today's high","°F"],["min_tmpf","Today's low","°F"],
@@ -197,6 +202,20 @@ const CUP27=[["2027-02-13","20:00",1,"Clash at Daytona (exhibition)","Daytona In
   ["2027-10-24","",0,"Phoenix (Chase)","Phoenix Raceway"],["2027-10-31","",0,"YellaWood 500 (Chase)","Talladega Superspeedway"],["2027-11-07","",0,"Xfinity 500 (Chase)","Martinsville Speedway"],
   ["2027-11-14","",0,"Championship Race","Homestead-Miami Speedway"]];
 // a race's start as a UTC time (ET start; Eastern is UTC-5 until Mar 14, 2027 and after Nov 7, 2027, else UTC-4)
+// The Weather Service's own forecast for a track, hour by hour for about 7 days: local times, °F, mph, inches
+const _trk={};
+function trackWx(t){return _trk[t[0]]=_trk[t[0]]||(async()=>{
+  const P=(await nwsJ(`/points/${t[2]},${t[3]}`)).properties,G=(await nwsJ(P.forecastGridData.replace(NWS,""))).properties,tz=P.timeZone;
+  const span=x=>{const[a,d]=x.validTime.split("/"),m=/P(?:(\d+)D)?(?:T(?:(\d+)H)?)?/.exec(d),s=Date.parse(a);return[s,s+((+m[1]||0)*24+(+m[2]||0))*36e5,x.value]};
+  const S=k=>((G[k]||{}).values||[]).map(span),at=(L,ms)=>{const r=L.find(x=>ms>=x[0]&&ms<x[1]);return r?r[2]:null};
+  const f=new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hourCycle:"h23"}),loc=ms=>{const o={};f.formatToParts(ms).forEach(x=>o[x.type]=x.value);return`${o.year}-${o.month}-${o.day}T${o.hour}:00`};
+  const T=S("temperature"),pop=S("probabilityOfPrecipitation"),q=S("quantitativePrecipitation"),g=S("windGust"),sk=S("skyCover"),w=S("weather"),F=c=>c==null?null:c*9/5+32,H={ms:[],time:[],temp:[],pop:[],gust:[],sky:[],code:[]};
+  for(let ms=Math.floor(Date.now()/36e5)*36e5,end=T[T.length-1][1];ms<end;ms+=36e5){const c=at(T,ms);if(c==null)continue;const v=(at(w,ms)||[]).map(x=>x.weather||"").join(),k=at(sk,ms);
+    H.ms.push(ms);H.time.push(loc(ms));H.temp.push(F(c));H.pop.push(at(pop,ms));const u=at(g,ms);H.gust.push(u==null?null:u/1.609);H.sky.push(k);const r=H.pop[H.pop.length-1]||0;H.code.push(r>=35&&/thunder/.test(v)?95:r>=25&&/snow/.test(v)?71:k>=70?3:k>=35?2:0)}
+  if(H.ms.length<24)throw Error("short forecast");
+  const hi=Object.fromEntries(S("maxTemperature").map(x=>[loc(x[0]).slice(0,10),F(x[2])])),day=[...new Set(H.time.map(x=>x.slice(0,10)))].filter(d=>H.time.filter(x=>x.startsWith(d)).length>=(d===H.time[0].slice(0,10)?1:18)).slice(0,7);
+  return{H,day,hi:day.map(d=>hi[d]??Math.max(...H.temp.filter((_,i)=>H.time[i].startsWith(d)))),lo:day.map(d=>Math.min(...H.temp.filter((_,i)=>H.time[i].startsWith(d)))),
+    rain:day.map(d=>q.reduce((n,x)=>n+(loc(x[0]).startsWith(d)?x[2]||0:0),0)/25.4)}})().catch(e=>{delete _trk[t[0]];throw e})}
 const raceStart=r=>{const tm=r[1]||(r[2]?"19:30":"15:00"),dst=r[0]>="2027-03-14"&&r[0]<"2027-11-07";return Date.parse(`${r[0]}T${tm}:00${dst?"-04:00":"-05:00"}`)};
 window.racePage=function(){
   let cur=(()=>{try{return localStorage.getItem("cwx.track")||TRACKS[0][0]}catch(e){return TRACKS[0][0]}})();
@@ -208,37 +227,43 @@ window.racePage=function(){
     const short=n=>n.replace(/ International Speedway| Motor Speedway| Speedway| Raceway| International/,"").replace("Circuit of the Americas","COTA").replace(/ \(Atlanta\)/,"").replace("EchoPark","Atlanta").replace("Homestead-Miami","Homestead");
     const drawPills=()=>pills.replaceChildren(...seen.map(n=>h("button",{text:short(n),"aria-pressed":String(n===cur),onclick(){sel.value=n;cur=n;try{localStorage.setItem("cwx.track",cur)}catch(e){}drawPills();go()}})),h("label",{class:"nl-rcall"},[sel]));
     sel.addEventListener("change",()=>setTimeout(drawPills,0));drawPills();racePage._pills=drawPills;
-    app.append(h("div",{class:"nl-rctitle"},[h("h1",{text:"Race Weather"}),pills]),rhero,top,out,h("div",{class:"nl-rcbot"},[chart72,sched]),omCredit());
+    app.append(h("div",{class:"nl-rctitle"},[h("h1",{text:"Race Weather"}),pills]),rhero,top,out,h("div",{class:"nl-rcbot"},[chart72,sched]),nwsCredit());
     // phone: the three lower cards fold open from their titles (Final phone mockup)
     [out,chart72,sched].forEach(sec=>sec.addEventListener("click",e=>{if(document.documentElement.classList.contains("phone")&&e.target.closest("h2")&&!e.target.closest("button"))sec.classList.toggle("nl-open")}))}
   else app.append(h("h1",{text:"Race Weather"}),h("p",{class:"lede tl-lede",text:"Will it rain at the track? Live radar, the race-day forecast and the next 7 days at every NASCAR track, plus the 2027 Cup schedule."}),
-    h("div",{class:"tl-bar"},[h("label",{class:"selb"},[h("span",{text:"Track"}),sel])]),top,out,sched,omCredit());
-  // small live radar (last 50 minutes, IEM NEXRAD mosaic) centred on the track
+    h("div",{class:"tl-bar"},[h("label",{class:"selb"},[h("span",{text:"Track"}),sel])]),top,out,sched,nwsCredit());
+  // small live radar (the last hour: our smooth radar, or the IEM mosaic) centred on the track
   const radEl=h("div",{class:"rc-radar",role:"region","aria-label":"Live radar near the track"}),radT=h("span",{class:"rc-rt"}),nextEl=h("div",{class:"rc-next"});
   top.append(h("div",{class:"rc-rbox"},[h("div",{class:"rc-rh"},[h("b",{text:"Live radar around the track"}),radT]),radEl,h("a",{class:"rc-rl",href:"radar.html",text:"Full radar ›"})]),nextEl);
   let rmap=null,rlay=[],rk=0,rtimer=0,rgot=false,rdone=false;
   function radar(t){if(!window.L)return;if(!rmap){rmap=L.map(radEl,{zoomControl:false,attributionControl:false,scrollWheelZoom:false});baseMap(rmap);fixSize(rmap,radEl)}
     rmap.setView([t[2],t[3]],7);if(rmap._pin)rmap._pin.remove();rmap._pin=L.circleMarker([t[2],t[3]],{radius:5,color:"#111",weight:2,fillColor:"#f2a900",fillOpacity:1}).addTo(rmap);
-    if(!rlay.length){const m=[50,40,30,20,10,0];rlay=m.map(x=>L.tileLayer(`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913${x?"-m"+String(x).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/3e5)}`,{opacity:0,zIndex:5}).on("tileload",()=>{rgot=true}).on("load",()=>{rdone=true}).addTo(rmap));rlay.ago=m;
-      clearInterval(rtimer);rtimer=setInterval(()=>{if(document.hidden)return;rlay.forEach((l,i)=>l.setOpacity(i===rk?.75:0));const a=rlay.ago[rk];radT.textContent=rdone&&!rgot?"Radar isn't loading right now":a?`${a} min ago`:"Now";rk=(rk+1)%rlay.length},700)}}
+    if(!rtimer){rtimer=1;ownRadar().catch(e=>{console.warn("smooth radar:",e.message);iemRadar()})}}
+  // our own smooth radar (smooth.js) first; the Iowa State tiles when it can't run or has fallen behind
+  async function ownRadar(){let fr=await smoothScans(60),k=fr.length-1,rest=2,off=false;rmap.createPane("rad").style.zIndex=300;
+    const sm=new SmoothRadar({pane:"rad",opacity:.85});sm.addTo(rmap);sm.setFrames(fr);
+    const show=()=>{sm.draw(fr[k].t);radT.textContent=`${Math.max(1,Math.round((Date.now()-fr[k].t)/6e4))} min ago`},
+      stop=()=>{if(off)return;off=true;clearInterval(rtimer);clearInterval(fresh);rmap.removeLayer(sm);iemRadar()},
+      fresh=setInterval(()=>{if(!document.hidden)smoothScans(60).then(f=>{if(off)return;fr=f;k=Math.min(k,f.length-1);sm.setFrames(f)}).catch(()=>{})},3e5);
+    sm.on("lost",stop);sm.on("progress",()=>{if(sm.failed())stop()});show();
+    // the loop runs over the scans that are here already, and rests on the newest
+    rtimer=setInterval(()=>{if(document.hidden)return;const a=sm.start();if(k<fr.length-1)k++;else if(rest-->0)return;else{rest=2;k=a==null?k:Math.max(0,fr.findIndex(f=>f.t>=a))}show()},700)}
+  function iemRadar(){const m=[50,40,30,20,10,0];rlay=m.map(x=>L.tileLayer(`https://iem.weather.im/cache/tile.py/1.0.0/nexrad-n0q-900913${x?"-m"+String(x).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/3e5)}`,{opacity:0,zIndex:5}).on("tileload",()=>{rgot=true}).on("load",()=>{rdone=true}).addTo(rmap));rlay.ago=m;
+      clearInterval(rtimer);rtimer=setInterval(()=>{if(document.hidden)return;rlay.forEach((l,i)=>l.setOpacity(i===rk?.75:0));const a=rlay.ago[rk];radT.textContent=rdone&&!rgot?"Radar isn't loading right now":a?`${a} min ago`:"Now";rk=(rk+1)%rlay.length},700)}
   function nextRace(t){const now=Date.now(),R=CUP27.filter(r=>r[4]===t[0]&&raceStart(r)>now-4*36e5);
     if(!R.length){if(nl)rhero.replaceChildren(h("div",{},[h("span",{class:"nl-rck",text:"Next race · NASCAR Cup"}),h("h2",{text:t[0]}),h("p",{text:"No Cup race at this track on the 2027 schedule."})]));
       nextEl.replaceChildren(h("h3",{text:nl?"Race-day forecast":"Next race"}),h("p",{class:"note",text:"No Cup race at this track on the 2027 schedule."}));return}
     const r=R[0],st=raceStart(r),days=Math.ceil((st-now)/864e5),when=new Date(st);
     const fmt=when.toLocaleString([],{weekday:"long",month:"long",day:"numeric",hour:"numeric",minute:"2-digit",timeZone:"America/New_York"})+" ET";
-    const fc=h("div",{class:"rc-fc"},[h("p",{class:"note"+(days>15?"":" loadmsg"),text:days>15?`Race-day forecast shows up ${days-15} days from now (about 15 days before the race).`:"Loading the race-day forecast…"})]);
+    const fc=h("div",{class:"rc-fc"},[h("p",{class:"note"+(days>7?"":" loadmsg"),text:days>7?`Race-day forecast shows up ${days-7} days from now (a week before the race).`:"Loading the race-day forecast…"})]);
     if(nl){const box=n=>h("div",{class:"nl-rccd"},[h("b",{}),h("span",{text:n})]),cd=h("div",{class:"nl-rccds"},[box("days"),box("hours"),box("min")]);
       const tick=()=>{const ms=Math.max(0,st-Date.now()),v=[Math.floor(ms/864e5),Math.floor(ms/36e5)%24,Math.floor(ms/6e4)%60];cd.querySelectorAll("b").forEach((b,k)=>b.textContent=String(v[k]).padStart(2,"0"))};tick();clearInterval(racePage._cd);racePage._cd=setInterval(tick,30000);
       rhero.replaceChildren(h("div",{},[h("span",{class:"nl-rck",text:"Next race · NASCAR Cup"}),h("h2",{text:r[3]}),h("p",{text:`${r[4]} · ${(r[1]?"":"about ")+fmt}${r[1]?"":" (start time not posted yet)"}`})]),cd)}
     nextEl.replaceChildren(h("h3",{text:nl?"Race-day forecast":"Next race"}),nl?null:h("div",{class:"rc-nn",text:r[3]}),nl?null:h("div",{class:"rc-nw",text:(r[1]?"":"About ")+fmt}),
       r[1]?null:h("p",{class:"note",text:"NASCAR hasn't posted this start time yet. The forecast uses a usual start for now."}),fc,R.length>1?h("p",{class:"note",text:`Also here in 2027: ${R.slice(1).map(x=>x[3]+" ("+new Date(x[0]+"T12:00").toLocaleDateString([],{month:"short",day:"numeric"})+")").join(", ")}`}):null);
-    if(days>15)return;
-    const d0=new Date(st-6*36e5).toISOString().slice(0,13)+":00",d1=new Date(st+6*36e5).toISOString().slice(0,13)+":00",q=`latitude=${t[2]}&longitude=${t[3]}&timezone=GMT&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&start_hour=${d0}&end_hour=${d1}`;
-    Promise.all([fetch(`${OM}?${q}&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,precipitation_probability,cloud_cover&models=best_match`).then(x=>x.json()),
-      fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${q}&hourly=precipitation&models=gfs025,ecmwf_ifs025`).then(x=>x.json()).catch(()=>null)]).then(([D,E])=>{
-      const i=D.hourly.time.findIndex(x=>Date.parse(x+"Z")>=st);if(i<0)throw 0;const span=[i,i+1,i+2,i+3].filter(k=>k<D.hourly.time.length);
-      let pop=null;if(E&&E.hourly){const ks=Object.keys(E.hourly).filter(k=>/^precipitation/.test(k));let w=0,n=0;ks.forEach(k=>{const any=span.some(j=>(E.hourly[k][j]||0)>=.01);if(E.hourly[k][i]!=null){n++;if(any)w++}});pop=n?Math.round(w/n*100):null}
-      const T=Math.round(D.hourly.temperature_2m[i]),G=Math.round(Math.max(...span.map(k=>D.hourly.wind_gusts_10m[k]||0))),C=D.hourly.cloud_cover[i];
+    if(days>7)return;
+    trackWx(t).then(({H})=>{const i=H.ms.findIndex(x=>x+36e5>st);if(i<0)throw 0;const span=[i,i+1,i+2,i+3].filter(k=>k<H.ms.length);
+      const P=span.map(k=>H.pop[k]).filter(v=>v!=null),pop=P.length?Math.max(...P):null,T=Math.round(H.temp[i]),G=Math.round(Math.max(...span.map(k=>H.gust[k]||0))),C=H.sky[i];
       const say=pop==null?"":pop<15?"Dry":pop<35?"Small chance of rain":pop<60?"Rain possible":"Rain likely, delays possible";
       fc.replaceChildren(h("div",{class:"rc-fcg"},[h("div",{},[h("b",{text:`${T}°`}),h("span",{text:"at the green flag"})]),h("div",{},[h("b",{text:pop==null?"–":pop+"%"}),h("span",{text:"chance of rain during the race"})]),
         h("div",{},[h("b",{text:`${G} mph`}),h("span",{text:"top gusts"})]),h("div",{},[h("b",{text:C>=70?"Cloudy":C>=35?"Partly cloudy":"Mostly sunny"}),h("span",{text:"sky"})])]),h("p",{class:"rc-say",text:say}))})
@@ -254,47 +279,42 @@ window.racePage=function(){
         h("span",{class:"rc-lt",text:r[4]}),h("span",{class:"rc-lh",text:r[1]?new Date(raceStart(r)).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"}):"TBA"})])]))))}
   sel.onchange=()=>{cur=sel.value;try{localStorage.setItem("cwx.track",cur)}catch(e){}go()};
   async function go(){const t=TRACKS.find(x=>x[0]===cur)||TRACKS[0];radar(t);nextRace(t);out.replaceChildren(h("p",{class:"note loadmsg",text:"Loading…"}));
-    try{const base=`latitude=${t[2]}&longitude=${t[3]}&timezone=auto&forecast_days=7&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch`;
-      const [E,Dt]=await Promise.all([fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${base}&hourly=precipitation&models=gfs025,ecmwf_ifs025`).then(r=>r.json()),
-        fetch(`${OM}?${base}&hourly=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&models=best_match`).then(r=>r.json())]);
-      const H=Dt.hourly,keys=Object.keys(E.hourly).filter(k=>/^precipitation/.test(k));
-      const pop=E.hourly.time.map((_,i)=>{let w=0,n=0;keys.forEach(k=>{const v=E.hourly[k][i];if(v!=null){n++;if(v>=.01)w++}});return n?Math.round(w/n*100):null});
-      const days=Dt.daily.time.map((d,k)=>{const idx=H.time.map((t2,i)=>t2.startsWith(d)?i:-1).filter(i=>i>=0);
-        const dp=idx.map(i=>pop[E.hourly.time.indexOf(H.time[i])]).filter(v=>v!=null),mx=dp.length?Math.max(...dp):null;
-        const wet=idx.filter(i=>(pop[E.hourly.time.indexOf(H.time[i])]||0)>=40).map(i=>+H.time[i].slice(11,13));
+    try{const{H,day,hi:dHi,lo:dLo,rain}=await trackWx(t);if(t[0]!==cur)return;const pop=H.pop;
+      const days=day.map((d,k)=>{const idx=H.time.map((t2,i)=>t2.startsWith(d)?i:-1).filter(i=>i>=0),dp=idx.map(i=>pop[i]).filter(v=>v!=null),mx=dp.length?Math.max(...dp):null;
+        const wet=idx.filter(i=>(pop[i]||0)>=40).map(i=>+H.time[i].slice(11,13));
         const say=mx==null?"":mx<15?"Dry":mx<35?"Small chance of a shower":mx<60?"Rain possible":"Rain likely";
         return h("article",{class:"rc-day"+(mx>=60?" wet":mx>=35?" maybe":"")},[h("h3",{text:new Date(d+"T12:00").toLocaleDateString([],{weekday:"long",month:"short",day:"numeric"})}),
-          h("div",{class:"rc-t",text:`${Math.round(Dt.daily.temperature_2m_max[k])}° / ${Math.round(Dt.daily.temperature_2m_min[k])}°`}),
+          h("div",{class:"rc-t",text:`${Math.round(dHi[k])}° / ${Math.round(dLo[k])}°`}),
           h("div",{class:"rc-p",text:`${say}${mx!=null?` · ${mx}%`:""}`}),
           wet.length?h("div",{class:"rc-w",text:`Wettest hours: ${hrs(wet)}`}):null,
-          h("div",{class:"rc-x",text:`Model rain total: ${(Dt.daily.precipitation_sum[k]||0).toFixed(2)} in`})])});
+          h("div",{class:"rc-x",text:`Rain: ${rain[k].toFixed(2)} in`})])});
       // hourly strip for the next 72 hours
-      const now=Date.now(),hh=H.time.map((t2,i)=>i).filter(i=>Date.parse(H.time[i])>=now-36e5).slice(0,72);
+      const now=Date.now(),hh=H.time.map((t2,i)=>i).filter(i=>H.ms[i]>=now-36e5).slice(0,72);
       const W=1000,Ht=210,Lf=36,Rt=W-10,X=k=>Lf+k/(hh.length-1)*(Rt-Lf),svg=S_("svg",{viewBox:`0 0 ${W} ${Ht}`,class:"mchart",role:"img","aria-label":"Rain chance by hour"});
       const dk=dark(),ink=dk?"#dde3ea":"#1b2430";
-      hh.forEach((i,k)=>{const p=pop[E.hourly.time.indexOf(H.time[i])]||0;svg.append(S_("rect",{x:X(k)-5,y:150-p*1.3,width:10,height:p*1.3,fill:p>=60?"#1d4fb8":p>=35?"#3a86e0":"#9cc7f2"}));
+      hh.forEach((i,k)=>{const p=pop[i]||0;svg.append(S_("rect",{x:X(k)-5,y:150-p*1.3,width:10,height:p*1.3,fill:p>=60?"#1d4fb8":p>=35?"#3a86e0":"#9cc7f2"}));
         if(H.time[i].endsWith("T00:00")||k===0)svg.append(T_(X(k),172,new Date(H.time[i]).toLocaleDateString([],{weekday:"short"}),"start",12,ink),S_("line",{x1:X(k),x2:X(k),y1:10,y2:152,stroke:ink,"stroke-opacity":.2}));
         if(+H.time[i].slice(11,13)%6===0)svg.append(T_(X(k),190,(+H.time[i].slice(11,13)%12||12)+(+H.time[i].slice(11,13)<12?"a":"p"),"mid",10,ink))});
       [0,50,100].forEach(v=>svg.append(T_(Lf-4,150-v*1.3+4,v+"%","end",10,ink)));
       if(nl){const ico=(c,p)=>c>=71&&c<=77||c===85||c===86?"🌨️":c>=95?"⛈️":(p||0)>=60?"🌧️":(p||0)>=35?"🌦️":c>=3?"☁️":c>=2?"⛅":"☀️";
-        const tiles=Dt.daily.time.map((d,k)=>{const idx=H.time.map((t2,i)=>t2.startsWith(d)?i:-1).filter(i=>i>=0),dp=idx.map(i=>pop[E.hourly.time.indexOf(H.time[i])]).filter(v=>v!=null),mx=dp.length?Math.max(...dp):null;
-          const wc=Math.max(...idx.filter(i=>{const hr=+H.time[i].slice(11,13);return hr>=8&&hr<=20}).map(i=>H.weather_code[i]||0),0);
-          return h("div",{class:"nl-rcd",title:`${(Dt.daily.precipitation_sum[k]||0).toFixed(2)} in of rain in the models`},[h("span",{class:"nl-rcdn",text:k?new Date(d+"T12:00").toLocaleDateString([],{weekday:"short"}):"Today"}),
-            h("span",{class:"nl-rcdi",text:ico(wc,mx)}),h("span",{class:"nl-rcdt"},[h("b",{text:Math.round(Dt.daily.temperature_2m_max[k])+"°"})," ",h("i",{text:Math.round(Dt.daily.temperature_2m_min[k])+"°"})]),
+        const tiles=day.map((d,k)=>{const idx=H.time.map((t2,i)=>t2.startsWith(d)?i:-1).filter(i=>i>=0),dp=idx.map(i=>pop[i]).filter(v=>v!=null),mx=dp.length?Math.max(...dp):null;
+          const wc=Math.max(...idx.filter(i=>{const hr=+H.time[i].slice(11,13);return hr>=8&&hr<=20}).map(i=>H.code[i]),0);
+          return h("div",{class:"nl-rcd",title:`${rain[k].toFixed(2)} in of rain or melted snow`},[h("span",{class:"nl-rcdn",text:k?new Date(d+"T12:00").toLocaleDateString([],{weekday:"short"}):"Today"}),
+            h("span",{class:"nl-rcdi",text:ico(wc,mx)}),h("span",{class:"nl-rcdt"},[h("b",{text:Math.round(dHi[k])+"°"})," ",h("i",{text:Math.round(dLo[k])+"°"})]),
             h("span",{class:"nl-rcdp",text:mx==null?"":mx+"% rain"})])});
         out.replaceChildren(h("h2",{text:"Next 7 days at the track"}),h("div",{class:"nl-rcds"},tiles));
         // next 72 hours: temperature line over rain-chance bars
-        const tv=hh.map(i=>H.temperature_2m[i]),lo=Math.floor(Math.min(...tv)/10)*10,hi=Math.ceil(Math.max(...tv)/10)*10||lo+10,W2=600,H2=230,L2=34,R2=W2-8,Y=v=>20+(1-(v-lo)/((hi-lo)||10))*110,X2=k=>L2+k/(hh.length-1)*(R2-L2);
+        const tv=hh.map(i=>H.temp[i]),lo=Math.floor(Math.min(...tv)/10)*10,hi=Math.ceil(Math.max(...tv)/10)*10||lo+10,W2=600,H2=230,L2=34,R2=W2-8,Y=v=>20+(1-(v-lo)/((hi-lo)||10))*110,X2=k=>L2+k/(hh.length-1)*(R2-L2);
         const g=S_("svg",{viewBox:`0 0 ${W2} ${H2}`,class:"nl-rcsvg",role:"img","aria-label":"Temperature and rain chance, next 72 hours"});
         for(let v=lo;v<=hi;v+=10)g.append(S_("line",{x1:L2,x2:R2,y1:Y(v),y2:Y(v),stroke:ink,"stroke-opacity":.12}),T_(L2-4,Y(v)+4,v+"°","end",11,ink));
-        hh.forEach((i,k)=>{const p=pop[E.hourly.time.indexOf(H.time[i])]||0;if(p)g.append(S_("rect",{x:X2(k)-2.5,y:195-p*.5,width:5,height:p*.5,rx:2,fill:p>=60?"#1d4fb8":p>=35?"#3a86e0":"#9cc7f2"}));
+        hh.forEach((i,k)=>{const p=pop[i]||0;if(p)g.append(S_("rect",{x:X2(k)-2.5,y:195-p*.5,width:5,height:p*.5,rx:2,fill:p>=60?"#1d4fb8":p>=35?"#3a86e0":"#9cc7f2"}));
           if(H.time[i].endsWith("T00:00")&&k)g.append(S_("line",{x1:X2(k),x2:X2(k),y1:14,y2:196,stroke:ink,"stroke-opacity":.25,"stroke-dasharray":"3 4"}),T_(X2(k)+4,214,new Date(H.time[i]).toLocaleDateString([],{weekday:"short"}),"start",12,ink))});
-        g.append(S_("path",{d:hh.map((i,k)=>(k?"L":"M")+X2(k).toFixed(1)+","+Y(H.temperature_2m[i]).toFixed(1)).join(""),fill:"none",stroke:"#d9662e","stroke-width":3,"stroke-linejoin":"round"}));
-        chart72.replaceChildren(h("h2",{text:"Next 72 hours"}),h("div",{class:"nl-rcbox"},[g]),h("p",{class:"note",text:"Orange line: temperature. Blue bars: chance of rain, from 82 GFS and Euro ensemble runs."}));
+        g.append(S_("path",{d:hh.map((i,k)=>(k?"L":"M")+X2(k).toFixed(1)+","+Y(H.temp[i]).toFixed(1)).join(""),fill:"none",stroke:"#d9662e","stroke-width":3,"stroke-linejoin":"round"}));
+        chart72.replaceChildren(h("h2",{text:"Next 72 hours"}),h("div",{class:"nl-rcbox"},[g]),h("p",{class:"note",text:"Orange line: temperature. Blue bars: chance of rain or snow. Times are local to the track."}));
         return}
       out.replaceChildren(h("h2",{text:`${t[0]} · ${t[1]}`}),h("div",{class:"rc-days"},days),h("h3",{text:"Chance of rain, next 72 hours"}),svg,
-        h("p",{class:"note",text:"Chance of rain = the share of 82 ensemble runs (GFS and Euro ensembles) with at least .01 in that hour. Times are local to the track."}))}
-    catch(e){if(nl)chart72.replaceChildren();out.replaceChildren(h("p",{class:"note",text:"Couldn't load the forecast right now. Open-Meteo, the free service it comes from, may be busy; try again in a little while."}))}}
+        h("p",{class:"note",text:"Chance of rain or snow from the National Weather Service. Times are local to the track."}))}
+    catch(e){console.warn("race forecast:",e);if(nl)chart72.replaceChildren();out.replaceChildren(h("p",{class:"note",text:"Couldn't load the forecast right now. The National Weather Service may be busy; try again in a little while."}))}}
   const hrs=a=>{const r=[];let s=a[0],p=a[0];for(const x of a.slice(1)){if(x===p+1){p=x;continue}r.push([s,p]);s=p=x}r.push([s,p]);const f=x=>`${x%12||12}${x<12?"am":"pm"}`;return r.map(([s2,e])=>s2===e?f(s2):`${f(s2)}–${f((e+1)%24)}`).join(", ")};
   go()};
 

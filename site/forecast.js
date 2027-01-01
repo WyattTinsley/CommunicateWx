@@ -28,7 +28,7 @@ async function forecastPage(){
   function officialBox(apo){
     const nowB=h("div",{class:"yw-now"},[h("h3",{text:"Right now"}),h("p",{class:"al-none loadmsg",text:"Loading…"})]),alB=h("div",{class:"yw-alerts"},[h("h3",{text:"Official alerts"}),h("p",{class:"al-none loadmsg",text:"Loading…"})]);
     nwsObs(apo).then(o=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(o,apo.n,apo))).catch(()=>nowB.replaceChildren(h("h3",{text:"Right now"}),obsCard(null)));
-    nwsAlerts(apo.lat,apo.lon,apo).then(L=>alB.replaceChildren(h("h3",{text:"Official alerts"}),alertList(L,apo.n),typeof almBox==="function"?almBox(apo):null)).catch(()=>alB.replaceChildren(h("h3",{text:"Official alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})));
+    nwsAlerts(apo.lat,apo.lon,apo).then(L=>alB.replaceChildren(h("h3",{text:"Official alerts"}),alertList(L,apo.n,apo.tz),typeof almBox==="function"?almBox(apo):null)).catch(()=>alB.replaceChildren(h("h3",{text:"Official alerts"}),h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Try again in a minute."})));
     return h("div",{class:"yw-grid fc-nws yourwx"},[nowB,alB])}
   const eurl=(m,tag,p)=>`${m.base}/ens/${m.id}/${tag}/${p}?v=${encodeURIComponent(tag===m.ensmeteo.tag?(m.v||tag):tag)}`;
   const J=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
@@ -86,6 +86,7 @@ async function forecastPage(){
     // precipitation in the hour ending at t (in): 1 h value where the model has it, else its 3/6 h bucket spread evenly
     const precip=(s,t)=>{const i=s.hrs.findIndex(x=>x>=t);if(i<0)return null;
       if(s.v.p1&&s.hrs[i]===t&&s.v.p1[i]!=null&&(i===0||s.hrs[i]-s.hrs[i-1]<=36e5))return s.v.p1[i];
+      const Q=s.v.p1&&s.v.qpft;if(Q&&i>0&&Q[i]!=null&&Q[i-1]!=null)return Math.max(0,Q[i]-Q[i-1])/((s.hrs[i]-s.hrs[i-1])/36e5);   // a 3-hour step: the running total's share
       const b=s.v.apcp||s.v.p1;if(!b||b[i]==null||i===0)return null;return b[i]/Math.max(1,(s.hrs[i]-s.hrs[i-1])/36e5)};
     // ensembles: share of members with 0.01"+ in the 6 h bucket containing the hour
     const ensChance=t=>{const v=[];ens.forEach(e=>{if(!e.q||!e.q.ap[e.id])return;const tg=e.m.ensmeteo.tag,r0=Date.UTC(+tg.slice(0,4),+tg.slice(4,6)-1,+tg.slice(6,8),+tg.slice(8,10));
@@ -316,7 +317,7 @@ async function forecastPage(){
       h("ul",{},alerts.map(a=>h("li",{text:a.t}))),h("p",{class:"note",text:"This is a model outlook, not an official warning. Official National Weather Service alerts are shown above."})]):null;
     // official National Weather Service: what it's doing at the airport right now, and any watches or warnings for the town
     const apo0=(M&&M.ap?Object.values(M.ap).flatMap(s=>s.airports):[]).find(x=>x.id===ap),apo=apo0&&{...apo0,tz,...(a.place?{n:a.n,lat:a.lat,lon:a.lon,place:a.place}:{})};
-    const nws=apo?officialBox(apo):null,afd=apo&&typeof afdBox==="function"?h("div",{class:"fc-nwswrap"},[afdBox(apo)]):null;
+    const nws=apo?officialBox({...apo,tz}):null,afd=apo&&typeof afdBox==="function"?h("div",{class:"fc-nwswrap"},[afdBox({...apo,tz})]):null;
     let hourly=null;try{hourly=hourlyBox(dets,ens,tz,hrly||[])}catch(e){console.warn("hourly forecast:",e)}
     const dg=h("div",{class:"dgrid"},cards.filter(Boolean).slice(0,7));dg.addEventListener("click",e=>{const c=e.target.closest(".dcard");if(!c||e.target.closest("p"))return;const o=c.classList.toggle("nl-open");c.querySelector(".dmore").setAttribute("aria-expanded",String(o))});
     let plans=null;try{plans=outdoorBox(outdoor.slice(0,7))}catch(e){console.warn("outdoor plans:",e)}
@@ -353,29 +354,30 @@ const inTxt=v=>v<.05?"0":v<10?v.toFixed(1):String(Math.round(v)),waterTxt=v=>v<.
 // The next spell of rain, snow or ice, hour by hour, from one hourly model (never two spliced together).
 // A model whose hours stop in the middle of the spell gives way to one that sees the end of it.
 function precipStory(dets,hrly){
-  const now=Date.now(),read=s=>{const V=s.v;if(!V.p1)return null;const last=s.hrs[s.hrs.length-1];let ty=0;const hrs=[];
-    s.hrs.forEach((t,i)=>{if(t<=now||i>0&&t-s.hrs[i-1]>36e5)return;const p=V.p1[i];if(p==null)return;const T=V.t2m?V.t2m[i]:null;
+  const now=Date.now(),read=s=>{const V=s.v;if(!V.p1)return null;let ty=0;const hrs=[];
+    // the HRRR goes to 3-hour steps after hour 18: p1 is only the last hour of the step there, so the rain comes from the running total, shared out evenly like snow and ice
+    s.hrs.forEach((t,i)=>{const g=i>0?Math.round((t-s.hrs[i-1])/36e5):1;if(t<=now||g>3)return;const Q=V.qpft,p=g>1?Q&&Q[i]!=null&&Q[i-1]!=null?Math.max(0,Q[i]-Q[i-1])/g:null:V.p1[i];if(p==null)return;const T=V.t2m?V.t2m[i]:null;
       const k=V.ty&&V.ty[i]!=null?V.ty[i]:null;ty=k??(p>=.005&&hrs.length&&hrs[hrs.length-1].p>=.005?ty:T!=null&&T<=33?1:0);
-      const step=(k,a=V[k])=>a&&a[i]!=null&&i>0&&a[i-1]!=null?Math.max(0,a[i]-a[i-1]):0;
-      hrs.push({t,p,ty,s:step("snow"),z:step("zr"),T})});
+      const step=(k,a=V[k])=>a&&a[i]!=null&&i>0&&a[i-1]!=null?Math.max(0,a[i]-a[i-1])/g:0;
+      for(let n=g-1;n>=0;n--)if(t-n*36e5>now)hrs.push({t:t-n*36e5,p,ty,s:step("snow"),z:step("zr"),T})});
     // spells: wet hours no more than 3 dry hours apart; the first one worth talking about
-    let ev=null;for(let i=0;i<hrs.length&&!(ev&&ev.done);i++){if(hrs[i].p<.005)continue;let j=i;for(let k=i+1;k<hrs.length&&k-j<=3;k++)if(hrs[k].p>=.005)j=k;
+    if(!hrs.length)return null;const last=hrs[hrs.length-1].t;let ev=null;for(let i=0;i<hrs.length&&!(ev&&ev.done);i++){if(hrs[i].p<.005)continue;let j=i;for(let k=i+1;k<hrs.length&&k-j<=3;k++)if(hrs[k].p>=.005)j=k;
       const H=hrs.slice(i,j+1),q=H.reduce((a,x)=>a+x.p,0),sn=H.reduce((a,x)=>a+x.s,0),z=H.reduce((a,x)=>a+x.z,0);
       if(q>=.03||sn>=.2||z>=.01)ev={done:true,s,H,q,sn,z,t0:H[0].t-36e5,t1:H[H.length-1].t,cut:last-H[H.length-1].t<2*36e5};i=j}
     return{s,hrs,ev,last}};
   const R=FC.hours(dets,hrly).fine.map(read).filter(r=>r&&r.hrs.length>=6);if(!R.length)return null;
   const pick=R.find(r=>r.ev&&!r.ev.cut)||R.filter(r=>r.ev).sort((a,b)=>b.last-a.last)[0];
-  if(!pick)return{dry:true,until:Math.max(...R.map(r=>r.last)),src:R.reduce((a,b)=>b.last>a.last?b:a).s};
+  if(!pick)return{dry:true,trace:R.some(r=>r.hrs.some(x=>x.p>=.005)),until:Math.max(...R.map(r=>r.last)),src:R.reduce((a,b)=>b.last>a.last?b:a).s};
   const seg=(H)=>{const L=[];H.forEach(x=>{const k=x.p>=.005?x.ty:-1,l=L[L.length-1];if(l&&l.k===k)l.b=x.t;else L.push({k,a:x.t-36e5,b:x.t})});return L};
   // the changes worth saying out loud: skip dry gaps, and one-hour flickers when the spell is long
   const talk=ev=>{let L=seg(ev.H).filter(x=>x.k>=0);if(ev.H.length>6&&L.length>2)L=L.filter((x,i)=>x.b-x.a>36e5||i===0);const o=[];L.forEach(x=>{const l=o[o.length-1];if(l&&l.k===x.k)l.b=x.b;else o.push({...x})});return o};
-  const ev=pick.ev,other=R.find(r=>r!==pick&&r.last>=Math.min(ev.t1,ev.t0+6*36e5)&&r.hrs[0].t<=ev.t0+2*36e5);
+  const ev=pick.ev,other=R.find(r=>r.s.name!==pick.s.name&&r.last>=Math.min(ev.t1,ev.t0+6*36e5)&&r.hrs[0].t<=ev.t0+2*36e5);
   return{...ev,src:pick.s,hrs:pick.hrs,seg,talk:talk(ev),other:other?{src:other.s,ev:other.ev,talk:other.ev?talk(other.ev):[]}:null}}
 function storyWords(S,tz){
   const now=Date.now(),day=t=>FC.dayKey(t,tz),clock=t=>new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric"}).format(new Date(t));
   // the weekday is only said when the hour alone could be misread (more than 14 hours away)
   const at=t=>clock(t)+(t-now>14*36e5&&day(t)!==day(now)?" "+new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"long"}).format(new Date(t)):"");
-  if(S.dry)return{at,clock,say:S.but?`The newest hourly model stays dry through ${at(S.until)}, but the full set of model runs puts the chance of ${S.but.view.snowy?"snow":"rain"} ${S.but.i===0?"today":S.but.i===1?"tomorrow":"on "+S.but.label} at ${Math.round(S.but.view.chance*100)}%.`:`No rain, snow or ice through ${at(S.until)}.`};
+  if(S.dry)return{at,clock,say:S.but?`The newest hourly model ${S.trace?"shows no more than a trace":"stays dry"} through ${at(S.until)}, but the full set of model runs puts the chance of ${S.but.view.snowy||/snow/i.test(S.but.view.kind)?"snow":"rain"} ${S.but.i===0?"today":S.but.i===1?"tomorrow":"on "+S.but.label} at ${Math.round(S.but.view.chance*100)}%.`:`${S.trace?"No more than a trace of rain or snow":"No rain, snow or ice"} through ${at(S.until)}.`};
   const L=S.talk,nm=k=>PT[k][0].toLowerCase(),on=S.t0<=now+36e5,cap=t=>t[0].toUpperCase()+t.slice(1),end=S.cut?"":at(S.t1),after=`is still falling at ${at(S.t1)}, as far as this model goes`;
   if(L.length===1)return{at,clock,say:cap(on?`${nm(L[0].k)} ${S.cut?after:"ends by "+end}.`:`${nm(L[0].k)} from ${at(S.t0)}${S.cut?", and it "+after:" to "+end}.`)};
   const mid=L.slice(1,4).map((x,i)=>`${i===0?"changes":"then"} to ${nm(x.k)} around ${at(x.a)}`).join(", ");
@@ -507,7 +509,7 @@ async function sharePanel(box,o,a,tz,name){
 const N0Q_PAL="85718f85728f86738d87758b87768b887789897987897a878a7b858b7d848b7e848c7f828d81808d82808e837e8f847c8f857c90877b918879918979928b77938d759691539894579b975b9d9a60a09d64a3a068a5a36da8a671aaa976adac7ab0af7eb2b283b7b88cbabb90bdbe94bfc199c2c49dc4c7a2c7caa6cacdaaccd0afd2d4b4cfd2b4c9ccb4c6c9b4c3c7b4c0c4b4bdc1b4b9beb4b6bbb4b3b9b4b0b6b4adb3b4aab0b4a4abb4a0a8b49da5b49aa2b497a0b4949db4919ab4949bb59098b48c95b38892b2808cb07c89af7886ae7483ac7080ab6c7daa6779a96376a85f73a75b70a6576da44f67a24b64a14761a0435e9f415b9e4361a24568a6486faa4a76ae4d7db24f84b6518bbb5699c3599fc75ba6cb5eadcf60b4d462bbd865c2dc67c9e06ad0e46fd6e868d6d759d6b352d6a24bd69043d67e3cd66d35d65b11d51811d11710cd1710c81610";
 // Four radar pictures (now, 10, 20 and 30 minutes ago) around the town, as dBZ on a 256 x 256 grid of about half a mile
 async function radarAround(lat,lon){
-  const RT="https://mesonet.agron.iastate.edu/",Z=7,N=2**Z,x=(lon+180)/360*N*256,y=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*N*256,x0=Math.floor(x)-128,y0=Math.floor(y)-128;
+  const RT="https://iem.weather.im/",Z=7,N=2**Z,x=(lon+180)/360*N*256,y=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*N*256,x0=Math.floor(x)-128,y0=Math.floor(y)-128;
   const meta=await fetch(`${RT}data/gis/images/4326/USCOMP/n0q_0.json?t=${Math.floor(Date.now()/6e4)}`).then(r=>r.json()),valid=Date.parse(meta.meta.valid);
   if(!(Date.now()-valid<25*6e4))throw new Error("radar is late");
   const pal=new Map();for(let i=0;i*6<N0Q_PAL.length;i++)pal.set(parseInt(N0Q_PAL.substr(i*6,6),16),-32+i*.5);const top=-32+N0Q_PAL.length/12;

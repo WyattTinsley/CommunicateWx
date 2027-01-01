@@ -1,8 +1,8 @@
 // Version stamp of this script (the build adds ?v=). If a newer site has gone live since this page was opened,
 // refresh once so an old page never runs against new data.
 const APPV=(()=>{try{return new URL(document.currentScript.src).searchParams.get("v")||""}catch(e){return""}})();
-// GitHub Pages has no /app/ (extra slash): its 404 page loads this script, so send people on to the app page.
-if(location.pathname==="/app/")location.replace("/app"+location.search);
+// GitHub Pages has no /app/ or /radar/ (extra slash): its 404 page loads this script, so send people on without the slash.
+if(document.body&&document.body.dataset.nf&&/^\/[\w-]+(\.html)?\/$/.test(location.pathname))location.replace(location.pathname.slice(0,-1)+location.search+location.hash);
 // One look for everyone (the old look and ?look=old were retired Dec 19, 2026)
 try{localStorage.removeItem("cwx.look")}catch(e){}
 document.documentElement.classList.add("nl");if(!document.getElementById("nlcss")){const l=document.createElement("link");l.rel="stylesheet";l.href="newlook.css?v="+APPV;document.head.append(l)}
@@ -190,7 +190,7 @@ function shell(){
 }
 // A thin legal strip at the bottom of every page except Home (Home has its own footer) and the about/terms/privacy pages' own text
 function legalFoot(){if(D.page==="home"||document.querySelector(".sitelegal"))return;
-  document.body.append(h("footer",{class:"sitelegal"},[h("span",{text:"© 2026 CommunicateWeather · Not an official forecast: for warnings, see the "}),h("a",{href:"https://www.weather.gov/",rel:"noopener",text:"National Weather Service"}),h("span",{text:" · "}),h("a",{href:"terms.html",text:"Terms"}),h("span",{text:" · "}),h("a",{href:"privacy.html",text:"Privacy"}),h("span",{text:" · "}),h("a",{href:"about.html#legal",text:"Data credits"})]))}
+  document.body.append(h("footer",{class:"sitelegal"},[h("span",{text:"© "+new Date().getFullYear()+" CommunicateWeather · Not an official forecast: for warnings, see the "}),h("a",{href:"https://www.weather.gov/",rel:"noopener",text:"National Weather Service"}),h("span",{text:" · "}),h("a",{href:"terms.html",text:"Terms"}),h("span",{text:" · "}),h("a",{href:"privacy.html",text:"Privacy"}),h("span",{text:" · "}),h("a",{href:"about.html#legal",text:"Data credits"})]))}
 function ticker(){
   const t=document.getElementById("tick");if(!M){t.textContent="Waiting for first data build";return}
   const L=M.latest||{};
@@ -915,7 +915,11 @@ const FC={
         const old=await J(`${runBase(m,pv)}/${a.st}.json`).then(D=>({m,D,A:D.airports[a.id],older:pv,newer:m.tag})).catch(()=>null);
         return old&&old.A&&(!cur||!cur.A||covEnd(old.D)>covEnd(cur.D))?old:cur})),
       // hour-by-hour short-range models (HRRR, RRFS): CONUS airports only
-      Promise.all(MS.filter(m=>m.hourly&&m.hourly.length).map(m=>J(file(m)).then(X=>({m,X,A:X.airports[a.id]})).catch(()=>null)))]);
+      // While a new run is still coming in (or is one of the HRRR's 18-hour runs), the newest older run that reaches further fills in behind it.
+      Promise.all(MS.filter(m=>m.hourly&&m.hourly.length).map(async m=>{const now=Date.now(),cur=await J(file(m)).then(X=>({m,X,A:X.airports[a.id]})).catch(()=>null),out=[cur];
+        if(!cur||covEnd(cur.X)<now+36*36e5){const t=(m.mruns||[]).find(t=>t<(m.tag||"")&&(m.id!=="hrrr"||+t.slice(8)%6===0)),o=t&&await J(`${runBase(m,t)}/${a.st}.json`).then(X=>({m,X,A:X.airports[a.id],older:t})).catch(()=>null);
+          if(o&&(!cur||covEnd(o.X)>covEnd(cur.X)))out.push(o)}
+        return out})).then(L=>L.flat())]);
     return{dets:dets.filter(x=>x&&x.A),hrly:hrly.filter(x=>x&&x.A)}},
   pct:(a,q)=>{const s=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y);if(!s.length)return null;const i=(s.length-1)*q,lo=Math.floor(i);return s[lo]+(s[Math.min(lo+1,s.length-1)]-s[lo])*(i-lo)},
   med:a=>FC.pct(a,.5),
@@ -923,7 +927,7 @@ const FC={
   hourOf:(ms,tz)=>+new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric",hourCycle:"h23"}).format(new Date(ms)),
   // Hour by hour: the newest hourly model that covers the hour (HRRR, then RRFS); after those run out, the middle of the global models.
   hours(dets,hrly){
-    const series=(m,X,A)=>{const r0=Date.parse(X.run+"Z");return{name:m.name,init:m.init,r0,hrs:X.hours.map(f=>r0+f*36e5),v:A.v,step:X.hours.length>1?Math.min(...X.hours.slice(1).map((f,i)=>f-X.hours[i])):6}};
+    const series=(m,X,A)=>{const r0=Date.parse(X.run+"Z");return{name:m.name,init:X.run.slice(11,13)+"Z",r0,hrs:X.hours.map(f=>r0+f*36e5),v:A.v,step:X.hours.length>1?Math.min(...X.hours.slice(1).map((f,i)=>f-X.hours[i])):6}};
     const fine=hrly.slice().sort((x,y)=>(x.m.id==="hrrr"?0:1)-(y.m.id==="hrrr"?0:1)||Date.parse(y.X.run)-Date.parse(x.X.run)).map(d=>series(d.m,d.X,d.A)),glob=dets.map(d=>series(d.m,d.D,d.A));
     // a value at time t: exact hour, or straight-line between the two nearest hours of that model (no more than 6 h apart)
     const at=(s,k,t)=>{const a=s.v[k];if(!a)return null;const i=s.hrs.findIndex(x=>x>=t);if(i<0)return null;if(s.hrs[i]===t)return a[i];if(i===0)return null;
@@ -968,16 +972,17 @@ const FC={
     days.forEach(d=>{if(d.es.length>=20)d.snE=FC.med(d.es)})},
   // The week in a sentence or two, from those same daily numbers
   sentence(days,tz){
-    const L=days.slice(0,7).filter(d=>d.hi!=null).map(d=>({k:d.key,i:d.i,hi:d.hi,q:d.q||0,s:(d.snE??d.sn)||0,any:d.any||0,ms:d.ms}));if(L.length<4)return"";
-    const HOL={"12-24":"Christmas Eve","12-25":"Christmas Day","12-31":"New Year's Eve","01-01":"New Year's Day","07-04":"the Fourth of July","11-26":"Thanksgiving"};
-    const name=d=>HOL[d.k.slice(5)]||(d.i===0?"today":d.i===1?"tomorrow":new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"long"}).format(new Date(d.ms)));
+    // the same seven days as the day cards: in the evening today has no high any more, so the week starts tomorrow. any: the card's own chance where there is one
+    const L=days.filter(d=>d.hi!=null).slice(0,7).map(d=>({k:d.key,i:d.i,hi:d.hi,q:d.q||0,s:(d.snE??d.sn)||0,any:(d.view?d.view.chance:d.any)||0,ms:d.ms}));if(L.length<4)return"";
+    const HOL={"12-24":"Christmas Eve","12-25":"Christmas Day","12-31":"New Year's Eve","01-01":"New Year's Day","07-04":"the Fourth of July"},thanks=k=>/-11-2[2-8]$/.test(k)&&new Date(k+"T12:00Z").getUTCDay()===4?"Thanksgiving":"";
+    const name=d=>HOL[d.k.slice(5)]||thanks(d.k)||(d.i===0?"today":d.i===1?"tomorrow":new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"long"}).format(new Date(d.ms)));
     const cap=t=>t[0].toUpperCase()+t.slice(1),range=v=>{const a=Math.round(Math.min(...v)),b=Math.round(Math.max(...v));return b-a<3?`near ${b}°`:`from ${a}° to ${b}°`};
     const bits=[],inSpan=new Set(),wet=L.findIndex(d=>d.q>=.25||d.s>=1);
     if(wet>=0){let j=wet;while(j+1<L.length&&(L[j+1].q>=.1||L[j+1].s>=.5))j++;const span=L.slice(wet,j+1);span.forEach(d=>inSpan.add(d.k));const q=span.reduce((x,d)=>x+d.q,0),sn=span.reduce((x,d)=>x+d.s,0);
       const kind=sn>=1&&sn>=q*5?"Snow":sn>=1?"Rain and snow":"Rain";
       bits.push(`${kind} ${name(L[wet])}${j>wet?` into ${name(L[j])}`:""}: about ${kind==="Snow"?Math.round(sn)+" in of snow":q.toFixed(2)+" in"}${kind==="Rain and snow"?` (${Math.round(sn)} in of snow possible)`:""}, with highs ${range(span.map(d=>d.hi))}.`)}
     else{const bit=L.filter(d=>d.q>=.03||d.s>=.3||d.any>=.3);      // no big day, but don't call a week with a wet day "dry"
-      if(bit.length){const d=bit.reduce((x,y)=>y.q>x.q||(y.q===x.q&&y.any>x.any)?y:x);inSpan.add(d.k);bits.push(`Mostly dry this week. The best chance of ${d.hi<=34||d.s>=.5?"light snow":"light rain"} is ${name(d)}. Highs ${range(L.map(d=>d.hi))}.`)}
+      if(bit.length){const d=bit.reduce((x,y)=>y.any-x.any>.05||(y.any>=x.any-.05&&y.q>x.q)?y:x);inSpan.add(d.k);bits.push(`${d.any>=.5?"Only light amounts this week.":"Mostly dry this week."} The best chance of ${d.hi<=34||d.s>=.5?"light snow":"light rain"} is ${name(d)}. Highs ${range(L.map(d=>d.hi))}.`)}
       else bits.push(`${L.some(d=>d.any>0)?"Mostly dry":"Dry"} for the week ahead, with highs ${range(L.map(d=>d.hi))}.`)}
     const hol=L.find(d=>HOL[d.k.slice(5)]&&!inSpan.has(d.k)),hot=L.reduce((x,d)=>d.hi>x.hi?d:x),cold=L.reduce((x,d)=>d.hi<x.hi?d:x);
     if(hol)bits.push(`${cap(name(hol))}: ${hol.hi<hot.hi-6?"cooler, ":hol.hi>cold.hi+6?"milder, ":""}around ${Math.round(hol.hi)}°${hol.q>=.1?" with some rain or snow":""}.`);
@@ -1039,7 +1044,7 @@ function myTown(){const id=savedAp(),A=M&&M.ap?Object.entries(M.ap).flatMap(([st
 const NWS="https://api.weather.gov",nwsJ=u=>fetch(NWS+u,{headers:{Accept:"application/geo+json"},signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
 // weather.gov refuses some browsers outright (Akamai "Access Denied"), so the Iowa Environmental Mesonet (IEM), which
 // copies the same NWS observations and alerts, is tried first and weather.gov is the backup.
-const IEMB="https://mesonet.agron.iastate.edu",iemJ=u=>fetch(IEMB+u,{signal:AbortSignal.timeout?AbortSignal.timeout(10000):undefined}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+const IEMB="https://iem.weather.im",iemJ=u=>fetch(IEMB+u,{signal:AbortSignal.timeout?AbortSignal.timeout(10000):undefined}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
 const iemId=id=>/^K[A-Z0-9]{3}$/.test(id)?id.slice(1):id;
 const _iemNet={};
 async function iemStation(a){   // the airport's IEM station: its latest reading, network, NWS office and zone
@@ -1079,7 +1084,7 @@ function afdBox(apo){const body=h("div",{class:"afd-body"},[h("p",{class:"al-non
   box.addEventListener("toggle",()=>{if(!box.open||done)return;done=true;nwsAFD(apo.lat,apo.lon,apo).then(d=>{
     // drop the header lines and the $$ / && separators; keep the sections (KEY MESSAGES, SHORT TERM, ...) as paragraphs
     const t=d.text.replace(/\r/g,"").split("\n").slice(0).join("\n"),start=t.search(/^\.[A-Z]/m),secs=(start>=0?t.slice(start):t).replace(/\$\$[\s\S]*$/,"").split(/\n&&\n/);
-    body.replaceChildren(h("p",{class:"afd-meta",text:`NWS ${d.cwa} · issued ${new Date(d.time).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}`}),
+    body.replaceChildren(h("p",{class:"afd-meta",text:`NWS ${d.cwa} · issued ${alTime(d.time,apo.tz)}`}),
       ...secs.map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^\.([^.]+?)\.{2,}\s*([\s\S]*)$/);return h("section",{},[m?h("h4",{text:m[1].trim().replace(/\/.*$/,"")}):null,h("p",{text:(m?m[2]:x).replace(/\n(?![\n\-*•])/g," ").replace(/\n\n+/g,"\n\n")})])}),
       h("a",{href:`https://forecast.weather.gov/product.php?site=${d.cwa}&issuedby=${d.cwa}&product=AFD`,target:"_blank",rel:"noopener",text:"Read it on weather.gov →"}))})
     .catch(()=>{done=false;body.replaceChildren(h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Close and open this again in a minute."}))})});
@@ -1100,7 +1105,10 @@ async function nwsAlerts(lat,lon,a){if(a&&!a.place)try{return await iemAlerts(a)
 async function nwsPointAlerts(lat,lon){
   const j=await nwsJ(`/alerts/active?status=actual&point=${lat.toFixed(4)},${lon.toFixed(4)}`);
   return (j.features||[]).map(f=>{const p=f.properties,m=/\/O\.\w+\.(\w{4})\.(\w\w)\.(\w)\.(\d{4})\./.exec(((p.parameters||{}).VTEC||[])[0]||"");
-    return m?{...p,key:[m[1].slice(1),m[2]+"."+m[3],+m[4]].join(".")}:p}).sort((a,b)=>ALERT_RANK(b.event)-ALERT_RANK(a.event))}
+    return m?{...p,key:[m[1].slice(1),m[2]+"."+m[3],+m[4]].join(".")}:p})
+    // an alert with no tracking number (avalanche warnings) is sent again for each update: keep the newest, which comes first
+    .filter((a,i,L)=>a.key||L.findIndex(b=>!b.key&&b.event===a.event&&b.senderName===a.senderName&&(b.ends||b.expires)===(a.ends||a.expires))===i)
+    .sort((a,b)=>ALERT_RANK(b.event)-ALERT_RANK(a.event))}
 // ---- "Notify me": a notification on this device when the National Weather Service issues an alert for your town.
 // It runs in the browser: while any CommunicateWeather page is open (or the home screen app is running) the alerts are checked
 // every few minutes, and anything new pops up as a system notification. There is no server that could push to a closed
@@ -1123,12 +1131,14 @@ async function almCheck(first){const s=ALM.get();if(!s.on||!s.ap||!almOK())retur
   for(const k in seen)if(seen[k]<now-36e5)delete seen[k];
   const z=ALM.get();if(!z.on)return L;z.seen=seen;ALM.set(z);
   if(!first)for(const a of fresh.slice(0,3)){const end=a.ends||a.expires;
-    almNotify(`${a.event} · ${s.ap.n}`,(end?`Until ${new Date(end).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}. `:"")+"From the National Weather Service. Tap for the details.","cwx-"+almKey(a),`forecast.html#ap=${s.ap.id}`)}
+    almNotify(`${a.event} · ${s.ap.n}`,(end?`Until ${alTime(end,s.ap.tz)}. `:"")+"From the National Weather Service. Tap for the details.","cwx-"+almKey(a),`forecast.html#ap=${s.ap.id}`)}
   return L}
+// an alert's end in the town's own time, or with the time zone named when the town's isn't known
+const alTime=(d,tz)=>d?new Date(d).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit",...(tz?{timeZone:tz}:{timeZoneName:"short"})}):"";
 function almBox(a){const box=h("div",{class:"almbox"});if(!a||a.lat==null)return box;
   const bell=()=>{const sp=h("span",{class:"alm-i"});sp.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21a2 2 0 0 0 4 0"/></svg>';return sp};
   const note=t=>h("p",{class:"alm-note",text:t});
-  const start=async()=>{ALM.set({on:true,lvl:+(ALM.get().lvl)||2,ap:{id:a.id,n:a.n,lat:a.lat,lon:a.lon,place:a.place?1:0},seen:{}});draw();
+  const start=async()=>{ALM.set({on:true,lvl:+(ALM.get().lvl)||2,ap:{id:a.id,n:a.n,lat:a.lat,lon:a.lon,tz:a.tz,place:a.place?1:0},seen:{}});draw();
     const L=await almCheck(true),act=[...new Set((L||[]).filter(x=>ALERT_RANK(x.event)>=1).map(x=>x.event))];
     almNotify(`Alerts are on for ${a.n}`,act.length?`In effect now: ${act.join(", ")}.`:"No alerts right now. A notification like this one shows up when the National Weather Service issues one.","cwx-on",`forecast.html#ap=${a.id}`);
     try{const r=await navigator.serviceWorker.ready;if("periodicSync"in r&&(await navigator.permissions.query({name:"periodic-background-sync"})).state==="granted")await r.periodicSync.register("cwx-alerts",{minInterval:30*60*1000})}catch(e){}};
@@ -1143,8 +1153,8 @@ function almBox(a){const box=h("div",{class:"almbox"});if(!a||a.lat==null)return
         if(p!=="granted"){draw("Notifications are blocked for this site. Allow them in your browser's site settings (the icon next to the address), then tap again.");return}start()}},[bell(),`Notify me about alerts for ${a.n}`]),msg?note(msg):null)}
   draw();return box}
 function almWatch(){if(!ALM.get().on)return;almCheck();setInterval(()=>almCheck(),3*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)almCheck()})}
-function alertList(list,town){if(!list.length)return h("p",{class:"al-none al-ok",text:`No active alerts for ${town}.`});
-  const fmt=d=>d?new Date(d).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"}):"";
+function alertList(list,town,tz){if(!list.length)return h("p",{class:"al-none al-ok",text:`No active alerts for ${town}.`});
+  const fmt=d=>alTime(d,tz);
   return h("div",{class:"al-list"},list.map(a=>h("details",{class:"al al"+ALERT_RANK(a.event)},[h("summary",{},[h("b",{text:a.event}),h("span",{text:(a.ends||a.expires)?" until "+fmt(a.ends||a.expires):""})]),
     h("p",{class:"al-head",text:a.headline||""}),h("p",{class:"al-body",text:(a.description||"").replace(/\n(?!\n)/g," ")}),...(a.instruction?[h("p",{class:"al-do"},[h("b",{text:"What to do: "}),a.instruction.replace(/\n(?!\n)/g," ")])]:[]),
     h("p",{class:"note",text:"From the National Weather Service "+(a.senderName||"")})])))}
@@ -1164,7 +1174,7 @@ async function nwsObs(a){
 function obsCard(o,town,a){if(!o)return h("p",{class:"al-none",text:"Current conditions aren't available right now."});
   const F=c=>c==null?null:Math.round(c*9/5+32),mph=k=>k==null?null:Math.round(k/1.609),dir=d=>d==null?"":["N","NE","E","SE","S","SW","W","NW"][Math.round(d/45)%8]+" ";
   const t=F(o.temperature.value),fl=F((o.windChill&&o.windChill.value)??(o.heatIndex&&o.heatIndex.value)),w=mph(o.windSpeed.value),g=mph(o.windGust&&o.windGust.value),mins=Math.round((Date.now()-Date.parse(o.timestamp))/6e4);
-  return h("div",{class:"obs nl-obs"},[h("div",{class:"obs-t",text:t+"°"}),h("div",{},[h("b",{text:"Right now · "+(o.textDescription||"—")}),
+  return h("div",{class:"obs nl-obs"},[h("div",{class:"obs-t",text:t+"°"}),h("div",{},[h("b",{text:"Right now"+(o.textDescription?" · "+o.textDescription:"")}),
     h("div",{class:"nl-chips2"},[fl!=null&&Math.abs(fl-t)>=2?`Feels ${fl}°`:"",w!=null?(w<1?"Calm":`${dir(o.windDirection.value)}${w} mph${g?` G${g}`:""}`):"",o.relativeHumidity.value!=null?`Humidity ${Math.round(o.relativeHumidity.value)}%`:"",o.dewpoint.value!=null?`Dew point ${F(o.dewpoint.value)}°`:""].filter(Boolean).map(x=>h("span",{text:x}))),
     h("small",{text:`Observed at ${o.station} ${mins<2?"just now":mins+" min ago"}`})]),a&&a.lat!=null?rnMore(a,o):null]);}
 // Right now, the rest of it: visibility, pressure, sun times, and today's normal and record temperatures at the nearest
@@ -1177,7 +1187,7 @@ function sunTimes(lat,lon,ms=Date.now()){   // the sunrise and sunset nearest to
 const CLIM_MI=45;let _clim=null;
 async function climFor(a){_clim=_clim||fetch("data/clim.json?t="+Math.floor(Date.now()/36e5)).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>null);const C=await _clim;if(!C)return null;
   const b=nearPoint(C.st.map(s=>({n:s[0],lat:s[1],lon:s[2],d:s[3]})),a.lat,a.lon);if(!b||b.mi>CLIM_MI)return null;
-  const day=new Intl.DateTimeFormat("en-CA",{timeZone:a.tz||undefined,month:"2-digit",day:"2-digit"}).format(new Date()).slice(-5),i=C.days.indexOf(day);return i<0||!b.a.d[i]?null:{n:b.a.n,v:b.a.d[i]}}
+  const day=new Intl.DateTimeFormat("en-CA",{timeZone:a.tz||undefined,month:"2-digit",day:"2-digit"}).format(new Date()).slice(-5),i=C.days.indexOf(day);return i<0||!b.a.d[i]?null:{n:b.a.n,mi:b.mi,v:b.a.d[i]}}
 function rnMore(a,o){
   const val=k=>o[k]&&o[k].value,mi=val("visibility")==null?null:val("visibility")/1609.34,pa=val("seaLevelPressure")??val("barometricPressure"),g=val("windGust"),S=sunTimes(a.lat,a.lon);
   const tm=t=>new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",...(a.tz?{timeZone:a.tz}:{})});
@@ -1187,7 +1197,7 @@ function rnMore(a,o){
     pa==null?null:cell("Pressure",(pa/3386.39).toFixed(2)+" in",Math.round(pa/100)+" mb"),
     S?cell("Sunrise",tm(S.rise)):null,S?cell("Sunset",tm(S.set)):null].filter(Boolean));
   climFor(a).then(c=>{if(!c)return;const[nh,nl,rh,ry,rl,ly]=c.v,pair=(k,x,y,s)=>x==null||y==null?null:cell(k,`${x}° / ${y}°`,s);
-    box.append(...[pair("Normal high / low",nh,nl,""),pair("Record high / low",rh,rl,ry&&ly?`${ry} / ${ly}`:"")].filter(Boolean));box.title="Normals and records for today: "+c.n+", National Weather Service"});
+    box.append(...[pair("Normal high / low",nh,nl,c.mi>10?`At ${c.n}`:""),pair("Record high / low",rh,rl,ry&&ly?`${ry} / ${ly}`:"")].filter(Boolean));box.title="Normals and records for today: "+c.n+", National Weather Service"});
   return box}
 // Home with no town saved yet: ask for one, instead of showing somebody else's weather
 function askTown(){const box=document.getElementById("yourwx");if(!box)return;
@@ -1309,6 +1319,8 @@ async function nlSearchIndex(){if(nlSearchIndex.c)return nlSearchIndex.c;const o
     if(!(m.models||[]).some(x=>x.id==="cwxai"))out.push({t:"CommunicateWeather One maps",u:"models.html#cwxai",k:"Model",s:NICK.cwxai},{t:"CommunicateWeather One Ensemble maps",u:"models.html#cwxaiens",k:"Model",s:NICK.cwxaiens});
     const g=(m.models||[]).find(x=>x.id==="gfs")||(m.models||[])[0];
     if(g)(g.params||[]).forEach(p=>out.push({t:(p.label||p.name||p.id),u:`models.html#${g.id}/conus/${p.id}`,k:"Map"}));
+    // "gfs snow", "euro temp": every model's maps by model and map name, only shown once two words are typed
+    (m.models||[]).forEach(x=>(x.params||[]).forEach(p=>{const r=Object.keys(p.regions||{});if(r.length)out.push({t:`${x.name.replace(/ More Maps$/,"")}: ${p.label||p.name||p.id}`,u:`models.html#${x.id}/${r.includes("conus")?"conus":r[0]}/${p.id}`,k:"Map",s:x.id+" "+(NICK[x.id]||"")+(/Reflectivity/.test(p.label)?" future radar":/Precip/.test(p.label)?" rain":""),two:1})}));
     const mm=(m.models||[]).find(x=>x.meteo&&x.meteo.length);
     if(mm)mm.meteo.forEach(st=>st.airports.forEach(a=>out.push({t:`${a.n} (${a.id})`,u:`forecast.html#ap=${a.id}`,k:"Town · "+st.st,s:st.name})))}catch(e){}
   return nlSearchIndex.c=out}
@@ -1321,8 +1333,8 @@ function nlSearch(){
     location.href=x.u};
   const run=async()=>{const q=inp.value.trim().toLowerCase();if(q.length<2){res.hidden=true;return}
     const all=await nlSearchIndex(),w=q.split(/\s+/);
-    hits=all.filter(x=>{const tt=(x.t+" "+(x.s||"")).toLowerCase();return w.every(z=>tt.includes(z))})
-      .sort((a,b)=>rk(a)-rk(b)||(a.t.toLowerCase().startsWith(q)?0:1)-(b.t.toLowerCase().startsWith(q)?0:1)).slice(0,8);
+    hits=all.filter(x=>{const tt=(x.t+" "+(x.s||"")).toLowerCase();return(!x.two||w.length>1)&&w.every(z=>tt.includes(z))})
+      .sort((a,b)=>rk(a)-rk(b)||(a.two===1&&w.includes(a.u.split(/[#/]/)[1])?0:1)-(b.two===1&&w.includes(b.u.split(/[#/]/)[1])?0:1)||(a.t.toLowerCase().startsWith(q)?0:1)-(b.t.toLowerCase().startsWith(q)?0:1)).slice(0,8);
     // real cities and towns (and ZIP codes): the place is saved, and My Forecast opens on its nearest airport's models
     try{let C=[];if(/^\d{5}$/.test(q)){ZIPS=ZIPS||await fetch("zips.json").then(r=>r.json());const Z=ZIPS[q];if(Z)C=[[Z[2],Z[3],Z[0],Z[1]]]}
       else if(typeof placeMatches==="function"&&!/\d/.test(q)&&q.length>=3)C=placeMatches(await loadPlaces(),q).slice(0,4);
