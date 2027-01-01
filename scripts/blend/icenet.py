@@ -40,8 +40,8 @@ def edge():
     ny, nx = (s.stop - s.start for s in IN); e = np.minimum(np.minimum(*np.ogrid[:ny, :nx]), np.minimum(*np.ogrid[ny - 1:-1:-1, nx - 1:-1:-1])); w = np.zeros(ORO.shape, "f4"); w[IN] = np.clip((e + 1) / 9, 0, 1); return w
 def late(h): return f"{J.dir}/d/net{h}.npz"
 def keep(h):
-    """The trial, after the short range's last hour: the GFS's fields for after(). Never raises."""
-    if J.stage != "trial" or not 84 < h <= LAST or not os.path.exists(file()): return
+    """For the maps, after the short range's last hour: the GFS's fields for after(). Never raises."""
+    if J.stage not in ("trial", "full") or not 84 < h <= LAST or not os.path.exists(file()): return
     try: np.savez(late(h)[:-4] + "-in.npz", x=fields(J.run, h))
     except Exception as e: print("precipitation type network left out at hour", h, type(e).__name__, str(e)[:100], flush=True)
 def after(h, t2, t85):

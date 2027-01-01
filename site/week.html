@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" class="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Week Ahead | CommunicateWeather</title><meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://maps.communicatewx.com https://api.weather.gov https://alerts.communicatewx.com:8443; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="newlook.css" id="nlcss"><link rel="stylesheet" href="pricing.css"><link rel="stylesheet" href="plus.css"><link rel="stylesheet" href="week.css"><link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="CommunicateWeather">
+<meta name="description" content="Members of The Week Ahead set their name and town here.">
+<meta name="theme-color" content="#f2a900">
+</head>
+<body class="pricing plus week" data-page="week" data-title="The Week Ahead">
+<main id="app">
+<section class="pr-hero"><h1 id="wkH">Your town, every Sunday</h1><p id="wkP">Tell me your first name and town, and The Week Ahead will open with your own forecast.</p></section>
+<section class="pr-main wk-card" id="wkNo" hidden><h2 id="wkNoH"></h2><p id="wkNoP"></p></section>
+<form class="pr-main wk-card" id="wkF" hidden>
+<label class="pr-f">First name<input id="wkN" autocomplete="given-name" required maxlength="30"></label>
+<label class="pr-f" for="wkT">Town</label><div class="pr-in"><input id="wkT" type="search" autocomplete="off" spellcheck="false" placeholder="Hampton, VA" role="combobox" aria-expanded="false" aria-controls="wkL" aria-autocomplete="list"><div id="wkL" class="pr-sug" role="listbox" aria-label="Towns" hidden></div></div>
+<button class="pr-b" type="submit">Save</button><p id="wkS" role="status"></p>
+<div class="pl-line"><span><b id="wkE">Sunday emails are on</b><small>To stop paying, cancel on Buy Me a Coffee</small></span><button class="pr-b2" type="button" id="wkX">Stop the emails</button></div>
+</form>
+</main>
+<script src="learn.js"></script><script src="week.js"></script><script src="app.js"></script><i id="cwx-built" hidden></i></body></html>

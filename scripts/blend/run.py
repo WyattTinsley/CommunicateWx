@@ -2,10 +2,10 @@
 Started by .github/workflows/aimodel.yml.
 
 A run only ever uses data from its own run time, nothing older. Since Dec 31, 2026 (Wyatt's ask) each 00/06/12/18Z run is made once
-and left alone: "full", about 6.5 hours after the run time, when the GFS, the Euro AI, both their ensembles, HRRR, RRFS, REFS,
+(since Jan 1, 2027 early maps first, see below): "full", about 6.5 hours after the run time, when the GFS, the Euro AI, both their ensembles, HRRR, RRFS, REFS,
 AICON and the Canadian model are all in. It has the 16-day run and the ensemble maps. The Euro itself comes up to 1.3 hours later and
 added 0.02 F to day 5 and up to 0.07 F after in the test, so it isn't waited for. While solo.TRIAL is on, the 16-day maps come from "trial":
-hour by hour with the GFS and AI GFS, the short range in its first 84 hours. "full" then makes the ensemble, the towns and the grades. The older versions can still be made by name, for tests:
+hour by hour with the GFS and AI GFS, the short range in its first 84 hours. "full" then replaces them once and makes the ensemble, the towns and the grades. The older versions can still be made by name, for tests:
   early  AICON with the HRRR    live  hour by hour with the GFS and AI GFS    first  GFS and Euro AI, no ensembles
 
 python run.py [early|live|first|full] [YYYYMMDDHH] [test/ folder prefix]"""
@@ -212,13 +212,13 @@ def main():
         with Pool(4) as P: R = build(P, J.hours); P.map(more.combine, [(h, R[h]["t2"]) for h in J.hours])
         print("built", round(time.time() - t), "s", flush=True)
         shown = stage == "full" and by_trial(st, run)
-        with Pool(4, fresh) as P: S = None if shown else solo.make(P, R)
+        with Pool(4, fresh) as P: S = None if shown else solo.make(P, R, st)
         solo.show(maps, S, R); shown or around(maps, J.hours, a[2]); parts = team.ask(st, J, maps.R, a[2]) if st and stage != "early" and not shown else []
         for n in range(8, len(J.hours), 8) if stage == "early" else ():      # this one is about being first: online 8 hours at a time
             e = maps.make(maps.Run, J.hours[:n], states=False); print("drawn to hour", J.hours[n - 1], round(time.time() - t), "s", flush=True)
             if st and not publish(st, [e]): break
         if parts: maps.Run.hours = J.hours; maps.draw(maps.Run, team.share(J, 0)); print("own share drawn", round(time.time() - t), "s", flush=True); print("not delivered:", team.collect(st, J, parts), flush=True)
-        if shown: print("this run's maps are the trial's: making the ensemble, the town files and the grades", flush=True); new, ok = [None], True; maps.models.SOURCES["cwxai"] = maps.Run; maps.Run.hours = J.hours      # towns.py reads it there
+        if shown: print("a newer run's maps are online: making the ensemble, the town files and the grades", flush=True); new, ok = [None], True; maps.models.SOURCES["cwxai"] = maps.Run; maps.Run.hours = J.hours      # towns.py reads it there
         else:
             new = [maps.make(maps.Run, J.hours, states=bool(parts))]; print("run drawn", round(time.time() - t), "s", flush=True)
             ok = not st or publish(st, new)                    # the country and its regions first, then the single states, then the ensemble
@@ -244,9 +244,10 @@ def main():
     around_done(); lost and sys.exit("the ensemble maps are missing"); print("done in", round(time.time() - t), "s", flush=True)
 
 def by_trial(st, run):
-    """Are this run's maps online already, from the trial? If it never finished, the full version's maps go online, as before."""
+    """Is a newer run's map set online already? Then this one's maps aren't drawn again. Otherwise they replace the fast ones (Wyatt, Jan 1 2027: the fast maps come
+    out with the GFS and are updated once, when the Euro AI is in)."""
     e = next((e for e in json.loads((st and st.get("live.json")) or b'{"models":[]}')["models"] if e["id"] == "cwxai"), None)
-    return bool(solo.TRIAL and e and (e["tag"] > f"{run:%Y%m%d%H}" or e["tag"] == f"{run:%Y%m%d%H}" and e["stage"] == "trial" and e["nh"] == e["all_n"]))
+    return bool(solo.TRIAL and e and e["tag"] > f"{run:%Y%m%d%H}")
 
 LATEST = 5.2                                                 # hours after the run time: a short range that isn't there by then is gone on without
 def live(st, maps, end, prefix=""):

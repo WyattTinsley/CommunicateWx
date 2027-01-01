@@ -25,6 +25,7 @@ jobs:
       - run: python server/test_social.py
       - run: python server/test_alerts.py
       - run: python server/test_plus.py
+      - run: python server/test_week.py
       - run: python scripts/checks/test_proof.py
       - name: The phone app still packs      # it is made from site/phone.* and stops if a change there breaks it
         run: python ios/prepare.py && python ios/prepare.py --android

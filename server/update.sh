@@ -12,6 +12,6 @@ new=$(git rev-parse HEAD)
 [ "$old" = "$new" ] && exit 0
 ch=$(git diff --name-only "$old" "$new")
 if echo "$ch" | grep -q '^requirements.txt$'; then $APP/.venv/bin/pip install -q -r requirements.txt boto3; fi
-if echo "$ch" | grep -qE '^(server/(watcher|radar|alerts|alerts_key|canada|plus|plus_key)\.py|server/plus\.json|server/alerts-cert\.pem|requirements\.txt|scripts/(models|pack|accum|change|grids|ens|terrain|airports)\.py)$'; then
+if echo "$ch" | grep -qE '^(server/(watcher|radar|alerts|alerts_key|canada|plus|plus_key|week|week_mail)\.py|server/plus\.json|server/alerts-cert\.pem|requirements\.txt|scripts/(models|pack|accum|change|grids|ens|terrain|airports)\.py)$'; then
   systemctl restart cwx-watcher
 fi

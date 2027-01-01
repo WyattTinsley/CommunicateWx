@@ -1,0 +1,3 @@
+/* week.html, on top of pricing.css and plus.css */
+.wk-card{max-width:560px}.wk-card .pr-f{display:block;margin-top:16px;font-size:17px;font-weight:600}.wk-card input{display:block;width:100%;margin-top:6px;box-sizing:border-box}.week .wk-card input{border-radius:16px}.wk-card .pr-b{width:100%;margin-top:20px}
+.wk-card .pr-f:first-child{margin-top:0}.wk-card .pr-opt{min-height:44px;box-sizing:border-box}#wkS:empty{display:none}#wkS{margin:14px 0 0}.wk-card .pl-line{margin-top:22px}
