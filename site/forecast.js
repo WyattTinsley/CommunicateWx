@@ -57,7 +57,7 @@ async function forecastPage(){
       ens.push({m,q,s,t,id:best.id,name:best.n,prev,miles:Math.sqrt(bd)*69})}));
     ens.sort((x,y)=>ENS.indexOf(x.m)-ENS.indexOf(y.m));
     if(mine!==ap)return;
-    box.replaceChildren(...tabbedBox(build(a,dets,ens,tz,hrly)));glossify(box);if(typeof next18==="function"){next18(ap);whatChanged(ap)}shb.hidden=!CARD;
+    box.replaceChildren(...tabbedBox(build(a,dets,ens,tz,hrly)));glossify(box);if(typeof next18==="function"){next18(ap,dets.one?(F=>t=>F.val("t2m",t))(FC.hours(dets,hrly)):null);whatChanged(ap)}shb.hidden=!CARD;
     LAST={rows:box.querySelector("#hourly")?._rows,a,tz};route()}
   // Five tabs instead of one long page. The open tab is in the address (#ap=KDTW&tab=week), so a link or a reload comes back to it.
   // Older links still work: #plans opens Plans, &go=hourly is the full hourly list.
@@ -150,7 +150,7 @@ async function forecastPage(){
         h("span",{class:"hr-ch"+(r.ch>=50?" hi":""),text:(r.ch<5?"<5":r.ch)+"%"}),
         h("span",{class:"hr-w",text:r.W==null?"":r.W<1?"Calm":`${dir(r.wd)} ${Math.round(r.W)} mph`})]);
       list.append(row,det);if(i>=12)det.classList.add("hr-more")});
-    const sec=h("section",{class:"wk hourly",id:"hourly"},[h("h2",{text:"Hourly"}),h("p",{class:"note",text:"Hour by hour from the newest model that covers each hour. The chance of precipitation comes from about 150 ensemble runs (and the HRRR and RRFS for the first 18 hours). Tap an hour for more."}),graph,list]);
+    const sec=h("section",{class:"wk hourly",id:"hourly"},[h("h2",{text:"Hourly"}),h("p",{class:"note",text:"Hour by hour from the newest model that covers each hour. Temperatures follow the highs and lows of CommunicateWeather One where it covers the day. The chance of precipitation comes from about 150 ensemble runs (and the HRRR and RRFS for the first 18 hours). Tap an hour for more."}),graph,list]);
     sec._rows=rows;
     sec.append(h("button",{class:"hv-open",text:`All ${rows.length} hours →`,onclick:openHourly}));graph.addEventListener("click",openHourly);
     return sec}
@@ -338,7 +338,7 @@ async function forecastPage(){
       plans:[plans],
       models:[h("div",{id:"changed",hidden:true}),fold("Do the models agree?","Every model's high, low and rain side by side",[h("section",{class:"wk fc-agree"},[strip,strip?h("details",{class:"ag-num"},[h("summary",{text:"Model by model numbers for the week"}),tbl]):tbl,
         dets.some(d=>!whole.includes(d.m.name))?h("p",{class:"note",text:"Greyed rows don't reach the end of the week (a run still coming in, or a model that only runs a few days), so their totals are short and they're left out of the week numbers."}):null,
-        dets.some(d=>d.older)?h("p",{class:"note",text:"A run time next to a model means its newest run is still coming in, so this uses its last complete run."}):null,h("p",{class:"note",text:"The 7 days take highs and lows from the hourly models (HRRR, RRFS) while those reach. The rows here use each model's own 6-hour values, so true extremes can be a degree or two beyond these."}),
+        dets.some(d=>d.older)?h("p",{class:"note",text:"A run time next to a model means its newest run is still coming in, so this uses its last complete run."}):null,h("p",{class:"note",text:"The 7 days take highs and lows from CommunicateWeather One while its trained days reach (today and tomorrow), then from the middle of the models less their usual miss here. The rows here use each model's own 6-hour values, so true extremes can be a degree or two beyond these."}),
         h("p",{class:"note",text:ensNote+" Values are for the nearest model grid point, not a station observation."})])]),
         trendEl?fold("Trend since the previous ensemble run","Older run against newest, in numbers",[trendEl]):null,afd,
         h("div",{class:"fgos"},[go(`meteograms.html#${dets[0].m.id}/${ap}/mmq`,"Meteograms for "+a.n,"Hour by hour from any model"),go("accuracy.html","Which model has been right?","Every model scored against real airport readings"),go("learn.html#ensembles","How confidence works","What the ensembles are and why they matter")])]}}

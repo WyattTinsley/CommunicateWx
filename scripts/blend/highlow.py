@@ -170,22 +170,31 @@ def misses(st, run, ids, obs):
         if 0 <= gone < w: A[q][..., a] += z["a"][c, q][..., b] * (1 - gone / w)
     return A
 def forecast(st, run, ids, la, lo, el, reports, now, days=7):
-    """[high or low, day, airport] in F; NaN where there is none. Also keeps this run's own numbers for the misses to come."""
+    """[high or low, day, airport] in F; NaN where there is none; and usual(). Also keeps this run's own numbers for the misses to come."""
     import io
     raw = fetch(run, la, lo); z = by_day(raw, lo); f = pack(z, len(ids))
     if not all(np.isfinite(f[m]).any(-1).all() for m in (0, 1)): raise IOError("the GFS or the Euro AI isn't whole")
     A = misses(st, run, ids, measured(st, first(run) - timedelta(days=2), reports, now))
     b = io.BytesIO(); np.savez_compressed(b, f=np.nan_to_num(np.round(f * 10), nan=-32000).astype("i2"), ids=np.array(ids)); st.put(f"daily/hl/{run:%Y%m%d%H}.npz", b.getvalue(), "application/octet-stream"); st.drop([k for k in st.keys("daily/hl/") if k[9:19] < f"{run - timedelta(days=42):%Y%m%d%H}"])
-    return predict(z, A, run, S_(raw, la, lo, el), days)
+    S = S_(raw, la, lo, el); return predict(z, A, run, S, days), usual(A, S)
 def S_(z, la, lo, el):
     """Where the airports are, and how high and how much land the two models think they have there."""
     no = np.full(len(la), np.nan, "f4"); gz, hz = z.get("g_z_24", no), z.get("h_z_24", no); return dict(la=np.asarray(la, "f4"), lo=np.asarray(lo, "f4"), el=np.where(np.isfinite(el), el, hz).astype("f4"), gz=gz, hz=hz, gl=z.get("g_l_24", no))
+def circle(S, had):
+    """For every airport the 8 closest ones with measurements, [airport, 8]."""
+    c = np.cos(np.deg2rad(S["la"])); P = np.stack([c * np.cos(np.deg2rad(S["lo"])), c * np.sin(np.deg2rad(S["lo"])), np.sin(np.deg2rad(S["la"]))], -1).astype("f8"); NB = []
+    for i in range(len(P)): o = had[np.argsort(-(P[had] @ P[i]), kind="stable")[:9]]; NB.append(o[o != i][:8])
+    return np.stack(NB)
+def usual(A, S):
+    """{high or low: F} at every airport: how far the GFS and the Euro AI usually are from the day after tomorrow's high and low there (its neighbors' where nothing is
+    measured). My Forecast takes it out of the middle of the global models (FC.days in site/app.js). July to December 2026, 1,147 airports: day 2 high 2.84 to 2.32 F, low
+    3.37 to 2.66, day 6 3.98 to 3.58 and 4.18 to 3.53."""
+    s, k = (A[q][:2, :, 1].sum(0) for q in (0, 1)); had = np.flatnonzero(k[0] > 0)
+    if len(had) <= 20: return None
+    NB = circle(S, had); return np.where(k > 0, s / (k + 10), s[:, NB].sum(-1) / (k[:, NB].sum(-1) + 10))
 def predict(z, A, run, S, days=7):
     s, k, s8, k8 = A; n = len(S["la"]); had = np.flatnonzero(k[0, 0, 0] > 0); out = np.full((2, days, n), np.nan); NB = None
-    if len(had) > 20:
-        c = np.cos(np.deg2rad(S["la"])); P = np.stack([c * np.cos(np.deg2rad(S["lo"])), c * np.sin(np.deg2rad(S["lo"])), np.sin(np.deg2rad(S["la"]))], -1).astype("f8"); NB = []
-        for i in range(n): o = np.argsort(-(P[had] @ P[i]), kind="stable")[:9]; o = had[o]; NB.append(o[o != i][:8])
-        NB = np.stack(NB)
+    if len(had) > 20: NB = circle(S, had)
     for q, v in enumerate(("hi", "lo")):
         for l in range(days):
             M = {m: [s[j, q, l], k[j, q, l], s8[j, q, l], k8[j, q, l], *((s[j, q, l][NB].sum(-1), k[j, q, l][NB].sum(-1)) if NB is not None else (0 * s[j, q, l],) * 2)] for j, m in enumerate(MODELS)}
