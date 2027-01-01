@@ -159,6 +159,16 @@ def small(k, v):
     return np.clip(v - 273.15 if HOT.match(n) else v * 1000 if MOIST.match(k) else v, -6e4, 6e4).astype("f2")
 def big(k, v): v = v.astype("f4"); return v + 273.15 if HOT.match(k[2:]) else v / 1000 if MOIST.match(k) else v
 
+def blas(n):
+    """numpy's math library on n threads from here on; returns how many it had (0: not found, nothing changed). Our workers run side by side, and each one starting
+    four threads for small products made them 3.6 times slower. It reads the setting only when numpy starts, so it's asked directly."""
+    import ctypes, glob
+    for f in glob.glob(os.path.join(os.path.dirname(np.__file__), "..", "numpy.libs", "*openblas*")):
+        try: L = ctypes.CDLL(f)
+        except OSError: continue
+        for a, b in (("scipy_openblas_", "64_"), ("openblas_", "64_"), ("scipy_openblas_", ""), ("openblas_", "")):
+            if hasattr(L, f"{a}set_num_threads{b}"): o = getattr(L, f"{a}get_num_threads{b}")(); getattr(L, f"{a}set_num_threads{b}")(n); return o
+    return 0
 class Network:
     """Small neural networks that see what the trees see (data/hr-net-*.npz, three trained from different starts and averaged). Models go in as their distance from
     the models' mean, rain as its square root, and what is missing as 0 with a flag."""
@@ -167,7 +177,9 @@ class Network:
         s.names = [str(k) for k in s.z["names"]]; s.minus = dict(s.z["minus"].tolist()); s.minus.update({k: "oro" for k in ("oro5", "oro15", "oro41", "oromax", "oromin") if k in s.names}); s.root = set(s.z["root"].tolist())
         s.nets = [[(s.z[f"W{a}_{b}"], s.z[f"b{a}_{b}"]) for b in range(9) if f"W{a}_{b}" in s.z] for a in range(9) if f"W{a}_0" in s.z]
     def __call__(s, F, step=2500):
-        n = len(F[s.names[0]]); return np.concatenate([s.part(F, slice(i, i + step)) for i in range(0, n, step)])
+        n = len(F[s.names[0]]); o = blas(1)
+        try: return np.concatenate([s.part(F, slice(i, i + step)) for i in range(0, n, step)]) if n else np.zeros((0, len(s.nets[0][-1][1])))
+        finally: o and blas(o)
     def part(s, F, j):
         X = np.stack([(lambda v: np.sqrt(np.maximum(v, 0)) if i in s.root else v - F[s.minus[k]][j] if k in s.minus else v)(F[k][j]) for i, k in enumerate(s.names)], 1).astype("f4"); hole = ~np.isfinite(X)
         X = np.clip((X - s.z["mu"]) / s.z["sd"], -6, 6); X[hole] = 0; X = np.concatenate([X, hole[:, s.z["holes"]].astype("f4")], 1) if s.z["holes"].size else X; out = 0
