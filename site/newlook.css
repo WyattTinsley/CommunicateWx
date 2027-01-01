@@ -1486,3 +1486,9 @@ html.nl.phone .nl-hrleg{flex-wrap:wrap;gap:4px 14px}html.nl.phone .nl-hrleg span
   html.nl:not(.phone) .nl-rbox>.rscope{height:60dvh;min-height:420px}html.nl:not(.phone) .rscope .rs-bottom{border-radius:26px}}
 @media(max-width:819px){html.nl:not(.phone) .top nav a{padding-left:4px;padding-right:4px;font-size:14px}}
 html.nl .nl-rbelow .rs-key:not(:has(.rkeyw)){padding-bottom:8px}   /* no words under the colors: no room kept for them */
+/* Home: the $3 and $5 memberships */
+.mem{display:grid;grid-template-columns:minmax(0,1.1fr) repeat(2,minmax(0,1fr));gap:12px;align-items:stretch;background:var(--pn);color:var(--ink);border-radius:28px;box-shadow:var(--sh);padding:18px}
+.mem-t{padding:6px 12px 6px 8px;align-self:center}html.nl .home .mem h2{font-size:30px;line-height:1.08;margin:0}.mem-t p{font-size:16px;color:var(--mute);margin:6px 0 2px}.mem-t a{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+.mem button{display:flex;flex-direction:column;gap:2px;text-align:left;background:var(--bg);color:var(--ink);border:0;border-radius:20px;padding:14px 18px;font:400 16px/1.35 Barlow,sans-serif;cursor:pointer}.mem button:hover{box-shadow:0 0 0 2px var(--acc)}
+.mem b{font:700 38px/1 "Barlow Condensed",sans-serif}.mem b small{font:400 16px Barlow,sans-serif;color:var(--mute)}.mem strong{font:700 21px/1.2 "Barlow Condensed",sans-serif}.mem span{color:var(--mute)}
+@media(max-width:900px){.mem{grid-template-columns:repeat(2,minmax(0,1fr))}.mem-t{grid-column:1/-1}}@media(max-width:560px){.mem{grid-template-columns:minmax(0,1fr);border-radius:24px;padding:14px}}
