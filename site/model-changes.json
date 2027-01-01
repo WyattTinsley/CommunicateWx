@@ -48,10 +48,28 @@
   "say": "Every day got worse. On day 14 the miss went from 5.7° to 5.8°."
  },
  {
+  "date": "2027-01-01",
+  "title": "NOAA’s AI ensemble inside our ensemble",
+  "added": false,
+  "say": "On 9 past runs its error changed by less than 1% either way, so we left it out."
+ },
+ {
   "date": "2026-12-31",
   "title": "Three more models after day 3 in the early 16-day maps",
   "added": true,
   "say": "On 23 past runs, the day 5 temperature miss went from 3.2° to 2.8° and pressure from 3.0 to 2.6 mb."
+ },
+ {
+  "date": "2026-12-31",
+  "title": "Germany’s AI model on top of those three",
+  "added": false,
+  "say": "It added nothing."
+ },
+ {
+  "date": "2026-12-31",
+  "title": "The Canadian model past day 9",
+  "added": false,
+  "say": "It made the forecast worse, so it fades out between days 7 and 9."
  },
  {
   "date": "2026-12-31",
