@@ -7,6 +7,7 @@ The networks' average comes from R2, aimodel-net/avg/RUN.npz (net.py). Without i
 import io, os, sys, numpy as np
 from scipy.ndimage import convolve1d, map_coordinates
 import feeds
+ON = False      # not yet tried in a practice run with a real file; turn on after one
 SHARE = ((48, 72, 120, 168, 216, 240, 264), (0, .15, .2, .25, .25, .2, 0)); WIND = .7          # wind gains less
 OURS = {"msl": "msl", "z5": "z500", "t85": "t850"}; WINDS = tuple(f"{c}{l}" for l in (250, 500, 850) for c in "uv")
 W = np.array([.5, 1, 1, 1, 1, 1, .5]) / 6; I = slice(2, None, 6)                               # our quarter-degree grid at the networks' points
@@ -17,6 +18,7 @@ def fine(d):
     j, i = ((np.arange(n) - 2) / 6 for n in (len(feeds.LAT), len(feeds.LON))); return map_coordinates(d, np.meshgrid(j, i, indexing="ij"), order=3, mode="nearest")
 def load(st, run):
     """{field: days x our points}, or None."""
+    if not ON: return None
     b = st.p                                                   # the real folder, in a practice run too
     try:
         st.p = "aimodel-net/"; raw = st.get(f"avg/{run:%Y%m%d%H}.npz"); st.p = b
