@@ -136,7 +136,9 @@ def publish(mid, run, st):
         st["drop"].extend(f"{DP}h/{mid}/{p['tag']}/" for p in st["prev"][4:]); st["prev"] = st["prev"][:4]
     entry["prev"] = st.get("prev", [])
     mr = [tag] + [t for t in st.get("mruns", [st["tag"]] if st.get("tag") else []) if t != tag]
-    st.setdefault("drop", []).extend(f"{DP}meteo/{mid}/{t}/" for t in mr[4:]); st["mruns"] = mr[:4]
+    keep = mr[:4]                                        # and the HRRR's newest 48-hour run (00, 06, 12, 18Z): My Forecast needs it behind the 18-hour ones
+    if mid == "hrrr" and not any(int(t[8:10]) % 6 == 0 for t in mr[1:4]): keep += [t for t in mr[4:] if int(t[8:10]) % 6 == 0][:1]
+    st.setdefault("drop", []).extend(f"{DP}meteo/{mid}/{t}/" for t in mr if t not in keep); st["mruns"] = keep
     entry["mruns"] = st["mruns"]
     st.update(tag=tag, index=index, entry=entry)
     # frames that are live are never needed again
