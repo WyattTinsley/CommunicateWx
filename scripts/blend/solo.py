@@ -142,8 +142,8 @@ def moved(A, B, h, cell=.25, finer={}):
     for k in B:
         if k not in A: continue
         if k in ("pr", "apcp"):
-            def to(q): r = np.asarray(A[k], "f4") * np.clip(g(B[k], q) / np.maximum(g(A[k], q), .05), .35, 2.5); return r * float(np.clip(B[k].mean() / max(r.mean(), 1e-6), .8, 1.6))      # as much over the whole map as ours: without it 15 to 20% less from day 6 on, and worse placed (0.5 in overlap days 6-7 .227 / .256, days 8-10 .188 / .217)
-            o[k] = rank(to(s / 3), to(s))                      # where: ours down to a third of that width. How much: the amounts of the wide correction, which aren't flattened
+            a = np.maximum(np.asarray(A[k], "f4"), 0); m = a ** (1 + .1 * float(np.interp(h, (24, 72), (0, 1)))); q = a.mean() * float(np.clip(B[k].mean() / max(a.mean(), 1e-6), .8, 1.6))
+            o[k] = rank(a * np.clip(g(B[k], s / 3) / np.maximum(g(a, s / 3), .05), .35, 2.5), m * float(q / max(m.mean(), 1e-6)))      # where: ours, down to a third of that width. How much: the GFS's amounts, the heavy end a little heavier, with our total
         elif k in ("t2", "t85", "t2m", "t850"): o[k] = A[k] + g(B[k] - A[k], t)      # temperatures come closer to ours: 4 to 7% smaller misses, fronts 97% as sharp
         else: o[k] = A[k] + g(B[k] - A[k], finer.get(k, 1) * s)
     for k in ("pwat", "gust", "cape"):
