@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **New bubbles on every page, matching our X graphics:** cards and buttons have tighter corners, a white outline and a shadow. The picked button is yellow and slightly tilted, the other choices are black, and the main buttons on Home are red. Nothing moved: the layout, top bar, logo and map colors are the same. Works in light and dark.
 - **Warmer, more accurate highs on My Forecast, Home and the weather box:** most models have a temperature only every 6 hours, which skipped the warmest part of the afternoon. The GFS's own peak now fills that gap. On December 31 at 113 airports the average miss on the high went from 4.2° to 2.4°. Nighttime lows are filled in the same way.
 - **Rain chances less too high:** a model day counts as wet from 0.03 in instead of 0.01, because models drizzle on days that stay dry. Checked against six months of measured rain at 114 towns and five ensembles on December 31.
 - **Alerts:** one the Weather Service has cancelled or replaced no longer shows as in effect (website, app, widgets), and a phone isn't told twice about the same alert once it begins.

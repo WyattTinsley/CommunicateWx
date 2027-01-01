@@ -524,7 +524,7 @@ html.nl .nl-ol34{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,56
 html.nl .nl-ol34 .ol-fig{background:var(--pn);border-radius:22px;padding:12px;margin:0}
 html.nl .nl-ol34 .ol-fig img{width:100%;border-radius:14px}
 html.nl .nl-ol34 figcaption{font:700 15px "Barlow Condensed",sans-serif;margin-top:6px}
-html.nl .nl-olbox>.nl-town,html.nl .nl-olbox>.nl-townpick,html.nl .nl-olbox>.nl-olcards,html.nl .nl-olbox>p{grid-column:1/-1}
+html.nl .nl-olbox>.nl-town,html.nl .nl-olbox>.nl-townpick,.im-modl,.mmenu,html.nl .nl-olbox>.nl-olcards,html.nl .nl-olbox>p{grid-column:1/-1}
 @media(max-width:1100px){html.nl .nl-olbox>.ol-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 html.nl.phone .nl-olbox{grid-template-columns:1fr}html.nl.phone .nl-olside{grid-column:1;position:static}
 html.nl.phone .nl-olbox>.ol-grid,html.nl.phone .nl-ollong,html.nl.phone .nl-ol34{grid-template-columns:1fr}
@@ -1518,3 +1518,51 @@ html.phone .sv-bar{flex-direction:column;align-items:stretch;margin-top:0}html.p
 .svk{position:relative;width:min(440px,78vw);height:30px}.svk>div{height:13px;border-radius:9px}.rs-key .svk>span{position:absolute;top:16px;transform:translateX(-50%);font-size:12px;margin:0;white-space:nowrap}
 .rs-key .svc{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;margin-right:10px}html.nl .nl-rbelow .rs-key .svc i{width:14px;height:14px;border-radius:4px}
 .sv-help{background:var(--pn);border-radius:18px;padding:10px 16px;box-shadow:var(--sh);max-width:720px}.sv-help[hidden]{display:none}.sv-help summary{cursor:pointer;font-weight:600;min-height:24px}.sv-help p{margin:8px 0}
+
+/* ---------- Bubbles that match our X graphics (Jan 1 2027, Wyatt picked "New bubbles") ----------
+   The whole bubble style lives here. Tighter corners, a white ring, a shadow. Picked = yellow, other choices = black, main buttons = red.
+   Rings are box-shadows, so nothing on a page moves and the keyboard focus outline still shows. A new card or button: add it to a list below. */
+html.nl{--yw:#ffc91f;--bk:#141414;--rd:#dc3325;--rg:#fff;--cs:0 0 0 3px var(--rg),0 8px 20px rgba(0,0,0,.3);--is:0 0 0 2px var(--rg),0 4px 12px rgba(0,0,0,.24);--ps:0 0 0 2px #fff,0 4px 10px rgba(0,0,0,.3)}
+html.nl[data-theme=dark]{--rg:#3b5168}
+/* cards */
+html.nl.nl :is(.ha,.an,.hs,.ht>a,.latest,.mem,.homefoot,.card,.lsec,.help,.n18in,.dgrid,.trend,.editorial,.sim,.glance,.tpick,.wlist,.yw-now,.yw-alerts,.wk,.vwrap>.side,.mstage,.fshare,.town-more,.nl-townpick,
+  .pr-main,.pr-side,.pr-cards>article,.pr-event,.pr-town,.ab-sec,.ab-hero,.ab-card,.wn-day,.nl-ltopic,.nl-lprog,.nl-lquiz,.nl-lpath,.nl-lhero,.nl-rcard,.rscope,.nl-rchero,.rc-next,.rc-rbox,.rc-out,.rc-sched,.nl-rc72,
+  .tr-card,.tr-ban,.hv-graph,.hv-list,.sb-card,.acc-card,.sb-steps>li,.ol-key,.ol-tip,.nl-olc,.nl-obwrap,.tool-list a,.mj-help,.ap-card,.sv-help,.fc-more>summary){border-color:transparent;border-radius:14px!important;box-shadow:var(--cs)!important}
+html.nl.nl .an{background:var(--yw)}
+/* cards inside cards, and the map's floating panels */
+html.nl.nl :is(.mem button,.nl-w,.sn-two>div,.nl-rcd,.nl-rcbox,.tr-out,.wb-ex,.gcard,.ab-social a,.ob-exr button,.ol-fig,.sc-ans,.al-list .al,.al-ok,.nl-abd,.lm-live,.on-live,.tr-live,.pr-model,.im-card){border-color:transparent;border-radius:10px!important;box-shadow:var(--is)!important}
+html.nl.nl.phone .im .im-card{box-shadow:none!important}
+/* every button and pill */
+html.nl.nl :is(.btn,.btn2,.cmpb,.sup-btn,.an-btn,.hs-go,.hs-town,.pr-b,.pr-b2,.sb-btn,.sb-jump a,.sb-pills button,.fsb,.nl-chg,.myp button,.myp-c,.myp-add,.alm-btn,.nl-apbtn,.nl-satplay,.ha-cap span,.nl-tourbtn,.nl-lgo,.nl-lqb,.nl-lread,
+  .nl-lquick button,.nl-lpath>button,.nl-lprog>button,.nl-lqa button,.nl-lnext,.tr-go,.tr-p,.tr-tabs button,.tr-key button,.trseg button,.sn-tabs a,.tabs button,.tabs a,.pbar button,.vbar button,.nl-obchips button,.nl-oldays button,.nl-olextra a,
+  .nl-rcpills button,.rs-prods button,.sv-bar button,.sv-tilt button,.im-mods button,.hv-days button,.hv-back,.fc-links a,.lm-pick :is(button,a),.pr-seg button,.on-core button,.ab-chip,.grp>button,.im-fold,.im-modb,.im-chips button,.im-play,.im-btns>button,.im-tb,.im-cm button,
+  .rs-tools button,.rs-play,.rs-key,.rs-id,.rs-bottom,.rmode,.nl-obseg,.nl-oblegend,.ftabs,.acc-seg,.mapkind,.satbar,.mrunl,.nl-ropts .rs-opl,.mtabwrap){border-color:transparent!important;border-radius:8px!important;box-shadow:var(--ps)!important}
+html.nl.nl :is(.top nav a[aria-current],.top button,.ptab .pti,.psheet .pti,.modeb){border-radius:8px!important;box-shadow:0 0 0 2px #fff!important}
+html.nl.nl :is(.rmode,.nl-obseg,.ftabs,.acc-seg,.mapkind,.modeb) :is(button,span){border-radius:6px!important}
+html.nl.nl :is(.rs-ib,.nl-obx,.side .pi,.im-grp>button,.rc-lb,.mmenu button){border-radius:6px!important}
+/* other choices: black */
+html.nl.nl :is(.lm-pick,.sb-pills,.nl-rcpills,.rs-prods,.sv-pr,.sv-tilt,.im-mods,.hv-days,.pr-seg,.on-core,.tr-seg,.tr-key,.trseg,.nl-obchips,.nl-oldays,.im-chips,.im-cm,.pbar,.grp,.tabs:not(.big),.tabs.big,.tr-tabs)>:is(button,a),
+html.nl.nl :is(.sn-tabs a,.sb-jump a,.btn2,.cmpb,.pr-b2,.nl-chg,.myp-add,.alm-btn,.hv-back,.nl-lqb,.nl-lread,.nl-lquick button,.nl-olextra a,.fc-links a,.ab-chip,.im-fold,.im-modb){background:var(--bk)!important;color:#fff!important}
+/* main buttons: red */
+html.nl.nl :is(.hs-go,.an-btn,.nl-apbtn,.nl-satplay,.nl-lpath>button,.tprow .btn2:first-of-type,.fc-links a:first-child){background:var(--rd)!important;color:#fff!important}
+/* picked, and the buttons that were yellow */
+html.nl.nl :is(button,a,span)[aria-pressed=true]:is(.lm-pick *,.sb-pills *,.nl-rcpills *,.rs-prods *,.sv-bar *,.sv-tilt *,.im-mods *,.hv-days *,.pr-seg *,.on-core *,.tr-seg *,.tr-key *,.trseg *,.nl-obchips *,.nl-oldays *,.im-chips *,.im-cm *,.rmode *,.nl-obseg *,.acc-seg *,.mapkind *,.rs-tools *),
+html.nl.nl :is(.tabs,.tr-tabs,.ftabs,.sn-tabs,.grp,.on-core,.im-grp,.pbar)>:is(button,a):is([aria-current]:not([aria-current=false]),[aria-selected=true],[aria-pressed=true]),
+html.nl.nl :is(.btn,.sup-btn,.pr-b,.sb-btn,.fsb,.tr-go,.nl-lgo,.nl-tourbtn,.myp-c,.im-play,.rs-play,.top .nl-coffee,.top nav a[aria-current],.ptab.on .pti,.ptab.open .pti){background:var(--yw)!important;color:var(--bk)!important}
+html.nl.nl.phone .top .nl-searchb{background:var(--yw)!important;color:var(--bk)!important}
+html.nl.nl .top nav a[aria-current],html.nl.nl :is(.lm-pick,.sb-pills,.nl-rcpills,.rs-prods,.rmode,.sv-bar,.hv-days,.nl-obchips,.im-chips,.nl-obseg)>[aria-pressed=true],html.nl.nl :is(.tabs,.tr-tabs,.sn-tabs)>:is([aria-current]:not([aria-current=false]),[aria-selected=true]),
+html.nl.nl.phone .ftabs>[aria-selected=true],html.nl.nl :is(.im-play,.sup-btn,.fsb){transform:rotate(-2deg)}
+/* boxes you type or choose in */
+html.nl.nl main :is(select,input:not([type=range],[type=checkbox],[type=radio])){border-color:transparent;border-radius:8px!important;box-shadow:inset 0 0 0 2px var(--bk)!important}
+html.nl.nl[data-theme=dark] main :is(select,input:not([type=range],[type=checkbox],[type=radio])),html.nl.nl :is(.rscope,.sb-card,.sb,.acc-card,.acc) select{box-shadow:inset 0 0 0 2px #9db0c5!important}
+html.nl.nl .mrunl select{box-shadow:none!important}
+html.nl.nl :is(.myp-c button,.pl-w,button[data-step]){border-radius:8px!important}html.nl.nl .myp-c button{box-shadow:none!important}
+html.nl.nl :is(.myp-c button,.myp-c b){color:var(--bk)!important}html.nl.nl .ab-chip b{color:#fff}
+/* rows that scroll sideways: a little room so the white rings aren't cut off (taken back with a minus margin, so nothing moves) */
+html.nl.nl.phone :is(.otabs,.nl-oldays,.lm-pick,.sn-tabs,.rs-prods,.nl-rcpills){padding:5px;margin:-5px;box-sizing:content-box}
+html.nl.nl.phone body[data-page=meteo] main .tabs{padding:5px;margin:-3px -3px -3px -3px}
+html.nl.nl.phone :is(.rs-prods,.nl-rcpills){width:100%;flex:none}
+html.nl.nl.phone .otabs{margin-bottom:9px}html.nl.nl.phone .nl-oldays{margin-bottom:5px}html.nl.nl.phone .lm-pick{margin-bottom:7px}html.nl.nl.phone .sn-tabs{margin:-1px -5px 11px}
+html.nl.nl.phone .nl-obchips{padding:5px;margin:-5px}html.nl.nl.phone .im-chips{padding-top:5px;margin-top:-3px}
+html.nl.nl .hv-days{padding:5px;margin:-5px}html.nl.nl .nl-wl{padding:3px;margin:-3px}
+html.nl.nl.phone .sv-pr{padding:5px;margin:-3px -5px}html.nl.nl.phone .mwrap>.glance{border-radius:0!important;box-shadow:none!important}html.nl.nl.phone .gcards{padding:3px 3px 9px;margin:-3px}
