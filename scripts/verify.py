@@ -6,6 +6,7 @@ Runs on its own schedule (verify.yml), apart from the map builds. Each time it:
   2. fetches the hourly airport observations (Iowa Environmental Mesonet) for the last few days: verif/obs/{day}.json
   3. scores every day that is over and not scored yet: verif/agg.json (sums per day, model and days-ahead, kept 60 days)
   4. writes the page's file:                         verif/score.json
+  5. grades the National Weather Service against us and the big models on exactly the same towns and hours: verif/fair.json
 
 The airport forecasts are the same numbers the Meteograms page shows (nearest model grid point on land), so nothing
 is fetched from the models again. A run's copy is kept 11 days, long enough to score its day-10 forecast.
@@ -248,6 +249,40 @@ def score_day(D, snaps, obs0, obs1):
                 add(M["p"], str(day), [abs(f_ - o), f_ - o, 1, int((f_ >= 0.01) == (o >= 0.01))])
     return {m: v for m, v in out.items() if v["t"] or v["p"] or v["e"]}
 
+# The Weather Service next to the models, case by case. In score.json every model is averaged over its own forecasts (the Weather Service has
+# hourly ones, our 16-day model six-hourly), so two averages there don't come from the same hours. Here a case only counts when everyone on that
+# day's list has it: same airport, same hour (00, 06, 12, 18 UTC), and the model run from six hours before the cycle the Weather Service's forecast
+# was saved in, about the newest one a person could have had at that moment. Days ahead count from that cycle for everyone.
+FAIR = {1: ("nws", "cwxai", "cwxhr", "aifs", "ifs", "gfs", "hrrr"), 2: ("nws", "cwxai", "cwxhr", "aifs", "ifs", "gfs"), 3: ("nws", "cwxai", "cwxhr", "aifs", "ifs", "gfs"),
+        4: ("nws", "cwxai", "aifs", "ifs", "gfs"), 5: ("nws", "cwxai", "aifs", "ifs", "gfs")}
+FAIR_FIRST = "20261229"                                       # the first day with Weather Service forecasts saved
+def fair_day(D, snaps, obs):
+    """{"t": {days ahead: {"n": cases, "m": {model: [sum |err|, sum err]}}}, "w": ...} for the UTC date D. Temperature in F, wind in mph."""
+    d0 = dt.datetime.strptime(D, "%Y%m%d"); by = {(S["model"], S["tag"]): (S, dt.datetime.fromisoformat(S["run"]), {h: i for i, h in enumerate(S["hours"])}) for S in snaps}; out = {"t": {}, "w": {}}
+    for (mid, tag) in sorted(by):
+        if mid != "nws": continue
+        cyc = tag_time(tag); before = (cyc - dt.timedelta(hours=6)).strftime("%Y%m%d%H")
+        for hr in (0, 6, 12, 18):
+            vt = d0 + dt.timedelta(hours=hr); f = int((vt - cyc).total_seconds() // 3600); day = (f - 1) // 24 + 1
+            if f < 1 or day not in FAIR: continue
+            got = []
+            for m in FAIR[day]:
+                S, run, pos = by.get((m, tag if m == "nws" else before)) or (None, None, {}); i = pos.get(int((vt - run).total_seconds() // 3600)) if S else None
+                got.append(None if i is None else (S["ap"], i))
+            if any(g is None for g in got): continue
+            for icao, hrs in obs.items():
+                ob = hrs.get(str(hr))
+                if not ob: continue
+                for k, j in (("t", 0), ("w", 1)):
+                    if ob[j] is None: continue
+                    e = [ap[icao][k][i] - ob[j] if icao in ap and ap[icao][k][i] is not None else None for ap, i in got]
+                    if any(x is None or abs(x) >= 60 for x in e): continue
+                    o = out[k].setdefault(str(day), {"n": 0, "m": {m: [0, 0] for m in FAIR[day]}}); o["n"] += 1
+                    for m, x in zip(FAIR[day], e): o["m"][m][0] += abs(x); o["m"][m][1] += x
+    for k in out:
+        for o in out[k].values(): o["m"] = {m: [round(a, 1), round(b, 1)] for m, (a, b) in o["m"].items()}
+    return out
+
 def summarize(agg, names, meta, now):
     """The page's file from the per-day sums."""
     days = sorted(agg)
@@ -321,6 +356,12 @@ def main(now=None, read=None, fetch=None):
         res = score_day(D, snaps_for(D), o0, o1)
         if res: agg[D] = res; print(f"  scored {D}:", {m: sum(s[2] for s in v["t"].values()) for m, v in res.items()}, flush=True)
         elif now > dt.datetime.strptime(D, "%Y%m%d") + dt.timedelta(days=3): agg[D] = {}      # nothing to score it with: stop asking
+    fair = (get_json(f"{PRE}fair.json") or {}).get("days") or {}              # kept for good: a few hundred bytes a day
+    for D in sorted(agg)[-KEEP_FC_DAYS:]:
+        if D < FAIR_FIRST or D in fair or not agg[D]: continue
+        r = fair_day(D, snaps_for(D), obs(D))
+        if r["t"]: fair[D] = r; print(f"  same towns and hours {D}:", {d: o["n"] for d, o in r["t"].items()}, flush=True)
+    put_json(f"{PRE}fair.json", {"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "days": dict(sorted(fair.items()))})
     for d in sorted(agg)[:-KEEP_AGG_DAYS]: del agg[d]
     put_json(f"{PRE}agg.json", agg, cache="no-cache")
     names = {"nws": "National Weather Service", **{mid: e["name"] for mid, e in ents.items()}}

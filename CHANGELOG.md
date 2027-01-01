@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **Scoreboard: us against the Weather Service, kept fair.** A new part grades the Weather Service, our two models, the Euro AI, the Euro, the GFS and the HRRR on exactly the same towns and hours, and shows highs, lows and rain from the locked forecasts next to it. It says how many days are graded and makes no winner claim before 30.
+- **Scoreboard: newer test numbers.** The test charts now show the December 31 tests (100 to 259 past runs) with heavy rain and wind added, each with its test date. The list of model changes has last night's work, including what didn't help.
 - **New test model, CW One AI:** four neural networks (ArchesWeather, free for anyone to use) make a whole 10-day forecast once a day from the Euro's 00Z map, with no GFS or Euro forecast mixed in. It's on the Models page with pressure, 500 mb, vorticity, 850 mb temperature and jet stream, 2 m temperature, wind, precipitable water, humidity aloft, shear, lapse rate and wind chill maps: 20 in all. One map a day, no rain or snow. Scores and limits are on the CW One page (scripts/blend/net.py, net.yml).
 - **Our 16-day model runs like a real model:** every hour now follows one set of storms from start to finish, corrected toward our mix over wide areas. Before, storms faded around days 3 to 5 and came back. On 11 past runs, storms at hour 96 had 95% of their real strength (75% before) and half-inch rain was placed twice as well as by the average.
 - **Early maps, then one update:** the 16-day maps still come out along with the GFS. Once the Euro AI is in, about 7 hours after the run time, they are updated one time. The note under the map says so until then.
