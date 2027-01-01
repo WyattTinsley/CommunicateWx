@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
+- **Our ensemble's pressure and 500 mb maps sit closer to our best estimate too.** On 9 past runs the error of the pressure forecasts dropped 13 to 15% on days 1 to 5 and 3 to 4% on day 7. At 500 mb it dropped 7 to 14% on days 1 to 5 and 3% on day 7 (scripts/blend/run.py).
 - **Our ensemble's temperatures sit closer to our best estimate on days 1 to 8.** Each member moves half of the way the ensemble's average is off it. On 9 past runs the error of the temperature forecasts dropped 3 to 8% on days 1 to 4, 5% on day 5, 4% on day 6 and 1% on day 7, and the range stays honest (scripts/blend/run.py).
 - **The 16-day trial places its rain better after day 5.** The GFS's rain areas slide toward where our best estimate has them, and keep their strength. On 35 past runs the overlap at a tenth of an inch went from .40 to .44 on day 8 and .27 to .31 on day 14; half an inch is about level to day 10 and better after that (solo.placed in scripts/blend/solo.py).
 - **Is it going to snow pages:** a state with no chance no longer names a town with "the best odds: 0%", and two airports in one town are told apart.
