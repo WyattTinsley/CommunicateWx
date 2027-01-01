@@ -141,6 +141,8 @@ PARAMS = [
     *[P(pid, "Ensemble · Probabilities", lab, "%", [pid], (lambda k: lambda f: f[k] * 100)(pid), lv(10, 100, 10), ramp(rp, lv(10, 100, 10)), extend="max")
       for pid, lab, rp in (("ps1", 'Probability of Snowfall ≥ 1" (Total, 10:1)', CH_SNOW), ("ps3", 'Probability of Snowfall ≥ 3" (Total, 10:1)', CH_SNOW), ("ps6", 'Probability of Snowfall ≥ 6" (Total, 10:1)', CH_SNOW),
                            ("pq05", 'Probability of Precipitation ≥ 0.5" (Total)', CH_RAIN), ("pq1", 'Probability of Precipitation ≥ 1" (Total)', CH_RAIN))],
+    *[P(pid, "Ensemble · Probabilities", lab, "%", [pid], (lambda k: lambda f: f[k] * 100)(pid), [5] + lv(10, 100, 10), ramp(CH_RAIN, [5] + lv(10, 100, 10)), extend="max")
+      for pid, lab in (("ph1", 'Chance of 1"+ Rain in 6 Hours'), ("ph2", 'Chance of 2"+ Rain in 6 Hours'))],
     dict(P("snow_mem", "Ensemble · Members", "Total Snowfall, Every Member (10:1)", "in", ["snow_mem"], lambda f: f["snow_mem"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True),
          members=True, only=["conus"]),
     P("t2m_spread", "Ensemble · Spread", "2 m Temperature Spread", "°F", ["t2m_s"], lambda f: f["t2m_s"] * 1.8, lv(0, 16, 1), ramp([(0, "#ffffff"), (3, "#9ad0f0"), (7, "#f2e04a"), (11, "#e0402a"), (16, "#6b0a38")], lv(0, 16, 1)), extend="max"),
@@ -322,7 +324,7 @@ EXTRA_PARAMS = [
 EXTRA_IDS = {p["id"] for p in EXTRA_PARAMS}
 PARAMS += EXTRA_PARAMS
 PBYID.update({p["id"]: p for p in PARAMS})
-POPULAR = {"ice_tot", "t2m_a7", "hiday", "loday", "smoke", "t2m_mon", "simir", "wave_h", "tcwind", "pr_refc40", "pr_s24", "stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
+POPULAR = {"ice_tot", "t2m_a7", "hiday", "loday", "smoke", "t2m_mon", "simir", "wave_h", "tcwind", "pr_refc40", "pr_s24", "stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "ph1", "ph2", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
 
 # ----------------------------------------------------------------------------- regions
 BASE_REGIONS = {
@@ -357,7 +359,7 @@ US_REGIONS = {  # id: (label, [west, east, south, north]) -- East Coast and cent
 CLOSE_UPS = False
 SMALL_AREAS = {"dakotas", "deepsouth", "ilin", "ilmo", "midatl", "newengland", "ncentral", "nplains", "carolinas", "ohvalley", "shenandoah", "scentral", "sapps", "umidwest"}
 if not CLOSE_UPS: US_REGIONS = {k: v for k, v in US_REGIONS.items() if k not in SMALL_AREAS}
-REGION_PARAMS = ["snow_hi24", "ps3_24", "ps6_24", "ps12_24", "d_snow_tot", "d_qpf_tot", "simir", "ps1", "ps3", "ps6", "pq05", "pq1", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "wind10", "z500_anom", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "frzr_tot",
+REGION_PARAMS = ["snow_hi24", "ps3_24", "ps6_24", "ps12_24", "d_snow_tot", "d_qpf_tot", "simir", "ps1", "ps3", "ps6", "pq05", "pq1", "ph1", "ph2", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "wind10", "z500_anom", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "frzr_tot",
                  "stp", "uh", "wchill", "snod_chg", "hiday", "loday", "smoke", "vort500", "wave_h", "wave_p", "swell_h", "pr_refc40", "pr_uh75", "pr_wind35", "pr_q24", "pr_s24"]; REGION_MAXH = 999
 STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10", "qpf_tot", "snow_ai", "snow_tot"]; STATE_MAXH = 999
 CITY_PARAMS = ["snow_tot", "ptype", "t2m"]; CITY_MODELS = ("hrrr",)      # city close-ups: only the 3 km HRRR has the detail for them
