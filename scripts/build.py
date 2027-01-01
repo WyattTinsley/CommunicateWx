@@ -612,11 +612,6 @@ def nbm_points():
     print("NBM points:", run, sum(map(len, by.values())), "airports", len(hrs), "hours")
 try: nbm_points()
 except Exception as e: print("NBM points:", type(e).__name__, str(e)[:120])
-# Map geometry for click-for-a-sounding on the Models page (data/geo/{region}.json)
-try:
-    sys.path.insert(0, str(ROOT / "scripts")); import models
-    models.region_geo(OUT / "geo"); print("region geometry:", len(list((OUT / "geo").glob("*.json"))))
-except Exception as e: print("region geometry:", type(e).__name__, str(e)[:120])
 # Town landing pages for Google ("Richmond, VA weather forecast"): one page per bigger airport town, from the
 # My Forecast page with that airport preset, plus their addresses in sitemap.xml.
 try:
@@ -699,33 +694,31 @@ try:
 except Exception as _e:
     print("home what's new:", _e)
 
-# Share previews: a small page per popular map (map-gfs-snow_tot.html) whose preview image is that map's latest
-# CONUS frame, so a shared link shows the map on X, Facebook, iMessage... The page sends visitors on to the Models page.
+# Share previews: a small page per popular map (map-gfs-snow_tot.html) whose preview image is that map of the
+# newest run (preview.py), so a shared link shows the map on X, Facebook, iMessage... The page sends visitors on to the Models page.
 try:
-    import re; sys.path.insert(0, str(ROOT / "scripts")); import r2read
+    import re; sys.path.insert(0, str(ROOT / "scripts")); import grids, preview, r2read
     OGM = ["gfs", "ifs", "aigfs", "aifs", "gdps", "hrrr", "rrfs", "gefs", "nam", "icon", "rgem", "nbm"]
     OGP = ["t2m", "ptype", "refc", "snow_tot", "snow_kuch", "qpf_tot", "z500_anom", "vort500", "mslp", "wind10", "t2m_anom"]
     ogd = ROOT / "site" / "og"; ogd.mkdir(exist_ok=True); made = []
     head = (ROOT / "site" / "tropical.html").read_text().split("</head>")[0]
-    c = r2read._client()
-    for m in MODELS:
+    c = r2read._client(); SRV = {m["id"]: m for m in (r2read.get_json("live/models.json") or {}).get("models", [])}      # (the server makes the GFS, Euro and Canadian US numbers)
+    for m in [SRV.get(x.get("id"), x) for x in MODELS]:
         if m.get("id") not in OGM or not m.get("tag") or not m.get("base"): continue
         try:
             key = r2read.key_of(f'{m["base"]}/h/{m["id"]}/{m["tag"]}/index.json'); X = r2read.get_json(key)
             if not X: continue
             for pid in OGP:
-                k = f"conus/{pid}"
-                if k not in X["keys"]: continue
-                ki = X["keys"].index(k); hrs = sorted((int(h_), v) for h_, v in X["h"].items() if len(v[1]) > ki and v[1][ki])
-                if not hrs: continue
+                ki = [X["keys"].index(k) if k in X["keys"] else None for k in ("grid/" + g for g in grids.names(pid))]
+                if None in ki or pid not in KEYS: continue
+                hrs = sorted((int(h_), v) for h_, v in X["h"].items() if all(len(v[1]) > i and v[1][i] for i in ki))
+                if not hrs or not c: continue
                 tot = pid in ("snow_tot", "snow_kuch", "qpf_tot")
-                h_, (name, lens) = hrs[-1] if tot else min(hrs, key=lambda x: abs(x[0] - 24))
-                off = sum(lens[:ki]); pk = r2read.key_of(f'{m["base"]}/h/{m["id"]}/{m["tag"]}/{name}.pk')
-                if not c: continue
-                b = c.get_object(Bucket=os.environ["R2_BUCKET"], Key=pk, Range=f"bytes={off}-{off + lens[ki] - 1}")["Body"].read()
-                (ogd / f"{m['id']}-{pid}.webp").write_bytes(b)
+                h_, (name, lens) = hrs[-1] if tot else min(hrs, key=lambda x: abs(x[0] - 24)); pk = r2read.key_of(f'{m["base"]}/h/{m["id"]}/{m["tag"]}/{name}.pk')
+                part = lambda i: c.get_object(Bucket=os.environ["R2_BUCKET"], Key=pk, Range=f"bytes={sum(lens[:i])}-{sum(lens[:i + 1]) - 1}")["Body"].read()
                 lab = next((p_["label"] for p_ in m.get("params", []) if p_["id"] == pid), pid)
-                t = f"{m['name']} {lab} · {m.get('init', '')}"
+                t = f"{m['name']} {lab} · {m.get('init', '')}"; on_ = dt.datetime.fromisoformat(m["run"]) + dt.timedelta(hours=h_)
+                (ogd / f"{m['id']}-{pid}.webp").write_bytes(preview.draw(pid, {g: part(i) for g, i in zip(grids.names(pid), ki)}, KEYS, f"{m['name']} {lab}", f"{m.get('init', '')[:3]} run, {'through' if tot else 'for'} {on_:%HZ %A}, {on_:%B} {on_.day}"))
                 import html as _h
                 pg = re.sub(r"<title>[^<]*</title>", lambda _: f"<title>{_h.escape(t)} | CommunicateWeather</title>", head, count=1)
                 pg = re.sub(r'<meta property="og:title" content="[^"]*">', f'<meta property="og:title" content="{_h.escape(t)}">', pg)
@@ -750,5 +743,5 @@ import re as _re
 _v = CODE_V
 for _f in (ROOT / "site").glob("*.html"):
     _t = _f.read_text()
-    _t2 = _re.sub(r'(src="(?:app|airport|mapx|sounding|meteo|radar|smooth|learn|forecast|tools|outlooks|tropical|phone|getapp|social-lib|stats|growth|plan|scoreboard|proof|scores|mjo-ai)\.js|href="(?:style|newlook|phone|getapp|stats|scoreboard)\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
+    _t2 = _re.sub(r'(src="(?:app|airport|sounding|meteo|radar|smooth|learn|forecast|tools|outlooks|tropical|phone|getapp|social-lib|stats|growth|plan|scoreboard|proof|scores|mjo-ai)\.js|href="(?:style|newlook|phone|getapp|stats|scoreboard)\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
     if _t2 != _t: _f.write_text(_t2)
