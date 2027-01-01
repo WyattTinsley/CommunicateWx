@@ -76,7 +76,7 @@ function svMap(map){let on=false,P=null,names=null,B=null,Z=0,run=0;
   function label(D){const b=map.getBounds(),w=b.getWest()*100,e=b.getEast()*100,s=b.getSouth()*100,n=b.getNorth()*100,A=map.getSize(),most=Math.min(34,Math.round(A.x*A.y/26000)),T=[];names.clearLayers();
     for(const[t,la,lo]of D.tw){if(T.length>=most)break;if(la<s||la>n||lo<w||lo>e)continue;const q=map.latLngToContainerPoint([la/100,lo/100]),k=t.length*8+22;if(T.some(r=>q.x<r.x+r.w+22&&r.x<q.x+k+22&&Math.abs(r.y-q.y)<44))continue;T.push({x:q.x,y:q.y,w:k});
       L.marker([la/100,lo/100],{pane:"svn",interactive:false,keyboard:false,icon:L.divIcon({className:"svt",iconSize:null,iconAnchor:[4,8],html:"<i></i>"+t.replace(/</g,"")})}).addTo(names)}}
-  return{async on(){if(on)return;on=true;if(!P){for(const[n,z]of[["svl",440],["svn",452]]){const p=map.createPane(n).style;p.zIndex=z;p.pointerEvents="none"}const r=nxCanvas({pane:"svl",padding:.25});P={};for(const k in NLS)P[k]=L.polyline([],{renderer:r,interactive:false,smoothFactor:1.1,...NLS[k][0]});names=L.layerGroup()}
+  return{async on(){if(on)return;on=true;if(!P){for(const[n,z]of[["svl",440],["svn",468]]){const p=map.createPane(n).style;p.zIndex=z;p.pointerEvents="none"}const r=nxCanvas({pane:"svl",padding:.25});P={};for(const k in NLS)P[k]=L.polyline([],{renderer:r,interactive:false,smoothFactor:1.1,...NLS[k][0]});names=L.layerGroup()}
       for(const k in P)P[k].addTo(map);names.addTo(map);B=null;map.on("moveend",later);map.getContainer().classList.add("sv");await draw()},
     off(){if(!on)return;on=false;run++;map.off("moveend",later);for(const k in P)map.removeLayer(P[k]);map.removeLayer(names);map.getContainer().classList.remove("sv")}};
   function later(){draw().catch(()=>{})}}
@@ -378,6 +378,7 @@ function scope(box,sw){
   // What could be checked: a feed that failed must never read as "no warnings". null = still checking.
   let wst=null,minorOn=false,hidMinor=false;
   async function warnings(){if(!S.warn||S.prod==="HRRR"){if(nlList)setTimeout(nlList);map.removeLayer(warnLayer);map.removeLayer(zoneLayer);wlist.hidden=true;return}
+    const SVW=S.prod==="N0B"&&svCan();   // in Storm view county alerts are thin outlines, so the radar underneath stays readable
     const cnt={},col={},put=(e,c)=>{cnt[e]=(cnt[e]||0)+1;col[e]=c};
     const [sb,wz]=await Promise.all([
       // storm-based warnings: IEM's live copy first (weather.gov refuses some browsers), weather.gov as the backup
@@ -392,7 +393,7 @@ function scope(box,sw){
     minorOn=map.getZoom()>=6;const minor=p=>sigRank(p.ps)>1;hidMinor=!minorOn&&!!wz&&wz.features.some(f=>minor(f.properties));
     if(wz){zoneLayer.clearLayers();
       wz.features.filter(f=>minorOn||!minor(f.properties)).slice().sort((a,b)=>sigRank(b.properties.ps)-sigRank(a.properties.ps)).forEach(f=>{const p=f.properties,sig=(p.ps||"").split(".")[1],c=p.c||"#aaa";put(p.e,c);
-        L.geoJSON(f,{pane:"zones",renderer:zoneR,smoothFactor:1.5,style:{color:c,weight:sig==="A"?2.4:1.4,dashArray:sig==="A"?"6 5":null,fillColor:c,fillOpacity:S.prod==="N0B"&&svCan()?0:sig==="W"?.16:sig==="Y"?.08:0,opacity:.9}})
+        L.geoJSON(f,{pane:"zones",renderer:zoneR,smoothFactor:1.5,style:{color:c,weight:SVW?1:sig==="A"?2.4:1.4,dashArray:sig==="A"?"6 5":null,fillColor:c,fillOpacity:SVW?0:sig==="W"?.16:sig==="Y"?.08:0,opacity:SVW?sig==="W"?.7:.4:.9}})
           .bindPopup(()=>popup(p.e,`${p.u.length} ${p.u.length===1?"county or zone":"counties/zones"} · ${wfoName(p.wfo)}`,p.x,
             async()=>{if(p.id!=null)try{const st=await fetch(IEM+"/api/1/vtec/events_status.json").then(r=>r.json()),[ph,sg]=(p.ps||"").split(".");
                 const s=(st.data||[]).find(x=>x.wfo===p.wfo&&x.eventid===p.id&&x.phenomena===ph&&x.significance===sg);
@@ -402,7 +403,7 @@ function scope(box,sw){
       zoneLayer.addTo(map)}
     if(sb){warnLayer.clearLayers();const fs=(sb.features||[]).filter(f=>f.geometry);
       fs.forEach(f=>{const c=(WARN.find(w=>w[0]===f.properties.event)||[0,"#fff"])[1];put(f.properties.event,c);
-        L.geoJSON(f,{pane:"warn",renderer:warnR,smoothFactor:1.5,style:{color:c,weight:2.5,fillOpacity:S.prod==="N0B"&&svCan()?0:.08,fillColor:c}}).bindPopup(()=>{const p=f.properties;
+        L.geoJSON(f,{pane:"warn",renderer:warnR,smoothFactor:1.5,style:{color:c,weight:2.5,fillOpacity:SVW?0:.08,fillColor:c}}).bindPopup(()=>{const p=f.properties;
           return popup(p.event,p.areaDesc,p.ends||p.expires,async()=>p._pid?{headline:"",description:cleanProduct(await iemText(p._pid))}:f,[...(p.parameters&&p.parameters.maxHailSize?[h("div",{text:"Hail up to "+p.parameters.maxHailSize[0]+" in"})]:[]),...(p.parameters&&p.parameters.maxWindGust?[h("div",{text:"Gusts to "+p.parameters.maxWindGust[0]})]:[])])},{maxWidth:340}).addTo(warnLayer)});
       warnLayer.addTo(map);VW.warn()}
     const top=Object.entries(cnt).sort((a,b)=>priOf(a[0])-priOf(b[0])||evRank(a[0])-evRank(b[0])||b[1]-a[1]);
