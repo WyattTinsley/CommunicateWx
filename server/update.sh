@@ -6,6 +6,11 @@ APP=/opt/cwx
 cd $APP
 # what the iPhone alerts need (server/requirements.txt); does nothing once they are there
 .venv/bin/python -c 'import httpx, h2, cryptography' 2>/dev/null || .venv/bin/pip install -q -r server/requirements.txt || true
+# lets the alerts server answer on port 443 (server/alerts.py); does nothing once it is set
+port=/etc/systemd/system/cwx-watcher.service.d/port.conf
+if [ ! -f $port ]; then
+  mkdir -p "$(dirname $port)" && printf '[Service]\nAmbientCapabilities=CAP_NET_BIND_SERVICE\n' > $port && systemctl daemon-reload && systemctl restart cwx-watcher || true
+fi
 old=$(git rev-parse HEAD)
 git pull -q || exit 0
 new=$(git rev-parse HEAD)

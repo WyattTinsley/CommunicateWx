@@ -197,9 +197,15 @@ class Web(http.server.ThreadingHTTPServer): request_queue_size = 256      # Pyth
 
 def serve(store):
     """Cloudflare talks to this over HTTPS and checks the certificate (its "Full (strict)" setting)."""
-    Signup.store = store; web = Web(("", PORT), Signup)
-    c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.minimum_version = ssl.TLSVersion.TLSv1_2; c.load_cert_chain(CERT, STATE / "alerts-tls.pem"); web.socket = c.wrap_socket(web.socket, server_side=True, do_handshake_on_connect=False)
-    threading.Thread(target=web.serve_forever, daemon=True).start()
+    Signup.store = store
+    c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.minimum_version = ssl.TLSVersion.TLSv1_2; c.load_cert_chain(CERT, STATE / "alerts-tls.pem")
+    for p in (PORT,) if "ALERTS_PORT" in os.environ else (PORT, 443):      # 443 too, because Buy Me a Coffee accepts no address with a port in it (server/week.py); server/update.sh lets us use it
+        try: web = Web(("", p), Signup)
+        except OSError as e:
+            if p == PORT: raise
+            log("port", p, "can't be used:", type(e).__name__); continue
+        web.socket = c.wrap_socket(web.socket, server_side=True, do_handshake_on_connect=False); threading.Thread(target=web.serve_forever, daemon=True).start()
+        if p != PORT: log("also answering on port", p)
 
 
 # ------------------------------------------------------------------ Apple

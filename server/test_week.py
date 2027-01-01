@@ -58,9 +58,10 @@ class Members(unittest.TestCase):
         W = self.w; self.assertEqual([W.notice(notice("a@example.com")), W.notice(notice("a@example.com")), W.notice(notice("b@example.com", "mx.google.com; dkim=pass header.i=@evil.com")), W.notice(notice("c@example.com", level="Supporter"))], [1, 0, 0, 0])
         W.welcome(); self.assertEqual(self.out, []); k = self.key("a@example.com"); self.assertEqual(W.me({"key": k})["name"], ""); W.save({"key": k, "name": "Alex", "town": "Hampton", "st": "VA", "lat": 37, "lon": -76})
         W.event(event(9, "a@example.com", "updated")); self.assertEqual(W.me({"key": k})["town"], "Hampton, VA"); self.assertEqual(len(self.p.run("SELECT 1 FROM member")), 1); W.welcome(); self.assertEqual(self.out, [])
+        W.note("inbox"); W.notice(notice("new@example.com")); W.welcome(); W.welcome(); self.assertEqual(self.to(), ["new@example.com"])      # from now on they get the welcome
 
     def test_the_address(self):
-        W = self.w; W.inbox = lambda: 1; W.step(); W.step(); self.assertEqual(self.to(), ["boss@example.com"] * 2); self.assertIn("https://x/bmc/" + W.key(), self.out[0].get_content())
+        W = self.w; W.inbox = lambda: 1; W.step(); W.step(); self.assertEqual(self.to(), ["boss@example.com"] * 2); W.inbox = lambda: 0; self.p.run("UPDATE weeknote SET at=at-4000"); W.step(); W.step(); self.assertEqual(len(self.out), 2); self.assertIn("https://x/bmc/" + W.key(), self.out[0].get_content())
         class Web:
             def __init__(s, key, b): s.path = "/v1/week/bmc/" + key; s.rfile = io.BytesIO(b); s.headers = {"Content-Length": str(len(b))}
         got = []; old = plus.answer, week.now; plus.answer = lambda w, code, j: got.append(code); week.now = lambda s: W; W.tell = lambda t: got.append(t)
