@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
+- **Our ensemble's temperatures sit closer to our best estimate on days 1 to 6.** Each member moves half of the way the ensemble's average is off it. On 9 past runs the error of the temperature forecasts dropped 3 to 8% on days 1 to 4, and the range stays honest (scripts/blend/run.py).
 - **The 16-day trial places its rain better after day 5.** The GFS's rain areas slide toward where our best estimate has them, and keep their strength. On 35 past runs the overlap at a tenth of an inch went from .40 to .44 on day 8 and .27 to .31 on day 14; half an inch is about level to day 10 and better after that (solo.placed in scripts/blend/solo.py).
 - **The 16-day trial listens to three more models after hour 84.** NOAA's AI ensemble (the average of 31 forecasts) to day 16, Germany's ICON to day 7 and the Canadian model to day 9. All are out in time. On 23 past runs the maps' pressure miss drops 19% at day 4 and 14% at day 7, temperatures 13% and 7% (and a little more from a better way of placing fronts), and rain lands a little closer.
 - **Town temperatures from our 16-day model use Germany's ICON, to day 7.** On 25 past runs the miss was 4% smaller on day 1, 2 to 3% on days 2 to 5 and about 1% on days 6 and 7. From the 00Z and 12Z runs the Canadian model helps too, and both also go into the full version's pressure, 500 mb height and 850 mb temperature (day 5 misses 3 to 7% smaller on 9 past runs).
