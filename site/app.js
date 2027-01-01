@@ -1079,7 +1079,7 @@ function afdBox(apo){const body=h("div",{class:"afd-body"},[h("p",{class:"al-non
   box.addEventListener("toggle",()=>{if(!box.open||done)return;done=true;nwsAFD(apo.lat,apo.lon,apo).then(d=>{
     // drop the header lines and the $$ / && separators; keep the sections (KEY MESSAGES, SHORT TERM, ...) as paragraphs
     const t=d.text.replace(/\r/g,"").split("\n").slice(0).join("\n"),start=t.search(/^\.[A-Z]/m),secs=(start>=0?t.slice(start):t).replace(/\$\$[\s\S]*$/,"").split(/\n&&\n/);
-    body.replaceChildren(h("p",{class:"afd-meta",text:`NWS ${d.cwa} · issued ${new Date(d.time).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}`}),
+    body.replaceChildren(h("p",{class:"afd-meta",text:`NWS ${d.cwa} · issued ${alTime(d.time,apo.tz)}`}),
       ...secs.map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^\.([^.]+?)\.{2,}\s*([\s\S]*)$/);return h("section",{},[m?h("h4",{text:m[1].trim().replace(/\/.*$/,"")}):null,h("p",{text:(m?m[2]:x).replace(/\n(?![\n\-*•])/g," ").replace(/\n\n+/g,"\n\n")})])}),
       h("a",{href:`https://forecast.weather.gov/product.php?site=${d.cwa}&issuedby=${d.cwa}&product=AFD`,target:"_blank",rel:"noopener",text:"Read it on weather.gov →"}))})
     .catch(()=>{done=false;body.replaceChildren(h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Close and open this again in a minute."}))})});
@@ -1126,12 +1126,14 @@ async function almCheck(first){const s=ALM.get();if(!s.on||!s.ap||!almOK())retur
   for(const k in seen)if(seen[k]<now-36e5)delete seen[k];
   const z=ALM.get();if(!z.on)return L;z.seen=seen;ALM.set(z);
   if(!first)for(const a of fresh.slice(0,3)){const end=a.ends||a.expires;
-    almNotify(`${a.event} · ${s.ap.n}`,(end?`Until ${new Date(end).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}. `:"")+"From the National Weather Service. Tap for the details.","cwx-"+almKey(a),`forecast.html#ap=${s.ap.id}`)}
+    almNotify(`${a.event} · ${s.ap.n}`,(end?`Until ${alTime(end,s.ap.tz)}. `:"")+"From the National Weather Service. Tap for the details.","cwx-"+almKey(a),`forecast.html#ap=${s.ap.id}`)}
   return L}
+// an alert's end in the town's own time, or with the time zone named when the town's isn't known
+const alTime=(d,tz)=>d?new Date(d).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit",...(tz?{timeZone:tz}:{timeZoneName:"short"})}):"";
 function almBox(a){const box=h("div",{class:"almbox"});if(!a||a.lat==null)return box;
   const bell=()=>{const sp=h("span",{class:"alm-i"});sp.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21a2 2 0 0 0 4 0"/></svg>';return sp};
   const note=t=>h("p",{class:"alm-note",text:t});
-  const start=async()=>{ALM.set({on:true,lvl:+(ALM.get().lvl)||2,ap:{id:a.id,n:a.n,lat:a.lat,lon:a.lon,place:a.place?1:0},seen:{}});draw();
+  const start=async()=>{ALM.set({on:true,lvl:+(ALM.get().lvl)||2,ap:{id:a.id,n:a.n,lat:a.lat,lon:a.lon,tz:a.tz,place:a.place?1:0},seen:{}});draw();
     const L=await almCheck(true),act=[...new Set((L||[]).filter(x=>ALERT_RANK(x.event)>=1).map(x=>x.event))];
     almNotify(`Alerts are on for ${a.n}`,act.length?`In effect now: ${act.join(", ")}.`:"No alerts right now. A notification like this one shows up when the National Weather Service issues one.","cwx-on",`forecast.html#ap=${a.id}`);
     try{const r=await navigator.serviceWorker.ready;if("periodicSync"in r&&(await navigator.permissions.query({name:"periodic-background-sync"})).state==="granted")await r.periodicSync.register("cwx-alerts",{minInterval:30*60*1000})}catch(e){}};
@@ -1146,8 +1148,8 @@ function almBox(a){const box=h("div",{class:"almbox"});if(!a||a.lat==null)return
         if(p!=="granted"){draw("Notifications are blocked for this site. Allow them in your browser's site settings (the icon next to the address), then tap again.");return}start()}},[bell(),`Notify me about alerts for ${a.n}`]),msg?note(msg):null)}
   draw();return box}
 function almWatch(){if(!ALM.get().on)return;almCheck();setInterval(()=>almCheck(),3*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)almCheck()})}
-function alertList(list,town){if(!list.length)return h("p",{class:"al-none al-ok",text:`No active alerts for ${town}.`});
-  const fmt=d=>d?new Date(d).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"}):"";
+function alertList(list,town,tz){if(!list.length)return h("p",{class:"al-none al-ok",text:`No active alerts for ${town}.`});
+  const fmt=d=>alTime(d,tz);
   return h("div",{class:"al-list"},list.map(a=>h("details",{class:"al al"+ALERT_RANK(a.event)},[h("summary",{},[h("b",{text:a.event}),h("span",{text:(a.ends||a.expires)?" until "+fmt(a.ends||a.expires):""})]),
     h("p",{class:"al-head",text:a.headline||""}),h("p",{class:"al-body",text:(a.description||"").replace(/\n(?!\n)/g," ")}),...(a.instruction?[h("p",{class:"al-do"},[h("b",{text:"What to do: "}),a.instruction.replace(/\n(?!\n)/g," ")])]:[]),
     h("p",{class:"note",text:"From the National Weather Service "+(a.senderName||"")})])))}

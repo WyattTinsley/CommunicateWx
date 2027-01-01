@@ -22,7 +22,7 @@ async function alertSync(){const c=await caches.open(SET),r=await c.match("alert
   const seen=s.seen||{},now=Date.now(),lv=+s.lvl||2;
   for(const f of j.features||[]){const p=f.properties||{};if(RANK(p.event||"")<lv)continue;
     const m=/\/O\.\w+\.(\w{4})\.(\w\w)\.(\w)\.(\d{4})\./.exec(((p.parameters||{}).VTEC||[])[0]||""),k=m?[m[1].slice(1),m[2]+"."+m[3],+m[4]].join("."):(p.event||"")+"|"+(p.ends||p.expires||"");
-    if(!seen[k]){const end=p.ends||p.expires;await self.registration.showNotification(`${p.event} · ${s.ap.n}`,{body:(end?`Until ${new Date(end).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}. `:"")+"From the National Weather Service. Tap for the details.",tag:"cwx-"+k,icon:"icon-192.png",badge:"icon-192.png",data:{url:"forecast.html#ap="+s.ap.id}})}
+    if(!seen[k]){const end=p.ends||p.expires;await self.registration.showNotification(`${p.event} · ${s.ap.n}`,{body:(end?`Until ${new Date(end).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit",...(s.ap.tz?{timeZone:s.ap.tz}:{})})}. `:"")+"From the National Weather Service. Tap for the details.",tag:"cwx-"+k,icon:"icon-192.png",badge:"icon-192.png",data:{url:"forecast.html#ap="+s.ap.id}})}
     seen[k]=Date.parse(p.ends||p.expires)||now+864e5}
   for(const k in seen)if(seen[k]<now-36e5)delete seen[k];
   s.seen=seen;await c.put("alertme.json",new Response(JSON.stringify(s),{headers:{"content-type":"application/json"}}))}
