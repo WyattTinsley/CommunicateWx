@@ -219,10 +219,15 @@ def own(a):
 
 SKIP0 = set(models._SKIP_REGIONS)
 INDEX = {}                                                      # what this machine has packed so far (a live run comes in parts)
+LABEL = {p: models.PBYID[p]["label"] for p in ("snow_tot", "ps1", "ps3", "ps6")}
+def label(S):
+    """The ensemble's snow isn't 10:1 (model.settled), so its maps don't say so."""
+    for p, l in LABEL.items(): models.PBYID[p]["label"] = l if S is not Ens else l.replace("(10:1)", "(Average)").replace("(Total, 10:1)", "(Total)")
 def draw(S, hours, procs=4, states=True):
     """Draws some hours of one model. Hours already drawn are kept. states=False leaves out the single states, which are more than half of the work; the ensemble never has them."""
     models.build_regions(); models._SKIP_REGIONS = SKIP0 | ({k for k, g in models.REGIONS.items() if g["group"] == "States"} if S is Ens or not states else set())
     models.SOURCES[S.id] = S; work = Path(J.dir) / "maps"
+    label(S)
     if S in (Run, Ens): S.params_only = [p["id"] for p in models.PARAMS if S is Run or p["id"] not in SKIP]
     for n in models.render_hours(S.id, work / "frames", J.run, list(hours), work / "cache", procs=procs)[:12]: print("  ", S.id, n, flush=True)
 def add_states(S):
@@ -232,7 +237,7 @@ def add_states(S):
 def make(S, hours, procs=4, states=True):
     """Draws one model's hours and packs them the way the site reads them. Hours already drawn are kept. Returns its entry for the page."""
     S.hours = list(hours); draw(S, S.hours, procs, states); work = Path(J.dir) / "maps"; fr, cache = work / "frames", work / "cache"; tag = f"{J.run:%Y%m%d%H}"
-    entry, _ = models.assemble(S.id, work / "site", J.run, cache, S.hours)
+    label(S); entry, _ = models.assemble(S.id, work / "site", J.run, cache, S.hours)
     if S is Ens: entry.get("grid", {}).pop("k_thk", None)                    # thickness lines on the Interactive map would need the real 1000 mb heights
     if S is Ens:
         L = [("lows", h) for h in S.hours if h % 12 == 0] + [("mem24", h) for h in S.hours if h % 24 == 0]
