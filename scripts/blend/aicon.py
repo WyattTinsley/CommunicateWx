@@ -3,7 +3,7 @@ the first GFS hour, so it gives our run its head start. To hour 180 at 00Z and 1
 
 It comes on its own triangle grid and 13 model levels, so fields are brought to our map (data/aicon.npz: the five nearest
 cells of each point, their weights, and the height of the ground) and to pressure levels here."""
-import os, tempfile, numpy as np, eccodes
+import time, os, tempfile, numpy as np, eccodes
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 import feeds
@@ -21,8 +21,11 @@ def ours(b):
     try: v = eccodes.codes_get_values(h)
     finally: eccodes.codes_release(h)
     k, w, _ = grid(); return (v[k] * w).sum(1).reshape(len(LAT), len(LON)).astype("f4")
+DOWN = os.path.join(tempfile.gettempdir(), "aicon-down")       # made when a file failed: then nobody asks again for 10 minutes. On Jan 1 2027 a bad quarter of an hour at DWD made a run 3 times as slow
 def field(a):
-    b = get(url(*a), None, 3, 20)                              # DWD's server is sometimes very slow, and nothing may wait for it
+    if os.path.exists(DOWN) and time.time() - os.path.getmtime(DOWN) < 600: raise IOError("aicon left out, its server is failing")
+    try: b = get(url(*a), None, 3, 20)                         # DWD's server is sometimes very slow, and nothing may wait for it
+    except IOError: open(DOWN, "w").close(); raise
     if b is None: raise IOError(f"aicon {a[1:]} isn't there")
     return ours(b)
 
