@@ -1430,6 +1430,8 @@ class ICON:
     LAT = np.arange(-90, 90.01, 0.2); LON = np.arange(0, 360, 0.2)
     _idx = None
     @classmethod
+    def hours_for(cls, run): return list(range(0, 121, 6)) if run.hour in (6, 18) else list(range(0, 181, 6))      # DWD stops the 06Z and 18Z runs at 5 days
+    @classmethod
     def url(cls, run, f, var, lev=None):
         r = f"r/{run:%Y-%m-%dT%H}%3A00/s/PT{f:03d}H00M.grib2"
         return cls.B + var + ("/lvt1/100/lv1/%d/" % lev if lev else "/") + r
@@ -2097,6 +2099,8 @@ class ICONEU(_Regional, ICON):
     LAT = np.arange(29.5, 70.51, .06); LON = np.arange(-23.5, 56.01, .06); FAR = .08; SNOW = ("SNOW_GSP", "SNOW_CON"); MORE = {}
     fields = {**ICON.fields, "pwat": ("TQV", None)}
     _idx = None
+    @classmethod
+    def hours_for(cls, run): return list(cls.hours)
     @classmethod
     def ready(cls, run, f):
         import requests
