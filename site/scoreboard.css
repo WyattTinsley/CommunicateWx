@@ -1,5 +1,6 @@
 /* The model scoreboard (scoreboard.html). Always dark, whatever the site's theme. */
 body[data-page=scoreboard]{background:#050d18!important;color:#f4f8fc}
+body[data-page=scoreboard] footer,body[data-page=scoreboard] footer a{color:#9db0c5!important}
 .sb{--c1:#f4f8fc;--c2:#b3c3d5;--c3:#9db0c5;--y:#f2a900;max-width:1460px;margin:0 auto;padding:40px 20px 24px;display:flex;flex-direction:column;gap:88px;font-family:Barlow,sans-serif;color:var(--c1);box-sizing:border-box}
 .sb *{box-sizing:border-box}
 html.nl .sb h1,html.nl .sb h2,html.nl .sb h3{font-family:"Barlow Condensed",sans-serif;font-weight:700;margin:0;color:var(--c1);text-wrap:balance;letter-spacing:0;text-transform:none}
