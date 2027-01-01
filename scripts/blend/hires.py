@@ -150,6 +150,18 @@ def ask(k, F, names, at=None, fill=0., n=2):
 def lean(a, hi, lo, wide, u=2.237):
     """The best guess misses strong wind: from lo mph up it leans to the high side."""
     r = np.clip((hi * u - lo) / wide, 0, 1); return a * (1 - r) + np.maximum(hi, a) * r
+def netted(h, T, t):
+    """The trees' precipitation types (T) mixed with the network's that reads the GFS's whole maps (icenet.py), where something falls. Without the network or a GFS field the trees' stay.
+    647,901 airport reports since November 2024 that neither had seen, trees / mixed: right within 4 C of freezing .867 / .868, overlap snow .901 / .903, freezing rain .229 / .248
+    (called 1.39 / 1.22 times as often as seen), sleet .074 / .115. Plain half and half was worse for rain and snow."""
+    try:
+        import icenet
+        if SET not in more.TYPE or not icenet.J or not os.path.exists(icenet.file()): return T
+        from scipy.ndimage import map_coordinates
+        n = icenet.chances(icenet.fields(run, h)); j = np.flatnonzero(np.isfinite(T).all(1)); y, x = (52 - where.lat[j]) * 4, (where.lon[j] + 128) * 4; w = np.clip((np.minimum(np.minimum(y, 120 - y), np.minimum(x, 252 - x)) + 1) / 9, 0, 1)[:, None]      # eases into the trees' own at the network's edge
+        if not np.isfinite(n).all(): raise ValueError("gaps")
+        o = T.copy(); o[j] = (1 - w) * T[j] / T[j].sum(1, keepdims=True) + w * more.types(T[j], np.stack([map_coordinates(a, (y, x), order=1, mode="nearest") for a in n], 1), t[j], SET); return o
+    except Exception as e: print("  precipitation type network left out at hour", h, type(e).__name__, str(e)[:100], flush=True); return T
 def step2(h):
     """Every 3 hours with all five models: temperature, dew point, wind, gusts, cloud ceiling, visibility and storm fuel; every 6 the precipitation."""
     v = run + timedelta(hours=h); when = (h, v.hour, v.timetuple().tm_yday); o = {}; F = more.surface(value, where.P, *when); nm = lambda k: learned(k).feature_name()
@@ -163,7 +175,7 @@ def step2(h):
     if h % 6 == 0:
         F = more.rain(value, where.P, *when); old = more.rain(lambda k, x: None if k[0] in "re" else value(k, x), where.P, *when)      # without the RRFS and REFS: they made freezing rain worse, and heavy rain after hour 60
         q = np.maximum(ask("pr", F, nm("pr")) if h <= 60 else ask("prfar", old, nm("prfar")), 0) ** 2; o["q"] = q.astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hrga" if np.isfinite(F[m + "p"]).any()]); o["sum"] = {k: F[k].astype("f2") for k in more.SUM}
-        o["type"] = ask("type", old, nm("type"), (q > .02) | (np.nan_to_num(F["px3"]) > .1), np.nan).astype("f4")
+        o["type"] = ask("type", old, nm("type"), (q > .02) | (np.nan_to_num(F["px3"]) > .1), np.nan).astype("f4"); o["type"] = netted(h, o["type"], F["tm3"])
     Z.clear(); return h, o
 def step(h):
     """Our own temperature, dew point and gust every 3 hours, and the 6 hours' precipitation and snowfall."""
@@ -482,6 +494,8 @@ def main():
         if S_: todo = r, S_[-1]; break
     if not todo: return False
     run, stage = todo; reach(trees(stage)); DIR = os.environ.get("BLEND_DIR") or f"/tmp/aimodel/{run:%Y%m%d%H}-hr-{stage}"; os.makedirs(f"{DIR}/out", exist_ok=True); b = time.time(); print("making", run, stage, flush=True); where = Place(run)
+    if stage != "h":
+        import icenet; from types import SimpleNamespace; icenet.J = SimpleNamespace(dir=DIR, run=run); icenet.fetch()
     part = int(os.environ.get("PART") or 0); fresh = [int(x) for x in os.environ["FRESH"].split(",")] if os.environ.get("FRESH") else newest(); print("newest HRRR and readings, hours after the run:", *fresh, flush=True); parts = ask_help(st, a[1], stage, fresh) if st and not part else []
     T, new = make(*fresh); print("made", round(time.time() - b), "s", flush=True)
     if st and not part and stage != "now":
