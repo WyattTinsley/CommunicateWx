@@ -133,6 +133,44 @@ async function mem(o){
     off(){X.on=false;ro.disconnect();host.remove()}});
   box();return X}
 
+// ------------------------------------------------------------------ the northern hemisphere seen from above the pole, North America at the bottom
+async function pole(){
+  if(!K.run||!K.run.nh){say("This run has no numbers around the hemisphere yet.");return null}
+  K.farOn();const cv=el("canvas"),tip=el("div",{class:"im-tip",hidden:""}),host=el("div",{class:"im-memg im-pole",role:"img","aria-label":"The northern hemisphere seen from above the pole. Move over it or tap it for values."},cv,tip),X={pole:true};$.map.append(host);
+  for(const t of["pointerdown","pointermove","pointerup","wheel","dblclick"])host.addEventListener(t,e=>e.stopPropagation());
+  const LO=-100,S0=12,D2=Math.PI/180,rad=la=>Math.tan((90-la)*D2/2)/Math.tan((90-S0)*D2/2),to=(lo,la)=>{const r=rad(la),a=(lo-LO)*D2;return[r*Math.sin(a),r*Math.cos(a)]},back=(x,y)=>[((Math.atan2(x,y)/D2+LO+180)%360+360)%360-180,90-2*Math.atan(Math.hypot(x,y)*Math.tan((90-S0)*D2/2))/D2];
+  let V=null,at=null,geo=null,table=null;const LN={h_z500:6,l_z700:3,m_z850:3};
+  const shape=p=>{const o=new Path2D();for(const l of p.raw){let x=l[0],y=l[1],out=true;const pts=[[x,y]];for(let i=2;i<l.length;i+=2){x+=l[i];y+=l[i+1];pts.push([x,y])}if(pts.every(q=>q[1]<S0*1e3))continue;pts.forEach((q,i)=>o[i?"lineTo":"moveTo"](...to(q[0]/1e3,Math.max(-30,q[1]/1e3))))}return o};
+  // what each dot of the disc looks at; kept until the size changes
+  function disc(n){if(table&&table.n===n)return table;const lo=new Float32Array(n*n).fill(999),la=new Float32Array(n*n);for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=(i+.5)*2/n-1,y=(j+.5)*2/n-1;if(x*x+y*y<1)[lo[j*n+i],la[j*n+i]]=back(x,y)}return table={n,lo,la}}
+  const nhOf=g=>g&&(g.nh||(g.dx*(g.W-1)>350?g:null));
+  function iso(c,g,st,R,lab){const k=Math.max(1,Math.round(1/g.dx)),W=Math.floor((g.W-1)/k)+1,H=Math.floor((g.H-1)/k)+1,P=[],T=[],N=[];for(let i=0;i<H;i++){const la=g.north-i*k*g.dy;for(let j=0;j<W;j++){const q=g.v[i*k*g.W+j*k];T.push(q===65535?NaN:q*g.st+g.off+.003);P.push(to(g.west+j*k*g.dx,la))}}
+    c.beginPath();for(let i=0;i<H-1&&g.north-i*k*g.dy>S0;i++)for(let j=0;j<W-1;j++){const e=i*W+j,I=[e,e+1,e+W+1,e+W],v=I.map(q=>T[q]),a=Math.min(...v),b=Math.max(...v);if(!(b>a))continue;for(let L=Math.ceil(a/st)*st;L<b;L+=st){const o=[];for(let q=0;q<4;q++){const A=v[q],B=v[(q+1)%4];if(A<L!==B<L){const t=(L-A)/(B-A),p=P[I[q]],z=P[I[(q+1)%4]];o.push([p[0]+(z[0]-p[0])*t,p[1]+(z[1]-p[1])*t])}}for(let q=0;q+1<o.length;q+=2){c.moveTo(...o[q]);c.lineTo(...o[q+1])}if(o.length&&lab&&!N.some(z=>Math.hypot(z[0]-o[0][0],z[1]-o[0][1])<.26)&&Math.hypot(...o[0])<.93&&(i*7+j*3)%11===0)N.push([...o[0],L])}}
+    c.stroke();return N}
+  function paint(c,v,W,H,d){const n=Math.round(Math.min(W,H)*.97/2)*2,cx=W/2,cy=H/2,dk=K.on.has("dark"),x=c.getContext("2d"),s=K.spec(v.map),G0=K.geo().hemi;c.width=W;c.height=H;x.fillStyle=dk?"#0a121d":"#eef3f8";x.fillRect(0,0,W,H);
+    if(G0&&!geo)geo={land:shape(G0.land),lakes:shape(G0.lakes),borders:shape(G0.borders)};
+    const unit=()=>x.setTransform(n/2,0,0,n/2,cx,cy),sea=dk?"#0a121d":"#cfdce8";x.save();unit();x.beginPath();x.arc(0,0,1,0,7);x.fillStyle=sea;x.fill();x.clip();if(geo){x.fillStyle=dk?"#1a2735":"#fbfbf9";x.fill(geo.land);x.fillStyle=sea;x.fill(geo.lakes)}
+    const g=nhOf(v.g[s.f[0]]),g2=s.f[1]?nhOf(v.g[s.f[1]]):null;
+    if(g&&(!s.f[1]||g2)){const m=Math.min(n,900),T=disc(m),t=document.createElement("canvas");t.width=t.height=m;const y=t.getContext("2d"),im=y.createImageData(m,m),p=im.data,KY=K.keyOf(v.map).map(k=>[k[0],[1,3,5].map(i=>parseInt(k[2].slice(i,i+2),16)),k[3]]),by=["rain","rain","snow","sleet","frzr"].map(t=>KY.filter(k=>!k[2]||k[2]===t)),low=KY.length&&(KY[0][0]<=0||KY[0][0]>=200),
+        bil=(g,lo,la)=>{const gx=(((lo-g.west)%360)+360)%360/g.dx,gy=(g.north-la)/g.dy,j=Math.min(g.W-2,Math.floor(gx)),i=Math.floor(gy);if(i<0||i>g.H-2)return NaN;const a=gx-j,b=gy-i,e=i*g.W+j,A=g.v[e],B=g.v[e+1],C=g.v[e+g.W],D=g.v[e+g.W+1];if(A===65535||B===65535||C===65535||D===65535)return NaN;at=e+(b>.5?g.W:0)+(a>.5?1:0);return((A*(1-a)+B*a)*(1-b)+(C*(1-a)+D*a)*b)*g.st+g.off};
+      for(let q=0,e=0;q<m*m;q++,e+=4){const lo=T.lo[q];if(lo>900)continue;let z=bil(g,lo,T.la[q]);const k=by[g.t?g.t[at]:0];if(g2)z=Math.hypot(z,bil(g2,lo,T.la[q]))*s.k;if(z!==z)continue;let u=low&&!g.t&&k[0]&&z<k[0][0]?k[0][1]:null;if(!u){let a=0,b=k.length;while(a<b){const c=a+b>>1;if(z<k[c][0])b=c;else a=c+1}u=a?k[a-1][1]:null}if(u){p[e]=u[0];p[e+1]=u[1];p[e+2]=u[2];p[e+3]=225}}
+      y.putImageData(im,0,0);x.setTransform(1,0,0,1,0,0);x.drawImage(t,cx-n/2,cy-n/2,n,n);unit()}
+    if(geo){x.strokeStyle=dk?"rgba(255,255,255,.6)":"rgba(16,35,58,.7)";x.lineWidth=1.9*d/n;x.stroke(geo.land);x.lineWidth=1.2*d/n;x.stroke(geo.borders)}
+    const L=[];x.lineWidth=2.4*d/n;x.strokeStyle=dk?"rgba(235,242,250,.9)":"rgba(20,30,44,.85)";const ln=(l,id,st)=>{const q=K.on.has(l)&&nhOf(v.g[id]);if(q)L.push(...iso(x,q,st,n/2,true))};ln("press","g_msl",4);ln("hgt",s.h,LN[s.h]||6);x.restore();
+    x.setTransform(1,0,0,1,cx,cy);x.textAlign="center";x.textBaseline="middle";x.lineJoin="round";const put=(t,a,b,z,w,col)=>{x.font=`${w} ${z*d}px Barlow,Arial,sans-serif`;x.lineWidth=3*d;x.strokeStyle=dk?"#0a121d":"#fff";x.strokeText(t,a,b);x.fillStyle=col;x.fillText(t,a,b)};
+        const Q=[],P=K.on.has("hl")&&nhOf(v.g.g_msl);if(P)for(const[i,j,t,mb]of[...K.extremes(P)].sort((a,b)=>Math.abs(b[3]-1013)-Math.abs(a[3]-1013))){const la=P.north-j*P.dy;if(la<22||la>87||(t>0?mb<=1002:mb>=1020))continue;const[a,b]=to(P.west+i*P.dx,la).map(q=>q*n/2),hi=t>0;if(Q.some(q=>Math.hypot(q[0]-a,q[1]-b)<30*d))continue;Q.push([a,b]);put(hi?"H":"L",a,b,18,700,hi?dk?"#7ab4ff":"#1c4bb0":dk?"#ff7b7b":"#c0141c");put(Math.round(mb),a,b+13*d,10,600,dk?"#fff":"#10233a")}
+    for(const[a,b,t]of L)if(!Q.some(q=>Math.hypot(q[0]-a*n/2,q[1]-b*n/2)<26*d))put(Math.round(t),a*n/2,b*n/2,10.5,600,dk?"#e6eef6":"#17263a");
+    x.beginPath();x.arc(0,0,n/2,0,7);x.lineWidth=1.5*d;x.strokeStyle=dk?"#3a4d63":"#8fa3b8";x.stroke();return n}
+  let size=null;function sheet(){if(!V)return;const P=K.PAD,ph=innerWidth<=820;Object.assign(host.style,{left:P.l+(ph?0:8)+"px",right:(ph?54:P.r)+"px",top:P.t+(ph?0:12)+"px",bottom:P.b+(ph?20:8)+"px"});const W=host.clientWidth-20,H=host.clientHeight-20,d=K.dpr;if(W<80||H<80)return;const n=paint(cv,V,Math.round(W*d),Math.round(H*d),d);cv.style.width=W+"px";cv.style.height=H+"px";size=[W,H,n/d]}
+  const look=e=>{if(!V||!size)return;const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,u=(x-size[0]/2)*2/size[2],q=(y-size[1]/2)*2/size[2];if(Math.hypot(u,q)>=1){tip.hidden=true;return}const[lo,la]=back(u,q),D=Object.fromEntries(Object.entries(V.g).map(([k,g])=>[k,nhOf(g)])),v=K.val(D,V.map,lo,la,V);tip.hidden=v==null;if(v==null)return;
+    tip.replaceChildren(el("b",{text:K.show(V.map,D,v,lo,la)}),el("div",{text:`${Math.round(la)}°N, ${Math.abs(Math.round(lo))}°${lo<0?"W":"E"}`}));tip.style.left=Math.min(size[0]-110,x+18)+"px";tip.style.top=Math.max(4,y-30)+"px"};
+  cv.onpointermove=cv.onpointerdown=look;cv.onpointerleave=()=>tip.hidden=true;
+  const ro=new ResizeObserver(()=>{if(X.on)sheet()});ro.observe($.map);
+  Object.assign(X,{pick:()=>true,model:k=>K.goesFar(k),link:()=>"",sheet:()=>cv,done(v){V=v;X.on=true;tip.hidden=true;mode(close(),el("p",{class:"im-more im-pn",text:nhOf(v.g[K.spec(v.map).f[0]])?"Seen from above the North Pole, with North America at the bottom.":K.run.nh&&!K.run.nh.at[v.f]?"This run has no hemisphere maps for this hour. Newer runs have them all.":"This map isn't made around the whole hemisphere. Pick another one."}));requestAnimationFrame(sheet)},
+    shot(v,W,H){const c=document.createElement("canvas");paint(c,v,W,H,W/620);return c},title(){$.h.textContent=K.title1(K.V.map);$.sub.textContent=`${K.nameOf(K.id)}, ${K.runName(K.tag)} run`},off(){X.on=false;ro.disconnect();host.remove()}});
+  if(!K.canShow(K.map)||!K.run.hours.some(h=>K.run.nh.at[h]&&K.run.nh.at[h][K.spec().f[0]]))K.setMap(["z500_anom","z500","mslp","t2m"].find(m=>K.canShow(m))||K.map);
+  return X}
+
 // ------------------------------------------------------------------ 4. a forecast against the radar for the same time
 async function real(){
   if(K.area){say("The radar covers the US only.");return null}
@@ -186,7 +224,7 @@ function loop(){
   let key=null;async function legend(){const s=$.key.firstChild&&$.key.firstChild.cloneNode(true);if(!s)return;const kw=+s.getAttribute("width");s.setAttribute("xmlns","http://www.w3.org/2000/svg");s.setAttribute("viewBox",`0 0 ${kw} 36`);s.setAttribute("width",kw*3);s.setAttribute("height",108);s.insertAdjacentHTML("afterbegin","<style>text{font:600 13px Arial,sans-serif;fill:#10233a}</style>");const im=new Image();im.src="data:image/svg+xml,"+encodeURIComponent(s.outerHTML);await im.decode();key=[im,kw]}
   // one picture of the loop on canvas c, at q times the size of the finished one
   function paint(c,v,x,q){const D=dims(),ds=2,cw=D.W/ds,ch=D.mh/ds;K.V=v;K.f=x;if(K.X&&K.X.done)K.X.done(v);K.size(cw,ch,ds*q);S.k=Math.max(cw/mv.wide,Math.min(ch/mv.span,1e9))*1;if(shape!=="wide")S.k=ch/mv.span;S.x=mv.cx;S.y=mv.cy;K.clampS();K.bare(true);K.base();K.paint();if(K.X&&K.X.paint)K.X.paint();K.over();K.bare(false);
-    if(c.width!==Math.round(D.W*q)||c.height!==Math.round(D.H*q)){c.width=Math.round(D.W*q);c.height=Math.round(D.H*q)}const g=c.getContext("2d");g.setTransform(q,0,0,q,0,0);g.fillStyle="#fff";g.fillRect(0,0,D.W,D.H);const top=D.A+D.C;for(const n of["base","gl","pic","over"])g.drawImage($[n],0,top,D.W,D.mh);
+    if(c.width!==Math.round(D.W*q)||c.height!==Math.round(D.H*q)){c.width=Math.round(D.W*q);c.height=Math.round(D.H*q)}const g=c.getContext("2d");g.setTransform(q,0,0,q,0,0);g.fillStyle="#fff";g.fillRect(0,0,D.W,D.H);const top=D.A+D.C;if(K.X&&K.X.pole)g.drawImage(K.X.shot(v,Math.round(D.W*q),Math.round(D.mh*q)),0,top,D.W,D.mh);else for(const n of["base","gl","pic","over"])g.drawImage($[n],0,top,D.W,D.mh);
     if(K.X&&K.X.V2){const l=K.X.cut()*ds;g.fillStyle="#10233a";g.fillRect(l-3,top,6,D.mh);g.font=`700 ${34*D.u}px "Barlow Condensed",Arial,sans-serif`;g.textBaseline="middle";for(const[t,al,dx]of[[K.nameOf(v.id),"right",-16],[K.X.V2.id?K.nameOf(K.X.V2.id):"","left",16]])if(t){g.textAlign=al;g.lineWidth=8;g.strokeStyle="#fff";g.lineJoin="round";g.strokeText(t,l+dx*D.u,top+34*D.u);g.fillStyle="#10233a";g.fillText(t,l+dx*D.u,top+34*D.u)}}
     g.fillStyle="#0a1b30";g.fillRect(0,0,D.W,D.A);const u=D.u,pad=30*u,tall=shape==="tall",y1=tall?D.A-150*u:40*u,y2=tall?D.A-96*u:88*u,X1=K.X;g.textBaseline="middle";g.textAlign="left";g.fillStyle="#fff";const name=X1&&X1.name?X1.name():K.title1(K.map),when=K.mapDay(K.map,K.run.run,x)||K.loc(new Date(R(K.run)+x*hrs));
     const fit=(t,s,x0,y,max,w="700",fam='"Barlow Condensed",Arial,sans-serif')=>{do{g.font=`${w} ${s}px ${fam}`;s-=2}while(g.measureText(t).width>max&&s>14);g.fillText(t,x0,y)};
@@ -241,4 +279,4 @@ async function gif(F,W,H,ms,tick){const N=new Uint32Array(32768),sum=[0,1,2].map
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const c=ix[y*W+x];if(cur<0){cur=c;continue}const k=cur<<8|c,t=tab.get(k);if(t!==undefined){cur=t;continue}push(cur);if(nx<4096){tab.set(k,nx);if(nx===1<<sz&&sz<12)sz++;nx++}else{push(256);tab=new Map();nx=258;sz=9}cur=c}
     push(cur);push(257);if(bits>0){blk.push(acc&255);if(blk.length===255){by(255,...blk);blk=[]}}if(blk.length)by(blk.length,...blk);by(0);prev=ix}
   by(0x3b);return new Blob([out.slice(0,o)],{type:"image/gif"})}
-return{mem,cmp,chg,low,real,loop}};
+return{pole,mem,cmp,chg,low,real,loop}};
