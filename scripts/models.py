@@ -2391,6 +2391,13 @@ def write_meteo(mid, run, outroot, pts_by_hour):
     lat = np.array([a["lat"] for a in AIRPORTS]); lon = np.array([a["lon"] for a in AIRPORTS])
     S = SOURCES[mid]; got = {}
     idx = {a["id"]: i for i, a in enumerate(AIRPORTS)}
+    # An hourly model that goes to 3-hour steps (the HRRR after hour 18) gives only the last hour's rain there. The running total knows the
+    # whole step, so each hour gets its average (p1) and the 6-hour rate (apcp) follows.
+    for f0, f in zip(hrs, hrs[1:]):
+        P, Q = pts_by_hour[f0], pts_by_hour[f]
+        if f - f0 > 1 and "p1" in Q and "qpft" in P and "qpft" in Q:
+            p = np.clip(Q["qpft"] - P["qpft"], 0, None) / (f - f0); ok = np.isfinite(p)
+            pts_by_hour[f] = {**Q, "p1": np.where(ok, p, Q["p1"]), "apcp": np.where(ok, p * 6, Q["apcp"])}
     vars_ = sorted({k for p in pts_by_hour.values() for k in p})               # hour 0 has no running totals, later hours do
     na = np.full(len(AIRPORTS), np.nan)
     val = lambda f, k, i: (lambda x: None if not np.isfinite(x) else round(float(x), 2 if k in ("qpft", "zr", "ip", "apcp", "p1") else 1))(pts_by_hour[f].get(k, na)[i])

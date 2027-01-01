@@ -22,6 +22,7 @@ EC_PL = {(p, str(l)): f"{c}{l}" for (p, c), ls in EC_PL.items() for l in ls}
 UA = {"z500": ("z500",), "t850": ("t850",), "msl": ("msl",), "pwat": ("pwat",), "tcc": ("tcc",), "wind250": ("u250", "v250"), "wind500": ("u500", "v500"), "wind850": ("u850", "v850")}
 UA_K = {k for ks in UA.values() for k in ks}; UA_N = {("HGT", "500 mb"): "z500", ("TMP", "850 mb"): "t850", ("PRMSL", "mean sea level"): "msl"}; UA_E = {("gh", "500"): "z500", ("z", "500"): "z500", ("t", "850"): "t850"}
 CLOUDS = ("lcc", "mcc", "hcc", "rh700", "rh850", "t2m", "tcc_s")      # only for our own cloud cover (clouds()), never a map of their own
+AG_K = ("z500", "z1000", "t850", "u250", "v250", "u500", "v500", "u850", "v850")
 PAIRS = [("u10", "v10")] + [(f"u{l}", f"v{l}") for l in LV["UGRD", "u"]]
 SHORT = ("gust", "cape", "hlcy3")                              # only to hour 72
 
@@ -47,6 +48,19 @@ def ecmwf(d, h, m, kind, num=None, only=None, skip=()):
         if k and k not in skip and (not only or k in only) and (k not in W or p == "gh"): W[k] = (u + ".grib2", (q["_offset"], q["_offset"] + q["_length"] - 1), 1 / 9.80665 if p == "z" else 1)
     return fetch(W, crop)
 
+AG_N = {("2t", 2): "t2", ("prmsl", 0): "msl", ("tp", 0): "pr", ("gh", 500): "z500", ("gh", 1000): "z1000", ("t", 850): "t850", **{(c, l): f"{c}{l}" for c in "uv" for l in (250, 500, 850)}}
+def whole(u, want):
+    """The fields of a whole file (65 MB, 3 seconds). NOMADS slows us down by the number of requests, not by their size."""
+    import eccodes; b = get(u, None, 3, 60); o = {}; i = 0
+    if b is None: raise IOError(f"not there: {u[-40:]}")
+    while b[i:i + 4] == b"GRIB":
+        n = int.from_bytes(b[i + 8:i + 16], "big"); g = eccodes.codes_new_from_message(b[i:i + n])
+        try: k = AG_N.get((eccodes.codes_get(g, "shortName"), eccodes.codes_get(g, "level")))
+        finally: eccodes.codes_release(g)
+        if k in want: o[k] = crop(b[i:i + n])
+        i += n
+    return o
+
 def one(d, h, who, skip=CLOUDS):
     """The extra fields of one forecast: a model's name, or an ensemble member's number (0-49 Euro, 50-99 Euro AI, 100-129 GFS)."""
     if who == "aicon": import aicon; o = {k: a for k, a in aicon.hour(d, h).items() if k not in feeds.KEYS}
@@ -56,6 +70,11 @@ def one(d, h, who, skip=CLOUDS):
         o = {}
         for kind in ("sfc", "pres"): s = 0 if there([aig_url(d, h, kind) + ".idx"]) else 1; o.update(ncep(aig_url(d, h, kind, s), h, crop, skip))
     elif who == "gem": o = ncep(f"{feeds.GEFS}/gefs.{d:%Y%m%d}/{d:%H}/atmos/pgrb2ap5/geavg.t{d:%H}z.pgrb2a.0p50.f{h:03d}", h, half, only=UA_K)
+    elif who == "icon": import aicon; o = aicon.icon(d, h)
+    elif who == "canada": import extra; o = extra.canada(d, h)
+    elif who == "ag":                                          # the average of NOAA's AI ensemble, for the trial (model.joined)
+        o = {k: a for q, K in (("sfc", ("t2", "msl", "pr")), ("pres", AG_K)) for k, a in whole(feeds.mean_url(d, h, q), K).items()}
+        if len(o) < 12: raise IOError(f"only {sorted(o)}")
     elif who == "ae":
         A = [ecmwf(d, h, "aifs-ens", "pf", n, UA_K) for n in range(1, 51, 5)]
         if min(map(len, A)) < len(UA_K): raise IOError("a member isn't complete")
@@ -73,7 +92,7 @@ def read(a):
         if os.path.exists(f): return
         try:
             o = one(J.run, h, who, ())
-            if len(o) >= 8: np.savez(f, **o); return
+            if len(o) >= (5 if who in ("icon", "canada") else 8): np.savez(f, **o); return
             why = f"only {len(o)} fields"
         except Exception as e: why = f"{type(e).__name__} {str(e)[:100]}"
         print("more", who, h, why, flush=True); time.sleep(5 * (k + 1))
@@ -178,6 +197,8 @@ def combine(a):
     except Exception as e: print("wind and dew point stay the plain mix:", h, type(e).__name__, str(e)[:100], flush=True)
     try: o.update(upper(h))
     except Exception as e: print("upper air stays the plain mix:", h, type(e).__name__, str(e)[:100], flush=True)
+    if J.stage == "trial" and (A := saved(h, "ag")):
+        w = float(np.clip((h - 60) / 24, 0, 1)) * .66; K = [k for k in AG_K if k in o]; o.update(mix([(1 - w, {k: o[k] for k in K}), (w, {k: A[k] for k in K})]))
     if "rh" in o:
         e = np.clip(o.pop("rh"), 1, 100) / 100 * np.exp(17.67 * (t2 - 273.15) / (t2 - 29.65)); g = np.log(e); o.setdefault("d2m", 243.5 * g / (17.67 - g) + 273.15)
     if "d2m" in o: o["d2m"] = np.minimum(o["d2m"], t2)

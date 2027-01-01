@@ -915,7 +915,11 @@ const FC={
         const old=await J(`${runBase(m,pv)}/${a.st}.json`).then(D=>({m,D,A:D.airports[a.id],older:pv,newer:m.tag})).catch(()=>null);
         return old&&old.A&&(!cur||!cur.A||covEnd(old.D)>covEnd(cur.D))?old:cur})),
       // hour-by-hour short-range models (HRRR, RRFS): CONUS airports only
-      Promise.all(MS.filter(m=>m.hourly&&m.hourly.length).map(m=>J(file(m)).then(X=>({m,X,A:X.airports[a.id]})).catch(()=>null)))]);
+      // While a new run is still coming in (or is one of the HRRR's 18-hour runs), the newest older run that reaches further fills in behind it.
+      Promise.all(MS.filter(m=>m.hourly&&m.hourly.length).map(async m=>{const now=Date.now(),cur=await J(file(m)).then(X=>({m,X,A:X.airports[a.id]})).catch(()=>null),out=[cur];
+        if(!cur||covEnd(cur.X)<now+36*36e5){const t=(m.mruns||[]).find(t=>t<(m.tag||"")&&(m.id!=="hrrr"||+t.slice(8)%6===0)),o=t&&await J(`${runBase(m,t)}/${a.st}.json`).then(X=>({m,X,A:X.airports[a.id],older:t})).catch(()=>null);
+          if(o&&(!cur||covEnd(o.X)>covEnd(cur.X)))out.push(o)}
+        return out})).then(L=>L.flat())]);
     return{dets:dets.filter(x=>x&&x.A),hrly:hrly.filter(x=>x&&x.A)}},
   pct:(a,q)=>{const s=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y);if(!s.length)return null;const i=(s.length-1)*q,lo=Math.floor(i);return s[lo]+(s[Math.min(lo+1,s.length-1)]-s[lo])*(i-lo)},
   med:a=>FC.pct(a,.5),
@@ -923,7 +927,7 @@ const FC={
   hourOf:(ms,tz)=>+new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric",hourCycle:"h23"}).format(new Date(ms)),
   // Hour by hour: the newest hourly model that covers the hour (HRRR, then RRFS); after those run out, the middle of the global models.
   hours(dets,hrly){
-    const series=(m,X,A)=>{const r0=Date.parse(X.run+"Z");return{name:m.name,init:m.init,r0,hrs:X.hours.map(f=>r0+f*36e5),v:A.v,step:X.hours.length>1?Math.min(...X.hours.slice(1).map((f,i)=>f-X.hours[i])):6}};
+    const series=(m,X,A)=>{const r0=Date.parse(X.run+"Z");return{name:m.name,init:X.run.slice(11,13)+"Z",r0,hrs:X.hours.map(f=>r0+f*36e5),v:A.v,step:X.hours.length>1?Math.min(...X.hours.slice(1).map((f,i)=>f-X.hours[i])):6}};
     const fine=hrly.slice().sort((x,y)=>(x.m.id==="hrrr"?0:1)-(y.m.id==="hrrr"?0:1)||Date.parse(y.X.run)-Date.parse(x.X.run)).map(d=>series(d.m,d.X,d.A)),glob=dets.map(d=>series(d.m,d.D,d.A));
     // a value at time t: exact hour, or straight-line between the two nearest hours of that model (no more than 6 h apart)
     const at=(s,k,t)=>{const a=s.v[k];if(!a)return null;const i=s.hrs.findIndex(x=>x>=t);if(i<0)return null;if(s.hrs[i]===t)return a[i];if(i===0)return null;
@@ -968,7 +972,8 @@ const FC={
     days.forEach(d=>{if(d.es.length>=20)d.snE=FC.med(d.es)})},
   // The week in a sentence or two, from those same daily numbers
   sentence(days,tz){
-    const L=days.slice(0,7).filter(d=>d.hi!=null).map(d=>({k:d.key,i:d.i,hi:d.hi,q:d.q||0,s:(d.snE??d.sn)||0,any:d.any||0,ms:d.ms}));if(L.length<4)return"";
+    // the same seven days as the day cards: in the evening today has no high any more, so the week starts tomorrow. any: the card's own chance where there is one
+    const L=days.filter(d=>d.hi!=null).slice(0,7).map(d=>({k:d.key,i:d.i,hi:d.hi,q:d.q||0,s:(d.snE??d.sn)||0,any:(d.view?d.view.chance:d.any)||0,ms:d.ms}));if(L.length<4)return"";
     const HOL={"12-24":"Christmas Eve","12-25":"Christmas Day","12-31":"New Year's Eve","01-01":"New Year's Day","07-04":"the Fourth of July"},thanks=k=>/-11-2[2-8]$/.test(k)&&new Date(k+"T12:00Z").getUTCDay()===4?"Thanksgiving":"";
     const name=d=>HOL[d.k.slice(5)]||thanks(d.k)||(d.i===0?"today":d.i===1?"tomorrow":new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"long"}).format(new Date(d.ms)));
     const cap=t=>t[0].toUpperCase()+t.slice(1),range=v=>{const a=Math.round(Math.min(...v)),b=Math.round(Math.max(...v));return b-a<3?`near ${b}°`:`from ${a}° to ${b}°`};
@@ -977,7 +982,7 @@ const FC={
       const kind=sn>=1&&sn>=q*5?"Snow":sn>=1?"Rain and snow":"Rain";
       bits.push(`${kind} ${name(L[wet])}${j>wet?` into ${name(L[j])}`:""}: about ${kind==="Snow"?Math.round(sn)+" in of snow":q.toFixed(2)+" in"}${kind==="Rain and snow"?` (${Math.round(sn)} in of snow possible)`:""}, with highs ${range(span.map(d=>d.hi))}.`)}
     else{const bit=L.filter(d=>d.q>=.03||d.s>=.3||d.any>=.3);      // no big day, but don't call a week with a wet day "dry"
-      if(bit.length){const d=bit.reduce((x,y)=>y.q>x.q||(y.q===x.q&&y.any>x.any)?y:x);inSpan.add(d.k);bits.push(`Mostly dry this week. The best chance of ${d.hi<=34||d.s>=.5?"light snow":"light rain"} is ${name(d)}. Highs ${range(L.map(d=>d.hi))}.`)}
+      if(bit.length){const d=bit.reduce((x,y)=>y.any-x.any>.05||(y.any>=x.any-.05&&y.q>x.q)?y:x);inSpan.add(d.k);bits.push(`${d.any>=.5?"Only light amounts this week.":"Mostly dry this week."} The best chance of ${d.hi<=34||d.s>=.5?"light snow":"light rain"} is ${name(d)}. Highs ${range(L.map(d=>d.hi))}.`)}
       else bits.push(`${L.some(d=>d.any>0)?"Mostly dry":"Dry"} for the week ahead, with highs ${range(L.map(d=>d.hi))}.`)}
     const hol=L.find(d=>HOL[d.k.slice(5)]&&!inSpan.has(d.k)),hot=L.reduce((x,d)=>d.hi>x.hi?d:x),cold=L.reduce((x,d)=>d.hi<x.hi?d:x);
     if(hol)bits.push(`${cap(name(hol))}: ${hol.hi<hot.hi-6?"cooler, ":hol.hi>cold.hi+6?"milder, ":""}around ${Math.round(hol.hi)}°${hol.q>=.1?" with some rain or snow":""}.`);
@@ -1079,7 +1084,7 @@ function afdBox(apo){const body=h("div",{class:"afd-body"},[h("p",{class:"al-non
   box.addEventListener("toggle",()=>{if(!box.open||done)return;done=true;nwsAFD(apo.lat,apo.lon,apo).then(d=>{
     // drop the header lines and the $$ / && separators; keep the sections (KEY MESSAGES, SHORT TERM, ...) as paragraphs
     const t=d.text.replace(/\r/g,"").split("\n").slice(0).join("\n"),start=t.search(/^\.[A-Z]/m),secs=(start>=0?t.slice(start):t).replace(/\$\$[\s\S]*$/,"").split(/\n&&\n/);
-    body.replaceChildren(h("p",{class:"afd-meta",text:`NWS ${d.cwa} · issued ${new Date(d.time).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}`}),
+    body.replaceChildren(h("p",{class:"afd-meta",text:`NWS ${d.cwa} · issued ${alTime(d.time,apo.tz)}`}),
       ...secs.map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^\.([^.]+?)\.{2,}\s*([\s\S]*)$/);return h("section",{},[m?h("h4",{text:m[1].trim().replace(/\/.*$/,"")}):null,h("p",{text:(m?m[2]:x).replace(/\n(?![\n\-*•])/g," ").replace(/\n\n+/g,"\n\n")})])}),
       h("a",{href:`https://forecast.weather.gov/product.php?site=${d.cwa}&issuedby=${d.cwa}&product=AFD`,target:"_blank",rel:"noopener",text:"Read it on weather.gov →"}))})
     .catch(()=>{done=false;body.replaceChildren(h("p",{class:"al-none",text:"Couldn't reach the National Weather Service. Close and open this again in a minute."}))})});
@@ -1126,12 +1131,14 @@ async function almCheck(first){const s=ALM.get();if(!s.on||!s.ap||!almOK())retur
   for(const k in seen)if(seen[k]<now-36e5)delete seen[k];
   const z=ALM.get();if(!z.on)return L;z.seen=seen;ALM.set(z);
   if(!first)for(const a of fresh.slice(0,3)){const end=a.ends||a.expires;
-    almNotify(`${a.event} · ${s.ap.n}`,(end?`Until ${new Date(end).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}. `:"")+"From the National Weather Service. Tap for the details.","cwx-"+almKey(a),`forecast.html#ap=${s.ap.id}`)}
+    almNotify(`${a.event} · ${s.ap.n}`,(end?`Until ${alTime(end,s.ap.tz)}. `:"")+"From the National Weather Service. Tap for the details.","cwx-"+almKey(a),`forecast.html#ap=${s.ap.id}`)}
   return L}
+// an alert's end in the town's own time, or with the time zone named when the town's isn't known
+const alTime=(d,tz)=>d?new Date(d).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit",...(tz?{timeZone:tz}:{timeZoneName:"short"})}):"";
 function almBox(a){const box=h("div",{class:"almbox"});if(!a||a.lat==null)return box;
   const bell=()=>{const sp=h("span",{class:"alm-i"});sp.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21a2 2 0 0 0 4 0"/></svg>';return sp};
   const note=t=>h("p",{class:"alm-note",text:t});
-  const start=async()=>{ALM.set({on:true,lvl:+(ALM.get().lvl)||2,ap:{id:a.id,n:a.n,lat:a.lat,lon:a.lon,place:a.place?1:0},seen:{}});draw();
+  const start=async()=>{ALM.set({on:true,lvl:+(ALM.get().lvl)||2,ap:{id:a.id,n:a.n,lat:a.lat,lon:a.lon,tz:a.tz,place:a.place?1:0},seen:{}});draw();
     const L=await almCheck(true),act=[...new Set((L||[]).filter(x=>ALERT_RANK(x.event)>=1).map(x=>x.event))];
     almNotify(`Alerts are on for ${a.n}`,act.length?`In effect now: ${act.join(", ")}.`:"No alerts right now. A notification like this one shows up when the National Weather Service issues one.","cwx-on",`forecast.html#ap=${a.id}`);
     try{const r=await navigator.serviceWorker.ready;if("periodicSync"in r&&(await navigator.permissions.query({name:"periodic-background-sync"})).state==="granted")await r.periodicSync.register("cwx-alerts",{minInterval:30*60*1000})}catch(e){}};
@@ -1146,8 +1153,8 @@ function almBox(a){const box=h("div",{class:"almbox"});if(!a||a.lat==null)return
         if(p!=="granted"){draw("Notifications are blocked for this site. Allow them in your browser's site settings (the icon next to the address), then tap again.");return}start()}},[bell(),`Notify me about alerts for ${a.n}`]),msg?note(msg):null)}
   draw();return box}
 function almWatch(){if(!ALM.get().on)return;almCheck();setInterval(()=>almCheck(),3*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)almCheck()})}
-function alertList(list,town){if(!list.length)return h("p",{class:"al-none al-ok",text:`No active alerts for ${town}.`});
-  const fmt=d=>d?new Date(d).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"}):"";
+function alertList(list,town,tz){if(!list.length)return h("p",{class:"al-none al-ok",text:`No active alerts for ${town}.`});
+  const fmt=d=>alTime(d,tz);
   return h("div",{class:"al-list"},list.map(a=>h("details",{class:"al al"+ALERT_RANK(a.event)},[h("summary",{},[h("b",{text:a.event}),h("span",{text:(a.ends||a.expires)?" until "+fmt(a.ends||a.expires):""})]),
     h("p",{class:"al-head",text:a.headline||""}),h("p",{class:"al-body",text:(a.description||"").replace(/\n(?!\n)/g," ")}),...(a.instruction?[h("p",{class:"al-do"},[h("b",{text:"What to do: "}),a.instruction.replace(/\n(?!\n)/g," ")])]:[]),
     h("p",{class:"note",text:"From the National Weather Service "+(a.senderName||"")})])))}
