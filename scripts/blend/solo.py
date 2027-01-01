@@ -123,7 +123,7 @@ def poured(a, w, v):
 def second(h, last=384): return float(np.interp(h, (24, 72), (0, 1)) * np.clip((last + 6 - h) / 30, 0, 1))      # how much of the storms' track comes from the second model
 def storms(A, I, h, cell=.25, last=384):
     """One set of storms from two runs: where the AI model I has them, as strong and as detailed as the GFS (A) makes them. AI models place storms better but
-    draw them soft, so every size of feature in theirs gets the GFS's strength (up to 1.8 times), and the smallest are the GFS's own. Rain: 70% AI, 30% GFS, with the
+    draw them soft, so every size of feature in theirs gets the GFS's strength (up to 1.8 times), and the smallest are the GFS's own. Rain: 85% AI, 15% GFS, with the
     GFS's amounts. Before day 3 the two differ little and it eases in. Fields only the GFS has stay the GFS's. Why: with the GFS's own storms our maps looked like a
     copy of the GFS (Wyatt, Jan 1 2027). Test: PROJECT_NOTES.md, "Storms of our own"."""
     c = second(h, last); S = [max(q * .25 / cell, .5) for q in SIZES]; o = dict(A)
@@ -132,13 +132,14 @@ def storms(A, I, h, cell=.25, last=384):
         if k not in I or k in ("tmax", "tmin"): continue
         a, i = np.asarray(A[k], "f4"), np.asarray(I[k], "f4")
         if k in WET:
-            a = np.maximum(a, 0); i = rank(np.maximum(i, 0), a * float(i.mean() / max(a.mean(), 1e-6))); o[k] = rank((1 - .7 * c) * np.sqrt(a) + .7 * c * np.sqrt(i), a); continue
+            a = np.maximum(a, 0); i = rank(np.maximum(i, 0), a * float(i.mean() / max(a.mean(), 1e-6))); o[k] = rank((1 - PART * c) * np.sqrt(a) + PART * c * np.sqrt(i), a); continue
         if k not in STORMY: continue
         m = (1 - c) * a + c * i; w = np.cos(np.deg2rad(np.linspace(*((90, 0) if cell > .25 else (56, 18)), len(a))))[:, None]; M = [gaussian_filter(m, q, mode="nearest") for q in S]; G = [gaussian_filter(a, q, mode="nearest") for q in S]; r = M[-1]
         for x in range(len(S) - 1):
             b, g = M[x] - M[x + 1], G[x] - G[x + 1]; r = r + b * float(np.clip(np.sqrt((g * g * w).sum() / max((b * b * w).sum(), 1e-9)), 1, 1.8))
         o[k] = (r + a - G[0]).astype("f4")
     return o
+PART = .85                                                        # the AI model's share in where the rain is
 STORMY = {"msl", "z5", "z500", "z1000", *(f"{c}{l}" for c in "uv" for l in (250, 500, 700, 850))}
 def wide(h): return float(np.interp(h, (24, 72, 168), (6, 10, 14)))      # how wide (in quarter degrees) a pattern has to be to come from our best estimate. What's smaller is the GFS's own
 def moved(A, B, h, cell=.25, finer={}):
