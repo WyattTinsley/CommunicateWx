@@ -265,7 +265,8 @@ def special(h, when):
     """Ceiling, visibility, CAPE, shear and helicity, on every second point (they need the most trees)."""
     sub = second(); P = {k: v[sub] for k, v in where.P.items()}; get = lambda k, x: (lambda v: v if v is None or v.size == sub.size else v[sub])(value(k, x)); o = {}
     F = more.sky(get, P, *when)
-    for k in ("ceil", "vis"): o["x_" + k] = height(k, np.cumsum(ask(k, F, learned(k).feature_name()), 1)[:, :-1])
+    N = network("sky"); N = N(F) if N else None
+    for j, k in enumerate(("ceil", "vis")): p = np.cumsum(ask(k, F, learned(k).feature_name()), 1)[:, :-1]; o["x_" + k] = height(k, p if N is None else .5 * p + .5 * N[:, 7 * j:7 * j + 7])
     if h % 6 == 0:
         F = more.storm(get, P, *when)
         N = network("storm"); N = N(F) if N else None

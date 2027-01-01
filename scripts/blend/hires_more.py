@@ -174,7 +174,7 @@ class Network:
         for L in s.nets:
             h = X
             for W, b in L[:-1]: h = h @ W + b; h = np.where(h > 0, h, .05 * h)
-            out = out + (h @ L[-1][0] + L[-1][1]) / len(s.nets)
+            h = h @ L[-1][0] + L[-1][1]; out = out + (1 / (1 + np.exp(-h)) if "odds" in s.z else h) / len(s.nets)
         return out * s.z["scale"]
 # ---- snowfall: the steps before and after, and the odds of a big one
 NEAR = ("px3", "wm3", "tm3", "gp", "asf", "tm925", "r_as", "eas")
