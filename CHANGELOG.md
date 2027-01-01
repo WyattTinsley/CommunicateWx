@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **Memberships on Home and Pricing:** the $3 a month Supporter and $5 a month The Week Ahead memberships are now listed on both pages, separate from Plus. The buttons open Buy Me a Coffee.
 - **Our 16-day model, rain after day 5:** rain stays attached to its lows and fronts again. A step added last night to place it better was folding it into hooks and stray heavy spots.
 - **Our AI ensemble, two new maps:** the chance of at least 1 inch and of at least 2 inches of rain (or melted snow) in 6 hours, for the first 60 hours over the lower 48. On 100 past runs the network hadn't seen, the percentages matched what fell: places given about 34% for 1 inch got it 36% of the time. The 2 inch map stops at 40%, because higher numbers didn't hold up.
 - **CommunicateWeather One, short range:** rain, snow, sleet and freezing rain now also come from a network that looks at whole maps of warm and cold air aloft, mixed with our own method. On 647,901 past airport reports it hadn't seen, freezing rain was placed better and called too often less, sleet was caught better, and rain and snow were as good or slightly better.
