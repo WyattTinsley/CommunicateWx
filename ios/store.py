@@ -45,6 +45,9 @@ def look():
     print("placed", [(x["attributes"]["placementType"], x["attributes"]["placementGroup"], x["attributes"]["state"]) for x in get(f"appStoreVersionLocalizations/{vl['id']}/placements?limit=50") or []])
     b = get(f"appStoreVersions/{ver['id']}/build"); print("build", b and b["attributes"]["version"])
     print("builds", [(x["attributes"]["version"], x["attributes"]["processingState"]) for x in get(f"builds?filter[app]={app['id']}&sort=-uploadedDate&limit=4") or []])
+    for x in get(f"builds?filter[app]={app['id']}&sort=-uploadedDate&limit=4") or []:      # can testers get it
+        d = (get(f"builds/{x['id']}/buildBetaDetail") or {}).get("attributes", {}); print("testflight", x["attributes"]["version"], (get(f"builds/{x['id']}/preReleaseVersion") or {}).get("attributes", {}).get("version"), d.get("internalBuildState"), "expired" if x["attributes"]["expired"] else "")
+    print("tester groups", [(g["attributes"]["isInternalGroup"], g["attributes"].get("hasAccessToAllBuilds")) for g in get(f"apps/{app['id']}/betaGroups") or []])
     r = get(f"appStoreVersions/{ver['id']}/appStoreReviewDetail"); a = r["attributes"] if r else {}
     print("reviewer: note", len(a.get("notes") or ""), "letters, sign-in", a.get("demoAccountRequired"), "contact filled in:", {k: bool(a.get(k)) for k in ("contactFirstName", "contactLastName", "contactPhone", "contactEmail")})
     print("price", [(x["attributes"].get("customerPrice")) for x in (api(f"appPriceSchedules/{app['id']}/manualPrices?include=appPricePoint", must=False) or {}).get("included", [])])
