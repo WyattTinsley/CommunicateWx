@@ -147,9 +147,10 @@ def ask(k, F, names, at=None, fill=0., n=2):
     if at is not None:
         j = np.flatnonzero(at); a = ask(k, {q: F[q][j] for q in names}, names, None, fill, n) if j.size else np.zeros((0, m.num_model_per_iteration())).squeeze(); o = np.full((at.size, *a.shape[1:]), fill, "f8"); o[j] = a; return o
     return np.concatenate([m.predict(np.stack([F[q][i:i + 250000] for q in names], 1), num_threads=n) for i in range(0, len(F[names[0]]), 250000)])
-def lean(a, hi, lo, wide, u=2.237):
-    """The best guess misses strong wind: from lo mph up it leans to the high side."""
-    r = np.clip((hi * u - lo) / wide, 0, 1); return a * (1 - r) + np.maximum(hi, a) * r
+def lean(a, hi, h, lo, wide, top, u=2.237):
+    """The best guess misses strong wind: from lo mph up it leans to the high side (the 75th percentile). Past day 2 that is still too low for the strongest
+    wind, so it gets up to a fifth more of what is above top mph. 260 runs, five stretches left out: PROJECT_NOTES.md, "Stronger wind"."""
+    e = np.clip((h - 48) / 15, 0, 1); hi = hi + .2 * e * np.maximum(hi - top / u, 0); r = np.clip((hi * u - lo) / (wide - 2 * e), 0, 1); return a * (1 - r) + np.maximum(hi, a) * r
 def netted(h, T, t):
     """The trees' precipitation types (T) mixed with the network's that reads the GFS's whole maps (icenet.py), where something falls. Without the network or a GFS field the trees' stay.
     647,901 airport reports since November 2024 that neither had seen, trees / mixed: right within 4 C of freezing .867 / .868, overlap snow .901 / .903, freezing rain .229 / .248
@@ -169,7 +170,7 @@ def step2(h):
         if value(m + "_t2", h) is None or (m == "r" and h < 48): continue
         o.update({f"c_{m}_{k}": -F[m + q] for k, q in (("t2", "t"), ("d2", "d"), ("ws", "s"), ("gust", "g"))})
     own = {k: F[q + "m"] + ask(k, F, nm(k)) for k, q in (("t2", "t"), ("d2", "d"), ("ws", "s"), ("gust", "g"))}
-    for k, q, lo, wide in (("ws", "s", 14, 8), ("gust", "g", 25, 15)): own[k] = lean(own[k], F[q + "m"] + ask(k + "hi", F, nm(k + "hi"), own[k] > 4), lo, wide)
+    for k, q, *w in (("ws", "s", 10, 10, 18), ("gust", "g", 20, 12, 30)): own[k] = lean(own[k], F[q + "m"] + ask(k + "hi", F, nm(k + "hi"), own[k] > (2.5 if k == "ws" else 4)), h, *w)
     for k in o: o[k] = (o[k] + own[k.split("_")[2]]).astype("f4")
     del F; o.update(special(h, when))
     if h % 6 == 0:
@@ -223,6 +224,7 @@ def snowy(a):
     """Inches in the 24 hours ending at e, from trees trained only on days with 2 in or more around. ours: the 6-hour trees' total."""
     e, S, ours = a; F = more.odds(lambda k: np.stack([s[k].astype("f4") for s in S], 1), ours, where.P["oro"], where.P["oro"] - where.P["oro41"], e, [m for m in "hga" if m in SET])
     b = ask("snowbig", F, learned("snowbig").feature_name(), (F["mx"] >= 2) | (ours >= 1.5), np.nan); return e, np.where(np.isfinite(b), np.maximum(b, 0), ours).astype("f4")
+OFTEN = {}      # what falls as often as our trees say this much (data/hr-often.json)
 CUTS = {}      # ceiling and visibility: how likely "below this" has to be before the map says so (data/hr-sky.json)
 def height(k, p):
     """The ceiling (ft) or visibility (mi) from the odds of being below each step. p: (spots, steps). NaN: none, or 7 miles and more."""
@@ -237,7 +239,7 @@ def special(h, when):
     if h % 6 == 0:
         F = more.storm(get, P, *when)
         for k, b in more.STORM.items():
-            a = F[b] + ask(k, F, learned(k).feature_name()); o["x_" + k] = (np.where(np.fmax(F[b], a) < 25, 0, np.maximum(a, 0)) if k in ("ml", "mu", "sb") else a).astype("f4")
+            a = F[b] + ask(k, F, learned(k).feature_name()); o["x_" + k] = storms(k, np.where(np.fmax(F[b], a) < 25, 0, np.maximum(a, 0)) if k in ("ml", "mu", "sb") else a, h).astype("f4")
     return o
 def full(v):
     """From every second point to all of them."""
@@ -267,6 +269,21 @@ def spread(q, parts):
 def halves(q, parts):
     """The same for the East and the West on their own, eased together over the Plains: mountain precipitation has other amounts."""
     lon = where.lon; e, w = lon >= -103, lon <= -97; o = np.zeros(q.size, "f4"); f = np.clip((lon + 103) / 6, 0, 1); o[e] += f[e] * spread(q[e], parts[:, e]); o[w] += (1 - f[w]) * spread(q[w], parts[:, w]); return o
+def often(k, v, h):
+    """Our amount turned into the one that falls as often, by hours ahead (data/hr-often.json, from left-out predictions): averaging draws strong things on too
+    little of the map and weak ones on too much. None: no curve for this map or version. Learn them again whenever those trees change."""
+    if not OFTEN: OFTEN.update(json.load(open(f"{DATA}hr-often.json")))
+    if not (r := OFTEN.get(SET, {}).get(k)): return None
+    i = np.interp(h, r["hours"], range(len(r["hours"]))); a = int(i); b = min(a + 1, len(r["hours"]) - 1); x = np.array(r["ours"]); y = (1 - i + a) * np.array(r["falls"][a]) + (i - a) * np.array(r["falls"][b])
+    if k == "rain": x, y = np.r_[0, x], np.r_[0, y]
+    return np.where(v > x[-1], v + y[-1] - x[-1], np.interp(v, x, y)).astype("f4")
+def amounts(q, parts, h):
+    """The precipitation of the 6 hours ending at h, halfway between halves() and often(). halves() alone drew 1 inch on 5 to 6 tenths of the area where it
+    fell. PROJECT_NOTES.md, "Heavier rain"."""
+    o = halves(q, parts); n = often("rain", q, h); return o if n is None else .5 * o + .5 * n
+def storms(k, v, h):
+    """CAPE as often as at the balloons; for helicity half of the way and only the strong end."""
+    n = often(k, v, h); return v if n is None else n if k in ("ml", "mu", "sb") else v if k == "s6" else v + .5 * (n - v) * np.clip((v - 50) / 50, 0, 1)
 def keep(h, F):
     """An hour's finished fields go to disk: all of them don't fit in memory. Hours without maps keep what the grading needs."""
     o = {}
@@ -303,7 +320,7 @@ class Fresh:
             snow_all(C, 18)
             z = value
             for e in (6, 12, 18):
-                P6 = halves(C[e]["q"], C[e]["parts"]); hrs = range(e - 5, e + 1); H = {h: fell(z, h) for h in hrs}; w = {h: x + 1e-6 for h, x in zip(hrs, hourly(list(H.values()), P6))}; q = sum(w.values())
+                P6 = amounts(C[e]["q"], C[e]["parts"], e); hrs = range(e - 5, e + 1); H = {h: fell(z, h) for h in hrs}; w = {h: x + 1e-6 for h, x in zip(hrs, hourly(list(H.values()), P6))}; q = sum(w.values())
                 for h in hrs:
                     if h + s.off > LAST: continue
                     a, b, f = around(h, 18); cor = lambda k: (1 - f) * C[a]["c_" + k] + f * C[b]["c_" + k]
@@ -363,7 +380,7 @@ def make(new=0, seen=0):
     except Exception as x: print("no measured temperatures:", type(x).__name__, str(x)[:200], flush=True)
     say("brought up to date"); seen_rain = nowcast.Radar(run + timedelta(hours=new or 0), where.lat, where.lon); say("live radar")
     for e in range(6, LAST + 1, 6):
-        P6 = halves(C[e]["q"], C[e]["parts"]); hrs = range(e - 5, e + 1); H = [fell(z, h) for h in hrs]; w = {h: x + 1e-6 for h, x in zip(hrs, hourly(H, P6))}; s = sum(w.values()); S6[e] = 0; M = {}
+        P6 = amounts(C[e]["q"], C[e]["parts"], e); hrs = range(e - 5, e + 1); H = [fell(z, h) for h in hrs]; w = {h: x + 1e-6 for h, x in zip(hrs, hourly(H, P6))}; s = sum(w.values()); S6[e] = 0; M = {}
         for h, x in zip(hrs, H):
             t, (u, v), p = own("t2", h), blow(h), P6 * w[h] / s; plain = dict(g_t=t, g_u=u, g_v=v, g_p=p)      # graded like every other model: only what the run knew from its own time
             M[h] = plain, *F.mix(h, t, own("d2", h), own("gust", h), u, v, base("refc", h), p, C[e]["snow"] * w[h] / s, C[e]["type"], x)
