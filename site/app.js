@@ -968,7 +968,8 @@ const FC={
     days.forEach(d=>{if(d.es.length>=20)d.snE=FC.med(d.es)})},
   // The week in a sentence or two, from those same daily numbers
   sentence(days,tz){
-    const L=days.slice(0,7).filter(d=>d.hi!=null).map(d=>({k:d.key,i:d.i,hi:d.hi,q:d.q||0,s:(d.snE??d.sn)||0,any:d.any||0,ms:d.ms}));if(L.length<4)return"";
+    // the same seven days as the day cards: in the evening today has no high any more, so the week starts tomorrow. any: the card's own chance where there is one
+    const L=days.filter(d=>d.hi!=null).slice(0,7).map(d=>({k:d.key,i:d.i,hi:d.hi,q:d.q||0,s:(d.snE??d.sn)||0,any:(d.view?d.view.chance:d.any)||0,ms:d.ms}));if(L.length<4)return"";
     const HOL={"12-24":"Christmas Eve","12-25":"Christmas Day","12-31":"New Year's Eve","01-01":"New Year's Day","07-04":"the Fourth of July"},thanks=k=>/-11-2[2-8]$/.test(k)&&new Date(k+"T12:00Z").getUTCDay()===4?"Thanksgiving":"";
     const name=d=>HOL[d.k.slice(5)]||thanks(d.k)||(d.i===0?"today":d.i===1?"tomorrow":new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"long"}).format(new Date(d.ms)));
     const cap=t=>t[0].toUpperCase()+t.slice(1),range=v=>{const a=Math.round(Math.min(...v)),b=Math.round(Math.max(...v));return b-a<3?`near ${b}°`:`from ${a}° to ${b}°`};
@@ -977,7 +978,7 @@ const FC={
       const kind=sn>=1&&sn>=q*5?"Snow":sn>=1?"Rain and snow":"Rain";
       bits.push(`${kind} ${name(L[wet])}${j>wet?` into ${name(L[j])}`:""}: about ${kind==="Snow"?Math.round(sn)+" in of snow":q.toFixed(2)+" in"}${kind==="Rain and snow"?` (${Math.round(sn)} in of snow possible)`:""}, with highs ${range(span.map(d=>d.hi))}.`)}
     else{const bit=L.filter(d=>d.q>=.03||d.s>=.3||d.any>=.3);      // no big day, but don't call a week with a wet day "dry"
-      if(bit.length){const d=bit.reduce((x,y)=>y.q>x.q||(y.q===x.q&&y.any>x.any)?y:x);inSpan.add(d.k);bits.push(`Mostly dry this week. The best chance of ${d.hi<=34||d.s>=.5?"light snow":"light rain"} is ${name(d)}. Highs ${range(L.map(d=>d.hi))}.`)}
+      if(bit.length){const d=bit.reduce((x,y)=>y.any-x.any>.05||(y.any>=x.any-.05&&y.q>x.q)?y:x);inSpan.add(d.k);bits.push(`${d.any>=.5?"Only light amounts this week.":"Mostly dry this week."} The best chance of ${d.hi<=34||d.s>=.5?"light snow":"light rain"} is ${name(d)}. Highs ${range(L.map(d=>d.hi))}.`)}
       else bits.push(`${L.some(d=>d.any>0)?"Mostly dry":"Dry"} for the week ahead, with highs ${range(L.map(d=>d.hi))}.`)}
     const hol=L.find(d=>HOL[d.k.slice(5)]&&!inSpan.has(d.k)),hot=L.reduce((x,d)=>d.hi>x.hi?d:x),cold=L.reduce((x,d)=>d.hi<x.hi?d:x);
     if(hol)bits.push(`${cap(name(hol))}: ${hol.hi<hot.hi-6?"cooler, ":hol.hi>cold.hi+6?"milder, ":""}around ${Math.round(hol.hi)}°${hol.q>=.1?" with some rain or snow":""}.`);
