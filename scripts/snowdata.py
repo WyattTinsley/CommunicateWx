@@ -76,7 +76,8 @@ def states(man):
 DIR = {"N": "north", "S": "south", "E": "east", "W": "west", "NE": "northeast", "NW": "northwest", "SE": "southeast", "SW": "southwest"}
 def place(c):
     """'2 ESE Brule' -> '2 miles southeast of Brule'."""
-    c = " ".join(str(c).split()); m = re.match(r"^(\d+(?:\.\d+)?)\s+([NSEW]{1,3})\s+(.+)$", c)
+    c = " ".join(str(c).split()); c = c if ")" in c else c.split(" (")[0]      # "Anchorage (Potter Valle": the name field is cut at 24 letters
+    m = re.match(r"^(\d+(?:\.\d+)?)\s+([NSEW]{1,3})\s+(.+)$", c)
     if not m: return c
     d = m.group(2); d = {"NNE": "NE", "ENE": "NE", "ESE": "SE", "SSE": "SE", "SSW": "SW", "WSW": "SW", "WNW": "NW", "NNW": "NW"}.get(d, d); n = float(m.group(1))
     return f"{m.group(1)} mile{'' if n == 1 else 's'} {DIR.get(d, d)} of {m.group(3)}"

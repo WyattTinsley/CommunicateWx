@@ -1,8 +1,8 @@
 // Version stamp of this script (the build adds ?v=). If a newer site has gone live since this page was opened,
 // refresh once so an old page never runs against new data.
 const APPV=(()=>{try{return new URL(document.currentScript.src).searchParams.get("v")||""}catch(e){return""}})();
-// GitHub Pages has no /app/ (extra slash): its 404 page loads this script, so send people on to the app page.
-if(location.pathname==="/app/")location.replace("/app"+location.search);
+// GitHub Pages has no /app/ or /radar/ (extra slash): its 404 page loads this script, so send people on without the slash.
+if(document.body&&document.body.dataset.nf&&/^\/[\w-]+(\.html)?\/$/.test(location.pathname))location.replace(location.pathname.slice(0,-1)+location.search+location.hash);
 // One look for everyone (the old look and ?look=old were retired Dec 19, 2026)
 try{localStorage.removeItem("cwx.look")}catch(e){}
 document.documentElement.classList.add("nl");if(!document.getElementById("nlcss")){const l=document.createElement("link");l.rel="stylesheet";l.href="newlook.css?v="+APPV;document.head.append(l)}
@@ -969,8 +969,8 @@ const FC={
   // The week in a sentence or two, from those same daily numbers
   sentence(days,tz){
     const L=days.slice(0,7).filter(d=>d.hi!=null).map(d=>({k:d.key,i:d.i,hi:d.hi,q:d.q||0,s:(d.snE??d.sn)||0,any:d.any||0,ms:d.ms}));if(L.length<4)return"";
-    const HOL={"12-24":"Christmas Eve","12-25":"Christmas Day","12-31":"New Year's Eve","01-01":"New Year's Day","07-04":"the Fourth of July","11-26":"Thanksgiving"};
-    const name=d=>HOL[d.k.slice(5)]||(d.i===0?"today":d.i===1?"tomorrow":new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"long"}).format(new Date(d.ms)));
+    const HOL={"12-24":"Christmas Eve","12-25":"Christmas Day","12-31":"New Year's Eve","01-01":"New Year's Day","07-04":"the Fourth of July"},thanks=k=>/-11-2[2-8]$/.test(k)&&new Date(k+"T12:00Z").getUTCDay()===4?"Thanksgiving":"";
+    const name=d=>HOL[d.k.slice(5)]||thanks(d.k)||(d.i===0?"today":d.i===1?"tomorrow":new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"long"}).format(new Date(d.ms)));
     const cap=t=>t[0].toUpperCase()+t.slice(1),range=v=>{const a=Math.round(Math.min(...v)),b=Math.round(Math.max(...v));return b-a<3?`near ${b}°`:`from ${a}° to ${b}°`};
     const bits=[],inSpan=new Set(),wet=L.findIndex(d=>d.q>=.25||d.s>=1);
     if(wet>=0){let j=wet;while(j+1<L.length&&(L[j+1].q>=.1||L[j+1].s>=.5))j++;const span=L.slice(wet,j+1);span.forEach(d=>inSpan.add(d.k));const q=span.reduce((x,d)=>x+d.q,0),sn=span.reduce((x,d)=>x+d.s,0);
@@ -1312,6 +1312,8 @@ async function nlSearchIndex(){if(nlSearchIndex.c)return nlSearchIndex.c;const o
     if(!(m.models||[]).some(x=>x.id==="cwxai"))out.push({t:"CommunicateWeather One maps",u:"models.html#cwxai",k:"Model",s:NICK.cwxai},{t:"CommunicateWeather One Ensemble maps",u:"models.html#cwxaiens",k:"Model",s:NICK.cwxaiens});
     const g=(m.models||[]).find(x=>x.id==="gfs")||(m.models||[])[0];
     if(g)(g.params||[]).forEach(p=>out.push({t:(p.label||p.name||p.id),u:`models.html#${g.id}/conus/${p.id}`,k:"Map"}));
+    // "gfs snow", "euro temp": every model's maps by model and map name, only shown once two words are typed
+    (m.models||[]).forEach(x=>(x.params||[]).forEach(p=>{const r=Object.keys(p.regions||{});if(r.length)out.push({t:`${x.name.replace(/ More Maps$/,"")}: ${p.label||p.name||p.id}`,u:`models.html#${x.id}/${r.includes("conus")?"conus":r[0]}/${p.id}`,k:"Map",s:x.id+" "+(NICK[x.id]||"")+(/Reflectivity/.test(p.label)?" future radar":/Precip/.test(p.label)?" rain":""),two:1})}));
     const mm=(m.models||[]).find(x=>x.meteo&&x.meteo.length);
     if(mm)mm.meteo.forEach(st=>st.airports.forEach(a=>out.push({t:`${a.n} (${a.id})`,u:`forecast.html#ap=${a.id}`,k:"Town · "+st.st,s:st.name})))}catch(e){}
   return nlSearchIndex.c=out}
@@ -1324,8 +1326,8 @@ function nlSearch(){
     location.href=x.u};
   const run=async()=>{const q=inp.value.trim().toLowerCase();if(q.length<2){res.hidden=true;return}
     const all=await nlSearchIndex(),w=q.split(/\s+/);
-    hits=all.filter(x=>{const tt=(x.t+" "+(x.s||"")).toLowerCase();return w.every(z=>tt.includes(z))})
-      .sort((a,b)=>rk(a)-rk(b)||(a.t.toLowerCase().startsWith(q)?0:1)-(b.t.toLowerCase().startsWith(q)?0:1)).slice(0,8);
+    hits=all.filter(x=>{const tt=(x.t+" "+(x.s||"")).toLowerCase();return(!x.two||w.length>1)&&w.every(z=>tt.includes(z))})
+      .sort((a,b)=>rk(a)-rk(b)||(a.two===1&&w.includes(a.u.split(/[#/]/)[1])?0:1)-(b.two===1&&w.includes(b.u.split(/[#/]/)[1])?0:1)||(a.t.toLowerCase().startsWith(q)?0:1)-(b.t.toLowerCase().startsWith(q)?0:1)).slice(0,8);
     // real cities and towns (and ZIP codes): the place is saved, and My Forecast opens on its nearest airport's models
     try{let C=[];if(/^\d{5}$/.test(q)){ZIPS=ZIPS||await fetch("zips.json").then(r=>r.json());const Z=ZIPS[q];if(Z)C=[[Z[2],Z[3],Z[0],Z[1]]]}
       else if(typeof placeMatches==="function"&&!/\d/.test(q)&&q.length>=3)C=placeMatches(await loadPlaces(),q).slice(0,4);
