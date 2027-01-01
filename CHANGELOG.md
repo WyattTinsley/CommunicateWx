@@ -5,6 +5,10 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
+- **Rain, snow and ice are better placed on our 16-day model's maps after hour 84.** The network trained on Wyatt's PC decides the type there now, where a simple temperature rule did before. On 9,377 airport reports, day 4: right 78.2 to 80.4%, snow overlap .685 to .717, freezing rain .180 to .216. Day 6: right 72.2 to 73.6%. Day 10: 61.6 to 63.2% (scripts/blend/icenet.py).
+- **Freezing rain in our 16-day model's town forecasts is better placed in the first 48 hours.** A network trained on Wyatt's PC now shares the call with our older method. On 10,596 airport reports it had not seen, freezing rain overlap went from .265 to .304 and snow from .773 to .781, with rain level (scripts/blend/icenet.py).
+- **Our ensemble's pressure and 500 mb maps sit closer to our best estimate too.** On 9 past runs the error of the pressure forecasts dropped 13 to 15% on days 1 to 5 and 3 to 4% on day 7. At 500 mb it dropped 7 to 14% on days 1 to 5 and 3% on day 7 (scripts/blend/run.py).
+- **The 16-day run starts the short range's 84-hour part itself** the minute its data is there, instead of waiting for the next site build to start it (scripts/blend/solo.py, `Near.call`).
 - **Town search:** names with an apostrophe, a hyphen or "St." in the middle are found however they are typed (O'Fallon, Coeur d'Alene, Winston-Salem, Port St. Lucie, NYC), and 132 towns are spelled the way people write them (McAllen, King of Prussia, Shaw AFB).
 - When data doesn't load: the site says so in plain words with a Try again button (and tries once more by itself), My Forecast still shows the current weather and alerts, and the app never says "No alerts" or "Looks good" when alerts couldn't be checked (Good day outside, Trip check, Compare, read aloud).
 - Pages no longer stay blank when the map storage doesn't answer: the site gives up on a stuck file after 10 to 45 seconds and shows the rest.

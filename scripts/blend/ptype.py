@@ -6,7 +6,7 @@ can't be read, and everything past hour 360, fall back on the temperature rule i
 import gzip, json, os, numpy as np
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
-import extra
+import extra, icenet
 from feeds import get, crop, there, gfs_url, ec_url, DET
 from model import D, ORO, kind, sm
 J = None                                                        # set by run.py
@@ -61,7 +61,7 @@ def learned(n):
     return _m[n]
 def read(h):
     """Saves the chance of rain, snow, freezing rain and sleet, if it falls, at one hour. Never raises."""
-    f = f"{J.dir}/d/type{h}.npz"
+    f = f"{J.dir}/d/type{h}.npz"; icenet.keep(h)
     if os.path.exists(f) or h > 360: return
     try:
         M = [m for m, e in J.last.items() if h <= e and m not in ("aigfs", "aicon")] + ["hrrr"] * (h <= 48); Z = {}; p = None; sn = {}
@@ -70,7 +70,9 @@ def read(h):
             except Exception as e: print("type", m, h, type(e).__name__, str(e)[:80], flush=True)
         for n in [s for s in SETS if all(q in Z for q in s.split("-"))]:
             b = learned(n); F = {**{k: v for q in n.split("-") for k, v in Z[q].items()}, "ele": ORO}; no = np.full(ORO.shape, np.nan, "f4"); X = np.stack([np.broadcast_to(F.get(k, no), ORO.shape).ravel() for k in b.feature_name()], 1).astype("f4"); P = b.predict(X, num_threads=1).T.reshape(4, *ORO.shape)
-            if "hrrr" in n: P = P * ICE; P = P / P.sum(0)
+            if "hrrr" in n:
+                Q = icenet.mixed(P, h) if n == SETS[0] else None      # only with all four models, as it was tested
+                P = P * ICE if Q is None else Q; P = P / P.sum(0)
             ok = np.ones(ORO.shape, bool)
             if "hrrr" in n: ok = np.isfinite(Z["hrrr"]["hrrr_t850"]) & np.isfinite(Z["hrrr"]["hrrr_t2"])
             P = np.where(ok, P, np.nan); p = P if p is None else np.where(np.isfinite(p), p, P)
@@ -115,5 +117,8 @@ def shares(h, t2, t85):
     if os.path.exists(f) and h < PLAIN:
         with np.load(f) as z: p = z["p"]
         o = np.where(np.isfinite(p).all(0), p, o)
+    if PLAIN < 999 and os.path.exists(icenet.late(h)):             # the trial's later hours (icenet.after)
+        with np.load(icenet.late(h)) as z: p = z["p"].astype("f4")
+        w = icenet.edge(); o = (1 - w) * o; o[(slice(None), *icenet.IN)] += w[icenet.IN] * p
     F = (t2 - 273.15) * 1.8 + 32; o = np.stack([o[0] * (F > 27), o[1] * (F < 42), o[2] * (F < 35), o[3] * (F < 40)]) + 1e-6      # never against the temperature map
     o = np.stack([sm(a, 3) for a in o]); return o / o.sum(0)
