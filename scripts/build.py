@@ -629,7 +629,7 @@ try:
         if not a.get("big") or not a.get("city") or a["st"] not in models.STATES: continue
         slug = _re.sub(r"[^a-z0-9]+", "-", f"{a['city']} {a['st']}".lower()).strip("-")
         if slug in seen: continue
-        seen.add(slug); towns.append((slug, a))
+        seen.add(slug); towns.append((slug, {**a, "city": _re.sub(r"(?<=\S)\(", " (", _re.sub(r"\bMc (?=[A-Z])", "Mc", a["city"]))}))   # the address stays; only the name is tidied
     for f in (ROOT / "site").glob("forecast-*.html"): f.unlink()
     nbm_ = {}                                              # this build's NBM numbers by state, for the words on each page
     for slug, a in towns:

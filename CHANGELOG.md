@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
+- **Town pages:** no more "about 0.00 in of water", and names read right ("McAlester", "Fort Meade (Odenton)"). Addresses are unchanged.
 - **The HRRR's newest 48-hour run is kept until the next one is in** (server/watcher.py), so My Forecast has hourly numbers two days out at every hour, not just the hours after 00, 06, 12 and 18Z.
 - **Phone app: words that fit the weather.** The 7 AM card said "Easy morning" in steady rain; it now says umbrella, icy, snowy or windy. Visibility says "Cut down by rain" instead of "Hazy". A light amount that falls as snow is no longer "rain" (Anchorage at 14°). The week's sentence says "Rain" or "Snow" when it can only be one.
 - **Storm brief: "How sure" looks only at the days the storm is here,** not a doubtful day after it, and a watch in effect is mentioned. "How sure is it?" no longer calls a day "Very sure" when the snow could be 10 or 18 inches, and "snow under 1 to 1 in" is now "up to 1 in".

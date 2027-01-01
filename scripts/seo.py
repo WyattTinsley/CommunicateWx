@@ -62,7 +62,8 @@ def words(r):
     if not kinds: t += " Dry."
     else:
         k = kinds[0] if len(kinds) == 1 else ", ".join(kinds[:-1]) + " and " + kinds[-1]
-        t += f" {k.capitalize()}: about {q:.2f} in of water" + (f", with around {s:.1f} in of snow." if s >= .1 else ".")
+        amt = [f"about {q:.2f} in of water"] * (q >= .005) + [f"around {s:.1f} in of snow"] * (s >= .1)
+        t += f" {k.capitalize()}: {', with '.join(amt)}."
     if g and g >= 30: t += f" Gusts to about {g} mph."
     return t
 
