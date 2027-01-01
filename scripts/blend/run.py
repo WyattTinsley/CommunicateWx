@@ -88,7 +88,7 @@ def estimate(h):
     if h > 48 and "gfs" in S: B["pr"] = model.alive(B["pr"], S["ifs" if "ifs" in S else "gfs"]["pr"], [a["pr"] for a in S.values()])
     if J.fam and net is not None: B["pr"] = net * mine + (1 - net) * B["pr"]      # to hour 60 the rain network has the last word on where and how much
     if J.fam:                                                  # pressure, 500 mb height and 850 mb temperature: weights by lead time (more.upper)
-        try: B.update(more.upper(h, S))
+        try: B.update(more.upper(h, S, {n: o[k][50:100][ok[50:100]].mean(0) for n, k in (("msl", "msl"), ("z500", "z5"), ("t850", "t85"))} if ok[50:100].sum() > 40 else {}))
         except Exception as e: print("pressure and upper air stay the old mix:", h, type(e).__name__, str(e)[:100], flush=True)
     if J.stage == "full": B = neighbors(B, h)
     B["t2"] = B["t2"] + recent.gap(v, h); return h, {k: B[k].astype("f4") for k in KEYS}
