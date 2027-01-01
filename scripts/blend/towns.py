@@ -72,7 +72,7 @@ def members(st, J, maps):
         import ens as E; airports(m); la, lo = (np.array([a[k] for a in m.AIRPORTS]) for k in ("lat", "lon")); names = np.array([f"{'GEA'[f]}{(FAM[:i] == f).sum() + 1}" for i, f in enumerate(FAM)]); P = {}
         for h in (h for h in J.hours if h <= 360):
             o, ok = J.ens(h); iy, ix, _, _ = m._grid_idx(maps.da(o["t2"][0]), la, lo); g = {k: v[ok][:, iy, ix].astype("f4") for k, v in o.items()}; gap = (fix(m, J.run + timedelta(hours=h), 0) + daily.shift(J.run, h, lo)[0]) / 1.8
-            P[h] = {"_members": names[ok], "t2m": g["t2"] + gap, "t850": g["t85"], "z500": g["z5"], "apcp": g["pr"], "snow": g["pr"] * maps.kind(o["t2"][ok], o["t85"][ok])[0][:, iy, ix]}
+            P[h] = {"_members": names[ok], "t2m": g["t2"] + gap, "t850": g["t85"], "z500": g["z5"], "apcp": g["pr"], "snow": g["pr"] * maps.settled(o["t2"][ok], o["t85"][ok])[:, iy, ix]}
         d = Path(J.dir) / "towns-ens"; e = E.write_points("cwxaiens", J.run, d, P, m.AIRPORTS); tag = e["tag"]; F = [f for f in d.rglob("*.json")]; print("members at the airports:", len(F), "files,", round(time.time() - b), "s", flush=True)
         if not st: return
         def up(f): z = gzip.compress(f.read_bytes(), 6); st.c.put_object(Bucket=st.b, Key=lock.name(f"{st.p}ens/{f.relative_to(d)}") if lock.on() and f.name != "index.json" else f"{st.p}ens/{f.relative_to(d)}", Body=z, ContentType="application/json", ContentEncoding="gzip", CacheControl="public, max-age=300"); return len(z)
