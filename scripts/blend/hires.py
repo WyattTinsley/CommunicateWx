@@ -224,7 +224,7 @@ def snowy(a):
     """Inches in the 24 hours ending at e, from trees trained only on days with 2 in or more around. ours: the 6-hour trees' total."""
     e, S, ours = a; F = more.odds(lambda k: np.stack([s[k].astype("f4") for s in S], 1), ours, where.P["oro"], where.P["oro"] - where.P["oro41"], e, [m for m in "hga" if m in SET])
     b = ask("snowbig", F, learned("snowbig").feature_name(), (F["mx"] >= 2) | (ours >= 1.5), np.nan); return e, np.where(np.isfinite(b), np.maximum(b, 0), ours).astype("f4")
-RAIN = {}      # how much falls as often as our trees say this much (data/hr-rain.json)
+OFTEN = {}      # what falls as often as our trees say this much (data/hr-often.json)
 CUTS = {}      # ceiling and visibility: how likely "below this" has to be before the map says so (data/hr-sky.json)
 def height(k, p):
     """The ceiling (ft) or visibility (mi) from the odds of being below each step. p: (spots, steps). NaN: none, or 7 miles and more."""
@@ -239,7 +239,7 @@ def special(h, when):
     if h % 6 == 0:
         F = more.storm(get, P, *when)
         for k, b in more.STORM.items():
-            a = F[b] + ask(k, F, learned(k).feature_name()); o["x_" + k] = (np.where(np.fmax(F[b], a) < 25, 0, np.maximum(a, 0)) if k in ("ml", "mu", "sb") else a).astype("f4")
+            a = F[b] + ask(k, F, learned(k).feature_name()); o["x_" + k] = storms(k, np.where(np.fmax(F[b], a) < 25, 0, np.maximum(a, 0)) if k in ("ml", "mu", "sb") else a, h).astype("f4")
     return o
 def full(v):
     """From every second point to all of them."""
@@ -269,14 +269,21 @@ def spread(q, parts):
 def halves(q, parts):
     """The same for the East and the West on their own, eased together over the Plains: mountain precipitation has other amounts."""
     lon = where.lon; e, w = lon >= -103, lon <= -97; o = np.zeros(q.size, "f4"); f = np.clip((lon + 103) / 6, 0, 1); o[e] += f[e] * spread(q[e], parts[:, e]); o[w] += (1 - f[w]) * spread(q[w], parts[:, w]); return o
+def often(k, v, h):
+    """Our amount turned into the one that falls as often, by hours ahead (data/hr-often.json, from left-out predictions): averaging draws strong things on too
+    little of the map and weak ones on too much. None: no curve for this map or version. Learn them again whenever those trees change."""
+    if not OFTEN: OFTEN.update(json.load(open(f"{DATA}hr-often.json")))
+    if not (r := OFTEN.get(SET, {}).get(k)): return None
+    i = np.interp(h, r["hours"], range(len(r["hours"]))); a = int(i); b = min(a + 1, len(r["hours"]) - 1); x = np.array(r["ours"]); y = (1 - i + a) * np.array(r["falls"][a]) + (i - a) * np.array(r["falls"][b])
+    if k == "rain": x, y = np.r_[0, x], np.r_[0, y]
+    return np.where(v > x[-1], v + y[-1] - x[-1], np.interp(v, x, y)).astype("f4")
 def amounts(q, parts, h):
-    """The precipitation of the 6 hours ending at h: halfway between halves() and our own amount turned into the one that falls as often (data/hr-rain.json, from
-    260 runs left out, by hours ahead). halves() alone drew 1 inch on 5 to 6 tenths of the area where it fell. PROJECT_NOTES.md, "Heavier rain"."""
-    o = halves(q, parts)
-    if not RAIN: RAIN.update(json.load(open(f"{DATA}hr-rain.json")))
-    if not (r := RAIN.get(SET)): return o
-    i = np.interp(h, r["hours"], range(len(r["hours"]))); a = int(i); b = min(a + 1, len(r["hours"]) - 1); x, v = np.r_[0, r["ours"]], np.r_[0, (1 - i + a) * np.array(r["falls"][a]) + (i - a) * np.array(r["falls"][b])]
-    return (.5 * o + .5 * np.interp(q, x, v)).astype("f4")
+    """The precipitation of the 6 hours ending at h, halfway between halves() and often(). halves() alone drew 1 inch on 5 to 6 tenths of the area where it
+    fell. PROJECT_NOTES.md, "Heavier rain"."""
+    o = halves(q, parts); n = often("rain", q, h); return o if n is None else .5 * o + .5 * n
+def storms(k, v, h):
+    """CAPE as often as at the balloons; for helicity half of the way and only the strong end."""
+    n = often(k, v, h); return v if n is None else n if k in ("ml", "mu", "sb") else v if k == "s6" else v + .5 * (n - v) * np.clip((v - 50) / 50, 0, 1)
 def keep(h, F):
     """An hour's finished fields go to disk: all of them don't fit in memory. Hours without maps keep what the grading needs."""
     o = {}
