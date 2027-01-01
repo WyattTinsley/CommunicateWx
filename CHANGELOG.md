@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
+- **Freezing rain in our 16-day model's town forecasts is better placed in the first 48 hours.** A network trained on Wyatt's PC now shares the call with our older method. On 10,596 airport reports it had not seen, freezing rain overlap went from .265 to .304 and snow from .773 to .781, with rain level (scripts/blend/icenet.py).
 - **Our ensemble's pressure and 500 mb maps sit closer to our best estimate too.** On 9 past runs the error of the pressure forecasts dropped 13 to 15% on days 1 to 5 and 3 to 4% on day 7. At 500 mb it dropped 7 to 14% on days 1 to 5 and 3% on day 7 (scripts/blend/run.py).
 - **The 16-day run starts the short range's 84-hour part itself** the minute its data is there, instead of waiting for the next site build to start it (scripts/blend/solo.py, `Near.call`).
 - **Our ensemble's temperatures sit closer to our best estimate on days 1 to 8.** Each member moves half of the way the ensemble's average is off it. On 9 past runs the error of the temperature forecasts dropped 3 to 8% on days 1 to 4, 5% on day 5, 4% on day 6 and 1% on day 7, and the range stays honest (scripts/blend/run.py).
