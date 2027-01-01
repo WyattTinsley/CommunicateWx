@@ -11,7 +11,7 @@ Town forecasts and town grades keep the best estimate (show(maps, None)). Test: 
 import io, os, time, numpy as np
 from datetime import datetime, timedelta, timezone
 from scipy.ndimage import distance_transform_edt, gaussian_filter
-import icenet, lock, more, ptype
+import icenet, lock, more, ptype, storm
 J = None                                                        # set by run.py
 # The trial (Wyatt, Dec 31 2026: "just have it run just like the gfs", the short range for the first 84 hours and then the model on its own).
 # run.py's stage "trial" goes with the GFS and AI GFS as they post, and never waits for the Euro AI. TRIAL = False ends it: then the
@@ -81,7 +81,6 @@ def near(h, F, N, D=None):
             elif k in G: G[k] = (G[k] + EASE[h] * d).astype("f4")
     if "d2m" in G: G["d2m"] = np.minimum(G["d2m"], F["t2"])
     if "gust" in G and "u10" in G: G["gust"] = np.maximum(G["gust"], np.hypot(G["u10"], G["v10"]))
-    if "u500" in G and "u10" in G and "ushr6" in G: G["ushr6"] = G["u500"] - G["u10"]; G["vshr6"] = G["v500"] - G["v10"]
     np.savez(f"{J.dir}/d/show{h}.npz", **G); return F
 def left(B, N):
     """How far the short range is from B at its last hour, only the wide pattern of it: that is what fades out over the next day."""
@@ -94,6 +93,7 @@ def trial(a):
     """The maps at one hour. a: (hour, our best estimate, the short range there or {}, left() or None)."""
     h, B, N, D = a
     if (r := one((h, B))[1]) is None: raise IOError(f"hour {h}: no single storm track")
+    storm.put(J, h)                                             # CAPE, shear and helicity to day 10
     if N or D and h in EASE: r = near(h, r, N, D)
     r["pr"] = crisp(r["pr"], J.single(h)["gfs"]["pr"]); icenet.after(h, r["t2"], r["t85"]); return h, r
 def crisp(r, A, S=(.5, 1, 2), top=1.6, n=3):

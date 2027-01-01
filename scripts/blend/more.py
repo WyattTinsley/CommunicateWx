@@ -1,6 +1,6 @@
 """The fields behind the maps our AI wasn't trained on: wind, dew point, moisture, clouds, jet stream, vorticity and more.
 
-They come from the same runs as the forecast itself and nothing older: the average of the models, with the wind's average speed. Gusts, CAPE and storm rotation aren't in the AI models, so those maps stop at hour 72.
+They come from the same runs as the forecast itself and nothing older: the average of the models, with the wind's average speed. Gusts, CAPE and storm rotation aren't in the AI models, so those maps stop at hour 72 (CAPE and rotation: day 10, storm.py).
 A field that can't be read only costs its own maps."""
 import json, os, time, numpy as np
 from concurrent.futures import ThreadPoolExecutor
