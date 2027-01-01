@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import models, pack, grids                                             # noqa: E402  (the site's map code)
 from feeds import LAT, LON, FAM
 from model import kind, settled, sm, ORO
-import more, ptype, terrain
+import more, ptype, rainnet, terrain
 models._acc.load = lambda mid, tag, h, _f=models._acc.load: {"t": R[h]["t2"], "lat": LAT, "lon": LON + 360} if mid == "cwxai" else _f(mid, tag, h)      # for the 5, 7 and 10 day averages
 models.AVG_MODELS.add("cwxai")
 BIG = ("tadv850", "fgen700", "pwat_anom", "heatidx", "lapse75")
@@ -40,13 +40,14 @@ class Run:
 
 class Ens:
     id, name, res, ai, ens, meteo, spread, hours = "cwxaiens", "CommunicateWeather One Ensemble", "0.25°", True, True, False, True, []
-    fields = {k: 1 for k in ("t2m", "msl", "z500", "z1000", "t850", "apcp", "crain", "csnow", "cicep", "cfrzr", "qpf_tot", "snow_tot", "ps1", "ps3", "ps6", "pq05", "pq1")}
+    fields = {k: 1 for k in ("t2m", "msl", "z500", "z1000", "t850", "apcp", "crain", "csnow", "cicep", "cfrzr", "qpf_tot", "snow_tot", "ps1", "ps3", "ps6", "pq05", "pq1", "ph1", "ph2")}
     @classmethod
     def load(cls, run, f, need):
         o, ok = J.ens(f); o = {k: v[ok] for k, v in o.items()}; m = {k: v.mean(0) for k, v in o.items()}; F = shared(m["t2"], m["msl"], m["z5"], m["t85"], m["pr"])
         s, ice = kind(o["t2"], o["t85"]); w = o["pr"] > .05; F.update(csnow=(s & w).mean(0), cfrzr=(ice & w).mean(0), cicep=0 * m["pr"], crain=(~s & ~ice & w).mean(0))
         z = np.load(f"{J.dir}/d/tot{f}.npz"); q, sn = z["q"][ok].astype("f4"), z["n"][ok].astype("f4"); F.update(qpf_tot=q.mean(0), snow_tot=sn.mean(0))
         F.update({k: sm((v >= t).mean(0).astype("f4"), 3) for k, v, t in (("ps1", sn, 2.54), ("ps3", sn, 7.62), ("ps6", sn, 15.24), ("pq05", q, 12.7), ("pq1", q, 25.4))})
+        F.update(rainnet.chances(f, m["pr"].shape))                # hours 6 to 60
         F.update({a + "_s": o[b].std(0) for a, b in (("t2m", "t2"), ("msl", "msl"), ("z500", "z5"), ("t850", "t85"))}); return {k: da(v) for k, v in F.items()}
 SKIP = {"ptype_d"}                                              # it needs real 1000 mb heights
 OWN = [dict(id="lows", group="Ensemble · Members", label="Where Each Member Puts the Storms", units="", popular=True),

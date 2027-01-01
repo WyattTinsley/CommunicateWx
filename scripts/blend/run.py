@@ -208,7 +208,7 @@ def main():
             P.map(read, J.hours, chunksize=1); print("read", round(time.time() - t), "s", flush=True); extra.readings()
         with Pool(10, fresh) as P: beside(P, J.hours, list(extra.WORLD))
         print("extras read", round(time.time() - t), "s", flush=True)
-        rainnet.fetch()
+        rainnet.fetch(); J.fam and rainnet.fetch_heavy()
         with Pool(4) as P: R = build(P, J.hours); P.map(more.combine, [(h, R[h]["t2"]) for h in J.hours])
         print("built", round(time.time() - t), "s", flush=True)
         shown = stage == "full" and by_trial(st, run)
