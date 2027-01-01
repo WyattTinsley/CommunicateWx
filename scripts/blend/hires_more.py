@@ -159,6 +159,23 @@ def small(k, v):
     return np.clip(v - 273.15 if HOT.match(n) else v * 1000 if MOIST.match(k) else v, -6e4, 6e4).astype("f2")
 def big(k, v): v = v.astype("f4"); return v + 273.15 if HOT.match(k[2:]) else v / 1000 if MOIST.match(k) else v
 
+class Network:
+    """Small neural networks that see what the trees see (data/hr-net-*.npz, three trained from different starts and averaged). Models go in as their distance from
+    the models' mean, rain as its square root, and what is missing as 0 with a flag."""
+    def __init__(s, f):
+        with np.load(f) as z: s.z = {k: z[k].astype("f4") if z[k].dtype == "f2" else z[k] for k in z.files}
+        s.names = [str(k) for k in s.z["names"]]; s.minus = dict(s.z["minus"].tolist()); s.minus.update({k: "oro" for k in ("oro5", "oro15", "oro41", "oromax", "oromin") if k in s.names}); s.root = set(s.z["root"].tolist())
+        s.nets = [[(s.z[f"W{a}_{b}"], s.z[f"b{a}_{b}"]) for b in range(9) if f"W{a}_{b}" in s.z] for a in range(9) if f"W{a}_0" in s.z]
+    def __call__(s, F, step=100000):
+        n = len(F[s.names[0]]); return np.concatenate([s.part(F, slice(i, i + step)) for i in range(0, n, step)])
+    def part(s, F, j):
+        X = np.stack([(lambda v: np.sqrt(np.maximum(v, 0)) if i in s.root else v - F[s.minus[k]][j] if k in s.minus else v)(F[k][j]) for i, k in enumerate(s.names)], 1).astype("f4"); hole = ~np.isfinite(X)
+        X = np.clip((X - s.z["mu"]) / s.z["sd"], -6, 6); X[hole] = 0; X = np.concatenate([X, hole[:, s.z["holes"]].astype("f4")], 1) if s.z["holes"].size else X; out = 0
+        for L in s.nets:
+            h = X
+            for W, b in L[:-1]: h = h @ W + b; h = np.where(h > 0, h, .05 * h)
+            out = out + (h @ L[-1][0] + L[-1][1]) / len(s.nets)
+        return out * s.z["scale"]
 # ---- snowfall: the steps before and after, and the odds of a big one
 NEAR = ("px3", "wm3", "tm3", "gp", "asf", "tm925", "r_as", "eas")
 def near(F, S, j):
