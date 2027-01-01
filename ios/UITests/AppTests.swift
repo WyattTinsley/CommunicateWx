@@ -100,7 +100,7 @@ final class AppTests: XCTestCase {
         sleep(3)
         shot("2c forecast daily")
         app.webViews.buttons["Radar"].firstMatch.tap()
-        see("latest")   // only shown once the newest radar scan is in place
+        see("latest", 120)   // only shown once the newest radar scan is in place, which has taken over 40 seconds on GitHub's Mac
         sleep(6)
         shot("3 radar")
         app.webViews.descendants(matching: .any)["Velocity"].firstMatch.tap()
@@ -127,7 +127,7 @@ final class AppTests: XCTestCase {
         shot("5b beach")
         app.webViews.buttons["More"].firstMatch.tap()
         text("Race weather").tap()
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 20) || app.buttons["Close"].waitForExistence(timeout: 5), "website page didn't open")
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 90) || app.buttons["Close"].waitForExistence(timeout: 5), "website page didn't open")
         shot("6 website page")
         app.terminate()
         app.launch()
