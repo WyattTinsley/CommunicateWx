@@ -101,7 +101,8 @@ def forecast(d, h, b):
     o = more.fetch({k: (u, r, s) for k, u, r, s in L}, feeds.crop); o["pr"] = np.maximum(o.pop("tp") - o.pop("tp0"), 0)
     if any(k not in o for k in KEYS): raise IOError("the member isn't complete")
     return o
-def moved(A, B, h, cell=.25, own=False):
+FINER = dict(d2m=.45, u10=.45, v10=.45, u500=.7, v500=.7, u250=.7, v250=.7)      # the GFS's dew point and wind come closer to ours over smaller areas. 9 past runs, days 5, 7 and 10: dew point miss 3 to 5% smaller, 10 m wind 2 to 4%, 500 and 250 mb wind 2 to 7%, as much detail as in the analyses. Not at 850 mb: the strongest wind got too weak
+def moved(A, B, h, cell=.25, own=False, finer={}):
     """The single forecast A with its wide pattern moved toward B, our best estimate. Fields only B has stay B's.
     own: A is the GFS, not an ensemble member. Its rain then takes our amounts in full and over smaller areas (35 past runs: 0.5 inch overlap .41 to .44 on days 4-5, .24 to .28 on days 6-8)."""
     x = float(np.clip((h - START) / (FULL - START), 0, 1)); s = (1.5 + 12.5 * x) * .25 / cell; c = 1 - .2 * x; g = lambda a, s: gaussian_filter(np.asarray(a, "f4"), s, mode="nearest"); o = dict(B)
@@ -111,6 +112,7 @@ def moved(A, B, h, cell=.25, own=False):
         if k in ("pr", "apcp"):                                # rain: the member's own storms without its specks of drizzle, their amounts partly brought to ours
             q = s * (.45 if own else .7); r = np.asarray(A[k], "f4"); r = r * np.clip(g(r, .5 / cell) / .25 - .4, 0, 1); a, b = g(r, q), g(B[k], q); f = 1. if own else .6; w = min(2 * x, 1); r = r * np.clip((f * b + (1 - f) * a) / np.maximum(a, .02), .3, 2.5); r = r * float(np.clip(B[k].mean() / max(r.mean(), 1e-6), .8, 1.6)); o[k] = w * r + (1 - w) * B[k]      # and as much over the whole map as ours
         elif k in ("t2", "t85"): o[k] = A[k] + g(B[k] - A[k], .45 * s)      # temperatures come closer to ours: 4 to 7% smaller misses, fronts 97% as sharp
+        elif k in finer: o[k] = A[k] + g(B[k] - A[k], finer[k] * s)
         else: o[k] = A[k] + c * g(B[k] - A[k], s)
     for k in ("pwat", "gust", "cape"):
         if k in o: o[k] = np.maximum(o[k], 0)
@@ -150,7 +152,7 @@ def one(a):
         if ens:
             with np.load(f"{J.dir}/d/ens{h}.npz") as e: A = {k: unpack(k, e[k][b]) for k in KEYS}
         else: A = J.single(h)["gfs"]
-        F = moved(A, B, h) if ens else placed(A, B, h); M = moved({k: v for k, v in X.items() if k in G}, G, h)
+        F = moved(A, B, h) if ens else placed(A, B, h); M = moved({k: v for k, v in X.items() if k in G}, G, h, finer={} if ens else FINER)
         if "d2m" in M: M["d2m"] = np.minimum(M["d2m"], F["t2"])
         if "u500" in M and "u10" in M: M["ushr6"] = M["u500"] - M["u10"]; M["vshr6"] = M["v500"] - M["v10"]
         np.savez(f"{J.dir}/d/show{h}.npz", **M); return h, F
