@@ -2,7 +2,7 @@
 
 Four ArchesWeather networks (by researchers at INRIA, BSD 3-Clause: site/arches-license.txt), used as published and averaged. They start from the
 Euro's own 00Z maps of today and yesterday (ECMWF open data, CC BY 4.0) and step one day at a time to day 10, on a 1.5 degree grid.
-One map a day, no precipitation. Near-ground temperature and wind stay off the page until they are checked against stations.
+One map a day, no precipitation. Near-ground wind stays off the page until it is checked against stations.
 Scores on past forecasts and where the weights came from: project files, night-results.md and ai-blend/super/arches/.
 
 Weights: R2 model/arches-*.onnx (173 MB each). One run a day, about 12 minutes on a GitHub machine with 4 cores.
@@ -81,7 +81,7 @@ def sane(a):
     if not (np.isfinite(a).all() and 4300 < z.min() and z.max() < 6200 and 190 < t.min() and t.max() < 325 and 900 < p.min() and p.max() < 1085): raise ValueError(f"impossible values: 500 mb {z.min():.0f} to {z.max():.0f} m, 850 mb {t.min():.0f} to {t.max():.0f} K, pressure {p.min():.0f} to {p.max():.0f} mb")
 def fields(x):
     """The maps' fields from one 82-layer map. Levels under the ground stay as the network gives them, like in every global model."""
-    at = lambda p, l: x[4 + 13 * PL.index(p) + LV.index(l)]; o = {"msl": x[3], "z500": at("gh", 500) / G, "z700": at("gh", 700) / G, "z850": at("gh", 850) / G, "t850": at("t", 850)}
+    at = lambda p, l: x[4 + 13 * PL.index(p) + LV.index(l)]; o = {"t2m": x[2], "msl": x[3], "z500": at("gh", 500) / G, "z700": at("gh", 700) / G, "z850": at("gh", 850) / G, "t850": at("t", 850)}
     o.update({f"{c}{l}": at(c, l) for c in "uv" for l in (250, 500, 700, 850)}); return o
 # ---- the maps, with the site's own code
 def fine(a, k=3):
@@ -91,8 +91,8 @@ def fine(a, k=3):
     return map_coordinates(b, np.meshgrid(j, i, indexing="ij"), order=3, mode="nearest").astype("f4")
 class Net:
     id, name, res, ai, ens, meteo, extras, hours = "cwxnet", "CommunicateWeather One AI (Test)", "1.5°", True, False, False, False, [24 * (k + 1) for k in range(DAYS)]
-    fields = {k: 1 for k in ("msl", "z500", "z700", "z850", "t850", *(f"{c}{l}" for c in "uv" for l in (250, 500, 700, 850)))}
-    params_only = ["mslp", "mslp_anom", "z500", "z500_anom", "vort500", "vort700", "vort850", "t850", "t850_anom", "jet250"]
+    fields = {k: 1 for k in ("t2m", "msl", "z500", "z700", "z850", "t850", *(f"{c}{l}" for c in "uv" for l in (250, 500, 700, 850)))}
+    params_only = ["t2m", "t2m_anom", "mslp", "mslp_anom", "z500", "z500_anom", "vort500", "vort700", "vort850", "t850", "t850_anom", "jet250"]
     @classmethod
     def load(cls, run, f, need):
         import xarray as xr
@@ -108,7 +108,7 @@ def make(run, a):
 def average(st, run, a):
     """The forecast's own numbers on the 1.5 degree grid, for CommunicateWeather One: avg/RUN.npz."""
     import io
-    D = [fields(x) | {"t2": x[2]} for x in a]; b = io.BytesIO(); np.savez_compressed(b, lat=90 - np.arange(121, dtype="f4") * 1.5, lon=np.arange(240, dtype="f4") * 1.5, days=np.arange(1, DAYS + 1), **{k: np.stack([x[k] for x in D]).astype("f4") for k in ("z500", "t850", "t2", "msl", *(f"{c}{l}" for l in (250, 500, 850) for c in "uv"))})
+    D = [(f := fields(x)) | {"t2": f["t2m"]} for x in a]; b = io.BytesIO(); np.savez_compressed(b, lat=90 - np.arange(121, dtype="f4") * 1.5, lon=np.arange(240, dtype="f4") * 1.5, days=np.arange(1, DAYS + 1), **{k: np.stack([x[k] for x in D]).astype("f4") for k in ("z500", "t850", "t2", "msl", *(f"{c}{l}" for l in (250, 500, 850) for c in "uv"))})
     st.put(f"avg/{run:%Y%m%d%H}.npz", b.getvalue(), "application/octet-stream", "public, max-age=3600"); K = sorted(st.keys("avg/")); print(f"average saved, {len(b.getvalue()) / 1e6:.1f} MB", flush=True)
     if K[:-KEEP]: st.drop(K[:-KEEP])
 def publish(st, e):
