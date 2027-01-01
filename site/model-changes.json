@@ -1,6 +1,36 @@
 [
  {
   "date": "2027-01-01",
+  "title": "Freezing rain learned from four older winters",
+  "added": true,
+  "say": "In the short range, freezing rain overlap went from 24% to 26% on recent runs, and from 27% to 28% on 2023 and 2024 storms. The cost: it now calls freezing rain 1.39 times as often as it’s seen, up from 1.27, and sleet on those older storms got worse, 8% to 6%."
+ },
+ {
+  "date": "2027-01-01",
+  "title": "Better odds of big snow in the short range",
+  "added": true,
+  "say": "Since December 31 the odds had learned from one fall only, and were too low in big storms. On a skill score where 0 is no help and 1 is perfect, 3 inches went from .37 to .50, 6 inches from .29 to .43 and 12 inches from 0 to .30. In fall 2026 alone, the 12 inch odds still had no skill."
+ },
+ {
+  "date": "2027-01-01",
+  "title": "25 Euro AI ensemble forecasts in the odds of 6 inches",
+  "added": true,
+  "say": "The skill went from .44 to .45. The gain is east of the Rockies."
+ },
+ {
+  "date": "2027-01-01",
+  "title": "Ensembles for snow totals and the odds of 12 inches",
+  "added": false,
+  "say": "The GFS and Euro AI ensembles didn’t make either one better."
+ },
+ {
+  "date": "2027-01-01",
+  "title": "The Euro AI’s air in the rain, snow and ice network",
+  "added": false,
+  "say": "It was no better than using the GFS’s."
+ },
+ {
+  "date": "2027-01-01",
   "title": "One set of storms all the way in the 16-day maps",
   "added": true,
   "say": "On 11 past runs, half-inch rain on day 4 overlapped with what fell 43% of the time, up from 21% and the same as the GFS. It costs a little: the pressure miss got 3 to 5% bigger."
