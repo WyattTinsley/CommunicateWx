@@ -95,7 +95,18 @@ def trial(a):
     h, B, N, D = a
     if (r := one((h, B))[1]) is None: raise IOError(f"hour {h}: no single storm track")
     if N or D and h in EASE: r = near(h, r, N, D)
-    icenet.after(h, r["t2"], r["t85"]); return h, r
+    r["pr"] = crisp(r["pr"], J.single(h)["gfs"]["pr"]); icenet.after(h, r["t2"], r["t85"]); return h, r
+def crisp(r, A, S=(.5, 1, 2), top=1.6, n=3):
+    """Rain as sharp as the GFS draws it (A), on every hour: our own small features, in bands of S grid cells, get the strength that size has in the GFS. Where
+    the rain is and its amounts stay. AI models, averages and the short range laid on the coarser grid are all softer. Test: PROJECT_NOTES.md, "Sharper rain"."""
+    g = lambda a, q: gaussian_filter(a, q, mode="nearest"); x, a = (np.sqrt(np.maximum(np.asarray(v, "f4"), 0)) for v in (r, A)); wa = g(a, 2) > .4; Q = [a] + [g(a, q) for q in S]
+    if wa.sum() < 50 or (g(x, 2) > .4).sum() < 50: return r
+    G = [float((Q[i] - Q[i + 1])[wa].std()) for i in range(len(S))]
+    for _ in range(n):
+        B = [x] + [g(x, q) for q in S]; w = g(x, 2) > .4; o = B[-1].copy()
+        for i in range(len(S)): b = B[i] - B[i + 1]; o += b * float(np.clip(G[i] / max(float(b[w].std()), 1e-6), 1, top))
+        x = np.sqrt(np.maximum(rank(np.maximum(o, 0), r), 0))
+    return (x * x).astype("f4")
 FINER = dict(d2m=.45, u10=.45, v10=.45, u500=.7, v500=.7, u250=.7, v250=.7)      # the GFS's dew point and wind come closer to ours over smaller areas. 19 past runs, days 5, 7 and 10: dew point miss 3 to 5% smaller, 10 m wind 2 to 3%, 500 and 250 mb wind 2 to 6%, as much detail as in the analyses. Not at 850 mb: the strongest wind got too weak
 SIZES = (2, 3, 5, 8, 14, 25); WET = ("pr", "apcp")
 def rank(a, b):
