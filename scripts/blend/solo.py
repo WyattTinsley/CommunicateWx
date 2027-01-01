@@ -140,7 +140,8 @@ def storms(A, I, h, cell=.25, last=384):
         o[k] = (r + a - G[0]).astype("f4")
     return o
 PART = .85                                                        # the AI model's share in where the rain is
-STORMY = {"msl", "z5", "z500", "z1000", *(f"{c}{l}" for c in "uv" for l in (250, 500, 700, 850))}
+STORMY = {"msl", "z5", *(f"z{l}" for l in (500, 700, 850, 1000)), *(f"{c}{l}" for c in "uv" for l in (250, 500, 700, 850)),
+          "t2", "t2m", "d2m", "u10", "v10", "pwat", "t85", *(f"t{l}" for l in (500, 700, 850, 925))}      # fronts, wind and moisture go with the same storms as the pressure. Test: PROJECT_NOTES.md, "Fronts of our own"
 def wide(h): return float(np.interp(h, (24, 72, 168), (6, 10, 14)))      # how wide (in quarter degrees) a pattern has to be to come from our best estimate. What's smaller is the GFS's own
 def moved(A, B, h, cell=.25, finer={}):
     """The GFS's fields A with their wide pattern moved to B, our best estimate. Fields only B has stay B's.
