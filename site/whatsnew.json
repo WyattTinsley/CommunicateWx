@@ -1,7 +1,7 @@
 [
  {
   "date": "2027-01-01",
-  "items": [["improved", "Every model map is now interactive: drag, zoom and tap any spot for its value, on older browsers too. New forecast hours also show up faster."], ["new", "The two memberships, Supporter for $3 a month and The Week Ahead for $5 a month, are on the Home and Pricing pages."], ["improved", "Our 16-day AI model places snow, rain and ice better on its maps from day 4 to day 10 and in town forecasts for the first two days, and our AI ensemble's pressure and 500 mb maps are more accurate through day 7 (tested on past forecasts)."], ["new", "Our AI ensemble has two new maps: the chance of 1 inch and of 2 inches of rain in 6 hours, for the first 60 hours."]]
+  "items": [["new", "Storm view on the Radar page: a much sharper picture from the radar nearest you, with rain type, wind, storm tops and where strong storms are headed."], ["improved", "Every model map is now interactive: drag, zoom and tap any spot for its value, on older browsers too. New forecast hours also show up faster."], ["new", "The two memberships, Supporter for $3 a month and The Week Ahead for $5 a month, are on the Home and Pricing pages."], ["improved", "Our 16-day AI model places snow, rain and ice better on its maps from day 4 to day 10 and in town forecasts for the first two days, and our AI ensemble's pressure and 500 mb maps are more accurate through day 7 (tested on past forecasts)."], ["new", "Our AI ensemble has two new maps: the chance of 1 inch and of 2 inches of rain in 6 hours, for the first 60 hours."]]
  },
  {
   "date": "2026-12-31",
