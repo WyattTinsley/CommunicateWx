@@ -84,7 +84,7 @@ class Abroad:
     def canada(s, a):
         import omfiles
         k, h = a
-        with tempfile.TemporaryDirectory(dir=s.dir) as t: subprocess.run(["curl", "-sfm", "240", "--retry", "3", "-o", t + "/f.om", base(s.run) + VARS["ca"][k] + ".om"], check=True); v = omfiles.OmFileReader(t + "/f.om")[slice(int(s.r0), int(s.r0 + s.shape[0])), slice(int(s.c0), int(s.c0 + s.shape[1])), :]
+        with tempfile.TemporaryDirectory(dir=s.dir) as t: subprocess.run(["curl", "-sfm", "90", "--speed-limit", "300000", "--speed-time", "10", "--retry", "3", "-o", t + "/f.om", base(s.run) + VARS["ca"][k] + ".om"], check=True); v = omfiles.OmFileReader(t + "/f.om")[slice(int(s.r0), int(s.r0 + s.shape[0])), slice(int(s.c0), int(s.c0 + s.shape[1])), :]
         return three(np.cumsum(np.nan_to_num(v), -1) if k in ("pr", "sn") else v, h)
     def save(s, m, k, v):
         if k in ("pr", "sn"): v[..., 0] = 0
