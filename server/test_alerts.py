@@ -50,6 +50,22 @@ class T(unittest.TestCase):
         self.assertEqual([n["title"][:7] for n in a.out], ["Tornado", "Tornado"])
         self.store.save(phone()); s.alerts(with_quiet, now); self.assertEqual(a.out[-1]["title"][:12], "Winter Storm")      # sent once quiet hours end
 
+    def test_same_alert_once_it_has_begun(self):
+        """The Weather Service puts zeros for the start time in updates after an alert begins: still the same alert."""
+        say = lambda v: {"event": "Winter Storm Warning", "id": "x", "parameters": {"VTEC": [f"/O.{v}-270102T0000Z/"]}}
+        one, two = (alerts.event_key(say(v)) for v in ("NEW.KBUF.WS.W.0005.270101T0000Z", "CON.KBUF.WS.W.0005.000000T0000Z")); self.assertEqual(one, two)
+        self.assertNotEqual(one, alerts.event_key(say("NEW.KBUF.WS.W.0006.270101T0000Z")))
+        d = tempfile.mkdtemp() + "/a.db"; old = alerts.Store(d); [old.mark(TOK, w) for w in (f"buffalo-ny|{one}.27", "buffalo-ny|ca|Snowfall Warning|f1|red", "daily|2027-01-01")]
+        new = alerts.Store(d); self.assertEqual([new.was_sent(TOK, w) for w in (f"buffalo-ny|{one}", "buffalo-ny|ca|Snowfall Warning|f1|red", "daily|2027-01-01")], [True] * 3)      # what was sent under the old names stays sent
+
+    def test_cancelled_or_replaced_is_left_out(self):
+        """Both stay on the Weather Service's list for a while, with their old end time."""
+        end = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time() + 7200))
+        F = [{"geometry": None, "properties": {"event": "Winter Storm Watch", "id": k, "ends": end, "geocode": {"UGC": ["NYZ010"]}, "parameters": {"VTEC": [f"/O.{k}.KBUF.WS.A.0002.270101T0000Z-270102T0000Z/"]}}} for k in ("NEW", "CAN", "UPG")]
+        keep = alerts.WEB; alerts.WEB = type("W", (), {"get": lambda s, *a, **k: type("R", (), {"raise_for_status": lambda s: None, "json": lambda s: {"features": F}})()})()
+        try: self.assertEqual(len(alerts.active()), 1)
+        finally: alerts.WEB = keep
+
     def test_choices(self):
         self.assertFalse(alerts.wanted("Winter Storm Watch", phone())); self.assertTrue(alerts.wanted("Winter Storm Watch", phone(more=True)))
         self.assertFalse(alerts.wanted("Flood Warning", phone())); self.assertFalse(alerts.wanted("Special Weather Statement", phone(more=True, types=list(alerts.TYPES))))

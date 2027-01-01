@@ -20,7 +20,7 @@ const RANK=e=>/Warning/.test(e)?3:/Watch/.test(e)?2:/Advisory/.test(e)?1:0;
 async function alertSync(){const c=await caches.open(SET),r=await c.match("alertme.json");if(!r)return;const s=await r.json();if(!s.on||!s.ap)return;
   const j=await fetch(`https://api.weather.gov/alerts/active?status=actual&point=${(+s.ap.lat).toFixed(4)},${(+s.ap.lon).toFixed(4)}`,{headers:{Accept:"application/geo+json"}}).then(x=>x.ok?x.json():null);if(!j)return;
   const seen=s.seen||{},now=Date.now(),lv=+s.lvl||2;
-  for(const f of j.features||[]){const p=f.properties||{};if(RANK(p.event||"")<lv)continue;
+  for(const f of j.features||[]){const p=f.properties||{};if(RANK(p.event||"")<lv||/^\/O\.(CAN|UPG)\./.test(((p.parameters||{}).VTEC||[])[0]))continue;      // CAN, UPG: cancelled or replaced
     const m=/\/O\.\w+\.(\w{4})\.(\w\w)\.(\w)\.(\d{4})\./.exec(((p.parameters||{}).VTEC||[])[0]||""),k=m?[m[1].slice(1),m[2]+"."+m[3],+m[4]].join("."):(p.event||"")+"|"+(p.ends||p.expires||"");
     if(!seen[k]){const end=p.ends||p.expires;await self.registration.showNotification(`${p.event} · ${s.ap.n}`,{body:(end?`Until ${new Date(end).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit",...(s.ap.tz?{timeZone:s.ap.tz}:{})})}. `:"")+"From the National Weather Service. Tap for the details.",tag:"cwx-"+k,icon:"icon-192.png",badge:"icon-192.png",data:{url:"forecast.html#ap="+s.ap.id}})}
     seen[k]=Date.parse(p.ends||p.expires)||now+864e5}

@@ -5,6 +5,9 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **Warmer, more accurate highs on My Forecast, Home and the weather box:** most models have a temperature only every 6 hours, which skipped the warmest part of the afternoon. The GFS's own peak now fills that gap. On December 31 at 113 airports the average miss on the high went from 4.2° to 2.4°. Nighttime lows are filled in the same way.
+- **Rain chances less too high:** a model day counts as wet from 0.03 in instead of 0.01, because models drizzle on days that stay dry. Checked against six months of measured rain at 114 towns and five ensembles on December 31.
+- **Alerts:** one the Weather Service has cancelled or replaced no longer shows as in effect (website, app, widgets), and a phone isn't told twice about the same alert once it begins.
 - **Memberships on Home and Pricing:** the $3 a month Supporter and $5 a month The Week Ahead memberships are now listed on both pages, separate from Plus. The buttons open Buy Me a Coffee.
 - **Our 16-day model, rain after day 5:** rain stays attached to its lows and fronts again. A step added last night to place it better was folding it into hooks and stray heavy spots.
 - **Our AI ensemble, two new maps:** the chance of at least 1 inch and of at least 2 inches of rain (or melted snow) in 6 hours, for the first 60 hours over the lower 48. On 100 past runs the network hadn't seen, the percentages matched what fell: places given about 34% for 1 inch got it 36% of the time. The 2 inch map stops at 40%, because higher numbers didn't hold up.

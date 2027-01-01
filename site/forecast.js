@@ -88,9 +88,9 @@ async function forecastPage(){
       if(s.v.p1&&s.hrs[i]===t&&s.v.p1[i]!=null&&(i===0||s.hrs[i]-s.hrs[i-1]<=36e5))return s.v.p1[i];
       const Q=s.v.p1&&s.v.qpft;if(Q&&i>0&&Q[i]!=null&&Q[i-1]!=null)return Math.max(0,Q[i]-Q[i-1])/((s.hrs[i]-s.hrs[i-1])/36e5);   // a 3-hour step: the running total's share
       const b=s.v.apcp||s.v.p1;if(!b||b[i]==null||i===0)return null;return b[i]/Math.max(1,(s.hrs[i]-s.hrs[i-1])/36e5)};
-    // ensembles: share of members with 0.01"+ in the 6 h bucket containing the hour
+    // ensembles: share of members with 0.02"+ in (less is usually model drizzle that never falls) the 6 h bucket containing the hour
     const ensChance=t=>{const v=[];ens.forEach(e=>{if(!e.q||!e.q.ap[e.id])return;const tg=e.m.ensmeteo.tag,r0=Date.UTC(+tg.slice(0,4),+tg.slice(4,6)-1,+tg.slice(6,8),+tg.slice(8,10));
-      const i=e.q.hours.findIndex(f=>r0+f*36e5>=t);if(i<=0)return;const rows=e.q.ap[e.id].map(r=>r[i]).filter(x=>x!=null);if(rows.length)v.push(rows.filter(x=>x/e.q.scale>=.01).length/rows.length)});
+      const i=e.q.hours.findIndex(f=>r0+f*36e5>=t);if(i<=0)return;const rows=e.q.ap[e.id].map(r=>r[i]).filter(x=>x!=null);if(rows.length)v.push(rows.filter(x=>x/e.q.scale>=.02).length/rows.length)});
       return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
     const shortWet=t=>{const ss=fine.filter(s=>covers(s,t));if(!ss.length)return null;
       return ss.filter(s=>[t-36e5,t,t+36e5].some(x=>(precip(s,x)||0)>=.005)).length/ss.length};
@@ -224,7 +224,7 @@ async function forecastPage(){
     const cards=days.map((d,di)=>{const x=d,dd=d.use;if(!dd.length)return null;
       const hi=d.hi,lo=d.lo,hiR=[Math.min(...dd.map(z=>z.hi)),Math.max(...dd.map(z=>z.hi))];
       const q=d.q,sv=dd.filter(z=>z.s!=null),sn=d.sn,zr=med(dd.map(z=>z.z||0)),cl=med(dd.map(z=>z.c).filter(v=>v!=null));
-      const ne=x.eq.length,chance=ne?x.eq.filter(v=>v>=.01).length/ne:(dd.filter(z=>z.q>=.01).length/dd.length),
+      const ne=x.eq.length,chance=ne?x.eq.filter(v=>v>=FC.WET).length/ne:(dd.filter(z=>z.q>=FC.WET).length/dd.length),
         q10=ne?pct(x.eq,.1):Math.min(...dd.map(z=>z.q)),q90=ne?pct(x.eq,.9):Math.max(...dd.map(z=>z.q)),q50=ne?pct(x.eq,.5):q;
       const ns=x.es.length;
       const s1=ns?x.es.filter(v=>v>=1).length/ns:(sv.length?sv.filter(z=>z.s>=1).length/sv.length:0),s10=ns?pct(x.es,.1):null,s50=ns?pct(x.es,.5):sn,s90=ns?pct(x.es,.9):(sv.length?Math.max(...sv.map(z=>z.s)):null);

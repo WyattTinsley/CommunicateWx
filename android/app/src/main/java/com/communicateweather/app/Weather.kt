@@ -62,6 +62,9 @@ class Weather(private val o: JSONObject) {
             return read(t.spot, get(links.getString("forecastHourly")), get(links.getString("forecast")), get("https://api.weather.gov/alerts/active?point=${t.spot}"), System.currentTimeMillis())
         }
 
+        /** Cancelled or replaced by another alert, but still on the list for a while. */
+        private fun over(a: JSONObject) = a.optJSONObject("parameters")?.optJSONArray("VTEC")?.optString(0).orEmpty().let { it.startsWith("/O.CAN.") || it.startsWith("/O.UPG.") }
+
         fun read(spot: String, hourly: JSONObject, daily: JSONObject, alerts: JSONObject, now: Long): Weather {
             val o = JSONObject().put("made", now).put("spot", spot)
             o.put("hours", JSONArray(periods(hourly).take(36).map {
@@ -72,7 +75,7 @@ class Weather(private val o: JSONObject) {
             days.firstOrNull { it.getBoolean("isDaytime") }?.let { o.put("high", it.getInt("temperature")) }
             days.firstOrNull { !it.getBoolean("isDaytime") }?.let { o.put("low", it.getInt("temperature")) }
             alerts.getJSONArray("features").objects().map { it.getJSONObject("properties") }
-                .filter { it.getString("status") == "Actual" && it.getString("messageType") != "Cancel" }
+                .filter { it.getString("status") == "Actual" && it.getString("messageType") != "Cancel" && !over(it) }
                 .minByOrNull { rank(it.getString("event")) }?.let { a ->
                     o.put("alert", a.getString("event"))
                     listOf("ends", "expires").firstOrNull { !a.isNull(it) }?.let { o.put("ends", time(a.getString(it))) }
