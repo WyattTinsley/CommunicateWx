@@ -85,6 +85,7 @@ def estimate(h):
     if J.fam:                                                  # pressure, 500 mb height and 850 mb temperature: weights by lead time (more.upper)
         try: B.update(more.upper(h, S))
         except Exception as e: print("pressure and upper air stay the old mix:", h, type(e).__name__, str(e)[:100], flush=True)
+    if J.stage == "full" and (A := more.saved(h, "icon")): B["t2"] = B["t2"] + .2 * float(np.clip((aicon.last(J.run) + 6 - h) / 30, 0, 1)) * (A["t2"] - B["t2"])      # Germany's ICON: 1 to 6% smaller misses to day 7 on 13 past runs
     B["t2"] = B["t2"] + recent.gap(v, h); return h, {k: B[k].astype("f4") for k in KEYS}
 def build(P, H): return dict(P.map(estimate, H, chunksize=1))
 
@@ -165,7 +166,7 @@ def helper(h): return there([mean_url(J.run, h, q) + x for q in ("sfc", "pres") 
 def canada(h): import maps; return J.run.hour in (0, 12) and 60 < h < 222 and bool(maps.models.GDPS.ready(J.run, h))
 def beside(P, H, far=()):
     """Everything that makes the run better but must not hold it up: the extra models, precipitation type, the other maps' fields."""
-    A = [P.map_async(extra.world, far, chunksize=1), P.map_async(ptype.read, H, chunksize=1), P.map_async(extra.read, [(h, m) for h in H for m in extra.LAST if m != "aicon"], chunksize=1), P.map_async(more.read, [(h, m) for h in H for m, e in J.last.items() if h <= e] + ([(h, m) for h in H for m, e in (("gem", 384), ("ae", 360)) if h <= e] if J.fam else []) + [(h, "ag") for h in H if J.stage == "trial" and h > 60 and helper(h)] + [(h, "icon") for h in H if J.stage == "trial" and 60 < h <= aicon.last(J.run)] + [(h, "canada") for h in H if J.stage == "trial" and canada(h)], chunksize=1), P.map_async(air.read, [(h, m) for h in H for m in air.wanted(J.stage)], chunksize=1), P.map_async(second.read, H if J.stage == "full" else [], chunksize=1), P.map_async(extra.read, [(h, "aicon") for h in H], chunksize=1)]; b = time.time(); end = b + 1200      # Germany's last: its server can be slow
+    A = [P.map_async(extra.world, far, chunksize=1), P.map_async(ptype.read, H, chunksize=1), P.map_async(extra.read, [(h, m) for h in H for m in extra.LAST if m != "aicon"], chunksize=1), P.map_async(more.read, [(h, m) for h in H for m, e in J.last.items() if h <= e] + ([(h, m) for h in H for m, e in (("gem", 384), ("ae", 360)) if h <= e] if J.fam else []) + [(h, "ag") for h in H if J.stage == "trial" and h > 60 and helper(h)] + [(h, "icon") for h in H if (J.stage == "full" or J.stage == "trial" and h > 60) and h <= aicon.last(J.run)] + [(h, "canada") for h in H if J.stage == "trial" and canada(h)], chunksize=1), P.map_async(air.read, [(h, m) for h in H for m in air.wanted(J.stage)], chunksize=1), P.map_async(second.read, H if J.stage == "full" else [], chunksize=1), P.map_async(extra.read, [(h, "aicon") for h in H], chunksize=1)]; b = time.time(); end = b + 1200      # Germany's last: its server can be slow
     try:
         for n, x in zip(("world", "types", "extra models", "other maps", "wind, clouds and ground", "ensemble wind", "AICON"), A): x.get(timeout=max(1, end - time.time())); len(H) > 8 and print(f"  {n} read {time.time() - b:.0f} s", flush=True)
     except multiprocessing.TimeoutError: print("some extras took too long, going on without them", flush=True)

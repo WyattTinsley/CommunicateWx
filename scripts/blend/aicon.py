@@ -56,7 +56,7 @@ def hour(d, h):
     np.savez(f + ".part.npz", **{k: v.astype("f4") for k, v in o.items()}); os.replace(f + ".part.npz", f); return o
 
 def icon(d, h):
-    """ICON, Germany's own physics model, on the same triangle grid: pressure, 500 mb height, temperature at 850 mb and the ground, 6 hours of precipitation. For the trial (model.joined)."""
+    """ICON, Germany's own physics model, on the same triangle grid: pressure, 500 mb height, temperature at 850 mb and the ground, 6 hours of precipitation. For the trial (model.joined) and the town temperatures (run.estimate)."""
     u = lambda v, x, l=None: f"{URL.replace('/aicon/', '/icon/')}/{v}/" + (f"lvt1/100/lv1/{l}/" if l else "") + f"r/{d:%Y-%m-%dT%H}:00/s/PT{x:03d}H00M.grib2"
     W = {"t2": u("T_2M", h), "msl": u("PMSL", h), "pr": u("TOT_PREC", h), "tp0": u("TOT_PREC", h - 6), "z500": u("FI", h, 50000), "t850": u("T", h, 85000)}
     def one(x): b = get(x, None, 3, 30); return None if b is None else ours(b)
