@@ -372,7 +372,7 @@ function schedule(){
     h("div",{class:"tw",tabindex:"0"},[h("table",{},[h("thead",{},[h("tr",{},["Model","Status","Runs (UTC)","Maps usually ready","Range"].map(t=>h("th",{text:t})))]),h("tbody",{},rows)])]));
 }
 // ---- Home: the next 18 hours for your town, hour by hour, from the short-range models (HRRR, else RRFS)
-async function next18(ap=savedAp()){
+async function next18(ap=savedAp(),temp=null){          // temp(ms): the page's own hour-by-hour temperature, so this strip matches the day's high and low
   const box=document.getElementById("next18");if(!box||!M)return;
   const m=(M.models||[]).find(x=>x.id==="hrrr"&&x.hourly)||(M.models||[]).find(x=>x.hourly);if(!m)return;
   const all=m.hourly.flatMap(s=>s.airports.map(a=>({...a,st:s.st}))),a=all.find(x=>x.id===ap);if(!a)return;
@@ -383,7 +383,7 @@ async function next18(ap=savedAp()){
     const X=await fetch(`${m.base}/meteo/${m.id}/${t}/${a.st}.json`).then(r=>r.ok?r.json():null).catch(()=>null);if(whole(X)){D=X;break}}
   if(!D)return;
   const A=D.airports[a.id];if(!A)return;const V=A.v,r0=Date.parse(D.run+"Z"),now=Date.now(),tz=A.tz;
-  const rows=D.hours.map((f,i)=>({ms:r0+f*3600e3,t:V.t2m&&V.t2m[i],p:V.p1&&V.p1[i],ty:V.ty&&V.ty[i],c:V.tcc&&V.tcc[i],g:V.gust&&V.gust[i]})).filter(r=>r.ms>=now-1800e3&&r.ms<=now+18.5*3600e3&&r.t!=null);
+  const rows=D.hours.map((f,i)=>({ms:r0+f*3600e3,t:V.t2m&&V.t2m[i],p:V.p1&&V.p1[i],ty:V.ty&&V.ty[i],c:V.tcc&&V.tcc[i],g:V.gust&&V.gust[i]})).filter(r=>r.ms>=now-1800e3&&r.ms<=now+18.5*3600e3&&r.t!=null);if(temp)rows.forEach(r=>{const t=temp(r.ms);if(t!=null)r.t=t});
   if(rows.length<4)return;
   const hr=ms=>new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric"}).format(new Date(ms)).replace(" ","").toLowerCase();
   const kind=r=>r.p>=.005?(["rain","snow","sleet","freezing rain"][r.ty==null?0:r.ty]||"rain"):"";
@@ -396,7 +396,7 @@ async function next18(ap=savedAp()){
   {const nowH=rows[0];const bub=rows.filter((r,i)=>i%2===0).slice(0,10).map((r,i)=>{const k=kind(r);
       return h("div",{class:"nl-n18b"+(k?" wet":"")},[h("span",{class:"nl-n18h",text:new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric"}).format(new Date(r.ms))}),h("b",{text:Math.round(r.t)+"°"}),
         h("small",{style:k?"color:"+col(r):"",text:k?(r.p>=.01?r.p.toFixed(2)+" in":k.replace("freezing rain","ice")):(r.c==null?"":r.c>70?"cloudy":r.c<30?"clear":"some clouds")})])});
-    box.replaceChildren(h("div",{class:"n18in nl-n18"},[h("div",{class:"n18top"},[h("h3",{},["Next 18 hours",h("small",{class:"n18src",text:` · ${m.name} model forecast`})])]),
+    box.replaceChildren(h("div",{class:"n18in nl-n18"},[h("div",{class:"n18top"},[h("h3",{},["Next 18 hours",h("small",{class:"n18src",text:` · ${m.name} model forecast${temp?", temperatures matched to CommunicateWeather One":""}`})])]),
       h("div",{class:"nl-n18row",tabindex:"0",role:"region","aria-label":"Next 18 hours, hour by hour"},bub),h("p",{class:"n18say",text:say})]));box.hidden=false;}}
 // ---- One forecast for a town, used by Home, My Forecast and the town pages, so the same town never shows two sets of numbers.
 const FC={
@@ -405,7 +405,10 @@ const FC={
   WET:.03,
   covEnd:X=>Date.parse(X.run+"Z")+Math.max(...X.hours)*36e5,
   // Every model's numbers for one airport. A run that is still coming in doesn't reach the end of the week yet: its last complete run is used.
-  async load(a){const J=u=>fetch(u,within(20)).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),MS=(M&&M.models)||[],covEnd=FC.covEnd;
+  // CommunicateWeather One's numbers for the airport (its first 48 hours are free), with the trained highs and lows (scripts/blend/highlow.py)
+  async one(a){try{const J=(u,o)=>fetch(u,within(5,o)).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),L=await J("https://maps.communicatewx.com/aimodel/live.json?t="+Date.now(),{cache:"no-store"}),m=L.models.find(x=>x.id==="cwxai"),
+      D=await J(`${m.mbase}/${a.st}.json?t=${encodeURIComponent((m.mst||{})[(m.mruns||[])[0]]+(m.v||""))}`),A=D.airports[a.id];return A&&A.usual&&Date.now()-Date.parse(D.run+"Z")<30*36e5?{m:{id:"cwxai",name:"CommunicateWeather One"},D,A}:null}catch(e){return null}},
+  async load(a){const own=FC.one(a),J=u=>fetch(u,within(20)).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),MS=(M&&M.models)||[],covEnd=FC.covEnd;
     const prevRun=m=>m.nh!=null&&m.all_n&&m.nh<m.all_n?(m.mruns||[]).find(t=>t<(m.tag||"")):null;
     const runBase=(m,t)=>/\d{10}\/?$/.test(m.mbase||"")?m.mbase.replace(/\d{10}\/?$/,t):`${m.base}/meteo/${m.id}/${t}`;
     const file=m=>`${m.mbase||"data/meteo/"+m.id}/${a.st}.json?t=${encodeURIComponent(m.v||"")}`;
@@ -421,7 +424,16 @@ const FC={
         if(!cur||covEnd(cur.X)<now+36*36e5){const t=(m.mruns||[]).find(t=>t<(m.tag||"")&&(m.id!=="hrrr"||+t.slice(8)%6===0)),o=t&&await J(`${runBase(m,t)}/${a.st}.json`).then(X=>({m,X,A:X.airports[a.id],older:t})).catch(()=>null);
           if(o&&(!cur||covEnd(o.X)>covEnd(cur.X)))out.push(o)}
         return out})).then(L=>L.flat())]);
-    return{dets:dets.filter(x=>x&&x.A),hrly:hrly.filter(x=>x&&x.A)}},
+    const L=dets.filter(x=>x&&x.A);L.one=await own;const H=hrly.filter(x=>x&&x.A);FC.fit(L,H);return{dets:L,hrly:H}},
+  // The hourly models' temperature, moved so each one's warmest and coldest hour are the trained high and low (straight line in between, back to the model's own
+  // half a day after the last one). On 91 HRRR runs from July to December 2026 the hourly miss fell from 3.1 to 2.5 F by day and 2.5 to 2.4 at night.
+  fit(dets,hrly){if(!dets.one)return;const tz=dets.one.A.tz,now=Date.now(),D=FC.days(dets,hrly,tz);
+    hrly.forEach(x=>{const T=x.A.v.t2m;if(!T)return;const r0=Date.parse(x.X.run+"Z"),P=x.X.hours.map((f,i)=>{const t=r0+f*36e5,h=FC.hourOf(t,tz);return{t,h,i,v:T[i],day:FC.dayKey(t,tz),eve:FC.dayKey(t-12*36e5,tz)}}).filter(p=>p.v!=null&&p.t>now-36e5),A=[];
+      const pin=(L,want,low,from,to)=>{if(want==null||!L.length||(L[0].h+(low?12:0))%24>from||(L[L.length-1].h+(low?12:0))%24<to)return;const e=L.reduce((a,b)=>(low?b.v<a.v:b.v>a.v)?b:a);A.push([e.t,Math.max(-8,Math.min(8,want-e.v))])};
+      D.forEach(d=>{pin(P.filter(p=>p.day===d.key&&p.h>=10&&p.h<=18),d.oneHi,false,13,15);pin(P.filter(p=>p.eve===d.key&&(p.h>=18||p.h<=9)),d.oneLo,true,12,16)});
+      if(!A.length)return;A.sort((a,b)=>a[0]-b[0]);if(A[0][0]>now)A.unshift([now,0]);A.push([A[A.length-1][0]+12*36e5,0]);
+      x.A.v={...x.A.v,t2m:T.map((v,i)=>{const t=r0+x.X.hours[i]*36e5,j=A.findIndex(a=>a[0]>=t);if(v==null||j<1)return v;const[a,b]=[A[j-1],A[j]];return v+a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0])})};
+      if(x.A.v.d2m)x.A.v.d2m=x.A.v.d2m.map((d,i)=>d==null||x.A.v.t2m[i]==null?d:Math.min(d,x.A.v.t2m[i]))})},
   pct:(a,q)=>{const s=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y);if(!s.length)return null;const i=(s.length-1)*q,lo=Math.floor(i);return s[lo]+(s[Math.min(lo+1,s.length-1)]-s[lo])*(i-lo)},
   med:a=>FC.pct(a,.5),
   dayKey:(ms,tz)=>new Intl.DateTimeFormat("en-CA",{timeZone:tz}).format(new Date(ms)),
@@ -443,16 +455,18 @@ const FC={
       return worst(G[k][g]+(V.t2m[i]-G.t2m[g]+V.t2m[j]-G.t2m[p])/2,V.t2m[i],V.t2m[j])});
     return{mx:fill("tmax",Math.max),mn:fill("tmin",Math.min)}},
   // The next 8 local days. det: each model's own numbers for the day; hi/lo: the day's high and the low of the night after it,
-  // from the hourly models where they cover the whole afternoon (or night), because 6-hour values miss the peak.
+  // from CommunicateWeather One where its trained days reach (today's high until 11 am, tonight, tomorrow), then from the hourly models where they cover
+  // the whole afternoon (or night), because 6-hour values miss the peak, then the middle of the global models less their usual miss at this airport.
   days(dets,hrly,tz){
     const now=Date.now(),{dayKey,covEnd,med}=FC,lab=(ms,o)=>new Intl.DateTimeFormat("en-US",{timeZone:tz,...o}).format(new Date(ms)),days=[];
     for(let k=0;k<8;k++){const ms=now+k*864e5,full=lab(ms,{weekday:"long",month:"short",day:"numeric"});days.push({key:dayKey(ms,tz),ms,i:k,label:k===0?"Today":k===1?"Tomorrow":full.split(",")[0],full,det:[],eq:[],es:[],et:[]})}
     const D=Object.fromEntries(days.map(d=>[d.key,d])),blank=()=>({hi:[],lo:[],q:0,s:0,z:0,c:[],w:[],n:0});
     const gf=dets.find(d=>d.m.id==="gfs");
-    dets.forEach(({m,D:X,A})=>{const V=A.v,E=FC.ends({D:X,A},gf),r0=Date.parse(X.run+"Z"),per={},endK=dayKey(covEnd(X),tz);
-      X.hours.forEach((f,i)=>{const ms=r0+f*3600e3;if(ms<=now)return;                 // only what is still ahead: today's card starts now, not at the model run
+    const own=dets.one,use=own&&own.A.usual||[0,0],o0=own?Date.parse(own.D.run+"Z"):0,own0=o0+(((6-new Date(o0).getUTCHours())%24+24)%24)*36e5,own1=own?covEnd(own.D):0;      // own0: its first trained day begins (06 UTC)
+    [...dets,...(own?[own]:[])].forEach(x=>{const{m,D:X,A}=x,V=A.v,E=FC.ends({D:X,A},gf),r0=Date.parse(X.run+"Z"),per={},endK=dayKey(covEnd(X),tz);
+      X.hours.forEach((f,i)=>{const ms=r0+f*3600e3;if(ms<=now&&x!==own)return;                 // only what is still ahead: today's card starts now, not at the model run
         const kt=dayKey(ms,tz),kp=dayKey(ms-3*3600e3,tz),o=per[kt]||(per[kt]=blank()),p=per[kp]||(per[kp]=blank());
-        const whole=dayKey(ms-6*3600e3+1,tz)===kt&&ms-6*3600e3>=now;                    // 6 h max/min only when the whole window is in this day and still ahead
+        const whole=dayKey(ms-6*3600e3+1,tz)===kt&&(ms-6*3600e3>=now||x===own);                    // 6 h max/min only when the whole window is in this day and still ahead
         if(V.t2m&&V.t2m[i]!=null){const hr=FC.hourOf(ms,tz),t=V.t2m[i],mx=E.mx[i],mn=E.mn[i];
           o.hi.push(hr>=11&&whole&&mx!=null?Math.max(mx,t):t);
           // the low belongs to the night that follows the day: 6 pm to 9 am next morning. A window that ends by noon holds the sunrise low out west;
@@ -463,6 +477,9 @@ const FC={
         if(V.wind&&V.wind[i]!=null)o.w.push(V.wind[i]);
         if(f>0&&V.apcp&&V.apcp[i]!=null){const g=i>0?(f-X.hours[i-1])/6:1;p.q+=V.apcp[i]*g;p.n++;if(V.sn6&&V.sn6[i]!=null)p.s+=V.sn6[i]*g}
         if(f>0&&V.zr&&V.zr[i]!=null&&i>0&&V.zr[i-1]!=null)p.z+=Math.max(0,V.zr[i]-V.zr[i-1])});
+      if(x===own){Object.entries(per).forEach(([k,o])=>{const d=D[k];if(!d)return;let t0=Date.parse(k+"T00:00Z");while(dayKey(t0,tz)!==k)t0+=36e5;const at=h=>t0+h*36e5;      // midnight on the town's clock
+          if(o.hi.length&&own0<=at(3)&&own1>=at(18)&&(d.i>0||FC.hourOf(now,tz)<11))d.oneHi=Math.max(...o.hi);
+          if(o.lo.length&&own0<=at(27)&&own1>=at(30))d.oneLo=Math.min(...o.lo)});return}
       Object.entries(per).forEach(([k,o])=>{if(D[k]&&o.hi.length>=2)D[k].det.push({m:m.name,hi:Math.max(...o.hi),lo:o.lo.length?Math.min(...o.lo):null,q:o.q,s:V.sn6?o.s:null,z:o.z,c:o.c.length?o.c.reduce((x,y)=>x+y,0)/o.c.length:null,w:o.w.length?Math.max(...o.w):null,full:o.n>=3&&endK>k})})});
     // hourly highs and lows: only when every hour that matters is there
     const H=FC.hours(dets,hrly),hi={},lo={};
@@ -470,7 +487,8 @@ const FC={
       const a=hi[k]||(hi[k]={v:[],ok:true});if(v!=null)a.v.push(v);else if(hr<=18)a.ok=false;
       if(hr>=18||hr<=9){const b=lo[hr<=9?dayKey(t-12*36e5,tz):k]||(lo[hr<=9?dayKey(t-12*36e5,tz):k]={v:[],ok:true,end:false});if(v!=null)b.v.push(v);else b.ok=false;if(hr===9)b.end=true}}
     days.forEach(d=>{d.use=d.det.filter(z=>z.full||d.i===0);if(!d.use.length)return;const a=hi[d.key],b=lo[d.key];
-      d.hi=a&&a.ok&&a.v.length?Math.max(...a.v):med(d.use.map(z=>z.hi));d.lo=b&&b.ok&&b.end&&b.v.length?Math.min(...b.v):med(d.use.map(z=>z.lo).filter(v=>v!=null));
+      const ml=med(d.use.map(z=>z.lo).filter(v=>v!=null));
+      d.hi=d.oneHi!=null?d.oneHi:a&&a.ok&&a.v.length?Math.max(...a.v):med(d.use.map(z=>z.hi))-(d.i?use[0]:0);d.lo=d.oneLo!=null?d.oneLo:b&&b.ok&&b.end&&b.v.length?Math.min(...b.v):ml==null?null:ml-use[1];
       d.q=med(d.use.map(z=>z.q));d.any=d.use.filter(z=>z.q>=FC.WET).length/d.use.length;const sv=d.use.filter(z=>z.s!=null);d.sn=sv.length?med(sv.map(z=>z.s)):null});
     return days},
   // Home: the same snow number as My Forecast's day cards (the middle of all the ensemble runs), fetched only when snow is in the week
@@ -526,7 +544,7 @@ async function homeTown(){
   // the week: one column a day, the bar runs from that day's high down to its low, all on one scale
   const W=L.slice(0,7).filter(d=>d.lo!=null),mx=Math.max(...W.map(d=>d.hi)),mn=Math.min(...W.map(d=>d.lo)),y=v=>(mx-v)/Math.max(12,mx-mn)*100;
   if(W.length>3)wk.append(h("ol",{},W.map(d=>h("li",{},[h("span",{class:"hs-d",text:d.i===0?"Today":new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"short"}).format(new Date(d.ms))}),h("i",{},[wxi(dayIcon(d))]),
-    h("span",{class:"hs-bar",style:`--a:${y(d.hi).toFixed(1)}%;--b:${y(d.lo).toFixed(1)}%`},[h("b",{text:Math.round(d.hi)+"°"}),h("u"),h("small",{text:Math.round(d.lo)+"°"})])]))),h("p",{text:"Each day's high and low, the middle of the computer models."}));
+    h("span",{class:"hs-bar",style:`--a:${y(d.hi).toFixed(1)}%;--b:${y(d.lo).toFixed(1)}%`},[h("b",{text:Math.round(d.hi)+"°"}),h("u"),h("small",{text:Math.round(d.lo)+"°"})])]))),h("p",{text:"Each day's high and low: CommunicateWeather One for the next day or two, then the middle of the computer models less their usual miss here."}));
   homeMeteo(a,dets,hrly,tz)}
 // Home's Meteograms tile: your town's temperature for the next 3 days, from the same hourly model numbers as My Forecast
 function homeMeteo(a,dets,hrly,tz){

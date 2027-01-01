@@ -43,11 +43,14 @@ def trained(st, run, ids, airports, H):
     try:
         import highlow; la, lo, el = (np.array([np.nan if a[k] is None else a[k] for a in airports], float) for k in ("lat", "lon", "elev")); at = {i: n for n, i in enumerate(ids)}; raw = np.full((2, LEADS, len(ids)), np.nan)
         for i, v in H[1].items(): raw[:, :len(v[0]), at[i]] = v
-        old = _c.get("c", np.zeros(raw.shape)); G = highlow.forecast(st, run, ids, la, lo, el * .3048, reports, datetime.utcnow(), LEADS); G[:, 2] = (G[:, 2] + raw[:, 2] + old[:, 2]) / 2
+        old = _c.get("c", np.zeros(raw.shape)); G, _c["usual"] = highlow.forecast(st, run, ids, la, lo, el * .3048, reports, datetime.utcnow(), LEADS); G[:, 2] = (G[:, 2] + raw[:, 2] + old[:, 2]) / 2
         G[1] = np.minimum(G[1], G[0]); d = G - raw; ok = np.isfinite(d).all((0, 1)); far = float(np.median(abs(d[..., ok]))) if ok.any() else 99
         if ok.mean() < .9 or far > 6: raise ValueError(f"look wrong: {ok.mean():.2f} of the airports, {far:.1f} F from the run")
         ok &= (abs(d) < 25).all((0, 1)); _c["c"] = np.concatenate([np.where(ok, d, old), old[:, 2:]], 1); _c["aim"] = np.where(ok, G, np.nan); print("town highs and lows: trained,", ok.sum(), "airports,", abs(d[..., ok]).mean(2).round(1).tolist(), "F from the run's own", flush=True)
     except Exception as e: print("trained highs and lows not used:", type(e).__name__, str(e)[:150], flush=True)
+def usual(ids):
+    """{airport: [high, low]}: highlow.usual(), for the airport files."""
+    u = _c.get("usual"); return {} if u is None else {i: [round(float(x), 1) for x in u[:, k]] for k, i in enumerate(ids) if np.isfinite(u[:, k]).all()}
 def shift(run, h, lon):
     """What to add to the temperature, the 6 hours' high and their low at hour h: the high's part counts in the afternoon, the low's at dawn;
     the third day's usual miss holds to day 5 and fades out by day 10."""

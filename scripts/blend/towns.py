@@ -35,10 +35,12 @@ def values(models, F):
     p = models.point_values(F)
     if "snow_ai" in F: p["snowai"] = models._point_totals({"qpf_tot": F["snow_ai"], "snow_tot": F["snow_ai"]}, *(np.array([a[k] for a in models.AIRPORTS]) for k in ("lat", "lon")))["snow"]
     return {k: v for k, v in p.items() if np.isfinite(v).any()}
-def put(st, models, mid, run, stage, order, points, where):
-    """points: {hour: values()}. Writes the files, uploads them and tells the page (live.json) where they are."""
+def put(st, models, mid, run, stage, order, points, where, usual=None):
+    """points: {hour: values()}. usual: daily.usual(), goes in as "usual". Writes the files, uploads them and tells the page (live.json) where they are."""
     b = time.time(); tag = f"{run:%Y%m%d%H}"; d = Path(where) / "towns"; idx = models.write_meteo(mid, run, d / "maps", points); F = sorted((d / "meteo" / mid).glob("*.json"))
     if not idx or not st: print("town files:", len(F), round(sum(f.stat().st_size for f in F) / 1e6, 1), "MB", flush=True); return
+    for f in F if usual else ():
+        D = json.loads(f.read_bytes()); [a.update(usual=usual[i]) for i, a in D["airports"].items() if i in usual]; f.write_text(json.dumps(D, separators=(",", ":")))
     entry = lambda: (lambda L: (L, next((e for e in L["models"] if e["id"] == mid), None)))(json.loads(st.get("live.json") or b'{"models":[]}'))
     better = lambda e: (e.get("mst") or {}).get(tag, -1) > order.index(stage)      # a version with more models behind it got here first
     L, e = entry()
@@ -60,7 +62,7 @@ def world(st, J, R, maps, more, order):
         for h in sorted(R): F = maps.Run.load(J.run, h, need); F.update({k: maps.da(v) for k, v in highs(J, more, h, t).items()}); P[h] = at_airports(m, values(m, F), J.run + timedelta(hours=h), 0)
         ids, lon = [a["id"] for a in m.AIRPORTS], np.array([a["lon"] for a in m.AIRPORTS]); H = daily.days(P, J.run, ids)
         if st: daily.prepare(st, J.run, ids); daily.trained(st, J.run, ids, m.AIRPORTS, H); daily.apply(P, J.run, lon)
-        put(st, m, "cwxai", J.run, J.stage, order, P, J.dir)
+        put(st, m, "cwxai", J.run, J.stage, order, P, J.dir, daily.usual(ids))
         if st: daily.keep(st, J.run, H)
     except Exception as e: print("no town files:", type(e).__name__, str(e)[:200], flush=True)
 def members(st, J, maps):
