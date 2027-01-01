@@ -20,10 +20,10 @@ const SIMPLE_CHARTS=["glance","hilo","mmq","winter","sfc","temp","precip","qplum
 const SECTIONS=[["Surface \u203a Precipitation","",["Surface · Precipitation"]],["Surface \u203a Temperature","",["Surface · Temperature"]],["Surface \u203a Winter","",["Surface · Winter"]],
   ["Surface \u203a Pressure & Wind","",["Surface · Pressure & Wind"]],["Surface \u203a Clouds & Moisture","",["Surface · Clouds","Surface · Clouds & Satellite","Surface · Moisture"]],
   ["Surface \u203a Air Quality","",["Surface · Air Quality"]],["Severe \u203a Instability & Shear","",["Surface · Convection"]],
-  ["Upper Air","",["Upper Air · 850 mb","Upper Air · 700 mb","Upper Air · 500 mb","Upper Air · 250 mb"]],
+  ["Upper Air","",["Upper Air · 925 mb","Upper Air · 850 mb","Upper Air · 700 mb","Upper Air · 500 mb","Upper Air · 250 mb"]],
   ["Ensemble \u203a Probabilities","",["Ensemble · Probabilities","Ensemble · Chances"]],["Ensemble \u203a Spread","",["Ensemble · Spread"]],["Ensemble \u203a Members","",["Ensemble · Members"]],
   ["Marine \u203a Waves","",["Marine · Waves"]],["Tropical \u203a Storm","",["Tropical · Storm"]]];
-const SUBHEAD={"Surface · Clouds":"Clouds","Surface · Moisture":"Moisture","Upper Air · 850 mb":"850 mb","Upper Air · 700 mb":"700 mb","Upper Air · 500 mb":"500 mb","Upper Air · 250 mb":"250 mb"};
+const SUBHEAD={"Surface · Clouds":"Clouds","Surface · Moisture":"Moisture","Upper Air · 925 mb":"925 mb","Upper Air · 850 mb":"850 mb","Upper Air · 700 mb":"700 mb","Upper Air · 500 mb":"500 mb","Upper Air · 250 mb":"250 mb"};
 const sectionOf=g=>(SECTIONS.find(x=>x[2].includes(g))||[g.replace(" · "," \u203a "),"",[g]]);
 
 // ---------------------------------------------------------------- glossary (hover or tap a dotted word)
@@ -151,6 +151,7 @@ const HELP={
   pwat:{what:"Precipitable water: all the moisture in the air above a spot.",read:"In inches. Tan is dry air, green 0.5 to 1, blue 1 to 1.5, purple 1.5 to 2, pink above 2. Over about 1.5 inches, storms can drop heavy rain quickly.",trap:"Moisture alone doesn't make rain; something has to lift the air.",learn:"maps"},
   cape:{what:"CAPE: fuel for thunderstorms.",read:"Over 1,000 J/kg is enough for strong storms if they form; over 2,500 for severe.",trap:"High CAPE with nothing to trigger storms can mean a quiet, muggy day.",learn:"maps"},
   cloud:{what:"Total cloud cover.",read:"Dark blue is clear, white overcast.",trap:"Cloud forecasts are among the least reliable model fields.",learn:"maps"},
+  t925:{what:"Temperature at 925 mb, about 2,500 ft up.",read:"Good for spotting shallow cold or warm air that 850 mb misses. Above 0°C here with freezing air at the ground can mean sleet or freezing rain.",trap:"In the High Plains, Rockies and other high ground this level is at or under the ground, so the number there is only an estimate.",learn:"ptype"},
   t850:{what:"Temperature at 850 mb, about 5,000 ft up.",read:"Below 0°C at this level is one of the classic signs that snow can reach the ground.",trap:"A warm layer at a different height can still cause sleet or freezing rain.",learn:"ptype"},
   t850_anom:{what:"How far the 850 mb temperature is from normal.",read:"Great for spotting cold outbreaks and heat waves days ahead.",trap:"It's the air above the ground, not the surface temperature.",learn:"maps"},
   z500:{what:"The 500 mb height: the jet stream pattern about 18,000 ft up.",read:"Lines dipping south are troughs (cooler, stormy); lines bulging north are ridges (warm, quiet).",trap:"This is the big picture that steers storms, not the weather at your house.",learn:"maps"},

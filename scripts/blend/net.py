@@ -82,7 +82,7 @@ def sane(a):
     if not (np.isfinite(a).all() and 4300 < z.min() and z.max() < 6200 and 190 < t.min() and t.max() < 325 and 900 < p.min() and p.max() < 1085): raise ValueError(f"impossible values: 500 mb {z.min():.0f} to {z.max():.0f} m, 850 mb {t.min():.0f} to {t.max():.0f} K, pressure {p.min():.0f} to {p.max():.0f} mb")
 def fields(x):
     """The fields the networks make, from one 82-layer map. Levels under the ground stay as the network gives them, like in every global model."""
-    at = lambda p, l: x[4 + 13 * PL.index(p) + LV.index(l)]; o = {"t2m": x[2], "msl": x[3], "z500": at("gh", 500) / G, "z700": at("gh", 700) / G, "z850": at("gh", 850) / G, "t850": at("t", 850)}
+    at = lambda p, l: x[4 + 13 * PL.index(p) + LV.index(l)]; o = {"t2m": x[2], "msl": x[3], "z500": at("gh", 500) / G, "z700": at("gh", 700) / G, "z850": at("gh", 850) / G, "t850": at("t", 850), "t925": at("t", 925)}
     o.update({f"{c}{l}": at(c, l) for c in "uv" for l in (250, 500, 700, 850)}); return o
 def at_height(H, V, h):
     """V (13 levels, top first) at height h: straight lines between levels, the end value outside them."""
@@ -106,8 +106,8 @@ def fine(a, k=3):
     return map_coordinates(b, np.meshgrid(j, i, indexing="ij"), order=3, mode="nearest").astype("f4")
 class Net:
     id, name, res, ai, ens, meteo, extras, hours = "cwxnet", "CommunicateWeather One AI (Test)", "1.5°", True, False, False, True, [24 * (k + 1) for k in range(DAYS)]
-    fields = {k: 1 for k in ("t2m", "msl", "z500", "z700", "z850", "t850", *(f"{c}{l}" for c in "uv" for l in (250, 500, 700, 850)), "u10", "v10", "pwat", "r300", "r500", "r700", "t500", "t700", "ushr6", "vshr6")}
-    params_only = ["wind10", "wchill", "pwat", "pwat_anom", "rhmid", "tadv850", "lapse75", "shear6", "t2m", "t2m_anom", "mslp", "mslp_anom", "z500", "z500_anom", "vort500", "vort700", "vort850", "t850", "t850_anom", "jet250"]
+    fields = {k: 1 for k in ("t2m", "msl", "z500", "z700", "z850", "t850", "t925", *(f"{c}{l}" for c in "uv" for l in (250, 500, 700, 850)), "u10", "v10", "pwat", "r300", "r500", "r700", "t500", "t700", "ushr6", "vshr6")}
+    params_only = ["wind10", "wchill", "pwat", "pwat_anom", "rhmid", "tadv850", "lapse75", "shear6", "t2m", "t2m_anom", "mslp", "mslp_anom", "z500", "z500_anom", "vort500", "vort700", "vort850", "t925", "t850", "t850_anom", "jet250"]
     @classmethod
     def load(cls, run, f, need):
         import xarray as xr
