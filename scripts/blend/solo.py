@@ -10,8 +10,8 @@ compare how the GFS and the Euro run). 11 past runs, strength of 500 mb systems 
 Town forecasts and town grades keep the best estimate (show(maps, None)). Test: PROJECT_NOTES.md, "One storm track"."""
 import io, os, time, numpy as np
 from datetime import datetime, timedelta, timezone
-from scipy.ndimage import distance_transform_edt, gaussian_filter
-import icenet, lock, more, ptype, storm
+from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+import feeds, icenet, lock, more, ptype, storm
 J = None                                                        # set by run.py
 # The trial (Wyatt, Dec 31 2026: "just have it run just like the gfs", the short range for the first 84 hours and then the model on its own).
 # run.py's stage "trial" goes with the GFS and AI GFS as they post, and never waits for the Euro AI. TRIAL = False ends it: then the
@@ -161,12 +161,44 @@ def moved(A, B, h, cell=.25, finer={}):
         if k in o: o[k] = np.maximum(o[k], 0)
     if "tcc" in o: o["tcc"] = np.clip(o["tcc"], 0, 100)
     return {k: np.asarray(v, "f4") for k, v in o.items()}
+ALSO = {"t2": "t2m", "t85": "t850", "z5": "z500"}; SAY = {}
+def usual(k, t):
+    """The 1990-2019 normal of field k at time t on this map's grid (ERA5, data/normals.npz), or None."""
+    k = ALSO.get(k, k)
+    if not SAY:
+        with np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "normals.npz")) as z:
+            for n in z.files:
+                if n + "_" in z.files: SAY[n] = np.cumsum(z[n].astype("f4"), -1) * float(z[n + "_"][1]) + float(z[n + "_"][0])
+    if k not in SAY: return None
+    b = SAY[k]; b = b[t.hour // 6 if len(b) > 1 else 0]; q = (t.timetuple().tm_yday - 1) * 24 / 365; i = int(q); a = b[i % 24] * (1 - q + i) + b[(i + 1) % 24] * (q - i)
+    return map_coordinates(np.concatenate([a, a[:, :1]], 1), np.meshgrid((90 - feeds.LAT) / 1.5, (feeds.LON % 360) / 1.5, indexing="ij"), order=1).astype("f4")
+def part(h, early, d3): return float(np.interp(h, *(((120, 216), (0, .75)) if early else ((48, 72, 120, 168), (0, .5, d3, .75)))))      # how much of what's lost to averaging the maps get back. The early maps hardly fade before day 7
+def sized(O, A, h, t, early=False, cell=.25):
+    """Highs, lows, ridges, troughs, cold and warm spells as big as the GFS (A) has them. Ours fade with each day, because their wide pattern is an average of many
+    forecasts. The wide part of what differs from normal is stretched part of the way to the GFS's size, in place; small features keep theirs. 25 past runs, day 7, in
+    the right place before / now: 500 mb 200 m above normal .386 .447, highs 12 mb above .238 .304, 850 mb 8 C below .197 .232; average miss 0 to 3% larger, still
+    5 to 11% below the Euro AI's. Test: PROJECT_NOTES.md, "Full size"."""
+    c = part(h, early, .5); y = np.where(feeds.LAT > 18, np.cos(np.deg2rad(feeds.LAT)), 0)[:, None]; m = lambda x: float((x * y).sum() / (y.sum() * x.shape[1]))
+    for k in O:
+        if not c or k not in A or (U := usual(k, t)) is None: continue
+        a, g = (gaussian_filter(x[k] - U, wide(h) * .25 / cell, mode="nearest") for x in (O, A)); a = a - m(a); g = g - m(g); f = float(np.clip(np.sqrt(m(g * g) / max(m(a * a), 1e-9)), 1, 1.6)); O[k] = (O[k] + (min(c, .5) if k in ("t2", "t2m") else c) * (f - 1) * a).astype("f4")
+    return O
+def speeds(O, A, h, early=False):
+    """Strong wind on as much of the map as the GFS (A) has it: our wind fades with each day, because its wide pattern is an average of many forecasts. Each
+    speed moves part of the way to the one of the same rank in the GFS. Direction and places stay ours. 25 past runs, day 7, 10 m wind over 15 and 25 mph, area
+    against the real one: before .68 .32, now .92 .77, in the right place .444 .152 and .491 .220. Test: PROJECT_NOTES.md, "Strong wind"."""
+    c = part(h, early, .6)
+    for v in [k for k in O if k[0] == "v" and k[1:].isdigit()]:
+        u = "u" + v[1:]
+        if c and all(k in X for k in (u, v) for X in (O, A)): s = np.hypot(O[u], O[v]); f = np.clip((s + c * (rank(s, np.hypot(A[u], A[v])) - s) + .3) / (s + .3), .4, 2.5); O[u], O[v] = (O[u] * f).astype("f4"), (O[v] * f).astype("f4")
+    if "gust" in O and "u10" in O: O["gust"] = np.maximum(O["gust"], np.hypot(O["u10"], O["v10"])).astype("f4")
+    return O
 def one(a):
     """Our maps' fields at one hour: the main ones are returned, the rest saved next to more.py's. a: (hour, our best estimate)."""
     h, B = a
     try:
         more.read((h, "gfs")); G = saved(h); S = J.single(h); n = "aifs" if "aifs" in J.last else "aigfs"; last = J.last.get(n, 384)
-        F = moved(storms(S["gfs"], S.get(n, {}), h, last=last), B, h); M = moved(storms({k: v for k, v in more.saved(h, "gfs").items() if k in G}, more.saved(h, n), h, last=last), G, h, finer=FINER)
+        t = J.run + timedelta(hours=h); F = sized(moved(storms(S["gfs"], S.get(n, {}), h, last=last), B, h), S["gfs"], h, t, n == "aigfs"); W = {k: v for k, v in more.saved(h, "gfs").items() if k in G}; M = speeds(sized(moved(storms(W, more.saved(h, n), h, last=last), G, h, finer=FINER), W, h, t, n == "aigfs"), W, h, n == "aigfs")
         if "tcc" in M: M["tcc"] = np.maximum(M["tcc"], 95 * np.clip(F["pr"] / 1.5, 0, 1) * second(h, last)).astype("f4")      # the GFS's clouds, and clouds wherever our rain is
         if "d2m" in M: M["d2m"] = np.minimum(M["d2m"], F["t2"])
         if "u500" in M and "u10" in M: M["ushr6"] = M["u500"] - M["u10"]; M["vshr6"] = M["v500"] - M["v10"]
