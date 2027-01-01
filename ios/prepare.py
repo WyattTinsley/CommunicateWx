@@ -25,8 +25,8 @@ REPORTS = "https://alerts.communicatewx.com:8443"           # what people see ou
 CONNECT = "https://communicatewx.com/data/"
 # "app:" is the app's own address (Web.swift). Its /_maps/ path is fetched by Swift, because the map server only answers web pages from communicatewx.com.
 CSP = ("default-src 'none'; script-src app: 'self'; style-src app: 'self' 'unsafe-inline'; font-src app: 'self'; "
-       "img-src app: 'self' data: blob: https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov; "
-       f"connect-src app: 'self' {CONNECT} https://api.weather.gov https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov {SCANS} {MRMS} {EPA} {TIDES} {CANADA} {REPORTS}")
+       "img-src app: 'self' data: blob: https://iem.weather.im https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov; "
+       f"connect-src app: 'self' {CONNECT} https://api.weather.gov https://iem.weather.im https://mesonet.agron.iastate.edu https://gibs.earthdata.nasa.gov {SCANS} {MRMS} {EPA} {TIDES} {CANADA} {REPORTS}")
 
 ANDROID = "--android" in sys.argv
 TEST = "--test" in sys.argv

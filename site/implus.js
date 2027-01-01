@@ -195,7 +195,7 @@ async function real(){
   function radar(ms){const d=new Date(Math.round(ms/3e5)*3e5).toISOString().replace(/[-T:]/g,"").slice(0,12);if(tiles.has(d))return tiles.get(d);
     const c=document.createElement("canvas"),x=c.getContext("2d",{willReadFrequently:true}),o={c,left:NX*NY,bad:0},q=[];c.width=NX*256;c.height=NY*256;for(let i=0;i<NX;i++)for(let j=0;j<NY;j++)q.push([i,j]);
     q.sort((a,b)=>Math.hypot(a[0]-3,a[1]-2)-Math.hypot(b[0]-3,b[1]-2));
-    const one=async()=>{while(q.length){const[i,j]=q.shift();for(let n=0;n<4;n++)try{const r=await fetch(`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/ridge::USCOMP-N0Q-${d}/${Z}/${X0+i}/${Y0+j}.png`,{signal:AbortSignal.timeout(5e3+n*4e3)});if(!r.ok)throw 0;x.drawImage(await createImageBitmap(await r.blob()),i*256,j*256);
+    const one=async()=>{while(q.length){const[i,j]=q.shift();for(let n=0;n<4;n++)try{const r=await fetch(`https://iem.weather.im/cache/tile.py/1.0.0/ridge::USCOMP-N0Q-${d}/${Z}/${X0+i}/${Y0+j}.png`,{signal:AbortSignal.timeout(5e3+n*4e3)});if(!r.ok)throw 0;x.drawImage(await createImageBitmap(await r.blob()),i*256,j*256);
         const D=x.getImageData(i*256,j*256,256,256),a=D.data;for(let k=0;k<a.length;k+=4)if(a[k+3]&&Math.max(a[k],a[k+1],a[k+2])-Math.min(a[k],a[k+1],a[k+2])<55)a[k+3]=0;x.putImageData(D,i*256,j*256);break}catch(e){if(n===3)o.bad++;else await new Promise(k=>setTimeout(k,300))}
       o.left--;if(img===o){if(!o.left)box();K.draw()}}};
     o.all=Promise.all([1,2,3,4,5,6].map(one)).then(()=>{if(o.bad)tiles.delete(d)});tiles.set(d,o);if(tiles.size>14)tiles.delete(tiles.keys().next().value);return o}

@@ -1039,7 +1039,7 @@ function myTown(){const id=savedAp(),A=M&&M.ap?Object.entries(M.ap).flatMap(([st
 const NWS="https://api.weather.gov",nwsJ=u=>fetch(NWS+u,{headers:{Accept:"application/geo+json"},signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
 // weather.gov refuses some browsers outright (Akamai "Access Denied"), so the Iowa Environmental Mesonet (IEM), which
 // copies the same NWS observations and alerts, is tried first and weather.gov is the backup.
-const IEMB="https://mesonet.agron.iastate.edu",iemJ=u=>fetch(IEMB+u,{signal:AbortSignal.timeout?AbortSignal.timeout(10000):undefined}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+const IEMB="https://iem.weather.im",iemJ=u=>fetch(IEMB+u,{signal:AbortSignal.timeout?AbortSignal.timeout(10000):undefined}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
 const iemId=id=>/^K[A-Z0-9]{3}$/.test(id)?id.slice(1):id;
 const _iemNet={};
 async function iemStation(a){   // the airport's IEM station: its latest reading, network, NWS office and zone

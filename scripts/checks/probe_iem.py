@@ -1,13 +1,28 @@
-"""Does Iowa's data site answer browsers, at its old address and its Cloudflare one? Status, redirect, CORS header, seconds for every kind of request the site makes."""
-import time, requests, datetime as dt
-now = dt.datetime.utcnow(); t = (now - dt.timedelta(minutes=40)).strftime("%Y-%m-%dT%H:%MZ"); stamp = (now - dt.timedelta(minutes=30)).strftime("%Y%m%d%H"); z = f"{now - dt.timedelta(hours=14):%Y%m%d}1200"
-P = ["/cache/tile.py/1.0.0/nexrad-n0q-900913/5/8/12.png", "/c/tile.py/1.0.0/nexrad-n0q-900913/5/8/12.png", "/cache/tile.py/1.0.0/nexrad-n0q-900913-m05m/5/8/12.png", f"/cache/tile.py/1.0.0/ridge::USCOMP-N0Q-{stamp}00/5/8/12.png",
-     "/cache/tile.py/1.0.0/q2-p24h-900913/5/8/12.png", "/c/tile.py/1.0.0/uscounties/7/34/48.png", "/cache/tile.py/1.0.0/hrrr::REFD-F0060-0/5/8/12.png", f"/json/radar.py?operation=available&start={t}", f"/json/radar.py?operation=list&product=N0B&radar=BUF&start={t}&end={now:%Y-%m-%dT%H:%MZ}",
-     "/geojson/sbw.geojson", "/api/1/currents.json?station=BUF", "/api/1/vtec/county_zone.geojson", f"/json/raob.py?ts={z}", "/geojson/cli.py?dt=2026-12-30", "/data/gis/images/4326/hrrr/refp_1080.json", "/cgi-bin/request/asos.py?station=BOS&data=tmpf&hours=3&format=onlycomma&tz=Etc/UTC"]
-UA = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", "Origin": "https://communicatewx.com", "Referer": "https://communicatewx.com/"}
-for p in P:
-    for h in ("https://iem.weather.im", "https://mesonet.agron.iastate.edu"):
-        for who, H in (("browser", UA), ("python", {})):
-            a = time.time()
-            try: r = requests.get(h + p, headers=H, timeout=40, allow_redirects=False); print(f"{h[8:15]} {who:7} {r.status_code} cors={r.headers.get('access-control-allow-origin')} {r.headers.get('content-type')} {len(r.content)}b cache={r.headers.get('cache-control')}/{r.headers.get('cf-cache-status')} {time.time() - a:.1f}s {r.headers.get('location', '')[:30]} {p[:90]}", flush=True)
-            except Exception as e: print(h[8:15], who, type(e).__name__, f"{time.time() - a:.1f}s", p[:90], flush=True)
+"""This branch's pages with live data, in a real browser: the ones that use Iowa's data site. Pictures go to probe-out/."""
+import os, re, subprocess, sys, mimetypes, pathlib
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.stdout.reconfigure(line_buffering=True)
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "playwright"], check=True); subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"], check=True, capture_output=True)
+from playwright.sync_api import sync_playwright
+import r2read, r2route
+SITE = pathlib.Path("site"); OUT = pathlib.Path("probe-out"); OUT.mkdir(exist_ok=True)
+def local(route, req):
+    f = re.sub(r"[?#].*", "", req.url).split("communicatewx.com/", 1)[1] or "index.html"
+    p = SITE / f
+    if p.is_file(): return route.fulfill(body=p.read_bytes(), headers={"content-type": mimetypes.guess_type(f)[0] or "application/octet-stream"})
+    if f == "data/manifest.json": b = r2read.get_bytes("site/manifest.json"); return route.fulfill(body=b, headers={"content-type": "application/json"})
+    route.continue_()
+JOBS = [("radar", "radar.html", 1400, None), ("radar-near", "radar.html#r=BUF", 1400, None), ("race", "race.html", 1400, None), ("phone", "phone.html", 390, None), ("phone-radar", "phone.html", 390, "radar"), ("obs", "obs.html", 1400, None), ("forecast", "forecast.html#ap=KBUF", 1400, None), ("sounding", "models.html", 1400, None)]
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    for name, u, w, tab in JOBS:
+        c = b.new_context(viewport={"width": w, "height": 900}, service_workers="block", timezone_id="America/New_York"); r2route.attach(c); c.route(re.compile(r"^https://communicatewx\.com/"), local)
+        g = c.new_page(); got = {}; err = []
+        g.on("response", lambda r: "iem.weather.im" in r.url and got.__setitem__(str(r.status), got.get(str(r.status), 0) + 1) or (r.status >= 400 and err.append(f"{r.status} {r.url[:130]}")))
+        g.on("requestfailed", lambda r: "cloudflareinsights" not in r.url and err.append(f"failed {r.failure} {r.url[:130]}")); g.on("pageerror", lambda e: err.append("CRASH " + str(e)[:200])); g.on("console", lambda m: m.type == "error" and "iem" in m.text and err.append(m.text[:160]))
+        try:
+            g.goto("https://communicatewx.com/" + u, wait_until="load", timeout=40000); g.wait_for_timeout(5000)
+            if name == "radar-near": g.get_by_text("Nearest radar").first.click(); g.wait_for_timeout(6000)
+            if tab: g.evaluate("go({tab:'radar',sub:''})") if g.evaluate("typeof go") == "function" else None; g.wait_for_timeout(6000)
+            g.screenshot(path=str(OUT / f"{name}.png"))
+        except Exception as e: err.append("step: " + str(e)[:200])
+        print("RESULT", name, "iem answers", got, "problems", len(err), sorted(set(err))[:8]); c.close()

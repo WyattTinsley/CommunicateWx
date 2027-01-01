@@ -219,7 +219,7 @@ window.racePage=function(){
   let rmap=null,rlay=[],rk=0,rtimer=0,rgot=false,rdone=false;
   function radar(t){if(!window.L)return;if(!rmap){rmap=L.map(radEl,{zoomControl:false,attributionControl:false,scrollWheelZoom:false});baseMap(rmap);fixSize(rmap,radEl)}
     rmap.setView([t[2],t[3]],7);if(rmap._pin)rmap._pin.remove();rmap._pin=L.circleMarker([t[2],t[3]],{radius:5,color:"#111",weight:2,fillColor:"#f2a900",fillOpacity:1}).addTo(rmap);
-    if(!rlay.length){const m=[50,40,30,20,10,0];rlay=m.map(x=>L.tileLayer(`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913${x?"-m"+String(x).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/3e5)}`,{opacity:0,zIndex:5}).on("tileload",()=>{rgot=true}).on("load",()=>{rdone=true}).addTo(rmap));rlay.ago=m;
+    if(!rlay.length){const m=[50,40,30,20,10,0];rlay=m.map(x=>L.tileLayer(`https://iem.weather.im/cache/tile.py/1.0.0/nexrad-n0q-900913${x?"-m"+String(x).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/3e5)}`,{opacity:0,zIndex:5}).on("tileload",()=>{rgot=true}).on("load",()=>{rdone=true}).addTo(rmap));rlay.ago=m;
       clearInterval(rtimer);rtimer=setInterval(()=>{if(document.hidden)return;rlay.forEach((l,i)=>l.setOpacity(i===rk?.75:0));const a=rlay.ago[rk];radT.textContent=rdone&&!rgot?"Radar isn't loading right now":a?`${a} min ago`:"Now";rk=(rk+1)%rlay.length},700)}}
   function nextRace(t){const now=Date.now(),R=CUP27.filter(r=>r[4]===t[0]&&raceStart(r)>now-4*36e5);
     if(!R.length){if(nl)rhero.replaceChildren(h("div",{},[h("span",{class:"nl-rck",text:"Next race · NASCAR Cup"}),h("h2",{text:t[0]}),h("p",{text:"No Cup race at this track on the 2027 schedule."})]));
