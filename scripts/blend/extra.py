@@ -55,6 +55,18 @@ def noaa(m, d, h):
     if a is not None and p is not None: o["pr"] = np.maximum(a - p, 0)
     return o
 
+def canada(d, h):
+    """The Canadian GDPS straight from its own server, file by file as it is made (00Z and 12Z; hour 240 about 5 h 4 min after the run time), for the trial (model.joined)."""
+    from scipy.ndimage import map_coordinates; import maps; M = maps.models.GDPS; o = {}
+    for k, n in (("t2", "AirTemp_AGL-2m"), ("msl", "Pressure_MSL"), ("z500", "GeopotentialHeight_IsbL-0500"), ("t850", "AirTemp_IsbL-0850"), ("pr", "Precip-Accum6h_Sfc")):
+        f = M._file(d, h, n)
+        if f is None: raise IOError(f"canada {h}: no {n}")
+        g = eccodes.codes_new_from_message(f.read_bytes())
+        try:
+            a = eccodes.codes_get_values(g).reshape(eccodes.codes_get(g, "Nj"), eccodes.codes_get(g, "Ni")); p = [eccodes.codes_get(g, x) for x in ("latitudeOfFirstGridPointInDegrees", "latitudeOfLastGridPointInDegrees", "longitudeOfFirstGridPointInDegrees")]
+        finally: eccodes.codes_release(g)
+        y = (LAT - p[0]) / (p[1] - p[0]) * (a.shape[0] - 1); x = ((LON - p[2]) % 360) / (360 / a.shape[1]); o[k] = map_coordinates(a, np.meshgrid(y, x, indexing="ij"), order=1, mode="grid-wrap").astype("f4")
+    M.tidy(d, h); o["z500"] *= 10 if o["z500"].mean() < 1000 else 1; o["msl"] *= 100 if o["msl"].mean() < 2000 else 1; print(f"canada {h}:", {k: round(float(x.mean()), 1) for k, x in o.items()}, flush=True); return o
 def path(m, h): return f"{J.dir}/d/x-{m}-{h}.npz"
 def read(a):
     """HRRR or RRFS at one hour. Never raises."""
