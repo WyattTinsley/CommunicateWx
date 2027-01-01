@@ -2,7 +2,7 @@
 
 Four ArchesWeather networks (by researchers at INRIA, BSD 3-Clause: site/arches-license.txt), used as published and averaged. They start from the
 Euro's own 00Z maps of today and yesterday (ECMWF open data, CC BY 4.0) and step one day at a time to day 10, on a 1.5 degree grid.
-One map a day, no precipitation. Near-ground wind stays off the page until it is checked against stations.
+One map a day, no precipitation: the networks don't make any. Moisture, shear and wind chill are worked out from what they do make.
 Scores on past forecasts and where the weights came from: project files, night-results.md and ai-blend/super/arches/.
 
 Weights: R2 model/arches-*.onnx (173 MB each). One run a day, about 12 minutes on a GitHub machine with 4 cores.
@@ -17,7 +17,7 @@ sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.p
 import numpy as np
 LV = [50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 850, 925, 1000]; PL = ["gh", "u", "v", "t", "q", "w"]; SF = ["10u", "10v", "2t", "msl"]; G = 9.80665
 SRC = ("https://storage.googleapis.com/ecmwf-open-data", "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"); NETS = ("m-seed0", "m-seed1", "m-skip-seed0", "m-skip-seed1"); DAYS = 10; KEEP = 3
-DIR = Path(os.environ.get("NET_DIR", "/tmp/net")); F = {}                # {hour: {field: 121 x 240, north first, from 0 E}}
+DIR = Path(os.environ.get("NET_DIR", "/tmp/net")); F, TER = {}, {}        # {hour: {field: 121 x 240, north first, from 0 E}}; TER["z"]: height of the ground, m
 # ---- the Euro's starting maps
 def get(u, r=None):
     """The bytes at u, or None if it isn't there."""
@@ -58,12 +58,12 @@ def start(d):
     J = {}
     for l in ix.decode().strip().split("\n"):
         q = json.loads(l); r = (q["_offset"], q["_offset"] + q["_length"] - 1)
-        if q["levtype"] == "sfc" and q["param"] in SF: J[q["param"]] = r
+        if q["levtype"] == "sfc" and q["param"] in SF + ["z"]: J[q["param"]] = r
         elif q["levtype"] == "pl" and q["param"] in PL: J[q["param"], int(q["levelist"])] = r
-    K = SF + [(p, l) for p in PL for l in LV]; miss = [k for k in K if k not in J]
+    K = SF + [(p, l) for p in PL for l in LV] + ["z"]; miss = [k for k in K if k not in J]
     if miss: raise IOError(f"not in the Euro file for {d}: {miss}")
     with ThreadPoolExecutor(8) as T: x = np.stack(list(T.map(lambda k: grid(get(u + ".grib2", J[k])), K)))
-    x[4:17] *= G; return x[None]
+    TER["z"] = x[-1] / G; x = x[:-1]; x[4:17] *= G; return x[None]
 # ---- the forecast
 def forecast(d, x, p, nets, threads=4):
     """Average of the networks: days x 82 x 121 x 240. One network at a time, about 6 GB of memory."""
@@ -80,9 +80,23 @@ def sane(a):
     z, t, p = a[:, 4 + 7] / G, a[:, 4 + 39 + 10], a[:, 3] / 100
     if not (np.isfinite(a).all() and 4300 < z.min() and z.max() < 6200 and 190 < t.min() and t.max() < 325 and 900 < p.min() and p.max() < 1085): raise ValueError(f"impossible values: 500 mb {z.min():.0f} to {z.max():.0f} m, 850 mb {t.min():.0f} to {t.max():.0f} K, pressure {p.min():.0f} to {p.max():.0f} mb")
 def fields(x):
-    """The maps' fields from one 82-layer map. Levels under the ground stay as the network gives them, like in every global model."""
+    """The fields the networks make, from one 82-layer map. Levels under the ground stay as the network gives them, like in every global model."""
     at = lambda p, l: x[4 + 13 * PL.index(p) + LV.index(l)]; o = {"t2m": x[2], "msl": x[3], "z500": at("gh", 500) / G, "z700": at("gh", 700) / G, "z850": at("gh", 850) / G, "t850": at("t", 850)}
     o.update({f"{c}{l}": at(c, l) for c in "uv" for l in (250, 500, 700, 850)}); return o
+def at_height(H, V, h):
+    """V (13 levels, top first) at height h: straight lines between levels, the end value outside them."""
+    k = np.clip((H > h).sum(0), 1, 12); hi, lo = (np.take_along_axis(H, j[None], 0)[0] for j in (k - 1, k)); a, b = (np.take_along_axis(V, j[None], 0)[0] for j in (k - 1, k))
+    return b + np.clip((h - lo) / (hi - lo), 0, 1) * (a - b)
+def more(x):
+    """Worked out from the networks' own levels: 10 m wind, precipitable water, humidity aloft and the wind change from 10 m to 6 km."""
+    c = {p: x[4 + 13 * i:17 + 13 * i] for i, p in enumerate(PL)}; H, q, p = c["gh"] / G, c["q"].clip(0), np.array(LV, "f8"); zs = TER["z"]
+    ps = np.where(zs > H[-1], np.exp(at_height(H, np.broadcast_to(np.log(p)[:, None, None], H.shape), zs)), 1000 * np.exp((H[-1] - zs) / 8000)); e = [0, *((p[1:] + p[:-1]) / 2), 1100]
+    o = {"u10": x[0], "v10": x[1], "pwat": sum(q[k] * (np.minimum(ps, e[k + 1]) - e[k]).clip(0) * 100 / G for k in range(13))}      # only the air above the ground
+    for l in (300, 500, 700):                                          # the Euro's own definition: over water when warm, over ice below -23 C, mixed in between
+        k = LV.index(l); t = c["t"][k]; w = ((t - 250.16) / 23).clip(0, 1) ** 2
+        o[f"r{l}"] = (q[k] * l * 1e4 / (.622 + .378 * q[k]) / (w * 611.21 * np.exp(17.502 * (t - 273.16) / (t - 32.19)) + (1 - w) * 611.21 * np.exp(22.587 * (t - 273.16) / (t + .7)))).clip(0, 100)
+        if l > 300: o[f"t{l}"] = t
+    return o | {f"{n}shr6": at_height(H, c[n], zs + 6000) - x[i] for i, n in enumerate("uv")}
 # ---- the maps, with the site's own code
 def fine(a, k=3):
     """1.5 to 0.5 degrees with smooth curves, all the way around the globe."""
@@ -90,9 +104,9 @@ def fine(a, k=3):
     w = 6; b = np.concatenate([a[:, -w:], a, a[:, :w]], 1).astype("f8"); j, i = np.arange((a.shape[0] - 1) * k + 1) / k, np.arange(a.shape[1] * k) / k + w
     return map_coordinates(b, np.meshgrid(j, i, indexing="ij"), order=3, mode="nearest").astype("f4")
 class Net:
-    id, name, res, ai, ens, meteo, extras, hours = "cwxnet", "CommunicateWeather One AI (Test)", "1.5°", True, False, False, False, [24 * (k + 1) for k in range(DAYS)]
-    fields = {k: 1 for k in ("t2m", "msl", "z500", "z700", "z850", "t850", *(f"{c}{l}" for c in "uv" for l in (250, 500, 700, 850)))}
-    params_only = ["t2m", "t2m_anom", "mslp", "mslp_anom", "z500", "z500_anom", "vort500", "vort700", "vort850", "t850", "t850_anom", "jet250"]
+    id, name, res, ai, ens, meteo, extras, hours = "cwxnet", "CommunicateWeather One AI (Test)", "1.5°", True, False, False, True, [24 * (k + 1) for k in range(DAYS)]
+    fields = {k: 1 for k in ("t2m", "msl", "z500", "z700", "z850", "t850", *(f"{c}{l}" for c in "uv" for l in (250, 500, 700, 850)), "u10", "v10", "pwat", "r300", "r500", "r700", "t500", "t700", "ushr6", "vshr6")}
+    params_only = ["wind10", "wchill", "pwat", "pwat_anom", "rhmid", "tadv850", "lapse75", "shear6", "t2m", "t2m_anom", "mslp", "mslp_anom", "z500", "z500_anom", "vort500", "vort700", "vort850", "t850", "t850_anom", "jet250"]
     @classmethod
     def load(cls, run, f, need):
         import xarray as xr
@@ -100,7 +114,7 @@ class Net:
 def make(run, a):
     """Draws every day and packs them. Returns the model's entry for the page; the files are in DIR/out."""
     import models, pack
-    F.update({24 * (k + 1): fields(x) for k, x in enumerate(a)}); models.SOURCES[Net.id] = Net; models.FAR.add(Net.id); w = DIR / "maps"; tag = f"{run:%Y%m%d%H}"
+    F.update({24 * (k + 1): fields(x) | more(x) for k, x in enumerate(a)}); models.SOURCES[Net.id] = Net; models.FAR.add(Net.id); w = DIR / "maps"; tag = f"{run:%Y%m%d%H}"
     for n in models.render_hours(Net.id, w / "frames", run, Net.hours, w / "cache", procs=4): print("  ", n, flush=True)
     e, _ = models.assemble(Net.id, w / "site", run, w / "cache", Net.hours); X, _, _ = pack.build_hour_packs(e, w / "frames", DIR / "out", tag); (DIR / "out/h" / Net.id / tag / "index.json").write_text(json.dumps(X, separators=(",", ":"))); pack.regions_from_index(e, X)
     if sorted(map(int, X["h"])) != Net.hours: raise RuntimeError(f"hours are missing: {list(X['h'])}")
