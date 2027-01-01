@@ -384,7 +384,7 @@ def share(st, T, stage):
     import io; la, lo = np.meshgrid(LAT, LON, indexing="ij"); o = {}; b = time.time()
     for h in range(6, LAST + 1, 6):
         six = [T[x] for x in range(h - 5, h + 1)]; A = lambda v: extra.mean(la, lo, np.asarray(v, "f4")); p = sum(np.asarray(x["g_p"], "f4") for x in six); a = A(p); o[f"pr_{h}"] = a
-        for k in ("t2m", "d2m", "gust", "msl", "z500", "cape"):
+        for k in ("t2m", "d2m", "gust", "msl", "z500", "cape", "ushr6", "vshr6", "hlcy3"):
             if k in T[h]: o[f"{k}_{h}"] = A(T[h][k])
         u, v = (np.asarray(T[h][k], "f4") for k in ("u10", "v10")); x, y = A(u), A(v); s = np.clip(A(np.hypot(u, v)) / np.maximum(np.hypot(x, y), .1), 1, 3); o[f"u10_{h}"], o[f"v10_{h}"] = x * s, y * s      # a square's average speed
         kind_ = [T[x if "crain" in T[x] else -(-x // 3) * 3] for x in range(h - 5, h + 1)]      # after hour 48 only every third hour has its kind of precipitation
