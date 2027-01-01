@@ -100,7 +100,7 @@ async function mem(o){
     if(!able()){K.older("conus",M_,"gefs");return null}}          // no run has the numbers yet: the old maps
   const names=()=>{const p=K.P(M_)||{},n=p.names||p.mem||[];if(Array.isArray(n))return n;const k=Object.keys(n).map(Number).sort((a,b)=>a-b);return n[k.filter(x=>x<=K.f).pop()??k[0]]||[]};let one=o&&names().includes(o)?names().indexOf(o):-1,all=null;K.setMap(M_);
   if(!K.hoursOf().includes(K.f)){const H=K.hoursOf();K.f=H.find(x=>x>K.f)||H[H.length-1]}
-  const cv=el("canvas"),host=el("div",{class:"im-memg",tabindex:"0",role:"img","aria-label":SH[M_][0]+", every member. Pick one from the list to see it big."},cv),X={grid:true};$.map.append(host);
+  const cv=el("canvas"),host=el("div",{class:"im-memg",tabindex:"0",role:"img","aria-label":SH[M_][0]+", every member. Pick one from the list to see it big."},cv),X={grid:true};host.hidden=true;$.map.append(host);
   for(const t of["pointerdown","pointermove","pointerup","wheel","dblclick"])host.addEventListener(t,e=>e.stopPropagation());
   const cut=(G,i)=>{const n=names().length||1,h=G.H/n;return h%1?G:{...G,H:h,v:G.v.subarray(i*h*G.W,(i+1)*h*G.W),t:G.t?G.t.subarray(i*h*G.W,(i+1)*h*G.W):null}},go=i=>{one=i;K.refresh()};
   function box(){const N=names(),s=el("select",{"aria-label":"Member"},...[[story?"All four":"All members",-1],...N.map((n,i)=>[memName(n),i])].map(([t,v])=>{const q=el("option",{value:v,text:t});q.selected=v===one;return q}));s.onchange=()=>go(+s.value);
@@ -136,7 +136,7 @@ async function mem(o){
 // ------------------------------------------------------------------ the northern hemisphere seen from above the pole, North America at the bottom
 async function pole(){
   if(!K.run||!K.run.nh){say("This run has no numbers around the hemisphere yet.");return null}
-  K.farOn();const cv=el("canvas"),tip=el("div",{class:"im-tip",hidden:""}),host=el("div",{class:"im-memg im-pole",role:"img","aria-label":"The northern hemisphere seen from above the pole. Move over it or tap it for values."},cv,tip),X={pole:true};$.map.append(host);
+  K.farOn();const cv=el("canvas"),tip=el("div",{class:"im-tip",hidden:""}),host=el("div",{class:"im-memg im-pole",role:"img","aria-label":"The northern hemisphere seen from above the pole. Move over it or tap it for values."},cv,tip),X={pole:true};host.hidden=true;$.map.append(host);
   for(const t of["pointerdown","pointermove","pointerup","wheel","dblclick"])host.addEventListener(t,e=>e.stopPropagation());
   const LO=-100,S0=12,D2=Math.PI/180,rad=la=>Math.tan((90-la)*D2/2)/Math.tan((90-S0)*D2/2),to=(lo,la)=>{const r=rad(la),a=(lo-LO)*D2;return[r*Math.sin(a),r*Math.cos(a)]},back=(x,y)=>[((Math.atan2(x,y)/D2+LO+180)%360+360)%360-180,90-2*Math.atan(Math.hypot(x,y)*Math.tan((90-S0)*D2/2))/D2];
   let V=null,at=null,geo=null,table=null;const LN={h_z500:6,l_z700:3,m_z850:3};
@@ -166,7 +166,7 @@ async function pole(){
     tip.replaceChildren(el("b",{text:K.show(V.map,D,v,lo,la)}),el("div",{text:`${Math.round(la)}°N, ${Math.abs(Math.round(lo))}°${lo<0?"W":"E"}`}));tip.style.left=Math.min(size[0]-110,x+18)+"px";tip.style.top=Math.max(4,y-30)+"px"};
   cv.onpointermove=cv.onpointerdown=look;cv.onpointerleave=()=>tip.hidden=true;
   const ro=new ResizeObserver(()=>{if(X.on)sheet()});ro.observe($.map);
-  Object.assign(X,{pick:()=>true,model:k=>K.goesFar(k),link:()=>"",sheet:()=>cv,done(v){V=v;X.on=true;tip.hidden=true;mode(close(),el("p",{class:"im-more im-pn",text:nhOf(v.g[K.spec(v.map).f[0]])?"Seen from above the North Pole, with North America at the bottom.":K.run.nh&&!K.run.nh.at[v.f]?"This run has no hemisphere maps for this hour. Newer runs have them all.":"This map isn't made around the whole hemisphere. Pick another one."}));requestAnimationFrame(sheet)},
+  Object.assign(X,{pick:()=>true,model:k=>K.goesFar(k),link:()=>"",sheet:()=>cv,done(v){V=v;X.on=true;host.hidden=false;tip.hidden=true;mode(close(),el("p",{class:"im-more im-pn",text:nhOf(v.g[K.spec(v.map).f[0]])?"Seen from above the North Pole, with North America at the bottom.":K.run.nh&&!K.run.nh.at[v.f]?"This run has no hemisphere maps for this hour. Newer runs have them all.":"This map isn't made around the whole hemisphere. Pick another one."}));requestAnimationFrame(sheet)},
     shot(v,W,H){const c=document.createElement("canvas");paint(c,v,W,H,W/620);return c},title(){$.h.textContent=K.title1(K.V.map);$.sub.textContent=`${K.nameOf(K.id)}, ${K.runName(K.tag)} run`},off(){X.on=false;ro.disconnect();host.remove()}});
   if(!K.canShow(K.map)||!K.run.hours.some(h=>K.run.nh.at[h]&&K.run.nh.at[h][K.spec().f[0]]))K.setMap(["z500_anom","z500","mslp","t2m"].find(m=>K.canShow(m))||K.map);
   return X}
