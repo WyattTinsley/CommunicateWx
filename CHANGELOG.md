@@ -5,11 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
-<<<<<<< HEAD
 - **The classic maps are gone:** every model map on the site is now the interactive one, on older browsers too, and the pictures on shared map links come from the same maps. No map was dropped. New hours come out faster because the old pictures are no longer drawn.
-=======
 - **Our AI ensemble, two new maps:** the chance of at least 1 inch and of at least 2 inches of rain (or melted snow) in 6 hours, for the first 60 hours over the lower 48. On 100 past runs the network hadn't seen, the percentages matched what fell: places given about 34% for 1 inch got it 36% of the time. The 2 inch map stops at 40%, because higher numbers didn't hold up.
->>>>>>> origin/main
 - **CommunicateWeather One, short range:** rain, snow, sleet and freezing rain now also come from a network that looks at whole maps of warm and cold air aloft, mixed with our own method. On 647,901 past airport reports it hadn't seen, freezing rain was placed better and called too often less, sleet was caught better, and rain and snow were as good or slightly better.
 - **Radar on a tablet:** the map has the full width with the warnings under it, the play bar is no longer squeezed into a round blob, and the top bar stays on one row.
 - **Phone app, after midnight:** the line under the temperature says "Today's high", not "Tomorrow", for the day that has already started.
