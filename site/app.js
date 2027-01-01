@@ -25,6 +25,8 @@ for(const fn of ["append","prepend","replaceChildren"]){const o=Element.prototyp
 // Turn this on once the always-on server is running (it publishes maps.communicatewx.com/live/...).
 // While it is off the site doesn't ask for those files, so visitors see no 404s and R2 gets no extra reads.
 const HAS_SERVER=true;
+// Gives up on a file that never answers, so one stuck source can't leave a whole page blank
+const within=(s,o={})=>AbortSignal.timeout?{...o,signal:AbortSignal.timeout(s*1e3)}:o;
 // One model run drawn in two places: the always-on server draws the big maps the minute data lands, GitHub's parallel
 // machines draw the state and regional close-ups. Each map/region takes whichever copy has more hours; .alt holds the other.
 function mergeSrc(e,g){const m={...e,alt:g,src:{}},pr=new Map(e.params.map(p=>[p.id,p]));
@@ -34,7 +36,7 @@ function mergeSrc(e,g){const m={...e,alt:g,src:{}},pr=new Map(e.params.map(p=>[p
   m.nh=Math.max(e.nh||0,g.nh||0);if(g.older)m.older=g.older;return m}
 // The fast lane: GitHub machines that draw every region of these models within a couple of minutes of each hour coming
 // out (scripts/lane.py). Its copy stands in for the site build's copy of the same run until the build has as many hours.
-const LANES=["gfs","ifs","aigfs","gdps"],laneGet=(id,x="")=>HAS_SERVER?fetch(`${LIVE}/lane-${id}${x}.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null;
+const LANES=["gfs","ifs","aigfs","gdps"],laneGet=(id,x="")=>HAS_SERVER?fetch(`${LIVE}/lane-${id}${x}.json?t=${Date.now()}`,within(10,{cache:"no-store"})).then(r=>r.ok?r.json():null).catch(()=>null):null;
 function addLane(P,L){const e=L&&L.models&&L.models[0],ms=P.models||[],i=e?ms.findIndex(x=>x.id===e.id):-1;if(i<0)return;const g=ms[i],a=e.tag||"",b=g.tag||"";
   if(a>b)ms[i]={...g,...e,older:g.hp?g:undefined,prev:g.hp?[{tag:g.tag,run:g.run,init:g.init,v:g.v,nh:g.nh,base:g.base},...(g.prev||[])]:g.prev};
   else if(a===b&&(e.nh||0)>(g.nh||0))ms[i]={...g,...e,prev:g.prev}}
@@ -42,8 +44,8 @@ function addLane(P,L){const e=L&&L.models&&L.models[0],ms=P.models||[],i=e?ms.fi
 // US map is on screen, or when a link opens a Europe map, so it never holds up the US ones.
 // Our AI model may use Google's WeatherNext 3, whose terms don't allow offering it in these countries, so it isn't on the page there. Cloudflare says which country the visitor is in.
 const NO_AI=["JP","KR","ID","CU","IR","KP","UA"];let ownAt;
-const ownGet=async()=>{const c=await(ownAt=ownAt||fetch("/cdn-cgi/trace").then(r=>r.ok?r.text():"").then(t=>(/^loc=(\w+)/m.exec(t)||[])[1]).catch(()=>""));if(NO_AI.includes(c))return null;
-  const [a,b]=await Promise.all(["aimodel","aimodel-hr"].map(k=>fetch(`https://maps.communicatewx.com/${k}/live.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)));
+const ownGet=async()=>{const c=await(ownAt=ownAt||fetch("/cdn-cgi/trace",within(6)).then(r=>r.ok?r.text():"").then(t=>(/^loc=(\w+)/m.exec(t)||[])[1]).catch(()=>""));if(NO_AI.includes(c))return null;
+  const [a,b]=await Promise.all(["aimodel","aimodel-hr"].map(k=>fetch(`https://maps.communicatewx.com/${k}/live.json?t=${Date.now()}`,within(10,{cache:"no-store"})).then(r=>r.ok?r.json():null).catch(()=>null)));
   const L=[...(a&&a.models||[]),...(b&&b.models||[])];
   // Hours in Plus (scripts/blend/lock.py): the old classic maps list them only for someone who is signed in
   if(!hasPlus())for(const m of L)if(m.locked!=null)for(const p of m.params||[])for(const r in p.regions)p.regions[r]=p.regions[r].filter(f=>f<=m.locked);
@@ -51,13 +53,13 @@ const ownGet=async()=>{const c=await(ownAt=ownAt||fetch("/cdn-cgi/trace").then(r
 const hasPlus=()=>{try{return!!localStorage.getItem("cwx.plus")}catch(e){return false}},plusUrl=async k=>{if(!window.PLUS)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="plusid.js";s.onload=ok;s.onerror=no;document.head.append(s)});return PLUS.url(k)},
   plusHours=X=>{if(X.more&&hasPlus())X.h={...X.h,...X.more};return X};
 const ownOn=()=>["models","meteo","one","pricing","home"].includes(document.body.dataset.page);
-const EU_IDS=["gfs","ifs"],isEu=r=>/^eu(_|$)/.test(r||""),euGet=(id,x="")=>fetch(`https://maps.communicatewx.com/eu/live/lane-${id}${x}.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
+const EU_IDS=["gfs","ifs"],isEu=r=>/^eu(_|$)/.test(r||""),euGet=(id,x="")=>fetch(`https://maps.communicatewx.com/eu/live/lane-${id}${x}.json?t=${Date.now()}`,within(10,{cache:"no-store"})).then(r=>r.ok?r.json():null).catch(()=>null);
 // Until a real photo.jpg is added, show initials in the photo's frame instead of an empty box
 function photoFallback(sel){document.querySelectorAll(sel).forEach(i=>{i.loading="eager";const sw=()=>{if(!i.isConnected)return;const d=h("div",{class:i.className+" photofb","aria-label":i.alt,role:"img",text:(i.alt||"").split(/\s+/).map(w=>w[0]||"").join("").slice(0,2)});i.replaceWith(d)};
   i.addEventListener("error",sw);if(i.complete&&!i.naturalWidth)sw()})}
 async function loadManifest(){
-  const [P,R,...LN]=await Promise.all([fetch("data/manifest.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()),
-    HAS_SERVER?fetch(LIVE+"/models.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null,...LANES.map(id=>laneGet(id))]);
+  const [P,R,...LN]=await Promise.all([fetch("data/manifest.json?t="+Date.now(),within(45,{cache:"no-store"})).then(r=>r.json()),
+    HAS_SERVER?fetch(LIVE+"/models.json?t="+Date.now(),within(10,{cache:"no-store"})).then(r=>r.ok?r.json():null).catch(()=>null):null,...LANES.map(id=>laneGet(id))]);
   LN.forEach(L=>addLane(P,L));
   if(R&&R.models)R.models.forEach(e=>{const ms=P.models||(P.models=[]),i=ms.findIndex(x=>x.id===e.id);if(i<0){ms.push(e);return}const g=ms[i];
     if(e.hp&&g.hp&&e.tag===g.tag&&e.base!==g.base)ms[i]=mergeSrc(e,g);              // same run: server's big maps + GitHub's close-ups
@@ -904,7 +906,7 @@ async function next18(ap=savedAp()){
 const FC={
   covEnd:X=>Date.parse(X.run+"Z")+Math.max(...X.hours)*36e5,
   // Every model's numbers for one airport. A run that is still coming in doesn't reach the end of the week yet: its last complete run is used.
-  async load(a){const J=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),MS=(M&&M.models)||[],covEnd=FC.covEnd;
+  async load(a){const J=u=>fetch(u,within(20)).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),MS=(M&&M.models)||[],covEnd=FC.covEnd;
     const prevRun=m=>m.nh!=null&&m.all_n&&m.nh<m.all_n?(m.mruns||[]).find(t=>t<(m.tag||"")):null;
     const runBase=(m,t)=>/\d{10}\/?$/.test(m.mbase||"")?m.mbase.replace(/\d{10}\/?$/,t):`${m.base}/meteo/${m.id}/${t}`;
     const file=m=>`${m.mbase||"data/meteo/"+m.id}/${a.st}.json?t=${encodeURIComponent(m.v||"")}`;

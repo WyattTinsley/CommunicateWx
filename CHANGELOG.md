@@ -6,6 +6,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 ## December 31, 2026
 
 - When data doesn't load: the site says so in plain words with a Try again button (and tries once more by itself), My Forecast still shows the current weather and alerts, and the app never says "No alerts" or "Looks good" when alerts couldn't be checked (Good day outside, Trip check, Compare, read aloud).
+- Pages no longer stay blank when the map storage doesn't answer: the site gives up on a stuck file after 10 to 45 seconds and shows the rest.
 - **Phone app search:** "Is it going to snow?" looked only at today. It now also names the next likely time ("Friday Night, 99% chance").
 - **Phone app, day pages:** a day that starts with snow or rain already falling says so, instead of "could start around 7 AM", and a day that is wet or very windy all through no longer names a "best time outside".
 - **Our ensemble's temperatures sit closer to our best estimate on days 1 to 6.** Each member moves half of the way the ensemble's average is off it. On 9 past runs the error of the temperature forecasts dropped 3 to 8% on days 1 to 4, and the range stays honest (scripts/blend/run.py).
