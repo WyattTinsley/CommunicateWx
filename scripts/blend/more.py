@@ -69,7 +69,9 @@ def water(d, h, s):
         for a, l in enumerate(L):
             k = K.get((l[3], l[4])) if K else int(l[4].split()[0]) if l[3] == "SPFH" and l[4].endswith(" mb") else None
             if k and k not in W: W[k] = (u, (int(l[1]), int(L[a + 1][1]) - 1 if a + 1 < len(L) else ""), 1)
-    Q = fetch(W, crop); z = .0065 * model.ORO; ps = Q.pop("p") / 100 * (1 - z / (Q.pop("t") + z)) ** 5.257; L = sorted(Q); o = 0
+    Q = fetch(W, crop); O = model.ORO
+    if Q["p"].shape != O.shape: O = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "oro-nh.npz"))["z"].astype("f4")      # the hemisphere's grid
+    z = .0065 * O; ps = Q.pop("p") / 100 * (1 - z / (Q.pop("t") + z)) ** 5.257; L = sorted(Q); o = 0
     if len(L) < 13: raise IOError(f"only levels {L}")
     for a, b in zip(L, L[1:]): b_ = np.minimum(b, ps); q = Q[a] + (Q[b] - Q[a]) * np.clip((b_ - a) / (b - a), 0, 1); o = o + np.maximum(b_ - a, 0) * (Q[a] + q) / 2
     return ((o + np.maximum(ps - L[-1], 0) * Q[L[-1]]) * 100 / 9.80665).astype("f4")
