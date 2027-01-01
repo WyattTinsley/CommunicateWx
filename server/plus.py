@@ -193,8 +193,18 @@ class Plus:
     def post(self, to, code):
         m = EmailMessage(); m["Subject"] = f"{code} is your CommunicateWeather code"; m["From"] = self.conf["mail_from"]; m["To"] = to
         m.set_content(f"Your sign-in code is {code}\n\nIt works for 10 minutes. If you didn't ask for it, you can ignore this email.\n\nCommunicateWeather\nhttps://communicatewx.com\n")
-        with smtplib.SMTP(self.conf["mail_host"], self.conf["mail_port"], timeout=15) as s:
-            s.starttls(context=ssl.create_default_context()); s.login(self.conf["mail_user"], self.conf["mail_pass"]); s.send_message(m)
+        with self.mailer() as s: s.send_message(m)
+
+    def mailer(self):
+        s = smtplib.SMTP(self.conf["mail_host"], self.conf["mail_port"], timeout=15)
+        try: s.starttls(context=ssl.create_default_context()); s.login(self.conf["mail_user"], self.conf["mail_pass"]); return s
+        except Exception: s.close(); raise
+
+    def mail_check(self):
+        """Signs in to the email sender without sending anything, so the log says if codes can go out."""
+        try:
+            with self.mailer(): log("the code emails' sign-in works")
+        except Exception as x: log("the code emails' sign-in failed:", type(x).__name__)
 
     def signin(self, j):
         e = self.email(j["email"]); c = re.sub(r"\s", "", str(j["code"])); now = int(time.time())
@@ -342,3 +352,4 @@ def start(state, s3, conf=None):
     if not db.exists(): os.close(os.open(db, os.O_WRONLY | os.O_CREAT, 0o600))
     conf["free"] = [*conf.get("free", []), *plus_key.testers(state, conf.get("free_sealed", []))]
     P = Plus(db, {**conf, **(plus_key.fetch(state, s3) or {})}, client()); log("on,", len(conf["free"]), "free accounts")
+    if P.conf.get("mail_host"): threading.Thread(target=P.mail_check, daemon=True).start()
