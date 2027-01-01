@@ -23,3 +23,5 @@ for s in ("VA", "CO", "WA", "TX", "MN", "FL", "NY", "CA"):
             if "hi" in v: E[0].append((l, G[0, l, k] - v["hi"])); E[1].append((l, G[1, l, k] - v["lo"]))
 for q in (0, 1): a = np.array(E[q]); print(("high", "low")[q], "trained minus online, by day:", [(round(float(a[a[:, 0] == l, 1].mean()), 2), round(float(abs(a[a[:, 0] == l, 1]).mean()), 2), round(float(abs(a[a[:, 0] == l, 1]).max()), 1)) for l in range(7) if (a[:, 0] == l).any()])
 for i in ("KORF", "KDEN", "KSEA", "KMSP", "KMIA"): print(i, G[:, :, ids.index(i)].round(1).tolist())
+import io
+with np.load(io.BytesIO(st.new["daily/hours.npz"])) as z: a = z["a"]; h = (a[0] > -9000).sum(1); print("airport reports:", len(st.new["daily/hours.npz"]), "bytes;", int((h > 0).sum()), "airports,", int((h >= 22).sum()), "with 22 hours or more; now, F:", {i: (a[:2, z["ids"].tolist().index(i), -2] / 10).tolist() for i in ("KORF", "KDEN", "KMSP", "KMIA")})

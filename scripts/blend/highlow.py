@@ -161,8 +161,39 @@ def ghcn(year, ids, since):
                 q = x.decode().split(","); i = W.get(q[0])
                 if i and not q[5] and q[7] in ("", "2400") and (t := f"{q[1][:4]}-{q[1][4:6]}-{q[1][6:]}") >= since: O.setdefault(t, {}).setdefault(i, [None, None])[q[2] == "TMIN"] = round(int(q[3]) * .18 + 32)
     return O
-def measured(st, day, reports, now):
-    """{day: {airport: [high, low]}} of the last 40 days up to `day`, kept in R2 daily/obs.json: climate reports first, NOAA's station file for the rest."""
+def readings(st, now, lon):
+    """{day: {airport: [high, low]}} F from the airports' own reports, for the days that are over: most small airports have no daily report. The Weather Service keeps the last
+    24 hours of every airport's reports; each run adds them to R2 daily/hours.npz (three days, warmest and coldest of each hour). Reports miss the very top and bottom, by 0.7
+    and 0.4 F when there is one an hour (measured at 1,147 airports), so that is put back, half of it where they come every 20 minutes. lon: {airport: longitude}."""
+    import io, re, requests; from concurrent.futures import ThreadPoolExecutor; from datetime import datetime
+    get = lambda h: requests.get(f"https://tgftp.nws.noaa.gov/data/observations/metar/cycles/{h:02d}Z.TXT", timeout=40).text
+    def safe(h):
+        try: return get(h)
+        except Exception: return ""
+    H = 72; t0 = now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=H - 1); ids = sorted(lon); at = {i: k for k, i in enumerate(ids)}; A = np.full((3, len(ids), H), np.nan); A[2] = 0
+    with ThreadPoolExecutor(6) as X: L = [m for x in X.map(safe, range(24)) for m in re.findall(r"(?m)^(\d{4}/\d\d/\d\d \d\d:\d\d)\n(?:METAR |SPECI )?(K\w{3}) (.*)", x)]
+    for d, i, x in L:
+        k = at.get(i); m = re.search(r" T([01])(\d{3})[01]\d{3}\b", x) or re.search(r" (M?)(\d\d)/(?:M?\d\d)? ", x.split(" RMK")[0] + " ")
+        if k is None or not m: continue
+        h = int((datetime.strptime(d, "%Y/%m/%d %H:%M") - t0).total_seconds() // 3600); c = int(m[2]) / (10 if len(m[2]) == 3 else 1) * (-1 if m[1] in ("1", "M") else 1)
+        if 0 <= h < H and -50 < c < 55: f = c * 1.8 + 32; A[0, k, h] = np.fmax(A[0, k, h], f); A[1, k, h] = np.fmin(A[1, k, h], f); A[2, k, h] += 1
+    if b := st.get("daily/hours.npz"):
+        with np.load(io.BytesIO(b)) as z:
+            g = int((datetime.strptime(str(z["t0"]), "%Y%m%d%H") - t0).total_seconds() // 3600); P = z["a"].astype(float); P[:2] = np.where(P[:2] < -9000, np.nan, P[:2] / 10); n = P.shape[2]; J = [(j, at[i]) for j, i in enumerate(z["ids"]) if i in at]; u, w = max(g, 0), min(g + n, H)
+        if J and u < w: j, k = np.array(J).T; Q = P[:, j, u - g:w - g]; A[0][k, u:w] = np.fmax(A[0][k, u:w], Q[0]); A[1][k, u:w] = np.fmin(A[1][k, u:w], Q[1]); A[2][k, u:w] = np.maximum(A[2][k, u:w], Q[2])
+    b = io.BytesIO(); np.savez_compressed(b, t0=np.array(f"{t0:%Y%m%d%H}"), ids=np.array(ids), a=np.stack([*np.nan_to_num(np.round(A[:2] * 10), nan=-9999), A[2]]).astype("i2")); st.put("daily/hours.npz", b.getvalue(), "application/octet-stream")
+    O = {}; z0 = np.round(-np.array([lon[i] for i in ids]) / 15).astype(int)
+    for n in range(4):
+        d = (now - timedelta(days=n)).replace(hour=0, minute=0, second=0, microsecond=0); o = {}
+        for k, i in enumerate(ids):
+            a = int((d - t0).total_seconds() // 3600) + int(z0[k])
+            if a < 0 or a + 24 > H - 1: continue                # not whole, or not over yet
+            x = A[:, k, a:a + 24]; c = np.isfinite(x[0]).sum()
+            if c >= 22: e = .5 if x[2].sum() > 1.6 * c else 1.; o[i] = [round(float(np.nanmax(x[0]) + .66 * e), 1), round(float(np.nanmin(x[1]) - .38 * e), 1)]
+        if o: O[d.strftime("%Y-%m-%d")] = o
+    return O
+def measured(st, day, reports, now, lon=None):
+    """{day: {airport: [high, low]}} of the last 40 days up to `day`, kept in R2 daily/obs.json: climate reports first, NOAA's station file next, then the airport's own readings ("s": kept apart, so a report always wins)."""
     K = json.loads(st.get("daily/obs.json") or b'{"d":{}}'); D = K["d"]; iso = lambda x: x.strftime("%Y-%m-%d"); ids = json.load(open(f"{HERE}/hl-ids.json"))
     if K.get("g") != iso(now):
         try:
@@ -175,7 +206,12 @@ def measured(st, day, reports, now):
         t = iso(day - timedelta(days=n))
         try: D[t] = {**D.get(t, {}), **{i: v for i, v in reports(t).items() if None not in v}}
         except Exception as e: print("highs and lows: no reports for", t, type(e).__name__, flush=True)
-    K["d"] = {t: o for t, o in sorted(D.items()) if t > iso(now - timedelta(days=42))}; st.put("daily/obs.json", json.dumps(K, separators=(",", ":"))); return K["d"]
+    old = iso(now - timedelta(days=42)); K["d"] = {t: o for t, o in sorted(D.items()) if t > old}; s = K.setdefault("s", {})
+    try:
+        for t, o in (O := readings(st, now, lon) if lon else {}).items(): s[t] = {**s.get(t, {}), **o}
+        print("highs and lows: from the airports' own reports:", {t: len(o) for t, o in sorted(O.items())}, flush=True)
+    except Exception as e: print("highs and lows: no airport reports:", type(e).__name__, str(e)[:80], flush=True)
+    K["s"] = {t: o for t, o in sorted(s.items()) if t > old}; st.put("daily/obs.json", json.dumps(K, separators=(",", ":"))); return {t: {**K["s"].get(t, {}), **{i: v for i, v in K["d"].get(t, {}).items() if None not in v}} for t in {*K["s"], *K["d"]}}
 def misses(st, run, ids, obs):
     """M for columns(), by [high or low][lead][model]: the same run time's misses on the days that were over and reported when the run was made."""
     import io
@@ -200,7 +236,7 @@ def forecast(st, run, ids, la, lo, el, reports, now, days=7):
     import io
     raw = fetch(run, la, lo); z = by_day(raw, lo); f = pack(z, len(ids))
     if not all(np.isfinite(f[m]).any(-1).all() for m in (0, 1)): raise IOError("the GFS or the Euro AI isn't whole")
-    A = misses(st, run, ids, measured(st, first(run) - timedelta(days=2), reports, now))
+    A = misses(st, run, ids, measured(st, first(run) - timedelta(days=2), reports, now, dict(zip(ids, map(float, lo)))))
     b = io.BytesIO(); np.savez_compressed(b, f=np.nan_to_num(np.round(f * 10), nan=-32000).astype("i2"), ids=np.array(ids)); st.put(f"daily/hl/{run:%Y%m%d%H}.npz", b.getvalue(), "application/octet-stream"); st.drop([k for k in st.keys("daily/hl/") if k[9:19] < f"{run - timedelta(days=42):%Y%m%d%H}"])
     S = S_(raw, la, lo, el); return predict(z, A, run, S, days), usual(A, S)
 def S_(z, la, lo, el):
