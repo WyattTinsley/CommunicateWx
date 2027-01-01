@@ -147,8 +147,8 @@ class Plus:
     def state(self, person, sub):
         r = self.run("SELECT s.id, s.renews, MAX(p.until) FROM sub s JOIN paid p ON p.sub=s.id WHERE s.person=? OR s.id=? GROUP BY s.id ORDER BY 3 DESC LIMIT 1", person, sub)
         email = self.run("SELECT email FROM person WHERE id=? AND email IS NOT NULL UNION ALL SELECT email FROM way WHERE person=? AND email IS NOT NULL", person, person); W = self.run("SELECT id FROM way WHERE person=? ORDER BY rowid DESC", person); on = bool(r) and r[0][2] + (2 * DAY if r[0][0][0] == "s" else 0) > time.time()      # Stripe charges a renewal up to a day after the old month ends
-        if not on:                                           # our own account ("free" in plus.json) and testers ("free_sealed", see plus_key.py). Only an address proven by an emailed code or by Google is in the person table
-            own = self.run("SELECT email FROM person WHERE id=?", person); on = bool(own) and own[0][0] is not None and own[0][0] in self.conf.get("free", [])
+        if not on:                                           # our own account ("free" in plus.json) and testers ("free_sealed", see plus_key.py). Only an address proven by an emailed code or by Google counts: the person table has those, and a Google sign-in with an address of another mail service keeps it in way
+            own = self.run("SELECT email FROM person WHERE id=? UNION SELECT email FROM way WHERE person=? AND id LIKE 'google:%'", person, person); free = self.conf.get("free", []); on = any(e in free for e, in own if e)
             if on: r = [("free", None, None)]
         return {"plus": on, "until": r[0][2] if on else None, "renews": None if not on or r[0][1] is None else bool(r[0][1]), "via": {"a": "apple", "f": "free"}.get(r[0][0][0], "stripe") if on else None, "email": email[0][0] if email else None, "with": [w[0].partition(":")[0] for w in W], "id": person}      # the id goes with them to the payment page (client_reference_id)
 
