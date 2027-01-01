@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **Our 16-day model, heavy rain from day 4 on:** half an inch or more in 6 hours covered only 65% of the area it really does (the GFS about 60%). Now it's 89%, and it's in the right place 6 to 12% more often. Snow is unchanged. Scored on 162 maps of past runs. The price: the average miss is 1 to 2% larger.
 - **Our 16-day model, dew point on the early maps:** the maps that come out with the GFS used the GFS's dew point alone. NOAA's AI model now has a say too, through its humidity near the ground. On 14 past runs the average miss got 11 to 13% smaller on days 3 to 7.
 - **Our 16-day model, no waiting on a failing server:** when Germany's AI model can't be downloaded, the run now skips it for 10 minutes instead of trying every file again. A bad spell this morning made a practice run take 21 minutes instead of 7.
 - **Our 16-day model, highs, lows, ridges and cold spells at full size:** on days 5 to 16 our pattern slowly faded, like an ensemble average. It now keeps the size a single run has. On 25 past runs, strong highs and ridges on day 7 are in the right place 16 to 28% more often and strong cold at 5,000 feet 18% more often. The average miss grows by 0 to 3% there and stays 5 to 11% below the Euro AI's.
