@@ -130,7 +130,7 @@ const msg=t=>{$.msg.textContent=t||"";$.msg.hidden=!t};
 
 // ---------------------------------------------------------------- runs: every copy of a run the site knows about, newest run first
 const idx=new Map();              // index of one copy of a run, or null when it can't be read
-const mine=(k=id)=>area?inArea(area,k):(M.models||[]).find(x=>x.id===k),views=()=>area==="ak"?VIEWS_AK:area?VIEWS_EU:{...VIEWS,...VIEWS_CA,...VIEWS_ST,...(goesFar(id)?{...VIEWS_NH,...VIEWS_AK,...VIEWS_EU}:{})},towns=()=>area==="ak"?akTowns():area?(G.eu?G.eu.towns:[]):run&&run.nh&&G.eu?G.allT=G.allT||[...places,...G.eu.towns]:places,akTowns=()=>G.akT||(places.length?G.akT=places.filter(p=>p[1]==="AK"||p[1]==="HI"):[]);
+const mine=(k=id)=>area?inArea(area,k):(M.models||[]).find(x=>x.id===k),views=()=>area==="ak"?VIEWS_AK:area?VIEWS_EU:{...VIEWS,...VIEWS_CA,...VIEWS_ST,...(goesFar(id)?{...VIEWS_NH,...VIEWS_AK,...VIEWS_EU}:{})},towns=()=>area==="ak"?akTowns():area?(G.eu?G.eu.towns:[]):run&&run.nh&&G.eu&&places.length?G.allT=G.allT||[...places,...G.eu.towns]:places,akTowns=()=>G.akT||(places.length?G.akT=places.filter(p=>p[1]==="AK"||p[1]==="HI"):[]);
 function copies(k=id){const m=mine(k),out=[];if(!m)return out;
   for(const c of[m.live||m,m.alt,m.older,m.older&&m.older.alt])if(c)for(const x of[c,...(c.prev||[])]){const b=x.base||c.base;if(x.tag&&b&&!out.some(o=>o.tag===x.tag&&o.base===b))out.push({tag:x.tag,run:x.run,v:x.v||"",base:b})}
   return out.sort((a,b)=>a.tag<b.tag?1:a.tag>b.tag?-1:/\/srv$/.test(b.base)-/\/srv$/.test(a.base))}
@@ -357,7 +357,7 @@ function dot(){if(pin){const[x,y]=px(pin.lo,pin.la);oc.beginPath();oc.arc(x,y,7,
 const lap=(lo,la)=>{const p=px(lo,la);if(!(run&&run.nh)||p[0]>=0&&p[0]<=w)return p;for(const o of[-360,360]){const q=px(lo+o,la);if(q[0]>=0&&q[0]<=w)return q}return p};      // the same place one trip around the world on, if that is the one in view
 function words(V,d,z){const m=V.map,g=V.g[spec(m).f[0]],PR=V.g.g_msl;
   if(on.has("hl")&&PR&&!(V.diff&&g===PR))for(const[G1,x,y,s,v]of PR.nh?extremes(PR.nh).filter(e=>{const la=PR.nh.north-e[1]*PR.nh.dy;return la<78&&la>12&&(e[2]>0?e[3]>1002:e[3]<1020)})       /* a dent in a big high is not a low */.map(e=>[PR.nh,...e]):extremes(PR).map(e=>[PR,...e])){const[X,Y]=lap(G1.west+x*G1.dx,G1.north-y*G1.dy);if(!free(X,Y+8,18,24))continue;const c=s>0?(d?"#7fb0ff":"#1c4fc4"):(d?"#ff7b7b":"#d01f1f"),b=d?"#0a121d":"#fff";tag_(s>0?"H":"L",X,Y,{s:30,w:700,c,b,h:5});tag_(Math.round(v),X,Y+21,{s:13,c,b})}
-  if(on.has("nums")&&g&&!(rough(V)&&/^(wchill|wind10)/.test(m))){let n=0;const near=z>22;for(const p of towns()){if(p[4]<2&&z<45)break;const lo=p[3]/100,la=p[2]/100,[x,y]=lap(lo,la);if(x<26||y<16||x>w-26||y>h-16)continue;const v=val(V.g,m,lo,la,V);if(v==null)continue;
+  if(on.has("nums")&&g&&!(rough(V)&&/^(wchill|wind10)/.test(m))){let n=0;const near=z>22;for(const p of towns()){if(p[4]<2&&z<45)continue;const lo=p[3]/100,la=p[2]/100,[x,y]=lap(lo,la);if(x<26||y<16||x>w-26||y>h-16)continue;const v=val(V.g,m,lo,la,V);if(v==null)continue;
       const s=V.say?V.say(v,1):show(m,V.g,v,lo,la,1);
       if(!s||!free(x,y,near?34:17,near?17:11))continue;tag_(s,x,y,{s:15,c:d?"#fff":"#10233a",b:d?"#0a121d":"#fff"});if(near)tag_(p[0],x,y+14,{s:11.5,w:500,c:d?"#cfdbe7":"#33475d",b:d?"#0a121d":"#fff",h:3});if(++n>130)break}}
   const H=spec(m).h;if(on.has("press")&&PR&&!(V.diff&&g===PR))lineLabels(PR,4);if(on.has("hgt")&&V.g[H]&&!(V.diff&&g===V.g[H]))lineLabels(V.g[H],HGT[H][1]);if(on.has("thk")&&V.g.k_thk)lineLabels(V.g.k_thk,6)}
@@ -608,7 +608,7 @@ async function farLand(){for(const a of["ak","eu"])if(!G[a])borders(a);if(G.hemi
 async function borders(a){if(G["ask"+a])return;G["ask"+a]=1;try{const b=await j(a==="ak"?"alaska":"europe"),land=path(b.land),lakes=path(b.lakes);G[a]={land,lakes,ponds:lakes,coast:land,states:path(b.borders),towns:b.towns};draw()}catch(e){console.error("borders",e)}G["ask"+a]=0}
 (async()=>{
   try{const b=await j("base");for(const k of["land","lakes","states","coast"])G[k]=path(b[k]);G.land.addPath(path(b.us));draw()}catch(e){console.error("borders",e)}
-  try{places=await loadPlaces();stateViews();draw()}catch(e){}
+  (async()=>{for(const s of[0,3,10,30]){await new Promise(r=>setTimeout(r,s*1e3));try{places=await loadPlaces();break}catch(e){console.warn("towns",e)}}if(places.length){stateViews();draw()}})();      // the towns, tried again if they don't load
   try{const m=await j("more");G.counties=path(m.counties);G.ponds=path(m.ponds);draw()}catch(e){}})();
 const page={shot,model:()=>picked?id:null,area:()=>area,on:()=>id,lists:()=>{if(active)ui()},start(o={}){active=true;if(o.fresh)V=null;picked=false;$.root.hidden=false;
     // a link to a model or area that only this map has: its list comes first
