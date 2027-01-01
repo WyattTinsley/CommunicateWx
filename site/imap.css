@@ -112,3 +112,5 @@ html.im-on .modwrap,html.im-on .pbar,html.im-on .tips,html.im-on main>.mtabwrap,
 /* Every ensemble member side by side (mem in implus.js) */
 .im-memg{position:absolute;z-index:1;overflow:auto;touch-action:pan-y;background:#eef3f8;border-radius:18px;padding:10px;box-sizing:border-box;cursor:pointer}.im-memg[hidden]{display:none}.im .im-memg canvas{display:block;position:relative;inset:auto;pointer-events:auto}.dk .im-memg{background:#0a121d}
 .im-lowk{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;line-height:1.35}.im-lowk i{font-style:normal;display:inline-flex;align-items:center;gap:5px}.im-lowk b{width:10px;height:10px;border-radius:50%}
+.im .im-pole{overflow:hidden;cursor:crosshair}.im .im-pole canvas{touch-action:none}
+.im .im-pn{padding-right:30px}

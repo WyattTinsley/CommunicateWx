@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
+- **The Northern Hemisphere from above the pole is back, now on the interactive map:** Region, then Northern Hemisphere, from above. Values under the pointer, pressure or height lines, highs and lows, and saved pictures and loops work; old hemisphere links open it. Dark map now also darkens the member maps.
 - **The Tropical page's model maps are the interactive map now.** Same models and map list; it follows a storm when the hurricane model has one, and has its own list of places when it doesn't. The replay of a past hurricane keeps its saved pictures (no numbers were kept for it).
 - **CommunicateWeather One Ensemble's own three maps work on the interactive map from its next run:** where each member puts the storms, every member's past 24 hours, and three ways it could go (numbers() in scripts/blend/maps.py, mem() in implus.js).
 - **Our own account has Plus for free** ("free" in server/plus.json, Wyatt's OK Dec 31). It counts only for an address proven by an emailed code or by Google.
