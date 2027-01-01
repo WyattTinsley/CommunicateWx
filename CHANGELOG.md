@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
+- **Is it going to snow pages:** a state with no chance no longer names a town with "the best odds: 0%", and two airports in one town are told apart.
 - **Town pages:** no more "about 0.00 in of water", and names read right ("McAlester", "Fort Meade (Odenton)"). Addresses are unchanged.
 - **The HRRR's newest 48-hour run is kept until the next one is in** (server/watcher.py), so My Forecast has hourly numbers two days out at every hour, not just the hours after 00, 06, 12 and 18Z.
 - **Phone app: words that fit the weather.** The 7 AM card said "Easy morning" in steady rain; it now says umbrella, icy, snowy or windy. Visibility says "Cut down by rain" instead of "Hazy". A light amount that falls as snow is no longer "rain" (Anchorage at 14°). The week's sentence says "Rain" or "Snow" when it can only be one.
