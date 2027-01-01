@@ -1,4 +1,4 @@
-"""Each airport's high and low in our 16-day run's airport numbers: highlow.py's trees for the first 3 days (the third day halfway), or, when those can't be made, the run's own less its usual miss.
+"""Each airport's high and low in our 16-day run's airport numbers: highlow.py's trees for the first 7 days (3 when the ensembles aren't in), or, when those can't be made, the run's own less its usual miss.
 
 The usual miss: Every run leaves its highs and lows as they were before this correction (R2 aimodel/daily/{run}.json). The Weather Service's daily climate
 reports (about 500 airports, by way of Iowa State University) say what happened. A new run gets, for each airport, the average miss of the
@@ -8,12 +8,12 @@ Tested on 180 evenings, July to December 2026, only with reports that were in by
 2.58 to 2.06 and 2.47 to 2.13. As good in Nov and Dec as in Aug to Oct. A day is 06 to 06 UTC, the same as on the scoreboard."""
 import json, os, numpy as np
 from datetime import datetime, timedelta
-DAYS, FEW, LEADS = 30, 5, 3; T, D = "%Y%m%d%H", "%Y-%m-%d"
+DAYS, FEW, LEADS, FAR = 30, 5, 3, 7; T, D = "%Y%m%d%H", "%Y-%m-%d"
 _c = {}
-def days(P, run, ids):
-    """{airport: [[highs], [lows]]} for the first LEADS whole days of the run, and the first of those days."""
+def days(P, run, ids, n=LEADS):
+    """{airport: [[highs], [lows]]} for the first n whole days of the run, and the first of those days."""
     a = (6 - run.hour) % 24; first = (run + timedelta(hours=a)).strftime(D); hi, lo = [], []
-    for s in range(a, a + 24 * LEADS, 24):
+    for s in range(a, a + 24 * n, 24):
         S = range(s + 6, s + 25, 6)
         if any(h not in P or "tmax" not in P[h] or "tmin" not in P[h] for h in S): break
         t = [P[h]["t2m"] for h in range(s, s + 25, 6) if h in P]; hi.append(np.maximum.reduce(t + [P[h]["tmax"] for h in S])); lo.append(np.minimum.reduce(t + [P[h]["tmin"] for h in S]))
@@ -37,25 +37,26 @@ def prepare(st, run, ids):
             if i in at: tot[:, :, at[i]] += FEW * np.array(v)
         _c["c"] = -tot / (n + FEW); print("town highs and lows:", len(M), "days known, average change", np.abs(_c["c"][:, 0]).mean(1).round(2), "F", flush=True)
     except Exception as e: _c.clear(); print("town highs and lows not used:", type(e).__name__, str(e)[:100], flush=True)
-def trained(st, run, ids, airports, H):
-    """Aims the first three days at highlow.py's high and low: the first two all the way, the third halfway between them and the run less its usual miss, which did
-    best in the test. Later days stay as they were. H: days(). Never stops a run from going out."""
+def trained(st, run, ids, airports, P):
+    """Aims the first days at highlow.py's high and low: all 7 when the two ensembles are in, else 3 (the third halfway between them and the run less its usual miss).
+    Later days stay as they were. P: the airport numbers by hour. Never stops a run from going out."""
     try:
-        import highlow; la, lo, el = (np.array([np.nan if a[k] is None else a[k] for a in airports], float) for k in ("lat", "lon", "elev")); at = {i: n for n, i in enumerate(ids)}; raw = np.full((2, LEADS, len(ids)), np.nan)
-        for i, v in H[1].items(): raw[:, :len(v[0]), at[i]] = v
-        old = _c.get("c", np.zeros(raw.shape)); G, _c["usual"] = highlow.forecast(st, run, ids, la, lo, el * .3048, reports, datetime.utcnow(), LEADS); G[:, 2] = (G[:, 2] + raw[:, 2] + old[:, 2]) / 2
-        G[1] = np.minimum(G[1], G[0]); d = G - raw; ok = np.isfinite(d).all((0, 1)); far = float(np.median(abs(d[..., ok]))) if ok.any() else 99
-        if ok.mean() < .9 or far > 6: raise ValueError(f"look wrong: {ok.mean():.2f} of the airports, {far:.1f} F from the run")
-        ok &= (abs(d) < 25).all((0, 1)); _c["c"] = np.concatenate([np.where(ok, d, old), old[:, 2:]], 1); _c["aim"] = np.where(ok, G, np.nan); print("town highs and lows: trained,", ok.sum(), "airports,", abs(d[..., ok]).mean(2).round(1).tolist(), "F from the run's own", flush=True)
+        import highlow; la, lo, el = (np.array([np.nan if a[k] is None else a[k] for a in airports], float) for k in ("lat", "lon", "elev")); at = {i: n for n, i in enumerate(ids)}; raw = np.full((2, FAR, len(ids)), np.nan)
+        for i, v in days(P, run, ids, FAR)[1].items(): raw[:, :len(v[0]), at[i]] = v
+        old = _c.get("c", np.zeros((2, LEADS, len(ids)))); G, _c["usual"] = highlow.forecast(st, run, ids, la, lo, el * .3048, reports, datetime.utcnow(), FAR); far = np.isfinite(G[:, LEADS:]).any(-1).all() and np.isfinite(raw[:, LEADS:]).any(-1).all()
+        if not far: G[:, 2] = (G[:, 2] + raw[:, 2] + old[:, 2]) / 2; G, raw = G[:, :LEADS], raw[:, :LEADS]
+        G[1] = np.minimum(G[1], G[0]); d = G - raw; ok = np.isfinite(d).all((0, 1)); off = float(np.median(abs(d[..., ok]))) if ok.any() else 99
+        if ok.mean() < .9 or off > 6: raise ValueError(f"look wrong: {ok.mean():.2f} of the airports, {off:.1f} F from the run")
+        ok &= (abs(d) < 25).all((0, 1)); n = d.shape[1]; e = np.concatenate([old, np.repeat(old[:, 2:], n - LEADS, 1)], 1); _c["c"] = np.concatenate([np.where(ok, d, e), old[:, 2:]], 1); _c["aim"] = np.where(ok, G, np.nan); print("town highs and lows: trained,", ok.sum(), "airports,", n, "days,", abs(d[..., ok]).mean(2).round(1).tolist(), "F from the run's own", flush=True)
     except Exception as e: print("trained highs and lows not used:", type(e).__name__, str(e)[:150], flush=True)
 def usual(ids):
     """{airport: [high, low]}: highlow.usual(), for the airport files."""
     u = _c.get("usual"); return {} if u is None else {i: [round(float(x), 1) for x in u[:, k]] for k, i in enumerate(ids) if np.isfinite(u[:, k]).all()}
 def shift(run, h, lon):
     """What to add to the temperature, the 6 hours' high and their low at hour h: the high's part counts in the afternoon, the low's at dawn;
-    the third day's usual miss holds to day 5 and fades out by day 10."""
+    the third day's usual miss holds to day 5 and fades out by day 10. Days aimed at a trained number don't fade."""
     if "c" not in _c: return 0, 0, 0
-    k = max((h - (6 - run.hour) % 24 - 1) // 24, 0); C = _c["c"][:, min(k, _c["c"].shape[1] - 1)] * float(np.clip((240 - h) / 120, 0, 1))
+    k = max((h - (6 - run.hour) % 24 - 1) // 24, 0); n = _c["aim"].shape[1] if "aim" in _c else 0; C = _c["c"][:, min(k, _c["c"].shape[1] - 1)] * (1. if k < n else float(np.clip((240 - h) / 120, 0, 1)))
     w = lambda x: np.interp((run.hour + x + lon / 15) % 24, [0, 4, 5, 7, 11, 12.5, 18, 21, 24], [.35, .05, 0, 0, .8, 1, 1, .6, .35]); f = lambda q: q * C[0] + (1 - q) * C[1]
     W = np.stack([w(h - x) for x in range(7)]); return f(W[0]), f(W.max(0)), f(W.min(0))
 def apply(P, run, lon):
@@ -65,9 +66,9 @@ def apply(P, run, lon):
         if "tmax" in p: p["tmax"] = np.maximum(p["tmax"] + b, p["t2m"])
         if "tmin" in p: p["tmin"] = np.minimum(p["tmin"] + c, p["t2m"])
     if "aim" not in _c: return
-    a = (6 - run.hour) % 24; top = lambda l, n: np.fmax(_c["aim"][0][l], _c["aim"][0][l + 1]) if n == 24 and l + 1 < LEADS else np.fmax(_c["aim"][0][l], _c["aim"][0][l - 1]) if n == 0 and l else _c["aim"][0][l]
-    low = lambda l, n: np.fmin(_c["aim"][1][l], _c["aim"][1][l + 1]) if n == 24 and l + 1 < LEADS else np.fmin(_c["aim"][1][l], _c["aim"][1][l - 1]) if n == 0 and l else _c["aim"][1][l]
-    for l in range(LEADS):                                       # the day's warmest and coldest come out as the trees say: cut what goes past them, then move the peak there
+    L = _c["aim"].shape[1]; a = (6 - run.hour) % 24; top = lambda l, n: np.fmax(_c["aim"][0][l], _c["aim"][0][l + 1]) if n == 24 and l + 1 < L else np.fmax(_c["aim"][0][l], _c["aim"][0][l - 1]) if n == 0 and l else _c["aim"][0][l]
+    low = lambda l, n: np.fmin(_c["aim"][1][l], _c["aim"][1][l + 1]) if n == 24 and l + 1 < L else np.fmin(_c["aim"][1][l], _c["aim"][1][l - 1]) if n == 0 and l else _c["aim"][1][l]
+    for l in range(L):                                       # the day's warmest and coldest come out as the trees say: cut what goes past them, then move the peak there
         s = a + 24 * l; S = [h for h in range(s + 6, s + 25, 6) if h in P and "tmax" in P[h] and "tmin" in P[h]]
         if len(S) < 4: break
         for h in [s] * (s in P) + S:

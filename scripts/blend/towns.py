@@ -61,7 +61,7 @@ def world(st, J, R, maps, more, order):
         airports(m); t = {h: R[h]["t2"] for h in R}; need = set(ALL); P = {}
         for h in sorted(R): F = maps.Run.load(J.run, h, need); F.update({k: maps.da(v) for k, v in highs(J, more, h, t).items()}); P[h] = at_airports(m, values(m, F), J.run + timedelta(hours=h), 0)
         ids, lon = [a["id"] for a in m.AIRPORTS], np.array([a["lon"] for a in m.AIRPORTS]); H = daily.days(P, J.run, ids)
-        if st: daily.prepare(st, J.run, ids); daily.trained(st, J.run, ids, m.AIRPORTS, H); daily.apply(P, J.run, lon)
+        if st: daily.prepare(st, J.run, ids); daily.trained(st, J.run, ids, m.AIRPORTS, P); daily.apply(P, J.run, lon)
         put(st, m, "cwxai", J.run, J.stage, order, P, J.dir, daily.usual(ids))
         if st: daily.keep(st, J.run, H)
     except Exception as e: print("no town files:", type(e).__name__, str(e)[:200], flush=True)
