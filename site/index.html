@@ -21,35 +21,32 @@
 <body data-page="home">
 <main id="app" class="home">
 <section class="ha" aria-labelledby="hero-h">
-  <img class="hero-sky" id="heroSky" alt="Live GOES-19 satellite view of the United States" src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/625x375.jpg" srcset="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/625x375.jpg 625w, https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg 1250w" sizes="96vw" width="1250" height="750" decoding="async">
   <div class="ha-card">
-    <h1 id="hero-h">Weather you can actually understand, now in your pocket.</h1>
-    <p class="ha-sub">Live radar, your forecast and weather alerts in the free iPhone app. No ads, no sign-up.</p>
+    <h1 id="hero-h">CommunicateWeather is on the iPhone.</h1>
+    <p class="ha-sub">Hourly forecasts, storm radar and National Weather Service alerts. It's free, with no ads and no account.</p>
     <div class="ha-go">
       <a class="ha-badge" id="haBtn" href="https://apps.apple.com/us/app/communicate-weather/id6852573990"><img src="app-store-badge.svg" alt="Download on the App Store" width="168" height="56"></a>
       <span class="ha-qr"><img src="app-qr.svg" alt="QR code for the app" width="76" height="76"><span>Scan with<br>your phone</span></span>
     </div>
-    <a class="ha-alt" id="haAlt" href="app.html">On a computer? Use the web app</a>
   </div>
-  <div class="ha-phones" aria-hidden="true"><span class="ha-ph"><img src="app-today.webp" alt="" width="500" height="900" fetchpriority="high"></span><span class="ha-ph ha-ph2"><img src="app-storm.webp" alt="" width="500" height="900"></span></div>
-  <p class="ha-cap"><span id="heroCap">Live from the GOES-19 satellite</span></p>
+  <div class="ha-sat"><img class="hero-sky" id="heroSky" alt="Live GOES-19 satellite view of the United States" src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/625x375.jpg" srcset="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/625x375.jpg 625w, https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg 1250w" sizes="(max-width:820px) 96vw, 60vw" width="1250" height="750" decoding="async">
+    <span class="ha-ph" aria-hidden="true"><img src="app-today.webp" alt="" width="500" height="900" fetchpriority="high"></span>
+    <p class="ha-cap"><span id="heroCap">Live from NOAA's GOES-19 satellite</span></p></div>
 </section>
 
 <section class="an" id="android" aria-labelledby="an-h">
-  <div class="an-t"><h2 id="an-h">On Android?</h2>
-  <p>Our Android app is being tested now. Until it's on Google Play, the free web app has your forecast and live radar.</p>
-  <div class="an-go"><a class="an-btn" href="app.html">Get the web app</a><a class="an-btn an-test" id="anTest" hidden>Help test the Android app</a></div></div>
-  <div class="an-ph" aria-hidden="true"><img src="android-today.webp" alt="" width="480" height="721" loading="lazy"><img src="android-storm.webp" alt="" width="480" height="721" loading="lazy"></div>
+  <h2 id="an-h">On Android?</h2>
+  <p>The Android app is in testing. Until it's on Google Play, the web app has your forecast and live radar.</p>
+  <a class="an-btn" href="app.html">Get the web app</a><a class="an-btn an-test" id="anTest" hidden>Help test the Android app</a>
 </section>
 
-<nav class="ht" aria-label="Main tools">
-  <a href="radar.html"><span class="ht-p" id="htRadar"></span><b>Radar</b><small>Live radar and warnings</small></a>
-  <a href="models.html"><span class="ht-p" id="htModels"></span><b>Models</b><small>GFS, Euro, HRRR, AI and more</small></a>
-  <a href="meteograms.html"><span class="ht-p ht-w"><img src="tile-meteogram.webp" alt="" width="720" height="347"><em>Example</em></span><b>Meteograms</b><small>Any town, charted by any model</small></a>
-  <a href="forecast.html"><span class="ht-p" id="htDays"></span><b>Forecast</b><small>Your town's next 7 days</small></a>
-</nav>
-
 <section class="hs" id="yourwx" aria-label="Your weather"><p class="al-none">Pick your town to see its weather, official alerts and 7-day forecast from every model.</p></section>
+
+<nav class="ht" aria-label="Main tools">
+  <a class="ht-r" href="radar.html"><span class="ht-w"><b>Radar</b><small>A new scan every 2 minutes, with every warning drawn on the map.</small></span><span class="ht-p" id="htRadar"></span></a>
+  <a href="models.html"><span class="ht-p" id="htModels"></span><span class="ht-w"><b>Models</b><small>The GFS, Euro, HRRR and our own, on maps you can zoom.</small></span></a>
+  <a href="meteograms.html"><span class="ht-p ht-m" id="htMeteo"><img src="tile-meteogram.webp" alt="" width="720" height="347"></span><span class="ht-w"><b>Meteograms</b><small id="htMeteoT">One town, charted hour by hour. This one is an example.</small></span></a>
+</nav>
 
 <section class="latest" id="latest" aria-labelledby="lm-h">
   <div class="yw-top"><h2 id="lm-h">Latest maps</h2><nav class="lm-m" id="lmModels" aria-label="Models"><a href="models.html">All models</a></nav></div>
@@ -57,8 +54,6 @@
   <div class="lm-live" id="lmLive"><p class="note" id="lmSay">Loading the map…</p></div>
   <a class="lm-open" id="lmOpen" href="models.html">Open this map full size</a>
 </section>
-
-<nav class="hm" aria-label="More tools"><a href="snow.html">Snow by state</a><a href="obs.html">Observations</a><a href="outlooks.html">NWS outlooks</a><a href="tropical.html">Tropical</a><a href="race.html">Race weather</a><a href="learn.html">Learn the maps</a><a href="accuracy.html">Which model is right?</a></nav>
 
 <section class="mem" aria-labelledby="mem-h">
   <div class="mem-t"><h2 id="mem-h">Help keep this site free</h2><p>No ads, just members. Warnings, radar and the forecast stay free for everyone.</p><a href="pricing.html#members">What members get</a></div>
@@ -70,11 +65,16 @@
   <section class="notes" id="notes" aria-label="What's new">
   <!--WN--><p class="hn-static"><a href="whatsnew.html">Every update to the site →</a></p><!--/WN-->
   </section>
-  <div class="hf-who"><img class="photo" src="wyatt-sm.jpg" alt="Wyatt Tinsley" width="48" height="48">
-  <p><b>Built by Wyatt Tinsley.</b> Free public data from NOAA, the National Weather Service, ECMWF and Environment Canada. Not an official forecast: for warnings, see the <a href="https://www.weather.gov/" rel="noopener">National Weather Service</a>.</p>
+  <div class="hf-who"><img class="photo" src="wyatt-sm.jpg" alt="Wyatt Tinsley" width="88" height="88">
+  <p><q>I originally built this site just for me, so I could have all my weather stuff in one place instead of jumping between a bunch of different sites.</q><span>Wyatt Tinsley, who runs CommunicateWeather. <a href="about.html">More about us</a></span></p>
   <a class="sup-btn" href="https://buymeacoffee.com/communicateweather" target="_blank" rel="noopener">Buy me a coffee</a></div>
-  <p class="hf-l"><a href="about.html">About</a><a href="towns.html">Town forecasts</a><a href="snow-totals.html">Snow totals</a><a href="snow-race.html">Snow race</a><a href="weather-box.html">Weather box for your site</a><a href="pricing.html">Pricing</a><a href="https://www.facebook.com/CommunicateWeather" rel="noopener">Facebook</a><a href="https://www.youtube.com/channel/UCZEMFHjVHOe25Yrnn6oNW6A" rel="noopener">YouTube</a><a href="https://www.tiktok.com/@communicatewx" rel="noopener">TikTok</a></p>
-  <details class="hf-d"><summary>Popular maps</summary><p class="hf-l"><a href="weather-model-maps.html">Free model maps</a><a href="aigfs-maps.html">AIGFS maps</a><a href="gfs-vs-euro.html">GFS vs Euro</a><a href="euro-model-maps.html">Euro maps</a><a href="snowfall-forecast-maps.html">Snowfall maps</a><a href="hrrr-maps.html">HRRR maps</a><a href="christmas-forecast.html">Christmas forecast maps</a></p></details>
+  <div class="hf-cols">
+    <div><h3>Weather</h3><a href="snow.html">Snow by state</a><a href="snow-totals.html">Snow totals</a><a href="snow-race.html">Snow race</a><a href="towns.html">Town forecasts</a><a href="obs.html">Observations</a><a href="outlooks.html">NWS outlooks</a><a href="tropical.html">Tropical</a><a href="race.html">Race weather</a></div>
+    <div><h3>Model maps</h3><a href="weather-model-maps.html">Free model maps</a><a href="aigfs-maps.html">AIGFS maps</a><a href="gfs-vs-euro.html">GFS vs Euro</a><a href="euro-model-maps.html">Euro maps</a><a href="snowfall-forecast-maps.html">Snowfall maps</a><a href="hrrr-maps.html">HRRR maps</a><a href="christmas-forecast.html">Christmas forecast maps</a></div>
+    <div><h3>Understand it</h3><a href="learn.html">Learn the maps</a><a href="accuracy.html">Which model is right?</a><a href="weather-box.html">Weather box for your site</a><a href="pricing.html">Pricing</a></div>
+    <div><h3>Follow</h3><a href="https://www.facebook.com/CommunicateWeather" rel="noopener">Facebook</a><a href="https://www.youtube.com/channel/UCZEMFHjVHOe25Yrnn6oNW6A" rel="noopener">YouTube</a><a href="https://www.tiktok.com/@communicatewx" rel="noopener">TikTok</a></div>
+  </div>
+  <p class="hf-src">Free public data from NOAA, the National Weather Service, ECMWF and Environment Canada. Not an official forecast: for warnings, see the <a href="https://www.weather.gov/" rel="noopener">National Weather Service</a>.</p>
   <p class="legal">© 2027 CommunicateWeather · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a> · <a href="about.html#legal">Data credits</a></p>
 </footer>
 </main>
