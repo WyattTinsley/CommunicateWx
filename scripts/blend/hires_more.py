@@ -178,7 +178,9 @@ class Network:
         s.nets = [[(s.z[f"W{a}_{b}"], s.z[f"b{a}_{b}"]) for b in range(9) if f"W{a}_{b}" in s.z] for a in range(9) if f"W{a}_0" in s.z]
     def __call__(s, F, step=2500):
         n = len(F[s.names[0]]); o = blas(1)
-        try: return np.concatenate([s.part(F, slice(i, i + step)) for i in range(0, n, step)]) if n else np.zeros((0, len(s.nets[0][-1][1])))
+        try:
+            if not n: return np.zeros((0, len(s.nets[0][-1][1])))
+            with ThreadPoolExecutor(2) as T: return np.concatenate(list(T.map(lambda i: s.part(F, slice(i, i + step)), range(0, n, step))))      # two workers on four cores: two threads each
         finally: o and blas(o)
     def part(s, F, j):
         X = np.stack([(lambda v: np.sqrt(np.maximum(v, 0)) if i in s.root else v - F[s.minus[k]][j] if k in s.minus else v)(F[k][j]) for i, k in enumerate(s.names)], 1).astype("f4"); hole = ~np.isfinite(X)
