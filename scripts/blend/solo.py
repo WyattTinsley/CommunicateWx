@@ -95,7 +95,7 @@ def trial(a):
     if (r := one((h, B))[1]) is None: raise IOError(f"hour {h}: no single storm track")
     storm.put(J, h)                                             # CAPE, shear and helicity to day 10
     if N or D and h in EASE: r = near(h, r, N, D)
-    r["pr"] = crisp(r["pr"], J.single(h)["gfs"]["pr"]); icenet.after(h, r["t2"], r["t85"]); return h, r
+    r["pr"] = heavier(crisp(r["pr"], J.single(h)["gfs"]["pr"]), r["t85"], h); icenet.after(h, r["t2"], r["t85"]); return h, r
 def crisp(r, A, S=(.5, 1, 2), top=1.6, n=3):
     """Rain as sharp as the GFS draws it (A), on every hour: our own small features, in bands of S grid cells, get the strength that size has in the GFS. Where
     the rain is and its amounts stay. AI models, averages and the short range laid on the coarser grid are all softer. Test: PROJECT_NOTES.md, "Sharper rain"."""
@@ -107,6 +107,14 @@ def crisp(r, A, S=(.5, 1, 2), top=1.6, n=3):
         for i in range(len(S)): b = B[i] - B[i + 1]; o += b * (1 + c * (float(np.clip(G[i] / max(float(b[w].std()), 1e-6), 1, top)) - 1))
         x = np.sqrt(np.maximum(rank(np.maximum(o, 0), r), 0))
     return (x * x).astype("f4")
+HEAVY = ((5, 7.5, 10, 12.7, 16, 20, 25.4, 32, 40, 50, 65, 80), (1, 1.1, 1.2, 1.195, 1.18, 1.15, 1.125, 1.1, 1.075, 1.05, 1.02, 1))
+def heavier(r, t85, h):
+    """Heavy rain (over 5 mm in 6 hours) on as much of the map as is measured: ours covered 65% of the real area at half an inch, the GFS 60%. Most of the extra water comes
+    from the lightest rain, which covered too much. Only where it's too warm for snow, and after the short range, which has its own. 162 maps of past runs, days 4-5,
+    6-7 and 8-10: overlap at half an inch .173 .088 .050, now .184 .097 .056; area .65, now .89. Test: PROJECT_NOTES.md, "Heavy rain as often"."""
+    if h <= NEAR: return r
+    w = np.clip((t85 - 272) / 4, 0, 1) * np.clip((feeds.LAT - 20) / 6, 0, 1)[:, None]; x = r * (1 + w * (np.interp(r, *HEAVY) - 1)); l = r * w * np.clip((8 - r) / 5, 0, 1)
+    return (x - l * min(.75 * float((x - r).sum() / max(l.sum(), 1)), .25)).astype("f4")
 FINER = dict(d2m=.45, u10=.45, v10=.45, u500=.7, v500=.7, u250=.7, v250=.7)      # the GFS's dew point and wind come closer to ours over smaller areas. 19 past runs, days 5, 7 and 10: dew point miss 3 to 5% smaller, 10 m wind 2 to 3%, 500 and 250 mb wind 2 to 6%, as much detail as in the analyses. Not at 850 mb: the strongest wind got too weak
 SIZES = (2, 3, 5, 8, 14, 25); WET = ("pr", "apcp")
 def rank(a, b):
