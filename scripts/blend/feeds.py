@@ -100,10 +100,22 @@ def ec_list(d, h, m, kind):
         if k: J.append((k, int(q.get("number", 0) or 0), u + ".grib2", (q["_offset"], q["_offset"] + q["_length"] - 1), 1 / 9.80665 if p == "z" else 1000 if p == "tp" and m == "ifs" else 1))
     return J
 
+def listed(u):
+    """Is this NOMADS file out? One look at its folder answers for every hour, and all readers on this machine share it for 20 seconds."""
+    d, n = u.rsplit("/", 1); p = os.path.join(KEPT, d.split("/prod/")[1].replace("/", "_") + ".list")
+    try:
+        os.makedirs(KEPT, exist_ok=True)
+        with open(p + ".lock", "w") as l:
+            fcntl.flock(l, fcntl.LOCK_EX); L = open(p).read() if os.path.exists(p) else ""
+            if f'"{n}"' not in L and (not L or time.time() - os.path.getmtime(p) > 20):      # a file that was there stays there
+                r = S.get(d + "/", timeout=30)
+                if r.status_code == 200: L = r.text
+                with open(p, "w") as o: o.write(L or " ")                                 # refused: nobody asks again for 20 seconds
+    except OSError: return S.head(u, timeout=30).status_code == 200
+    return f'"{n}"' in L
 def there(urls):
     """Are all of these out? A dropped connection counts as "not yet": whoever asks will ask again."""
-    here = lambda u: u.startswith(AI_NOW) and os.path.exists(os.path.join(KEPT, u.split("/prod/")[1].replace("/", "_")))
-    try: return all(here(u) or S.head(u, timeout=30).status_code == 200 for u in urls)
+    try: return all(listed(u) if u.startswith(AI_NOW) else S.head(u, timeout=30).status_code == 200 for u in urls)
     except requests.RequestException: return False
 def out(d, h, m):
     """Is this model's hour h out? Index and data, because the index can land first."""
