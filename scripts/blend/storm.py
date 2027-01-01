@@ -60,6 +60,8 @@ def maps(run, h, euro, shear):
     for k in ("sb", "srh3", "s6"): t = trees(k, s); o[k] = t.predict(np.stack([F[n].ravel() for n in t.feature_name()], 1), num_threads=1).reshape(G["t2"].shape).astype("f4")
     u, v = shear; b = np.hypot(u, v); near = lambda p, q: q + gaussian_filter(p - q, 3, mode="nearest")      # the trees are right about amounts but soft: the small shapes stay the GFS's and the maps' own. Costs next to nothing (day 7 overlap .60 both for shear, .29 / .28 for helicity) and has twice the detail
     r = np.clip(np.maximum(near(o["s6"], b), 0) / np.maximum(b, .2), 0, 20)
+    w = np.load(D + "st-near.npy").astype("f4")                # 1 within about 300 km of a balloon station, 0 beyond 800: over the open sea the trees would only be guessing (too much CAPE off Baja California), so there it's the GFS
+    if w.shape == b.shape: o["sb"] = w * np.maximum(o["sb"], 0) + (1 - w) * G["cape"]; o["srh3"] = w * o["srh3"] + (1 - w) * G["srh3"]; r = w * r + 1 - w
     return dict(cape=np.maximum(o["sb"], 0), hlcy3=near(o["srh3"], G["srh3"]).astype("f4"), ushr6=(u * r).astype("f4"), vshr6=(v * r).astype("f4"))
 def put(J, h):
     """Adds them to what solo.one() left for the maps at hour h. Never raises: without them the maps stay as they were."""
