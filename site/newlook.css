@@ -1492,3 +1492,16 @@ html.nl .nl-rbelow .rs-key:not(:has(.rkeyw)){padding-bottom:8px}   /* no words u
 .mem button{display:flex;flex-direction:column;gap:2px;text-align:left;background:var(--bg);color:var(--ink);border:0;border-radius:20px;padding:14px 18px;font:400 16px/1.35 Barlow,sans-serif;cursor:pointer}.mem button:hover{box-shadow:0 0 0 2px var(--acc)}
 .mem b{font:700 38px/1 "Barlow Condensed",sans-serif}.mem b small{font:400 16px Barlow,sans-serif;color:var(--mute)}.mem strong{font:700 21px/1.2 "Barlow Condensed",sans-serif}.mem span{color:var(--mute)}
 @media(max-width:900px){.mem{grid-template-columns:repeat(2,minmax(0,1fr))}.mem-t{grid-column:1/-1}}@media(max-width:560px){.mem{grid-template-columns:minmax(0,1fr);border-radius:24px;padding:14px}}
+/* Storm view on the radar page */
+.rsmap.sv,.rs-pmap.sv{background:#070e1a!important}
+.svt{color:#fff;font:600 14px/1 Barlow,Arial,sans-serif;text-shadow:0 0 3px #070e1a,0 0 3px #070e1a,0 1px 4px #000;white-space:nowrap}.svt i{display:inline-block;width:6px;height:6px;border-radius:9px;background:#fff;margin-right:5px;box-shadow:0 0 3px #000}
+.sv-bar{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;margin:-4px 0 14px}.sv-bar[hidden]{display:none}
+.sv-pr,.sv-tilt{display:flex;align-items:center;gap:8px}.sv-tilt span{font-size:14px;color:var(--mute);white-space:nowrap}
+.sv-bar button{flex:none;border:0;border-radius:999px;background:var(--pn);color:var(--ink);font:700 15px "Barlow Condensed",sans-serif;padding:8px 14px;min-height:38px;box-shadow:var(--sh);cursor:pointer}
+.sv-bar button[aria-pressed=true]{background:var(--hd);color:#fff}
+html.phone .sv-bar{flex-direction:column;align-items:stretch;margin-top:0}html.phone .sv-pr{overflow-x:auto;scrollbar-width:none;padding:2px 0}html.phone .sv-pr::-webkit-scrollbar{display:none}html.phone .sv-tilt span{flex:1}html.phone .sv-bar button{min-height:44px}html.phone .sv-tilt{gap:6px}html.phone .sv-tilt button{padding:8px 11px}
+.rs-sv .rs-info{display:grid;gap:1px}.rs-sv .rs-info b{font:700 20px/1.1 "Barlow Condensed",sans-serif}.rs-sv .rs-info span{font-size:13px;color:#c3cfdb}
+.rs-sv .nl-bm{display:none}
+.svk{position:relative;width:min(440px,78vw);height:30px}.svk>div{height:13px;border-radius:9px}.rs-key .svk>span{position:absolute;top:16px;transform:translateX(-50%);font-size:12px;margin:0;white-space:nowrap}
+.rs-key .svc{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;margin-right:10px}html.nl .nl-rbelow .rs-key .svc i{width:14px;height:14px;border-radius:4px}
+.sv-help{background:var(--pn);border-radius:18px;padding:10px 16px;box-shadow:var(--sh);max-width:720px}.sv-help[hidden]{display:none}.sv-help summary{cursor:pointer;font-weight:600;min-height:24px}.sv-help p{margin:8px 0}
