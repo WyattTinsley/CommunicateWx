@@ -205,7 +205,7 @@ def step2(h):
     del F; o.update(special(h, when))
     if h % 6 == 0:
         F = more.rain(value, where.P, *when); old = more.rain(lambda k, x: None if k[0] in "re" else value(k, x), where.P, *when)      # without the RRFS and REFS: they made freezing rain worse, and heavy rain after hour 60
-        q = np.maximum(ask("pr", F, nm("pr")) if h <= 60 else ask("prfar", old, nm("prfar")), 0) ** 2; o["q"] = q.astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hrga" if np.isfinite(F[m + "p"]).any()]); o["sum"] = {k: F[k].astype("f2") for k in more.SUM}
+        k, G = ("pr", F) if h <= 60 else ("prfar", old); q = ask(k, G, nm(k)); q = .5 * q + .5 * N(G)[:, 0] if (N := network(k)) else q; q = np.maximum(q, 0) ** 2; o["q"] = q.astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hrga" if np.isfinite(F[m + "p"]).any()]); o["sum"] = {k: F[k].astype("f2") for k in more.SUM}
         o["type"] = ask("type", old, nm("type"), (q > .02) | (np.nan_to_num(F["px3"]) > .1), np.nan).astype("f4"); o["type"] = netted(h, o["type"], F["tm3"])
     Z.clear(); return h, o
 def step(h):
