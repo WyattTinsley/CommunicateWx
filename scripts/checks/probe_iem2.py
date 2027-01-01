@@ -9,7 +9,10 @@ def get(u):
     except Exception as e: return type(e).__name__, None, None, None, "", round(time.time() - a, 1)
 n = (dt.datetime.utcnow() - dt.timedelta(minutes=30)); stamp = (n - dt.timedelta(minutes=n.minute % 5)).strftime("%Y%m%d%H%M"); B = "https://iem.weather.im"
 T = lambda layer, c="cache": [f"{B}/{c}/tile.py/1.0.0/{layer}/7/{x}/{y}.png" for x in range(33, 39) for y in range(50, 54)]
-for name, us in (("mosaic now", T("nexrad-n0q-900913")), ("mosaic 10 min ago", T("nexrad-n0q-900913-m10m")), ("mosaic 35 min ago", T("nexrad-n0q-900913-m35m")), ("US by time", T("ridge::USCOMP-N0Q-" + stamp, "c")), ("one radar, latest", T("ridge::BUF-N0B-0")), ("counties", T("uscounties", "c")), ("future", T("hrrr::REFD-F0120-0")), ("satellite", T("goes_east_conus_ch13"))):
-    for k in (1, 8):
-        with ThreadPoolExecutor(k) as ex: R = list(ex.map(get, us[:8] if k == 1 else us))
-        print("TILES", name, f"{k} at once", dict(collections.Counter(r[0] for r in R)), "slowest", max(r[5] for r in R), {r[1:5] for r in R if r[0] not in (200, 404)} and list({r[1:5] for r in R if r[0] not in (200, 404)})[:2], flush=True)
+for name, us in (("mosaic", T("nexrad-n0q-900913-m10m")), ("one radar", T("ridge::BUF-N0B-0")), ("counties", T("uscounties", "c"))):
+    left = us
+    for w in (0, 1, 2, 4):
+        time.sleep(w)
+        with ThreadPoolExecutor(6) as ex: R = list(zip(left, ex.map(get, left)))
+        left = [u for u, r in R if r[0] != 200]
+        print("TILES", name, "waited", w, "asked", len(R), "failed", len(left), flush=True)
