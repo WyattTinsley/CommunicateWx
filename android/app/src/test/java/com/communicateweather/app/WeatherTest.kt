@@ -21,7 +21,8 @@ class WeatherTest {
         val w = Weather.read("42.8,-78.8", periods(hour("2026-12-26T18:00:00-05:00", 31, "null"), hour("2026-12-26T19:00:00-05:00", 30, "80")),
             periods("""{"isDaytime":false,"temperature":22}""", """{"isDaytime":true,"temperature":35}"""),
             JSONObject("""{"features":[{"properties":{"event":"Wind Advisory","status":"Actual","messageType":"Alert","ends":null,"expires":null}},
-                {"properties":{"event":"Winter Storm Warning","status":"Actual","messageType":"Alert","ends":"2026-12-26T20:00:00-05:00","expires":null}}]}"""), now)
+                {"properties":{"event":"Winter Storm Warning","status":"Actual","messageType":"Alert","ends":"2026-12-26T20:00:00-05:00","expires":null}},
+                {"properties":{"event":"Tornado Warning","status":"Actual","messageType":"Alert","ends":"2026-12-26T21:00:00-05:00","expires":null,"parameters":{"VTEC":["/O.CAN.KBUF.TO.W.0001.000000T0000Z-261227T0200Z/"]}}}]}"""), now)
         assertEquals(listOf(30), w.hours(now).map { it.temp })   // the hour that is over is gone
         assertEquals(80, w.hours(now)[0].chance)
         assertEquals(35, w.high)
