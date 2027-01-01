@@ -119,15 +119,24 @@ def blend(R, h, v, X={}, E=None, A=None):
     if E is not None and h in NOW: o["t2"] = o["t2"] + now_fix(E, h, v)
     return {k: a.astype("f4") for k, a in o.items()}
 
-def joined(B, S, G, h, v, I=None, last=180):
+def settled(t2, t85, oro=ORO):
+    """Inches of snow on the ground for each tenth of an inch of water, for one ensemble member: how likely snow is, how fluffy, and how much melts.
+    10:1 whenever it's cold enough made the ensemble's snow about half again too much in November and December 2026 (12 runs against 7 AM snow reports).
+    This one is right on average there and in January to March 2026 (7 runs, where 10:1 was fine too)."""
+    t, a = t2 - 273.15, t85 - 273.15; hi = oro > 1200; e = lambda x: 1 / (1 + np.exp(x)); p = e((t * 1.8 - 2.3) / .9) * np.where(hi, 1, e(a / .7)); w = np.where(hi, t, np.maximum(t, a))
+    return (p * np.clip(8 - .3 * w, 3, 16) * np.clip((1.5 - t) / 1.5, .2, 1) / 10).astype("f4")
+
+def joined(B, S, G, h, v, I=None, last=180, C=None):
     """The trial's mix B with G, the average of NOAA's AI ensemble (out with the AI GFS). It counts most late in the run. Test: PROJECT_NOTES.md, "The
     global run along with the GFS". S: the single forecasts, whose mix of light and heavy amounts the precipitation keeps.
-    I: Germany's ICON, to its last hour."""
+    I: Germany's ICON, to its last hour. C: the Canadian model, which fades out from day 7 to day 9 (past that it made the mix worse)."""
     r = float(np.clip((h - 60) / 24, 0, 1)); w, t, p = (r * float(np.interp(h, (96, 192, 336), q)) for q in ((.62, .68, .74), (.3, .6, .6), (.5, .7, .75))); o = {k: (1 - w) * B[k] + w * G[n] for k, n in (("msl", "msl"), ("z5", "z500"), ("t85", "t850"))}
     o["t2"] = (1 - t) * B["t2"] + t * G["t2"]; q = (1 - p) * B["pr"] + p * G["pr"]
-    if I:
-        c = r * .3 * float(np.clip((last + 6 - h) / 30, 0, 1)); q = (1 - c) * q + c * I["pr"]
-        for k, n in (("msl", "msl"), ("z5", "z500"), ("t85", "t850"), ("t2", "t2")): o[k] = (1 - c) * o[k] + c * I[n]
+    for X, c, e, d in ((I, .3, last + 6, 30), (C, .3, 222, 48)):
+        if not X: continue
+        c = r * c * float(np.clip((e - h) / d, 0, 1)); z = c * (.8 if X is C else 1); g = c * (.55 if X is C else 1); q = (1 - g) * q + g * X["pr"]      # the Canadian model is less good at temperature and rain
+        for k, n in (("msl", "msl"), ("z5", "z500"), ("t85", "t850")): o[k] = (1 - c) * o[k] + c * X[n]
+        o["t2"] = (1 - z) * o["t2"] + z * X["t2"]
     o["pr"] = sm(pmm(sm(q, 3), [S[m]["pr"] for m in ("gfs", "aigfs")]), 3) if p else B["pr"]
     return {k: a.astype("f4") for k, a in o.items()}
 

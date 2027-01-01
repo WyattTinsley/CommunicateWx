@@ -79,7 +79,7 @@ def estimate(h):
         for k in ("msl", "z5"): C[k] = lively(C[k], o[k][M]) if h > 72 else C[k]
         e = x + (.5 + .3 * n - x) * min(2 * n, 1); q = lambda a: a / max(float(a.mean()), 1e-6); p = (1 - e) * q(B["pr"]) + e * q(A["pr"]); g = .5 * float(np.clip((h - 120) / 120, 0, 1))      # late in the run the heaviest amounts are toned down: nobody knows them that well
         C["pr"] = (1 - g) * pmm(p, o["pr"][M]) + g * p * float(o["pr"][M].mean()) if h > 48 else B["pr"]; B = C
-    if J.stage == "trial" and (A := more.saved(h, "ag")): B = model.joined(B, S, A, h, v, more.saved(h, "icon"), aicon.last(J.run))
+    if J.stage == "trial" and (A := more.saved(h, "ag")): B = model.joined(B, S, A, h, v, more.saved(h, "icon"), aicon.last(J.run), more.saved(h, "canada"))
     if h > 48 and "gfs" in S: B["pr"] = model.alive(B["pr"], S["ifs" if "ifs" in S else "gfs"]["pr"], [a["pr"] for a in S.values()])
     if J.fam and net is not None: B["pr"] = net * mine + (1 - net) * B["pr"]      # to hour 60 the rain network has the last word on where and how much
     if J.fam:                                                  # pressure, 500 mb height and 850 mb temperature: weights by lead time (more.upper)
@@ -162,9 +162,10 @@ def pick(st, stage, run):
     return None, None
 
 def helper(h): return there([mean_url(J.run, h, q) + x for q in ("sfc", "pres") for x in ("", ".idx")])      # NOAA's AI ensemble's average: about 4 h 6 min after the run time for hour 120, 4 h 31 min for 384
+def canada(h): import maps; return J.run.hour in (0, 12) and 60 < h < 222 and bool(maps.models.GDPS.ready(J.run, h))
 def beside(P, H, far=()):
     """Everything that makes the run better but must not hold it up: the extra models, precipitation type, the other maps' fields."""
-    A = [P.map_async(extra.world, far, chunksize=1), P.map_async(ptype.read, H, chunksize=1), P.map_async(extra.read, [(h, m) for h in H for m in extra.LAST if m != "aicon"], chunksize=1), P.map_async(more.read, [(h, m) for h in H for m, e in J.last.items() if h <= e] + ([(h, m) for h in H for m, e in (("gem", 384), ("ae", 360)) if h <= e] if J.fam else []) + [(h, "ag") for h in H if J.stage == "trial" and h > 60 and helper(h)] + [(h, "icon") for h in H if J.stage == "trial" and 60 < h <= aicon.last(J.run)], chunksize=1), P.map_async(air.read, [(h, m) for h in H for m in air.wanted(J.stage)], chunksize=1), P.map_async(second.read, H if J.stage == "full" else [], chunksize=1), P.map_async(extra.read, [(h, "aicon") for h in H], chunksize=1)]; b = time.time(); end = b + 1200      # Germany's last: its server can be slow
+    A = [P.map_async(extra.world, far, chunksize=1), P.map_async(ptype.read, H, chunksize=1), P.map_async(extra.read, [(h, m) for h in H for m in extra.LAST if m != "aicon"], chunksize=1), P.map_async(more.read, [(h, m) for h in H for m, e in J.last.items() if h <= e] + ([(h, m) for h in H for m, e in (("gem", 384), ("ae", 360)) if h <= e] if J.fam else []) + [(h, "ag") for h in H if J.stage == "trial" and h > 60 and helper(h)] + [(h, "icon") for h in H if J.stage == "trial" and 60 < h <= aicon.last(J.run)] + [(h, "canada") for h in H if J.stage == "trial" and canada(h)], chunksize=1), P.map_async(air.read, [(h, m) for h in H for m in air.wanted(J.stage)], chunksize=1), P.map_async(second.read, H if J.stage == "full" else [], chunksize=1), P.map_async(extra.read, [(h, "aicon") for h in H], chunksize=1)]; b = time.time(); end = b + 1200      # Germany's last: its server can be slow
     try:
         for n, x in zip(("world", "types", "extra models", "other maps", "wind, clouds and ground", "ensemble wind", "AICON"), A): x.get(timeout=max(1, end - time.time())); len(H) > 8 and print(f"  {n} read {time.time() - b:.0f} s", flush=True)
     except multiprocessing.TimeoutError: print("some extras took too long, going on without them", flush=True)
@@ -239,7 +240,7 @@ def live(st, maps, end, prefix=""):
         H = []
         reach = N.look() if N and len(R) < solo.NEAR // 6 else 999; late = (now() - J.run).total_seconds() / 3600 > LATEST
         for h in J.hours[len(R):len(R) + (8 if N and len(R) >= 8 else 4)]:      # in order: the totals need every hour before
-            if not late and (h > reach and h <= solo.NEAR or N and h > 60 and not helper(h)) or not all(out(J.run, h, m) for m in J.last): break
+            if not late and (h > reach and h <= solo.NEAR or N and h > 60 and not helper(h)) or N and J.run.hour in (0, 12) and 60 < h < 222 and (now() - J.run).total_seconds() / 3600 < 4.85 and not canada(h) or not all(out(J.run, h, m) for m in J.last): break
             H.append(h)
         if not H:                                              # waiting for the short range: meanwhile fetch what the later hours need
             F = [h for h in J.hours[len(R):] if h not in got][:4] if N else []
