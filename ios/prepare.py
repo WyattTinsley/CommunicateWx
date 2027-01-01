@@ -64,7 +64,7 @@ def sub(pattern, new, text):
 def app_script():
     """phone.js with extras.js, picks.js, forecast-tab.js, touch.js, week.js, scope.js, north.js, more.js, beach.js, sun.js, score.js, outside.js, brief.js, drive.js and canada.js inside its block, after its last function and before it starts drawing."""
     t = (SITE / "phone.js").read_text()
-    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "scope.js", "north.js", "more.js", "beach.js", "sun.js", "score.js", "outside.js", "brief.js", "drive.js", "canada.js", *(["../site/plusid.js", *(["pretend.js"] if TEST else []), "model.js"] if PLUS else [])))
+    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "../site/nexrad.js", "scope.js", "north.js", "more.js", "beach.js", "sun.js", "score.js", "outside.js", "brief.js", "drive.js", "canada.js", *(["../site/plusid.js", *(["pretend.js"] if TEST else []), "model.js"] if PLUS else [])))
     if PLUS:      # Google's and Apple's public numbers for our sign-in
         extras = "window.cwxIds=" + json.dumps({k: json.loads((SITE / "plus.json").read_text())[k] for k in ("google", "apple")}) + ";\n" + extras
     t = sub(r"(?=\n// ---- start: a town already picked)", "\n" + extras, t)
@@ -107,6 +107,9 @@ window.webkit={messageHandlers:{native:{postMessage:async o=>o.k==="push"?"0".re
     h = sub(r'(?=</head>)', f'<link rel="stylesheet" href="iphone-test.css?v={v}">\n', h)
     h = sub(r'<script src="phone\.js[^"]*"></script>', f'<script src="iphone-test.js?v={v}"></script>', h)
     add_canada(SITE, "iphone-test.")
+    lines = json.loads((SITE / "iphone-test.lines.json").read_text())   # the website's Storm view: small roads are a second file, loaded when zoomed in
+    (SITE / "radar-roads.json").write_text(json.dumps({"rd": lines.pop("rd")}, separators=(",", ":")))
+    (SITE / "radar-lines.json").write_text(json.dumps(lines, ensure_ascii=False, separators=(",", ":")))
     (SITE / "iphone-test.html").write_text(h)
     (SITE / "iphone-test.js").write_text(js)
     (SITE / "iphone-test.css").write_text(css)

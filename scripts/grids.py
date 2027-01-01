@@ -5,7 +5,7 @@ Every model, and every map in its product list, except the change maps (the brow
 name of their own below; every other map stores its own values as "x_" + map id. Hurricane model: one set per storm, named
 "x_gust@tc14l". Maps of wind speed are worked out in the browser from the two wind components.
 
-They travel inside the hour packs next to the map frames, under the made-up region "grid" ("grid/a_t2m", ...). Whoever draws
+They travel inside the hour packs, under the made-up region "grid" ("grid/a_t2m", ...). Whoever draws
 CONUS for an hour (server, fast lane or site build) also writes these, and upload, run menu and clean-up work as for any map.
 The rest of the northern hemisphere, Alaska and Hawaii included, goes under "gridnh" at half a degree, from whoever draws that hour's
 hemisphere (far_ids says which maps). The browser reads it once someone moves past the North America numbers.
@@ -63,6 +63,24 @@ def far_ids(params, more=()):
     """The numbers that also go out for the whole hemisphere: every map except the ones that only make sense or only exist over North
     America. more: maps that reach just Alaska and Hawaii (the totals)."""
     return set(ids([p for p in params if not p.get("members") and (p["id"] in more or not p.get("na") and (not p.get("only") or "nh" in p["only"]))]))
+
+def names(pid):
+    """The numbers a map's colours come from: one set, or the two parts of a wind."""
+    n = ["x_" + pid if g is _X else g for g in MAPS.get(pid, [_X])]; return n[:2] if n[0] in ("i_u", "w_u250", "w_ushr6") else n[:1]
+
+def maps_in(have, params):
+    """Which maps can be drawn from the numbers there are. have: {"grid/a_t2m": [hours], "gridnh/a_t2m": [...], "grid/x_gust@tc14l": [...]}
+    -> {map id: {region: [hours]}}; the regions are "conus" ("eu" and "ak" in those areas), "nh" and the storms. A map counts once the
+    numbers of its colours are in; its lines are extras."""
+    out = {}; home = os.environ.get("CWX_AREA") or "conus"; by = {}
+    for k, hours in have.items():
+        r, g = k.split("/", 1); g, _, storm = g.partition("@")
+        if r in ("grid", "gridnh") and len(hours): by.setdefault("nh" if r == "gridnh" else storm or home, {})[g] = set(hours)
+    for p in params:
+        for r, G in by.items():
+            h = set.intersection(*(G.get(g, set()) for g in names(p["id"])))
+            if h: out.setdefault(p["id"], {})[r] = sorted(h)
+    return out
 
 def needs(gid, byid):
     """The model fields behind one set of numbers."""

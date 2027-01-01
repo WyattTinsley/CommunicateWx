@@ -212,11 +212,12 @@ def names(hours):
     st = {s[0]: ["Our run"] + [f"Storyline {'ABC'[n]}: {share * 100:.0f}% of members are closest" for n, (_, share) in enumerate(story(s[0]) or [])] for s in SPAN if any(s[0] <= h <= s[1] for h in hours)}
     return {"lows": f, "mem24": f, "stories": st}
 def own(a):
-    pid, h, root = a; import matplotlib.pyplot as plt
+    pid, h, root = a
     try:
         for g, b in numbers(pid, h).items(): d = Path(root) / Ens.id / "grid" / g; d.mkdir(parents=True, exist_ok=True); (d / f"{h:03d}.webp").write_bytes(b)
-    except Exception as e: print("numbers", pid, h, type(e).__name__, str(e)[:150], flush=True)       # the picture still goes out
-    d = Path(root) / Ens.id / "conus" / pid; d.mkdir(parents=True, exist_ok=True); fig = {"lows": lows, "mem24": mem24, "stories": stories}[pid](h); models.to_webp(fig, d / f"{h:03d}.webp"); plt.close(fig)
+    except Exception as e: print("numbers", pid, h, type(e).__name__, str(e)[:150], flush=True)
+    if not models.PICTURES: return
+    import matplotlib.pyplot as plt; d = Path(root) / Ens.id / "conus" / pid; d.mkdir(parents=True, exist_ok=True); fig = {"lows": lows, "mem24": mem24, "stories": stories}[pid](h); models.to_webp(fig, d / f"{h:03d}.webp"); plt.close(fig)
 
 SKIP0 = set(models._SKIP_REGIONS)
 INDEX = {}                                                      # what this machine has packed so far (a live run comes in parts)
@@ -232,7 +233,8 @@ def draw(S, hours, procs=4, states=True):
     if S in (Run, Ens): S.params_only = [p["id"] for p in models.PARAMS if S is Run or p["id"] not in SKIP]
     for n in models.render_hours(S.id, work / "frames", J.run, list(hours), work / "cache", procs=procs)[:12]: print("  ", S.id, n, flush=True)
 def add_states(S):
-    """The next draw() goes over every hour again and adds what isn't there yet."""
+    """The next draw() goes over every hour again and adds what isn't there yet. Only pictures have single states."""
+    if not models.PICTURES: return
     for f in (Path(J.dir) / "maps" / "cache" / S.id / "pts").glob("*.npz"): f.unlink()
     INDEX.pop(S.id, None)
 def make(S, hours, procs=4, states=True):
@@ -244,7 +246,7 @@ def make(S, hours, procs=4, states=True):
         L = [("lows", h) for h in S.hours if h % 12 == 0] + [("mem24", h) for h in S.hours if h % 24 == 0]
         try: L += [("stories", h) for h in S.hours if h % 12 == 0 and SPAN[0][0] <= h <= SPAN[-1][1] and story(h)]
         except Exception as e: print("no storylines:", type(e).__name__, str(e)[:150], flush=True)
-        for k in range(4):                                         # the borders are downloaded once, here: four helpers at the same time spoiled each other's file (Dec 31, 2026)
+        for k in range(4 if models.PICTURES else 0):               # the borders are downloaded once, here: four helpers at the same time spoiled each other's file (Dec 31, 2026)
             try: outlines(); break
             except Exception as e: print("borders:", type(e).__name__, str(e)[:80], flush=True); _seg.clear(); time.sleep(5 * (k + 1))
         with Pool(procs) as P: P.map(own, [(p, h, str(fr)) for p, h in L], chunksize=1)

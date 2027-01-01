@@ -12,3 +12,5 @@ android/.gradle/
 android/build/
 android/app/build/
 android/app/src/main/assets/
+site/radar-lines.json
+site/radar-roads.json
