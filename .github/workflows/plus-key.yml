@@ -14,7 +14,6 @@ jobs:
           STRIPE_SECRET: ${{ secrets.PLUS_STRIPE_WEBHOOK }}
           MAIL_USER: ${{ secrets.PLUS_MAIL_USER }}
           MAIL_PASS: ${{ secrets.PLUS_MAIL_PASS }}
-          BMC_TOKEN: ${{ secrets.BMC_TOKEN }}      # Buy Me a Coffee, for the members' Sunday email (server/week.py)
           R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

@@ -5,7 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
-- **The Week Ahead can send itself, switched off.** The server can now keep the member list up to date from Buy Me a Coffee, give each member a private page for their name and town, and send everyone their own copy on Sunday (server/week.py, week.html). Nothing is sent until it is switched on.
+- **The Week Ahead sends itself.** Buy Me a Coffee tells the server when someone joins or cancels, each member gets a private page for their name and town, and everyone gets their own copy on Sunday (server/week.py, week.html). An issue only goes out once Wyatt has said yes to it.
 - **Memberships on Home and Pricing:** the $3 a month Supporter and $5 a month The Week Ahead memberships are now listed on both pages, separate from Plus. The buttons open Buy Me a Coffee.
 - **Our 16-day model, rain after day 5:** rain stays attached to its lows and fronts again. A step added last night to place it better was folding it into hooks and stray heavy spots.
 - **Our AI ensemble, two new maps:** the chance of at least 1 inch and of at least 2 inches of rain (or melted snow) in 6 hours, for the first 60 hours over the lower 48. On 100 past runs the network hadn't seen, the percentages matched what fell: places given about 34% for 1 inch got it 36% of the time. The 2 inch map stops at 40%, because higher numbers didn't hold up.

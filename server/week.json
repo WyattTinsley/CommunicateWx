@@ -1,6 +1,7 @@
 {
-  "on": false,
-  "month": 4,
+  "on": true,
+  "level": "The Week Ahead",
   "page": "https://communicatewx.com/week.html",
+  "hook": "https://alerts.communicatewx.com:8443/v1/week/bmc/",
   "report": "communicatewx@gmail.com"
 }

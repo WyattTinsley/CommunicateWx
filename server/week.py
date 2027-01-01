@@ -1,8 +1,9 @@
 """The Week Ahead: the members' Sunday email, sent by itself. OFF until server/week.json says "on": true; while it is off every /v1/week/ address answers 404, no list is fetched and nothing is sent.
 
 It runs inside alerts.py, next to Plus (server/plus.py), and uses Plus's private database (so its encrypted backup too) and Plus's email sign-in.
-  1. Every hour it asks Buy Me a Coffee who the active members are: new ones are added, cancelled ones stop getting the email. Needs the secret BMC_TOKEN, sent with server/plus_key.py.
-     Only plans of at least "month" dollars a month count, because the $3 Supporter plan doesn't include the email.
+  1. Buy Me a Coffee tells it about every membership that starts, changes, pauses or is cancelled (their "webhook"). The address they use ends in a key made from the one GitHub and this server share,
+     so nobody else can add a member. The server emails that address to "report" once; Wyatt pastes it in at Buy Me a Coffee. Only "level" counts, because the $3 Supporter plan doesn't include the email.
+     Members from before that are read once from Buy Me a Coffee's own notices in our inbox.
   2. A new member gets one welcome with their own private link to week.html, where they type their first name and town.
   3. When an issue for today (or yesterday) is in server/week-issue.bin, every member gets their own copy, once. A day's limit keeps us under Gmail's 500; the rest goes out the next day.
   4. A short report with numbers only goes to "report".
@@ -10,14 +11,14 @@ The issue: python server/week.py seal FOLDER     FOLDER has issue.json and the p
 Putting that file on main IS sending it, so only do that for a Sunday Wyatt has said yes to.
 
 Kept: the membership's number, email, first name, town and its map position, and which issues were sent. Names, emails and towns never go in a log, a report or this repo.
+  /v1/week/bmc/KEY     Buy Me a Coffee's messages
   /v1/week/me {"key"}     /v1/week/save {"key", "name", "town", "st", "lat", "lon"}     /v1/week/stop {"key", "stop"}
 Tests: python server/test_week.py"""
-import datetime as dt, io, json, math, pathlib, re, secrets, smtplib, ssl, sys, threading, time, urllib.request, zipfile, zoneinfo
+import datetime as dt, email, email.policy, hashlib, hmac, html, imaplib, io, json, math, pathlib, re, secrets, smtplib, ssl, sys, threading, time, urllib.request, zipfile, zoneinfo
 from email.message import EmailMessage
 import alerts_key, plus, week_mail
 
 HERE = pathlib.Path(__file__).parent
-API = "https://developers.buymeacoffee.com/api/v1/subscriptions?status=active&page="
 DAY = 86400; MAILS_DAY = 300; PACE = 1.5; TRIES = 3; KEEP = 60 * DAY      # sign-in codes share Gmail's limit, so this stays well under it
 ET = zoneinfo.ZoneInfo("America/New_York")
 LOCK = threading.Lock()
@@ -37,44 +38,62 @@ class NotYet(Exception):
 class Week:
     def __init__(self, p, c, state):
         self.p, self.c, self.run, self.lock = p, c, p.run, pathlib.Path(state) / "alerts-lock.pem"
-        for t in ("member(id TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT, town TEXT, lat REAL, lon REAL, link TEXT UNIQUE, at INTEGER, gone INTEGER, stop INTEGER DEFAULT 0, welcome INTEGER DEFAULT 0)",
+        for t in ("member(id TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT, town TEXT, lat REAL, lon REAL, link TEXT UNIQUE, at INTEGER, seen INTEGER DEFAULT 0, gone INTEGER, stop INTEGER DEFAULT 0, welcome INTEGER DEFAULT 0)",
                   "weeksent(issue TEXT, email TEXT, state TEXT, tries INTEGER DEFAULT 0, PRIMARY KEY(issue, email))", "weeknote(what TEXT PRIMARY KEY, at INTEGER)"): self.run("CREATE TABLE IF NOT EXISTS " + t)
 
     # ---- who is a member
-    def fetch(self, n):
-        q = urllib.request.Request(API + str(n), headers={"Authorization": "Bearer " + self.p.conf["coffee"], "Accept": "application/json", "User-Agent": "CommunicateWeather/1.0"})
-        with urllib.request.urlopen(q, timeout=30) as r: return json.loads(r.read())
+    def key(self): return hmac.new(self.p.conf["files"].encode(), b"week bmc", hashlib.sha256).hexdigest()[:40]
 
-    def members(self):
-        """{membership number: (email, first name)}. Anything that doesn't look like a whole list raises, and the old list stays."""
-        out = {}; n = last = 1
-        while n <= last:
-            j = self.fetch(n); rows = j.get("data")
-            if not isinstance(rows, list): raise ValueError("no list, only: " + ", ".join(sorted(map(str, j))[:20]))
-            last = min(int(j.get("last_page") or 1), 200); n += 1
-            for r in rows:
-                miss = [k for k in ("subscription_id", "payer_email", "subscription_coffee_price", "subscription_duration_type") if r.get(k) in (None, "")]
-                if miss: raise ValueError("missing " + ", ".join(miss) + "; it has " + ", ".join(sorted(r)))      # names of fields only, never what is in them
-                a = float(r["subscription_coffee_price"]) * int(r.get("subscription_coffee_num") or 1) / (12 if str(r["subscription_duration_type"]).lower().startswith("y") else 1)
-                if a >= self.c["month"]: out[str(r["subscription_id"])] = (self.p.email(r["payer_email"]), first(str(r.get("payer_name") or "").split(" ")[0]))
-        return out
+    def add(self, i, mail, name, welcome):
+        self.run("INSERT OR IGNORE INTO member(id, email, name, link, at, welcome) VALUES(?,?,?,?,?,?)", i, mail, name, secrets.token_urlsafe(24), int(time.time()), welcome)
 
-    def sync(self):
-        M = self.members(); now = int(time.time()); new = not self.run("SELECT 1 FROM member LIMIT 1")
+    def event(self, j):
+        """One message from Buy Me a Coffee. They can come late or twice: an older one never undoes a newer one."""
+        if not str(j["type"]).startswith("membership."): return
+        if j["live_mode"] is not True:
+            if self.note("test", 600): threading.Thread(target=self.tell, args=("Buy Me a Coffee's test message arrived\n\nThe connection works. New members are added from now on.",), daemon=True).start()
+            return
+        d = j["data"]; miss = [k for k in ("id", "supporter_email", "membership_level_name", "status", "current_period_end") if d.get(k) in (None, "")]
+        if miss: raise ValueError("missing " + ", ".join(miss) + "; it has " + ", ".join(sorted(d)))      # names of fields only, never what is in them
+        i, mail, now, at = str(d["id"]), self.p.email(d["supporter_email"]), int(time.time()), int(j["created"]); end = int(d["current_period_end"])
+        over = d["status"] != "active" or str(d.get("canceled")).lower() == "true" or str(d.get("cancel_at_period_end")).lower() == "true" or j["type"] in ("membership.cancelled", "membership.paused")
+        gone = now if d["membership_level_name"].strip().lower() != self.c["level"].lower() else max(now, end) if over else None      # someone who cancels still gets what they paid for
         with self.p.lock:
-            for i, (mail, name) in M.items():
-                self.run("INSERT OR IGNORE INTO member(id, email, name, link, at, welcome) VALUES(?,?,?,?,?,?)", i, mail, name, secrets.token_urlsafe(24), now, int(new))      # the ones from before this was switched on were welcomed by hand
-                self.run("UPDATE member SET email=?, gone=NULL WHERE id=?", mail, i)
-            for (i,) in self.run("SELECT id FROM member WHERE gone IS NULL"):
-                if i not in M: self.run("UPDATE member SET gone=? WHERE id=?", now, i)
-            self.run("DELETE FROM member WHERE gone<?", now - KEEP); self.run("DELETE FROM weeksent WHERE email NOT IN (SELECT email FROM member)")
-        return len(M)
+            old = self.run("SELECT seen FROM member WHERE id=?", i)
+            if old and at < old[0][0]: return
+            if not old:
+                if gone and gone <= now: self.run("DELETE FROM member WHERE id=?", "inbox " + mail); return
+                n = str(d.get("supporter_name") or "").split(" ")[0]; self.add(i, mail, "" if n == "Someone" else first(n), 0)
+                was = self.run("SELECT name, town, lat, lon, stop, welcome FROM member WHERE id=?", "inbox " + mail)      # the same person, known from the inbox until now: keeps their link's settings
+                if was: link = self.run("SELECT link FROM member WHERE id=?", "inbox " + mail)[0][0]; self.run("DELETE FROM member WHERE id=?", "inbox " + mail); self.run("UPDATE member SET name=?, town=?, lat=?, lon=?, stop=?, welcome=?, link=? WHERE id=?", *was[0], link, i)
+            self.run("UPDATE member SET email=?, gone=?, seen=? WHERE id=?", mail, gone, at, i)
 
-    def active(self): return self.run("SELECT email, MAX(name), MAX(town), MAX(lat), MAX(lon), MAX(link), MIN(welcome) FROM member WHERE gone IS NULL AND stop=0 GROUP BY email ORDER BY MIN(at), email")
+    def inbox(self):
+        """The members from before Buy Me a Coffee was connected, from its "You have a new member!" emails. They were welcomed by hand. Reads only those emails and changes nothing."""
+        n = 0
+        with imaplib.IMAP4_SSL("imap.gmail.com", timeout=60) as m:
+            m.login(self.p.conf["mail_user"], self.p.conf["mail_pass"])
+            if m.select("INBOX", readonly=True)[0] != "OK": raise OSError("inbox")
+            for k in m.search(None, 'FROM "hello@buymeacoffee.com" SUBJECT "You have a new member"')[1][0].split(): n += self.notice(m.fetch(k, "(BODY.PEEK[])")[1][0][1])
+        return n
+    def notice(self, raw):
+        m = email.message_from_bytes(raw, policy=email.policy.default); proof = (m.get_all("Authentication-Results") or [""])[0]      # the topmost one is Gmail's own
+        if not proof.strip().startswith("mx.google.com") or not re.search(r"dkim=pass[^;]*@buymeacoffee\.com", proof): return 0
+        b = m.get_body(("html", "plain")); t = " ".join(html.unescape(re.sub(r"<(style|script|head).*?</\1>|<[^>]+>", " ", b.get_content(), flags=re.S | re.I)).split())
+        x = re.search(r"new member\.? (.{0,80}?) ?([^\s<>()]+@[^\s<>()]+) " + re.escape(self.c["level"]) + r"\b", t, re.I)
+        if not x: return 0
+        mail = self.p.email(x[2])
+        if self.run("SELECT 1 FROM member WHERE email=?", mail): return 0
+        n = x[1].split(" ")[0]; self.add("inbox " + mail, mail, "" if n == "Someone" else first(n), 1); return 1
+
+    def clean(self):
+        self.run("DELETE FROM member WHERE gone<?", int(time.time()) - KEEP); self.run("DELETE FROM weeksent WHERE email NOT IN (SELECT email FROM member)")
+
+    def active(self): return self.run("SELECT email, MAX(name), MAX(town), MAX(lat), MAX(lon), MAX(link), MIN(welcome) FROM member WHERE (gone IS NULL OR gone>?) AND stop=0 GROUP BY email ORDER BY MIN(at), email", int(time.time()))
 
     # ---- the member's own page
     def who(self, j):
-        r = self.run("SELECT email, name, town, stop FROM member WHERE link=? AND gone IS NULL", j["key"]) if isinstance(j.get("key"), str) else []
+        r = self.run("SELECT email, name, town, stop FROM member WHERE link=? AND (gone IS NULL OR gone>?)", j["key"], int(time.time())) if isinstance(j.get("key"), str) else []
         if not r: raise No(404, "link")
         return r[0]
     def me(self, j): r = self.who(j); return {"name": r[1] or "", "town": r[2] or "", "stop": bool(r[3])}
@@ -108,7 +127,7 @@ class Week:
         self.run("INSERT INTO mail VALUES('week',?)", int(time.time()))
 
     def tell(self, text):
-        try: self.mail(self.c["report"], "The Week Ahead: " + text.split("\n")[0], text)
+        try: self.mail(self.c["report"], "The Week Ahead: " + text.split("\n")[0], text); return True
         except Exception as x: log("the report couldn't be sent, failed:", type(x).__name__)
 
     def page(self, link): return self.c["page"] + "#" + link
@@ -155,14 +174,20 @@ class Week:
 
     def step(self):
         """Every 10 minutes."""
-        if self.p.conf.get("coffee") and self.note("sync", 3500):
-            try:
-                n = self.sync(); self.run("DELETE FROM weeknote WHERE what='broken'")
-                if self.note("first"): self.tell(f"the member list works, {n} members\n\nBuy Me a Coffee's list was read without trouble.")
-            except Exception as x:
-                why = str(x) if type(x) is ValueError else f"{type(x).__name__} {getattr(x, 'code', '')}"; log("the member list couldn't be read, failed:", why[:300])
-                if self.note("broken", DAY): self.tell(f"the member list couldn't be read\n\nThe old list is still used. {why[:600]}")
+        for what, do in (("address", self.address), ("inbox", self.seed)):
+            if not self.run("SELECT 1 FROM weeknote WHERE what=?", what) and do(): self.note(what)
+        self.clean()
         self.welcome(); self.send()
+
+    def address(self):
+        return self.tell(f"one address to paste into Buy Me a Coffee\n\n1. Open https://studio.buymeacoffee.com/webhooks, scroll to Webhooks at the bottom and press Create.\n2. Paste this address:\n\n{self.c['hook']}{self.key()}\n\n3. Choose all the membership events, and save.\n4. Press Send test event there. An email here will say it arrived.\n\nKeep this address to yourself: whoever has it can add members.")
+    def seed(self):
+        try: n = self.inbox()
+        except Exception as x:
+            log("the inbox couldn't be read, failed:", type(x).__name__)
+            if self.note("no inbox"): self.tell("the earlier members couldn't be read from the inbox\n\nNew ones are still added by Buy Me a Coffee.")
+            return False
+        self.tell(f"{n} earlier member{'' if n == 1 else 's'} found in the inbox"); return True
 
 # ------------------------------------------------------------------ the sealed issue
 def unpack(b):
@@ -198,9 +223,16 @@ def post(web, state):
     what = web.path[len("/v1/week/"):]
     try:
         w = now(state)
-        if not w or what not in LIMIT: raise No(404, "off")
+        bmc = bool(w) and what.startswith("bmc/") and hmac.compare_digest(what[4:].encode(), w.key().encode())
+        if not w or not (bmc or what in LIMIT): raise No(404, "off")
         n = int(web.headers.get("Content-Length", 0))
-        if not 0 < n <= 4096: raise No(413, "size")
+        if not 0 < n <= (65536 if bmc else 4096): raise No(413, "size")
+        if bmc:
+            try: w.event(json.loads(web.rfile.read(n)))
+            except (ValueError, KeyError, TypeError, AttributeError, No) as x:      # answered with a yes all the same: too many noes and Buy Me a Coffee stops telling us
+                log("a message from Buy Me a Coffee wasn't understood, failed:", type(x).__name__)
+                if w.note("odd", DAY): threading.Thread(target=w.tell, args=("a message from Buy Me a Coffee wasn't understood\n\nA member may be missing. " + (str(x)[:600] if str(x).startswith("missing") else type(x).__name__),), daemon=True).start()
+            return plus.answer(web, 200, {})
         if web.busy(LIMIT[what], f"week {what} "): raise No(429, "wait")
         plus.answer(web, 200, getattr(w, what)(json.loads(web.rfile.read(n))))
     except No as x: plus.answer(web, x.code, {"no": x.why})
