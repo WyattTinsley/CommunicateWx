@@ -5,13 +5,10 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
-<<<<<<< HEAD
 - **New test model, CW One AI:** four neural networks (ArchesWeather, free for anyone to use) make a whole 10-day forecast once a day from the Euro's 00Z map, with no GFS or Euro forecast mixed in. It's on the Models page with pressure, 500 mb, vorticity, 850 mb temperature and jet stream maps. One map a day, no rain or snow, and no near-ground temperature until that is checked against stations. Scores and limits are on the CW One page (scripts/blend/net.py, net.yml).
-=======
 - **The website looks less like a template.** Home opens with the iPhone app beside the real satellite picture, then your town with the week as a small chart, a wide live radar, and your town's own hourly temperature line where an example picture used to be. The second row of page buttons is gone (they are in the top bar and the footer). Weather icons are our own drawings instead of emoji, on every page. Cards have a thin line instead of a shadow, readings sit on lines instead of each in its own bubble, and the text is a little bigger. "Fog and Fog/Mist" now says "Fog".
 - **Storm view on the website's Radar page:** it takes the place of "Nearest radar". The page now draws each NWS radar's own scans itself, every 250-meter piece with clean edges, on a dark map of our own sharp lines. Six products (reflectivity at four beam heights, precip type, velocity, correlation, rain total, storm tops), storm tracks, and a live readout under the mouse or finger. Side by side views use it too. US radar looks the same as before.
 - **App, sharper Storm view** (next app version, and the hidden test page now): drawn at the iPhone's full screen sharpness, with cleaner edges, stronger colors, thinner map lines and quieter ground clutter.
->>>>>>> origin/main
 - **The classic maps are gone:** every model map on the site is now the interactive one, on older browsers too, and the pictures on shared map links come from the same maps. No map was dropped. New hours come out faster because the old pictures are no longer drawn.
 - **Memberships on Home and Pricing:** the $3 a month Supporter and $5 a month The Week Ahead memberships are now listed on both pages, separate from Plus. The buttons open Buy Me a Coffee.
 - **Our 16-day model, rain after day 5:** rain stays attached to its lows and fronts again. A step added last night to place it better was folding it into hooks and stray heavy spots.
