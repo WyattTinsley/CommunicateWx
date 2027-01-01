@@ -52,6 +52,25 @@ def euro_ai(d, h):
         q = json.loads(l); p = q["param"]; lv = str(q.get("levelist", "")); k = p if p in ("tp", "sf") else {"2t": "t2", "2d": "d2"}.get(p) or (p + lv if p in ("t", "q") and q["levtype"] == "pl" and lv in ("925", "850", "700") else None)
         if k and k not in o: o[k] = get(u + ".grib2", (q["_offset"], q["_offset"] + q["_length"] - 1))
     return o
+EURO = False      # is the regular Euro (IFS) in this version? It's out 6 h 30 min after 06Z and 18Z, in time for "now", and 7 h 35 min after 00Z and 12Z: too late
+def euro(d, h):
+    """The Euro's temperature, dew point, wind, gust and pressure, or nothing when it can't be read: our forecast stands without it."""
+    try:
+        u = ec_url(d, h, "ifs", "fc"); o = {}; K_ = {"2t": "t2", "2d": "d2", "10u": "u", "10v": "v", "10fg": "gu", "msl": "msl"}
+        for q in map(json.loads, get(u + ".index").decode().strip().split("\n")):
+            k = K_.get(q["param"])
+            if k and q["levtype"] == "sfc" and k not in o: o[k] = where.coarse(get(u + ".grib2", (q["_offset"], q["_offset"] + q["_length"] - 1)))
+        return {"n_" + k: v - 273.15 if k in ("t2", "d2") else v / 100 - 1000 if k == "msl" else v for k, v in o.items()} if {"t2", "d2", "u", "v", "msl"} <= set(o) else {}
+    except Exception as e: print("  no Euro for hour", h, type(e).__name__, str(e)[:80], flush=True); return {}
+def nudge(own, F, h, get=None):
+    """Our temperature, dew point, wind and gust moved by what the Euro still adds (small trees on what our own had wrong). 282 runs since August 13 2026, dates left
+    out, miss smaller on days 3 and 4: temperature 2.2%, dew point 2.5%, wind 1.9%, gusts 2.8%. Days 1 and 2: 0.4 to 1.5%. Rain didn't gain."""
+    z = get or value
+    if z("n_t2", h) is None: return
+    n = {"t2": z("n_t2", h), "d2": z("n_d2", h), "ws": np.hypot(z("n_u", h), z("n_v", h)), "gust": z("n_gu", h)}; n["gust"] = np.full_like(n["t2"], np.nan) if n["gust"] is None else n["gust"]
+    G = dict(n_t2=n["t2"], n_d2=n["d2"], n_ws=n["ws"], n_gu=n["gust"], n_msl=z("n_msl", h), lead=np.full_like(n["t2"], h), **{k: F[k] for k in ("oro", "land", "gx", "gy", "cy")})
+    for k, q in (("t2", "t"), ("d2", "d"), ("ws", "s"), ("gust", "g")):
+        m = F[q + "m"]; X = {**G, "n_own": n[k] - own[k], "n_mean": n[k] - m, "add": own[k] - m, "own": own[k]}; own[k] = own[k] + ask("eu" + k, X, learned("eu" + k).feature_name())
 
 class Place:
     """Where our grid's points are on the other grids, and what the ground is like there."""
@@ -118,6 +137,7 @@ def read2(h, f):
             for q, v in (more.around(m, k, grid(b), lambda x: x[where.i, where.j].astype("f4"), where.oro) if m in "hre" else {k: where.coarse(b)}).items():
                 u = U.get(f"{m}_{q}")
                 if u: o[f"{m}_{q}"] = more.small(f"{m}_{q}", v if u == "all" else v[half])
+    if EURO and some: o.update(euro(run, h))
     np.savez(f + ".t.npz", **o); os.replace(f + ".t.npz", f)
 def value(k, h):
     if h not in Z: Z[h] = {"": np.load(f"{DIR}/in{h}.npz")}
@@ -170,6 +190,7 @@ def step2(h):
         if value(m + "_t2", h) is None or (m == "r" and h < 48): continue
         o.update({f"c_{m}_{k}": -F[m + q] for k, q in (("t2", "t"), ("d2", "d"), ("ws", "s"), ("gust", "g"))})
     own = {k: F[q + "m"] + ask(k, F, nm(k)) for k, q in (("t2", "t"), ("d2", "d"), ("ws", "s"), ("gust", "g"))}
+    if EURO: nudge(own, F, h)
     for k, q, *w in (("ws", "s", 10, 10, 18), ("gust", "g", 20, 12, 30)): own[k] = lean(own[k], F[q + "m"] + ask(k + "hi", F, nm(k + "hi"), own[k] > (2.5 if k == "ws" else 4)), h, *w)
     for k in o: o[k] = (o[k] + own[k.split("_")[2]]).astype("f4")
     del F; o.update(special(h, when))
@@ -362,7 +383,7 @@ def radar(r, p, H):
 def make(new=0, seen=0):
     """({hour: fields} for hours 1 to 48, hours to the newer HRRR run in it or 0). new, seen: from newest()."""
     b = time.time(); say = lambda x: print(f"  {x} {time.time() - b:.0f} s", flush=True)
-    done = f"{DIR}/trees"; W = get_context("fork").Process(target=lambda: open(done, "w").write(str(quicktrees.translate([f"{DATA}hr-{k}-{s}.txt.gz" for s in {SET, *(["h"] if new else [])} for k in TREES + SPECIAL * ("r" in s) + ("op6e",) * (s == "hgrea")], 2)))); W.start()
+    done = f"{DIR}/trees"; W = get_context("fork").Process(target=lambda: open(done, "w").write(str(quicktrees.translate([f"{DATA}hr-{k}-{s}.txt.gz" for s in {SET, *(["h"] if new else [])} for k in TREES + SPECIAL * ("r" in s) + ("op6e",) * (s == "hgrea") + ("eut2", "eud2", "euws", "eugust") * EURO * (s == SET)], 2)))); W.start()
     with Pool(4, feeds.fresh) as P: P.map(read, range(1, LAST + 1), chunksize=1)
     say("read"); W.join(); say(f"trees ready, {open(done).read() if os.path.exists(done) else 'none'} translated")
     with Pool(2) as P: C = dict(P.map(step, range(3, LAST + 1, 3), chunksize=1))
@@ -503,7 +524,7 @@ def wanted(name, r, t):
     """The versions a start by name stands for. The ones without the RRFS and REFS are only for when those are missing."""
     late = (t - r).total_seconds() / 3600; return {"hg": ["hgre"] + ["hg"] * (late > 4.4), "hga": ["hgrea"] + ["hga"] * (late > 5.9), "": [s for s in SETS if (s != "hg" or late > 4.4) and (s != "hga" or late > 5.9)]}.get(name, [name])
 def main():
-    global run, where, SET, DIR
+    global run, where, SET, DIR, EURO
     from run import Store, now
     a = sys.argv[1:] + ["", "", ""]; st = None
     if os.environ.get("R2_ENDPOINT"): st = Store(a[1]); st.p = a[1] + "aimodel-hr/"
@@ -517,8 +538,8 @@ def main():
     run, stage = todo; reach(trees(stage)); DIR = os.environ.get("BLEND_DIR") or f"/tmp/aimodel/{run:%Y%m%d%H}-hr-{stage}"; os.makedirs(f"{DIR}/out", exist_ok=True); b = time.time(); print("making", run, stage, flush=True); where = Place(run)
     if stage != "h":
         import icenet; from types import SimpleNamespace; icenet.J = SimpleNamespace(dir=DIR, run=run); icenet.fetch()
-    part = int(os.environ.get("PART") or 0); fresh = [int(x) for x in os.environ["FRESH"].split(",")] if os.environ.get("FRESH") else newest(); print("newest HRRR and readings, hours after the run:", *fresh, flush=True); parts = ask_help(st, a[1], stage, fresh) if st and not part else []
-    T, new = make(*fresh); print("made", round(time.time() - b), "s", flush=True)
+    part = int(os.environ.get("PART") or 0); fresh = [int(x) for x in os.environ["FRESH"].split(",")] if os.environ.get("FRESH") else [*newest(), int(trees(stage) == "hgrea" and bool(feeds.there([ec_url(run, h, "ifs", "fc") + ".index" for h in (3, 84)])))]; EURO = len(fresh) > 2 and bool(fresh[2]); print("newest HRRR and readings, hours after the run:", *fresh[:2], "with the regular Euro" if EURO else "without the regular Euro", flush=True); parts = ask_help(st, a[1], stage, fresh) if st and not part else []
+    T, new = make(*fresh[:2]); print("made", round(time.time() - b), "s", flush=True)
     if st and not part and stage != "now":
         try: share(st, T, stage)
         except Exception as e: print("not left for the 16-day run:", type(e).__name__, str(e)[:150], flush=True)
