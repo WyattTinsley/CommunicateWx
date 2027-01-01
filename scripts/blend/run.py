@@ -15,7 +15,7 @@ import multiprocessing; from multiprocessing import Pool
 multiprocessing.set_start_method("fork"); os.environ.setdefault("OMP_NUM_THREADS", "1")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from feeds import *
-import aicon, air, extra, lock, model, more, ptype, rainnet, recent, second, solo, towns
+import aicon, air, extra, icenet, lock, model, more, ptype, rainnet, recent, second, solo, towns
 from model import blend, bias, pmm, sm
 WT = np.cos(np.deg2rad(LAT))[:, None]; STAGES = ("early", "live", "trial", "first", "full"); FMOD = ("gfs", "ifs", "aifs")
 now = lambda: datetime.now(timezone.utc).replace(tzinfo=None)
@@ -190,7 +190,7 @@ def main():
     a = sys.argv[1:] + ["", "", ""]; run = datetime.strptime(a[1], "%Y%m%d%H") if a[1] else None; st = Store(a[2]) if os.environ.get("R2_ENDPOINT") else None
     stage, run = pick(st, a[0], run)
     if not stage: print("nothing due"); return
-    lost = False; J = Job(stage, run); print("making", stage, run, flush=True); import maps, score, team; maps.J = more.J = air.J = extra.J = ptype.J = second.J = rainnet.J = J; solo.begin(J); t = time.time(); shown = False
+    lost = False; J = Job(stage, run); print("making", stage, run, flush=True); import maps, score, team; maps.J = more.J = air.J = extra.J = ptype.J = second.J = rainnet.J = icenet.J = J; solo.begin(J); t = time.time(); shown = False
     if st:
         try: import learn; learn.fresh(st, f"{J.dir}/learned")  # what it learned from its own misses since (once a month)
         except Exception as e: model.NEW = None; model.learned.cache_clear(); print("using the models in the repo:", type(e).__name__, str(e)[:100], flush=True)
@@ -203,7 +203,7 @@ def main():
                 if m != ["Euro AI ensemble"]: raise SystemExit(f"still not out after 170 minutes: {m}")
                 J.fam = (0,); print("going on without the Euro AI ensemble", flush=True); break
             print(f"{now():%H:%M}Z waiting for", m, flush=True); time.sleep(60)
-        t = time.time()
+        t = time.time(); icenet.fetch()
         with Pool(4, fresh) as P:
             P.map(read, J.hours, chunksize=1); print("read", round(time.time() - t), "s", flush=True); extra.readings()
         with Pool(10, fresh) as P: beside(P, J.hours, list(extra.WORLD))
