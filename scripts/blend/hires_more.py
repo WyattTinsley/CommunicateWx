@@ -166,14 +166,14 @@ class Network:
         with np.load(f) as z: s.z = {k: z[k].astype("f4") if z[k].dtype == "f2" else z[k] for k in z.files}
         s.names = [str(k) for k in s.z["names"]]; s.minus = dict(s.z["minus"].tolist()); s.minus.update({k: "oro" for k in ("oro5", "oro15", "oro41", "oromax", "oromin") if k in s.names}); s.root = set(s.z["root"].tolist())
         s.nets = [[(s.z[f"W{a}_{b}"], s.z[f"b{a}_{b}"]) for b in range(9) if f"W{a}_{b}" in s.z] for a in range(9) if f"W{a}_0" in s.z]
-    def __call__(s, F, step=100000):
+    def __call__(s, F, step=2500):
         n = len(F[s.names[0]]); return np.concatenate([s.part(F, slice(i, i + step)) for i in range(0, n, step)])
     def part(s, F, j):
         X = np.stack([(lambda v: np.sqrt(np.maximum(v, 0)) if i in s.root else v - F[s.minus[k]][j] if k in s.minus else v)(F[k][j]) for i, k in enumerate(s.names)], 1).astype("f4"); hole = ~np.isfinite(X)
         X = np.clip((X - s.z["mu"]) / s.z["sd"], -6, 6); X[hole] = 0; X = np.concatenate([X, hole[:, s.z["holes"]].astype("f4")], 1) if s.z["holes"].size else X; out = 0
         for L in s.nets:
             h = X
-            for W, b in L[:-1]: h = h @ W + b; h = np.where(h > 0, h, .05 * h)
+            for W, b in L[:-1]: h = h @ W; h += b; np.maximum(h, .05 * h, out=h)
             h = h @ L[-1][0] + L[-1][1]; out = out + (1 / (1 + np.exp(-h)) if "odds" in s.z else h) / len(s.nets)
         return out * s.z["scale"]
 # ---- snowfall: the steps before and after, and the odds of a big one
