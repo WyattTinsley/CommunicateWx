@@ -128,7 +128,7 @@ PARAMS = [
     P("snow_kuch", "Surface · Winter", "Total Snowfall (Kuchera)", "in", ["snow_kuch"], lambda f: f["snow_kuch"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("snow_hi24", "Surface · Winter", "24 hr Snowfall, High End (1 in 10 Chance of More)", "in", ["snow_hi24"], lambda f: f["snow_hi24"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     *[P(f"ps{n}_24", "Surface · Winter", f'Chance of {n}"+ Snow in 24 Hours', "%", [f"ps{n}_24"], (lambda k: lambda f: f[k] * 100)(f"ps{n}_24"), lv(10, 100, 10), ramp(CH_SNOW, lv(10, 100, 10)), extend="max") for n in (3, 6, 12)],
-    *[P(f"p{k}_24", "Surface · Winter", f"Chance of {lab} in 24 Hours", "%", [f"p{k}_24"], (lambda k: lambda f: f[k] * 100)(f"p{k}_24"), [5] + lv(10, 100, 10), ramp(c, [5] + lv(10, 100, 10)), extend="max") for k, lab, c in (("fz", "Freezing Rain", CH_ICE), ("pl", "Sleet", CH_SLEET))],
+    *[P(f"p{k}_24", "Surface · Winter", f"Chance of {lab} in 24 Hours" + " (East of the Rockies)" * (k == "pl"), "%", [f"p{k}_24"], (lambda k: lambda f: f[k] * 100)(f"p{k}_24"), [5] + lv(10, 100, 10), ramp(c, [5] + lv(10, 100, 10)), extend="max") for k, lab, c in (("fz", "Freezing Rain", CH_ICE), ("pl", "Sleet", CH_SLEET))],
     P("snow24", "Surface · Winter", "24 hr Snowfall (10:1)", "in", ["snow24"], lambda f: f["snow24"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("snow6", "Surface · Winter", "6 hr Snowfall (10:1)", "in", ["snow6"], lambda f: f["snow6"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("snow7d", "Surface · Winter", "7 Day Snowfall (10:1)", "in", ["snow7d"], lambda f: f["snow7d"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),

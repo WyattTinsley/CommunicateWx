@@ -453,7 +453,7 @@ def make(new=0, seen=0):
             c = kind(C[e - 6]["type"] if e > 6 else None, ty, (h - e + 6) / 6, t); frz = c == 2; wetp = p > .1; tot = tot + p; snow = snow + sn * 2.54; ice = ice + p * frz
             T[h] = keep(h, dict(t2m=t, d2m=d, gust=g, u10=u, v10=v, msl=base("msl", h), refc=r, z500=base("z5", h), z1000=base("z10", h), **(shown(C, h) if "r" in SET else {"cape": z("h_cape", h)}), apcp=6 * p, apcp1=p, crain=(c == 0) & wetp, csnow=(c == 1) & wetp, cfrzr=(c == 2) & wetp, cicep=(c == 3) & wetp, qpf_tot=tot, snow_ai=snow, frzr_tot=ice, **plain))
         if e in O:
-            day = sum(S6[x] for x in w4(e)); T[e].update(keep(e, dict(snow24_ai=day * 2.54, snow_hi24=np.maximum(O[e]["hi"], day) * 2.54, **{f"ps{n}_24": O[e][f"p{n}"] for n in (3, 6, 12)}, **({f"p{k[1:]}_24": more.ice(k, np.stack([C[x][k] for x in w4(e)])) for k in more.ICE} if "r" in SET else {}))))
+            day = sum(S6[x] for x in w4(e)); T[e].update(keep(e, dict(snow24_ai=day * 2.54, snow_hi24=np.maximum(O[e]["hi"], day) * 2.54, **{f"ps{n}_24": O[e][f"p{n}"] for n in (3, 6, 12)}, **({f"p{k[1:]}_24": more.ice(k, np.stack([C[x][k] for x in w4(e)]), where.lon) for k in more.ICE} if "r" in SET else {}))))
         for h in hrs:
             Z.pop(h - 1, None)
             if h > 1: os.remove(f"{DIR}/in{h - 1}.npz")

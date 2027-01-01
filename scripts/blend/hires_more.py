@@ -228,11 +228,11 @@ def types(T, N, t, set_):
     p = np.exp(z - z.max(1, keepdims=True)); p = p / p.sum(1, keepdims=True) / [1, 1, 1.5, 1.5]; return p / p.sum(1, keepdims=True)
 AWS = "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"; MEM = 25
 ICE = "ifz", "ipl"      # the trees for the chance of freezing rain (or drizzle) and of sleet in 6 hours, hr-ifz-* and hr-ipl-*
-DAY = {"ifz": (-.892, .034, .813), "ipl": (.228, .575, .424)}; EVEN = {"ifz": ((0, .25, .4, .6, .75, 1), (0, .25, .345, .47, .68, .9)), "ipl": ((0, .07, .15, .25, .4, .6, .78, 1), (0, .065, .165, .34, .44, .46, .51, .6))}
-def ice(k, P):
+DAY = {"ifz": (-.892, .034, .813), "ipl": (.126, .6, .465)}; EVEN = {"ifz": ((0, .25, .4, .6, .75, 1), (0, .25, .345, .47, .68, .9)), "ipl": ((0, .15, .25, .4, .6, 1), (0, .14, .28, .44, .6, .65))}
+def ice(k, P, lon):
     """The chance of any freezing rain, or of any sleet, in 24 hours from the chances in its four 6-hour steps (P: steps, points). Learned at the airports that can report
-    it, two winters, dates left out: PROJECT_NOTES.md, "Chance of freezing rain and of sleet"."""
-    lg = lambda p: np.log(np.clip(p, 1e-4, .9999) / (1 - np.clip(p, 1e-4, .9999))); P = np.nan_to_num(P); a, b, c = DAY[k]; q = 1 / (1 + np.exp(-(a + b * lg(1 - np.prod(1 - P, 0)) + c * lg(P.max(0))))); return np.where(P.max(0) <= 0, 0, np.interp(q, *EVEN[k])).astype("f4")
+    it, two winters, dates left out: PROJECT_NOTES.md, "Chance of freezing rain and of sleet". Sleet only east of 103 W: some airports farther west call small snow pellets sleet."""
+    lg = lambda p: np.log(np.clip(p, 1e-4, .9999) / (1 - np.clip(p, 1e-4, .9999))); P = np.nan_to_num(P); a, b, c = DAY[k]; q = 1 / (1 + np.exp(-(a + b * lg(1 - np.prod(1 - P, 0)) + c * lg(P.max(0))))); q = np.where(P.max(0) <= 0, 0, np.interp(q, *EVEN[k])); return np.where((k == "ipl") & (lon < -103), np.nan, q).astype("f4")
 def members(run, last, folder, wait=180):
     """Snow of 25 Euro AI ensemble members since the run's start, every 6 hours, on the quarter-degree map. Amazon's copy is out about 5 h 50 after the run time, the other 5 minutes to 2 hours
     later, so a run that gets here first waits up to three minutes. Returns how many hours came."""
