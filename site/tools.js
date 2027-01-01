@@ -213,14 +213,24 @@ window.racePage=function(){
     [out,chart72,sched].forEach(sec=>sec.addEventListener("click",e=>{if(document.documentElement.classList.contains("phone")&&e.target.closest("h2")&&!e.target.closest("button"))sec.classList.toggle("nl-open")}))}
   else app.append(h("h1",{text:"Race Weather"}),h("p",{class:"lede tl-lede",text:"Will it rain at the track? Live radar, the race-day forecast and the next 7 days at every NASCAR track, plus the 2027 Cup schedule."}),
     h("div",{class:"tl-bar"},[h("label",{class:"selb"},[h("span",{text:"Track"}),sel])]),top,out,sched,omCredit());
-  // small live radar (last 50 minutes, IEM NEXRAD mosaic) centred on the track
+  // small live radar (the last hour: our smooth radar, or the IEM mosaic) centred on the track
   const radEl=h("div",{class:"rc-radar",role:"region","aria-label":"Live radar near the track"}),radT=h("span",{class:"rc-rt"}),nextEl=h("div",{class:"rc-next"});
   top.append(h("div",{class:"rc-rbox"},[h("div",{class:"rc-rh"},[h("b",{text:"Live radar around the track"}),radT]),radEl,h("a",{class:"rc-rl",href:"radar.html",text:"Full radar ›"})]),nextEl);
   let rmap=null,rlay=[],rk=0,rtimer=0,rgot=false,rdone=false;
   function radar(t){if(!window.L)return;if(!rmap){rmap=L.map(radEl,{zoomControl:false,attributionControl:false,scrollWheelZoom:false});baseMap(rmap);fixSize(rmap,radEl)}
     rmap.setView([t[2],t[3]],7);if(rmap._pin)rmap._pin.remove();rmap._pin=L.circleMarker([t[2],t[3]],{radius:5,color:"#111",weight:2,fillColor:"#f2a900",fillOpacity:1}).addTo(rmap);
-    if(!rlay.length){const m=[50,40,30,20,10,0];rlay=m.map(x=>L.tileLayer(`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913${x?"-m"+String(x).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/3e5)}`,{opacity:0,zIndex:5}).on("tileload",()=>{rgot=true}).on("load",()=>{rdone=true}).addTo(rmap));rlay.ago=m;
-      clearInterval(rtimer);rtimer=setInterval(()=>{if(document.hidden)return;rlay.forEach((l,i)=>l.setOpacity(i===rk?.75:0));const a=rlay.ago[rk];radT.textContent=rdone&&!rgot?"Radar isn't loading right now":a?`${a} min ago`:"Now";rk=(rk+1)%rlay.length},700)}}
+    if(!rtimer){rtimer=1;ownRadar().catch(e=>{console.warn("smooth radar:",e.message);iemRadar()})}}
+  // our own smooth radar (smooth.js) first; the Iowa State tiles when it can't run or has fallen behind
+  async function ownRadar(){let fr=await smoothScans(60),k=fr.length-1,rest=2,off=false;rmap.createPane("rad").style.zIndex=300;
+    const sm=new SmoothRadar({pane:"rad",opacity:.85});sm.addTo(rmap);sm.setFrames(fr);
+    const show=()=>{sm.draw(fr[k].t);radT.textContent=`${Math.max(1,Math.round((Date.now()-fr[k].t)/6e4))} min ago`},
+      stop=()=>{if(off)return;off=true;clearInterval(rtimer);clearInterval(fresh);rmap.removeLayer(sm);iemRadar()},
+      fresh=setInterval(()=>{if(!document.hidden)smoothScans(60).then(f=>{if(off)return;fr=f;k=Math.min(k,f.length-1);sm.setFrames(f)}).catch(()=>{})},3e5);
+    sm.on("lost",stop);sm.on("progress",()=>{if(sm.failed())stop()});show();
+    // the loop runs over the scans that are here already, and rests on the newest
+    rtimer=setInterval(()=>{if(document.hidden)return;const a=sm.start();if(k<fr.length-1)k++;else if(rest-->0)return;else{rest=2;k=a==null?k:Math.max(0,fr.findIndex(f=>f.t>=a))}show()},700)}
+  function iemRadar(){const m=[50,40,30,20,10,0];rlay=m.map(x=>L.tileLayer(`https://iem.weather.im/cache/tile.py/1.0.0/nexrad-n0q-900913${x?"-m"+String(x).padStart(2,"0")+"m":""}/{z}/{x}/{y}.png?t=${Math.floor(Date.now()/3e5)}`,{opacity:0,zIndex:5}).on("tileload",()=>{rgot=true}).on("load",()=>{rdone=true}).addTo(rmap));rlay.ago=m;
+      clearInterval(rtimer);rtimer=setInterval(()=>{if(document.hidden)return;rlay.forEach((l,i)=>l.setOpacity(i===rk?.75:0));const a=rlay.ago[rk];radT.textContent=rdone&&!rgot?"Radar isn't loading right now":a?`${a} min ago`:"Now";rk=(rk+1)%rlay.length},700)}
   function nextRace(t){const now=Date.now(),R=CUP27.filter(r=>r[4]===t[0]&&raceStart(r)>now-4*36e5);
     if(!R.length){if(nl)rhero.replaceChildren(h("div",{},[h("span",{class:"nl-rck",text:"Next race · NASCAR Cup"}),h("h2",{text:t[0]}),h("p",{text:"No Cup race at this track on the 2027 schedule."})]));
       nextEl.replaceChildren(h("h3",{text:nl?"Race-day forecast":"Next race"}),h("p",{class:"note",text:"No Cup race at this track on the 2027 schedule."}));return}
@@ -255,12 +265,12 @@ window.racePage=function(){
   sel.onchange=()=>{cur=sel.value;try{localStorage.setItem("cwx.track",cur)}catch(e){}go()};
   async function go(){const t=TRACKS.find(x=>x[0]===cur)||TRACKS[0];radar(t);nextRace(t);out.replaceChildren(h("p",{class:"note loadmsg",text:"Loading…"}));
     try{const base=`latitude=${t[2]}&longitude=${t[3]}&timezone=auto&forecast_days=7&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch`;
-      const [E,Dt]=await Promise.all([fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${base}&hourly=precipitation&models=gfs025,ecmwf_ifs025`).then(r=>r.json()),
+      const [E,Dt]=await Promise.all([fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${base}&hourly=precipitation&models=gfs025,ecmwf_ifs025`).then(r=>r.json()).then(j=>j.hourly?j:0).catch(()=>0).then(j=>j||{hourly:{time:[]}}),   // no ensembles: the rest still shows, with the plain forecast's rain chance
         fetch(`${OM}?${base}&hourly=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&models=best_match`).then(r=>r.json())]);
       const H=Dt.hourly,keys=Object.keys(E.hourly).filter(k=>/^precipitation/.test(k));
       const pop=E.hourly.time.map((_,i)=>{let w=0,n=0;keys.forEach(k=>{const v=E.hourly[k][i];if(v!=null){n++;if(v>=.01)w++}});return n?Math.round(w/n*100):null});
       const days=Dt.daily.time.map((d,k)=>{const idx=H.time.map((t2,i)=>t2.startsWith(d)?i:-1).filter(i=>i>=0);
-        const dp=idx.map(i=>pop[E.hourly.time.indexOf(H.time[i])]).filter(v=>v!=null),mx=dp.length?Math.max(...dp):null;
+        const dp=idx.map(i=>pop[E.hourly.time.indexOf(H.time[i])]).filter(v=>v!=null),mx=dp.length?Math.max(...dp):(Dt.daily.precipitation_probability_max||[])[k]??null;
         const wet=idx.filter(i=>(pop[E.hourly.time.indexOf(H.time[i])]||0)>=40).map(i=>+H.time[i].slice(11,13));
         const say=mx==null?"":mx<15?"Dry":mx<35?"Small chance of a shower":mx<60?"Rain possible":"Rain likely";
         return h("article",{class:"rc-day"+(mx>=60?" wet":mx>=35?" maybe":"")},[h("h3",{text:new Date(d+"T12:00").toLocaleDateString([],{weekday:"long",month:"short",day:"numeric"})}),
@@ -277,7 +287,7 @@ window.racePage=function(){
         if(+H.time[i].slice(11,13)%6===0)svg.append(T_(X(k),190,(+H.time[i].slice(11,13)%12||12)+(+H.time[i].slice(11,13)<12?"a":"p"),"mid",10,ink))});
       [0,50,100].forEach(v=>svg.append(T_(Lf-4,150-v*1.3+4,v+"%","end",10,ink)));
       if(nl){const ico=(c,p)=>c>=71&&c<=77||c===85||c===86?"🌨️":c>=95?"⛈️":(p||0)>=60?"🌧️":(p||0)>=35?"🌦️":c>=3?"☁️":c>=2?"⛅":"☀️";
-        const tiles=Dt.daily.time.map((d,k)=>{const idx=H.time.map((t2,i)=>t2.startsWith(d)?i:-1).filter(i=>i>=0),dp=idx.map(i=>pop[E.hourly.time.indexOf(H.time[i])]).filter(v=>v!=null),mx=dp.length?Math.max(...dp):null;
+        const tiles=Dt.daily.time.map((d,k)=>{const idx=H.time.map((t2,i)=>t2.startsWith(d)?i:-1).filter(i=>i>=0),dp=idx.map(i=>pop[E.hourly.time.indexOf(H.time[i])]).filter(v=>v!=null),mx=dp.length?Math.max(...dp):(Dt.daily.precipitation_probability_max||[])[k]??null;
           const wc=Math.max(...idx.filter(i=>{const hr=+H.time[i].slice(11,13);return hr>=8&&hr<=20}).map(i=>H.weather_code[i]||0),0);
           return h("div",{class:"nl-rcd",title:`${(Dt.daily.precipitation_sum[k]||0).toFixed(2)} in of rain in the models`},[h("span",{class:"nl-rcdn",text:k?new Date(d+"T12:00").toLocaleDateString([],{weekday:"short"}):"Today"}),
             h("span",{class:"nl-rcdi",text:ico(wc,mx)}),h("span",{class:"nl-rcdt"},[h("b",{text:Math.round(Dt.daily.temperature_2m_max[k])+"°"})," ",h("i",{text:Math.round(Dt.daily.temperature_2m_min[k])+"°"})]),
@@ -290,7 +300,7 @@ window.racePage=function(){
         hh.forEach((i,k)=>{const p=pop[E.hourly.time.indexOf(H.time[i])]||0;if(p)g.append(S_("rect",{x:X2(k)-2.5,y:195-p*.5,width:5,height:p*.5,rx:2,fill:p>=60?"#1d4fb8":p>=35?"#3a86e0":"#9cc7f2"}));
           if(H.time[i].endsWith("T00:00")&&k)g.append(S_("line",{x1:X2(k),x2:X2(k),y1:14,y2:196,stroke:ink,"stroke-opacity":.25,"stroke-dasharray":"3 4"}),T_(X2(k)+4,214,new Date(H.time[i]).toLocaleDateString([],{weekday:"short"}),"start",12,ink))});
         g.append(S_("path",{d:hh.map((i,k)=>(k?"L":"M")+X2(k).toFixed(1)+","+Y(H.temperature_2m[i]).toFixed(1)).join(""),fill:"none",stroke:"#d9662e","stroke-width":3,"stroke-linejoin":"round"}));
-        chart72.replaceChildren(h("h2",{text:"Next 72 hours"}),h("div",{class:"nl-rcbox"},[g]),h("p",{class:"note",text:"Orange line: temperature. Blue bars: chance of rain, from 82 GFS and Euro ensemble runs."}));
+        chart72.replaceChildren(h("h2",{text:"Next 72 hours"}),h("div",{class:"nl-rcbox"},[g]),h("p",{class:"note",text:"Orange line: temperature."+(keys.length?" Blue bars: chance of rain, from 82 GFS and Euro ensemble runs.":" The hourly rain chance isn't loading right now.")}));
         return}
       out.replaceChildren(h("h2",{text:`${t[0]} · ${t[1]}`}),h("div",{class:"rc-days"},days),h("h3",{text:"Chance of rain, next 72 hours"}),svg,
         h("p",{class:"note",text:"Chance of rain = the share of 82 ensemble runs (GFS and Euro ensembles) with at least .01 in that hour. Times are local to the track."}))}

@@ -135,10 +135,12 @@ def load(mid, tag, f):
 
 def _whole(mid, f, src):
     """Is this record complete? (hi: made since Dec 26 2026, when mountain snow stopped being counted as ice.) Until Dec 25 2026 an AI GFS hour whose download failed was kept without its precipitation or
-    temperature: the totals missed those 6 hours, and the 5 to 10-day averages kept every later 00Z hour off the site."""
-    if mid != "aigfs" or f == 0: return True
+    temperature: the totals missed those 6 hours, and the 5 to 10-day averages kept every later 00Z hour off the site.
+    The Canadian did the same on Dec 31 2026: hour 174 had no rain, snow or temperature, so the snow totals missed 6 hours and days 8, 9 and 10 never went online and every build drew them again."""
+    need = {"aigfs": {"b", "t", "hi"}, "gdps": {"T", "S", "I", "Z", "t"}}.get(mid)
+    if not need or f == 0: return True
     try:
-        with np.load(src) as z: return {"b", "t", "hi"} <= set(z.files)
+        with np.load(src) as z: return need <= set(z.files)
     except Exception: return False
 
 
@@ -166,6 +168,7 @@ def _compute(args):
         rec = build(S, F, f)
         if rec is None: return f, "no fields"
         if mid == "icon" and f >= 6 and not {"b", "sb"} <= set(rec): return f, "no precipitation"   # try again later, or the totals would miss these 6 hours
+        if mid == "gdps" and f and not {"T", "S", "I", "Z", "t"} <= set(rec): return f, "a field is missing"      # the same: a file that didn't open
         save(mid, tag, f, rec); return f, None
     except Exception as e:
         return f, f"{type(e).__name__}: {str(e)[:100]}"

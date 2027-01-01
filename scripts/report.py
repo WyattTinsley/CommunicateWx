@@ -79,7 +79,7 @@ def tidy(n):
 def measured(get, day):
     """({station: [name, lat, lon]}, {station: [high, 1 if it was a wet day]})"""
     st, o = {}, {}; num = lambda v: v if isinstance(v, (int, float)) else None
-    for f in get(f"https://mesonet.agron.iastate.edu/geojson/cli.py?dt={day}").json()["features"]:
+    for f in get(f"https://iem.weather.im/geojson/cli.py?dt={day}").json()["features"]:
         p = f["properties"]; hi, q = num(p.get("high")), p.get("precip"); wet = 0 if q in ("T", 0) else int(q >= .01) if num(q) is not None else None
         if hi is None and wet is None: continue
         st[p["station"]] = [tidy(p["name"]), round(p["lat"], 3), round(p["lon"], 3)]; o[p["station"]] = [hi, wet]

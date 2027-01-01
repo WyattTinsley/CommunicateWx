@@ -12,7 +12,7 @@ import numpy as np, requests
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import r2read
 
-IEM = "https://mesonet.agron.iastate.edu/"
+IEM = "https://iem.weather.im/"
 SKIP = {"AK", "HI", "PR", "VI", "GU", "AS", "MP"}
 ENS = ["aifsens", "eps", "geps", "aigefs"]
 DAYS = 7

@@ -437,7 +437,7 @@ def climate():
     for k in (-1, 0, 1):
         d = now + dt.timedelta(days=k); days.append(d.strftime("%m-%d"))
         ly = f"{d.year - 1}-{d.strftime('%m-%d')}" if d.strftime("%m-%d") != "02-29" else f"{d.year - 1}-02-28"
-        for f in get(f"https://mesonet.agron.iastate.edu/geojson/cli.py?dt={ly}").json()["features"]:
+        for f in get(f"https://iem.weather.im/geojson/cli.py?dt={ly}").json()["features"]:
             p = f["properties"]; nh, nl, rh, rl, hi, lo = (I(p.get(x)) for x in ("high_normal", "low_normal", "high_record", "low_record", "high", "low"))
             if nh is None or nl is None: continue
             ry, wy = ((p.get(x) or [None])[-1] for x in ("high_record_years", "low_record_years"))
@@ -460,7 +460,7 @@ def normals14():
     for k in range(N):
         d = now + dt.timedelta(days=k - 1); days.append(d.strftime("%Y-%m-%d"))
         ly = f"{d.year - 1}-{d.strftime('%m-%d')}" if d.strftime("%m-%d") != "02-29" else f"{d.year - 1}-02-28"
-        for f in get(f"https://mesonet.agron.iastate.edu/geojson/cli.py?dt={ly}").json()["features"]:
+        for f in get(f"https://iem.weather.im/geojson/cli.py?dt={ly}").json()["features"]:
             p = f["properties"]; v = [num(p.get(x)) for x in ("high_normal", "low_normal", "precip_normal", "snow_normal")]
             if any(x is not None for x in v):
                 st.setdefault(p["station"], [p["name"].title(), round(p["lat"], 2), round(p["lon"], 2), [[None] * 4 for _ in range(N)]])[3][k] = v
@@ -502,7 +502,7 @@ try:                                                           # the app's forec
 except Exception as e: print("report card:", type(e).__name__, str(e)[:120])
 try:
     import requests
-    r = requests.get("https://mesonet.agron.iastate.edu/api/1/vtec/county_zone.geojson", timeout=60); r.raise_for_status()
+    r = requests.get("https://iem.weather.im/api/1/vtec/county_zone.geojson", timeout=60); r.raise_for_status()
     ev, raw = {}, []
     def rnd(c, d, tol=0.0):                                  # round a ring/polygon, drop repeated and too-close points
         if isinstance(c[0][0], list): return [q for q in (rnd(x, d, tol) for x in c) if q]
@@ -536,7 +536,7 @@ except Exception as e:
 # Live station observations for the Observations page (IEM's ~3 MB feed, slimmed to what the page shows)
 try:
     import requests
-    r = requests.get("https://mesonet.agron.iastate.edu/api/1/currents.json", params={"networkclass": "ASOS", "country": "US", "minutes": 120}, timeout=60); r.raise_for_status()
+    r = requests.get("https://iem.weather.im/api/1/currents.json", params={"networkclass": "ASOS", "country": "US", "minutes": 120}, timeout=60); r.raise_for_status()
     big = {a.get("id", "")[1:] if len(a.get("id", "")) == 4 and a.get("id", "").startswith("K") else a.get("id") for st_ in AP.values() for a in st_.get("airports", []) if a.get("big")}
     rows = []
     for o in r.json().get("data", []):

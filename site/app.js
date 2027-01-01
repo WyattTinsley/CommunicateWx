@@ -190,7 +190,7 @@ function shell(){
 }
 // A thin legal strip at the bottom of every page except Home (Home has its own footer) and the about/terms/privacy pages' own text
 function legalFoot(){if(D.page==="home"||document.querySelector(".sitelegal"))return;
-  document.body.append(h("footer",{class:"sitelegal"},[h("span",{text:"© 2026 CommunicateWeather · Not an official forecast: for warnings, see the "}),h("a",{href:"https://www.weather.gov/",rel:"noopener",text:"National Weather Service"}),h("span",{text:" · "}),h("a",{href:"terms.html",text:"Terms"}),h("span",{text:" · "}),h("a",{href:"privacy.html",text:"Privacy"}),h("span",{text:" · "}),h("a",{href:"about.html#legal",text:"Data credits"})]))}
+  document.body.append(h("footer",{class:"sitelegal"},[h("span",{text:"© "+new Date().getFullYear()+" CommunicateWeather · Not an official forecast: for warnings, see the "}),h("a",{href:"https://www.weather.gov/",rel:"noopener",text:"National Weather Service"}),h("span",{text:" · "}),h("a",{href:"terms.html",text:"Terms"}),h("span",{text:" · "}),h("a",{href:"privacy.html",text:"Privacy"}),h("span",{text:" · "}),h("a",{href:"about.html#legal",text:"Data credits"})]))}
 function ticker(){
   const t=document.getElementById("tick");if(!M){t.textContent="Waiting for first data build";return}
   const L=M.latest||{};
@@ -1039,7 +1039,7 @@ function myTown(){const id=savedAp(),A=M&&M.ap?Object.entries(M.ap).flatMap(([st
 const NWS="https://api.weather.gov",nwsJ=u=>fetch(NWS+u,{headers:{Accept:"application/geo+json"},signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
 // weather.gov refuses some browsers outright (Akamai "Access Denied"), so the Iowa Environmental Mesonet (IEM), which
 // copies the same NWS observations and alerts, is tried first and weather.gov is the backup.
-const IEMB="https://mesonet.agron.iastate.edu",iemJ=u=>fetch(IEMB+u,{signal:AbortSignal.timeout?AbortSignal.timeout(10000):undefined}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+const IEMB="https://iem.weather.im",iemJ=u=>fetch(IEMB+u,{signal:AbortSignal.timeout?AbortSignal.timeout(10000):undefined}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
 const iemId=id=>/^K[A-Z0-9]{3}$/.test(id)?id.slice(1):id;
 const _iemNet={};
 async function iemStation(a){   // the airport's IEM station: its latest reading, network, NWS office and zone
@@ -1100,7 +1100,10 @@ async function nwsAlerts(lat,lon,a){if(a&&!a.place)try{return await iemAlerts(a)
 async function nwsPointAlerts(lat,lon){
   const j=await nwsJ(`/alerts/active?status=actual&point=${lat.toFixed(4)},${lon.toFixed(4)}`);
   return (j.features||[]).map(f=>{const p=f.properties,m=/\/O\.\w+\.(\w{4})\.(\w\w)\.(\w)\.(\d{4})\./.exec(((p.parameters||{}).VTEC||[])[0]||"");
-    return m?{...p,key:[m[1].slice(1),m[2]+"."+m[3],+m[4]].join(".")}:p}).sort((a,b)=>ALERT_RANK(b.event)-ALERT_RANK(a.event))}
+    return m?{...p,key:[m[1].slice(1),m[2]+"."+m[3],+m[4]].join(".")}:p})
+    // an alert with no tracking number (avalanche warnings) is sent again for each update: keep the newest, which comes first
+    .filter((a,i,L)=>a.key||L.findIndex(b=>!b.key&&b.event===a.event&&b.senderName===a.senderName&&(b.ends||b.expires)===(a.ends||a.expires))===i)
+    .sort((a,b)=>ALERT_RANK(b.event)-ALERT_RANK(a.event))}
 // ---- "Notify me": a notification on this device when the National Weather Service issues an alert for your town.
 // It runs in the browser: while any CommunicateWeather page is open (or the home screen app is running) the alerts are checked
 // every few minutes, and anything new pops up as a system notification. There is no server that could push to a closed
@@ -1164,7 +1167,7 @@ async function nwsObs(a){
 function obsCard(o,town,a){if(!o)return h("p",{class:"al-none",text:"Current conditions aren't available right now."});
   const F=c=>c==null?null:Math.round(c*9/5+32),mph=k=>k==null?null:Math.round(k/1.609),dir=d=>d==null?"":["N","NE","E","SE","S","SW","W","NW"][Math.round(d/45)%8]+" ";
   const t=F(o.temperature.value),fl=F((o.windChill&&o.windChill.value)??(o.heatIndex&&o.heatIndex.value)),w=mph(o.windSpeed.value),g=mph(o.windGust&&o.windGust.value),mins=Math.round((Date.now()-Date.parse(o.timestamp))/6e4);
-  return h("div",{class:"obs nl-obs"},[h("div",{class:"obs-t",text:t+"°"}),h("div",{},[h("b",{text:"Right now · "+(o.textDescription||"—")}),
+  return h("div",{class:"obs nl-obs"},[h("div",{class:"obs-t",text:t+"°"}),h("div",{},[h("b",{text:"Right now"+(o.textDescription?" · "+o.textDescription:"")}),
     h("div",{class:"nl-chips2"},[fl!=null&&Math.abs(fl-t)>=2?`Feels ${fl}°`:"",w!=null?(w<1?"Calm":`${dir(o.windDirection.value)}${w} mph${g?` G${g}`:""}`):"",o.relativeHumidity.value!=null?`Humidity ${Math.round(o.relativeHumidity.value)}%`:"",o.dewpoint.value!=null?`Dew point ${F(o.dewpoint.value)}°`:""].filter(Boolean).map(x=>h("span",{text:x}))),
     h("small",{text:`Observed at ${o.station} ${mins<2?"just now":mins+" min ago"}`})]),a&&a.lat!=null?rnMore(a,o):null]);}
 // Right now, the rest of it: visibility, pressure, sun times, and today's normal and record temperatures at the nearest
@@ -1177,7 +1180,7 @@ function sunTimes(lat,lon,ms=Date.now()){   // the sunrise and sunset nearest to
 const CLIM_MI=45;let _clim=null;
 async function climFor(a){_clim=_clim||fetch("data/clim.json?t="+Math.floor(Date.now()/36e5)).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>null);const C=await _clim;if(!C)return null;
   const b=nearPoint(C.st.map(s=>({n:s[0],lat:s[1],lon:s[2],d:s[3]})),a.lat,a.lon);if(!b||b.mi>CLIM_MI)return null;
-  const day=new Intl.DateTimeFormat("en-CA",{timeZone:a.tz||undefined,month:"2-digit",day:"2-digit"}).format(new Date()).slice(-5),i=C.days.indexOf(day);return i<0||!b.a.d[i]?null:{n:b.a.n,v:b.a.d[i]}}
+  const day=new Intl.DateTimeFormat("en-CA",{timeZone:a.tz||undefined,month:"2-digit",day:"2-digit"}).format(new Date()).slice(-5),i=C.days.indexOf(day);return i<0||!b.a.d[i]?null:{n:b.a.n,mi:b.mi,v:b.a.d[i]}}
 function rnMore(a,o){
   const val=k=>o[k]&&o[k].value,mi=val("visibility")==null?null:val("visibility")/1609.34,pa=val("seaLevelPressure")??val("barometricPressure"),g=val("windGust"),S=sunTimes(a.lat,a.lon);
   const tm=t=>new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",...(a.tz?{timeZone:a.tz}:{})});
@@ -1187,7 +1190,7 @@ function rnMore(a,o){
     pa==null?null:cell("Pressure",(pa/3386.39).toFixed(2)+" in",Math.round(pa/100)+" mb"),
     S?cell("Sunrise",tm(S.rise)):null,S?cell("Sunset",tm(S.set)):null].filter(Boolean));
   climFor(a).then(c=>{if(!c)return;const[nh,nl,rh,ry,rl,ly]=c.v,pair=(k,x,y,s)=>x==null||y==null?null:cell(k,`${x}° / ${y}°`,s);
-    box.append(...[pair("Normal high / low",nh,nl,""),pair("Record high / low",rh,rl,ry&&ly?`${ry} / ${ly}`:"")].filter(Boolean));box.title="Normals and records for today: "+c.n+", National Weather Service"});
+    box.append(...[pair("Normal high / low",nh,nl,c.mi>10?`At ${c.n}`:""),pair("Record high / low",rh,rl,ry&&ly?`${ry} / ${ly}`:"")].filter(Boolean));box.title="Normals and records for today: "+c.n+", National Weather Service"});
   return box}
 // Home with no town saved yet: ask for one, instead of showing somebody else's weather
 function askTown(){const box=document.getElementById("yourwx");if(!box)return;

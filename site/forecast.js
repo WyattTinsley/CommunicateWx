@@ -507,7 +507,7 @@ async function sharePanel(box,o,a,tz,name){
 const N0Q_PAL="85718f85728f86738d87758b87768b887789897987897a878a7b858b7d848b7e848c7f828d81808d82808e837e8f847c8f857c90877b918879918979928b77938d759691539894579b975b9d9a60a09d64a3a068a5a36da8a671aaa976adac7ab0af7eb2b283b7b88cbabb90bdbe94bfc199c2c49dc4c7a2c7caa6cacdaaccd0afd2d4b4cfd2b4c9ccb4c6c9b4c3c7b4c0c4b4bdc1b4b9beb4b6bbb4b3b9b4b0b6b4adb3b4aab0b4a4abb4a0a8b49da5b49aa2b497a0b4949db4919ab4949bb59098b48c95b38892b2808cb07c89af7886ae7483ac7080ab6c7daa6779a96376a85f73a75b70a6576da44f67a24b64a14761a0435e9f415b9e4361a24568a6486faa4a76ae4d7db24f84b6518bbb5699c3599fc75ba6cb5eadcf60b4d462bbd865c2dc67c9e06ad0e46fd6e868d6d759d6b352d6a24bd69043d67e3cd66d35d65b11d51811d11710cd1710c81610";
 // Four radar pictures (now, 10, 20 and 30 minutes ago) around the town, as dBZ on a 256 x 256 grid of about half a mile
 async function radarAround(lat,lon){
-  const RT="https://mesonet.agron.iastate.edu/",Z=7,N=2**Z,x=(lon+180)/360*N*256,y=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*N*256,x0=Math.floor(x)-128,y0=Math.floor(y)-128;
+  const RT="https://iem.weather.im/",Z=7,N=2**Z,x=(lon+180)/360*N*256,y=(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*N*256,x0=Math.floor(x)-128,y0=Math.floor(y)-128;
   const meta=await fetch(`${RT}data/gis/images/4326/USCOMP/n0q_0.json?t=${Math.floor(Date.now()/6e4)}`).then(r=>r.json()),valid=Date.parse(meta.meta.valid);
   if(!(Date.now()-valid<25*6e4))throw new Error("radar is late");
   const pal=new Map();for(let i=0;i*6<N0Q_PAL.length;i++)pal.set(parseInt(N0Q_PAL.substr(i*6,6),16),-32+i*.5);const top=-32+N0Q_PAL.length/12;
