@@ -2,7 +2,7 @@
 
 Only the pieces we need are downloaded (byte ranges from each file's index). A piece that should be there but isn't
 raises an error, so a run is never made from half of its data."""
-import json, os, time, threading, numpy as np, requests, eccodes
+import fcntl, json, os, tempfile, time, threading, numpy as np, requests, eccodes
 from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
 GFS = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"; GEFS = "https://noaa-gefs-pds.s3.amazonaws.com"; EC = "https://storage.googleapis.com/ecmwf-open-data"
@@ -18,8 +18,33 @@ IN = (slice(16, 137), slice(48, 301))                                  # the par
 KEYS = ("t2", "msl", "z5", "t85", "pr")
 DET = {"ifs": "ifs", "aifs": "aifs-single"}
 
+AI_NOW = ("https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigfs/prod", "https://nomads.ncep.noaa.gov/pub/data/nccf/com/aigefs/prod"); KEPT = os.path.join(tempfile.gettempdir(), "nomads-kept")
+def kept(u, rng):
+    """NOMADS shuts a machine out for a while after too many requests, however small. Its AI GFS files are each fetched once, whole (90 MB, 3 seconds), and all
+    readers on this machine take their pieces from that copy. The last 5 GB stay. None: not out yet. False: no copy, ask the server for the piece itself."""
+    p = os.path.join(KEPT, u.split("/prod/")[1].replace("/", "_"))
+    try:
+        os.makedirs(KEPT, exist_ok=True)
+        with open(p + ".lock", "w") as l:
+            fcntl.flock(l, fcntl.LOCK_EX)
+            if not os.path.exists(p):
+                with S.get(u, timeout=60) as r:
+                    if r.status_code == 404: return None
+                    if r.status_code != 200 or len(r.content) != int(r.headers.get("Content-Length", len(r.content))): return False
+                    with open(p + ".part", "wb") as o: o.write(r.content)
+                    os.replace(p + ".part", p)
+                F = sorted((e for e in os.scandir(KEPT) if e.name.endswith("grib2")), key=lambda e: e.stat().st_mtime, reverse=True); n = 0
+                for e in F:
+                    n += e.stat().st_size
+                    if n > 5e9: os.remove(e.path)
+            with open(p, "rb") as o:
+                if not rng: return o.read()
+                o.seek(int(rng[0])); return o.read() if rng[1] in ("", None) else o.read(int(rng[1]) - int(rng[0]) + 1)
+    except (OSError, requests.RequestException): return False
+
 def get(u, rng=None, tries=6, most=90):
     """The bytes, or None if the file isn't out. most: seconds for one try, because a server can also drip a file for an hour."""
+    if u.startswith(AI_NOW) and (rng or u.endswith(".idx")) and (b := kept(u, rng)) is not False: return b
     for k in range(tries):
         try:
             with S.get(u, headers={"Range": "bytes=%s-%s" % rng} if rng else {}, timeout=min(60, most), stream=True) as r:
@@ -77,7 +102,8 @@ def ec_list(d, h, m, kind):
 
 def there(urls):
     """Are all of these out? A dropped connection counts as "not yet": whoever asks will ask again."""
-    try: return all(S.head(u, timeout=30).status_code == 200 for u in urls)
+    here = lambda u: u.startswith(AI_NOW) and os.path.exists(os.path.join(KEPT, u.split("/prod/")[1].replace("/", "_")))
+    try: return all(here(u) or S.head(u, timeout=30).status_code == 200 for u in urls)
     except requests.RequestException: return False
 def out(d, h, m):
     """Is this model's hour h out? Index and data, because the index can land first."""

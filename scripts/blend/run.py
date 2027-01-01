@@ -85,8 +85,17 @@ def estimate(h):
     if J.fam:                                                  # pressure, 500 mb height and 850 mb temperature: weights by lead time (more.upper)
         try: B.update(more.upper(h, S))
         except Exception as e: print("pressure and upper air stay the old mix:", h, type(e).__name__, str(e)[:100], flush=True)
-    if J.stage == "full" and (A := more.saved(h, "icon")): B["t2"] = B["t2"] + .2 * float(np.clip((aicon.last(J.run) + 6 - h) / 30, 0, 1)) * (A["t2"] - B["t2"])      # Germany's ICON: 4% smaller misses on day 1, 2 to 3% on days 2 to 5 and about 1% on days 6 and 7, 25 past runs
+    if J.stage == "full": B = neighbors(B, h)
     B["t2"] = B["t2"] + recent.gap(v, h); return h, {k: B[k].astype("f4") for k in KEYS}
+def neighbors(B, h):
+    """The full version's best estimate with Germany's ICON and the Canadian model mixed in. ICON alone in the 2 m temperature (20%, to day 7): 4% smaller misses on day 1,
+    2 to 3% on days 2 to 5, 25 past runs. With the Canadian model there (00Z and 12Z) 15% of each in the four main fields from day 3, out again by day 7: on day 5 3 to 7% smaller
+    misses on 9 past runs of the whole recipe; on day 7 no gain."""
+    I, C = more.saved(h, "icon"), more.saved(h, "canada"); i = float(np.clip((aicon.last(J.run) + 6 - h) / 30, 0, 1)) if I else 0; x = float(np.clip((168 - h) / 30, 0, 1)) if C and I and 72 <= h <= 168 else 0; o = dict(B)
+    for k, n in (("t2", "t2"), ("msl", "msl"), ("z5", "z500"), ("t85", "t850")):
+        c = .15 * x; a = (1 - x) * (.2 * i if k == "t2" else 0) + c * min(i, 1)
+        if a or c: o[k] = (1 - a - c) * B[k] + (a * I[n] if a else 0) + (c * C[n] if c else 0)
+    return o
 def build(P, H): return dict(P.map(estimate, H, chunksize=1))
 
 class Store:
