@@ -29,7 +29,7 @@ struct Weather: Codable {
         async let daily = get(Periods.self, links.forecast)
         async let active = get(Alerts.self, URL(string: "https://api.weather.gov/alerts/active?point=\(spot)")!)
         let (h, d, a) = try await (hourly.properties.periods, daily.properties.periods, active.features.map(\.properties))
-        let worst = a.filter { $0.status == "Actual" && $0.messageType != "Cancel" }.min { rank($0.event) < rank($1.event) }
+        let worst = a.filter { $0.status == "Actual" && $0.messageType != "Cancel" && !$0.over }.min { rank($0.event) < rank($1.event) }
         return Weather(
             town: town,
             hours: h.prefix(36).map { Hour(at: $0.startTime, temp: $0.temperature, sky: $0.shortForecast, day: $0.isDaytime, chance: Int($0.probabilityOfPrecipitation?.value ?? 0)) },
@@ -98,7 +98,11 @@ struct Weather: Codable {
         var properties: P
     }
     private struct Alerts: Decodable {
-        struct A: Decodable { var event: String, status: String, messageType: String, ends: Date?, expires: Date? }
+        struct Codes: Decodable { var VTEC: [String]? }
+        struct A: Decodable { var event: String, status: String, messageType: String, ends: Date?, expires: Date?, parameters: Codes?
+            /// Cancelled or replaced by another alert, but still on the list for a while.
+            var over: Bool { ["/O.CAN.", "/O.UPG."].contains { (parameters?.VTEC?.first ?? "").hasPrefix($0) } }
+        }
         struct F: Decodable { var properties: A }
         var features: [F]
     }

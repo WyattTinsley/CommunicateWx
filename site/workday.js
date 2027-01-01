@@ -16,7 +16,7 @@ const WD=(()=>{
       return{ms,...parts(ms,tz),temp:x.temperature,rain:r==null?null:r,wind:Number.isFinite(w)?w:null,gust:G.has(ms)?G.get(ms):null,sky:x.shortForecast||"",storm:/thunder/i.test(x.shortForecast||"")}});
     if(!hours.length||Date.now()-Date.parse(f.properties.updateTime)>36*36e5)throw new Error("old forecast");
     return{tz,updated:Date.parse(f.properties.updateTime),hours}}
-  const alerts=async(lat,lon)=>[...new Set((await J(`${NWS}alerts/active?point=${(+lat).toFixed(4).replace(/\.?0+$/,"")},${(+lon).toFixed(4).replace(/\.?0+$/,"")}`,2)).features.map(f=>f.properties.event))];
+  const alerts=async(lat,lon)=>[...new Set((await J(`${NWS}alerts/active?point=${(+lat).toFixed(4).replace(/\.?0+$/,"")},${(+lon).toFixed(4).replace(/\.?0+$/,"")}`,2)).features.filter(f=>!/^\/O\.(CAN|UPG)\./.test(((f.properties.parameters||{}).VTEC||[])[0])).map(f=>f.properties.event))];
   const blow=x=>x.gust==null?x.wind:Math.max(x.gust,x.wind||0);
   // what stops work in an hour, or "" when it fits. A missing number never counts as fine.
   const why=(x,L)=>x.storm?"storms":x.rain==null||blow(x)==null||x.temp==null?"missing":x.rain>L.rain?"rain":blow(x)>L.wind?"wind":x.temp<L.cold?"cold":"";

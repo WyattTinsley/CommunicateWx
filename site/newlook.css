@@ -1512,7 +1512,7 @@ html.nl[data-theme=dark] .hs-ask .tprow:first-child button{background:var(--acc)
 .sv-pr,.sv-tilt{display:flex;align-items:center;gap:8px}.sv-tilt span{font-size:14px;color:var(--mute);white-space:nowrap}
 .sv-bar button{flex:none;border:0;border-radius:999px;background:var(--pn);color:var(--ink);font:700 15px "Barlow Condensed",sans-serif;padding:8px 14px;min-height:38px;box-shadow:var(--sh);cursor:pointer}
 .sv-bar button[aria-pressed=true]{background:var(--hd);color:#fff}
-html.phone .sv-bar{flex-direction:column;align-items:stretch;margin-top:0}html.phone .sv-pr{overflow-x:auto;scrollbar-width:none;padding:2px 0}html.phone .sv-pr::-webkit-scrollbar{display:none}html.phone .sv-tilt span{flex:1}html.phone .sv-bar button{min-height:44px}html.phone .sv-tilt{gap:6px}html.phone .sv-tilt button{padding:8px 11px}
+html.phone .sv-bar{flex-direction:column;align-items:stretch;margin-top:0}html.phone .sv-bar,html.phone .sv-pr,html.phone .sv-tilt{min-width:0;max-width:calc(100vw - 20px)}html.phone .sv-pr{overflow-x:auto;scrollbar-width:none;padding:2px 0}html.phone .sv-pr::-webkit-scrollbar{display:none}html.phone .sv-tilt span{flex:1}html.phone .sv-bar button{min-height:44px}html.phone .sv-tilt{gap:6px}html.phone .sv-tilt button{padding:8px 11px}
 .rs-sv .rs-info{display:grid;gap:1px}.rs-sv .rs-info b{font:700 20px/1.1 "Barlow Condensed",sans-serif}.rs-sv .rs-info span{font-size:13px;color:#c3cfdb}
 .rs-sv .nl-bm{display:none}
 .svk{position:relative;width:min(440px,78vw);height:30px}.svk>div{height:13px;border-radius:9px}.rs-key .svk>span{position:absolute;top:16px;transform:translateX(-50%);font-size:12px;margin:0;white-space:nowrap}

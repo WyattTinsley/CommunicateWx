@@ -43,9 +43,9 @@ function addLane(P,L){const e=L&&L.models&&L.models[0],ms=P.models||[],i=e?ms.fi
 // Our AI model may use Google's WeatherNext 3, whose terms don't allow offering it in these countries, so it isn't on the page there. Cloudflare says which country the visitor is in.
 const NO_AI=["JP","KR","ID","CU","IR","KP","UA"];let ownAt;
 const ownGet=async()=>{const c=await(ownAt=ownAt||fetch("/cdn-cgi/trace",within(6)).then(r=>r.ok?r.text():"").then(t=>(/^loc=(\w+)/m.exec(t)||[])[1]).catch(()=>""));if(NO_AI.includes(c))return null;
-  const [a,b]=await Promise.all(["aimodel","aimodel-hr"].map(k=>fetch(`https://maps.communicatewx.com/${k}/live.json?t=${Date.now()}`,within(10,{cache:"no-store"})).then(r=>r.ok?r.json():null).catch(()=>null)));
-  const L=[...(a&&a.models||[]),...(b&&b.models||[])];
-  return {models:L}};   // our own AI model and its short-range version (scripts/blend/run.py and hires.py)
+  const [a,b,c1]=await Promise.all(["aimodel","aimodel-hr","aimodel-net"].map(k=>fetch(`https://maps.communicatewx.com/${k}/live.json?t=${Date.now()}`,within(10,{cache:"no-store"})).then(r=>r.ok?r.json():null).catch(()=>null)));
+  const L=[...(a&&a.models||[]),...(b&&b.models||[]),...(c1&&c1.models||[])];
+  return {models:L}};   // our own AI model, its short-range version and the AI run (scripts/blend/run.py, hires.py and net.py)
 const hasPlus=()=>{try{return!!localStorage.getItem("cwx.plus")}catch(e){return false}},plusUrl=async k=>{if(!window.PLUS)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="plusid.js";s.onload=ok;s.onerror=no;document.head.append(s)});return PLUS.url(k)},
   plusHours=X=>{if(X.more&&hasPlus())X.h={...X.h,...X.more};return X};
 const ownOn=()=>["models","meteo","one","pricing","home"].includes(document.body.dataset.page);
@@ -234,7 +234,7 @@ function mapDay(p,run,f,short){const r0=Date.parse(run+"Z"),D=(ms,o)=>new Date(m
   return null}
 // The Models page is the interactive map (imap.js): this finds the map a link asks for, opens it, and keeps the model list fresh.
 // Links: #interactive/model/map/area/fHOUR/run, or from before 2027: #model/region/map/fHOUR/run, with or without "classic/" in front.
-const SRC_URL={cwxai:"cwone.html#about",cwxhr:"cwone.html#short",cwxaiens:"cwone.html#about",gfs:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gefs:"https://registry.opendata.aws/noaa-gefs/",hrrr:"https://registry.opendata.aws/noaa-hrrr-pds/",rrfs:"https://nomads.ncep.noaa.gov/",
+const SRC_URL={cwxai:"cwone.html#about",cwxhr:"cwone.html#short",cwxaiens:"cwone.html#about",cwxnet:"cwone.html#ai",gfs:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gefs:"https://registry.opendata.aws/noaa-gefs/",hrrr:"https://registry.opendata.aws/noaa-hrrr-pds/",rrfs:"https://nomads.ncep.noaa.gov/",
   aigfs:"https://nomads.ncep.noaa.gov/",aigefs:"https://nomads.ncep.noaa.gov/",gefsx:"https://registry.opendata.aws/noaa-gefs/",cfs:"https://registry.opendata.aws/noaa-cfs/",icon:"https://opendata.dwd.de/weather/nwp/",rgem:"https://dd.weather.gc.ca/",nbm:"https://registry.opendata.aws/noaa-nbm/",hrrrak:"https://registry.opendata.aws/noaa-hrrr-pds/",iconeu:"https://opendata.dwd.de/weather/nwp/",icond2:"https://opendata.dwd.de/weather/nwp/",arome:"https://www.data.gouv.fr/datasets/paquets-arome-resolution-0-025deg",ukv:"https://registry.opendata.aws/met-office-uk-deterministic/",ifs:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifs:"https://www.ecmwf.int/en/forecasts/datasets/open-data",
   eps:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifsens:"https://www.ecmwf.int/en/forecasts/datasets/open-data",gdps:"https://eccc-msc.github.io/open-data/msc-data/nwp_gdps/readme_gdps_en/",
   geps:"https://eccc-msc.github.io/open-data/msc-data/nwp_geps/readme_geps_en/",reps:"https://eccc-msc.github.io/open-data/msc-data/nwp_reps/readme_reps_en/",
@@ -400,6 +400,9 @@ async function next18(ap=savedAp()){
       h("div",{class:"nl-n18row",tabindex:"0",role:"region","aria-label":"Next 18 hours, hour by hour"},bub),h("p",{class:"n18say",text:say})]));box.hidden=false;}}
 // ---- One forecast for a town, used by Home, My Forecast and the town pages, so the same town never shows two sets of numbers.
 const FC={
+  // A model day counts as wet from 0.03 in. Models drizzle: days with less stay dry (July to December 2026 at 114 towns: 27% of days were wet,
+  // the models said 33 to 42% when 0.01 in counted).
+  WET:.03,
   covEnd:X=>Date.parse(X.run+"Z")+Math.max(...X.hours)*36e5,
   // Every model's numbers for one airport. A run that is still coming in doesn't reach the end of the week yet: its last complete run is used.
   async load(a){const J=u=>fetch(u,within(20)).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),MS=(M&&M.models)||[],covEnd=FC.covEnd;
@@ -432,20 +435,30 @@ const FC={
       const t0=s.hrs[i-1],t1=s.hrs[i];if(t1-t0>6*36e5||a[i-1]==null||a[i]==null)return null;return a[i-1]+(a[i]-a[i-1])*(t-t0)/(t1-t0)};
     const src=t=>fine.find(s=>at(s,"t2m",t)!=null)||null;
     return{fine,glob,at,src,val:(k,t)=>{const s=src(t);return s?at(s,k,t):FC.med(glob.map(g=>at(g,k,t)))}}},
+  // The warmest and coldest of each 6 hours. Most models have a temperature only every 6 hours, which misses the afternoon peak by 2 to 7 degrees;
+  // the GFS has the true ones, so its own peak is moved by how far apart the two models are at both ends (the same way as scripts/proof.py).
+  ends(d,gf){const V=d.A.v,H=d.D.hours,mx=V.tmax||[],mn=V.tmin||[],none={mx,mn};if(!V.t2m||!gf||gf.A===d.A||mx.some(x=>x!=null))return none;
+    const G=gf.A.v;if(!G.tmax||!G.tmin||!G.t2m)return none;const off=(Date.parse(d.D.run+"Z")-Date.parse(gf.D.run+"Z"))/36e5,at=new Map(gf.D.hours.map((f,i)=>[f-off,i]));
+    const fill=(k,worst)=>H.map((f,i)=>{const g=at.get(f),p=at.get(f-6),j=i-1;if(g==null||p==null||H[j]!==f-6||[G[k][g],G.t2m[g],G.t2m[p],V.t2m[i],V.t2m[j]].some(x=>x==null))return null;
+      return worst(G[k][g]+(V.t2m[i]-G.t2m[g]+V.t2m[j]-G.t2m[p])/2,V.t2m[i],V.t2m[j])});
+    return{mx:fill("tmax",Math.max),mn:fill("tmin",Math.min)}},
   // The next 8 local days. det: each model's own numbers for the day; hi/lo: the day's high and the low of the night after it,
   // from the hourly models where they cover the whole afternoon (or night), because 6-hour values miss the peak.
   days(dets,hrly,tz){
     const now=Date.now(),{dayKey,covEnd,med}=FC,lab=(ms,o)=>new Intl.DateTimeFormat("en-US",{timeZone:tz,...o}).format(new Date(ms)),days=[];
     for(let k=0;k<8;k++){const ms=now+k*864e5,full=lab(ms,{weekday:"long",month:"short",day:"numeric"});days.push({key:dayKey(ms,tz),ms,i:k,label:k===0?"Today":k===1?"Tomorrow":full.split(",")[0],full,det:[],eq:[],es:[],et:[]})}
     const D=Object.fromEntries(days.map(d=>[d.key,d])),blank=()=>({hi:[],lo:[],q:0,s:0,z:0,c:[],w:[],n:0});
-    dets.forEach(({m,D:X,A})=>{const V=A.v,r0=Date.parse(X.run+"Z"),per={},endK=dayKey(covEnd(X),tz);
+    const gf=dets.find(d=>d.m.id==="gfs");
+    dets.forEach(({m,D:X,A})=>{const V=A.v,E=FC.ends({D:X,A},gf),r0=Date.parse(X.run+"Z"),per={},endK=dayKey(covEnd(X),tz);
       X.hours.forEach((f,i)=>{const ms=r0+f*3600e3;if(ms<=now)return;                 // only what is still ahead: today's card starts now, not at the model run
         const kt=dayKey(ms,tz),kp=dayKey(ms-3*3600e3,tz),o=per[kt]||(per[kt]=blank()),p=per[kp]||(per[kp]=blank());
         const whole=dayKey(ms-6*3600e3+1,tz)===kt&&ms-6*3600e3>=now;                    // 6 h max/min only when the whole window is in this day and still ahead
-        if(V.t2m&&V.t2m[i]!=null){const hr=FC.hourOf(ms,tz);
-          if(hr>=9&&hr<=18)o.hi.push(whole&&V.tmax&&V.tmax[i]!=null?Math.max(V.tmax[i],V.t2m[i]):V.t2m[i]);else o.hi.push(V.t2m[i]);
-          // the low belongs to the night that follows the day: 6 pm to 9 am next morning
-          if(hr>=18||hr<=9){const nk=hr<=9?dayKey(ms-12*36e5,tz):kt,n=per[nk]||(per[nk]=blank());n.lo.push(V.tmin&&V.tmin[i]!=null&&hr<=9?Math.min(V.tmin[i],V.t2m[i]):V.t2m[i])}}
+        if(V.t2m&&V.t2m[i]!=null){const hr=FC.hourOf(ms,tz),t=V.t2m[i],mx=E.mx[i],mn=E.mn[i];
+          o.hi.push(hr>=11&&whole&&mx!=null?Math.max(mx,t):t);
+          // the low belongs to the night that follows the day: 6 pm to 9 am next morning. A window that ends by noon holds the sunrise low out west;
+          // if it is coldest at its end, that is the next day cooling off, not last night's low
+          const late=hr>9&&hr<=12&&mn!=null&&mn<t-1;
+          if(hr>=18||hr<=9||late){const nk=hr<=12?dayKey(ms-13*36e5,tz):kt,n=per[nk]||(per[nk]=blank());n.lo.push(hr<=12&&mn!=null?Math.min(mn,t):t)}}
         if(V.tcc&&V.tcc[i]!=null)o.c.push(V.tcc[i]);
         if(V.wind&&V.wind[i]!=null)o.w.push(V.wind[i]);
         if(f>0&&V.apcp&&V.apcp[i]!=null){const g=i>0?(f-X.hours[i-1])/6:1;p.q+=V.apcp[i]*g;p.n++;if(V.sn6&&V.sn6[i]!=null)p.s+=V.sn6[i]*g}
@@ -458,7 +471,7 @@ const FC={
       if(hr>=18||hr<=9){const b=lo[hr<=9?dayKey(t-12*36e5,tz):k]||(lo[hr<=9?dayKey(t-12*36e5,tz):k]={v:[],ok:true,end:false});if(v!=null)b.v.push(v);else b.ok=false;if(hr===9)b.end=true}}
     days.forEach(d=>{d.use=d.det.filter(z=>z.full||d.i===0);if(!d.use.length)return;const a=hi[d.key],b=lo[d.key];
       d.hi=a&&a.ok&&a.v.length?Math.max(...a.v):med(d.use.map(z=>z.hi));d.lo=b&&b.ok&&b.end&&b.v.length?Math.min(...b.v):med(d.use.map(z=>z.lo).filter(v=>v!=null));
-      d.q=med(d.use.map(z=>z.q));d.any=d.use.filter(z=>z.q>=.01).length/d.use.length;const sv=d.use.filter(z=>z.s!=null);d.sn=sv.length?med(sv.map(z=>z.s)):null});
+      d.q=med(d.use.map(z=>z.q));d.any=d.use.filter(z=>z.q>=FC.WET).length/d.use.length;const sv=d.use.filter(z=>z.s!=null);d.sn=sv.length?med(sv.map(z=>z.s)):null});
     return days},
   // Home: the same snow number as My Forecast's day cards (the middle of all the ensemble runs), fetched only when snow is in the week
   async ensSnow(a,days,tz){if(!days.some(d=>(d.sn||0)>=.5)||a.lat==null)return;const now=Date.now(),D=Object.fromEntries(days.map(d=>[d.key,d])),J=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
@@ -622,7 +635,8 @@ async function nwsAlerts(lat,lon,a){if(a&&!a.place)try{return await iemAlerts(a)
   return nwsPointAlerts(lat,lon)}
 async function nwsPointAlerts(lat,lon){
   const j=await nwsJ(`/alerts/active?status=actual&point=${lat.toFixed(4)},${lon.toFixed(4)}`);
-  return (j.features||[]).map(f=>{const p=f.properties,m=/\/O\.\w+\.(\w{4})\.(\w\w)\.(\w)\.(\d{4})\./.exec(((p.parameters||{}).VTEC||[])[0]||"");
+  // the Weather Service keeps an alert on its list for a while after it is cancelled (CAN) or replaced by another one (UPG)
+  return (j.features||[]).filter(f=>!/^\/O\.(CAN|UPG)\./.test(((f.properties.parameters||{}).VTEC||[])[0])).map(f=>{const p=f.properties,m=/\/O\.\w+\.(\w{4})\.(\w\w)\.(\w)\.(\d{4})\./.exec(((p.parameters||{}).VTEC||[])[0]||"");
     return m?{...p,key:[m[1].slice(1),m[2]+"."+m[3],+m[4]].join(".")}:p})
     // an alert with no tracking number (avalanche warnings) is sent again for each update: keep the newest, which comes first
     .filter((a,i,L)=>a.key||L.findIndex(b=>!b.key&&b.event===a.event&&b.senderName===a.senderName&&(b.ends||b.expires)===(a.ends||a.expires))===i)
