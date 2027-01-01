@@ -3,7 +3,7 @@
 It runs inside alerts.py, next to Plus (server/plus.py), and uses Plus's private database (so its encrypted backup too) and Plus's email sign-in.
   1. Buy Me a Coffee tells it about every membership that starts, changes, pauses or is cancelled (their "webhook"). The address they use ends in a key made from the one GitHub and this server share,
      so nobody else can add a member. The server emails that address to "report" once; Wyatt pastes it in at Buy Me a Coffee. Only "level" counts, because the $3 Supporter plan doesn't include the email.
-     Members from before that are read once from Buy Me a Coffee's own notices in our inbox.
+     Every hour it also reads Buy Me a Coffee's "You have a new member!" emails in our inbox, so someone who joins is added even when no message came. Those emails don't tell who cancelled.
   2. A new member gets one welcome with their own private link to week.html, where they type their first name and town.
   3. When an issue for today (or yesterday) is in server/week-issue.bin, every member gets their own copy, once. A day's limit keeps us under Gmail's 500; the rest goes out the next day.
   4. A short report with numbers only goes to "report".
@@ -69,12 +69,12 @@ class Week:
             self.run("UPDATE member SET email=?, gone=?, seen=? WHERE id=?", mail, gone, at, i)
 
     def inbox(self):
-        """The members from before Buy Me a Coffee was connected, from its "You have a new member!" emails. They were welcomed by hand. Reads only those emails and changes nothing."""
+        """New members from Buy Me a Coffee's "You have a new member!" emails of the last 30 days (shorter than KEEP, so an old email never brings back someone who left). Reads only those emails and changes nothing there."""
         n = 0
         with imaplib.IMAP4_SSL("imap.gmail.com", timeout=60) as m:
             m.login(self.p.conf["mail_user"], self.p.conf["mail_pass"])
             if m.select("INBOX", readonly=True)[0] != "OK": raise OSError("inbox")
-            for k in m.search(None, 'FROM "hello@buymeacoffee.com" SUBJECT "You have a new member"')[1][0].split(): n += self.notice(m.fetch(k, "(BODY.PEEK[])")[1][0][1])
+            for k in m.search(None, f'FROM "hello@buymeacoffee.com" SUBJECT "You have a new member" SINCE {dt.date.today() - dt.timedelta(days=30):%d-%b-%Y}')[1][0].split(): n += self.notice(m.fetch(k, "(BODY.PEEK[])")[1][0][1])
         return n
     def notice(self, raw):
         m = email.message_from_bytes(raw, policy=email.policy.default); proof = (m.get_all("Authentication-Results") or [""])[0]      # the topmost one is Gmail's own
@@ -84,7 +84,7 @@ class Week:
         if not x: return 0
         mail = self.p.email(x[2])
         if self.run("SELECT 1 FROM member WHERE email=?", mail): return 0
-        n = x[1].split(" ")[0]; self.add("inbox " + mail, mail, "" if n == "Someone" else first(n), 1); return 1
+        n = x[1].split(" ")[0]; self.add("inbox " + mail, mail, "" if n == "Someone" else first(n), int(not self.run("SELECT 1 FROM weeknote WHERE what='inbox'"))); return 1      # the ones from before this was switched on were welcomed by hand
 
     def clean(self):
         self.run("DELETE FROM member WHERE gone<?", int(time.time()) - KEEP); self.run("DELETE FROM weeksent WHERE email NOT IN (SELECT email FROM member)")
@@ -174,20 +174,22 @@ class Week:
 
     def step(self):
         """Every 10 minutes."""
-        for what, do in (("address", self.address), ("inbox", self.seed)):
-            if not self.run("SELECT 1 FROM weeknote WHERE what=?", what) and do(): self.note(what)
+        for what, do, every in (("address", self.address, None), ("inbox", self.seed, 3500)):
+            r = self.run("SELECT at FROM weeknote WHERE what=?", what)
+            if (not r or every and time.time() - r[0][0] >= every) and do(): self.note(what, 0)
         self.clean()
         self.welcome(); self.send()
 
     def address(self):
         return self.tell(f"one address to paste into Buy Me a Coffee\n\n1. Open https://studio.buymeacoffee.com/webhooks, scroll to Webhooks at the bottom and press Create.\n2. Paste this address:\n\n{self.c['hook']}{self.key()}\n\n3. Choose all the membership events, and save.\n4. Press Send test event there. An email here will say it arrived.\n\nKeep this address to yourself: whoever has it can add members.")
     def seed(self):
-        try: n = self.inbox()
+        try: n = self.inbox(); self.run("DELETE FROM weeknote WHERE what='no inbox'")
         except Exception as x:
             log("the inbox couldn't be read, failed:", type(x).__name__)
-            if self.note("no inbox"): self.tell("the earlier members couldn't be read from the inbox\n\nNew ones are still added by Buy Me a Coffee.")
+            if self.note("no inbox", DAY): self.tell("new members couldn't be read from the inbox\n\nIt's tried again every 10 minutes.")
             return False
-        self.tell(f"{n} earlier member{'' if n == 1 else 's'} found in the inbox"); return True
+        if n: self.tell(f"{n} new member{'' if n == 1 else 's'}")
+        return True
 
 # ------------------------------------------------------------------ the sealed issue
 def unpack(b):
