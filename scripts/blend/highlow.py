@@ -12,6 +12,7 @@ from datetime import timedelta
 MODELS, CORE, DAYS, FEW = ("g", "a", "h"), ("a", "g", "h"), 30, 5      # GFS, Euro AI, HRRR
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 F_ = lambda k: (k - 273.15) * 1.8 + 32
+FAR, MEMBERS = range(2, 7), range(1, 51, 5)                     # days 3 to 7 also see the GFS ensemble's average and ten of the Euro AI's 50 forecasts
 def first(run): return run + timedelta(hours=(6 - run.hour) % 24)
 # ---- reading
 T2, T10 = "2 m above ground", "10 m above ground"
@@ -20,7 +21,7 @@ GFS = {"t": ("TMP", T2, ""), "mx": ("TMAX", T2, ""), "mn": ("TMIN", T2, ""), "d"
 AI = {"2t": "t", "2d": "d", "tcc": "c", "10u": "u", "10v": "v", "t925": "t925"}
 def jobs(run):
     s = 18 - (6 - run.hour) % 24
-    return [("g", q, q - s) for q in range(18, 187, 6)] + [("a", q, q - s) for q in range(18, 187, 6)] + [("h", q, q - s) for q in range(18, 67) if q - s <= 48]
+    return [("g", q, q - s) for q in range(18, 187, 6)] + [("a", q, q - s) for q in range(18, 187, 6)] + [("h", q, q - s) for q in range(18, 67) if q - s <= 48] + [("E", q, q - s) for q in range(72, 187, 6)] + [("N", q, q - s) for q in range(66, 187, 6)]
 def wants(m, q): return ("t", "z") if m == "h" and q == 24 else ("t",) if m == "h" else ("t", *(("d", "c", "u", "v", "t925") if 18 < q <= 66 else ())) if m == "a" else ("t",) if q == 18 else ("mx", "mn", *(("t", "d", "c", "u", "v", "s", "t925") if q <= 66 else ()), *(("sn", "z", "l") if q == 24 else ()))
 def fetch(run, la, lo):
     """{model_field_hour: value at every airport}. What can't be read is left out."""
@@ -41,14 +42,15 @@ def fetch(run, la, lo):
                 if k not in o and l[3] == n and l[4] == lv and st in l[5]: o[k] = feeds.get(u, (l[1], int(L[a + 1][1]) - 1 if a + 1 < len(L) else ""), tries=3)
         return o
     def read(j):
-        m, q, h = j; W = wants(m, q)
+        m, q, h = j; W = wants(m, q) if m in MODELS else [str(n) for n in MEMBERS]
         try:
             if m == "g": return noaa(feeds.gfs_url(run, h), {k: GFS[k] for k in W})
             if m == "h": return noaa(f"{HRRR}/hrrr.{run:%Y%m%d}/conus/hrrr.t{run:%H}z.wrfsfcf{h:02d}.grib2", {k: GFS[k] for k in W})
-            u = feeds.ec_url(run, h, "aifs-single", "fc"); o = {}
+            if m == "E": return noaa(f"{feeds.GEFS}/gefs.{run:%Y%m%d}/{run:%H}/atmos/pgrb2ap5/geavg.t{run:%H}z.pgrb2a.0p50.f{h:03d}", {k: GFS[k] for k in ("mx", "mn")})
+            u = feeds.ec_url(run, h, *(("aifs-ens", "pf") if m == "N" else ("aifs-single", "fc"))); o = {}
             for l in (feeds.get(u + ".index", tries=3) or b"").decode().strip().split("\n"):
                 if not l: continue
-                r = json.loads(l); k = AI.get(r["param"] + (str(r.get("levelist", "")) if r["levtype"] == "pl" else ""))
+                r = json.loads(l); k = AI.get(r["param"] + (str(r.get("levelist", "")) if r["levtype"] == "pl" else "")) if m == "a" else str(r["number"]) if r["param"] == "2t" and int(r["number"]) in MEMBERS else None
                 if k in W and k not in o: o[k] = feeds.get(u + ".grib2", (r["_offset"], r["_offset"] + r["_length"] - 1), tries=3)
             return o
         except Exception as e: print("highs and lows:", m, h, type(e).__name__, str(e)[:80], flush=True); return {}
@@ -86,7 +88,28 @@ def by_day(z, lo):
                 put(f"{m}_w{n}_{l}", [f"{m}_{k}_{h + 24 * l}" for h in H for k in "uv"], lambda A: (np.hypot(A[0], A[1]) + np.hypot(A[2], A[3])) / 2)
                 for k in "uv": put(f"{m}_{k}{n}_{l}", [f"{m}_{k}_{h + 24 * l}" for h in H], lambda A: np.mean(A, 0))
     put("h_hi1p", [f"h_t_{h}" for h in range(42, 61)], lambda A: F_(np.max(A, 0))); put("h_lo1p", [f"h_t_{h}" for h in range(42, 55)], lambda A: F_(np.min(A, 0))); put("snow", ["g_sn_24"], lambda A: A[0])
+    return {**o, **many(z)}
+def many(z):
+    """Days 3 to 7 from the two ensembles: the GFS's average (E), and the mean (N) and spread (Ns) of the Euro AI members' own highs and lows."""
+    o = {}
+    for l in FAR:
+        for v, k, f in (("hi", "mx", np.max), ("lo", "mn", np.min)):
+            A = [z.get(f"E_{k}_{h}") for h in range(24 + 24 * l, 43 + 24 * l, 6)]
+            if all(a is not None for a in A): o[f"E_{v}{l}"] = F_(f(A, 0)).astype("f4")
+            A = [[z.get(f"N_{n}_{h}") for h in range(18 + 24 * l, 43 + 24 * l, 6)] for n in MEMBERS]; A = [f(a, 0) for a in A if all(x is not None for x in a)]
+            if len(A) >= 8: o[f"N_{v}{l}"] = F_(np.mean(A, 0)).astype("f4"); o[f"Ns_{v}{l}"] = (np.std(A, 0, ddof=1) * 1.8).astype("f4")
     return o
+@functools.lru_cache(None)
+def weights():
+    with np.load(f"{HERE}/hl-far.npz") as z: return z["w"]
+def blend(o, v, l, w=None):
+    """Fixed weights on the GFS, its ensemble's average, the Euro AI and its members' mean; None when one of them is missing."""
+    A = [o.get(k) for k in (name("g", v, l), f"E_{v}{l}", name("a", v, l), f"N_{v}{l}")]; w = weights()[int(v == "lo"), l - 2] if w is None else w
+    return None if l not in FAR or any(a is None for a in A) else (np.stack(A, -1) @ w[:4] + w[4]).astype("f4")
+def less(p, s, k, sn, kn):
+    """That blend less its usual miss at the airport, or at its neighbors where nothing is measured."""
+    return p - np.where(k > 0, s / (k + FEW), sn / (kn + 10))
+def further(o, X, h, own, v, l): return np.concatenate([X, np.stack([o[f"E_{v}{l}"] - h, o[f"N_{v}{l}"] - h, o[f"Ns_{v}{l}"], own - h], -1).astype("f4")], -1)
 def name(m, v, l): return f"{m}_{v}{l}" if l < 2 or m != "a" else f"a_{v[0]}s{l}"
 # ---- what the trees see
 def near(la, lo):
@@ -121,7 +144,10 @@ def trees(n):
 def start():
     """What the last 30 days of past runs got wrong at the 1,147 airports it learned from: counts less every day and is gone after 30."""
     with np.load(f"{HERE}/hl-start.npz") as z: return {k: z[k] for k in z.files}
-def pack(o, n): return np.stack([[[o.get(name(m, v, l), np.full(n, np.nan)) for l in range(7)] for v in ("hi", "lo")] for m in MODELS])      # [model, high or low, day, airport]
+def pack(o, n):
+    """[model, high or low, day, airport]; the last "model" is blend()."""
+    no = np.full(n, np.nan); B = [[blend(o, v, l) if l in FAR else None for l in range(7)] for v in ("hi", "lo")]
+    return np.stack([[[o.get(name(m, v, l), no) for l in range(7)] for v in ("hi", "lo")] for m in MODELS] + [[[no if b is None else b for b in x] for x in B]])
 def ghcn(year, ids, since):
     """{day: {airport: [high, low]}} F from NOAA's daily station file, for the airports that have no climate report (public domain; two or three days behind)."""
     import requests, zlib
@@ -153,12 +179,12 @@ def measured(st, day, reports, now):
 def misses(st, run, ids, obs):
     """M for columns(), by [high or low][lead][model]: the same run time's misses on the days that were over and reported when the run was made."""
     import io
-    d0 = first(run).replace(hour=0); at = {i: k for k, i in enumerate(ids)}; n = len(ids); A = np.zeros((4, 3, 2, 7, n)); z = start(); c = run.hour // 6; end = z["end"].item()
+    d0 = first(run).replace(hour=0); at = {i: k for k, i in enumerate(ids)}; n = len(ids); A = np.zeros((4, 4, 2, 7, n)); z = start(); c = run.hour // 6; end = z["end"].item()
     F = {k: run.strptime(k[9:19], "%Y%m%d%H") for k in st.keys("daily/hl/")}; F = {k: first(r).replace(hour=0) for k, r in F.items() if r.hour == run.hour and r < run}
     for k, s0 in F.items():
         if (d0 - s0).days > 39: continue
         with np.load(io.BytesIO(st.get(k))) as q: f, I = q["f"] / 10., [at.get(i, -1) for i in q["ids"]]
-        f = np.where(f < -3000, np.nan, f); J = np.array([j for j in I if j >= 0]); f = f[..., [j >= 0 for j in I]]
+        f = np.where(f < -3000, np.nan, f); f = f if len(f) == 4 else np.concatenate([f, f[:1] * np.nan]); J = np.array([j for j in I if j >= 0]); f = f[..., [j >= 0 for j in I]]
         for l in range(7):
             old = (d0 - s0).days - l - 2; o = obs.get((s0 + timedelta(days=l)).strftime("%Y-%m-%d"))
             if not 0 <= old < 30 or not o: continue
@@ -198,5 +224,8 @@ def predict(z, A, run, S, days=7):
     for q, v in enumerate(("hi", "lo")):
         for l in range(days):
             M = {m: [s[j, q, l], k[j, q, l], s8[j, q, l], k8[j, q, l], *((s[j, q, l][NB].sum(-1), k[j, q, l][NB].sum(-1)) if NB is not None else (0 * s[j, q, l],) * 2)] for j, m in enumerate(MODELS)}
-            _, X, h = columns(z, v, l, M, S, run, first(run) + timedelta(days=l)); out[q, l] = h + np.clip(trees(f"{v}{min(l, 2)}").predict(X, num_threads=2), -15, 15)
+            _, X, h = columns(z, v, l, M, S, run, first(run) + timedelta(days=l)); p = blend(z, v, l) if l in FAR else None
+            if p is not None:                                   # halfway between the trees and the blend less its usual miss did best in the test; where nothing is measured the trees count for more
+                B = (s[3, q, l], k[3, q, l]); own = less(p, *B, *((x[NB].sum(-1) for x in B) if NB is not None else (0 * p, 0 * p))); g = np.where(k[3, q, l] > 0, .5, .25); out[q, l] = g * own + (1 - g) * (h + np.clip(trees(f"far-{v}").predict(further(z, X, h, own, v, l), num_threads=2), -15, 15))
+            elif l < 3: out[q, l] = h + np.clip(trees(f"{v}{l}").predict(X, num_threads=2), -15, 15)
     return out
