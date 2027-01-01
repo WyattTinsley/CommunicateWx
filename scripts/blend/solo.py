@@ -101,7 +101,7 @@ def forecast(d, h, b):
     o = more.fetch({k: (u, r, s) for k, u, r, s in L}, feeds.crop); o["pr"] = np.maximum(o.pop("tp") - o.pop("tp0"), 0)
     if any(k not in o for k in KEYS): raise IOError("the member isn't complete")
     return o
-FINER = dict(d2m=.45, u10=.45, v10=.45, u500=.7, v500=.7, u250=.7, v250=.7)      # the GFS's dew point and wind come closer to ours over smaller areas. 9 past runs, days 5, 7 and 10: dew point miss 3 to 5% smaller, 10 m wind 2 to 4%, 500 and 250 mb wind 2 to 7%, as much detail as in the analyses. Not at 850 mb: the strongest wind got too weak
+FINER = dict(d2m=.45, u10=.45, v10=.45, u500=.7, v500=.7, u250=.7, v250=.7)      # the GFS's dew point and wind come closer to ours over smaller areas. 19 past runs, days 5, 7 and 10: dew point miss 3 to 5% smaller, 10 m wind 2 to 3%, 500 and 250 mb wind 2 to 6%, as much detail as in the analyses. Not at 850 mb: the strongest wind got too weak
 def moved(A, B, h, cell=.25, own=False, finer={}):
     """The single forecast A with its wide pattern moved toward B, our best estimate. Fields only B has stay B's.
     own: A is the GFS, not an ensemble member. Its rain then takes our amounts in full and over smaller areas (35 past runs: 0.5 inch overlap .41 to .44 on days 4-5, .24 to .28 on days 6-8)."""
