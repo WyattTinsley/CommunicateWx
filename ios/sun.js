@@ -35,6 +35,7 @@ const sslide=e=>{const s=document.querySelector("#scv");if(!s||!sG)return;const 
 document.addEventListener("pointerdown",e=>{if(e.target.closest&&e.target.closest("#scv")){sdr=1;sslide(e)}});document.addEventListener("pointermove",e=>{if(sdr)sslide(e)});for(const n of["pointerup","pointercancel"])document.addEventListener(n,()=>sdr=0);
 {const w=B.details,box=(n,r,z)=>`<button class="card tapc" data-sub="sun"><div class="st">${ic(n==="Sunrise"?"sun":"moonI",18)}${n}<span style="margin-left:auto;display:grid">${ic("chev",16)}</span></div><div class="v">${r[1]!=null?tm(r[1],z):"None"}</div><div class="mu">${r[1]!=null?"Local time there":stm(r,z)}</div></button>`;
  B.details=c=>{const h=w(c);if(!ok(c))return h;const R=sunDay(c,dkey(Date.now(),c.tz)).rows;return[1,2].reduce((t,i)=>t.replace(new RegExp(`<div class="card"><div class="st">(?:(?!</div>).)*${R[i][0]}</div><div class="v">[^<]*</div><div class="mu">[^<]*</div></div>`),()=>box(R[i][0],R[i],c.tz)),h)}}
+sun=c=>{const R=sunDay(c,dkey(Date.now(),c.tz)).rows;return[1,2].map(i=>stm(R[i],c.tz))};   // the same times on every screen, and words instead of "Invalid Date" where the sun stays down
 {const t=PG.tools;PG.tools=()=>t().replace(/(<button[^>]*data-sub="vis".*?<\/button>)/s,`$1${item("sun","sun","y","Sunrise and sunset","First light, sunrise, sunset and last light for every month")}`)}
 PLACES2.push(["sunrise sunset first light last light dawn dusk daylight","Sunrise and sunset","","sun"]);
 }
