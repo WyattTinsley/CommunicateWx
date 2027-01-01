@@ -41,7 +41,7 @@ class Job:
         for q in z.files: m, k = q.split("_"); R.setdefault(m, {})[k] = z[q]
         return R
     best = None                                                # the finished best estimate. From then on the members' temperatures move half of the way their average is off it, pressure and 500 mb height .7, less after
-                                                               # hour 168, none from 216. 9 past runs: chances' error (CRPS) 3 to 8% smaller on days 1 to 4, 5, 4 and 1% on days 5 to 7, at 850 mb 10 to 2%, pressure and height 15 to 3%; still honest (PROJECT_NOTES.md)
+                                                               # hour 168, none from 216. 9 past runs: chances' error (CRPS) 3 to 8% smaller on days 1 to 4, 5, 4 and 1% on days 5 to 7, at 850 mb 10 to 2%, pressure and height 10 to 3% on 25 runs; still honest (PROJECT_NOTES.md)
     def ens(s, h):
         e = np.load(f"{s.dir}/d/ens{h}.npz"); o = {k: unpack(k, e[k]) for k in KEYS}; o["t2"] += np.stack([bias(m, (s.run + timedelta(hours=h)).hour) for m in FMOD])[FAM]
         if s.best is not None and h in s.best and h < 216:
