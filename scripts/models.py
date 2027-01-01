@@ -74,6 +74,8 @@ def _refc_cmap():
     c.set_over("#fdfdfd"); return c
 REFC_CMAP = _refc_cmap()
 CH_SNOW = [(10, "#dbe9fb"), (30, "#8fbaf0"), (50, "#3f7fe0"), (70, "#2a3fb8"), (90, "#6a1fa8"), (100, "#a040c8")]
+CH_ICE = [(5, "#ffd6e6"), (20, "#ff8ab8"), (40, "#e8286e"), (60, "#a00a3c"), (80, "#6a0a7a"), (100, "#c08ae8")]
+CH_SLEET = [(5, "#eadcff"), (20, "#b88cf0"), (40, "#8646d6"), (60, "#561aa6"), (80, "#2a0a6a"), (100, "#e090f0")]
 CH_RAIN = [(10, "#dff3d6"), (30, "#9ad88a"), (50, "#3fae4a"), (70, "#1f7a3a"), (90, "#f2c230"), (100, "#e07a20")]
 def P(id, group, label, units, need, fill, levels, cmap, contour=None, cont_levels=None, wind=None, anom=None, extend="both", labels=False, ptype=False, na=False, detail=False):
     return dict(na=na, ptype=ptype, detail=detail, labels=labels, id=id, group=group, label=label, units=units, need=need, fill=fill, levels=levels, cmap=cmap, contour=contour,
@@ -126,6 +128,7 @@ PARAMS = [
     P("snow_kuch", "Surface · Winter", "Total Snowfall (Kuchera)", "in", ["snow_kuch"], lambda f: f["snow_kuch"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("snow_hi24", "Surface · Winter", "24 hr Snowfall, High End (1 in 10 Chance of More)", "in", ["snow_hi24"], lambda f: f["snow_hi24"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     *[P(f"ps{n}_24", "Surface · Winter", f'Chance of {n}"+ Snow in 24 Hours', "%", [f"ps{n}_24"], (lambda k: lambda f: f[k] * 100)(f"ps{n}_24"), lv(10, 100, 10), ramp(CH_SNOW, lv(10, 100, 10)), extend="max") for n in (3, 6, 12)],
+    *[P(f"p{k}_24", "Surface · Winter", f"Chance of {lab} in 24 Hours", "%", [f"p{k}_24"], (lambda k: lambda f: f[k] * 100)(f"p{k}_24"), [5] + lv(10, 100, 10), ramp(c, [5] + lv(10, 100, 10)), extend="max") for k, lab, c in (("fz", "Freezing Rain", CH_ICE), ("pl", "Sleet", CH_SLEET))],
     P("snow24", "Surface · Winter", "24 hr Snowfall (10:1)", "in", ["snow24"], lambda f: f["snow24"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("snow6", "Surface · Winter", "6 hr Snowfall (10:1)", "in", ["snow6"], lambda f: f["snow6"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("snow7d", "Surface · Winter", "7 Day Snowfall (10:1)", "in", ["snow7d"], lambda f: f["snow7d"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
@@ -355,7 +358,7 @@ US_REGIONS = {  # id: (label, [west, east, south, north]) -- East Coast and cent
 CLOSE_UPS = False
 SMALL_AREAS = {"dakotas", "deepsouth", "ilin", "ilmo", "midatl", "newengland", "ncentral", "nplains", "carolinas", "ohvalley", "shenandoah", "scentral", "sapps", "umidwest"}
 if not CLOSE_UPS: US_REGIONS = {k: v for k, v in US_REGIONS.items() if k not in SMALL_AREAS}
-REGION_PARAMS = ["snow_hi24", "ps3_24", "ps6_24", "ps12_24", "d_snow_tot", "d_qpf_tot", "simir", "ps1", "ps3", "ps6", "pq05", "pq1", "ph1", "ph2", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "wind10", "z500_anom", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "frzr_tot",
+REGION_PARAMS = ["snow_hi24", "ps3_24", "ps6_24", "ps12_24", "pfz_24", "ppl_24", "d_snow_tot", "d_qpf_tot", "simir", "ps1", "ps3", "ps6", "pq05", "pq1", "ph1", "ph2", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "wind10", "z500_anom", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "frzr_tot",
                  "stp", "uh", "wchill", "snod_chg", "hiday", "loday", "smoke", "vort500", "wave_h", "wave_p", "swell_h", "pr_refc40", "pr_uh75", "pr_wind35", "pr_q24", "pr_s24"]; REGION_MAXH = 999
 STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10", "qpf_tot", "snow_ai", "snow_tot"]; STATE_MAXH = 999
 CITY_PARAMS = ["snow_tot", "ptype", "t2m"]; CITY_MODELS = ("hrrr",)      # city close-ups: only the 3 km HRRR has the detail for them

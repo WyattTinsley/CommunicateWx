@@ -169,7 +169,7 @@ def ours(C, k, h, last):
     """How far our k is from the base model's at hour h, between our two nearest looks."""
     a, b, f = around(h, last); m = "h" if h <= 48 else "r"; g = lambda c: c.get(f"c_{m}_{k}", c.get("c_" + k)); return g(C[a]) if f == 0 else (1 - f) * g(C[a]) + f * g(C[b])
 
-_m = {}; TREES = ("t2", "d2", "gust", "gusthi", "ws", "wshi", "pr", "type", "snow", *("o" + k for k in feat.ODDS)); SPECIAL = ("prfar", "snowbig", "ceil", "vis", *more.STORM)      # SPECIAL: only the versions with the RRFS and REFS have these
+_m = {}; TREES = ("t2", "d2", "gust", "gusthi", "ws", "wshi", "pr", "type", "snow", *("o" + k for k in feat.ODDS)); SPECIAL = ("prfar", "snowbig", "ceil", "vis", *more.STORM, *more.ICE)      # SPECIAL: only the versions with the RRFS and REFS have these
 def learned(k):
     if k not in _m:
         f = f"{DATA}hr-{k}-{SET}.txt.gz"
@@ -225,6 +225,7 @@ def step2(h):
         if ABROAD: q = hires_abroad.rain(ABROAD, q, h)
         q = np.maximum(q, 0) ** 2; o["q"] = q.astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hrga" if np.isfinite(F[m + "p"]).any()]); o["sum"] = {k: F[k].astype("f2") for k in more.SUM}
         o["type"] = ask("type", old, nm("type"), (q > .02) | (np.nan_to_num(F["px3"]) > .1), np.nan).astype("f4"); o["type"] = netted(h, o["type"], F["tm3"])
+        if "r" in SET: at = (np.nan_to_num(F["px3"]) > .1) & (F["tm3"] > -14) & (F["tm3"] < 6); o.update({k: ask(k, F, nm(k), at).astype("f4") for k in more.ICE})
     Z.clear(); return h, o
 def step(h):
     """Our own temperature, dew point and gust every 3 hours, and the 6 hours' precipitation and snowfall."""
@@ -452,7 +453,7 @@ def make(new=0, seen=0):
             c = kind(C[e - 6]["type"] if e > 6 else None, ty, (h - e + 6) / 6, t); frz = c == 2; wetp = p > .1; tot = tot + p; snow = snow + sn * 2.54; ice = ice + p * frz
             T[h] = keep(h, dict(t2m=t, d2m=d, gust=g, u10=u, v10=v, msl=base("msl", h), refc=r, z500=base("z5", h), z1000=base("z10", h), **(shown(C, h) if "r" in SET else {"cape": z("h_cape", h)}), apcp=6 * p, apcp1=p, crain=(c == 0) & wetp, csnow=(c == 1) & wetp, cfrzr=(c == 2) & wetp, cicep=(c == 3) & wetp, qpf_tot=tot, snow_ai=snow, frzr_tot=ice, **plain))
         if e in O:
-            day = sum(S6[x] for x in w4(e)); T[e].update(keep(e, dict(snow24_ai=day * 2.54, snow_hi24=np.maximum(O[e]["hi"], day) * 2.54, **{f"ps{n}_24": O[e][f"p{n}"] for n in (3, 6, 12)})))
+            day = sum(S6[x] for x in w4(e)); T[e].update(keep(e, dict(snow24_ai=day * 2.54, snow_hi24=np.maximum(O[e]["hi"], day) * 2.54, **{f"ps{n}_24": O[e][f"p{n}"] for n in (3, 6, 12)}, **({f"p{k[1:]}_24": more.ice(k, np.stack([C[x][k] for x in w4(e)])) for k in more.ICE} if "r" in SET else {}))))
         for h in hrs:
             Z.pop(h - 1, None)
             if h > 1: os.remove(f"{DIR}/in{h - 1}.npz")
@@ -500,8 +501,8 @@ def source(T):
     quick(maps.models)
     class HR:
         id, name, res, ai, ens, meteo, short, hours = "cwxhr", "CommunicateWeather One Short Range", "2 mi", True, False, False, True, sorted(T); extras = True
-        params_only = ["refc", "t2m", "d2m", "ptype", "ptype_d", "precip1", "wind10", "gust", "mslp", "wchill", "qpf_tot", "snow_ai", "snow24_ai", "snow_hi24", "ps3_24", "ps6_24", "ps12_24", "frzr_tot", "ceil", "vis", "cape", "mlcape", "mucape", "shear6", "srh1", "srh3", "stp"]; regions_only = REG
-        fields = {k: 1 for k in ("t2m", "d2m", "gust", "u10", "v10", "msl", "refc", "z500", "z1000", "apcp", "apcp1", "crain", "csnow", "cfrzr", "cicep", "qpf_tot", "snow_ai", "snow24_ai", "snow_hi24", "ps3_24", "ps6_24", "ps12_24", "frzr_tot", "ceil", "vis", "cape", "mlcape", "mucape", "ushr6", "vshr6", "hlcy1", "hlcy3")}
+        params_only = ["refc", "t2m", "d2m", "ptype", "ptype_d", "precip1", "wind10", "gust", "mslp", "wchill", "qpf_tot", "snow_ai", "snow24_ai", "snow_hi24", "ps3_24", "ps6_24", "ps12_24", "pfz_24", "ppl_24", "frzr_tot", "ceil", "vis", "cape", "mlcape", "mucape", "shear6", "srh1", "srh3", "stp"]; regions_only = REG
+        fields = {k: 1 for k in ("t2m", "d2m", "gust", "u10", "v10", "msl", "refc", "z500", "z1000", "apcp", "apcp1", "crain", "csnow", "cfrzr", "cicep", "qpf_tot", "snow_ai", "snow24_ai", "snow_hi24", "ps3_24", "ps6_24", "ps12_24", "pfz_24", "ppl_24", "frzr_tot", "ceil", "vis", "cape", "mlcape", "mucape", "ushr6", "vshr6", "hlcy1", "hlcy3")}
         @classmethod
         def load(cls, r, f, need):
             import xarray as xr
