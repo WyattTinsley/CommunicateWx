@@ -105,7 +105,9 @@ def moved(A, B, h, cell=.25, finer={}):
     s = wide(h) * .25 / cell; t = float(np.interp(h, (24, 72, 168), (1.5, 4.5, 6.3))) * .25 / cell; g = lambda a, q: gaussian_filter(np.asarray(a, "f4"), q, mode="nearest"); o = dict(B)
     for k in B:
         if k not in A: continue
-        if k in ("pr", "apcp"): o[k] = np.asarray(A[k], "f4") * np.clip(g(B[k], s) / np.maximum(g(A[k], s), .05), .35, 2.5)
+        if k in ("pr", "apcp"):
+            r = np.asarray(A[k], "f4") * np.clip(g(B[k], s) / np.maximum(g(A[k], s), .05), .35, 2.5)
+            o[k] = r * float(np.clip(B[k].mean() / max(r.mean(), 1e-6), .8, 1.6))      # as much over the whole map as ours: without it 15 to 20% less from day 6 on, and worse placed (0.5 in overlap days 6-7 .227 / .256, days 8-10 .188 / .217)
         elif k in ("t2", "t85", "t2m", "t850"): o[k] = A[k] + g(B[k] - A[k], t)      # temperatures come closer to ours: 4 to 7% smaller misses, fronts 97% as sharp
         else: o[k] = A[k] + g(B[k] - A[k], finer.get(k, 1) * s)
     for k in ("pwat", "gust", "cape"):
