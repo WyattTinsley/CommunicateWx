@@ -384,12 +384,12 @@ const noModelNote=p=>h("div",{class:"wk nomodel"},[h("h2",{text:`${p.n}, ${p.st}
 const loadPlaces=()=>PLACES||(PLACES=fetch(window.cwxTest?"iphone-test.places.json":"places.json").then(r=>{if(!r.ok)throw 0;return r.json()}).catch(e=>{PLACES=null;throw e}));
 const ST_NAMES={AL:"alabama",AK:"alaska",AZ:"arizona",AR:"arkansas",CA:"california",CO:"colorado",CT:"connecticut",DE:"delaware",DC:"district of columbia",FL:"florida",GA:"georgia",HI:"hawaii",ID:"idaho",IL:"illinois",IN:"indiana",IA:"iowa",KS:"kansas",KY:"kentucky",LA:"louisiana",ME:"maine",MD:"maryland",MA:"massachusetts",MI:"michigan",MN:"minnesota",MS:"mississippi",MO:"missouri",MT:"montana",NE:"nebraska",NV:"nevada",NH:"new hampshire",NJ:"new jersey",NM:"new mexico",NY:"new york",NC:"north carolina",ND:"north dakota",OH:"ohio",OK:"oklahoma",OR:"oregon",PA:"pennsylvania",RI:"rhode island",SC:"south carolina",SD:"south dakota",TN:"tennessee",TX:"texas",UT:"utah",VT:"vermont",VA:"virginia",WA:"washington",WV:"west virginia",WI:"wisconsin",WY:"wyoming",PR:"puerto rico",GU:"guam",VI:"virgin islands"};
 // "hampton va", "Hampton, Virginia", "newport n" → best matches, biggest places first
-function placeMatches(P,q){const plain=s=>s.toLowerCase().replace(/[.'’]/g,"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/^sainte?[ -]/,x=>x.length>6?"ste ":"st ");q=plain(q).replace(/\s+/g," ").trim();if(q.length<2)return[];
+function placeMatches(P,q){const plain=s=>s.toLowerCase().replace(/[.'’]/g,"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/^sainte?[ -]/,x=>x.length>6?"ste ":"st ").replace(/^(mt|ft) /,(x,a)=>a==="mt"?"mount ":"fort ");q=plain(q).replace(/\s+/g," ").trim();if(q.length<2)return[];
   let name=q,st=null;const names={...ST_NAMES,...window.cwxCA};
   // the state is the last one to three words: "st louis mo", "bismarck north dakota"
   for(const m of q.matchAll(/[ ,]+/g)){const t=q.slice(m.index+m[0].length),code=Object.keys(names).find(k=>k.toLowerCase()===t||names[k]===t||names[k]===t+" and labrador");if(code&&m.index){name=q.slice(0,m.index);st=code;break}}
-  const out=[];for(const r of P){if(st&&r[1]!==st)continue;const n=plain(r[0]);if(n.startsWith(name)){out.push(r);if(out.length>=40)break}}
-  return out.sort((a,b)=>(plain(a[0])===name?0:1)-(plain(b[0])===name?0:1)||b[4]-a[4]).slice(0,8)}
+  const out=[];for(const r of P){const n=plain(r[0]);if(st&&r[1]!==st?n===q:n.startsWith(name)){out.push(r);if(out.length>=40)break}}
+  return out.sort((a,b)=>([name,q].includes(plain(a[0]))?0:1)-([name,q].includes(plain(b[0]))?0:1)||b[4]-a[4]).slice(0,8)}
 function townPicker(all,cur,onPick,loadState,withGeo,onFar){
   const byState=[...new Map(all.map(a=>[a.st,a.sn])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
   const zin=h("input",{type:"search",inputmode:"search",autocomplete:"off",spellcheck:"false",placeholder:"City, town or ZIP",class:"zipin cityin","aria-label":"City, town or ZIP code",role:"combobox","aria-expanded":"false","aria-controls":"tpsug","aria-autocomplete":"list"});

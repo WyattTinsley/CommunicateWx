@@ -546,6 +546,8 @@ try:
                      "tmpf": g("tmpf"), "dwpf": g("dwpf"), "feel": g("feel"), "sknt": g("sknt", 0), "gust": g("gust", 0), "drct": g("drct", 0),
                      "max_tmpf": g("max_tmpf"), "min_tmpf": g("min_tmpf"), "pday": g("pday", 2), "snow": g("snow"), "max_gust": g("max_gust", 0),
                      "mslp": g("mslp"), "vsby": g("vsby"), **({"big": 1} if o["station"] in big else {})})
+    import obs_check; gone = obs_check.drop_bad(rows)
+    if gone: print("observations: broken gauges left out:", ", ".join(gone[:12]))
     rows = [{k: v for k, v in x.items() if v is not None} for x in rows]
     if not rows: raise ValueError("no stations in the feed")
     txt = json.dumps({"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "st": rows}, separators=(",", ":"))
