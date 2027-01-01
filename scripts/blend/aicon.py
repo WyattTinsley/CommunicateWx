@@ -54,3 +54,12 @@ def hour(d, h):
     with ThreadPoolExecutor(12) as T: X = dict(zip(A, T.map(field, A.values())))
     o = {k: X[k] for k in ("t2", "msl", "u10", "v10", "rh")}; o["pr"] = np.maximum(X["tp"] - X.get("tp0", 0), 0); L = levels(X, X["ps"], X["t2"]); o["z5"] = L.pop("z500"); o["t85"] = L.pop("t850"); o.update(L)
     np.savez(f + ".part.npz", **{k: v.astype("f4") for k, v in o.items()}); os.replace(f + ".part.npz", f); return o
+
+def icon(d, h):
+    """ICON, Germany's own physics model, on the same triangle grid: pressure, 500 mb height, temperature at 850 mb and the ground, 6 hours of precipitation. For the trial (model.joined) and the town temperatures (run.estimate)."""
+    u = lambda v, x, l=None: f"{URL.replace('/aicon/', '/icon/')}/{v}/" + (f"lvt1/100/lv1/{l}/" if l else "") + f"r/{d:%Y-%m-%dT%H}:00/s/PT{x:03d}H00M.grib2"
+    W = {"t2": u("T_2M", h), "msl": u("PMSL", h), "pr": u("TOT_PREC", h), "tp0": u("TOT_PREC", h - 6), "z500": u("FI", h, 50000), "t850": u("T", h, 85000)}
+    def one(x): b = get(x, None, 3, 30); return None if b is None else ours(b)
+    with ThreadPoolExecutor(6) as T: X = dict(zip(W, T.map(one, W.values())))
+    if any(a is None for a in X.values()): raise IOError(f"icon {h}: missing {[k for k, a in X.items() if a is None]}")
+    X["pr"] = np.maximum(X["pr"] - X.pop("tp0"), 0); X["z500"] = X["z500"] / G; return X

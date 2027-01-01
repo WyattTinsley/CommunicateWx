@@ -56,3 +56,4 @@ jobs:
             /tmp/aimodel/*/maps/frames/cwxai/conus/*/0[4-9]?.webp
             /tmp/aimodel/*/maps/frames/cwxai/conus/*/1[0-3]?.webp
             /tmp/aimodel/*/maps/frames/cwxai/conus/*/384.webp
+            /tmp/aimodel/*/maps/frames/cwxaiens/conus/*/[012][0-9][08].webp
