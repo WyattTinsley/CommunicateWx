@@ -1439,9 +1439,9 @@ async function init(){
   if(D.page!=="mjo")document.getElementById("tick").remove();
 
   if(D.page==="models"&&!/^#classic/.test(location.hash)){const v=(((document.querySelector('script[src^="app.js"]')||{}).src||"").split("?v=")[1]||"");for(const[as,u]of[["script","imap.js"],["style","imap.css"]])document.head.append(h("link",{rel:"preload",as,href:u+"?v="+v}))}      // the map's own files come in while the model list does
-  try{M=await loadManifest();T=M.generated}catch(e){}
+  for(let k=0;k<2&&!M;k++)try{if(k)await new Promise(r=>setTimeout(r,1500));M=await loadManifest();T=M.generated}catch(e){}      // one more try: a phone that just woke up often loses its first request
   if(D.page==='mjo'&&document.getElementById('tick'))ticker();
-  if(!M){app.append(h("h1",{text:"No data yet"}),h("p",{class:"note",text:"data/manifest.json is missing. Run the Update weather site workflow in the Actions tab."}));return}
+  if(!M){app.append(h("h1",{text:"This page didn't load"}),h("p",{class:"note",text:"We couldn't get the newest weather data. Check your connection, or try again in a minute."}),h("a",{class:"btn",href:location.href,text:"Try again",onclick(e){e.preventDefault();location.reload()}}));return}
   await ({models,mjo,outlooks:window.outlooksPage,enso:groupPage,tele,meteo:window.meteo,radar:window.radar,forecast:window.forecastPage,learn:window.learnPage})[D.page]();
   setTimeout(phoneSides,600);
   if(M.errors&&M.errors.length)console.warn("Build notes:",M.errors);          // for the site owner, not visitors

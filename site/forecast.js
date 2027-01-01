@@ -45,7 +45,7 @@ async function forecastPage(){
     if(!ap)return;try{if(!TOWN||ap!==TAP)localStorage.setItem("meteoAirport",ap)}catch(e){}if(!TOWN||ap!==TAP)history.replaceState(null,"",wantHourly()?"#ap="+ap+"&go=hourly":hashOf());
     const a0=all.find(x=>x.id===ap),a=TOWN&&ap===TAP?a0:withPlace(a0);town.hidden=false;CARD=null;shb.hidden=shp.hidden=true;tline.textContent=a.n;box.replaceChildren(h("p",{class:"note",text:"Gathering every model for "+a.n+"…"}));
     const mine=ap,{dets,hrly}=await FC.load(a);if(mine!==ap)return;
-    if(!dets.length){box.replaceChildren(h("p",{class:"note",text:"No model data for this town yet."}));return}
+    if(!dets.length){box.replaceChildren(h("p",{class:"note",text:"The model forecast for this town isn't loading right now. Try again in a few minutes."}),officialBox(a));return}
     const A0=dets[0].A,tz=A0.tz,lat=a.place?a.lat:A0.lat,lon=a.place?a.lon:A0.lon;
     // ensembles: nearest airport in each ensemble's list (ensembles cover the bigger airports)
     const ens=[];
