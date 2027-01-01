@@ -147,9 +147,10 @@ def ask(k, F, names, at=None, fill=0., n=2):
     if at is not None:
         j = np.flatnonzero(at); a = ask(k, {q: F[q][j] for q in names}, names, None, fill, n) if j.size else np.zeros((0, m.num_model_per_iteration())).squeeze(); o = np.full((at.size, *a.shape[1:]), fill, "f8"); o[j] = a; return o
     return np.concatenate([m.predict(np.stack([F[q][i:i + 250000] for q in names], 1), num_threads=n) for i in range(0, len(F[names[0]]), 250000)])
-def lean(a, hi, lo, wide, u=2.237):
-    """The best guess misses strong wind: from lo mph up it leans to the high side."""
-    r = np.clip((hi * u - lo) / wide, 0, 1); return a * (1 - r) + np.maximum(hi, a) * r
+def lean(a, hi, h, lo, wide, top, u=2.237):
+    """The best guess misses strong wind: from lo mph up it leans to the high side (the 75th percentile). Past day 2 that is still too low for the strongest
+    wind, so it gets up to a fifth more of what is above top mph. 260 runs, five stretches left out: PROJECT_NOTES.md, "Stronger wind"."""
+    e = np.clip((h - 48) / 15, 0, 1); hi = hi + .2 * e * np.maximum(hi - top / u, 0); r = np.clip((hi * u - lo) / (wide - 2 * e), 0, 1); return a * (1 - r) + np.maximum(hi, a) * r
 def netted(h, T, t):
     """The trees' precipitation types (T) mixed with the network's that reads the GFS's whole maps (icenet.py), where something falls. Without the network or a GFS field the trees' stay.
     647,901 airport reports since November 2024 that neither had seen, trees / mixed: right within 4 C of freezing .867 / .868, overlap snow .901 / .903, freezing rain .229 / .248
@@ -169,7 +170,7 @@ def step2(h):
         if value(m + "_t2", h) is None or (m == "r" and h < 48): continue
         o.update({f"c_{m}_{k}": -F[m + q] for k, q in (("t2", "t"), ("d2", "d"), ("ws", "s"), ("gust", "g"))})
     own = {k: F[q + "m"] + ask(k, F, nm(k)) for k, q in (("t2", "t"), ("d2", "d"), ("ws", "s"), ("gust", "g"))}
-    for k, q, lo, wide in (("ws", "s", 14, 8), ("gust", "g", 25, 15)): own[k] = lean(own[k], F[q + "m"] + ask(k + "hi", F, nm(k + "hi"), own[k] > 4), lo, wide)
+    for k, q, *w in (("ws", "s", 10, 10, 18), ("gust", "g", 20, 12, 30)): own[k] = lean(own[k], F[q + "m"] + ask(k + "hi", F, nm(k + "hi"), own[k] > (2.5 if k == "ws" else 4)), h, *w)
     for k in o: o[k] = (o[k] + own[k.split("_")[2]]).astype("f4")
     del F; o.update(special(h, when))
     if h % 6 == 0:

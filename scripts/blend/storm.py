@@ -30,7 +30,7 @@ def read(d, h, who, cut=feeds.crop):
     """The fields of "gfs" or "aifs" at hour h, {} if one is missing."""
     if who == "gfs":
         W = {}; u = feeds.gfs_url(d, h)                        # only from the cloud copy: NOMADS shuts out a machine that asks this often
-        for k in range(9):
+        for k in range(4):                                      # about a minute: the early maps keep the GFS's pace
             if ix := feeds.get(u + ".idx"): break
             time.sleep(20)
         else: return {}
@@ -71,5 +71,10 @@ def put(J, h):
         if "ushr6" not in G: return
         o = maps(J.run, h, h <= J.last.get("aifs", 0), (G["ushr6"], G["vshr6"]))
         if o: np.savez(f, **{**G, **o})
-        elif h <= LAST: print("storm maps left out at hour", h, flush=True)
+        elif h <= LAST:                                        # the cloud copy is late: CAPE and helicity of 3 or 6 hours before, so the maps have no hole. Shear stays the storm track's
+            for b in (h - 3, h - 6):
+                if os.path.exists(q := f"{J.dir}/d/show{b}.npz"):
+                    with np.load(q) as z: o = {k: z[k] for k in ("cape", "hlcy3") if k in z.files and k not in G}
+                    if o: np.savez(f, **{**G, **o}); break
+            print("storm maps left out at hour", h, f"filled from hour {b}" if o else "", flush=True)
     except Exception as e: print("storm maps left out at hour", h, type(e).__name__, str(e)[:120], flush=True)
