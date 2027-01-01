@@ -162,7 +162,7 @@ def pick(st, stage, run):
         if due: return due[-1], r
     return None, None
 
-def helper(h): return there([mean_url(J.run, h, q) + x for q in ("sfc", "pres") for x in ("", ".idx")])      # NOAA's AI ensemble's average: about 4 h 6 min after the run time for hour 120, 4 h 31 min for 384
+def helper(h): return there([mean_url(J.run, h, q) + ".idx" for q in ("sfc", "pres")])      # NOAA's AI ensemble's average: about 4 h 6 min after the run time for hour 120, 4 h 31 min for 384
 def canada(h): import maps; return J.run.hour in (0, 12) and 60 < h < 222 and bool(maps.models.GDPS.ready(J.run, h))
 def beside(P, H, far=()):
     """Everything that makes the run better but must not hold it up: the extra models, precipitation type, the other maps' fields."""

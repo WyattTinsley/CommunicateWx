@@ -48,6 +48,19 @@ def ecmwf(d, h, m, kind, num=None, only=None, skip=()):
         if k and k not in skip and (not only or k in only) and (k not in W or p == "gh"): W[k] = (u + ".grib2", (q["_offset"], q["_offset"] + q["_length"] - 1), 1 / 9.80665 if p == "z" else 1)
     return fetch(W, crop)
 
+AG_N = {("2t", 2): "t2", ("prmsl", 0): "msl", ("tp", 0): "pr", ("gh", 500): "z500", ("gh", 1000): "z1000", ("t", 850): "t850", **{(c, l): f"{c}{l}" for c in "uv" for l in (250, 500, 850)}}
+def whole(u, want):
+    """The fields of a whole file (65 MB, 3 seconds). NOMADS slows us down by the number of requests, not by their size."""
+    import eccodes; b = get(u, None, 3, 60); o = {}; i = 0
+    if b is None: raise IOError(f"not there: {u[-40:]}")
+    while b[i:i + 4] == b"GRIB":
+        n = int.from_bytes(b[i + 8:i + 16], "big"); g = eccodes.codes_new_from_message(b[i:i + n])
+        try: k = AG_N.get((eccodes.codes_get(g, "shortName"), eccodes.codes_get(g, "level")))
+        finally: eccodes.codes_release(g)
+        if k in want: o[k] = crop(b[i:i + n])
+        i += n
+    return o
+
 def one(d, h, who, skip=CLOUDS):
     """The extra fields of one forecast: a model's name, or an ensemble member's number (0-49 Euro, 50-99 Euro AI, 100-129 GFS)."""
     if who == "aicon": import aicon; o = {k: a for k, a in aicon.hour(d, h).items() if k not in feeds.KEYS}
@@ -60,8 +73,8 @@ def one(d, h, who, skip=CLOUDS):
     elif who == "icon": import aicon; o = aicon.icon(d, h)
     elif who == "canada": import extra; o = extra.canada(d, h)
     elif who == "ag":                                          # the average of NOAA's AI ensemble, for the trial (model.joined)
-        o = ncep(feeds.mean_url(d, h, "pres"), h, crop, only=AG_K); o.update(feeds.noaa(feeds.mean_url(d, h, "sfc"), h, crop, ("t2", "msl", "pr")))
-        if min(len(o), 12) < 12: raise IOError(f"only {sorted(o)}")
+        o = {k: a for q, K in (("sfc", ("t2", "msl", "pr")), ("pres", AG_K)) for k, a in whole(feeds.mean_url(d, h, q), K).items()}
+        if len(o) < 12: raise IOError(f"only {sorted(o)}")
     elif who == "ae":
         A = [ecmwf(d, h, "aifs-ens", "pf", n, UA_K) for n in range(1, 51, 5)]
         if min(map(len, A)) < len(UA_K): raise IOError("a member isn't complete")
