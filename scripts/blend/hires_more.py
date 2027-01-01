@@ -187,3 +187,10 @@ def odds(g, ours, oro, v41, lead, have):
     W = s("px3") + 1e-3
     for k in ("wm3", "tm3"): F[k] = (s(k) * W).sum(1) / W.sum(1)
     M = np.stack([F["hr"], F["gf"], F["ai"], F["rr"], F["er"]]); F["mx"] = np.nanmax(M, 0); F["mn"] = np.nanmin(M, 0); F["md"] = np.nanmean(M, 0); return out(F)
+TYPE = dict(hgre=np.array([[-0.589, 0.683, -0.310, -0.178, -0.207, 0.043, 0.048, -0.056, -0.106, 0.041, 0.016], [-0.751, -0.227, 0.545, -0.143, -0.214, -0.023, 0.188, -0.115, -0.137, -0.005, 0.021], [0.235, -0.185, -0.169, 0.305, -0.086, -0.042, -0.047, 0.550, -0.265, -0.025, -0.084], [1.106, -0.272, -0.067, 0.016, 0.508, 0.022, -0.189, -0.380, 0.509, -0.011, 0.047]], "f4"),
+            hgrea=np.array([[-0.730, 0.638, -0.295, -0.148, -0.222, 0.069, 0.021, -0.096, -0.099, 0.042, 0.028], [-0.726, -0.242, 0.513, -0.109, -0.208, -0.045, 0.207, -0.147, -0.121, 0.013, 0.025], [0.060, -0.196, -0.167, 0.328, -0.125, -0.069, -0.052, 0.543, -0.247, 0.003, -0.097], [1.395, -0.200, -0.051, -0.070, 0.555, 0.045, -0.176, -0.301, 0.467, -0.058, 0.044]], "f4"))
+def types(T, N, t, set_):
+    """Chances of rain, snow, freezing rain and sleet from the trees' (T) and the precipitation type network's (N, icenet.py), both (points, 4), and the models' average
+    2 m temperature t (C). TYPE learned when to trust which: a constant, the logs of both, the temperature. Divided by the weights kind() puts on ice."""
+    a = [np.log(np.clip(x / x.sum(1, keepdims=True), 1e-4, 1)) for x in (T, N)]; t = np.clip(t, -8, 8)[:, None]; z = np.concatenate([np.ones_like(t), *a, t, t * t / 8], 1) @ TYPE[set_].T
+    p = np.exp(z - z.max(1, keepdims=True)); p = p / p.sum(1, keepdims=True) / [1, 1, 1.5, 1.5]; return p / p.sum(1, keepdims=True)
