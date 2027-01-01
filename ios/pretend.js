@@ -7,7 +7,7 @@ const state=()=>{const p=plan();return{plus:!!p,until:p?p.until:null,renews:p?p.
 // a question in a sheet; closing it any other way is a no
 let ans=null;const ask=(t,p,yes)=>new Promise(ok=>{ans=ok;sheet(`<h2>${t}</h2><p>${p}</p><p class="mu">Test version. Nothing is charged and nothing is sent.</p><button class="btn" data-act="fakeyes">${yes}</button><button class="btn q" style="margin-top:8px" data-act="close">Cancel</button>`);const t0=setInterval(()=>{if($("#sheet").hidden){clearInterval(t0);if(ans===ok){ans=null;ok(false)}}},150)});
 ACT.fakeyes=()=>{const f=ans;ans=null;close();f&&f(true)};
-async function call(what,j){await wait(450);if(F.off)throw no("offline");
+async function call(what,j){await wait(450);if(F.off){setTimeout(()=>toast("Test version: No connection is switched on in Test tools. Turn it off to sign in."),300);throw no("offline")}
   if(what==="start")return{key:"k",nonce:"testtesttesttesttesttesttest"};
   if(what==="code"){if(!/^\S+@\S+\.\S+$/.test(j.email))throw no("email");F.ask=j.email;keep();setTimeout(()=>toast("Test version: the code is 123456"),300);return{}}
   if(what==="signin"){if(j.code.replace(/\s/g,"")!=="123456")throw no("code");F.who={email:F.ask}}
