@@ -157,6 +157,10 @@ class T(unittest.TestCase):
         self.assertFalse(self.on(self.login("you@gmail.com"))); self.assertTrue(self.tap(email="me@gmail.com", email_verified=True)["plus"])
         for x in (self.tap(sub="8", email="me@gmail.com", email_verified=False), self.tap("apple", sub="9", email="me@gmail.com", email_verified=True)): self.assertFalse(x["plus"])          # said, not proven
         self.assertFalse(self.p.state(None, "a:1")["plus"])
+    def test_free_sealed(self):
+        d = tempfile.mkdtemp(); k = rsa.generate_private_key(65537, 3072); (pathlib.Path(d) / "alerts-lock.pem").write_bytes(k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+        x = plus_key.hide(k.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo), " Tester@B.co "); self.assertEqual(plus_key.testers(d, [x, "bad", x[:-8] + "AAAAAAA="]), ["tester@b.co"])
+        self.p.conf = {**CONF, "free": plus_key.testers(d, [x])}; self.assertTrue(self.on(self.login("tester@b.co"))); self.assertFalse(self.on(self.login("else@b.co")))
     def test_delete(self):
         t = self.login(); self.checkout(); self.plan(); self.no("cancel", self.p.delete, {"token": t}); self.p.delete({"token": t, "sure": True})
         self.no("signin", self.p.me, {"token": t}); self.assertNotIn("a@b.co", "\n".join(self.p.db.iterdump()))
