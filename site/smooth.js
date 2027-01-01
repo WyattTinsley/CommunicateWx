@@ -98,7 +98,7 @@ const SmoothRadar=L.Layer.extend({
     const im=[];for(let k=i;k<=j;k++)im.push(await createImageBitmap(new Blob([b.slice(f.off[k]-o,f.off[k]-o+f.len[k])],{type:k?"image/webp":"image/png"}),{premultiplyAlpha:"none",colorSpaceConversion:"none"}));
     if(this._dead||this._by.get(f.name)!==f)return;
     im.forEach((m,k)=>{const n=i+k;if(!n)f.m=[m.width,m.height];f.tex.set(n,this._tex(n?this._gl.LUMINANCE:this._gl.RGB,m));m.close()});this.redraw()},
-  _place(){const m=this._map;if(!m)return;const z=m.getSize(),d=Math.min(2,window.devicePixelRatio||1),cv=this._cv,w=Math.round(z.x*d),h=Math.round(z.y*d);
+  _place(){const m=this._map;if(!m)return;const z=m.getSize(),d=Math.min(this._dots||2,window.devicePixelRatio||1),cv=this._cv,w=Math.round(z.x*d),h=Math.round(z.y*d);
     if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;cv.style.width=z.x+"px";cv.style.height=z.y+"px"}
     this._tl=m.containerPointToLatLng([0,0]);this._z=m.getZoom();L.DomUtil.setPosition(cv,m.containerPointToLayerPoint([0,0]));this._paint()},
   // Leaflet's zoom animation: stretch the picture along with the map, then draw it again when it ends

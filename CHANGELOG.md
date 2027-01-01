@@ -6,6 +6,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 ## January 1, 2027
 
 - **The Week Ahead sends itself.** Buy Me a Coffee tells the server when someone joins or cancels, each member gets a private page for their name and town, and everyone gets their own copy on Sunday (server/week.py, week.html). An issue only goes out once Wyatt has said yes to it.
+- **Storm view on the website's Radar page:** it takes the place of "Nearest radar". The page now draws each NWS radar's own scans itself, every 250-meter piece with clean edges, on a dark map of our own sharp lines. Six products (reflectivity at four beam heights, precip type, velocity, correlation, rain total, storm tops), storm tracks, and a live readout under the mouse or finger. Side by side views use it too. US radar looks the same as before.
+- **App, sharper Storm view** (next app version, and the hidden test page now): drawn at the iPhone's full screen sharpness, with cleaner edges, stronger colors, thinner map lines and quieter ground clutter.
 - **The classic maps are gone:** every model map on the site is now the interactive one, on older browsers too, and the pictures on shared map links come from the same maps. No map was dropped. New hours come out faster because the old pictures are no longer drawn.
 - **Memberships on Home and Pricing:** the $3 a month Supporter and $5 a month The Week Ahead memberships are now listed on both pages, separate from Plus. The buttons open Buy Me a Coffee.
 - **Our 16-day model, rain after day 5:** rain stays attached to its lows and fronts again. A step added last night to place it better was folding it into hooks and stray heavy spots.
