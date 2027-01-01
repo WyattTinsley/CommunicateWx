@@ -28,7 +28,7 @@ class Near:
         """Takes the newest version of the short range that is there. Returns its last hour."""
         for v, last in (("hgrea", 84), ("hgre", 84), ("hga", 48), ("hg", 48), ("h", 48)):
             if v == s.name: break
-            try: b = s.st.c.get_object(Bucket=s.st.b, Key=lock.name(f"{s.st.p[:-1]}-hr/pack/{J.run:%Y%m%d%H}-{v}.npz"))["Body"].read()
+            try: b = s.st.c.get_object(Bucket=s.st.b, Key=lock.name(f"aimodel-hr/pack/{J.run:%Y%m%d%H}-{v}.npz"))["Body"].read()      # practice runs use the real one too
             except s.st.c.exceptions.NoSuchKey: b = None
             if b:
                 with np.load(io.BytesIO(b)) as z: s.z = {q: z[q] for q in z.files}
