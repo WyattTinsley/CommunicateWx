@@ -7,7 +7,7 @@ Past hour 360, where the Euro's members stop, it is the GFS that gets moved. To 
 Town forecasts and town grades keep the best estimate (show(maps, None)). Test: PROJECT_NOTES.md, "One storm track"."""
 import io, json, os, time, numpy as np
 from datetime import datetime, timedelta, timezone
-from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+from scipy.ndimage import distance_transform_edt, gaussian_filter
 import feeds, icenet, lock, more, ptype
 from feeds import FAM, KEYS, unpack
 START, FULL = 114, 192                                          # hours: the member takes over in between
@@ -104,13 +104,16 @@ def forecast(d, h, b):
 FINER = dict(d2m=.45, u10=.45, v10=.45, u500=.7, v500=.7, u250=.7, v250=.7)      # the GFS's dew point and wind come closer to ours over smaller areas. 19 past runs, days 5, 7 and 10: dew point miss 3 to 5% smaller, 10 m wind 2 to 3%, 500 and 250 mb wind 2 to 6%, as much detail as in the analyses. Not at 850 mb: the strongest wind got too weak
 def moved(A, B, h, cell=.25, own=False, finer={}):
     """The single forecast A with its wide pattern moved toward B, our best estimate. Fields only B has stay B's.
-    own: A is the GFS, not an ensemble member. Its rain then takes our amounts in full and over smaller areas (35 past runs: 0.5 inch overlap .41 to .44 on days 4-5, .24 to .28 on days 6-8)."""
+    own: A is the GFS, not an ensemble member. Its rain keeps its shape. 12 past runs, rain overlap .01 / .1 / .5 in: days 5-6 .73 / .54 / .30, GFS alone .71 / .51 / .23; days 7-8 .62 / .44 / .24 and .60 / .42 / .23. Sliding the
+    rain toward our best estimate scored .47 for .44 at .1 in, but it folded the rain into hooks and red spots (Wyatt, Jan 1 2027: "doing some weird shit"). Maps have to run like a real forecast first."""
     x = float(np.clip((h - START) / (FULL - START), 0, 1)); s = (1.5 + 12.5 * x) * .25 / cell; c = 1 - .2 * x; g = lambda a, s: gaussian_filter(np.asarray(a, "f4"), s, mode="nearest"); o = dict(B)
     if x == 0: return o
     for k in B:
         if k not in A: continue
-        if k in ("pr", "apcp"):                                # rain: the member's own storms without its specks of drizzle, their amounts partly brought to ours
-            q = s * (.45 if own else .7); r = np.asarray(A[k], "f4"); r = r * np.clip(g(r, .5 / cell) / .25 - .4, 0, 1); a, b = g(r, q), g(B[k], q); f = 1. if own else .6; w = min(2 * x, 1); r = r * np.clip((f * b + (1 - f) * a) / np.maximum(a, .02), .3, 2.5); r = r * float(np.clip(B[k].mean() / max(r.mean(), 1e-6), .8, 1.6)); o[k] = w * r + (1 - w) * B[k]      # and as much over the whole map as ours
+        if k in ("pr", "apcp") and own:                       # the GFS's own rain, only its amounts brought to ours over wide areas: anything finer, or sliding it, tears it away from its lows and fronts
+            a, b = g(A[k], s), g(B[k], s); w = min(2 * x, 1); o[k] = w * np.asarray(A[k], "f4") * np.clip(b / np.maximum(a, .05), .35, 2.5) + (1 - w) * B[k]
+        elif k in ("pr", "apcp"):                              # rain: the member's own storms without its specks of drizzle, their amounts partly brought to ours
+            q = s * .7; r = np.asarray(A[k], "f4"); r = r * np.clip(g(r, .5 / cell) / .25 - .4, 0, 1); a, b = g(r, q), g(B[k], q); w = min(2 * x, 1); r = r * np.clip((.6 * b + .4 * a) / np.maximum(a, .02), .3, 2.5); r = r * float(np.clip(B[k].mean() / max(r.mean(), 1e-6), .8, 1.6)); o[k] = w * r + (1 - w) * B[k]      # and as much over the whole map as ours
         elif k in ("t2", "t85"): o[k] = A[k] + g(B[k] - A[k], .45 * s)      # temperatures come closer to ours: 4 to 7% smaller misses, fronts 97% as sharp
         elif k in finer: o[k] = A[k] + g(B[k] - A[k], finer[k] * s)
         else: o[k] = A[k] + c * g(B[k] - A[k], s)
@@ -118,31 +121,6 @@ def moved(A, B, h, cell=.25, own=False, finer={}):
         if k in o: o[k] = np.maximum(o[k], 0)
     if "tcc" in o: o["tcc"] = np.clip(o["tcc"], 0, 100)
     return {k: np.asarray(v, "f4") for k, v in o.items()}
-def warp(a, D): y, x = np.mgrid[:a.shape[0], :a.shape[1]]; return map_coordinates(np.asarray(a, "f4"), [y - D[0], x - D[1]], order=1, mode="nearest")
-def slide(A, B, win=5, most=24):
-    """How far, in grid cells, each place of the single forecast A has to slide for its pressure, 500 mb height and rain to lie where our best estimate B has them
-    (Lucas-Kanade: wide features first, then finer; at most 6 degrees)."""
-    g = lambda a, q: gaussian_filter(a, q, mode="nearest"); hi = lambda a: a - g(np.asarray(a, "f4"), 30); rain = lambda p: np.sqrt(np.clip(p, 0, 40)) / 2
-    P = [(rain(A["pr"]), rain(B["pr"])), (hi(A["msl"]) / 800, hi(B["msl"]) / 800), (hi(A["z5"]) / 90, hi(B["z5"]) / 90)]; D = np.zeros((2,) + B["pr"].shape, "f4")
-    for q, n in ((8, 4), (5, 4), (3, 3)):
-        Q = [(g(np.asarray(a, "f4"), q), g(np.asarray(b, "f4"), q)) for a, b in P]
-        for _ in range(n):
-            s = [0] * 5
-            for a, b in Q:
-                m = warp(a, D); gy, gx = np.gradient(m); e = m - b
-                for i, v in enumerate((gy * gy, gx * gx, gy * gx, gy * e, gx * e)): s[i] = s[i] + v
-            yy, xx, yx, ye, xe = (g(v, win) for v in s); r = .02 * float(np.mean(yy + xx)) + 1e-12; yy = yy + r; xx = xx + r; d = yy * xx - yx ** 2
-            D = D + np.stack([(xx * ye - yx * xe) / d, (yy * xe - yx * ye) / d]); D = np.stack([g(c, win / 3) for c in D]); D = D * np.minimum(1, most / np.maximum(np.hypot(*D), 1e-6))
-    return D
-def ranked(a, b):
-    """The pattern of a with exactly the values of b: sliding and smoothing must not weaken the heavy rain."""
-    o = np.empty(a.size, "f4"); o[np.argsort(a, axis=None, kind="stable")] = np.sort(b, axis=None); return o.reshape(a.shape)
-def placed(A, B, h):
-    """moved() for the GFS, with its rain slid toward where our best estimate has it. Grows from hour 120 to 168: no gain before. 35 past runs, before / after: 0.1 in overlap
-    .58 / .59 (day 6), .46 / .47 (7), .40 / .44 (8), .31 / .33 (10), .29 / .33 (12), .27 / .31 (14); 0.5 in .36 / .36, .24 / .23, .22 / .21, .17 / .17, .12 / .14, .13 / .16."""
-    o = moved(A, B, h, own=True); w = float(np.clip((h - 120) / 48, 0, 1))
-    if w: o["pr"] = ranked(moved({"pr": ranked(warp(A["pr"], w * slide(A, B)), A["pr"])}, {"pr": B["pr"]}, h, own=True)["pr"], o["pr"])
-    return o
 def one(a):
     """Our maps' fields at one hour: the main ones are returned, the rest saved next to more.py's."""
     h, b, B = a
@@ -152,7 +130,7 @@ def one(a):
         if ens:
             with np.load(f"{J.dir}/d/ens{h}.npz") as e: A = {k: unpack(k, e[k][b]) for k in KEYS}
         else: A = J.single(h)["gfs"]
-        F = moved(A, B, h) if ens else placed(A, B, h); M = moved({k: v for k, v in X.items() if k in G}, G, h, finer={} if ens else FINER)
+        F = moved(A, B, h, own=not ens); M = moved({k: v for k, v in X.items() if k in G}, G, h, finer={} if ens else FINER)
         if "d2m" in M: M["d2m"] = np.minimum(M["d2m"], F["t2"])
         if "u500" in M and "u10" in M: M["ushr6"] = M["u500"] - M["u10"]; M["vshr6"] = M["v500"] - M["v10"]
         np.savez(f"{J.dir}/d/show{h}.npz", **M); return h, F
