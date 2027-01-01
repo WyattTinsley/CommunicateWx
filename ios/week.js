@@ -118,7 +118,8 @@ const adds=c=>{const q=total(c),s=total(c,1);if(!q)return"";const r=q.nm>=.1?q.m
 const stand=c=>{const L=wk(c),H=hours(c),hot=L.reduce((a,d)=>d.p[2]>a.p[2]?d:a),nt=L.filter(d=>d.n),cold=nt.length&&nt.reduce((a,d)=>d.n[2]<a.n[2]?d:a),g=r=>r.G??r.W??0,gu=H.reduce((a,r)=>g(r)>g(a)?r:a),t0=dkey(Date.now(),c.tz),
   best=days7(c).map(k=>({k,R:H.filter(r=>r.k===k&&r.day)})).filter(b=>b.R.length>5).map(({k,R})=>({k,P:Math.max(...R.map(r=>r.P||0)),t:Math.max(...R.map(r=>r.T)),s:Math.max(...R.map(r=>r.P||0))+Math.abs(Math.max(...R.map(r=>r.F??r.T))-68)*1.1+Math.max(...R.map(r=>r.W||0))})).sort((a,b)=>a.s-b.s)[0];
   const O=[["sun","y","Warmest day",wd(hot.k,1),T(hot.p[2]),hot.k]];if(cold)O.push(["moonI","","Coldest night",wd(cold.k,1)+" night",T(cold.n[2]),cold.k]);
-  O.push(["wind","b","Strongest wind",`${gu.k===t0?tonight(c)?"Tonight":"Today":wd(gu.k,1)}, ${hr(gu.t,c.tz)}`,`${g(gu)}<small> mph</small>`,gu.k]);if(best)O.push(["run","g","Best day outside",`${wd(best.k,1)}, ${best.P}% chance`,T(best.t),best.k]);
+  // Canada's hourly forecast is one day long: too short to call a day the windiest or the best of the week
+  if(H.length>=L.length*14){O.push(["wind","b","Strongest wind",`${gu.k===t0?tonight(c)?"Tonight":"Today":wd(gu.k,1)}, ${hr(gu.t,c.tz)}`,`${g(gu)}<small> mph</small>`,gu.k]);if(best)O.push(["run","g","Best day outside",`${wd(best.k,1)}, ${best.P}% chance`,T(best.t),best.k])}
   return`<section class="card" id="stand"><h2>Days that stand out</h2><div class="st4">${O.map(([i,cl,t,s,v,k])=>`<button data-fg="${k}"><span class="sp"><i class="ti ${cl}">${ic(i,20)}</i>${ic("chev",18)}</span><b>${v}</b><strong>${t}</strong><small>${s}</small></button>`).join("")}</div></section>`};
 // next week: the spread of highs in the model runs, then the official odds
 const odds=(o,up,dn)=>{if(!o)return"";const f=o.k==="Above"||o.k==="Below",p=o.p<=33?36:o.p;return`<div class="wod"><div class="sp"><b>${f?`${o.k==="Above"?up:dn} than normal`:o.k==="Normal"?`Near normal, not ${up.toLowerCase()} or ${dn.toLowerCase()}`:`${up} or ${dn.toLowerCase()} than normal`}</b><b class="v2">${f?o.p<=33?"33 to 40%":o.p+"%":o.k==="Normal"?"Favored":"Even odds"}</b></div>${f?`<div class="wtb"><i style="left:0;width:${p}%"></i><u style="left:33.3%"></u></div>`:""}</div>`};
@@ -134,7 +135,7 @@ const nextOne=c=>{const F=later(c),o=outlook(c);if(F.length<3&&!o)return"";const
 VIEW.weekly=c=>{extraLoad();const L=wk(c);if(L.length<2)return'<section class="card"><p style="margin:0">There isn\'t enough saved forecast for a week. It comes back when your phone has a signal.</p></section>';
   const a=average(c,0),b=average(c,1),box=(x,t)=>x?`<div><b>${T(x.a)}</b><span>${t}<br><em>${normSay(x.d)}</em></span></div>`:"";
   return`<section class="card whead">${hills}<div><small>${tonight(c)?"Tonight":`${wd(L[0].k)}, ${md(L[0].k)}`} to ${wd(L.at(-1).k)}, ${md(L.at(-1).k)}</small><h2>${esc(headline(c))}</h2><p>${esc(wetSay(c))}</p><div class="wn2">${box(a,"Average high")}${box(b,"Average low")}</div></div></section>
-  <section class="card" id="wkone"><div class="sp"><h2>The week on one chart</h2><span class="mu">Slide to read it</span></div>${weekOne(c)}</section>
+  <section class="card" id="wkone"><div class="sp"><h2>${hours(c).length<72?"The next day on one chart":"The week on one chart"}</h2><span class="mu">Slide to read it</span></div>${weekOne(c)}</section>
   ${stand(c)}${adds(c)}${nextOne(c)}<button class="btn q alld" data-fv="daily">${ic("cal",20)}See every day</button>`};
 
 // ---- in the Forecast tab: it opens on the week. FC.x is the open day ("" when none is).
