@@ -200,7 +200,7 @@ def main():
             e = maps.make(maps.Run, J.hours[:n], states=False); print("drawn to hour", J.hours[n - 1], round(time.time() - t), "s", flush=True)
             if st and not publish(st, [e]): break
         if parts: maps.Run.hours = J.hours; maps.draw(maps.Run, team.share(J, 0)); print("own share drawn", round(time.time() - t), "s", flush=True); print("not delivered:", team.collect(st, J, parts), flush=True)
-        if shown: print("this run's maps are the trial's: making the ensemble, the town files and the grades", flush=True); new, ok = [None], True
+        if shown: print("this run's maps are the trial's: making the ensemble, the town files and the grades", flush=True); new, ok = [None], True; maps.models.SOURCES["cwxai"] = maps.Run; maps.Run.hours = J.hours      # towns.py reads it there
         else:
             new = [maps.make(maps.Run, J.hours, states=bool(parts))]; print("run drawn", round(time.time() - t), "s", flush=True)
             ok = not st or publish(st, new)                    # the country and its regions first, then the single states, then the ensemble
