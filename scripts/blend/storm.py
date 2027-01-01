@@ -30,7 +30,7 @@ def read(d, h, who, cut=feeds.crop):
     """The fields of "gfs" or "aifs" at hour h, {} if one is missing."""
     if who == "gfs":
         W = {}; u = feeds.gfs_url(d, h)                        # only from the cloud copy: NOMADS shuts out a machine that asks this often
-        for k in range(9):
+        for k in range(4):                                      # about a minute: the early maps keep the GFS's pace
             if ix := feeds.get(u + ".idx"): break
             time.sleep(20)
         else: return {}
@@ -46,18 +46,24 @@ def read(d, h, who, cut=feeds.crop):
     if len(W) < need: return {}
     with ThreadPoolExecutor(6) as T: return dict(T.map(lambda k: (k, np.asarray(cut(feeds.get(*W[k])), "f4")), W))
 
-_T = {}
+_T = {}; _O = {}
 def trees(k, s):
     import lightgbm as lgb
     if (k, s) not in _T: _T[k, s] = lgb.Booster(model_str=gzip.open(f"{D}st-{k}-{s}.txt.gz", "rt").read())
     return _T[k, s]
+def often(k, s, v, h):
+    """Half of the way to the amount that the balloons have as often, by hours ahead (data/st-often.json, from left-out runs): the trees alone draw strong CAPE,
+    shear and helicity on too little of the map, most of all late. Helicity only from 50 up. PROJECT_NOTES.md, "Storm maps to day 10"."""
+    if not _O: _O.update(json.load(open(D + "st-often.json")))
+    r = _O[s][k]; i = np.interp(h, r["hours"], range(len(r["hours"]))); a = int(i); b = min(a + 1, len(r["hours"]) - 1); x = np.array(r["ours"]); y = (1 - i + a) * np.array(r["falls"][a]) + (i - a) * np.array(r["falls"][b])
+    n = np.where(v > x[-1], v + y[-1] - x[-1], np.interp(v, x, y)); return (v + .5 * (n - v) * (np.clip((v - 50) / 50, 0, 1) if k == "srh3" else 1)).astype("f4")
 def maps(run, h, euro, shear):
     """{cape, hlcy3, ushr6, vshr6} at hour h, {} after day 10 or if the GFS can't be read. euro: is the Euro AI in this run? shear: the maps' own (u, v), which gives the direction."""
     if h > LAST: return {}
     G = read(run, h, "gfs")
     if not G: return {}
     A = read(run, h, "aifs") if euro else {}; s = "ga" if A else "g"; F = features(G, A or None, h, (run + timedelta(hours=h)).timetuple().tm_yday); o = {}
-    for k in ("sb", "srh3", "s6"): t = trees(k, s); o[k] = t.predict(np.stack([F[n].ravel() for n in t.feature_name()], 1), num_threads=1).reshape(G["t2"].shape).astype("f4")
+    for k in ("sb", "srh3", "s6"): t = trees(k, s); o[k] = often(k, s, t.predict(np.stack([F[n].ravel() for n in t.feature_name()], 1), num_threads=1).reshape(G["t2"].shape), h)
     u, v = shear; b = np.hypot(u, v); near = lambda p, q: q + gaussian_filter(p - q, 3, mode="nearest")      # the trees are right about amounts but soft: the small shapes stay the GFS's and the maps' own. Costs next to nothing (day 7 overlap .60 both for shear, .29 / .28 for helicity) and has twice the detail
     r = np.clip(np.maximum(near(o["s6"], b), 0) / np.maximum(b, .2), 0, 20)
     w = np.load(D + "st-near.npy").astype("f4")                # 1 within about 300 km of a balloon station, 0 beyond 800: over the open sea the trees would only be guessing (too much CAPE off Baja California), so there it's the GFS
@@ -71,5 +77,10 @@ def put(J, h):
         if "ushr6" not in G: return
         o = maps(J.run, h, h <= J.last.get("aifs", 0), (G["ushr6"], G["vshr6"]))
         if o: np.savez(f, **{**G, **o})
-        elif h <= LAST: print("storm maps left out at hour", h, flush=True)
+        elif h <= LAST:                                        # the cloud copy is late: CAPE and helicity of 3 or 6 hours before, so the maps have no hole. Shear stays the storm track's
+            for b in (h - 3, h - 6):
+                if os.path.exists(q := f"{J.dir}/d/show{b}.npz"):
+                    with np.load(q) as z: o = {k: z[k] for k in ("cape", "hlcy3") if k in z.files and k not in G}
+                    if o: np.savez(f, **{**G, **o}); break
+            print("storm maps left out at hour", h, f"filled from hour {b}" if o else "", flush=True)
     except Exception as e: print("storm maps left out at hour", h, type(e).__name__, str(e)[:120], flush=True)
