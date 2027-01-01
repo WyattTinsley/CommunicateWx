@@ -85,7 +85,7 @@ def estimate(h):
     if J.fam:                                                  # pressure, 500 mb height and 850 mb temperature: weights by lead time (more.upper)
         try: B.update(more.upper(h, S))
         except Exception as e: print("pressure and upper air stay the old mix:", h, type(e).__name__, str(e)[:100], flush=True)
-    if J.stage == "full" and (A := more.saved(h, "icon")): B["t2"] = B["t2"] + .2 * float(np.clip((aicon.last(J.run) + 6 - h) / 30, 0, 1)) * (A["t2"] - B["t2"])      # Germany's ICON: 1 to 6% smaller misses to day 7 on 13 past runs
+    if J.stage == "full" and (A := more.saved(h, "icon")): B["t2"] = B["t2"] + .2 * float(np.clip((aicon.last(J.run) + 6 - h) / 30, 0, 1)) * (A["t2"] - B["t2"])      # Germany's ICON: 4% smaller misses on day 1, 2 to 3% on days 2 to 5 and about 1% on days 6 and 7, 25 past runs
     B["t2"] = B["t2"] + recent.gap(v, h); return h, {k: B[k].astype("f4") for k in KEYS}
 def build(P, H): return dict(P.map(estimate, H, chunksize=1))
 
