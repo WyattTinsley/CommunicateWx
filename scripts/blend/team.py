@@ -28,7 +28,7 @@ def ask(st, J, R, prefix):
         busy = sum(api(f"actions/runs?status={s}&per_page=1")["total_count"] for s in ("queued", "requested")); print("runs waiting for a machine:", busy, flush=True)
         if busy: return []
         st.drop([k for k in st.keys("team/") if k.split("/")[1][:10] < f"{J.run - timedelta(days=1):%Y%m%d%H}"] + st.keys(key(J, 0)[:-5])); d = Path(J.dir) / "d"; pickle.dump(R, open(d / "R.pkl", "wb"))
-        st.put(key(J, 0), pack([d / "R.pkl"] + [f for h in J.hours for f in (d / f"more{h}.npz", d / f"show{h}.npz", d / f"type{h}.npz") if f.exists()], d), "application/x-tar")
+        st.put(key(J, 0), pack([d / "R.pkl"] + [f for h in J.hours for f in (d / f"more{h}.npz", d / f"show{h}.npz", d / f"type{h}.npz", d / f"net{h}.npz") if f.exists()], d), "application/x-tar")
         for p in range(1, N): api("actions/workflows/aimodel.yml/dispatches", ref=os.environ.get("GITHUB_REF_NAME", "main"), inputs=dict(stage=J.stage, run=f"{J.run:%Y%m%d%H}", prefix=prefix, part=str(p)))
         return list(range(1, N))
     except Exception as e: print("drawing alone:", type(e).__name__, str(e)[:150], flush=True); return []

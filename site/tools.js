@@ -300,7 +300,7 @@ window.racePage=function(){
         const tiles=day.map((d,k)=>{const idx=H.time.map((t2,i)=>t2.startsWith(d)?i:-1).filter(i=>i>=0),dp=idx.map(i=>pop[i]).filter(v=>v!=null),mx=dp.length?Math.max(...dp):null;
           const wc=Math.max(...idx.filter(i=>{const hr=+H.time[i].slice(11,13);return hr>=8&&hr<=20}).map(i=>H.code[i]),0);
           return h("div",{class:"nl-rcd",title:`${rain[k].toFixed(2)} in of rain or melted snow`},[h("span",{class:"nl-rcdn",text:k?new Date(d+"T12:00").toLocaleDateString([],{weekday:"short"}):"Today"}),
-            h("span",{class:"nl-rcdi",text:ico(wc,mx)}),h("span",{class:"nl-rcdt"},[h("b",{text:Math.round(dHi[k])+"°"})," ",h("i",{text:Math.round(dLo[k])+"°"})]),
+            h("span",{class:"nl-rcdi"},[wxi(ico(wc,mx))]),h("span",{class:"nl-rcdt"},[h("b",{text:Math.round(dHi[k])+"°"})," ",h("i",{text:Math.round(dLo[k])+"°"})]),
             h("span",{class:"nl-rcdp",text:mx==null?"":mx+"% rain"})])});
         out.replaceChildren(h("h2",{text:"Next 7 days at the track"}),h("div",{class:"nl-rcds"},tiles));
         // next 72 hours: temperature line over rain-chance bars
