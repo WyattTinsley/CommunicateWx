@@ -5,7 +5,7 @@ on:
     inputs:
       storms: { description: "Also take the store pictures, with these towns for the radar ones: Memphis,TN,35.15,-90.05;Jackson,TN,35.61,-88.81", required: false }
   pull_request:
-    paths: ["android/**", "ios/*.js", "ios/*.css", "ios/prepare.py", "ios/vendor/**", "site/phone.*", "site/smooth.js", ".github/workflows/android.yml"]
+    paths: ["android/**", "ios/*.js", "ios/*.css", "ios/prepare.py", "ios/vendor/**", "site/phone.*", "site/smooth.js", "site/nexrad.js", ".github/workflows/android.yml"]
 permissions:
   contents: read
 concurrency: { group: "android-${{ github.ref }}", cancel-in-progress: true }
