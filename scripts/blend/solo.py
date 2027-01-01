@@ -5,12 +5,74 @@ places in every forecast smear out into one wide, weak one. So the maps follow a
 closest to our best estimate through the whole run, with its wide pattern (over about 3.5 degrees) moved 80% of the way to our best estimate.
 Past hour 360, where the Euro's members stop, it is the GFS that gets moved. To hour 114 the maps are the best estimate itself.
 Town forecasts and town grades keep the best estimate (show(maps, None)). Test: PROJECT_NOTES.md, "One storm track"."""
-import json, os, numpy as np
-from scipy.ndimage import gaussian_filter
-import feeds, more, ptype
+import io, json, os, numpy as np
+from datetime import timedelta
+from scipy.ndimage import distance_transform_edt, gaussian_filter
+import feeds, lock, more, ptype
 from feeds import FAM, KEYS, unpack
 START, FULL = 114, 192                                          # hours: the member takes over in between
 J = None                                                        # set by run.py
+# The trial (Wyatt, Dec 31 2026: "just have it run just like the gfs", the short range for the first 84 hours and then the model on its own).
+# run.py's stage "trial" goes with the GFS and AI GFS as they post, and never waits for the Euro AI. TRIAL = False ends it: then the
+# full run's maps go online again, as before.
+TRIAL = True; FIRST = "2027010100"                             # the first run made this way
+NEAR = 84; EASE = {90: .6, 96: .35, 102: .15}                 # the short range's last hour, and how much of its difference stays after it
+def begin(job):
+    global J, START, FULL
+    J = job; START, FULL = (NEAR, 144) if job.stage == "trial" else (114, 192)
+class Near:
+    """Our short-range run on this grid (hires.share). It covers the lower 48; the 16-day model's own mix is around it."""
+    def __init__(s, st): s.st, s.name, s.z, s.last = st, None, {}, 0
+    def look(s):
+        """Takes the newest version of the short range that is there. Returns its last hour."""
+        for v, last in (("hgrea", 84), ("hgre", 84), ("hga", 48), ("hg", 48), ("h", 48)):
+            if v == s.name: break
+            try: b = s.st.c.get_object(Bucket=s.st.b, Key=lock.name(f"{s.st.p[:-1]}-hr/pack/{J.run:%Y%m%d%H}-{v}.npz"))["Body"].read()
+            except s.st.c.exceptions.NoSuchKey: b = None
+            if b:
+                with np.load(io.BytesIO(b)) as z: s.z = {q: z[q] for q in z.files}
+                s.name, s.last = v, last; print("short range:", v, "to hour", last, flush=True); break
+        return s.last
+    def at(s, h): return {k.rsplit("_", 1)[0]: v for k, v in s.z.items() if k.endswith(f"_{h}")}
+def saved(h, shown=False):
+    """The other maps' fields at hour h: the mix, or (shown) what one() made of it."""
+    with np.load(f"{J.dir}/d/{'show' if shown else 'more'}{h}.npz") as z: return {k: z[k] for k in z.files}
+NAMES = {"t2m": "t2", "msl": "msl", "z500": "z5", "pr": "pr"}
+def near(h, B, N, D=None):
+    """Hour h with the short range N in it, eased into B over 1.5 degrees at its edge. D: {name: what's left of the difference at hour 84}, for the
+    hours after it. Returns the main fields; the others go next to more.py's. Also saves the rain, snow and ice the short range has."""
+    G = saved(h, not N); F = dict(B)
+    if N:
+        ok = np.isfinite(N["t2m"]) & np.isfinite(N["pr"]); w = np.clip(distance_transform_edt(np.pad(ok, 1))[1:-1, 1:-1] / 6, 0, 1).astype("f4"); mix = lambda n, b: np.where(w > 0, w * np.nan_to_num(n) + (1 - w) * b, b).astype("f4")
+        for k, v in N.items():
+            if k in NAMES: F[NAMES[k]] = mix(np.where(np.isfinite(v), v, B[NAMES[k]]), B[NAMES[k]])
+            elif k in G: G[k] = mix(np.where(np.isfinite(v), v, G[k]), G[k])
+        q = ptype.shares(h, B["t2"], B["t85"]); s = N["p"]; good = np.isfinite(s).all(0) & (s.sum(0) > .5); f = f"{J.dir}/d/type{h}.npz"; old = {}
+        if os.path.exists(f):
+            with np.load(f) as z: old = {k: z[k] for k in z.files}
+        old["p"] = np.where(good & (w > .5), s / np.maximum(s.sum(0), 1e-6), q).astype("f4"); np.savez(f, **old); G["sn6"] = np.where(ok & (w > .5), N["snow"], np.nan).astype("f4")
+    elif D and h in EASE:
+        for k, d in D.items():
+            if k in NAMES: F[NAMES[k]] = (F[NAMES[k]] + EASE[h] * d).astype("f4")
+            elif k in G: G[k] = (G[k] + EASE[h] * d).astype("f4")
+    if "d2m" in G: G["d2m"] = np.minimum(G["d2m"], F["t2"])
+    if "gust" in G and "u10" in G: G["gust"] = np.maximum(G["gust"], np.hypot(G["u10"], G["v10"]))
+    if "u500" in G and "u10" in G and "ushr6" in G: G["ushr6"] = G["u500"] - G["u10"]; G["vshr6"] = G["v500"] - G["v10"]
+    np.savez(f"{J.dir}/d/show{h}.npz", **G); return F
+def left(B, N):
+    """How far the short range is from B at its last hour, only the wide pattern of it: that is what fades out over the next day."""
+    G = saved(NEAR); o = {}
+    for k in ("t2m", "msl", "z500", "d2m", "u10", "v10"):
+        b = B.get(NAMES.get(k)) if k in NAMES else G.get(k)
+        if k in N and b is not None: o[k] = gaussian_filter(np.where(np.isfinite(N[k]), N[k] - b, 0), 6).astype("f4")
+    return o
+def trial(a):
+    """The trial's maps at one hour. a: (hour, our mix, the short range there or {}, left() or None)."""
+    h, B, N, D = a
+    if h <= START: return h, near(h, B, N) if N else B
+    if (r := one((h, None, B))[1]) is None: raise IOError(f"hour {h}: no single storm track")
+    if D and h in EASE: r = near(h, r, None, D)
+    return h, r
 def closest(H):
     """The number of the Euro AI ensemble member closest to our best estimate over the hours H. H: {hour: fields}."""
     D = 0; ok = FAM == 2
@@ -44,8 +106,8 @@ def one(a):
     h, b, B = a
     if h <= START: return h, B
     try:
-        more.read((h, who := b if h <= 360 else "gfs")); X = more.saved(h, who); G = more.final(h)
-        if h <= 360:
+        ens = b is not None and h <= 360; more.read((h, who := b if ens else "gfs")); X = more.saved(h, who); G = saved(h)
+        if ens:
             with np.load(f"{J.dir}/d/ens{h}.npz") as e: A = {k: unpack(k, e[k][b]) for k in KEYS}
         else: A = J.single(h)["gfs"]
         F = moved(A, B, h); M = moved({k: v for k, v in X.items() if k in G}, G, h)
@@ -64,4 +126,4 @@ def make(P, R):
     except Exception as e: print("no single storm track:", type(e).__name__, str(e)[:150], flush=True); return None
 def show(maps, S, R=None):
     """What the maps are drawn from: S, or with None the best estimate R."""
-    maps.R = R if S is None else S; more.SHOW = S is not None; ptype.PLAIN = START + 36 if S is not None else 999; maps.TOT.clear(); maps._K.clear(); maps._I.clear(); maps.totals()
+    maps.R = R if S is None else S; more.SHOW = S is not None; ptype.PLAIN = START + 36 if S is not None else 999; maps.TOT.clear(); maps._K.clear(); maps._I.clear(); maps._N.clear(); maps.totals()

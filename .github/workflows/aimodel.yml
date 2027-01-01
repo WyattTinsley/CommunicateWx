@@ -1,19 +1,20 @@
 name: Our AI model
-run-name: "Our AI model: ${{ inputs.stage || 'full' }}${{ inputs.prefix && ' (test)' || '' }}${{ inputs.part && ', help with drawing' || '' }}"
+run-name: "Our AI model: ${{ inputs.stage || (github.event.schedule == '25 3,9,15,21 * * *' && 'trial') || 'full' }}${{ inputs.prefix && ' (test)' || '' }}${{ inputs.part && ', help with drawing' || '' }}"
 # Makes CommunicateWeather's own AI model (scripts/blend/run.py) and its maps for the hidden page aimodel.html.
 # One run every six hours, made once and left alone (Dec 31 2026, Wyatt). One machine at a time, so the other models' maps keep theirs. Each start waits for the data it needs.
 # GitHub's timer often runs late (Dec 29 2026: 1 h 52 min), so the site builds start it too (update.yml). A second start finds nothing due and stops.
 on:
   schedule:
+    - cron: "25 3,9,15,21 * * *"   # the trial (solo.TRIAL): the maps come out along with the GFS. Without it this start finds nothing due
     - cron: "20 0,6,12,18 * * *"   # one run, made once: it waits for the Euro AI ensemble (6 h after the run time) and the GFS ensemble (6.5 h)
   workflow_dispatch:
     inputs:
-      stage: { description: "full, or for tests early, live or first", default: "full" }
+      stage: { description: "full or trial, or for tests early, live or first", default: "full" }
       run: { description: "run time, like 2026122900 (empty: the newest)", default: "" }
       prefix: { description: "test only: storage folder, like ltest/ (the page is left alone)", default: "" }
       part: { description: "leave empty. A run in the making asks for help with its drawing (team.py)", default: "" }
 concurrency:
-  group: aimodel-${{ inputs.part }}${{ inputs.prefix }}${{ inputs.stage || 'full' }}
+  group: aimodel-${{ inputs.part }}${{ inputs.prefix }}${{ inputs.stage || (github.event.schedule == '25 3,9,15,21 * * *' && 'trial') || 'full' }}
   cancel-in-progress: false
 permissions:
   contents: read
@@ -29,7 +30,7 @@ jobs:
       AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       AWS_DEFAULT_REGION: auto
-      STAGE: ${{ inputs.stage || 'full' }}
+      STAGE: ${{ inputs.stage || (github.event.schedule == '25 3,9,15,21 * * *' && 'trial') || 'full' }}
       RUN: ${{ inputs.run }}
       PREFIX: ${{ inputs.prefix }}
       PART: ${{ inputs.part }}
@@ -46,3 +47,12 @@ jobs:
           key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-ai4
       - run: pip install -q -r requirements.txt lightgbm omfiles onnxruntime
       - run: python -u scripts/blend/run.py "$STAGE" "$RUN" "$PREFIX"
+      - if: always() && inputs.prefix && !inputs.part      # practice runs: some finished maps to look at
+        uses: actions/upload-artifact@v4
+        with:
+          name: maps
+          retention-days: 2
+          path: |
+            /tmp/aimodel/*/maps/frames/cwxai/conus/*/0[4-9]?.webp
+            /tmp/aimodel/*/maps/frames/cwxai/conus/*/1[0-3]?.webp
+            /tmp/aimodel/*/maps/frames/cwxai/conus/*/384.webp

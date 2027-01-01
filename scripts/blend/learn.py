@@ -78,7 +78,7 @@ def main():
     if sum(1 for x in log if x.get("live")) >= MAX: print("a year of extra trees: starting over from the repo's models", flush=True); st.drop([k for k in st.keys("learned/") if k.endswith(".txt.gz")]); model.NEW = None; model.learned.cache_clear(); log = [dict(x, live=[]) for x in log]
     for k in st.keys("score/"):
         tag, stage = k[6:].split(".")[0].split("-")
-        if stage not in ("early", "live"): K[tag] = k if tag not in K or stage == "full" else K[tag]
+        if stage not in ("early", "live", "trial"): K[tag] = k if tag not in K or stage == "full" else K[tag]
     if len(K) < 60: print("only", len(K), "runs kept so far, it takes 60 (two weeks)"); return
     F = []
     for tag, k in sorted(K.items()): f = f"{tmp}/{tag}.npz"; open(f, "wb").write(st.get(k)); F.append(f)
