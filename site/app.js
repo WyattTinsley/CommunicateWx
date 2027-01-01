@@ -915,7 +915,11 @@ const FC={
         const old=await J(`${runBase(m,pv)}/${a.st}.json`).then(D=>({m,D,A:D.airports[a.id],older:pv,newer:m.tag})).catch(()=>null);
         return old&&old.A&&(!cur||!cur.A||covEnd(old.D)>covEnd(cur.D))?old:cur})),
       // hour-by-hour short-range models (HRRR, RRFS): CONUS airports only
-      Promise.all(MS.filter(m=>m.hourly&&m.hourly.length).map(m=>J(file(m)).then(X=>({m,X,A:X.airports[a.id]})).catch(()=>null)))]);
+      // While a new run is still coming in (or is one of the HRRR's 18-hour runs), the newest older run that reaches further fills in behind it.
+      Promise.all(MS.filter(m=>m.hourly&&m.hourly.length).map(async m=>{const now=Date.now(),cur=await J(file(m)).then(X=>({m,X,A:X.airports[a.id]})).catch(()=>null),out=[cur];
+        if(!cur||covEnd(cur.X)<now+36*36e5){const t=(m.mruns||[]).find(t=>t<(m.tag||"")&&(m.id!=="hrrr"||+t.slice(8)%6===0)),o=t&&await J(`${runBase(m,t)}/${a.st}.json`).then(X=>({m,X,A:X.airports[a.id],older:t})).catch(()=>null);
+          if(o&&(!cur||covEnd(o.X)>covEnd(cur.X)))out.push(o)}
+        return out})).then(L=>L.flat())]);
     return{dets:dets.filter(x=>x&&x.A),hrly:hrly.filter(x=>x&&x.A)}},
   pct:(a,q)=>{const s=a.filter(x=>x!=null&&isFinite(x)).sort((x,y)=>x-y);if(!s.length)return null;const i=(s.length-1)*q,lo=Math.floor(i);return s[lo]+(s[Math.min(lo+1,s.length-1)]-s[lo])*(i-lo)},
   med:a=>FC.pct(a,.5),
@@ -923,7 +927,7 @@ const FC={
   hourOf:(ms,tz)=>+new Intl.DateTimeFormat("en-US",{timeZone:tz,hour:"numeric",hourCycle:"h23"}).format(new Date(ms)),
   // Hour by hour: the newest hourly model that covers the hour (HRRR, then RRFS); after those run out, the middle of the global models.
   hours(dets,hrly){
-    const series=(m,X,A)=>{const r0=Date.parse(X.run+"Z");return{name:m.name,init:m.init,r0,hrs:X.hours.map(f=>r0+f*36e5),v:A.v,step:X.hours.length>1?Math.min(...X.hours.slice(1).map((f,i)=>f-X.hours[i])):6}};
+    const series=(m,X,A)=>{const r0=Date.parse(X.run+"Z");return{name:m.name,init:X.run.slice(11,13)+"Z",r0,hrs:X.hours.map(f=>r0+f*36e5),v:A.v,step:X.hours.length>1?Math.min(...X.hours.slice(1).map((f,i)=>f-X.hours[i])):6}};
     const fine=hrly.slice().sort((x,y)=>(x.m.id==="hrrr"?0:1)-(y.m.id==="hrrr"?0:1)||Date.parse(y.X.run)-Date.parse(x.X.run)).map(d=>series(d.m,d.X,d.A)),glob=dets.map(d=>series(d.m,d.D,d.A));
     // a value at time t: exact hour, or straight-line between the two nearest hours of that model (no more than 6 h apart)
     const at=(s,k,t)=>{const a=s.v[k];if(!a)return null;const i=s.hrs.findIndex(x=>x>=t);if(i<0)return null;if(s.hrs[i]===t)return a[i];if(i===0)return null;
