@@ -702,8 +702,8 @@ try:
     OGP = ["t2m", "ptype", "refc", "snow_tot", "snow_kuch", "qpf_tot", "z500_anom", "vort500", "mslp", "wind10", "t2m_anom"]
     ogd = ROOT / "site" / "og"; ogd.mkdir(exist_ok=True); made = []
     head = (ROOT / "site" / "tropical.html").read_text().split("</head>")[0]
-    c = r2read._client()
-    for m in MODELS:
+    c = r2read._client(); SRV = {m["id"]: m for m in (r2read.get_json("live/models.json") or {}).get("models", [])}      # (the server makes the GFS, Euro and Canadian US numbers)
+    for m in [SRV.get(x.get("id"), x) for x in MODELS]:
         if m.get("id") not in OGM or not m.get("tag") or not m.get("base"): continue
         try:
             key = r2read.key_of(f'{m["base"]}/h/{m["id"]}/{m["tag"]}/index.json'); X = r2read.get_json(key)
