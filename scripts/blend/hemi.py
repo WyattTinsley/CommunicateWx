@@ -64,7 +64,12 @@ def mix(h):
 def track(h, F):
     """The same single storm track as over the US (solo.py)."""
     N = {"t2": "t2m", "msl": "msl", "z5": "z500", "t85": "t850", "pr": "apcp"}
-    A = {N[k]: v for k, v in single(J.run, h, "gfs").items() if k in N}; X = more.one(J.run, h, "gfs"); A.update({k: v for k, v in X.items() if k in F and k not in A}); F = solo.moved(A, F, h, .5, solo.FINER)
+    A = {N[k]: v for k, v in single(J.run, h, "gfs").items() if k in N}; X = more.one(J.run, h, "gfs"); A.update({k: v for k, v in X.items() if k in F and k not in A})
+    n = "aifs" if "aifs" in J.last else "aigfs"; I = {}
+    if h <= J.last.get(n, 0):
+        try: I = {N[k]: v for k, v in single(J.run, h, n).items() if k in N}; I.update({k: v for k, v in more.one(J.run, h, n).items() if k not in I})
+        except Exception as e: print("hemisphere on the GFS's storms alone:", h, type(e).__name__, str(e)[:80], flush=True)
+    F = solo.moved(solo.storms(A, I, h, .5, J.last.get(n, 384)), F, h, .5, solo.FINER)
     if "d2m" in F: F["d2m"] = np.minimum(F["d2m"], F["t2m"])
     return F
 def joined(a, us):
