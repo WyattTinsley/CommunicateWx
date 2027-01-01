@@ -40,8 +40,13 @@ class Job:
         z = np.load(f"{s.dir}/d/det{h}.npz"); R = {}
         for q in z.files: m, k = q.split("_"); R.setdefault(m, {})[k] = z[q]
         return R
+    best = None                                                # the finished best estimate. From then on the members' 2 m and 850 mb temperatures move half of the way their average is off it, less after
+                                                               # hour 96, none from 168. 9 past runs, days 1 to 4: chances' error (CRPS) 3 to 8% smaller, at 850 mb 6 to 10%; still honest (PROJECT_NOTES.md)
     def ens(s, h):
-        e = np.load(f"{s.dir}/d/ens{h}.npz"); o = {k: unpack(k, e[k]) for k in KEYS}; o["t2"] += np.stack([bias(m, (s.run + timedelta(hours=h)).hour) for m in FMOD])[FAM]; return o, e["ok"]
+        e = np.load(f"{s.dir}/d/ens{h}.npz"); o = {k: unpack(k, e[k]) for k in KEYS}; o["t2"] += np.stack([bias(m, (s.run + timedelta(hours=h)).hour) for m in FMOD])[FAM]
+        if s.best is not None and h in s.best and (c := .5 * float(np.clip((168 - h) / 72, 0, 1))):
+            for k in ("t2", "t85"): o[k] += c * (s.best[h][k] - o[k][e["ok"]].mean(0))
+        return o, e["ok"]
 J = None
 
 def read(h):
@@ -219,6 +224,7 @@ def main():
             ok = not st or publish(st, new)                    # the country and its regions first, then the single states, then the ensemble
         if ok and not parts and not shown: maps.add_states(maps.Run); new = [maps.make(maps.Run, J.hours)]; print("states drawn", round(time.time() - t), "s", flush=True); ok = not st or publish(st, new)
         if J.fam and ok:
+            J.best = R
             try: maps.member_totals(); new.append(maps.make(maps.Ens, J.hours)); print("ensemble drawn", round(time.time() - t), "s", flush=True); st and publish(st, new[1:])
             except Exception as e: print("ENSEMBLE MAPS FAILED, the town files go on:", type(e).__name__, str(e)[:200], flush=True); lost = True
         json.dump([e for e in new if e], open(f"{J.dir}/new.json", "w"))

@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
+- **Our ensemble's temperatures sit closer to our best estimate on days 1 to 6.** Each member moves half of the way the ensemble's average is off it. On 9 past runs the error of the temperature forecasts dropped 3 to 8% on days 1 to 4, and the range stays honest (scripts/blend/run.py).
+- **The 16-day trial places its rain better after day 5.** The GFS's rain areas slide toward where our best estimate has them, and keep their strength. On 35 past runs the overlap at a tenth of an inch went from .40 to .44 on day 8 and .27 to .31 on day 14; half an inch is about level to day 10 and better after that (solo.placed in scripts/blend/solo.py).
 - **Is it going to snow pages:** a state with no chance no longer names a town with "the best odds: 0%", and two airports in one town are told apart.
 - **Town pages:** no more "about 0.00 in of water", and names read right ("McAlester", "Fort Meade (Odenton)"). Addresses are unchanged.
 - **The HRRR's newest 48-hour run is kept until the next one is in** (server/watcher.py), so My Forecast has hourly numbers two days out at every hour, not just the hours after 00, 06, 12 and 18Z.
