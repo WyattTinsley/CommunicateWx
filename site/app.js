@@ -871,7 +871,7 @@ function schedule(){
       h("td",{text:many?"Every hour":runs.map(r=>String(r).padStart(2,"0")+"Z").join("  ")}),
       h("td",{text:!dl?"Varies by run":many?"About "+dl[0]+" h after each run":runs.map(r=>loc(r,dl)).join("  ")+" "+tz}),h("td",{class:"nt",text:note})])});
   z.append(h("h2",{text:"Model update schedule"}),h("p",{class:"lede",text:"When each model starts running and when its maps usually show up, in your local time. Times are approximate and depend on when NOAA and ECMWF publish."}),
-    h("div",{class:"tw"},[h("table",{},[h("thead",{},[h("tr",{},["Model","Status","Runs (UTC)","Maps usually ready","Range"].map(t=>h("th",{text:t})))]),h("tbody",{},rows)])]));
+    h("div",{class:"tw",tabindex:"0"},[h("table",{},[h("thead",{},[h("tr",{},["Model","Status","Runs (UTC)","Maps usually ready","Range"].map(t=>h("th",{text:t})))]),h("tbody",{},rows)])]));
 }
 // ---- Home: the next 18 hours for your town, hour by hour, from the short-range models (HRRR, else RRFS)
 async function next18(ap=savedAp()){
