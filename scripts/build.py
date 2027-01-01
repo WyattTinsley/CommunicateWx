@@ -1,4 +1,4 @@
-import hashlib, sys, os
+import hashlib, re, sys, os
 """Builds the whole site: CPC images, index charts, GFS maps -> site/data/manifest.json.
 Every step is isolated: if one source fails, the rest still publish."""
 import json, datetime as dt, pathlib, traceback, io
@@ -426,6 +426,16 @@ def keep_feed(name, txt=None, hours=6):
 # Today's normal and record temperatures at the ~600 towns with a daily climate report, for the Right now card. Last year's reports
 # for the same dates have every normal and record in them (this year's come out only after the day is under way); last year's own
 # high or low counts too, in case it set the record. Made once a day, saved copy reused by the day's other builds.
+def station_name(n):
+    """Iowa State's all-caps station names, as people write them: no "(Awos)", "McAllen" not "Mcallen", "Air Force Base" short as AFB."""
+    n = re.sub(r"\s*\(was \w+\)|\s*\((asos|awos|amos|aw|aut|amo|ramos|cdot|gom)\b\)?|\s+(awos|asos)$", "", (n or "").replace("_", " "), flags=re.I)
+    n = re.sub(r"[A-Za-z']+", lambda m: m[0].capitalize(), n).strip(" -/")
+    n = re.sub(r"\bMc ?([a-z]|(?<= )[A-Z])", lambda m: "Mc" + m[1].upper(), n)
+    n = re.sub(r"\b(Afb|Nas|Mcas|McAs|Af|Ii|Iii|Usaf|Aaf|Ang|Mcaf|McAf)\b", lambda m: m[0].upper(), n)
+    for a, b in (("Intl|Intnl|Internatio", "International"), ("Arpt|Airpor|Apt|Ap", "Airport"), ("Rgnl", "Regional"), ("Muni", "Municipal"), ("Fld", "Field"), ("Cnty", "County"), ("Ohare|O Hare", "O'Hare")):
+        n = re.sub(rf"\b({a})\b\.?", b, n)
+    return re.sub(r" {2,}", " ", n)
+
 def climate():
     day = now.strftime("%Y-%m-%d")
     try:
@@ -443,7 +453,7 @@ def climate():
             ry, wy = ((p.get(x) or [None])[-1] for x in ("high_record_years", "low_record_years"))
             if rh is not None and hi is not None and hi >= rh: rh, ry = hi, d.year - 1
             if rl is not None and lo is not None and lo <= rl: rl, wy = lo, d.year - 1
-            s = st.setdefault(p["station"], [p["name"].title(), round(p["lat"], 3), round(p["lon"], 3), [None] * 3]); s[3][k + 1] = [nh, nl, rh, ry, rl, wy]
+            s = st.setdefault(p["station"], [station_name(p["name"]), round(p["lat"], 3), round(p["lon"], 3), [None] * 3]); s[3][k + 1] = [nh, nl, rh, ry, rl, wy]
     if len(st) < 200: raise RuntimeError(f"only {len(st)} climate stations")
     keep_feed("clim.json", json.dumps({"at": day, "days": days, "st": list(st.values())}, separators=(",", ":")))
     (OUT / "clim.json").write_text((ROOT / "packs" / "site" / "clim.json").read_text()); print("climate normals:", len(st), "towns")
@@ -463,7 +473,7 @@ def normals14():
         for f in get(f"https://iem.weather.im/geojson/cli.py?dt={ly}").json()["features"]:
             p = f["properties"]; v = [num(p.get(x)) for x in ("high_normal", "low_normal", "precip_normal", "snow_normal")]
             if any(x is not None for x in v):
-                st.setdefault(p["station"], [p["name"].title(), round(p["lat"], 2), round(p["lon"], 2), [[None] * 4 for _ in range(N)]])[3][k] = v
+                st.setdefault(p["station"], [station_name(p["name"]), round(p["lat"], 2), round(p["lon"], 2), [[None] * 4 for _ in range(N)]])[3][k] = v
     if len(st) < 200: raise RuntimeError(f"only {len(st)} climate stations")
     for s in st.values():                                     # a day with no report takes the closest day's normal, up to 3 days away
         have = [list(v) for v in s[3]]
@@ -542,7 +552,7 @@ try:
     for o in r.json().get("data", []):
         if o.get("lat") is None or o.get("tmpf") is None and o.get("sknt") is None: continue
         g = lambda k, d=1: (round(o[k], d) if isinstance(o.get(k), (int, float)) else None)
-        rows.append({"id": o["station"], "name": (o.get("name") or "").title(), "state": o.get("state"), "lat": round(o["lat"], 3), "lon": round(o["lon"], 3), "t": o.get("utc_valid"),
+        rows.append({"id": o["station"], "name": station_name(o.get("name")), "state": o.get("state"), "lat": round(o["lat"], 3), "lon": round(o["lon"], 3), "t": o.get("utc_valid"),
                      "tmpf": g("tmpf"), "dwpf": g("dwpf"), "feel": g("feel"), "sknt": g("sknt", 0), "gust": g("gust", 0), "drct": g("drct", 0),
                      "max_tmpf": g("max_tmpf"), "min_tmpf": g("min_tmpf"), "pday": g("pday", 2), "snow": g("snow"), "max_gust": g("max_gust", 0),
                      "mslp": g("mslp"), "vsby": g("vsby"), **({"big": 1} if o["station"] in big else {})})

@@ -5,6 +5,10 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
+- **Phone app: words that fit the weather.** The 7 AM card said "Easy morning" in steady rain; it now says umbrella, icy, snowy or windy. Visibility says "Cut down by rain" instead of "Hazy". A light amount that falls as snow is no longer "rain" (Anchorage at 14°). The week's sentence says "Rain" or "Snow" when it can only be one.
+- **Storm brief: "How sure" looks only at the days the storm is here,** not a doubtful day after it, and a watch in effect is mentioned. "How sure is it?" no longer calls a day "Very sure" when the snow could be 10 or 18 inches, and "snow under 1 to 1 in" is now "up to 1 in".
+- **Phone app, small ones:** Plan a day picks the nicer of two equal days, Guess the high reads "on New Year's Day", and sunrise and sunset match on every screen (with words where the sun never rises).
+- **Station names on the Observations page read like names:** "McAllen", "Camarillo" and "Tinker AFB", not "Mcallen", "Camarillo (Awos)" and "Tinker Afb" (scripts/build.py, station_name).
 - **My Forecast keeps its hourly numbers while a new HRRR or RRFS run is coming in.** The last run that reaches further fills in behind the new one, so the 48-hour view and the storm timeline no longer shrink for an hour or so after each run starts.
 - **Fixed: My Forecast's rain and snow timeline stopped counting after hour 18.** The HRRR goes to 3-hour steps there; those hours were skipped, so a storm "ended" where the hourly data did. In Ontario, CA, under a Flood Watch, it said rain ends by 10 AM Friday with 1.32 inches; the model has it going to 4 AM Saturday with 4.14. Truckee went from 2.9 to 7.4 inches of snow. It also no longer says "stays dry" when a trace shows, or "rain" when the day's high calls for snow.
 - **HRRR rain after hour 18 uses the whole 3-hour step.** The point files held only the last hour's rain for those steps (scripts/models.py, write_meteo), so hourly charts could be too low or too high.

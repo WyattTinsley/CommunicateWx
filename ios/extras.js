@@ -14,7 +14,7 @@ async function sureFor(c){const ms=(await manifest()).filter(m=>ENSM.includes(m.
     each(t,"t",0,(a,v)=>Math.max(a??-999,v));each(q,"q",108e5,(a,v)=>(a||0)+v);each(s,"s",108e5,(a,v)=>(a||0)+v);used+=m.ensmeteo.n}catch(e){console.warn("how sure:",m.id,e.message)}}));
   if(!used)throw Error("no ensembles");
   const days=weekD(c).map(([p],i)=>{const x=D[dk(p[6])];if(!x||x.t.length<20||x.q.length<20)return null;const lo=pctl(x.t,.1),hi=pctl(x.t,.9),wet=x.q.filter(v=>v>=.01).length/x.q.length,q1=pctl(x.q,.1),q9=pctl(x.q,.9),s1=x.s.length?pctl(x.s,.1):0,s9=x.s.length?pctl(x.s,.9):0;
-    let n=hi-lo>12?2:hi-lo>6?1:0;n+=wet>.3&&wet<.7?2:wet>.15&&wet<.85?1:0;if(q9-q1>1)n++;if(s9-s1>4)n++;if(i>=5)n=Math.max(n,2);
+    let n=hi-lo>12?2:hi-lo>6?1:0;n+=wet>.3&&wet<.7?2:wet>.15&&wet<.85?1:0;if(q9-q1>1)n++;if(s9-s1>4)n=Math.max(n+1,2);if(i>=5)n=Math.max(n,2);
     return{p,lo,hi,wet,s1,s9,lv:n<=1?0:n<=2?1:2}}).filter(Boolean);
   if(!days.length)throw Error("no days");
   // days 8 to 14: only the range in the models. The last date is left out because the runs end partway through it.
@@ -28,7 +28,7 @@ const dots=l=>`<span class="dots ${SURE[l][1]}" aria-hidden="true">${[0,1,2].map
 B.sure=c=>{const h=HOW[c.id];if(!h||!h.days)return"";const d=h.days[0],off=h.days.find(x=>x.lv===2);return`<button class="card tapc" data-sub="sure"><h2>How sure is the forecast?</h2><span class="sp"><span><b>${SURE[d.lv][0]} about ${dl(c,d.p)==="Today"?"today":dl(c,d.p)}</b><br><span class="mu">${off&&off!==d?`Less sure from ${dl(c,off.p)} on`:SURE[d.lv][2]}</span></span>${dots(d.lv)}</span></button>`};
 PG.sure=()=>{const c=city(),h=HOW[S.city],hd=head("How sure is it?",`${esc(c.n)}, ${c.st}`,"today");if(!h||!h.days)return hd+`<div class="pg"><section class="card"><p style="margin:0">${h&&h.bad?"The model runs didn't load. Try again in a few minutes.":"Reading the model runs…"}</p></section></div>`;
   const rng=(a,b)=>{const x=T(a),y=T(b);return x===y?`about ${x}`:`${x} to ${y}`},inch=v=>v<.95?"under 1":Math.round(v);
-  return hd+`<div class="pg"><section class="card" style="padding-bottom:6px">${h.days.map(d=>`<div class="row sure"><b style="flex:none;width:58px">${dl(c,d.p)}</b><span style="flex:1"><b>${SURE[d.lv][0]}</b><small>Highs in the models: ${rng(d.lo,d.hi)}</small><small>${Math.round(d.wet*100)}% of them have rain or snow${d.s9>=1?`, snow ${inch(d.s1)} to ${inch(d.s9)} in`:""}</small></span>${dots(d.lv)}</div>`).join("")}</section>
+  return hd+`<div class="pg"><section class="card" style="padding-bottom:6px">${h.days.map(d=>`<div class="row sure"><b style="flex:none;width:58px">${dl(c,d.p)}</b><span style="flex:1"><b>${SURE[d.lv][0]}</b><small>Highs in the models: ${rng(d.lo,d.hi)}</small><small>${Math.round(d.wet*100)}% of them have rain or snow${d.s9>=1?`, snow ${/under/.test(inch(d.s1))?"up to":inch(d.s1)+" to"} ${inch(d.s9)} in`:""}</small></span>${dots(d.lv)}</div>`).join("")}</section>
   <p class="mu">Compares ${h.used} runs of the European, European AI and Canadian models near ${esc(h.town)}. When they agree, the forecast is more likely to be right. The ranges leave out the highest and lowest 10%. Model highs can differ a little from the official forecast.</p></div>`};
 BLK.splice(4,0,["sure","How sure is it?"]);
 {const b=today;today=()=>{sureLoad();return b()};PG.today=today;const p=put;B.week=(w=>c=>w(c)+(S.hide.includes("sure")?"":B.sure(c)))(B.week)}
