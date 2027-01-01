@@ -315,6 +315,7 @@ def odds(a):
     if SET == "hgrea" and j.size and (M := more.ensemble(DIR, e, where.lat[j], where.lon[j])):      # the chance of 6 inches also from 25 Euro AI ensemble members. Totals and the other odds didn't gain from them
         G = {k: v[j] for k, v in F.items()} | M; o["p6"][j] = ask("op6e", G, learned("op6e").feature_name())
     for k in o: o[k] = np.where(dry, 0, np.maximum(o[k], ours) if k == "hi" else np.clip(o[k], 0, 1))
+    if ABROAD: o["p3"] = hires_abroad.odds3(ABROAD, o["p3"], ours, e)
     o["p6"] = np.minimum(o["p6"], o["p3"]); o["p12"] = np.minimum(o["p12"], o["p6"]); return e, o
 
 def spread(q, parts):

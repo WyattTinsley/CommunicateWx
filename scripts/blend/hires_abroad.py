@@ -96,3 +96,8 @@ def snow(a, v, hrs):
     days, before / now: miss 5.7% smaller (4.2 to 8.1), overlap 1 in+ .473 / .488, 3 in+ .370 / .395 (days 3 and 4 .297 / .347), 6 in+ .303 / .302, 12 in+ the same."""
     S = {m: {x: np.maximum(a.get(m, "s6", x), 0) / 2.54 for x in hrs} for m in NAME}; q = np.sqrt(np.maximum(v, 0)); w = .2 * np.clip((6 - v) / 3, 0, 1)
     return (q + w * sum(np.nan_to_num(np.sqrt(sum(S[m].values())) - q) for m in NAME)) ** 2, {x: np.nan_to_num(S["ic"][x] + S["ca"][x]) for x in hrs}
+def odds3(a, p, ours, e):
+    """The chance of 3 inches in the 24 hours ending at e, with their snow in it. p: our chance, ours: our inches (the ones the odds learned from). Same runs as snow():
+    skill .398 / .421 on days 1 and 2, .282 / .328 on days 3 and 4. 6 and 12 inches didn't gain."""
+    S = [sum(np.maximum(a.get(m, "s6", x), 0) for x in range(e - 18, e + 1, 6)) / 2.54 for m in NAME]; S = [np.nan_to_num(v) for v in S]; c = np.clip(p, 1e-4, 1 - 1e-4); z = -4.483 + .266 * np.log(c / (1 - c)) + (.293 * np.sqrt(S[0]) + .454 * np.sqrt(S[1]) + 1.629 * np.sqrt(np.maximum(ours, 0))) / 3 ** .5
+    return np.where(np.maximum(ours, np.maximum(*S)) < .05, p, 1 / (1 + np.exp(-z))).astype("f4")
