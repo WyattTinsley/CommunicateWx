@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **Radar on a tablet:** the map has the full width with the warnings under it, the play bar is no longer squeezed into a round blob, and the top bar stays on one row.
 - **Phone app, after midnight:** the line under the temperature says "Today's high", not "Tomorrow", for the day that has already started.
 
 ## December 31, 2026
