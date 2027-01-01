@@ -103,8 +103,8 @@ def crisp(r, A, S=(.5, 1, 2), top=1.6, n=3):
     if wa.sum() < 50 or (g(x, 2) > .4).sum() < 50: return r
     G = [float((Q[i] - Q[i + 1])[wa].std()) for i in range(len(S))]
     for _ in range(n):
-        B = [x] + [g(x, q) for q in S]; w = g(x, 2) > .4; o = B[-1].copy()
-        for i in range(len(S)): b = B[i] - B[i + 1]; o += b * float(np.clip(G[i] / max(float(b[w].std()), 1e-6), 1, top))
+        B = [x] + [g(x, q) for q in S]; e = g(x, 2); w = e > .4; c = np.clip(e / .8, 0, 1) ** 2; o = B[-1].copy()      # c: less in the lightest rain, which would break into specks
+        for i in range(len(S)): b = B[i] - B[i + 1]; o += b * (1 + c * (float(np.clip(G[i] / max(float(b[w].std()), 1e-6), 1, top)) - 1))
         x = np.sqrt(np.maximum(rank(np.maximum(o, 0), r), 0))
     return (x * x).astype("f4")
 FINER = dict(d2m=.45, u10=.45, v10=.45, u500=.7, v500=.7, u250=.7, v250=.7)      # the GFS's dew point and wind come closer to ours over smaller areas. 19 past runs, days 5, 7 and 10: dew point miss 3 to 5% smaller, 10 m wind 2 to 3%, 500 and 250 mb wind 2 to 6%, as much detail as in the analyses. Not at 850 mb: the strongest wind got too weak
