@@ -57,15 +57,3 @@ jobs:
             /tmp/aimodel/*/maps/frames/cwxai/conus/*/1[0-9]?.webp
             /tmp/aimodel/*/maps/frames/cwxai/conus/*/384.webp
             /tmp/aimodel/*/maps/frames/cwxaiens/conus/*/[012][0-9][08].webp
-      - if: always() && inputs.prefix && !inputs.part
-        uses: actions/upload-artifact@v4
-        with:
-          name: numbers
-          retention-days: 2
-          path: |
-            /tmp/aimodel/*/d/det*.npz
-            /tmp/aimodel/*/d/best*.npz
-            /tmp/aimodel/*/d/maps*.npz
-            /tmp/aimodel/*/d/more*.npz
-            /tmp/aimodel/*/d/show*.npz
-            /tmp/aimodel/*/d/type*.npz

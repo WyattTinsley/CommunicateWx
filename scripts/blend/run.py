@@ -273,11 +273,9 @@ def live(st, maps, end, prefix=""):
             with Pool(4, fresh) as P: b = time.time(); P.map(read, H, chunksize=1); c = time.time(); H[0] <= 24 and extra.readings(); beside(P, H); print(f"  hours {H[0]} to {H[-1]}: read {c - b:.0f} s, extras {time.time() - c:.0f} s", flush=True)
             with Pool(4, fresh) as P:
                 r = build(P, H); P.map(more.combine, [(h, r[h]["t2"]) for h in H])
-                [np.savez(f"{J.dir}/d/best{h}.npz", **r[h]) for h in H]      # DEV
                 if N:
                     if solo.NEAR in H and (q := N.at(solo.NEAR)): left = solo.left(r[solo.NEAR], q)
                     r = dict(P.map(solo.trial, [(h, r[h], N.at(h) if h <= solo.NEAR else {}, left) for h in H], chunksize=1))
-            [np.savez(f"{J.dir}/d/maps{h}.npz", **r[h]) for h in H]      # DEV
             Q = {**R, **r}
             if N: solo.show(maps, Q)
             else: maps.R = Q; maps.totals()
