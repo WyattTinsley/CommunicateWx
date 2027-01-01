@@ -1,5 +1,5 @@
 name: Our short-range AI model
-run-name: "Our short-range AI model: ${{ inputs.set || 'whatever is due' }}${{ inputs.prefix && ' (test)' || '' }}${{ inputs.part && ', help with drawing' || '' }}"
+run-name: "Our short-range AI model: ${{ inputs.set || 'whatever is due' }}${{ inputs.prefix && ' (test)' || '' }}${{ inputs.part && inputs.part != 'icon' && ', help with drawing' || '' }}"
 # Makes CommunicateWeather AI Short Range (scripts/blend/hires.py): the lower 48 states, to 84 h on a 2-mile grid (the first version to 48 h).
 # Four versions of each run: h (HRRR), hgre (+ GFS, RRFS and REFS), hgrea (+ Euro AI), now (once more with the HRRR from 6 hours later). hg and hga stand in
 # when the RRFS or REFS is missing. A start with "hg" or "hga" makes the newer version by itself (wanted() in hires.py). The site builds start each one when it's due
@@ -16,7 +16,7 @@ on:
       run: { description: "run time, like 2026122900 (empty: the newest)", default: "" }
       prefix: { description: "test only: storage folder, like ltest/ (the page is left alone)", default: "" }
       fresh: { description: "leave empty. Hours to the newest HRRR and readings, for helpers", default: "" }
-      part: { description: "leave empty. A run in the making asks for help with its drawing", default: "" }
+      part: { description: "leave empty. A run in the making asks for help with its drawing, or (icon) for the German model's download", default: "" }
 concurrency:
   group: aimodel-hr-${{ inputs.prefix }}${{ inputs.part }}
   cancel-in-progress: false

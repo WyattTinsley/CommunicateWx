@@ -35,10 +35,10 @@ class Members(unittest.TestCase):
                 test.out.append(m)
         week.smtplib = type("M", (), {**{k: getattr(smtplib, k) for k in dir(smtplib) if k.startswith("SMTP")}, "SMTP": S}); week_mail.forecast = lambda at, date: (DAYS, False)
     def to(self): return [m["To"] for m in self.out]
-    def issue(self, back=0):
+    def issue(self, back=0, **more):
         day = dt.datetime.now(week.ET).date() - dt.timedelta(days=back); b = io.BytesIO()
         with zipfile.ZipFile(b, "w") as z:
-            z.writestr("issue.json", json.dumps({**ISSUE, "date": f"{day:%A, %B %d, %Y}"}))
+            z.writestr("issue.json", json.dumps({**ISSUE, **more, "date": f"{day:%A, %B %d, %Y}"}))
             for n in ("mast.png", "map-rain.png", "map-temp.png", "sun.png", "rain.png", "wyatt.jpg"): z.writestr(n, b"picture")
         (self.dir / "week-issue.bin").write_bytes(alerts_key.seal(PUB, b.getvalue()))
     def join(self, *who): [self.w.event(event(i + 1, m)) for i, m in enumerate(who or ["a@example.com"])]; self.p.run("UPDATE member SET welcome=1")
@@ -77,6 +77,11 @@ class Members(unittest.TestCase):
         h = a.get_body(("html",)).get_content(); self.assertEqual(a["Subject"], "Alex, rain out West"); self.assertIn("Your week in Hampton, VA", h); self.assertIn(self.key("a@example.com"), h); self.assertNotIn("Alex", b.as_string()); self.assertIn("Pick my town", b.get_body(("html",)).get_content())
         pics = {x["Content-ID"][1:-1] for x in a.walk() if x["Content-ID"]}; self.assertEqual(pics, set(re.findall("cid:(att[0-9]+)", h)))
         self.assertIn("sent to 2 members", self.out[-1]["Subject"]); self.assertNotIn("example", self.out[-1].get_content() + str(LOG))
+
+    def test_learned_by_hand(self):
+        import hashlib; n = lambda m: hashlib.sha256(m.encode()).hexdigest(); self.join("a@example.com", "b@example.com", "c@example.com")
+        self.issue(people={n("a@example.com"): {"gone": True}, n("b@example.com"): {"name": "Bo", "town": "Hampton", "st": "VA", "lat": 37, "lon": -76}, n("c@example.com"): {"name": "9"}, n("who@example.com"): {"gone": True}})
+        self.w.send(); self.assertEqual(sorted(self.to()), ["b@example.com", "boss@example.com", "c@example.com"]); self.assertIn("Your week in Hampton, VA", next(m for m in self.out if m["To"] == "b@example.com").get_body(("html",)).get_content())
 
     def test_only_this_weekend(self):
         self.join(); self.w.send(); self.issue(2); self.w.send(); self.issue(-1); self.w.send(); self.assertEqual(self.out, []); self.issue(1); self.w.send(); self.assertEqual(len(self.to()), 2)

@@ -156,7 +156,13 @@ class T(unittest.TestCase):
         self.p.conf = {**CONF, "free": ["me@gmail.com"]}; t = self.login("me@gmail.com"); m = self.p.me({"token": t}); self.assertEqual((m["plus"], m["via"], m["until"]), (True, "free", None)); self.p.delete({"token": t})
         self.assertFalse(self.on(self.login("you@gmail.com"))); self.assertTrue(self.tap(email="me@gmail.com", email_verified=True)["plus"])
         for x in (self.tap(sub="8", email="me@gmail.com", email_verified=False), self.tap("apple", sub="9", email="me@gmail.com", email_verified=True)): self.assertFalse(x["plus"])          # said, not proven
+        self.p.conf = {**CONF, "free": ["me@b.co"]}; self.assertTrue(self.tap(sub="10", email="Me@b.co", email_verified=True)["plus"])      # an address of their own, in a Google account
+        for x in (self.tap(sub="11", email="me@b.co", email_verified=False), self.tap("apple", sub="12", email="me@b.co", email_verified=True), self.tap(sub="13", email="you@b.co", email_verified=True)): self.assertFalse(x["plus"])
         self.assertFalse(self.p.state(None, "a:1")["plus"])
+    def test_free_sealed(self):
+        d = tempfile.mkdtemp(); k = rsa.generate_private_key(65537, 3072); (pathlib.Path(d) / "alerts-lock.pem").write_bytes(k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+        x = plus_key.hide(k.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo), " Tester@B.co "); self.assertEqual(plus_key.testers(d, [x, "bad", x[:-8] + "AAAAAAA="]), ["tester@b.co"])
+        self.p.conf = {**CONF, "free": plus_key.testers(d, [x])}; self.assertTrue(self.on(self.login("tester@b.co"))); self.assertFalse(self.on(self.login("else@b.co")))
     def test_delete(self):
         t = self.login(); self.checkout(); self.plan(); self.no("cancel", self.p.delete, {"token": t}); self.p.delete({"token": t, "sure": True})
         self.no("signin", self.p.me, {"token": t}); self.assertNotIn("a@b.co", "\n".join(self.p.db.iterdump()))

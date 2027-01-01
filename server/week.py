@@ -8,6 +8,7 @@ It runs inside alerts.py, next to Plus (server/plus.py), and uses Plus's private
   3. When an issue for today (or yesterday) is in server/week-issue.bin, every member gets their own copy, once. A day's limit keeps us under Gmail's 500; the rest goes out the next day.
   4. A short report with numbers only goes to "report".
 The issue: python server/week.py seal FOLDER     FOLDER has issue.json and the pictures. It is sealed with the server's public key, so this public repo never shows what members pay for.
+     Cloudflare's robot check stops Buy Me a Coffee's messages (Wyatt, Jan 1 2027: keep the check on), so cancellations are looked up by hand each Sunday and go in issue.json as "people" (see people below).
 Putting that file on main IS sending it, so only do that for a Sunday Wyatt has said yes to.
 
 Kept: the membership's number, email, first name, town and its map position, and which issues were sent. Names, emails and towns never go in a log, a report or this repo.
@@ -147,10 +148,21 @@ class Week:
         box = unpack(alerts_key.unseal(self.lock.read_bytes(), f.read_bytes())); d = json.loads(box["issue.json"]); day = dt.datetime.strptime(d["date"], "%A, %B %d, %Y").date()
         return (d, box) if 0 <= (dt.datetime.now(ET).date() - day).days <= 1 else None
 
+    def people(self, P):
+        """What was learned by hand since last Sunday, from issue.json's "people": {sha256 of the email: {"gone": true}} for someone who cancelled, or {"name", "town", "st", "lat", "lon"} for someone who answered by email. Once for each issue."""
+        new = json.dumps(P, sort_keys=True)
+        if not P or not self.note("people " + hashlib.sha256(new.encode()).hexdigest()): return
+        for mail, link in self.run("SELECT email, MAX(link) FROM member GROUP BY email"):
+            p = P.get(hashlib.sha256(mail.encode()).hexdigest())
+            if p and p.get("gone"): self.run("UPDATE member SET gone=? WHERE email=?", int(time.time()), mail)
+            elif p:
+                try: self.save({"key": link, **p})
+                except (No, KeyError, ValueError, TypeError) as x: log("a name or town from the issue didn't fit, failed:", type(x).__name__)
+
     def send(self):
         x = self.issue()
         if not x: return
-        d, box = x; key = d["date"]
+        d, box = x; key = d["date"]; self.people(d.get("people") or {})
         self.note("start " + key); late = time.time() - self.run("SELECT at FROM weeknote WHERE what=?", "start " + key)[0][0] > 3 * 3600; W = {}; waiting = 0
         for mail, name, town, la, lo, link, _ in self.active():
             r = self.run("SELECT state, tries FROM weeksent WHERE issue=? AND email=?", key, mail)
