@@ -15,6 +15,7 @@ MAGIC = b"WWP1"
 # lengths before it. Keys are only ever appended within a run, so older hours keep their alignment.
 # A finished hour is uploaded once and never changes (its file name carries a short hash), so it can be cached forever.
 import hashlib
+import grids
 
 def frames_by_hour(entry, frames_root):
     out = {}
@@ -64,19 +65,19 @@ def build_hour_packs(entry, frames_root, out_root, tag, prev=None):
 
 def regions_from_index(entry, index):
     """Rebuild each product's {region: [hours]} from what is actually live in the index."""
-    keys = index["keys"]; got = {}
+    keys = index["keys"]
     entry.pop("grid", None); entry.pop("gridnh", None)                        # the page finds these in the index
     has = [n for n, k in (("nh", "gridnh/"), ("mem", "grid/x_snow_mem"), ("own", "grid/x_lows")) if any(x.startswith(k) for x in keys)]
     if has: entry["has"] = has                                                # what the Interactive map can show of it besides the US maps
+    have = {}
     for hs, (name, lens) in index["h"].items():
         for i, n in enumerate(lens):
-            if n:
-                reg, pid = keys[i].split("/", 1); got.setdefault(pid, {}).setdefault(reg, []).append(int(hs))
-    params = []
-    for p in entry["params"]:
-        rr = {reg: sorted(h) for reg, h in got.get(p["id"], {}).items()}
-        if rr: params.append(dict(p, regions=rr))
-    if entry.get("numbers"): params = entry["params"]                         # no pictures (scripts/areas.py): the list is the maker's own
+            if n: have.setdefault(keys[i], []).append(int(hs))
+    got = grids.maps_in(have, entry["params"])
+    for k, hours in have.items():                                             # finished pictures, while there still are any (models.PICTURES)
+        reg, pid = k.split("/", 1)
+        if not reg.startswith("grid"): got.setdefault(pid, {})[reg] = sorted(hours)
+    params = [dict(p, regions=got[p["id"]]) for p in entry["params"] if p["id"] in got]
     known = {p["id"] for p in params}
     entry["params"] = params
     return known
