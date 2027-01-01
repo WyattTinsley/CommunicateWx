@@ -62,7 +62,8 @@ def whole(u, want):
     return o
 
 def water(d, h, s):
-    """The AI GFS's PWAT in mm. It doesn't come with one, but with humidity at 13 levels: their sum above the ground."""
+    """The AI GFS's PWAT in mm and 2 m dew point. It comes with neither, but with humidity at 13 levels: their sum above the ground, and the one at the
+    ground. That one is .9 C drier than the GFS's dew point, in spring, summer and winter alike. Test: PROJECT_NOTES.md, "Dew point of the early maps"."""
     import model; Q = {}; W = {}
     for kind, K in (("sfc", {("PRMSL", "mean sea level"): "p", ("TMP", "2 m above ground"): "t"}), ("pres", None)):
         u = aig_url(d, h, kind, s); L = [l.split(":") for l in get(u + ".idx").decode().strip().split("\n")]
@@ -71,10 +72,12 @@ def water(d, h, s):
             if k and k not in W: W[k] = (u, (int(l[1]), int(L[a + 1][1]) - 1 if a + 1 < len(L) else ""), 1)
     Q = fetch(W, crop); O = model.ORO
     if Q["p"].shape != O.shape: O = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "oro-nh.npz"))["z"].astype("f4")      # the hemisphere's grid
-    z = .0065 * O; ps = Q.pop("p") / 100 * (1 - z / (Q.pop("t") + z)) ** 5.257; L = sorted(Q); o = 0
+    z = .0065 * O; t = Q.pop("t"); ps = Q.pop("p") / 100 * (1 - z / (t + z)) ** 5.257; L = sorted(Q); o = 0; g = Q[L[-1]]
     if len(L) < 13: raise IOError(f"only levels {L}")
     for a, b in zip(L, L[1:]): b_ = np.minimum(b, ps); q = Q[a] + (Q[b] - Q[a]) * np.clip((b_ - a) / (b - a), 0, 1); o = o + np.maximum(b_ - a, 0) * (Q[a] + q) / 2
-    return ((o + np.maximum(ps - L[-1], 0) * Q[L[-1]]) * 100 / 9.80665).astype("f4")
+    for a, b in zip(L[-5:], L[-4:]): g = np.where((ps >= a) & (ps < b), Q[a] + (Q[b] - Q[a]) * np.clip((ps - a) / (b - a), 0, 1), g)
+    e = np.log(np.maximum(g, 1e-6) * ps / (.622 + .378 * g) / 6.112)
+    return {"pwat": ((o + np.maximum(ps - L[-1], 0) * Q[L[-1]]) * 100 / 9.80665).astype("f4"), "d2m": np.minimum(243.5 * e / (17.67 - e) + 274.05, t).astype("f4")}
 
 def one(d, h, who, skip=CLOUDS):
     """The extra fields of one forecast: a model's name, or an ensemble member's number (0-49 Euro, 50-99 Euro AI, 100-129 GFS)."""
@@ -84,7 +87,7 @@ def one(d, h, who, skip=CLOUDS):
     elif who == "aigfs":
         o = {}
         for kind in ("sfc", "pres"): s = 0 if there([aig_url(d, h, kind) + ".idx"]) else 1; o.update(ncep(aig_url(d, h, kind, s), h, crop, skip))
-        try: o["pwat"] = water(d, h, s)
+        try: o.update(water(d, h, s))
         except Exception as e: print("no moisture from the AI GFS:", h, type(e).__name__, str(e)[:100], flush=True)
     elif who == "gem": o = ncep(f"{feeds.GEFS}/gefs.{d:%Y%m%d}/{d:%H}/atmos/pgrb2ap5/geavg.t{d:%H}z.pgrb2a.0p50.f{h:03d}", h, half, only=UA_K)
     elif who == "icon": import aicon; o = aicon.icon(d, h)
