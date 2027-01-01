@@ -213,6 +213,7 @@ def main():
         print("built", round(time.time() - t), "s", flush=True)
         shown = stage == "full" and by_trial(st, run)
         with Pool(4, fresh) as P: S = None if shown else solo.make(P, R, st)
+        [np.savez(f"{J.dir}/d/best{h}.npz", **R[h]) for h in R]; [np.savez(f"{J.dir}/d/maps{h}.npz", **S[h]) for h in S or {}]      # DEV
         solo.show(maps, S, R); shown or around(maps, J.hours, a[2]); parts = team.ask(st, J, maps.R, a[2]) if st and stage != "early" and not shown else []
         for n in range(8, len(J.hours), 8) if stage == "early" else ():      # this one is about being first: online 8 hours at a time
             e = maps.make(maps.Run, J.hours[:n], states=False); print("drawn to hour", J.hours[n - 1], round(time.time() - t), "s", flush=True)
@@ -274,9 +275,11 @@ def live(st, maps, end, prefix=""):
             with Pool(4, fresh) as P: b = time.time(); P.map(read, H, chunksize=1); c = time.time(); H[0] <= 24 and extra.readings(); beside(P, H); print(f"  hours {H[0]} to {H[-1]}: read {c - b:.0f} s, extras {time.time() - c:.0f} s", flush=True)
             with Pool(4, fresh) as P:
                 r = build(P, H); P.map(more.combine, [(h, r[h]["t2"]) for h in H])
+                [np.savez(f"{J.dir}/d/best{h}.npz", **r[h]) for h in H]      # DEV
                 if N:
                     if solo.NEAR in H and (q := N.at(solo.NEAR)): left = solo.left(r[solo.NEAR], q)
                     r = dict(P.map(solo.trial, [(h, r[h], N.at(h) if h <= solo.NEAR else {}, left) for h in H], chunksize=1))
+            [np.savez(f"{J.dir}/d/maps{h}.npz", **r[h]) for h in H]      # DEV
             Q = {**R, **r}
             if N: solo.show(maps, Q)
             else: maps.R = Q; maps.totals()
