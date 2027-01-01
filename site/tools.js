@@ -255,12 +255,12 @@ window.racePage=function(){
   sel.onchange=()=>{cur=sel.value;try{localStorage.setItem("cwx.track",cur)}catch(e){}go()};
   async function go(){const t=TRACKS.find(x=>x[0]===cur)||TRACKS[0];radar(t);nextRace(t);out.replaceChildren(h("p",{class:"note loadmsg",text:"Loading…"}));
     try{const base=`latitude=${t[2]}&longitude=${t[3]}&timezone=auto&forecast_days=7&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch`;
-      const [E,Dt]=await Promise.all([fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${base}&hourly=precipitation&models=gfs025,ecmwf_ifs025`).then(r=>r.json()),
+      const [E,Dt]=await Promise.all([fetch(`https://ensemble-api.open-meteo.com/v1/ensemble?${base}&hourly=precipitation&models=gfs025,ecmwf_ifs025`).then(r=>r.json()).then(j=>j.hourly?j:0).catch(()=>0).then(j=>j||{hourly:{time:[]}}),   // no ensembles: the rest still shows, with the plain forecast's rain chance
         fetch(`${OM}?${base}&hourly=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&models=best_match`).then(r=>r.json())]);
       const H=Dt.hourly,keys=Object.keys(E.hourly).filter(k=>/^precipitation/.test(k));
       const pop=E.hourly.time.map((_,i)=>{let w=0,n=0;keys.forEach(k=>{const v=E.hourly[k][i];if(v!=null){n++;if(v>=.01)w++}});return n?Math.round(w/n*100):null});
       const days=Dt.daily.time.map((d,k)=>{const idx=H.time.map((t2,i)=>t2.startsWith(d)?i:-1).filter(i=>i>=0);
-        const dp=idx.map(i=>pop[E.hourly.time.indexOf(H.time[i])]).filter(v=>v!=null),mx=dp.length?Math.max(...dp):null;
+        const dp=idx.map(i=>pop[E.hourly.time.indexOf(H.time[i])]).filter(v=>v!=null),mx=dp.length?Math.max(...dp):(Dt.daily.precipitation_probability_max||[])[k]??null;
         const wet=idx.filter(i=>(pop[E.hourly.time.indexOf(H.time[i])]||0)>=40).map(i=>+H.time[i].slice(11,13));
         const say=mx==null?"":mx<15?"Dry":mx<35?"Small chance of a shower":mx<60?"Rain possible":"Rain likely";
         return h("article",{class:"rc-day"+(mx>=60?" wet":mx>=35?" maybe":"")},[h("h3",{text:new Date(d+"T12:00").toLocaleDateString([],{weekday:"long",month:"short",day:"numeric"})}),
@@ -277,7 +277,7 @@ window.racePage=function(){
         if(+H.time[i].slice(11,13)%6===0)svg.append(T_(X(k),190,(+H.time[i].slice(11,13)%12||12)+(+H.time[i].slice(11,13)<12?"a":"p"),"mid",10,ink))});
       [0,50,100].forEach(v=>svg.append(T_(Lf-4,150-v*1.3+4,v+"%","end",10,ink)));
       if(nl){const ico=(c,p)=>c>=71&&c<=77||c===85||c===86?"🌨️":c>=95?"⛈️":(p||0)>=60?"🌧️":(p||0)>=35?"🌦️":c>=3?"☁️":c>=2?"⛅":"☀️";
-        const tiles=Dt.daily.time.map((d,k)=>{const idx=H.time.map((t2,i)=>t2.startsWith(d)?i:-1).filter(i=>i>=0),dp=idx.map(i=>pop[E.hourly.time.indexOf(H.time[i])]).filter(v=>v!=null),mx=dp.length?Math.max(...dp):null;
+        const tiles=Dt.daily.time.map((d,k)=>{const idx=H.time.map((t2,i)=>t2.startsWith(d)?i:-1).filter(i=>i>=0),dp=idx.map(i=>pop[E.hourly.time.indexOf(H.time[i])]).filter(v=>v!=null),mx=dp.length?Math.max(...dp):(Dt.daily.precipitation_probability_max||[])[k]??null;
           const wc=Math.max(...idx.filter(i=>{const hr=+H.time[i].slice(11,13);return hr>=8&&hr<=20}).map(i=>H.weather_code[i]||0),0);
           return h("div",{class:"nl-rcd",title:`${(Dt.daily.precipitation_sum[k]||0).toFixed(2)} in of rain in the models`},[h("span",{class:"nl-rcdn",text:k?new Date(d+"T12:00").toLocaleDateString([],{weekday:"short"}):"Today"}),
             h("span",{class:"nl-rcdi",text:ico(wc,mx)}),h("span",{class:"nl-rcdt"},[h("b",{text:Math.round(Dt.daily.temperature_2m_max[k])+"°"})," ",h("i",{text:Math.round(Dt.daily.temperature_2m_min[k])+"°"})]),
@@ -290,7 +290,7 @@ window.racePage=function(){
         hh.forEach((i,k)=>{const p=pop[E.hourly.time.indexOf(H.time[i])]||0;if(p)g.append(S_("rect",{x:X2(k)-2.5,y:195-p*.5,width:5,height:p*.5,rx:2,fill:p>=60?"#1d4fb8":p>=35?"#3a86e0":"#9cc7f2"}));
           if(H.time[i].endsWith("T00:00")&&k)g.append(S_("line",{x1:X2(k),x2:X2(k),y1:14,y2:196,stroke:ink,"stroke-opacity":.25,"stroke-dasharray":"3 4"}),T_(X2(k)+4,214,new Date(H.time[i]).toLocaleDateString([],{weekday:"short"}),"start",12,ink))});
         g.append(S_("path",{d:hh.map((i,k)=>(k?"L":"M")+X2(k).toFixed(1)+","+Y(H.temperature_2m[i]).toFixed(1)).join(""),fill:"none",stroke:"#d9662e","stroke-width":3,"stroke-linejoin":"round"}));
-        chart72.replaceChildren(h("h2",{text:"Next 72 hours"}),h("div",{class:"nl-rcbox"},[g]),h("p",{class:"note",text:"Orange line: temperature. Blue bars: chance of rain, from 82 GFS and Euro ensemble runs."}));
+        chart72.replaceChildren(h("h2",{text:"Next 72 hours"}),h("div",{class:"nl-rcbox"},[g]),h("p",{class:"note",text:"Orange line: temperature."+(keys.length?" Blue bars: chance of rain, from 82 GFS and Euro ensemble runs.":" The hourly rain chance isn't loading right now.")}));
         return}
       out.replaceChildren(h("h2",{text:`${t[0]} · ${t[1]}`}),h("div",{class:"rc-days"},days),h("h3",{text:"Chance of rain, next 72 hours"}),svg,
         h("p",{class:"note",text:"Chance of rain = the share of 82 ensemble runs (GFS and Euro ensembles) with at least .01 in that hour. Times are local to the track."}))}

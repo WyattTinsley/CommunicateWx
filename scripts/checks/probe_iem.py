@@ -1,6 +1,6 @@
 """This branch's pages with live data, in a real browser: the ones that use Iowa's data site. Pictures go to probe-out/."""
 import os, re, subprocess, sys, mimetypes, pathlib
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.stdout.reconfigure(line_buffering=True)
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), "scripts"]; sys.stdout.reconfigure(line_buffering=True)
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "playwright"], check=True); subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"], check=True, capture_output=True)
 from playwright.sync_api import sync_playwright
 import r2read, r2route

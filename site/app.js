@@ -190,7 +190,7 @@ function shell(){
 }
 // A thin legal strip at the bottom of every page except Home (Home has its own footer) and the about/terms/privacy pages' own text
 function legalFoot(){if(D.page==="home"||document.querySelector(".sitelegal"))return;
-  document.body.append(h("footer",{class:"sitelegal"},[h("span",{text:"© 2026 CommunicateWeather · Not an official forecast: for warnings, see the "}),h("a",{href:"https://www.weather.gov/",rel:"noopener",text:"National Weather Service"}),h("span",{text:" · "}),h("a",{href:"terms.html",text:"Terms"}),h("span",{text:" · "}),h("a",{href:"privacy.html",text:"Privacy"}),h("span",{text:" · "}),h("a",{href:"about.html#legal",text:"Data credits"})]))}
+  document.body.append(h("footer",{class:"sitelegal"},[h("span",{text:"© "+new Date().getFullYear()+" CommunicateWeather · Not an official forecast: for warnings, see the "}),h("a",{href:"https://www.weather.gov/",rel:"noopener",text:"National Weather Service"}),h("span",{text:" · "}),h("a",{href:"terms.html",text:"Terms"}),h("span",{text:" · "}),h("a",{href:"privacy.html",text:"Privacy"}),h("span",{text:" · "}),h("a",{href:"about.html#legal",text:"Data credits"})]))}
 function ticker(){
   const t=document.getElementById("tick");if(!M){t.textContent="Waiting for first data build";return}
   const L=M.latest||{};
