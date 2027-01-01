@@ -45,7 +45,8 @@ def heavy(F, v, h, ok):
     if not os.path.exists(heavy_file()): return
     try:
         if _h is None: _h = session(heavy_file())
-        p = np.clip(_h.run(None, inputs(F, v, h))[0][0], 0, 1); p[1] = np.minimum(p[1], p[0]); np.savez(f"{J.dir}/d/heavy{h}.npz", p=np.where(ok, p, np.nan).astype("f4"))
+        p = np.clip(_h.run(None, inputs(F, v, h))[0][0], 0, 1); p[1] = np.minimum(np.minimum(p[1], p[0]), .4);      # 2 inches: on 100 unseen runs, chances above 40% came true only about 40% of the time
+        np.savez(f"{J.dir}/d/heavy{h}.npz", p=np.where(ok, p, np.nan).astype("f4"))
     except Exception as x: print("heavy rain chances left out at hour", h, type(x).__name__, str(x)[:100], flush=True)
 def chances(h, shape):
     """{"ph1", "ph2"}: what heavy() saved for hour h on the whole map (0 to 1, no numbers outside the trained area), or {}."""
