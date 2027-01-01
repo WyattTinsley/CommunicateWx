@@ -148,6 +148,13 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - URMA's cloud analysis is rough itself (blobs around stations), so part of every model's cloud miss is the measurement.
 - Training: project files, ai-blend/super/upper/ (get.py, build.py, fin.py, pack.py; live.py compares the live code with it).
 
+### Four networks in the updated version (Jan 1 2027)
+- `networks.py`, full version only: our wide pattern (1.5 degrees) in MSLP, 500 mb height, 850 mb temperature and 250/500/850 mb wind moves 15 to 25% (wind .7 of that) toward the average of four ArchesWeather networks, days 2 to 11. Read from R2 `aimodel-net/avg/RUN.npz`, made by the separate AI model's job. No file, no change.
+- 49 past 00Z runs (20 from Dec 2025 to Feb 2026, 29 from Aug to Dec 2026), 1.5 degree pattern over the US, truth the average of the GFS and Euro analyses. Change against our mix without them, winter / fall: 500 mb height day 3 -2.8 / -0.7%, day 5 -2.8 / +0.8%, day 7 -4.0 / -3.1%, day 10 -2.9 / -0.9%; MSLP -2.7 / -1.3% on day 5, -2.7 / -2.4% on day 7; wind 0 to -2.5%. Halfway between two of their maps (hour 180) the gain is the same size. Shares were picked on these runs.
+- Our mix against the Euro AI on the same runs (with the networks): smaller misses in all six fields, both seasons, days 3, 5, 7 and 10: 6 to 15% on days 3 to 7, 17 to 21% on day 10; 3 to 15% smaller than the average of ten Euro AI ensemble members. That is for wide patterns of our best estimate. The upper-air weights were learned partly on runs from the same months.
+- The Euro itself on top (10 to 20%): 1 to 7% on day 3, 0 to 3% on day 5, nothing steady after. It is out 7 h 34 min after the run time, so it would hold the update up by over an hour. Left out.
+- Tests: project files, ai-blend/night-jan1/arx_*.py.
+
 ### Looks like real weather (Dec 30 2026)
 Wyatt asked for more realistic maps. Rule: grade realism and accuracy together, never only sharpen a picture. Test scripts and results: `/mnt/project-files/ai-blend/realism/`.
 - **Hourly rain, short range** (`hires.py hourly()`): the 6-hour total is ours, its hours keep the newest HRRR's own shape (scaled at most 3x, the leftover spread the old way). Done after the newest HRRRs are mixed in, on their mixed total. 39 runs of 2026, scored on the 19 left out of the choice (new vs old): 0.5 in/h within 15 miles .042 to .130 (hours 1-6), .143 to .159 (13-18); peaks .44 to .63 and .68 to .82 of measured; fine detail .35 to .62 and .59 to .82. 6-hour totals identical. Cost: hourly average miss 2-3% larger, because a sharp storm in a slightly wrong place counts twice.
