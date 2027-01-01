@@ -196,7 +196,7 @@ def main():
         except Exception as e: model.NEW = None; model.learned.cache_clear(); print("using the models in the repo:", type(e).__name__, str(e)[:100], flush=True)
     if st: recent.prepare(st, run)
     if os.environ.get("PART"): return team.help_out(st, J, int(os.environ["PART"]))
-    if J.quick: R = live(st, maps, time.time() + 190 * 60, a[2])
+    if J.quick: icenet.fetch(); R = live(st, maps, time.time() + 190 * 60, a[2])
     else:
         while m := J.missing():
             if time.time() - t > 170 * 60:                      # ECMWF's ensemble files can be an hour late or more; a run needs about 30 of the job's 230 minutes

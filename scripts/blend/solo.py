@@ -8,7 +8,7 @@ Town forecasts and town grades keep the best estimate (show(maps, None)). Test: 
 import io, json, os, time, numpy as np
 from datetime import datetime, timedelta, timezone
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
-import feeds, lock, more, ptype
+import feeds, icenet, lock, more, ptype
 from feeds import FAM, KEYS, unpack
 START, FULL = 114, 192                                          # hours: the member takes over in between
 J = None                                                        # set by run.py
@@ -85,7 +85,7 @@ def trial(a):
     if h <= START: return h, near(h, B, N) if N else B
     if (r := one((h, None, B))[1]) is None: raise IOError(f"hour {h}: no single storm track")
     if D and h in EASE: r = near(h, r, None, D)
-    return h, r
+    icenet.after(h, r["t2"], r["t85"]); return h, r
 def closest(H):
     """The number of the Euro AI ensemble member closest to our best estimate over the hours H. H: {hour: fields}."""
     D = 0; ok = FAM == 2

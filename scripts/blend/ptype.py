@@ -61,7 +61,7 @@ def learned(n):
     return _m[n]
 def read(h):
     """Saves the chance of rain, snow, freezing rain and sleet, if it falls, at one hour. Never raises."""
-    f = f"{J.dir}/d/type{h}.npz"
+    f = f"{J.dir}/d/type{h}.npz"; icenet.keep(h)
     if os.path.exists(f) or h > 360: return
     try:
         M = [m for m, e in J.last.items() if h <= e and m not in ("aigfs", "aicon")] + ["hrrr"] * (h <= 48); Z = {}; p = None; sn = {}
@@ -117,5 +117,8 @@ def shares(h, t2, t85):
     if os.path.exists(f) and h < PLAIN:
         with np.load(f) as z: p = z["p"]
         o = np.where(np.isfinite(p).all(0), p, o)
+    if PLAIN < 999 and os.path.exists(icenet.late(h)):             # the trial's later hours (icenet.after)
+        with np.load(icenet.late(h)) as z: p = z["p"].astype("f4")
+        w = icenet.edge(); o = (1 - w) * o; o[(slice(None), *icenet.IN)] += w[icenet.IN] * p
     F = (t2 - 273.15) * 1.8 + 32; o = np.stack([o[0] * (F > 27), o[1] * (F < 42), o[2] * (F < 35), o[3] * (F < 40)]) + 1e-6      # never against the temperature map
     o = np.stack([sm(a, 3) for a in o]); return o / o.sum(0)
