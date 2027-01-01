@@ -54,4 +54,8 @@ assert set(nwsmix.fresh({**M, "_in": I}, {}, "KBOS", "lo", 0, 26)[1:]) == {"lo0a
 m = go(_in=I); assert all(36 < x < 46 for x in m["hi"]) and all(20 < x < 32 for x in m["lo"]) and m["lo"] != go()["lo"], m
 assert go(_in={"air": I["air"]}) == go()
 a = proof.airport(dt.datetime(2027, 1, 1), ["KBOS", "KXYZ"], lambda: "station,valid,tmpf,dwpf,sknt,skyc1,skyc2,skyc3\nBOS,2026-12-31 22:10,30,20,5,CLR,,\nBOS,2026-12-31 22:54,29,21,6,FEW,BKN,\nXYZ,2026-12-31 22:54,M,21,6,FEW,BKN,\n"); assert a == {"KBOS": [29, 21, 6, .8]}, a
+# our own town files: the whole one under its locked name when Plus is on, the free one when that isn't there
+on, name = proof.plus.on, proof.plus.name; proof.plus.on, proof.plus.name = lambda: True, lambda f: f + "!"
+assert proof.town_file({"aimodel/a!": 1, "aimodel/a": 2}.get, "aimodel/a") == 1 and proof.town_file({"aimodel/a": 2}.get, "aimodel/a") == 2 and proof.town_file({"meteo/a!": 1, "meteo/a": 2}.get, "meteo/a") == 2
+proof.plus.on, proof.plus.name = on, name
 print("proof.py: all checks passed")
