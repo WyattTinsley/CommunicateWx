@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import r2read, verify
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "blend")); import lock      # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "blend")); import lock as plus      # noqa: E402
 from verify import get_json, put_json, PRE
 
 LEADS = 7
@@ -129,7 +129,7 @@ def newest_runs(read):
 
 def town_file(read, f):
     """One state's airport numbers. Ours are in Plus past the first days, under a name of their own (scripts/blend/lock.py)."""
-    return (f.startswith("aimodel") and lock.on() and read(lock.name(f))) or read(f)
+    return (f.startswith("aimodel") and plus.on() and read(plus.name(f))) or read(f)
 
 def airport(first, ids, get=None):
     """{town: [temperature F, dew point F, wind knots, sky 0 to 1]} from the last report of the hour before 6 PM EST (22 UTC) that evening."""
