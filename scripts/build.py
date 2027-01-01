@@ -706,7 +706,9 @@ try:
     for m in [SRV.get(x.get("id"), x) for x in MODELS]:
         if m.get("id") not in OGM or not m.get("tag") or not m.get("base"): continue
         try:
-            key = r2read.key_of(f'{m["base"]}/h/{m["id"]}/{m["tag"]}/index.json'); X = r2read.get_json(key)
+            for m in [{**m, **p} for p in [{}] + (m.get("prev") or [])[:2]]:      # (a run this very build starts isn't in storage yet: the one before it)
+                X = r2read.get_json(r2read.key_of(f'{m["base"]}/h/{m["id"]}/{m["tag"]}/index.json'))
+                if X: break
             if not X: continue
             for pid in OGP:
                 ki = [X["keys"].index(k) if k in X["keys"] else None for k in ("grid/" + g for g in grids.names(pid))]
