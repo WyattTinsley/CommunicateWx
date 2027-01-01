@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## December 31, 2026
 
+- **Town search:** names with an apostrophe, a hyphen or "St." in the middle are found however they are typed (O'Fallon, Coeur d'Alene, Winston-Salem, Port St. Lucie, NYC), and 132 towns are spelled the way people write them (McAllen, King of Prussia, Shaw AFB).
 - When data doesn't load: the site says so in plain words with a Try again button (and tries once more by itself), My Forecast still shows the current weather and alerts, and the app never says "No alerts" or "Looks good" when alerts couldn't be checked (Good day outside, Trip check, Compare, read aloud).
 - Pages no longer stay blank when the map storage doesn't answer: the site gives up on a stuck file after 10 to 45 seconds and shows the rest.
 - **Phone app search:** "Is it going to snow?" looked only at today. It now also names the next likely time ("Friday Night, 99% chance").
