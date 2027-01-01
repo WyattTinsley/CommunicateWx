@@ -23,6 +23,11 @@ final class AppTests: XCTestCase {
         XCTAssertTrue(found, "never saw: \(part)")
     }
 
+    /// The app's page is up. GitHub's Mac has shown an empty screen for over 14 seconds after a launch
+    private func ready() {
+        XCTAssertTrue(app.webViews.buttons["More"].firstMatch.waitForExistence(timeout: 90), "the app's page never came up")
+    }
+
     /// What a government site answers when asked from this Mac, to tell its bad moments from ours
     private func ask(_ address: String) -> String {
         let answer = expectation(description: address); var body = ""
@@ -137,6 +142,7 @@ final class AppTests: XCTestCase {
     func test2UseMyLocation() {
         app.resetAuthorizationStatus(for: .location)
         app.launch()
+        ready()
         app.webViews.buttons["More"].firstMatch.tap()
         app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Places'")).firstMatch.tap()
         app.webViews.buttons["Use my location"].firstMatch.tap()
@@ -152,6 +158,7 @@ final class AppTests: XCTestCase {
 
     func test3AlertSettings() {
         app.launch()
+        ready()
         app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Alerts'")).firstMatch.tap()
         app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Get alerts on your phone'")).firstMatch.tap()
         app.webViews.switches["Alerts on this phone"].firstMatch.tap()
