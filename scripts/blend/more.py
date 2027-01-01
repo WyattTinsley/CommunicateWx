@@ -1,6 +1,6 @@
 """The fields behind the maps our AI wasn't trained on: wind, dew point, moisture, clouds, jet stream, vorticity and more.
 
-They come from the same runs as the forecast itself and nothing older: the average of the models, with the wind's average speed. Gusts, CAPE and storm rotation aren't in the AI models, so those maps stop at hour 72.
+They come from the same runs as the forecast itself and nothing older: the average of the models, with the wind's average speed. Gusts, CAPE and storm rotation aren't in the AI models, so those maps stop at hour 72 (CAPE and rotation: day 10, storm.py).
 A field that can't be read only costs its own maps."""
 import json, os, time, numpy as np
 from concurrent.futures import ThreadPoolExecutor
@@ -116,15 +116,16 @@ def mix(P):
     return o
 
 _W = {}
-def upper(h, S=None):
+def upper(h, S=None, M={}):
     """Our upper air, pressure, moisture and clouds at one hour: weights by lead time for the GFS, its ensemble's average, the Euro AI and its ensemble's
     average. That mix is closest to what happens but flat, so each size of feature gets a part of its usual strength back. S: the single
-    forecasts, for z5, t85 and msl (run.py); without it wind, moisture and clouds (combine()). What can't be made is left out. How it was tested: PROJECT_NOTES.md, "Upper air"."""
+    forecasts, for z5, t85 and msl (run.py), M: those three averaged over all 50 members of the Euro AI ensemble (ten otherwise); without S wind, moisture and clouds (combine()). What can't be made is left out. How it was tested: PROJECT_NOTES.md, "Upper air"."""
     from scipy.ndimage import gaussian_filter
     if not _W: _W.update(np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "ua-weights.npz")))
     F = {m: dict(saved(h, m)) for m in ("gfs", "gem", "aifs", "ae")}; o = {}; v = (J.run + timedelta(hours=h)).hour // 6
     N = {"z500": "z5", "t850": "t85", "msl": "msl"}
     for m in F.keys() & (S or {}).keys(): F[m].update({n: S[m][k] for n, k in N.items()})
+    if M and F["ae"]: F["ae"].update(M)
     x = np.log(min(h, 360) + 24.); X = np.log(_W["h"] + 24.); at = lambda a: np.array([np.interp(x, X, c) for c in a.T]); fade = float(np.clip((366 - h) / 36, 0, 1))      # the Euro AI ends at 360
     for n, ks in UA.items():
         if (n in N) != (S is not None): continue

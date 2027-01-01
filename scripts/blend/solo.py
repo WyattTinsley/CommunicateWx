@@ -11,7 +11,7 @@ Town forecasts and town grades keep the best estimate (show(maps, None)). Test: 
 import io, os, time, numpy as np
 from datetime import datetime, timedelta, timezone
 from scipy.ndimage import distance_transform_edt, gaussian_filter
-import icenet, lock, more, ptype
+import icenet, lock, more, ptype, storm
 J = None                                                        # set by run.py
 # The trial (Wyatt, Dec 31 2026: "just have it run just like the gfs", the short range for the first 84 hours and then the model on its own).
 # run.py's stage "trial" goes with the GFS and AI GFS as they post, and never waits for the Euro AI. TRIAL = False ends it: then the
@@ -81,7 +81,6 @@ def near(h, F, N, D=None):
             elif k in G: G[k] = (G[k] + EASE[h] * d).astype("f4")
     if "d2m" in G: G["d2m"] = np.minimum(G["d2m"], F["t2"])
     if "gust" in G and "u10" in G: G["gust"] = np.maximum(G["gust"], np.hypot(G["u10"], G["v10"]))
-    if "u500" in G and "u10" in G and "ushr6" in G: G["ushr6"] = G["u500"] - G["u10"]; G["vshr6"] = G["v500"] - G["v10"]
     np.savez(f"{J.dir}/d/show{h}.npz", **G); return F
 def left(B, N):
     """How far the short range is from B at its last hour, only the wide pattern of it: that is what fades out over the next day."""
@@ -94,18 +93,37 @@ def trial(a):
     """The maps at one hour. a: (hour, our best estimate, the short range there or {}, left() or None)."""
     h, B, N, D = a
     if (r := one((h, B))[1]) is None: raise IOError(f"hour {h}: no single storm track")
+    storm.put(J, h)                                             # CAPE, shear and helicity to day 10
     if N or D and h in EASE: r = near(h, r, N, D)
-    icenet.after(h, r["t2"], r["t85"]); return h, r
+    r["pr"] = crisp(r["pr"], J.single(h)["gfs"]["pr"]); icenet.after(h, r["t2"], r["t85"]); return h, r
+def crisp(r, A, S=(.5, 1, 2), top=1.6, n=3):
+    """Rain as sharp as the GFS draws it (A), on every hour: our own small features, in bands of S grid cells, get the strength that size has in the GFS. Where
+    the rain is and its amounts stay. AI models, averages and the short range laid on the coarser grid are all softer. Test: PROJECT_NOTES.md, "Sharper rain"."""
+    g = lambda a, q: gaussian_filter(a, q, mode="nearest"); x, a = (np.sqrt(np.maximum(np.asarray(v, "f4"), 0)) for v in (r, A)); wa = g(a, 2) > .4; Q = [a] + [g(a, q) for q in S]
+    if wa.sum() < 50 or (g(x, 2) > .4).sum() < 50: return r
+    G = [float((Q[i] - Q[i + 1])[wa].std()) for i in range(len(S))]
+    for _ in range(n):
+        B = [x] + [g(x, q) for q in S]; e = g(x, 2); w = e > .4; c = np.clip(e / .8, 0, 1) ** 2; o = B[-1].copy()      # c: less in the lightest rain, which would break into specks
+        for i in range(len(S)): b = B[i] - B[i + 1]; o += b * (1 + c * (float(np.clip(G[i] / max(float(b[w].std()), 1e-6), 1, top)) - 1))
+        x = np.sqrt(np.maximum(rank(np.maximum(o, 0), r), 0))
+    return (x * x).astype("f4")
 FINER = dict(d2m=.45, u10=.45, v10=.45, u500=.7, v500=.7, u250=.7, v250=.7)      # the GFS's dew point and wind come closer to ours over smaller areas. 19 past runs, days 5, 7 and 10: dew point miss 3 to 5% smaller, 10 m wind 2 to 3%, 500 and 250 mb wind 2 to 6%, as much detail as in the analyses. Not at 850 mb: the strongest wind got too weak
 SIZES = (2, 3, 5, 8, 14, 25); WET = ("pr", "apcp")
 def rank(a, b):
-    """a's pattern with b's amounts. On the hemisphere the tropics and the rest keep their own."""
-    if len(a) == 181: k = np.clip((90 - np.arange(181) * .5 - 22) / 6, 0, 1)[:, None]; n, t = np.zeros_like(a), np.zeros_like(a); n[:137] = rank(a[:137], b[:137]); t[110:] = rank(a[110:], b[110:]); return (k * n + (1 - k) * t).astype("f4")
-    o = np.empty(a.size, "f4"); o[np.argsort(a, axis=None, kind="stable")] = np.sort(b, axis=None); return o.reshape(a.shape)
+    """a's pattern with b's amounts."""
+    return zones(lambda a, b: put(a, np.sort(b, axis=None)), a, b)
+def put(a, q): o = np.empty(a.size, "f4"); o[np.argsort(a, axis=None, kind="stable")] = q; return o.reshape(a.shape)
+def zones(f, *F):
+    """f over the whole map. On the hemisphere the tropics and the rest keep their own amounts."""
+    if len(F[0]) != 181: return f(*F)
+    k = np.clip((90 - np.arange(181) * .5 - 22) / 6, 0, 1)[:, None]; n, t = np.zeros_like(F[0]), np.zeros_like(F[0]); n[:137] = f(*(x[:137] for x in F)); t[110:] = f(*(x[110:] for x in F)); return (k * n + (1 - k) * t).astype("f4")
+def poured(a, w, v):
+    """a's pattern. Light amounts (under 2 mm in 6 hours) from w, heavy ones (over 8 mm) from v."""
+    w, v = np.sort(w, axis=None), np.sort(v, axis=None); x = np.clip((v - 2) / 6, 0, 1); return put(a, np.maximum.accumulate(w * (1 - x) + v * x))
 def second(h, last=384): return float(np.interp(h, (24, 72), (0, 1)) * np.clip((last + 6 - h) / 30, 0, 1))      # how much of the storms' track comes from the second model
 def storms(A, I, h, cell=.25, last=384):
     """One set of storms from two runs: where the AI model I has them, as strong and as detailed as the GFS (A) makes them. AI models place storms better but
-    draw them soft, so every size of feature in theirs gets the GFS's strength (up to 1.8 times), and the smallest are the GFS's own. Rain: 70% AI, 30% GFS, with the
+    draw them soft, so every size of feature in theirs gets the GFS's strength (up to 1.8 times), and the smallest are the GFS's own. Rain: 85% AI, 15% GFS, with the
     GFS's amounts. Before day 3 the two differ little and it eases in. Fields only the GFS has stay the GFS's. Why: with the GFS's own storms our maps looked like a
     copy of the GFS (Wyatt, Jan 1 2027). Test: PROJECT_NOTES.md, "Storms of our own"."""
     c = second(h, last); S = [max(q * .25 / cell, .5) for q in SIZES]; o = dict(A)
@@ -114,14 +132,18 @@ def storms(A, I, h, cell=.25, last=384):
         if k not in I or k in ("tmax", "tmin"): continue
         a, i = np.asarray(A[k], "f4"), np.asarray(I[k], "f4")
         if k in WET:
-            a = np.maximum(a, 0); i = rank(np.maximum(i, 0), a * float(i.mean() / max(a.mean(), 1e-6))); o[k] = rank((1 - .7 * c) * np.sqrt(a) + .7 * c * np.sqrt(i), a); continue
+            a = np.maximum(a, 0); i = rank(np.maximum(i, 0), a * float(i.mean() / max(a.mean(), 1e-6))); o[k] = rank((1 - PART * c) * np.sqrt(a) + PART * c * np.sqrt(i), a); continue
+        if k == "tcc": o[k] = rank((1 - .6 * c) * a + .6 * c * i, a); continue      # clouds: at .6 as broken up as the real ones, the GFS's alone are 30% too grainy
         if k not in STORMY: continue
         m = (1 - c) * a + c * i; w = np.cos(np.deg2rad(np.linspace(*((90, 0) if cell > .25 else (56, 18)), len(a))))[:, None]; M = [gaussian_filter(m, q, mode="nearest") for q in S]; G = [gaussian_filter(a, q, mode="nearest") for q in S]; r = M[-1]
         for x in range(len(S) - 1):
             b, g = M[x] - M[x + 1], G[x] - G[x + 1]; r = r + b * float(np.clip(np.sqrt((g * g * w).sum() / max((b * b * w).sum(), 1e-9)), 1, 1.8))
         o[k] = (r + a - G[0]).astype("f4")
+    if "gust" in A and "u10" in I: n = lambda x: np.hypot(x["u10"], x["v10"]) + 1; o["gust"] = (A["gust"] * np.clip(n(o) / n(A), .4, 2) ** .6).astype("f4")      # only the GFS has gusts: they go with the new wind
     return o
-STORMY = {"msl", "z5", "z500", "z1000", *(f"{c}{l}" for c in "uv" for l in (250, 500, 700, 850))}
+PART = .85                                                        # the AI model's share in where the rain is
+STORMY = {"msl", "z5", *(f"z{l}" for l in (500, 700, 850, 1000)), *(f"{c}{l}" for c in "uv" for l in (250, 500, 700, 850)),
+          "t2", "t2m", "d2m", "u10", "v10", "pwat", "t85", *(f"t{l}" for l in (500, 700, 850, 925))}      # fronts, wind and moisture go with the same storms as the pressure. Test: PROJECT_NOTES.md, "Fronts of our own"
 def wide(h): return float(np.interp(h, (24, 72, 168), (6, 10, 14)))      # how wide (in quarter degrees) a pattern has to be to come from our best estimate. What's smaller is the GFS's own
 def moved(A, B, h, cell=.25, finer={}):
     """The GFS's fields A with their wide pattern moved to B, our best estimate. Fields only B has stay B's.
@@ -131,8 +153,8 @@ def moved(A, B, h, cell=.25, finer={}):
     for k in B:
         if k not in A: continue
         if k in ("pr", "apcp"):
-            def to(q): r = np.asarray(A[k], "f4") * np.clip(g(B[k], q) / np.maximum(g(A[k], q), .05), .35, 2.5); return r * float(np.clip(B[k].mean() / max(r.mean(), 1e-6), .8, 1.6))      # as much over the whole map as ours: without it 15 to 20% less from day 6 on, and worse placed (0.5 in overlap days 6-7 .227 / .256, days 8-10 .188 / .217)
-            o[k] = rank(to(s / 3), to(s))                      # where: ours down to a third of that width. How much: the amounts of the wide correction, which aren't flattened
+            a = np.maximum(np.asarray(A[k], "f4"), 0); q = lambda r: r * float(a.mean() * np.clip(B[k].mean() / max(a.mean(), 1e-6), .8, 1.6) / max(r.mean(), 1e-6)); to = lambda w: a * np.clip(g(B[k], w) / np.maximum(g(a, w), .05), .35, 2.5)
+            o[k] = zones(poured, to(s / 3), q(to(s)), q(a ** (1 + .1 * float(np.interp(h, (24, 72), (0, 1))))))      # where: ours, down to a third of that width. How much: light rain and snow as over the whole map in ours, heavy as in the GFS and a little more. The total comes out as measured
         elif k in ("t2", "t85", "t2m", "t850"): o[k] = A[k] + g(B[k] - A[k], t)      # temperatures come closer to ours: 4 to 7% smaller misses, fronts 97% as sharp
         else: o[k] = A[k] + g(B[k] - A[k], finer.get(k, 1) * s)
     for k in ("pwat", "gust", "cape"):

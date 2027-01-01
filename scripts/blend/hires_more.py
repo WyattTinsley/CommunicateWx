@@ -1,6 +1,7 @@
 """What the short-range specialists look at: the HRRR, GFS and Euro AI as before (hires_feat.py), plus NOAA's RRFS (r, to 84 h) and its
 2-mile ensemble REFS (e, to 60 h). The same code for training and live. get(name, h): values, temperatures in K, or None."""
-import json, re, warnings, numpy as np
+import json, os, re, time, warnings, numpy as np
+from concurrent.futures import ThreadPoolExecutor
 from scipy.ndimage import uniform_filter as uf, maximum_filter as mf
 import extra, feeds, hires_feat as feat
 from feeds import get as load, gfs_url, ec_url
@@ -187,10 +188,39 @@ def odds(g, ours, oro, v41, lead, have):
     W = s("px3") + 1e-3
     for k in ("wm3", "tm3"): F[k] = (s(k) * W).sum(1) / W.sum(1)
     M = np.stack([F["hr"], F["gf"], F["ai"], F["rr"], F["er"]]); F["mx"] = np.nanmax(M, 0); F["mn"] = np.nanmin(M, 0); F["md"] = np.nanmean(M, 0); return out(F)
-TYPE = dict(hgre=np.array([[-0.589, 0.683, -0.310, -0.178, -0.207, 0.043, 0.048, -0.056, -0.106, 0.041, 0.016], [-0.751, -0.227, 0.545, -0.143, -0.214, -0.023, 0.188, -0.115, -0.137, -0.005, 0.021], [0.235, -0.185, -0.169, 0.305, -0.086, -0.042, -0.047, 0.550, -0.265, -0.025, -0.084], [1.106, -0.272, -0.067, 0.016, 0.508, 0.022, -0.189, -0.380, 0.509, -0.011, 0.047]], "f4"),
-            hgrea=np.array([[-0.730, 0.638, -0.295, -0.148, -0.222, 0.069, 0.021, -0.096, -0.099, 0.042, 0.028], [-0.726, -0.242, 0.513, -0.109, -0.208, -0.045, 0.207, -0.147, -0.121, 0.013, 0.025], [0.060, -0.196, -0.167, 0.328, -0.125, -0.069, -0.052, 0.543, -0.247, 0.003, -0.097], [1.395, -0.200, -0.051, -0.070, 0.555, 0.045, -0.176, -0.301, 0.467, -0.058, 0.044]], "f4"))
+TYPE = dict(hgre=np.array([[0.002, 0.793, -0.163, -0.325, -0.200, 0.169, -0.091, -0.018, -0.058, -0.121, 0.059], [-0.386, -0.206, 0.509, -0.177, -0.249, -0.038, 0.233, -0.084, -0.076, -0.031, -0.004], [0.005, -0.287, -0.093, 0.499, -0.185, -0.078, -0.049, 0.464, -0.204, 0.098, -0.032], [0.380, -0.300, -0.253, 0.003, 0.633, -0.054, -0.094, -0.362, 0.339, 0.055, -0.024]], "f4"),
+            hgrea=np.array([[-0.067, 0.850, -0.232, -0.287, -0.203, 0.110, -0.029, -0.032, -0.080, -0.133, 0.073], [-0.398, -0.207, 0.583, -0.176, -0.236, -0.026, 0.194, -0.082, -0.100, -0.020, 0.009], [0.077, -0.247, -0.110, 0.513, -0.191, -0.088, -0.019, 0.442, -0.195, 0.089, -0.023], [0.387, -0.396, -0.242, -0.049, 0.630, 0.004, -0.145, -0.328, 0.374, 0.064, -0.059]], "f4"))
 def types(T, N, t, set_):
     """Chances of rain, snow, freezing rain and sleet from the trees' (T) and the precipitation type network's (N, icenet.py), both (points, 4), and the models' average
     2 m temperature t (C). TYPE learned when to trust which: a constant, the logs of both, the temperature. Divided by the weights kind() puts on ice."""
     a = [np.log(np.clip(x / x.sum(1, keepdims=True), 1e-4, 1)) for x in (T, N)]; t = np.clip(t, -8, 8)[:, None]; z = np.concatenate([np.ones_like(t), *a, t, t * t / 8], 1) @ TYPE[set_].T
     p = np.exp(z - z.max(1, keepdims=True)); p = p / p.sum(1, keepdims=True) / [1, 1, 1.5, 1.5]; return p / p.sum(1, keepdims=True)
+AWS = "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"; MEM = 25
+def members(run, last, folder, wait=180):
+    """Snow of 25 Euro AI ensemble members since the run's start, every 6 hours, on the quarter-degree map. Amazon's copy is out about 5 h 50 after the run time, the other 5 minutes to 2 hours
+    later, so a run that gets here first waits up to three minutes. Returns how many hours came."""
+    def one(h):
+        g = ec_url(run, h, "aifs-ens", "pf"); U = [g.replace(feeds.EC, AWS), g]; f = f"{folder}/ens{h}.npy"
+        for u in U:
+            try:
+                ix = load(u + ".index", tries=2); L = sorted((int(q["number"]), q["_offset"], q["_length"]) for q in map(json.loads, ix.decode().strip().split("\n")) if q["param"] == "sf" and int(q["number"]) <= MEM) if ix else []
+                if len(L) < MEM: continue
+                with ThreadPoolExecutor(4) as T: A = np.stack(list(T.map(lambda q: feeds.crop(load(u + ".grib2", (q[1], q[1] + q[2] - 1), tries=3)), L)))
+                np.save(f, A.astype("f4")); return 1
+            except Exception as e: print("  Euro AI ensemble hour", h, type(e).__name__, str(e)[:80], flush=True)
+        return 0
+    end = time.time() + wait
+    while not feeds.there([ec_url(run, last, "aifs-ens", "pf").replace(feeds.EC, AWS) + ".index"]) and not feeds.there([ec_url(run, last, "aifs-ens", "pf") + ".index"]):
+        if time.time() > end: return 0
+        time.sleep(15)
+    with ThreadPoolExecutor(4) as T: return sum(T.map(one, range(6, last + 1, 6)))
+def ensemble(folder, e, lat, lon):
+    """What the members say for the 24 hours ending at e, at some points: average, largest, 1 in 5, spread (inches, 10 to 1) and the share with 1, 3 and 6 inches. None without the files."""
+    f = lambda h: f"{folder}/ens{h}.npy"
+    if not all(os.path.exists(f(h)) for h in {e, max(e - 24, 0) or e}): return None
+    A = np.load(f(e)); A = np.maximum(A - np.load(f(e - 24)), 0) if e > 24 else np.maximum(A, 0); A = A / 2.54
+    y = np.clip((feeds.LAT[0] - lat) * 4, 0, len(feeds.LAT) - 1.001); x = np.clip((lon - feeds.LON[0]) * 4, 0, len(feeds.LON) - 1.001); i, j = y.astype(int), x.astype(int); a, c = (y - i).astype("f4"), (x - j).astype("f4"); O = []
+    for s in range(0, len(lat), 200000):
+        k = slice(s, s + 200000); I, J, p, q = i[k], j[k], a[k], c[k]; M = np.sort(A[:, I, J] * (1 - p) * (1 - q) + A[:, I + 1, J] * p * (1 - q) + A[:, I, J + 1] * (1 - p) * q + A[:, I + 1, J + 1] * p * q, 0)
+        O.append(np.stack([M.mean(0), M[-1], M[int(len(M) * .8)], M.std(0), (M >= 1).mean(0), (M >= 3).mean(0), (M >= 6).mean(0)]))
+    return dict(zip(("aem", "aex", "ae80", "aes", "ae1", "ae3", "ae6"), np.concatenate(O, 1).astype("f4"))) if O else None

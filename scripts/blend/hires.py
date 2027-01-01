@@ -255,6 +255,9 @@ def odds(a):
     """The high end (1 in 10 chance of more, inches) and the chance of 3, 6 and 12 inches in the 24 hours ending at e, from past storms where the models looked like this."""
     e, S, ours = a; have = [m for m in "hga" if m in SET]; F = (more if "r" in SET else feat).odds(lambda k: np.stack([s[k].astype("f4") for s in S], 1), ours, where.P["oro"], where.P["oro"] - where.P["oro41"], e, have); N = list(F)
     dry = np.maximum(ours, F["mx"]) < .05; o = {k: ask("o" + k, F, N, ~dry).astype("f4") for k in feat.ODDS}
+    j = np.flatnonzero(~dry)
+    if SET == "hgrea" and j.size and (M := more.ensemble(DIR, e, where.lat[j], where.lon[j])):      # the chance of 6 inches also from 25 Euro AI ensemble members. Totals and the other odds didn't gain from them
+        G = {k: v[j] for k, v in F.items()} | M; o["p6"][j] = ask("op6e", G, learned("op6e").feature_name())
     for k in o: o[k] = np.where(dry, 0, np.maximum(o[k], ours) if k == "hi" else np.clip(o[k], 0, 1))
     o["p6"] = np.minimum(o["p6"], o["p3"]); o["p12"] = np.minimum(o["p12"], o["p6"]); return e, o
 
@@ -342,11 +345,12 @@ def radar(r, p, H):
 def make(new=0, seen=0):
     """({hour: fields} for hours 1 to 48, hours to the newer HRRR run in it or 0). new, seen: from newest()."""
     b = time.time(); say = lambda x: print(f"  {x} {time.time() - b:.0f} s", flush=True)
-    done = f"{DIR}/trees"; W = get_context("fork").Process(target=lambda: open(done, "w").write(str(quicktrees.translate([f"{DATA}hr-{k}-{s}.txt.gz" for s in {SET, *(["h"] if new else [])} for k in TREES + SPECIAL * ("r" in s)], 2)))); W.start()
+    done = f"{DIR}/trees"; W = get_context("fork").Process(target=lambda: open(done, "w").write(str(quicktrees.translate([f"{DATA}hr-{k}-{s}.txt.gz" for s in {SET, *(["h"] if new else [])} for k in TREES + SPECIAL * ("r" in s) + ("op6e",) * (s == "hgrea")], 2)))); W.start()
     with Pool(4, feeds.fresh) as P: P.map(read, range(1, LAST + 1), chunksize=1)
     say("read"); W.join(); say(f"trees ready, {open(done).read() if os.path.exists(done) else 'none'} translated")
     with Pool(2) as P: C = dict(P.map(step, range(3, LAST + 1, 3), chunksize=1))
     say("steps"); snow_all(C, LAST); say("snowfall")
+    if SET == "hgrea": print("  Euro AI ensemble,", more.members(run, LAST, DIR), "hours", flush=True); say("members")
     ends = [e for e in range(24, LAST + 1, 6)]; w4 = lambda e: range(e - 18, e + 1, 6)
     with Pool(2) as P: O = dict(P.map(odds, [(e, [C[x]["sum"] for x in w4(e)], sum(C[x].get("snow0", C[x]["snow"]) for x in w4(e))) for e in ends], chunksize=1))
     say("odds")
@@ -380,7 +384,7 @@ def share(st, T, stage):
     import io; la, lo = np.meshgrid(LAT, LON, indexing="ij"); o = {}; b = time.time()
     for h in range(6, LAST + 1, 6):
         six = [T[x] for x in range(h - 5, h + 1)]; A = lambda v: extra.mean(la, lo, np.asarray(v, "f4")); p = sum(np.asarray(x["g_p"], "f4") for x in six); a = A(p); o[f"pr_{h}"] = a
-        for k in ("t2m", "d2m", "gust", "msl", "z500", "cape"):
+        for k in ("t2m", "d2m", "gust", "msl", "z500", "cape", "ushr6", "vshr6", "hlcy3"):
             if k in T[h]: o[f"{k}_{h}"] = A(T[h][k])
         u, v = (np.asarray(T[h][k], "f4") for k in ("u10", "v10")); x, y = A(u), A(v); s = np.clip(A(np.hypot(u, v)) / np.maximum(np.hypot(x, y), .1), 1, 3); o[f"u10_{h}"], o[f"v10_{h}"] = x * s, y * s      # a square's average speed
         kind_ = [T[x if "crain" in T[x] else -(-x // 3) * 3] for x in range(h - 5, h + 1)]      # after hour 48 only every third hour has its kind of precipitation
