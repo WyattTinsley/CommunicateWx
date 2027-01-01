@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **CommunicateWeather One, short range, heavier rain:** 1 inch of rain in 6 hours was drawn on only about half of the area that got it. On past dates it hadn't seen, it is now placed 8% better on day 1, 20% on day 2 and 29% on days 3 and 4. Light rain no longer spreads too far either. Summer rain didn't improve.
 - **CommunicateWeather One, short range, stronger wind:** windy areas were drawn too small, most of all on days 3 and 4. On 260 past runs, gusts of 30 mph or more on that range are now placed 13% better, and they cover about as much area as really got them (it was 6 tenths). The price is a 1 to 2% larger average miss.
 - **Our 16-day model, storm maps:** CAPE, shear and storm rotation now come from our own AI, trained on 99,000 weather balloons, and CAPE and rotation reach day 10 instead of day 3. On past dates it hadn't seen, the average miss was 12 to 27% smaller than the GFS's for CAPE, 22 to 27% for shear and 14 to 19% for rotation.
 - **CommunicateWeather One, short range, winter storms:** it now learned from the ice storms of four more winters (2020 to 2024), which places freezing rain better on storms it hadn't seen. The chances of 3, 6 and 12 inches of snow and the high end had learned from one fall only and were too low in big storms since December 31; they now learn from two winters. The chance of 6 inches also uses 25 forecasts of the Euro's AI ensemble, which helps east of the Rockies.
