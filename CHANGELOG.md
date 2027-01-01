@@ -3,6 +3,11 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## January 1, 2027
+
+- **Radar on a tablet:** the map has the full width with the warnings under it, the play bar is no longer squeezed into a round blob, and the top bar stays on one row.
+- **Phone app, after midnight:** the line under the temperature says "Today's high", not "Tomorrow", for the day that has already started.
+
 ## December 31, 2026
 
 - **Rain, snow and ice are better placed on our 16-day model's maps after hour 84.** The network trained on Wyatt's PC decides the type there now, where a simple temperature rule did before. On 9,377 airport reports, day 4: right 78.2 to 80.4%, snow overlap .685 to .717, freezing rain .180 to .216. Day 6: right 72.2 to 73.6%. Day 10: 61.6 to 63.2% (scripts/blend/icenet.py).

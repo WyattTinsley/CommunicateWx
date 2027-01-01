@@ -121,7 +121,7 @@ const TOOLS=[["trip","locate","Trip check"],["compare","layers","Compare"],["pla
 const BLK=[["next2","Next 2 hours"],["morning","7 AM check"],["hours","Hour by hour"],["radar","Radar"],["week","Your week"],["tools","Tools"],["details","Wind, humidity and sun"]];
 const put=(c,l)=>l.map(k=>S.hide.includes(k)?"":B[k](c)).join("");
 const locB=c=>`<button class="tag" data-tab="places">${ic("pin",16)}${esc(c.n)}, ${c.st}</button>`,ear=`<button class="rb ear" data-act="listen" aria-label="Read my forecast out loud">${ic("ear",20)}</button>`;
-const hl=c=>{const f=`Feels like ${T((c.o||{}).fl??cur(c))}`,d=c.d[0]&&c.d[0][1];return d?`${f} · High ${T(hi(c))} · Low ${T(lo(c))}`:`${f} · Low ${T(lo(c))} · Tomorrow ${T(hi(c))}`},say=c=>`${low(c.d[0][4])} ${nm(c.d[0])}.${c.d[1]?` ${low(c.d[1][4])} ${nm(c.d[1])}.`:""}`;
+const hl=c=>{const f=`Feels like ${T((c.o||{}).fl??cur(c))}`,d=c.d[0]&&c.d[0][1],n=c.d.find(p=>p[1]);return d?`${f} · High ${T(hi(c))} · Low ${T(lo(c))}`:`${f} · Low ${T(lo(c))} · ${n&&n!==tmr(c)?"Today's high":"Tomorrow"} ${T(hi(c))}`},say=c=>`${low(c.d[0][4])} ${nm(c.d[0])}.${c.d[1]?` ${low(c.d[1][4])} ${nm(c.d[1])}.`:""}`;
 function today(){const c=city();if(!c)return start();
   if(!ok(c))return head(esc(c.n),"","",`<button class="rb" data-tab="places" aria-label="Places">${ic("pin")}</button>`)+`<div class="pg"><section class="card">${c.err?`<h2>The forecast didn't load</h2><p style="margin:0 0 12px">The National Weather Service isn't answering right now. It often works again in a minute.</p><button class="btn" data-act="retry">Try again</button>`:"<p style=\"margin:0\">Getting your weather…</p>"}</section>${B.alert({...c,a:c.a||[]})}</div>`;
   const old=Date.now()-c.at>2*36e5;
