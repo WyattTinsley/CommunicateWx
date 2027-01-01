@@ -66,7 +66,7 @@ def track(h, F):
     f = f"{J.dir}/d/member.json"; gfs = J.stage == "trial"
     if h <= solo.START or not (gfs or os.path.exists(f)): return F
     b = "gfs" if gfs else json.load(open(f)); gfs = gfs or h > 360; N = {"t2": "t2m", "msl": "msl", "z5": "z500", "t85": "t850", "pr": "apcp"}
-    A = {N[k]: v for k, v in (single(J.run, h, "gfs") if gfs else solo.forecast(J.run, h, b)).items() if k in N}; X = more.one(J.run, h, "gfs" if gfs else b); A.update({k: v for k, v in X.items() if k in F and k not in A}); F = solo.moved(A, F, h, .5)
+    A = {N[k]: v for k, v in (single(J.run, h, "gfs") if gfs else solo.forecast(J.run, h, b)).items() if k in N}; X = more.one(J.run, h, "gfs" if gfs else b); A.update({k: v for k, v in X.items() if k in F and k not in A}); F = solo.moved(A, F, h, .5, own=gfs)
     if "d2m" in F: F["d2m"] = np.minimum(F["d2m"], F["t2m"])
     return F
 def joined(a, us):
