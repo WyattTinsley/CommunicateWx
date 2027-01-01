@@ -5,8 +5,8 @@ places in every forecast smear out into one wide, weak one. So the maps follow a
 closest to our best estimate through the whole run, with its wide pattern (over about 3.5 degrees) moved 80% of the way to our best estimate.
 Past hour 360, where the Euro's members stop, it is the GFS that gets moved. To hour 114 the maps are the best estimate itself.
 Town forecasts and town grades keep the best estimate (show(maps, None)). Test: PROJECT_NOTES.md, "One storm track"."""
-import io, json, os, numpy as np
-from datetime import timedelta
+import io, json, os, time, numpy as np
+from datetime import datetime, timedelta, timezone
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
 import feeds, lock, more, ptype
 from feeds import FAM, KEYS, unpack
@@ -22,7 +22,7 @@ def begin(job):
     J = job; START, FULL = (NEAR, 144) if job.stage == "trial" else (114, 192)
 class Near:
     """Our short-range run on this grid (hires.share). It covers the lower 48; the 16-day model's own mix is around it."""
-    def __init__(s, st): s.st, s.name, s.z, s.last = st, None, {}, 0
+    def __init__(s, st): s.st, s.name, s.z, s.last, s.asked = st, None, {}, 0, 0.
     def look(s):
         """Takes the newest version of the short range that is there. Returns its last hour."""
         for v, last in (("hgrea", 84), ("hgre", 84), ("hga", 48), ("hg", 48), ("h", 48)):
@@ -32,7 +32,20 @@ class Near:
             if b:
                 with np.load(io.BytesIO(b)) as z: s.z = {q: z[q] for q in z.files}
                 s.name, s.last = v, last; print("short range:", v, "to hour", last, flush=True); break
+        if s.last < NEAR: s.call()
         return s.last
+    def call(s):
+        """Starts the short range's 84-hour version the minute its data is there. The site's builds start it too (update.yml), but only when one of them comes by."""
+        t = datetime.now(timezone.utc).replace(tzinfo=None); late = (t - J.run).total_seconds() / 3600
+        if s.asked < 0 or time.time() - s.asked < 60 or not 3.7 < late < 5 or s.st.p != "aimodel/" or "GH_TOKEN" not in os.environ: return
+        s.asked = time.time()
+        try:
+            import hires, team
+            if not hires.ready(J.run, "hgre"): return
+            W = team.api(f"actions/workflows/aimodel-hr.yml/runs?per_page=20&created=%3E{t - timedelta(minutes=90):%Y-%m-%dT%H:%M:%SZ}")["workflow_runs"]; s.asked = -1
+            if any(w["display_title"].endswith((": hg", ": hgre")) and w["conclusion"] in (None, "success") for w in W): return
+            team.api("actions/workflows/aimodel-hr.yml/dispatches", ref="main", inputs=dict(set="hg")); print(f"{t:%H:%M:%S}Z started the short range's 84-hour version", flush=True)
+        except Exception as e: print("short range not started from here:", type(e).__name__, str(e)[:120], flush=True)
     def at(s, h): return {k.rsplit("_", 1)[0]: v for k, v in s.z.items() if k.endswith(f"_{h}")}
 def saved(h, shown=False):
     """The other maps' fields at hour h: the mix, or (shown) what one() made of it."""
