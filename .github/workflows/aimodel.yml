@@ -46,6 +46,8 @@ jobs:
             ~/.local/share/cartopy
           key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-ai4
       - run: pip install -q -r requirements.txt lightgbm omfiles onnxruntime
+      - if: hashFiles('up/put.py') != '' && !inputs.part
+        run: python up/put.py
       - run: python -u scripts/blend/run.py "$STAGE" "$RUN" "$PREFIX"
       - if: always() && inputs.prefix && !inputs.part      # practice runs: some finished maps to look at
         uses: actions/upload-artifact@v4
