@@ -5,6 +5,7 @@ is a rough size ranking (big cities have many ZIPs), used to sort search matches
 Run again only if zips.json changes: python scripts/make_places.py
 """
 import json
+import re
 from collections import defaultdict
 from pathlib import Path
 
@@ -23,8 +24,16 @@ Pacific Area Office|Pacific Gas & Electric|Pacific Tel|Parcel Return Service|Par
 Southern California Gas Comp|Spotts Inc|Springfield Bmc|State Board Of Insurance|State Farm Ins|State Farm Insurance|Suburb Maryland Fac|Texas Dept Of Correction|The Mail Box|Tn Dept Of Health Environ|Tn Dept Of Human Svc
 Us Bank|Us West|Visa Lottery State Dept|Wa State Lottery|Wachovia Master Chrg|Wells Fargo Bank|West One Bank|Weyerhaeuser Co|World Vision International""".replace("\n", "|").split("|"))
 FULL = {"Atl,GA": "Atlanta", "Bham,AL": "Birmingham", "Hon,HI": "Honolulu", "Mem,TN": "Memphis", "Mphs,TN": "Memphis", "Kng Of Prussa,PA": "King Of Prussia"}
+FULL |= {"Lees Summit,MO": "Lee's Summit", "Land O Lakes,FL": "Land O' Lakes", "Land O Lakes,WI": "Land O' Lakes", "Winston Salem,NC": "Winston-Salem", "Wilkes Barre,PA": "Wilkes-Barre", "Fe Warren Afb,WY": "F. E. Warren AFB", "Fe Warren AFB,WY": "F. E. Warren AFB"}
+def tidy(n):
+    """The postal list's names the way people write them: McAllen, O'Fallon, Coeur d'Alene, King of Prussia, Shaw AFB."""
+    n = re.sub(r"\bMc([a-z])", lambda m: "Mc" + m[1].upper(), n)
+    n = re.sub(r"\bA F B\b|\bAfb\b", "AFB", n)
+    n = re.sub(r"^([OD]) (?=[A-Z][a-z])", r"\1'", n); n = re.sub(r" D (?=[A-Z][a-z])", " d'", n)
+    n = re.sub(r"(?<=[a-z] )(Of|The|And|On|In|At|By|Or|Du)(?= [A-Z])", lambda m: m[0].lower(), n)
+    return re.sub(r"-([a-z])", lambda m: "-" + m[1].upper(), n)
 n0 = len(Z)
-Z = {z: [la, lo, FULL.get(f"{c},{st}", c), st] for z, (la, lo, c, st) in Z.items() if c not in NOT_TOWNS and f"{c},{st}" not in NOT_TOWNS}
+Z = {z: [la, lo, tidy(FULL.get(f"{c},{st}", c)), st] for z, (la, lo, c, st) in Z.items() if c not in NOT_TOWNS and f"{c},{st}" not in NOT_TOWNS}
 (SITE / "zips.json").write_text(json.dumps(Z, separators=(",", ":"), ensure_ascii=False))
 print(n0 - len(Z), "business-only ZIP codes dropped")
 acc = defaultdict(lambda: [0, 0, 0])

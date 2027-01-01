@@ -11,7 +11,7 @@ from feeds import IN, crop, get, gfs_url, there
 from model import ORO
 J = None                                                        # set by run.py
 KEY = "model/ptype-net-1.onnx"; SIZE = 25813234; _s = None
-LAST = 168                                                      # the trial's last hour with it
+LAST = 240                                                      # the trial's last hour with it
 LV = (500, 600, 700, 850, 925, 1000); ICE = np.array([1, 1, 1.5, 3])[:, None, None]
 WANT = [(n, f"{l} mb") for n in ("TMP", "RH") for l in LV] + [("TMP", "2 m above ground"), ("DPT", "2 m above ground"), ("UGRD", "10 m above ground"), ("VGRD", "10 m above ground")]
 def file(): return f"{J.dir}/ptype-net.onnx"
@@ -46,7 +46,8 @@ def keep(h):
     except Exception as e: print("precipitation type network left out at hour", h, type(e).__name__, str(e)[:100], flush=True)
 def after(h, t2, t85):
     """The chances at a late hour of the trial, for ptype.shares(). The GFS's air is warmed or cooled to our own 2 m and 850 mb temperatures first. 9,377 airport reports
-    since November 2025, temperature rule / network: day 4 right .782 / .804, snow overlap .685 / .717, freezing rain .180 / .216; day 6 .722 / .736, .614 / .625, .119 / .106."""
+    since November 2025, temperature rule / network: day 4 right .782 / .804, snow overlap .685 / .717, freezing rain .180 / .216; day 6 .722 / .736, .614 / .625, .119 / .106; day 8 .628 / .633, .494 / .497, .026 / .053;
+    day 10 .616 / .632, .448 / .468, .021 / .027."""
     f = late(h)[:-4] + "-in.npz"
     if not os.path.exists(f): return
     try:
