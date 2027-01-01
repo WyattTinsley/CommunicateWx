@@ -64,13 +64,15 @@ def euro(d, h):
     except Exception as e: print("  no Euro for hour", h, type(e).__name__, str(e)[:80], flush=True); return {}
 def nudge(own, F, h, get=None):
     """Our temperature, dew point, wind and gust moved by what the Euro still adds (small trees on what our own had wrong). 282 runs since August 13 2026, dates left
-    out, miss smaller on days 3 and 4: temperature 2.2%, dew point 2.5%, wind 1.9%, gusts 2.8%. Days 1 and 2: 0.4 to 1.5%. Rain didn't gain."""
+    out, miss smaller on days 3 and 4: temperature 2.2%, dew point 2.5%, wind 1.6%, gusts 2.3%. Days 1 and 2: 0.4 to 1.5%. Rain didn't gain.
+    Returns how much the strong side of the gusts moves too: gusts of 30 mph and more then overlap .356 instead of .340 on days 3 and 4, .418 / .409 on day 2, nothing on day 1. Strong wind didn't gain."""
     z = get or value
-    if z("n_t2", h) is None: return
+    if z("n_t2", h) is None: return 0
     n = {"t2": z("n_t2", h), "d2": z("n_d2", h), "ws": np.hypot(z("n_u", h), z("n_v", h)), "gust": z("n_gu", h)}; n["gust"] = np.full_like(n["t2"], np.nan) if n["gust"] is None else n["gust"]
     G = dict(n_t2=n["t2"], n_d2=n["d2"], n_ws=n["ws"], n_gu=n["gust"], n_msl=z("n_msl", h), lead=np.full_like(n["t2"], h), **{k: F[k] for k in ("oro", "land", "gx", "gy", "cy")})
     for k, q in (("t2", "t"), ("d2", "d"), ("ws", "s"), ("gust", "g")):
-        m = F[q + "m"]; X = {**G, "n_own": n[k] - own[k], "n_mean": n[k] - m, "add": own[k] - m, "own": own[k]}; own[k] = own[k] + ask("eu" + k, X, learned("eu" + k).feature_name())
+        m = F[q + "m"]; X = {**G, "n_own": n[k] - own[k], "n_mean": n[k] - m, "add": own[k] - m, "own": own[k]}; add = ask("eu" + k, X, learned("eu" + k).feature_name()); own[k] = own[k] + add
+    return add * np.clip((h - 18) / 12, 0, 1)
 
 class Place:
     """Where our grid's points are on the other grids, and what the ground is like there."""
@@ -190,8 +192,8 @@ def step2(h):
         if value(m + "_t2", h) is None or (m == "r" and h < 48): continue
         o.update({f"c_{m}_{k}": -F[m + q] for k, q in (("t2", "t"), ("d2", "d"), ("ws", "s"), ("gust", "g"))})
     own = {k: F[q + "m"] + ask(k, F, nm(k)) for k, q in (("t2", "t"), ("d2", "d"), ("ws", "s"), ("gust", "g"))}
-    if EURO: nudge(own, F, h)
-    for k, q, *w in (("ws", "s", 10, 10, 18), ("gust", "g", 20, 12, 30)): own[k] = lean(own[k], F[q + "m"] + ask(k + "hi", F, nm(k + "hi"), own[k] > (2.5 if k == "ws" else 4)), h, *w)
+    up = {"gust": nudge(own, F, h) if EURO else 0}
+    for k, q, *w in (("ws", "s", 10, 10, 18), ("gust", "g", 20, 12, 30)): own[k] = lean(own[k], F[q + "m"] + ask(k + "hi", F, nm(k + "hi"), own[k] > (2.5 if k == "ws" else 4)) + up.get(k, 0), h, *w)
     for k in o: o[k] = (o[k] + own[k.split("_")[2]]).astype("f4")
     del F; o.update(special(h, when))
     if h % 6 == 0:
