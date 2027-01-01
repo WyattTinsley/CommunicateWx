@@ -3,6 +3,10 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## January 1, 2027
+
+- **Phone app, after midnight:** the line under the temperature says "Today's high", not "Tomorrow", for the day that has already started.
+
 ## December 31, 2026
 
 - **Town search:** names with an apostrophe, a hyphen or "St." in the middle are found however they are typed (O'Fallon, Coeur d'Alene, Winston-Salem, Port St. Lucie, NYC), and 132 towns are spelled the way people write them (McAllen, King of Prussia, Shaw AFB).
