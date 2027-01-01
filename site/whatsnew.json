@@ -425,16 +425,13 @@
     "new",
     "Vorticity maps (500, 700 and 850 mb height & absolute vorticity) for the GFS, Euro, Euro AI, AI GFS, CMC and GEFS."
    ],
-   [
-    "fix",
+   ["fixed",
     "Models page: fixed the white panels, the map shows at its real size, and the product lists use standard names without emojis."
    ],
-   [
-    "fix",
+   ["fixed",
     "Models stopped getting stuck overnight (the map server was running out of open files)."
    ],
-   [
-    "fix",
+   ["fixed",
     "\"Right now\" conditions and alerts load again. Some browsers were being blocked by weather.gov, so they now come from the Iowa Environmental Mesonet's copy of the same NWS data."
    ],
    [
@@ -474,16 +471,13 @@
  {
   "date": "2026-12-17",
   "items": [
-   [
-    "fix",
+   ["fixed",
     "Links to a specific map (like Total Snowfall) now open that map, even in Simple view."
    ],
-   [
-    "fix",
+   ["fixed",
     "Models come in faster and more reliably overnight, especially the Canadian (CMC) and NOAA's AI GFS, and the Euro starts drawing within 90 seconds of its free release."
    ],
-   [
-    "fix",
+   ["fixed",
     "Multi-run meteogram charts load faster."
    ],
    [
@@ -503,16 +497,14 @@
  {
   "date": "2026-12-16",
   "items": [
-   [
-    "fix",
+   ["fixed",
     "Radar is smoother: panning, zooming and the loop no longer stutter, even with lots of warnings on the map."
    ],
    [
     "new",
     "You can now support CommunicateWx with a coffee: the yellow button in the top right of every page, or the links on Home and About. The site stays free with no ads."
    ],
-   [
-    "fix",
+   ["fixed",
     "Ensemble Member View charts no longer go blank when a model skips an hour. Waukesha County Airport added to the ensemble meteograms."
    ],
    [
@@ -539,12 +531,10 @@
     "new",
     "Ensemble meteograms rebuilt: Member View & Mean grids with every member listed down the left and the average on top, for highs, lows, temperature, rain, snow, clouds, gusts, CAPE, precipitable water, 500 mb height and 850 mb temperature. Also new: Daily High/Low, 500 mb & 850 mb, a temperature plume, high/low spread, and multi-run highs, lows and 6-hour amounts. All ensemble charts (including the AI ones) now use the site's own look."
    ],
-   [
-    "fix",
+   ["fixed",
     "Meteograms no longer show the HRRR and RRFS tabs."
    ],
-   [
-    "fix",
+   ["fixed",
     "Maps are easier to read: state lines, borders and coasts now have a thin white edge so they show through any color, zoomed-in regional maps have smooth edges instead of blocky squares, and rain/snow/ice on precip-type maps meet without white gaps. New model runs from now on."
    ],
    [
