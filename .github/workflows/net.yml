@@ -1,0 +1,33 @@
+name: The AI run
+# CW One AI (scripts/blend/net.py): four neural networks make a 10-day forecast from the Euro's 00Z map, once a day. One machine for about 15 minutes.
+# The Euro's 00Z map is out at about 7:34Z. The second start is for a day the first one didn't work; otherwise it finds nothing to do.
+on:
+  schedule:
+    - cron: "50 7 * * *"
+    - cron: "40 10 * * *"
+  workflow_dispatch:
+    inputs:
+      run: { description: "00Z run like 2027010100 (empty: today's)", default: "" }
+      prefix: { description: "Folder for a test, like ntest/ (empty: the real one)", default: "" }
+concurrency: { group: net, cancel-in-progress: false }
+permissions:
+  contents: read
+jobs:
+  net:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170      # it waits for a late Euro, up to 2 hours
+    env:
+      R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+      R2_BUCKET: wyattsweather
+      R2_PUBLIC_URL: https://maps.communicatewx.com
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      RUN: ${{ inputs.run }}
+      PREFIX: ${{ inputs.prefix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -q -r requirements.txt lightgbm omfiles onnxruntime
+      - run: python -u scripts/blend/net.py "$RUN" "$PREFIX"

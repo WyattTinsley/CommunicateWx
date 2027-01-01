@@ -45,9 +45,9 @@ function addLane(P,L){const e=L&&L.models&&L.models[0],ms=P.models||[],i=e?ms.fi
 // Our AI model may use Google's WeatherNext 3, whose terms don't allow offering it in these countries, so it isn't on the page there. Cloudflare says which country the visitor is in.
 const NO_AI=["JP","KR","ID","CU","IR","KP","UA"];let ownAt;
 const ownGet=async()=>{const c=await(ownAt=ownAt||fetch("/cdn-cgi/trace",within(6)).then(r=>r.ok?r.text():"").then(t=>(/^loc=(\w+)/m.exec(t)||[])[1]).catch(()=>""));if(NO_AI.includes(c))return null;
-  const [a,b]=await Promise.all(["aimodel","aimodel-hr"].map(k=>fetch(`https://maps.communicatewx.com/${k}/live.json?t=${Date.now()}`,within(10,{cache:"no-store"})).then(r=>r.ok?r.json():null).catch(()=>null)));
-  const L=[...(a&&a.models||[]),...(b&&b.models||[])];
-  return {models:L}};   // our own AI model and its short-range version (scripts/blend/run.py and hires.py)
+  const [a,b,c1]=await Promise.all(["aimodel","aimodel-hr","aimodel-net"].map(k=>fetch(`https://maps.communicatewx.com/${k}/live.json?t=${Date.now()}`,within(10,{cache:"no-store"})).then(r=>r.ok?r.json():null).catch(()=>null)));
+  const L=[...(a&&a.models||[]),...(b&&b.models||[]),...(c1&&c1.models||[])];
+  return {models:L}};   // our own AI model, its short-range version and the AI run (scripts/blend/run.py, hires.py and net.py)
 const hasPlus=()=>{try{return!!localStorage.getItem("cwx.plus")}catch(e){return false}},plusUrl=async k=>{if(!window.PLUS)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="plusid.js";s.onload=ok;s.onerror=no;document.head.append(s)});return PLUS.url(k)},
   plusHours=X=>{if(X.more&&hasPlus())X.h={...X.h,...X.more};return X};
 const ownOn=()=>["models","meteo","one","pricing","home"].includes(document.body.dataset.page);
@@ -236,7 +236,7 @@ function mapDay(p,run,f,short){const r0=Date.parse(run+"Z"),D=(ms,o)=>new Date(m
   return null}
 // The Models page is the interactive map (imap.js): this finds the map a link asks for, opens it, and keeps the model list fresh.
 // Links: #interactive/model/map/area/fHOUR/run, or from before 2027: #model/region/map/fHOUR/run, with or without "classic/" in front.
-const SRC_URL={cwxai:"cwone.html#about",cwxhr:"cwone.html#short",cwxaiens:"cwone.html#about",gfs:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gefs:"https://registry.opendata.aws/noaa-gefs/",hrrr:"https://registry.opendata.aws/noaa-hrrr-pds/",rrfs:"https://nomads.ncep.noaa.gov/",
+const SRC_URL={cwxai:"cwone.html#about",cwxhr:"cwone.html#short",cwxaiens:"cwone.html#about",cwxnet:"cwone.html#ai",gfs:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gefs:"https://registry.opendata.aws/noaa-gefs/",hrrr:"https://registry.opendata.aws/noaa-hrrr-pds/",rrfs:"https://nomads.ncep.noaa.gov/",
   aigfs:"https://nomads.ncep.noaa.gov/",aigefs:"https://nomads.ncep.noaa.gov/",gefsx:"https://registry.opendata.aws/noaa-gefs/",cfs:"https://registry.opendata.aws/noaa-cfs/",icon:"https://opendata.dwd.de/weather/nwp/",rgem:"https://dd.weather.gc.ca/",nbm:"https://registry.opendata.aws/noaa-nbm/",hrrrak:"https://registry.opendata.aws/noaa-hrrr-pds/",iconeu:"https://opendata.dwd.de/weather/nwp/",icond2:"https://opendata.dwd.de/weather/nwp/",arome:"https://www.data.gouv.fr/datasets/paquets-arome-resolution-0-025deg",ukv:"https://registry.opendata.aws/met-office-uk-deterministic/",ifs:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifs:"https://www.ecmwf.int/en/forecasts/datasets/open-data",
   eps:"https://www.ecmwf.int/en/forecasts/datasets/open-data",aifsens:"https://www.ecmwf.int/en/forecasts/datasets/open-data",gdps:"https://eccc-msc.github.io/open-data/msc-data/nwp_gdps/readme_gdps_en/",
   geps:"https://eccc-msc.github.io/open-data/msc-data/nwp_geps/readme_geps_en/",reps:"https://eccc-msc.github.io/open-data/msc-data/nwp_reps/readme_reps_en/",
