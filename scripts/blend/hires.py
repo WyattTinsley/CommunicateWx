@@ -423,7 +423,9 @@ def make(new=0, seen=0):
     done = f"{DIR}/trees"; W = get_context("fork").Process(target=lambda: open(done, "w").write(str(quicktrees.translate([f"{DATA}hr-{k}-{s}.txt.gz" for s in {SET, *(["h"] if new else [])} for k in TREES + SPECIAL * ("r" in s) + ("op6e",) * (s == "hgrea") + tuple((("me" if EURO else "mx" if "ca" in ABROAD.models else "ix") if ABROAD else "eu") + k for k in ("t2", "d2", "ws", "gust")) * bool(EURO or ABROAD) * (s == SET)], 2)))); W.start(); came = f"{DIR}/abroad"
     if ABROAD: A = get_context("fork").Process(target=lambda: ABROAD.fetch() and open(came, "w").close()); A.start()
     with Pool(4, feeds.fresh) as P: P.map(read, range(1, LAST + 1), chunksize=1)
-    if ABROAD: A.join(); ABROAD = ABROAD if os.path.exists(came) else None
+    if ABROAD:
+        A.join(420); A.terminate() if A.is_alive() else None      # never holds up a forecast
+        ABROAD = ABROAD if os.path.exists(came) else None
     say("read"); W.join(); say(f"trees ready, {open(done).read() if os.path.exists(done) else 'none'} translated")
     with Pool(2) as P: C = dict(P.map(step, range(3, LAST + 1, 3), chunksize=1))
     say("steps"); snow_all(C, LAST); say("snowfall")
@@ -589,8 +591,10 @@ def main():
         publish(st, e, stage); import maps; towns.short(st, maps.models.SOURCES["cwxhr"], run, stage, SETS, SHOW, maps.models, DIR); import grade; p6 = lambda h: sum(T[x]["g_p"] for x in range(h - 5, h + 1)) if h % 6 == 0 else None
         grade.save(st, "cwxhr", run, stage, sorted(T), LAT, LON, lambda h: {"t": T[h]["g_t"], "u": T[h]["g_u"], "v": T[h]["g_v"], "p": p6(h)})
         import mapscore; mapscore.save(st, "cwxhr", run, mapscore.oursHR(T, LAT, LON))
+        if not a[1]: hires_abroad.ask(run)
     return True
-if __name__ == "__main__":
+if __name__ == "__main__" and os.environ.get("PART") == "icon": hires_abroad.keep(datetime.strptime(sys.argv[1], "%Y%m%d%H"))
+elif __name__ == "__main__":
     end = time.time() + (2400 if len(sys.argv) > 3 and sys.argv[3] else 0)      # a version asked for by name waits up to 40 minutes for its data; by then one without the RRFS and REFS will do
     while not main():
         if time.time() > end: print("nothing new"); break

@@ -1,8 +1,9 @@
 """Two more models the short-range specialists listen to from 5 h 37 min after the run time on: Germany's ICON (DWD, its own 13 km mesh) and Canada's regional
 RDPS (Environment Canada, 10 km, to 84 h). ICON comes from DWD's own server (hour 84 is there 3 h 5 min after the run time), the RDPS from Open-Meteo's open archive
-(CC BY 4.0, 4 h). The training runs of both came from that archive; ICON there is the same to rounding, but often hours later (Jan 1 2027). PROJECT_NOTES.md,
+(CC BY 4.0, 4 h). GitHub's machines need up to half an hour for ICON, so one start of its own (keep(), asked for when the first version is done) gets it once and leaves
+our part of it in the map storage for every later version. The training runs of both came from that archive; ICON there is the same to rounding, but often hours later (Jan 1 2027). PROJECT_NOTES.md,
 "ICON and Canada's regional model". The same code for training and live; best effort: without them the forecast stands as it was."""
-import os, subprocess, tempfile, threading, time, numpy as np, requests, eccodes
+import io, os, subprocess, tempfile, threading, time, numpy as np, requests, eccodes
 from concurrent.futures import ThreadPoolExecutor
 import extra
 NAME = {"ic": "ICON", "ca": "cmc_gem_rdps_10km"}; DWD = "https://opendata.dwd.de/weather/nwp/v1/m/icon/p/"; LOCK = threading.Lock()
@@ -17,18 +18,41 @@ def hours(run):
     """The hours of the RDPS's run that are in the archive, [] when it isn't there. The list is written last."""
     try: return [int(h) for h in (np.array([np.datetime64(x[:16]) for x in requests.get(base(run) + "meta.json", timeout=30).json()["valid_times"]]) - np.datetime64(f"{run:%Y-%m-%dT%H}")) / np.timedelta64(1, "h")]
     except Exception: return []
+def store():
+    """Where ICON waits for the forecasts. Practice runs use the same one."""
+    from run import Store
+    s = Store(""); s.p = "aimodel-hr/icon/"; return s
+def kept(run):
+    try: return "R2_ENDPOINT" in os.environ and f"{run:%Y%m%d%H}.npz" in store().keys()
+    except Exception as e: print("ICON's storage:", type(e).__name__, str(e)[:120], flush=True); return False
+def keep(run, patience=5400):
+    """Gets ICON's run as its hours come out, and leaves our part of it in the storage."""
+    if kept(run): print("ICON is here already", flush=True); return
+    b = time.time(); I = np.load(MESH)["id"]; H = range(0, 85, 3); K = [(v, h) for h in H for V in VARS["ic"].values() for v in V if h or v == "T_2M"]
+    try:
+        with ThreadPoolExecutor(16) as T: F = dict(zip(K, T.map(lambda a: icon(run, *a, b + patience)[I], K)))
+    except IOError as e: print("ICON didn't come:", e, flush=True); return
+    print(f"ICON {run:%Y%m%d%H}: {len(K)} fields, {time.time() - b:.0f} s", flush=True)
+    o = io.BytesIO(); np.savez_compressed(o, **{v: np.stack([F.get((v, h), np.zeros(len(I), "f4")) for h in H], -1) for v in {k[0] for k in K}}); s = store(); s.put(f"{run:%Y%m%d%H}.npz", o.getvalue(), "application/octet-stream")
+    s.drop(sorted(s.keys())[:-3]); print(f"kept, {len(o.getvalue()) / 1e6:.0f} MB, {time.time() - b:.0f} s", flush=True)
+def ask(run):
+    """Starts keep() on a machine of its own."""
+    try:
+        import team
+        if not kept(run): team.api("actions/workflows/aimodel-hr.yml/dispatches", ref=os.environ.get("GITHUB_REF_NAME", "main"), inputs=dict(set="icon", run=f"{run:%Y%m%d%H}", part="icon")); print("asked for ICON", flush=True)
+    except Exception as e: print("ICON not asked for:", type(e).__name__, str(e)[:120], flush=True)
 def out(run, models=("ic", "ca"), last=84):
     """Are they there?"""
-    try: return ("ca" not in models or {*range(0, last + 1, 3)} <= set(hours(run))) and all(requests.head(f"{DWD}{v}/r/{run:%Y-%m-%dT%H}%3A00/s/PT{last:03d}H00M.grib2", timeout=30).status_code == 200 for V in VARS["ic"].values() for v in V)
-    except requests.RequestException: return False
-def icon(run, v, h):
-    """One ICON field for the whole world, as its own points, straight from the German weather service."""
-    for t in range(4):
+    return ("ca" not in models or {*range(0, last + 1, 3)} <= set(hours(run))) and kept(run)
+def icon(run, v, h, end=0):
+    """One ICON field for the whole world, as its own points, straight from the German weather service. end: how long to wait for it to come out."""
+    t = 0
+    while t < 4 or time.time() < end:
         try:
             x = requests.get(f"{DWD}{v}/r/{run:%Y-%m-%dT%H}%3A00/s/PT{h:03d}H00M.grib2", timeout=60)
             if x.status_code == 200: break
         except requests.RequestException: pass
-        time.sleep(1 + 2 * t)
+        t += 1; time.sleep(min(2 * t, 30))
     else: raise IOError(f"no ICON {v} hour {h}")
     with LOCK:
         m = eccodes.codes_new_from_message(x.content)
@@ -47,10 +71,6 @@ class Abroad:
         s.run, s.dir, s.models = run, folder, models; M = np.load(MESH); s.id = M["id"]; la, lo = M["lat"], M["lon"]; r = np.radians; u = lambda a, o: np.c_[np.cos(r(a)) * np.cos(r(o)), np.cos(r(a)) * np.sin(r(o)), np.sin(r(a))]
         d, s.i = cKDTree(u(la, lo)).query(u(lat, lon), k=3, workers=-1); w = 1 / (d + 1e-5); s.w = (w / w.sum(1, keepdims=True)).astype("f4")
         (y0, x0), (y1, x1), (y, x) = turned(*ENDS[0]), turned(*ENDS[1]), turned(lat, lon); y = (y - y0) / (y1 - y0) * (SIZE[0] - 1); x = ((x0 - x) % 360) / (x0 - x1) * (SIZE[1] - 1); Y, X = y.astype(int), x.astype(int); s.r0, s.c0 = Y.min(), X.min(); s.shape = Y.max() + 2 - s.r0, X.max() + 2 - s.c0; s.y, s.x, s.fy, s.fx = Y - s.r0, X - s.c0, (y - Y).astype("f4"), (x - X).astype("f4")
-    def germany(s, a):
-        k, h = a
-        if h == 0 and k != "t2": return np.zeros(len(s.id), "f4")      # no gusts there, and the sums start at 0
-        v = sum(icon(s.run, x, h)[s.id] for x in VARS["ic"][k]); return v - 273.15 if k == "t2" else v
     def canada(s, a):
         import omfiles
         k, h = a
@@ -64,9 +84,8 @@ class Abroad:
         """True when all of it came."""
         b = time.time()
         try:
-            K = list(VARS["ic"]); H = range(0, 85, 3)
-            with ThreadPoolExecutor(8) as T, ThreadPoolExecutor(2) as U:
-                C = U.map(s.canada, [(k, hours(s.run)) for k in VARS["ca"] if "ca" in s.models]); I = T.map(s.germany, [(k, h) for k in K for h in H]); I = {k: np.stack([next(I) for _ in H], -1) for k in K}
+            with ThreadPoolExecutor(2) as U:
+                C = U.map(s.canada, [(k, hours(s.run)) for k in VARS["ca"] if "ca" in s.models]); Z = np.load(io.BytesIO(store().get(f"{s.run:%Y%m%d%H}.npz"))); I = {k: sum(Z[v] for v in V) - 273.15 * (k == "t2") for k, V in VARS["ic"].items()}
                 for k, v in zip(VARS["ca"], C): s.save("ca", k, v)
             t = I["t2"]; d = np.diff(I["sn"], axis=-1); d[(t[:, 1:] + t[:, :-1]) / 2 > 2.5] = 0; I["sn"][:, 1:] = np.cumsum(np.maximum(d, 0), -1)      # the archive we learned from drops snow that falls into air this warm
             for k, v in I.items(): s.save("ic", k, v)
