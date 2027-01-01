@@ -147,7 +147,7 @@ class Plus:
     def state(self, person, sub):
         r = self.run("SELECT s.id, s.renews, MAX(p.until) FROM sub s JOIN paid p ON p.sub=s.id WHERE s.person=? OR s.id=? GROUP BY s.id ORDER BY 3 DESC LIMIT 1", person, sub)
         email = self.run("SELECT email FROM person WHERE id=? AND email IS NOT NULL UNION ALL SELECT email FROM way WHERE person=? AND email IS NOT NULL", person, person); W = self.run("SELECT id FROM way WHERE person=? ORDER BY rowid DESC", person); on = bool(r) and r[0][2] + (2 * DAY if r[0][0][0] == "s" else 0) > time.time()      # Stripe charges a renewal up to a day after the old month ends
-        if not on:                                           # our own account ("free" in plus.json). Only an address proven by an emailed code or by Google is in the person table
+        if not on:                                           # our own account ("free" in plus.json) and testers ("free_sealed", see plus_key.py). Only an address proven by an emailed code or by Google is in the person table
             own = self.run("SELECT email FROM person WHERE id=?", person); on = bool(own) and own[0][0] is not None and own[0][0] in self.conf.get("free", [])
             if on: r = [("free", None, None)]
         return {"plus": on, "until": r[0][2] if on else None, "renews": None if not on or r[0][1] is None else bool(r[0][1]), "via": {"a": "apple", "f": "free"}.get(r[0][0][0], "stripe") if on else None, "email": email[0][0] if email else None, "with": [w[0].partition(":")[0] for w in W], "id": person}      # the id goes with them to the payment page (client_reference_id)
@@ -193,8 +193,18 @@ class Plus:
     def post(self, to, code):
         m = EmailMessage(); m["Subject"] = f"{code} is your CommunicateWeather code"; m["From"] = self.conf["mail_from"]; m["To"] = to
         m.set_content(f"Your sign-in code is {code}\n\nIt works for 10 minutes. If you didn't ask for it, you can ignore this email.\n\nCommunicateWeather\nhttps://communicatewx.com\n")
-        with smtplib.SMTP(self.conf["mail_host"], self.conf["mail_port"], timeout=15) as s:
-            s.starttls(context=ssl.create_default_context()); s.login(self.conf["mail_user"], self.conf["mail_pass"]); s.send_message(m)
+        with self.mailer() as s: s.send_message(m)
+
+    def mailer(self):
+        s = smtplib.SMTP(self.conf["mail_host"], self.conf["mail_port"], timeout=15)
+        try: s.starttls(context=ssl.create_default_context()); s.login(self.conf["mail_user"], self.conf["mail_pass"]); return s
+        except Exception: s.close(); raise
+
+    def mail_check(self):
+        """Signs in to the email sender without sending anything, so the log says if codes can go out."""
+        try:
+            with self.mailer(): log("the code emails' sign-in works")
+        except Exception as x: log("the code emails' sign-in failed:", type(x).__name__)
 
     def signin(self, j):
         e = self.email(j["email"]); c = re.sub(r"\s", "", str(j["code"])); now = int(time.time())
@@ -340,4 +350,6 @@ def start(state, s3, conf=None):
     import plus_key
     db = pathlib.Path(state) / "plus.db"
     if not db.exists(): os.close(os.open(db, os.O_WRONLY | os.O_CREAT, 0o600))
-    P = Plus(db, {**conf, **(plus_key.fetch(state, s3) or {})}, client()); log("on")
+    conf["free"] = [*conf.get("free", []), *plus_key.testers(state, conf.get("free_sealed", []))]
+    P = Plus(db, {**conf, **(plus_key.fetch(state, s3) or {})}, client()); log("on,", len(conf["free"]), "free accounts")
+    if P.conf.get("mail_host"): threading.Thread(target=P.mail_check, daemon=True).start()
