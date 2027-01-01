@@ -13,8 +13,6 @@ verCheck();setInterval(verCheck,5*60*1000);document.addEventListener("visibility
 
 // ---- Home screen app: register the small offline helper (sw.js) so pages work better on a home screen
 if("serviceWorker" in navigator&&document.body?.dataset.page!=="box"&&location.protocol==="https:")addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
-// The iPhone app's address on the App Store. The same address and words are in index.html and app.html.
-const APP_STORE="https://apps.apple.com/us/app/communicate-weather/id6852573990";
 // The page where people join the Android test (Google Play closed test). Empty hides the button on Home.
 const ANDROID_TEST="";
 const LIVE="https://maps.communicatewx.com/live";
@@ -78,7 +76,7 @@ function applyPhone(){const on=isPhone();document.documentElement.classList.togg
 // that holds the switch only exists in phone view, so without this there was no way back)
 function backToPhone(){let b=document.querySelector(".backphone");const want=!isPhone()&&PHONE_MQ.matches;
   if(!want){b?.remove();return}if(b||!document.body)return;
-  try{document.body.append(h("button",{class:"backphone",type:"button",onclick(){try{localStorage.removeItem("cwxPhone")}catch(e){}applyPhone();phoneSides()}},["📱 Back to phone view"]))}catch(e){}}   // (h isn't defined yet on the very first call; init() calls this again)
+  try{document.body.append(h("button",{class:"backphone",type:"button",onclick(){try{localStorage.removeItem("cwxPhone")}catch(e){}applyPhone();phoneSides()}},["Back to phone view"]))}catch(e){}}   // (h isn't defined yet on the very first call; init() calls this again)
 // header buttons: full words on wide screens, icons when space is tight, so every menu tab (About included) stays visible
 function shortLabels(){const on=isPhone(),tight=on||innerWidth<1500,t=document.querySelector(".themeb"),pb=document.querySelector(".phoneb");
   if(t)iconLab(t,tight,"theme","Theme","Light / dark");const cb=document.querySelector(".supb");if(cb)iconLab(cb,tight,"cup","Coffee","Buy me a coffee");if(pb)iconLab(pb,tight,on?"desk":"phone",on?"Desktop":"Phone","Phone view")}
@@ -501,22 +499,42 @@ const FC={
     if(hol)bits.push(`${cap(name(hol))}: ${hol.hi<hot.hi-6?"cooler, ":hol.hi>cold.hi+6?"milder, ":""}around ${Math.round(hol.hi)}°${hol.q>=.1?" with some rain or snow":""}.`);
     else if(hot.hi-cold.hi>=12)bits.push(`${cap(name(hot))} is the warmest day at ${Math.round(hot.hi)}°; ${name(cold)} the coolest at ${Math.round(cold.hi)}°.`);
     return bits.join(" ")}};
-// ---- Home: one line for your town (now, high and low, alerts, the week in a sentence). Everything else is on My Forecast.
+// Our own weather icons, in place of emoji: wxi("☀️") gives a small drawing as tall as the text around it (sun and moon yellow, clouds gray, rain and snow blue)
+const WXI=(()=>{const cl=(c="c")=>`<path class="${c}" d="M7.2 17.5a4.2 4.2 0 0 1-.5-8.37A5.6 5.6 0 0 1 17.4 10a3.8 3.8 0 0 1-.4 7.5z"/>`,up=x=>`<g transform="translate(0 -3.5)">${x}</g>`,ray="M12 2v2.6M12 19.4V22M2 12h2.6M19.4 12H22M4.93 4.93l1.84 1.84M17.23 17.23l1.84 1.84M4.93 19.07l1.84-1.84M17.23 6.77l1.84-1.84",
+  sun=`<circle class="y" cx="12" cy="12" r="4.8"/><path class="yl" d="${ray}"/>`,peek=`<g transform="translate(6.2 -2.2) scale(.72)">${sun}</g>`,moon='<path class="y" d="M19.5 14.6A8 8 0 1 1 10 4.3a6.5 6.5 0 0 0 9.5 10.3z"/>',
+  dr=(...x)=>`<path class="bl" d="${x.map(v=>`M${v} 16.8l-1.2 3.4`).join("")}"/>`,fl=(...x)=>x.map(([a,b])=>`<circle class="s" cx="${a}" cy="${b}" r="1.25"/>`).join("");
+  return{"☀":sun,"🌙":moon,"☁":cl(),"🌤":`<g transform="translate(2 -1) scale(.86)">${sun}</g><g transform="translate(-1 6) scale(.78)">${cl()}</g>`,"⛅":peek+`<g transform="translate(-1 2)">${cl()}</g>`,"🌥":`<g transform="translate(7.5 -2.5) scale(.66)">${sun}</g>${cl()}`,
+    "🌧":up(cl("d"))+dr(8.5,12.5,16.5),"🌦":peek+up(`<g transform="translate(-1 1.5)">${cl()}</g>`)+dr(8.5,13),"🌨":up(cl("d"))+`<path class="bl" d="M8.5 16.8l-1.2 3.4"/>`+fl([12.3,18.8],[16.2,17.3]),"❄":up(cl())+fl([8,17],[12,19.7],[16,17]),
+    "🧊":up(cl("d"))+'<path class="s" d="M7 16h2.4l-1.2 5zM11 16h2.4l-1.2 5zM15 16h2.4l-1.2 5z"/>',"⛈":up(cl("d"))+'<path class="y" d="M12.8 14l-3.3 4.7h2.4L10.8 23l4-5.5h-2.5l1.7-3.5z"/>',"🌫":up(cl())+'<path class="cl" d="M5 17.5h14M7.5 21h9"/>'}})();
+const wxi=e=>{const s=document.createElement("span");s.className="wxi";const k=String(e||"").replace(/\uFE0F/g,"");if(WXI[k])s.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${WXI[k]}</svg>`;return s};
+// ---- Home: your town (now, alerts, the week in a sentence and as a small chart). Everything else is on My Forecast.
 const dayIcon=d=>{const s=(d.snE??d.sn)||0,q=d.q||0,c=FC.med(d.use.map(z=>z.c)),wet=q>=.03||s>=.5;
   return s>=.5?"❄️":wet?(d.hi<=34?"🌨️":"🌧️"):(d.any||0)>=.3?"🌦️":c==null||c<=35?"☀️":c<=70?"⛅":"☁️"};
 async function homeTown(){
   const box=document.getElementById("yourwx"),a=myTown();if(!box)return;if(!a){askTown();return}
-  const url="forecast.html"+(a.id?"#ap="+a.id:""),now=h("span",{class:"hs-now"},[h("b",{text:"–"}),h("span",{},[h("strong",{text:"Loading…"}),h("small")])]),al=h("a",{class:"hs-al",href:url,hidden:true}),say=h("span",{class:"hs-say"});
-  box.replaceChildren(h("a",{class:"hs-town",href:url+(a.id?"&change":"#change"),title:"Change town"},[nlSvg("pin",16),a.n]),now,al,say,h("a",{class:"hs-go",href:url,text:"Full forecast"}));
-  nwsObs(a).then(o=>{if(!o||o.temperature.value==null)throw 0;now.firstChild.textContent=Math.round(o.temperature.value*9/5+32)+"°";now.querySelector("strong").textContent=o.textDescription||"Right now"})
-    .catch(()=>{now.querySelector("strong").textContent="No current reading"});
+  const url="forecast.html"+(a.id?"#ap="+a.id:""),t0=h("b",{class:"hs-t",text:"–"}),sky=h("strong",{text:"Loading…"}),hl=h("small"),al=h("a",{class:"hs-al",href:url,hidden:true}),say=h("p",{class:"hs-say"}),wk=h("div",{class:"hs-wk"});
+  box.replaceChildren(h("div",{class:"hs-now"},[h("div",{class:"hs-top"},[h("h2",{},[h("a",{class:"hs-town",href:url+(a.id?"&change":"#change"),title:"Change town",text:a.n})]),al]),
+    h("div",{class:"hs-read"},[t0,h("span",{},[sky,hl])]),say,h("a",{class:"hs-go",href:url,text:"Full forecast"})]),wk);
+  nwsObs(a).then(o=>{if(!o||o.temperature.value==null)throw 0;t0.textContent=Math.round(o.temperature.value*9/5+32)+"°";sky.textContent=o.textDescription||"Right now"})
+    .catch(()=>{sky.textContent="No current reading"});
   if(a.lat!=null)nwsAlerts(a.lat,a.lon,a).then(L=>{al.classList.toggle("on",!!L.length);al.textContent=L.length?L[0].event+(L.length>1?` + ${L.length-1} more`:""):"No alerts"}).catch(()=>{al.textContent="Alerts not available right now"}).finally(()=>al.hidden=false);
   if(a.none)return;
   const{dets,hrly}=await FC.load(a);if(!dets.length)return;const tz=dets[0].A.tz,days=FC.days(dets,hrly,tz);await FC.ensSnow(a,days,tz).catch(()=>{});
   const L=days.filter(d=>d.hi!=null),t=L[FC.hourOf(Date.now(),tz)>=17&&L[1]?1:0];
-  if(t)now.querySelector("small").textContent=`${t.i===0?"Today":"Tomorrow"}: high ${Math.round(t.hi)}°${t.lo==null?"":`, low ${Math.round(t.lo)}°`}`;
+  if(t)hl.textContent=`${t.i===0?"Today":"Tomorrow"}: high ${Math.round(t.hi)}°${t.lo==null?"":`, low ${Math.round(t.lo)}°`}`;
   say.textContent=FC.sentence(days,tz).replace(/ (Highs|[A-Z][a-z' ]+ is the warmest day) .*$/,"");
-  document.getElementById("htDays")?.replaceChildren(h("span",{class:"ht-d"},L.slice(0,4).map(d=>h("span",{},[d.i===0?"Today":new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"short"}).format(new Date(d.ms)),h("i",{"aria-hidden":"true",text:dayIcon(d)}),h("b",{text:Math.round(d.hi)+"°"})]))))}
+  // the week: one column a day, the bar runs from that day's high down to its low, all on one scale
+  const W=L.slice(0,7).filter(d=>d.lo!=null),mx=Math.max(...W.map(d=>d.hi)),mn=Math.min(...W.map(d=>d.lo)),y=v=>(mx-v)/Math.max(12,mx-mn)*100;
+  if(W.length>3)wk.append(h("ol",{},W.map(d=>h("li",{},[h("span",{class:"hs-d",text:d.i===0?"Today":new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"short"}).format(new Date(d.ms))}),h("i",{},[wxi(dayIcon(d))]),
+    h("span",{class:"hs-bar",style:`--a:${y(d.hi).toFixed(1)}%;--b:${y(d.lo).toFixed(1)}%`},[h("b",{text:Math.round(d.hi)+"°"}),h("u"),h("small",{text:Math.round(d.lo)+"°"})])]))),h("p",{text:"Each day's high and low, the middle of the computer models."}));
+  homeMeteo(a,dets,hrly,tz)}
+// Home's Meteograms tile: your town's temperature for the next 3 days, from the same hourly model numbers as My Forecast
+function homeMeteo(a,dets,hrly,tz){
+  const box=document.getElementById("htMeteo"),H=FC.hours(dets,hrly);if(!box||!H.fine.length)return;const P=[];
+  for(let t=Math.ceil(Date.now()/36e5)*36e5,n=0;n<72;n++,t+=36e5){const s=H.src(t),v=s?H.at(s,"t2m",t):null;if(v!=null)P.push([n,v,t])}if(P.length<36)return;
+  const hi=Math.max(...P.map(p=>p[1])),lo=Math.min(...P.map(p=>p[1])),end=P[P.length-1][0],X=n=>14+n/end*332,Y=v=>52+(hi-v)/Math.max(8,hi-lo)*82,f=x=>x.toFixed(1),top=P.find(p=>p[1]===hi),bot=P.find(p=>p[1]===lo),mid=P.filter(p=>FC.hourOf(p[2],tz)===0&&p[0]<end-5),x=p=>f(Math.min(338,Math.max(22,X(p[0]))));
+  box.innerHTML=`<svg viewBox="0 0 360 170" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${mid.map(p=>`<path class="g" d="M${f(X(p[0]))} 30V150"/><text x="${f(X(p[0])+6)}" y="163">${new Intl.DateTimeFormat("en-US",{timeZone:tz,weekday:"short"}).format(new Date(p[2]+36e5))}</text>`).join("")}<path class="l" d="${P.map((p,i)=>(i?"L":"M")+f(X(p[0]))+" "+f(Y(p[1]))).join("")}"/><text class="n" text-anchor="middle" x="${x(top)}" y="${f(Y(hi)-9)}">${Math.round(hi)}°</text><text class="n" text-anchor="middle" x="${x(bot)}" y="${f(Y(lo)+20)}">${Math.round(lo)}°</text></svg>`;
+  document.getElementById("htMeteoT").textContent=`${a.n.split(",")[0]}'s next ${Math.round(P.length/24)} days, hour by hour`}
 // Home's Radar tile: the newest US radar scan (the same file the Radar page draws, one small picture), on the state map from us.json
 async function homeRadar(){
   const box=document.getElementById("htRadar");if(!box)return;const B="https://maps.communicatewx.com/radar/";
@@ -672,7 +690,8 @@ function alertList(list,town,tz){if(!list.length)return h("p",{class:"al-none al
   return h("div",{class:"al-list"},list.map(a=>h("details",{class:"al al"+ALERT_RANK(a.event)},[h("summary",{},[h("b",{text:a.event}),h("span",{text:(a.ends||a.expires)?" until "+fmt(a.ends||a.expires):""})]),
     h("p",{class:"al-head",text:a.headline||""}),h("p",{class:"al-body",text:(a.description||"").replace(/\n(?!\n)/g," ")}),...(a.instruction?[h("p",{class:"al-do"},[h("b",{text:"What to do: "}),a.instruction.replace(/\n(?!\n)/g," ")])]:[]),
     h("p",{class:"note",text:"From the National Weather Service "+(a.senderName||"")})])))}
-async function nwsObs(a){
+async function nwsObs(a){const o=await nwsObs0(a);if(o&&o.textDescription)o.textDescription=o.textDescription.replace(/\bFog and Fog\/Mist\b|\bFog\/Mist and Fog\b/i,"Fog").replace(/\bFog\/Mist\b/i,"Mist");return o}
+async function nwsObs0(a){
   let io=null;if(a.id)try{io=await iemObs(a);if((Date.now()-Date.parse(io.timestamp))/6e4<=90)return io}catch(e){}
   // newest reading without waiting for NWS quality control (that can lag an hour+); if the airport's own station is
   // still over an hour old, use the nearest station with a current reading
@@ -761,8 +780,8 @@ function tour(steps){
   document.body.append(wrap);addEventListener("resize",place);addEventListener("keydown",key);addEventListener("scroll",()=>{if(wrap.isConnected)place()},{passive:true});go(0)}
 function homeTour(){const ph=isPhone();tour([
   {t:"Welcome to CommunicateWeather",d:"The maps the pros use, explained for everyone. Want a 30-second look around?"},
-  {sel:".ht",t:"Start here",d:"Radar is live. Models has the same maps forecasters use. Meteograms chart one town. Forecast gives your town's week from every model."},
-  {sel:"#yourwx",t:"Your weather",d:"Pick your town and this line shows what it's doing there now, any alerts and the week. Tap Full forecast for the rest."},
+  {sel:".ht",t:"Start here",d:"Radar is live. Models has the same maps forecasters use. Meteograms chart one town, hour by hour."},
+  {sel:"#yourwx",t:"Your weather",d:"Pick your town to see what it's doing there now, any alerts and the week. Tap Full forecast for the rest."},
   {sel:"#latest",t:"Latest maps",d:"Pick a map, then drag, zoom or press Play. On the Models page, ☆ pins a map to this page and Share copies the image or a link."},
   {sel:".modeb",t:"Simple or Expert",d:"Simple view lists the most-used products. Expert view lists every product."},
   {sel:ph?".ptabs":"header nav",t:"Getting around",d:ph?"These tabs take you anywhere. Under More you'll find Meteograms, Learn, Outlooks and the °F/°C switch.":"Every page is here. Learn explains how to read every map. The °F button in the corner switches to metric."}])}
@@ -770,7 +789,7 @@ function favs(){try{return JSON.parse(localStorage.getItem("cwx.favs")||"[]")}ca
 function saveFavs(F){try{localStorage.setItem("cwx.favs",JSON.stringify(F))}catch(e){}}
 // "What's new": a plain changelog kept in whatsnew.json (newest first)
 // The Euro shows up later here than on paid sites: ECMWF gives paying customers the run first, then releases it free
-const euroNote=()=>h("details",{class:"eunote"},[h("summary",{text:"ⓘ Why is the Euro later here?"}),h("p",{text:"The Euro (ECMWF) is a paid service. ECMWF sends each run to paying customers first and releases the free copy about an hour later, so sites that pay for it show the Euro about an hour before we can. The Euro AI (AIFS) is free right away."})]);
+const euroNote=()=>h("details",{class:"eunote"},[h("summary",{text:"Why is the Euro later here?"}),h("p",{text:"The Euro (ECMWF) is a paid service. ECMWF sends each run to paying customers first and releases the free copy about an hour later, so sites that pay for it show the Euro about an hour before we can. The Euro AI (AIFS) is free right away."})]);
 // Home: the newest updates, so visitors see what changed (the full list is on whatsnew.html)
 async function homeNew(){const box=document.getElementById("notes");if(!box)return;
   try{const L=await fetch("whatsnew.json?t="+Math.floor(Date.now()/600000)).then(r=>r.json()),items=L.flatMap(d=>d.items.map(x=>({d:d.date,k:x[0],t:x[1]}))).slice(0,1);
@@ -804,7 +823,7 @@ async function homeMap(){const box=document.getElementById("latest"),row=documen
   const mark=()=>row.querySelectorAll("[data-k]").forEach(b=>b.setAttribute("aria-pressed",String(!!cur&&b.dataset.k===cur.m+x3(cur))));const x3=x=>"/"+x.r+"/"+x.p;
   const show=x=>{if(host.hidden){location.href=link(x);return}cur=x;mark();go.href=link(x);if(map)map.start(opt(x))};
   const list=()=>{const mine=favs().filter(x=>has(x.m,x.p)).map(x=>{const m=MS.find(y=>y.id===x.m),p=m.params.find(q=>q.id===x.p);return{...x,mine:1,ahead:0,t:`${m.name} ${p.label||x.p}`}});
-    row.replaceChildren(...mine.map(x=>h("span",{class:"lp-mine"},[h("button",{type:"button","data-k":x.m+x3(x),text:"★ "+x.t,onclick(){show(x)}}),
+    row.replaceChildren(...mine.map(x=>h("span",{class:"lp-mine"},[h("button",{type:"button","data-k":x.m+x3(x),text:x.t,onclick(){show(x)}}),
       h("button",{class:"lp-x",type:"button",text:"✕","aria-label":`Remove ${x.t} from your maps`,title:"Remove",onclick(){saveFavs(favs().filter(y=>y.k!==x.k));list()}})])),...pick.map(x=>h("button",{type:"button","data-k":x.m+x3(x),text:x.t,onclick(){show(x)}})));mark();return[...mine,...pick]};
   const first=list()[0];if(!first){host.hidden=go.hidden=true;return}show(first);
   try{await imLoad();const x=cur;map=await window.openInteractive(host,{...opt(x),embed:()=>{}},()=>true,()=>"about.html");document.getElementById("lmSay")?.remove();if(cur!==x)map.start(opt(cur));
@@ -865,7 +884,7 @@ function nlInit(){
       const tb=top.querySelector(".themeb");
       const sb=h("button",{class:"nl-searchb",type:"button","aria-label":"Search","aria-expanded":"false",onclick(){const on=!top.classList.contains("nl-sopen");top.classList.toggle("nl-sopen",on);sb.setAttribute("aria-expanded",String(on));sb.setAttribute("aria-label",on?"Close search":"Search");sb.replaceChildren(nlSvg(on?"close":"search",18));if(on)top.querySelector(".nl-search input").focus()}},[nlSvg("search",18)]);
       top.append(sb,h("button",{class:"nl-themeb","aria-label":"Switch light or dark theme",title:"Light / dark",onclick(){tb&&tb.click()}},[nlSvg("moon",18)]),
-        h("button",{class:"nl-coffee","aria-label":"Buy me a coffee",title:"Buy me a coffee",onclick(){window.open(BMC,"_blank","noopener")}},[h("span",{class:"bmc-i","aria-hidden":"true",text:"☕"}),h("span",{class:"bmc-t",text:"Buy me a coffee"})]))}}
+        h("button",{class:"nl-coffee","aria-label":"Buy me a coffee",title:"Buy me a coffee",onclick(){window.open(BMC,"_blank","noopener")}},[h("span",{class:"bmc-i","aria-hidden":"true"},[nlSvg("coffee",18)]),h("span",{class:"bmc-t",text:"Buy me a coffee"})]))}}
   document.querySelectorAll(".top nav a").forEach(a=>a.prepend(nlSvg(keyOf(a.getAttribute("href")))));
   const tabs=document.querySelector(".ptabs"),sheet=document.querySelector(".psheet"),top=document.querySelector(".top");
   if(tabs&&top){top.after(tabs);tabs.after(sheet);
@@ -888,18 +907,13 @@ function nlAbout(){
   const h2=legal.querySelector("h2");h2.textContent="Legal and credits";
   legal.replaceChildren(h2,...G.map(([t,els],i)=>h("details",{class:"nl-abd",...(i===0&&location.hash==="#legal"?{open:true}:{})},[h("summary",{text:t}),...els])),h("p",{class:"note",text:"For warnings, always go to the National Weather Service. In an emergency, call 911."}));
   const gp=give.querySelector("p:not(.note)"),gn=give.querySelector(".note"),gb=give.querySelector(".btn"),gh=give.querySelector("h2");
-  give.replaceChildren(h("span",{class:"nl-abcup",text:"☕"}),h("div",{},[gh,gp,gn]),gb);
+  give.replaceChildren(h("div",{},[gh,gp,gn]),gb);
   give.after(h("div",{class:"nl-ab3"},[data,legal]))}
-// Home: the app first (index.html has the words), icons on the pill links, and the App Store version of the top once the app is out
+// Home: the words are in index.html. On an Android phone the Android line comes first.
 function nlHome(){
   const an=document.getElementById("android"),jt=document.getElementById("anTest");if(ANDROID_TEST){jt.href=ANDROID_TEST;jt.hidden=false}
-  if(/Android/.test(navigator.userAgent))document.querySelector(".ha").before(an);                      // on an Android phone its own section comes first
-  const q=c=>document.querySelector(c),store=APP_STORE;
-  if(store){q(".ha-soon")?.remove();q("#hero-h").textContent="Weather you can actually understand, now in your pocket.";q(".ha-sub").textContent="Live radar, your forecast and weather alerts in the free iPhone app. No ads, no sign-up.";
-    const b=q("#haBtn");b.href=store;b.className="ha-badge";b.replaceChildren(h("img",{src:"app-store-badge.svg",alt:"Download on the App Store",width:168,height:56}));q("#haAlt").hidden=false}
-  const K={"snow.html":"snow","obs.html":"obs","outlooks.html":"outlooks","tropical.html":"tropical","race.html":"race","learn.html":"learn","accuracy.html":"accuracy"};
-  document.querySelectorAll(".hm a").forEach(a=>a.prepend(nlSvg(K[a.getAttribute("href")],16)));
-  [["#htRadar","radar"],["#htModels","models"],["#htDays","forecast"]].forEach(([s,k])=>q(s)?.append(nlSvg(k,44)))}
+  if(/Android/.test(navigator.userAgent))document.querySelector(".ha").before(an);
+  [["#htRadar","radar"],["#htModels","models"]].forEach(([s,k])=>document.querySelector(s)?.append(nlSvg(k,44)))}
 async function init(){
   if(D.page==="box"){window.boxPage();return}      // the weather box inside other sites (box.html): no header, footer or tabs
   shell();legalFoot();phoneTabs();nlInit();applyPhone();unitsWatch();almWatch();
@@ -909,14 +923,14 @@ async function init(){
     photoFallback(".homefoot .photo");
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){let looping=false;const G="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/",upd=()=>{if(looping)return;const q="?t="+Math.floor(Date.now()/600000);   // the page already loads the newest picture (NOAA sends no-cache), so only refresh from the next 10 min on
-      sky.srcset=`${G}625x375.jpg${q} 625w, ${G}1250x750.jpg${q} 1250w`;sky.src=G+"625x375.jpg"+q;cap.textContent=CAP},CAP="Live from the GOES-19 satellite";cap.textContent=CAP;setInterval(()=>{if(!document.hidden)upd()},600000);
+      sky.srcset=`${G}625x375.jpg${q} 625w, ${G}1250x750.jpg${q} 1250w`;sky.src=G+"625x375.jpg"+q;cap.textContent=CAP},CAP="Live from NOAA's GOES-19 satellite";cap.textContent=CAP;setInterval(()=>{if(!document.hidden)upd()},600000);
       // the last hour as a loop, on request (NOAA's loop is about 8 MB, too much to load for everyone)
-      const pb=h("button",{class:"nl-satplay",type:"button",text:"▶ Play the last hour",onclick(){if(looping){looping=false;pb.textContent="▶ Play the last hour";upd();return}
-        looping=true;pb.textContent="Loading the loop…";const im=new Image();im.onload=()=>{if(!looping)return;sky.removeAttribute("srcset");sky.src=im.src;pb.textContent="■ Stop";cap.textContent="The last hour from GOES-19"};
+      const pb=h("button",{class:"nl-satplay",type:"button",text:"Play the last hour",onclick(){if(looping){looping=false;pb.textContent="Play the last hour";upd();return}
+        looping=true;pb.textContent="Loading the loop…";const im=new Image();im.onload=()=>{if(!looping)return;sky.removeAttribute("srcset");sky.src=im.src;pb.textContent="Stop";cap.textContent="The last hour from GOES-19"};
         im.onerror=()=>{looping=false;pb.textContent="Loop not available right now"};im.src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/GOES19-CONUS-GEOCOLOR-625x375.gif?t="+Math.floor(Date.now()/300000)}});
       cap.after(pb)}
     try{M=await loadManifest()}catch(e){}homeTown().catch(e=>console.warn("your town:",e));(window.requestIdleCallback||setTimeout)(()=>{homeRadar().catch(()=>{});homeMap().catch(e=>console.warn("home map:",e))});
-    if(firstOnce("cwx.tourHome")){const b=h("button",{class:"nl-tourbtn",text:"New here? Take the 1-minute tour",onclick(){b.remove();homeTour()}});document.querySelector(".hm").before(b)}return}
+    if(firstOnce("cwx.tourHome")){const b=h("button",{class:"nl-tourbtn",text:"New here? Take the 1-minute tour",onclick(){b.remove();homeTour()}});document.querySelector(".mem").before(b)}return}
   if(D.page==="towns"){document.getElementById("tick")?.remove();return}
   if(D.page==="tropical"){document.getElementById("tick")?.remove();window.tropicalApp();return}
   if(D.page==="boxmaker"){document.getElementById("tick")?.remove();window.boxMaker();return}

@@ -62,11 +62,9 @@ def mix(h):
     if "gust" in X and "u10" in X: X["gust"] = np.maximum(X["gust"], np.hypot(X["u10"], X["v10"]))
     X.setdefault("z1000", (o["msl"] - 1e5) / 12); return track(h, {**F, **X})
 def track(h, F):
-    """After day 5 the same single storm track as over the US (solo.py)."""
-    f = f"{J.dir}/d/member.json"; gfs = J.stage == "trial"
-    if h <= solo.START or not (gfs or os.path.exists(f)): return F
-    b = "gfs" if gfs else json.load(open(f)); gfs = gfs or h > 360; N = {"t2": "t2m", "msl": "msl", "z5": "z500", "t85": "t850", "pr": "apcp"}
-    A = {N[k]: v for k, v in (single(J.run, h, "gfs") if gfs else solo.forecast(J.run, h, b)).items() if k in N}; X = more.one(J.run, h, "gfs" if gfs else b); A.update({k: v for k, v in X.items() if k in F and k not in A}); F = solo.moved(A, F, h, .5, own=gfs)
+    """The same single storm track as over the US (solo.py)."""
+    N = {"t2": "t2m", "msl": "msl", "z5": "z500", "t85": "t850", "pr": "apcp"}
+    A = {N[k]: v for k, v in single(J.run, h, "gfs").items() if k in N}; X = more.one(J.run, h, "gfs"); A.update({k: v for k, v in X.items() if k in F and k not in A}); F = solo.moved(A, F, h, .5, solo.FINER)
     if "d2m" in F: F["d2m"] = np.minimum(F["d2m"], F["t2m"])
     return F
 def joined(a, us):

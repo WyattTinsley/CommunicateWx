@@ -141,7 +141,7 @@ async function olTown(box,goTab){
     const cpc=(k,up,dn)=>{if(!OL[k])return {t:"Not available right now",c:"#8aa0b3",lv:-1};const f=hit(k).sort((a,b)=>(b.p||0)-(a.p||0))[0];if(!f||f.k==="Normal"||!f.p)return{t:f&&f.k==="Normal"?"Near normal":"No lean either way",c:"#8aa0b3"};
       const a=f.k==="Above";return{t:`Leaning ${a?up:dn} (${Math.round(f.p)}% chance)`,c:a?(up==="warmer"?"#e0562a":"#2f8f5b"):(up==="warmer"?"#2f6fe0":"#b07a2a")}};
     const days=["Today","Tomorrow","Day 3"],row=(lab,v)=>h("li",{},[h("i",{class:"nl-dot",style:"background:"+v.c}),h("span",{text:lab}),h("b",{text:v.t})]);
-    const card=(title,k,icon,rows,note)=>h("button",{class:"nl-olc",onclick(){goTab(k)}},[h("div",{class:"nl-olh"},[h("span",{class:"nl-oli",text:icon}),h("b",{text:title}),h("span",{class:"nl-olgo",text:"Full map ›"})]),h("ul",{},rows),...(note?[h("p",{text:note})]:[])]);
+    const card=(title,k,icon,rows,note)=>h("button",{class:"nl-olc",onclick(){goTab(k)}},[h("div",{class:"nl-olh"},[h("b",{text:title}),h("span",{class:"nl-olgo",text:"Full map ›"})]),h("ul",{},rows),...(note?[h("p",{text:note})]:[])]);
     const sv=[1,2,3].map(spc),fl=[1,2,3].map(ero);
     // fire weather: the day's worst area this town is in. A day the feed didn't have says so instead of "none".
     const fire=d=>{if(!OL["fire"+d])return{t:"Not available right now",c:"#8aa0b3",lv:0};const n=hit("fire"+d).map(x=>`${x.k||""} ${x.n||""}`.toLowerCase());

@@ -22,7 +22,7 @@ async function forecastPage(){
   let CARD=null;   // what the share pictures show for the town on screen
   const mp=h("div",{class:"myp-wrap"});
   top.append(...(TOWN?[]:[h("h1",{text:"My Forecast"}),mp]),town);top.classList.toggle("has",!!ap||!!noPlace());app.append(...(TOWN?[top]:[]),TP.el,shp,box);if(!TOWN)myPlaces(mp,p=>{location.replace("forecast.html"+(p.ap?"#ap="+p.ap:""));location.reload()});
-  {const pv=TP.el.querySelector(".privacy");if(pv)pv.textContent="🔒 What you type never leaves your device. Only the town you pick is remembered, on this device."}
+  {const pv=TP.el.querySelector(".privacy");if(pv)pv.textContent="What you type never leaves your device. Only the town you pick is remembered, on this device."}
   // a town with no model point nearby: say so, and still show the weather service's own reports for it
   function none(p){const a={id:"",n:`${p.n}, ${p.st}`,st:p.st,lat:p.lat,lon:p.lon,place:p};CARD=null;shb.hidden=shp.hidden=true;town.hidden=false;tline.textContent=a.n;box.replaceChildren(noModelNote(p),officialBox(a))}
   function officialBox(apo){
@@ -144,10 +144,10 @@ async function forecastPage(){
         h("span",{text:`Precip ${r.P==null?"–":r.P<.005?"0":r.P.toFixed(2)} in`}),h("span",{text:`Gusts ${r.G==null?"–":Math.round(r.G)} mph`}),h("span",{class:"hr-src",text:`From ${r.src}`})]);
       const row=h("button",{class:"hr-row"+(i>=12?" hr-more":""),"aria-expanded":"false",onclick(){det.hidden=!det.hidden;row.setAttribute("aria-expanded",String(!det.hidden))}},[
         h("span",{class:"hr-time",text:local(r.t,{hour:"numeric"})}),
-        h("span",{class:"hr-ic",text:r.icon}),h("span",{class:"hr-cond",text:r.cond}),
+        h("span",{class:"hr-ic"},[wxi(r.icon)]),h("span",{class:"hr-cond",text:r.cond}),
         h("span",{class:"hr-t",text:Math.round(r.T)+"°"}),
         h("span",{class:"hr-feel",text:r.feels!=null&&Math.abs(r.feels-r.T)>=2?`Feels ${Math.round(r.feels)}°`:""}),
-        h("span",{class:"hr-ch"+(r.ch>=50?" hi":""),text:"💧 "+(r.ch<5?"<5":r.ch)+"%"}),
+        h("span",{class:"hr-ch"+(r.ch>=50?" hi":""),text:(r.ch<5?"<5":r.ch)+"%"}),
         h("span",{class:"hr-w",text:r.W==null?"":r.W<1?"Calm":`${dir(r.wd)} ${Math.round(r.W)} mph`})]);
       list.append(row,det);if(i>=12)det.classList.add("hr-more")});
     const sec=h("section",{class:"wk hourly",id:"hourly"},[h("h2",{text:"Hourly"}),h("p",{class:"note",text:"Hour by hour from the newest model that covers each hour. The chance of precipitation comes from about 150 ensemble runs (and the HRRR and RRFS for the first 18 hours). Tap an hour for more."}),graph,list]);
@@ -175,7 +175,7 @@ async function forecastPage(){
       if(dk!==last){last=dk;const d=h("div",{class:"hv-day",text:local(r.t,{weekday:"long",month:"short",day:"numeric"})});dayEls.push([dk,d]);list.append(d)}
       const w=r.W==null?"":r.W<1?"Calm":`${dir(r.wd)} ${Math.round(r.W)} mph`,pc=r.ch<5?"<5%":r.ch+"%";
       const row=h("button",{class:"hv-row",type:"button","aria-expanded":i===0?"true":"false",onclick(){row.setAttribute("aria-expanded",row.getAttribute("aria-expanded")==="true"?"false":"true")}},[
-        h("div",{class:"hv-top"},[h("b",{text:local(r.t,{hour:"numeric"})}),h("span",{class:"hv-ic","aria-hidden":"true",text:r.icon}),h("span",{class:"hv-sky",text:[r.cond,w].filter(Boolean).join(" · ")}),
+        h("div",{class:"hv-top"},[h("b",{text:local(r.t,{hour:"numeric"})}),h("span",{class:"hv-ic","aria-hidden":"true"},[wxi(r.icon)]),h("span",{class:"hv-sky",text:[r.cond,w].filter(Boolean).join(" · ")}),
           h("span",{class:"hv-t",text:Math.round(r.T)+"°"}),h("span",{class:"hv-p"+(r.ch>=50?" hi":""),text:pc})]),
         h("div",{class:"hv-det"},[["Feels",r.feels==null?"–":Math.round(r.feels)+"°"],["Gusts",r.G==null?"–":Math.round(r.G)+" mph"],["Clouds",r.C==null?"–":Math.round(r.C)+"%"],
           ["Dew pt",r.Td==null?"–":Math.round(r.Td)+"°"],["Humid",r.RH==null?"–":r.RH+"%"],["Precip",r.P==null?"–":(r.P<.005?"0":r.P.toFixed(2))+" in"]].map(([k,v])=>h("span",{},[k+" ",h("b",{text:v})]))),
@@ -257,7 +257,7 @@ async function forecastPage(){
       if(tSpread>12)why.push(`The ensemble highs range by ${Math.round(tSpread)}°F, so the temperature forecast could still move a lot.`);
       if(!why.length&&di>=5)why.push("This far out, trust the general idea more than the exact numbers.");
       return h("article",{class:"dcard"},[h("div",{class:"dtop"},[h("div",{},[h("h3",{text:d.label}),h("div",{class:"dsub",text:d.full})]),h("span",{class:"conf c"+conf[0],title:"How much the models and ensemble runs agree",text:conf+" confidence"})]),
-        h("div",{class:"dmain"},[h("span",{class:"dico","aria-hidden":"true",text:icon}),h("div",{},[h("div",{class:"dkind",text:kind}),h("div",{class:"dtemp",title:`High ${Math.round(hi)}°, then ${lo==null?"":Math.round(lo)+"° "}low ${di===0?"tonight":d.label.replace(/^Tomorrow$/,"tomorrow")+" night"}`},[h("b",{class:"hi",text:Math.round(hi)+"°"}),h("span",{text:" / "}),h("b",{class:"lo",text:lo==null?"–":Math.round(lo)+"°"}),h("small",{class:"dlo",text:di===0?" low tonight":" low "+(di===1?"tomorrow":d.label)+" night"})])]),
+        h("div",{class:"dmain"},[h("span",{class:"dico","aria-hidden":"true"},[wxi(icon)]),h("div",{},[h("div",{class:"dkind",text:kind}),h("div",{class:"dtemp",title:`High ${Math.round(hi)}°, then ${lo==null?"":Math.round(lo)+"° "}low ${di===0?"tonight":d.label.replace(/^Tomorrow$/,"tomorrow")+" night"}`},[h("b",{class:"hi",text:Math.round(hi)+"°"}),h("span",{text:" / "}),h("b",{class:"lo",text:lo==null?"–":Math.round(lo)+"°"}),h("small",{class:"dlo",text:di===0?" low tonight":" low "+(di===1?"tomorrow":d.label)+" night"})])]),
           h("span",{class:"drain",text:chance>=.1?Math.round(chance*100)+"%":"Dry",title:"Chance of rain or snow"}),lo==null?h("div",{class:"dbar"}):h("div",{class:"dbar","aria-hidden":"true"},h("i",{style:`left:${at(Math.min(lo,hi))}%;width:${Math.max(3,at(hi)-at(Math.min(lo,hi)))}%`})),
           h("button",{class:"dmore",type:"button","aria-expanded":"false","aria-label":"Details for "+d.label,text:"▾"})]),
         ...lines.map(t=>h("p",{text:t})),why.length?h("p",{class:"why"},[h("b",{text:"What could change: "}),why.join(" ")]):null])}).filter(Boolean);
@@ -313,7 +313,7 @@ async function forecastPage(){
       else if(n>=10&&s1>=.5)alerts.push({lvl:"snow1",t:`Snow likely ${nm}: ${Math.round(s1*100)}% of ensemble runs show at least an inch.`});
       else if(n>=10&&s1>=.25)alerts.push({lvl:"watch",t:`Snow possible ${nm}: ${Math.round(s1*100)}% of ensemble runs show at least an inch.`});
       if(dn>=2&&dz/dn>=.5)alerts.push({lvl:"ice",t:`Ice possible ${nm}: ${dz} of ${dn} models show freezing rain that could glaze roads and trees.`})});
-    const banner=alerts.length?h("div",{class:"wxalert "+(alerts.some(a=>a.lvl==="ice")?"hi":"")},[h("b",{text:alerts.some(a=>a.lvl==="ice")?"🧊 Winter weather heads-up":"❄️ Snow heads-up"}),
+    const banner=alerts.length?h("div",{class:"wxalert "+(alerts.some(a=>a.lvl==="ice")?"hi":"")},[h("b",{text:alerts.some(a=>a.lvl==="ice")?"Ice possible this week":"Snow possible this week"}),
       h("ul",{},alerts.map(a=>h("li",{text:a.t}))),h("p",{class:"note",text:"This is a model outlook, not an official warning. Official National Weather Service alerts are shown above."})]):null;
     // official National Weather Service: what it's doing at the airport right now, and any watches or warnings for the town
     const apo0=(M&&M.ap?Object.values(M.ap).flatMap(s=>s.airports):[]).find(x=>x.id===ap),apo=apo0&&{...apo0,tz,...(a.place?{n:a.n,lat:a.lat,lon:a.lon,place:a.place}:{})};

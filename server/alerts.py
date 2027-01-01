@@ -17,7 +17,7 @@ import base64, collections, datetime as dt, hashlib, http.server, io, json, os, 
 from zoneinfo import ZoneInfo
 import numpy as np, requests
 from PIL import Image
-import alerts_key, canada, plus, plus_key, radar
+import alerts_key, canada, plus, plus_key, radar, week
 
 STATE = pathlib.Path(os.environ.get("CWX_STATE", "/var/lib/cwx"))
 PORT = int(os.environ.get("ALERTS_PORT", "8443"))
@@ -153,6 +153,7 @@ class Signup(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         if self.path.startswith("/v1/plus/"): return plus.post(self)      # subscriptions, off for now (server/plus.py)
+        if self.path.startswith("/v1/week/"): return week.post(self, STATE)      # the members' Sunday email (server/week.py)
         try: n = int(self.headers.get("Content-Length", 0))
         except ValueError: n = 0
         if not 0 < n <= 8192: return self.answer(413)
@@ -613,6 +614,7 @@ def main():
         t = time.time(); s.step()
         if k % 720 == 0: store.tidy()
         if plus.P and k % 10 == 5: subscriptions(s3, k % 720 == 5)
+        if plus.P and k % 10 == 7: week.step(STATE)
         try: put = publish(store, s3, put)
         except Exception as e: log("couldn't save the app page's counts:", type(e).__name__)
         try:
