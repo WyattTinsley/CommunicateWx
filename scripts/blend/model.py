@@ -119,11 +119,16 @@ def blend(R, h, v, X={}, E=None, A=None):
     if E is not None and h in NOW: o["t2"] = o["t2"] + now_fix(E, h, v)
     return {k: a.astype("f4") for k, a in o.items()}
 
-def joined(B, S, G, h, v):
+def joined(B, S, G, h, v, I=None, last=180):
     """The trial's mix B with G, the average of NOAA's AI ensemble (out with the AI GFS). It counts most late in the run. Test: PROJECT_NOTES.md, "The
-    global run along with the GFS". S: the single forecasts, whose mix of light and heavy amounts the precipitation keeps."""
+    global run along with the GFS". S: the single forecasts, whose mix of light and heavy amounts the precipitation keeps.
+    I: Germany's ICON, to its last hour."""
     r = float(np.clip((h - 60) / 24, 0, 1)); w, t, p = (r * float(np.interp(h, (96, 192, 336), q)) for q in ((.62, .68, .74), (.3, .6, .6), (.5, .7, .75))); o = {k: (1 - w) * B[k] + w * G[n] for k, n in (("msl", "msl"), ("z5", "z500"), ("t85", "t850"))}
-    o["t2"] = (1 - t) * B["t2"] + t * G["t2"]; o["pr"] = sm(pmm(sm((1 - p) * B["pr"] + p * G["pr"], 3), [S[m]["pr"] for m in ("gfs", "aigfs")]), 3) if p else B["pr"]
+    o["t2"] = (1 - t) * B["t2"] + t * G["t2"]; q = (1 - p) * B["pr"] + p * G["pr"]
+    if I:
+        c = r * .3 * float(np.clip((last + 6 - h) / 30, 0, 1)); q = (1 - c) * q + c * I["pr"]
+        for k, n in (("msl", "msl"), ("z5", "z500"), ("t85", "t850"), ("t2", "t2")): o[k] = (1 - c) * o[k] + c * I[n]
+    o["pr"] = sm(pmm(sm(q, 3), [S[m]["pr"] for m in ("gfs", "aigfs")]), 3) if p else B["pr"]
     return {k: a.astype("f4") for k, a in o.items()}
 
 def kind(t2, t85):

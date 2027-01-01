@@ -57,6 +57,7 @@ def one(d, h, who, skip=CLOUDS):
         o = {}
         for kind in ("sfc", "pres"): s = 0 if there([aig_url(d, h, kind) + ".idx"]) else 1; o.update(ncep(aig_url(d, h, kind, s), h, crop, skip))
     elif who == "gem": o = ncep(f"{feeds.GEFS}/gefs.{d:%Y%m%d}/{d:%H}/atmos/pgrb2ap5/geavg.t{d:%H}z.pgrb2a.0p50.f{h:03d}", h, half, only=UA_K)
+    elif who == "icon": import aicon; o = aicon.icon(d, h)
     elif who == "ag":                                          # the average of NOAA's AI ensemble, for the trial (model.joined)
         o = ncep(feeds.mean_url(d, h, "pres"), h, crop, only=AG_K); o.update(feeds.noaa(feeds.mean_url(d, h, "sfc"), h, crop, ("t2", "msl", "pr")))
         if min(len(o), 12) < 12: raise IOError(f"only {sorted(o)}")
@@ -77,7 +78,7 @@ def read(a):
         if os.path.exists(f): return
         try:
             o = one(J.run, h, who, ())
-            if len(o) >= 8: np.savez(f, **o); return
+            if len(o) >= (5 if who == "icon" else 8): np.savez(f, **o); return
             why = f"only {len(o)} fields"
         except Exception as e: why = f"{type(e).__name__} {str(e)[:100]}"
         print("more", who, h, why, flush=True); time.sleep(5 * (k + 1))
