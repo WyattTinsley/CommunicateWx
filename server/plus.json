@@ -2,6 +2,8 @@
   "on": true,
   "stripe_product": "prod_VudrdF7xBoXkex",
   "stripe_links": ["plink_1UsoaoL3J174Uus00KLcUN5M", "plink_1UsobuL3J174Uus03X4LumgI"],
+  "widget_links": ["plink_1UsWwvL3J174Uus0Fuhh7hEZ"],
+  "widget_prices": ["price_1UsWwsL3J174Uus0VyJz8qPI"],
   "apple_products": ["com.communicateweather.app.plus.month", "com.communicateweather.app.plus.year"],
   "google": "865755362757-2kocs4fprfb4b1netooe2e6dhn8ir34h.apps.googleusercontent.com",
   "apple": "",

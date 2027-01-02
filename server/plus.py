@@ -8,9 +8,12 @@ It runs inside alerts.py's HTTPS server (alerts.communicatewx.com:8443). Everyth
   /v1/plus/apple   {"jws", "token"?}       a purchase the iPhone app made (StoreKit 2's signed transaction). Works without an email; with a token it joins that account
   /v1/plus/me      {"token"}               is it paid, until when, and where it was bought
   /v1/plus/files   {"token", "keys"}       addresses for the locked map files (scripts/blend/lock.py), for people who have Plus
+  /v1/plus/widget  {"key"}                 is the $15 website widget with this key paid for (site/mybox.js asks)
   /v1/plus/out     {"token"}               signs out
   /v1/plus/delete  {"token", "sure"?}      deletes the account
   /v1/plus/stripe, /v1/plus/apple-note     Stripe and Apple telling us about payments, renewals, cancelled plans and refunds
+
+The website widget ($15 a month, "widget_links" and "widget_prices" in plus.json) has no account: whoever buys it gets a key by email, and the key goes in the widget's address. Its payments are kept with a "w:" in front, so they never give anyone Plus.
 
 Kept in STATE/plus.db: an email address (none with Apple), Google's or Apple's number for the person, the payment's number at Stripe or Apple and until when it is paid. No names, no cards. Tokens and codes are kept only as hashes.
 Money is only believed when Stripe's or Apple's signature on it is right. To refund someone on Stripe, cancel the subscription right away there too: that is what ends Plus.
@@ -27,6 +30,8 @@ KEYS = re.compile(r"(aimodel|aimodel-hr)/[A-Za-z0-9_./-]{1,200}\.(pk|json)")
 MAPS = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstrip("/")
 IDP = {"google": (("https://accounts.google.com", "accounts.google.com"), "https://www.googleapis.com/oauth2/v3/certs"), "apple": (("https://appleid.apple.com",), "https://appleid.apple.com/auth/keys")}      # who signs, and their public keys
 HOOK = "https://alerts.communicatewx.com:8443/v1/plus/stripe"      # where Stripe sends its messages
+PAGE = "https://communicatewx.com/pricing.html#website="      # the widget's key goes behind it (site/pricing.js)
+CANCEL = "https://billing.stripe.com/p/login/9B6aEYa6RcUPc71e1TaEE00"
 OVER = 1 << 62                                         # the time stamp of a Stripe plan that has ended: nothing later can bring that one back
 P = None                                               # the running Plus, or None while it is off
 
@@ -120,6 +125,7 @@ class Plus:
             CREATE TABLE IF NOT EXISTS device(hash TEXT PRIMARY KEY, person TEXT, sub TEXT, at INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS sub(id TEXT PRIMARY KEY, person TEXT, renews INTEGER);
             CREATE TABLE IF NOT EXISTS paid(id TEXT PRIMARY KEY, sub TEXT NOT NULL, until INTEGER NOT NULL, stamp INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS widget(sub TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, mailed INTEGER NOT NULL);
             CREATE INDEX IF NOT EXISTS device_person ON device(person); CREATE INDEX IF NOT EXISTS device_sub ON device(sub); CREATE INDEX IF NOT EXISTS sub_person ON sub(person); CREATE INDEX IF NOT EXISTS paid_sub ON paid(sub);""")
 
     def run(self, sql, *a):
@@ -192,8 +198,25 @@ class Plus:
         return {}
 
     def post(self, to, code):
-        m = EmailMessage(); m["Subject"] = f"{code} is your CommunicateWeather code"; m["From"] = self.conf["mail_from"]; m["To"] = to
-        m.set_content(f"Your sign-in code is {code}\n\nIt works for 10 minutes. If you didn't ask for it, you can ignore this email.\n\nCommunicateWeather\nhttps://communicatewx.com\n")
+        self.send(to, f"{code} is your CommunicateWeather code", f"Your sign-in code is {code}\n\nIt works for 10 minutes. If you didn't ask for it, you can ignore this email.\n\nCommunicateWeather\nhttps://communicatewx.com\n")
+
+    def post_key(self, to, key):
+        self.send(to, "Your website weather widget", f"""Thanks for buying the CommunicateWeather website widget.
+
+Open this link to pick your town, name and color. Then copy the code it makes and paste it into your website:
+{PAGE}{key}
+
+Keep this email. The link works again whenever you want to change something, and only your widget should use it.
+
+To cancel or change your card: {CANCEL}
+Need a hand? Just reply to this email.
+
+CommunicateWeather
+https://communicatewx.com
+""")
+
+    def send(self, to, subject, text):
+        m = EmailMessage(); m["Subject"] = subject; m["From"] = self.conf["mail_from"]; m["To"] = to; m.set_content(text)
         with self.mailer() as s: s.send_message(m)
 
     def mailer(self):
@@ -210,9 +233,9 @@ class Plus:
     def rehearse(self):
         """Buys and cancels Plus with this server's real secrets, in a list that is thrown away: no account, payment or email is touched. The log says if each step works."""
         import urllib.error
-        t = Plus(":memory:", self.conf, self.s3, self.root); mail = []; t.post = lambda to, c: mail.append(c); now = int(time.time()); who = "rehearsal@example.com"; step = "the emailed code"
+        t = Plus(":memory:", self.conf, self.s3, self.root); mail = []; t.post = t.post_key = lambda to, c: mail.append(c); now = int(time.time()); who = "rehearsal@example.com"; step = "the emailed code"
         def sign(ev): b = json.dumps(ev).encode(); return b, f"t={now},v1=" + hmac.new(self.conf.get("stripe_secret", "").encode(), b"%d." % now + b, hashlib.sha256).hexdigest()
-        def plan(kind, at, **k): t.stripe(*sign({"type": "customer.subscription." + kind, "created": now + at, "data": {"object": {"id": "sub_rehearsal", "status": "active", "items": {"data": [{"price": {"product": self.conf["stripe_product"]}, "current_period_start": now, "current_period_end": now + 30 * DAY}]}, **k}}}))
+        def plan(kind, at, price=None, **k): t.stripe(*sign({"type": "customer.subscription." + kind, "created": now + at, "data": {"object": {"id": "sub_rehearsal", "status": "active", "items": {"data": [{"price": {"id": price, "product": None if price else self.conf["stripe_product"]}, "current_period_start": now, "current_period_end": now + 30 * DAY}]}, **k}}}))
         def want(on, renews=None):
             m = t.me(me)
             if (m["plus"], m["renews"]) != (on, renews): raise ValueError("state")
@@ -228,7 +251,12 @@ class Plus:
             try: t.files({**me, "keys": [k]}); raise ValueError("still open")
             except No as x:
                 if x.why != "plus": raise
-            step = "deleting"; t.delete(me); log("rehearsal: the emailed code, buying, the locked maps, cancelling and deleting all work")
+            step = "the website widget"
+            for link, price in zip(self.conf.get("widget_links", []), self.conf.get("widget_prices", [])):
+                t.stripe(*sign({"type": "checkout.session.completed", "created": now, "data": {"object": {"payment_link": link, "subscription": "sub_rehearsal", "customer_details": {"email": "shop@example.com"}}}})); key = {"key": mail[-1]}
+                plan("created", 0, price); on = t.widget(key)["on"]; want(False); plan("deleted", 2, price, status="canceled")
+                if not on or t.widget(key)["on"]: raise ValueError("state")
+            step = "deleting"; t.delete(me); log("rehearsal: the emailed code, buying, the locked maps, cancelling, the website widget and deleting all work")
         except Exception as x: log(f"rehearsal: {step} failed:", type(x).__name__, x if isinstance(x, (No, ValueError, KeyError)) else "")
         finally: t.db.close()
         try:                                                 # a message signed like Stripe's, sent to the address Stripe uses. It is about nothing, so nothing changes
@@ -273,21 +301,39 @@ class Plus:
     def stripe(self, body, header):
         ev = stripe_event(body, header, self.conf.get("stripe_secret", "")); o = ev["data"]["object"]; kind = ev["type"]
         if kind == "checkout.session.completed":              # who bought it: the account that opened the payment page, or the email typed there
+            if o.get("payment_link") in self.conf.get("widget_links", []) and o.get("subscription"): return self.sold(o)
             if o.get("payment_link") not in self.conf["stripe_links"] or not o.get("subscription"): return {}
             sub = "s:" + o["subscription"]; ref = o.get("client_reference_id")
             with self.lock:
                 p = ref if ref and self.run("SELECT 1 FROM person WHERE id=?", ref) else self.person(self.email((o.get("customer_details") or {}).get("email")))
                 self.run("INSERT OR IGNORE INTO sub VALUES(?,NULL,NULL)", sub); self.run("UPDATE sub SET person=? WHERE id=? AND person IS NULL", p, sub)
         elif kind.startswith("customer.subscription."):
-            items = [x for x in o["items"]["data"] if self.conf["stripe_product"] and x["price"]["product"] == self.conf["stripe_product"]]
-            if not items: return {}                           # the Pricing page's plans use the same Stripe account
+            items = [x for x in o["items"]["data"] if self.conf["stripe_product"] and x["price"]["product"] == self.conf["stripe_product"]]; shop = "s:"
+            if not items: items = [x for x in o["items"]["data"] if x["price"].get("id") in self.conf.get("widget_prices", [])]; shop = "w:"
+            if not items: return {}                           # something else sold from the same Stripe account
             end, start = (max(x.get(k) or o.get(k) or 0 for x in items) for k in ("current_period_end", "current_period_start"))      # newer Stripe versions keep these on the item
-            sub, st = "s:" + o["id"], o["status"]
+            sub, st = shop + o["id"], o["status"]
             if kind.endswith(".deleted") or st == "canceled": self.put(sub, sub, 0, OVER, False)
             else:
                 until = end if st in ("active", "trialing") else start + 5 * DAY if st == "past_due" else 0      # with the 2 days in state(), a card that failed gets a week while Stripe tries it again
                 self.put(sub, sub, until, ev["created"], not (o.get("cancel_at_period_end") or o.get("cancel_at")))
         return {}
+
+    def sold(self, o):
+        """Someone bought the website widget: makes its key and emails it. If the email can't go out Stripe gets an error, and sends its message again later."""
+        sub = "w:" + o["subscription"]; to = self.email((o.get("customer_details") or {}).get("email"))
+        self.put(sub, sub, time.time() + 3 * DAY, 0)           # works right away; Stripe's message about the plan itself, before or after this one, has the real date
+        with self.lock:
+            self.run("INSERT OR IGNORE INTO widget VALUES(?,?,0)", sub, secrets.token_hex(10)); key, mailed = self.run("SELECT key, mailed FROM widget WHERE sub=?", sub)[0]
+            self.run("UPDATE widget SET mailed=1 WHERE sub=?", sub)
+        if mailed: return {}
+        try: self.post_key(to, key)
+        except Exception as x: self.run("UPDATE widget SET mailed=0 WHERE sub=?", sub); log("a widget key couldn't be emailed, failed:", type(x).__name__); raise No(503, "mail")
+        return {}
+
+    def widget(self, j):
+        r = self.run("SELECT p.until FROM widget w JOIN paid p ON p.sub=w.sub WHERE w.key=?", str(j["key"]))
+        return {"on": bool(r) and r[0][0] + 2 * DAY > time.time()}      # the same two days as in state()
 
     def bought(self, jws):
         """Keeps one App Store payment. Returns its subscription's number."""
@@ -345,7 +391,7 @@ class Plus:
 
 
 # ------------------------------------------------------------------ the web part, called by alerts.py
-LIMIT = {"start": 300, "idp": 300, "code": 10, "signin": 30, "apple": 60, "me": 600, "files": 600, "out": 60, "delete": 20}      # an hour from one address
+LIMIT = {"start": 300, "idp": 300, "code": 10, "signin": 30, "apple": 60, "me": 600, "files": 600, "widget": 600, "out": 60, "delete": 20}      # an hour from one address
 
 def answer(web, code, j):
     b = json.dumps(j, separators=(",", ":")).encode(); web.send_response(code)
