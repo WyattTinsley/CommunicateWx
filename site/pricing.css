@@ -17,6 +17,7 @@ html.nl .pricing main{max-width:1240px;padding:36px 20px 60px}
 .pr-seg{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.pr-seg button{min-height:44px;padding:0 15px;border-radius:999px;border:0;background:var(--bg);color:var(--ink);font:600 17px "Barlow Condensed",sans-serif;cursor:pointer}.pr-seg button[aria-pressed=true]{background:#f2a900;color:#111}
 .pr-lim{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--ln);font-size:17px}.pr-lim div{display:flex;align-items:center;gap:6px;flex:none}.pr-lim div button{width:44px;height:44px;border-radius:50%;border:0;background:var(--bg);color:var(--ink);font:600 24px/1 Barlow,sans-serif;cursor:pointer}.pr-lim output{min-width:68px;text-align:center;font-weight:600}
 .pr-main>h3{font-size:28px;margin-bottom:10px}
+.pr-f textarea{display:block;width:100%;margin-top:5px;padding:12px;border-radius:16px;border:1px solid var(--ln);background:var(--bg);color:var(--ink);font:14px/1.4 ui-monospace,Menlo,monospace;resize:vertical}
 .pr-f{display:block;margin:14px 0;font-size:16px;color:var(--mute)}.pr-f :is(input,select){margin-top:5px}.pr-ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:17px}.pr-ck input,.pr-dayck input{width:20px;height:20px;accent-color:#f2a900}
 .pr-dayck{display:flex;flex-wrap:wrap;gap:4px 14px;margin-bottom:8px}.pr-dayck label{display:flex;gap:6px;align-items:center;min-height:44px;font-size:16px}
 #wbFrame{display:block;width:100%;max-width:560px;height:620px;border:0;margin-top:12px;color-scheme:normal}

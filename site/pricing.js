@@ -1,14 +1,13 @@
 /* Pricing (pricing.html): Plus, the memberships and the website widget, which shows the visitor's own town and name.
-   Payments are Stripe payment links in pricing.html; the email button sends us the setup. The widget itself is mybox.html. */
+   Payments are Stripe payment links in pricing.html; whoever buys the widget gets an email with a link to #website=their key, and then the page makes the code to paste. The widget itself is mybox.html. */
 window.pricingPage=function(){
-const MAIL="CommunicateWx@gmail.com",SITE="https://communicatewx.com/",$=id=>document.getElementById(id);
+const SITE="https://communicatewx.com/",$=id=>document.getElementById(id);
 // ---- Plus: the price, and our own model on the interactive map
 const pay=y=>{$("ppM").setAttribute("aria-pressed",String(!y));$("ppY").setAttribute("aria-pressed",String(y));$("ppP").textContent=y?"$29.99":"$4.99";$("ppPer").textContent=y?"a year":"a month";$("ppNote").textContent=y?"About $2.50 a month. Renews every year until you cancel.":"Renews every month until you cancel."};$("ppM").onclick=()=>pay(false);$("ppY").onclick=()=>pay(true);
 fetch("plus.json").then(r=>r.json()).then(c=>{if(c.on!==true){$("ppBuy").textContent="Opens soon";$("ppBuy").removeAttribute("href")}}).catch(()=>{});
 oneMap($("ppMap"),"ptype").catch(e=>{console.warn("our model:",e.message);$("ppMap").hidden=true});
 const own=PLACE.get(),S={p:own&&own.lat!=null&&own.n?{n:own.n,st:own.st,lat:own.lat,lon:own.lon}:{n:"Hampton",st:"VA",lat:37.03,lon:-76.35},mine:!!(own&&own.n)};
 const place=()=>`${S.p.n}, ${S.p.st}`;
-const mail=(subject,body)=>`mailto:${MAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
 // ---- the town
 const inp=$("prTown"),sug=$("prSug"),msg=$("prMsg");let opts=[],act=-1,tm;
@@ -27,6 +26,8 @@ $("prGo").onclick=()=>find(true);
 function run(){$("prNow").textContent=S.mine?place():`${place()} (an example until you pick your town)`;box()}
 
 // ---- the weather for their own website
+const KEY=(/^#website=([0-9a-f]{20})$/.exec(location.hash)||[])[1];
+if(KEY){$("wbBuy").hidden=true;$("wbMine").hidden=false;$("website").scrollIntoView()}
 const W={name:$("wbName"),color:$("wbColor"),deal:$("wbDeal"),at:$("wbAt"),sign:$("wbSign"),from:$("wbFrom"),to:$("wbTo")};let bt;
 const days=[...document.querySelectorAll("[name=wbDay]")];
 for(const[el,a,b,v]of[[W.from,5,12,10],[W.to,13,23,18]]){el.replaceChildren(...Array.from({length:b-a+1},(_,i)=>h("option",{value:a+i,text:WD.hr(a+i)})));el.value=v}
@@ -34,7 +35,9 @@ function box(){$("wbHours").hidden=!W.sign.checked;$("wbDealAt").hidden=!W.deal.
   const q=new URLSearchParams({lat:S.p.lat.toFixed(3),lon:S.p.lon.toFixed(3),town:place(),color:W.color.value});const n=W.name.value.trim();if(n)q.set("name",n);if(W.deal.value.trim()){q.set("deal",W.deal.value.trim());q.set("at",W.at.value)}
   if(W.sign.checked){q.set("open",W.from.value);q.set("close",W.to.value);q.set("days",days.filter(x=>x.checked).map(x=>x.value).join(""))}
   const u="mybox.html?"+q;if($("wbFrame").getAttribute("src")!==u)$("wbFrame").src=u;
-  $("wbAsk").href=mail(`Website weather for ${n||place()}`,`Hi, here is my setup for the website weather.\n\nMy website:\nMy setup: ${SITE}${u}`)}
+  if(KEY){q.set("key",KEY);$("wbCode").value=!S.mine?"Pick your town first, above.":`<iframe src="${SITE}mybox.html?${q.toString().replace(/&/g,"&amp;")}" width="400" height="680" style="border:0;max-width:100%" loading="lazy" title="${("Weather at "+(n||place())).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}"></iframe>`}}
+$("wbCode").onclick=()=>$("wbCode").select();
+$("wbCopy").onclick=async()=>{const s=$("wbSay");if(!S.mine){s.textContent="Pick your town first, above.";return}try{await navigator.clipboard.writeText($("wbCode").value);s.textContent="Copied. Paste it into your page's HTML."}catch(e){$("wbCode").focus();$("wbCode").select();s.textContent="Press Ctrl+C (or Cmd+C) to copy the selected code."}};
 // the preview is our own page, so the frame can be exactly as tall as what's in it
 $("wbFrame").onload=()=>{const m=$("wbFrame").contentDocument.getElementById("my"),fit=()=>{$("wbFrame").style.height=m.offsetHeight+2+"px"};if(m){fit();new ResizeObserver(fit).observe(m)}};
 for(const e of[...Object.values(W),...days])e.addEventListener("input",()=>{clearTimeout(bt);bt=setTimeout(box,350)});

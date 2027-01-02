@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa, utils
 
 SECRET = "whsec_test"; NOW = int(time.time()); DAY = 86400
-CONF = {"on": True, "stripe_product": "prod_plus", "stripe_links": ["plink_plus"], "apple_products": ["m", "y"], "google": "g-client", "apple": "a-client", "files": "ab" * 32, "stripe_secret": SECRET, "mail_host": "", "mail_port": 587, "mail_from": ""}
+CONF = {"on": True, "stripe_product": "prod_plus", "stripe_links": ["plink_plus"], "widget_links": ["plink_widget"], "widget_prices": ["price_widget"], "apple_products": ["m", "y"], "google": "g-client", "apple": "a-client", "files": "ab" * 32, "stripe_secret": SECRET, "mail_host": "", "mail_port": 587, "mail_from": ""}
 
 def cert(name, key, by=None, bykey=None, ca=True, oid=None):
     n = lambda x: x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, x)]); at = dt.datetime.now(dt.timezone.utc)
@@ -127,6 +127,29 @@ class T(unittest.TestCase):
         self.no("old", self.p.stripe, *signed(ev, t=NOW - 400)); self.p.conf = {**CONF, "stripe_secret": ""}; self.no("signature", self.p.stripe, *signed(ev, "")); self.p.conf = CONF
         self.plan(product="prod_business"); self.assertFalse(self.on(t)); self.checkout("shop@b.co", link="plink_business"); self.assertFalse(self.p.run("SELECT 1 FROM person WHERE email='shop@b.co'"))
 
+    # ---- the website widget
+    def shop(self, sub="sub_w", email="shop@b.co"): self.p.stripe(*signed({"type": "checkout.session.completed", "created": NOW, "data": {"object": {"payment_link": "plink_widget", "subscription": sub, "customer_details": {"email": email}}}}))
+    def wplan(self, status="active", kind="updated", at=0, days=30, start=0, sub="sub_w", price="price_widget", **k): self.p.stripe(*signed({"type": "customer.subscription." + kind, "created": NOW + at, "data": {"object": {"id": sub, "status": status, "items": {"data": [{"price": {"id": price, "product": "prod_w"}, "current_period_end": NOW + days * DAY, "current_period_start": NOW + start * DAY}]}, **k}}}))
+    def key(self): self.keys = []; self.p.post_key = lambda to, k: self.keys.append((to, k)); self.shop(); return self.keys[0][1]
+    def up(self, k): return self.p.widget({"key": k})["on"]
+    def test_widget_buys_and_cancels(self):
+        k = self.key(); self.assertEqual(self.keys, [("shop@b.co", k)]); self.assertRegex(k, r"^[0-9a-f]{20}$"); self.assertTrue(self.up(k))
+        self.wplan(kind="created"); self.shop(); self.assertEqual(len(self.keys), 1); self.assertTrue(self.up(k))      # Stripe may say it twice: one email
+        self.wplan(at=5, cancel_at_period_end=True); self.assertTrue(self.up(k)); self.wplan("canceled", "deleted", at=9); self.assertFalse(self.up(k)); self.shop(); self.wplan(at=10); self.assertFalse(self.up(k))
+        for x in ("", "x", None, 5, "%"): self.assertFalse(self.up(x))
+        self.shop("sub_w2"); self.assertNotEqual(self.keys[1][1], k); self.assertTrue(self.up(self.keys[1][1])); self.assertFalse(self.up(k)); self.assertNotIn("shop@b.co", "\n".join(self.p.db.iterdump()))
+    def test_widget_not_paid(self):
+        self.wplan(kind="created"); k = self.key(); self.assertEqual(self.p.run("SELECT until FROM paid"), [(NOW + 30 * DAY,)])      # the plan's message came first: its date stays
+        self.wplan("past_due", at=1, start=-1); self.assertTrue(self.up(k)); self.wplan("past_due", at=2, start=-8); self.assertFalse(self.up(k)); self.wplan(at=3); self.assertTrue(self.up(k)); self.wplan("unpaid", at=4); self.assertFalse(self.up(k))
+        self.p.run("UPDATE paid SET until=?, stamp=0", NOW - 3 * DAY); self.assertFalse(self.up(k))
+    def test_widget_isnt_plus(self):
+        k = self.key(); self.wplan(); t = self.login("shop@b.co"); self.assertFalse(self.on(t)); self.checkout("shop@b.co"); self.plan(); self.assertTrue(self.on(t)); self.plan("canceled", "deleted", at=9); self.assertFalse(self.on(t)); self.assertTrue(self.up(k))
+        self.wplan("canceled", "deleted", at=9, price="price_else"); self.assertTrue(self.up(k))
+    def test_widget_email_fails(self):
+        def down(to, k): raise OSError
+        self.p.post_key = down; self.no("mail", self.shop); k = self.key(); self.assertTrue(self.up(k)); self.assertEqual(len(self.p.run("SELECT * FROM widget")), 1)      # Stripe tries again, and then it goes out
+        sent = []; p = plus.Plus(":memory:", CONF); p.send = lambda *a: sent.append(a); p.post_key("a@b.co", "k1"); self.assertIn(plus.PAGE + "k1\n", sent[0][2])
+
     # ---- Apple
     def test_apple_without_email(self):
         r = self.p.apple({"jws": SHOP.buy()}); self.assertEqual((r["plus"], r["via"], r["email"]), (True, "apple", None)); self.assertEqual(self.p.apple({"jws": SHOP.buy(), "token": r["token"]})["token"], r["token"])
@@ -199,7 +222,7 @@ class T(unittest.TestCase):
         try:
             self.assertEqual(post("code", {"email": "a@b.co"})[0], 404); plus.P = self.p      # off, then on
             self.assertEqual(post("code", {"email": "a@b.co"}), (200, {})); st, r = post("signin", {"email": "a@b.co", "code": self.sent[-1][1]}); self.assertEqual((st, r["plus"]), (200, False))
-            self.assertEqual(post("files", {"token": r["token"], "keys": ["aimodel/x"]}), (402, {"no": "plus"})); self.assertEqual(post("me", {"token": "x"})[0], 401)
+            self.assertEqual(post("files", {"token": r["token"], "keys": ["aimodel/x"]}), (402, {"no": "plus"})); self.assertEqual(post("me", {"token": "x"})[0], 401); self.assertEqual(post("widget", {"key": "x"}), (200, {"on": False}))
             b, s = signed({"type": "x", "data": {"object": {}}, "pad": "x" * 20000}); self.assertEqual(post("stripe", b, **{"Stripe-Signature": s})[0], 200); self.assertEqual(post("stripe", b)[0], 400)
             self.assertEqual([post(*x)[0] for x in (("me", b"["), ("me", []), ("me", {}), ("tidy", {}), ("person", {}), ("run", {}), ("signin", {"email": 5, "code": 5}))], [400, 400, 400, 404, 404, 404, 400])
             self.assertEqual([post("code", {"email": f"{i}@b.co"})[0] for i in range(10)][-1], 429)
