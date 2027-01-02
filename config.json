@@ -166,18 +166,5 @@
   }
  ],
  "oni_url": "https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt",
- "gfs_hours": [
-  0,
-  24,
-  48,
-  72,
-  96,
-  120,
-  144,
-  168,
-  192,
-  216,
-  240
- ],
  "links": []
 }
