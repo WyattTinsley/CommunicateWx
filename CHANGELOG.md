@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **CommunicateWeather One, short range, downpours and a foot of snow:** averaging many forecasts waters down the biggest totals. Where at least two models see one, our maps now lean toward them. On storms it never saw, 2 inches of rain in 6 hours is placed 9% better (East only) and a foot of snow in a day 13% better. Both are still hard to place.
 - **One CommunicateWeather One forecast:** in the lower 48, town numbers now come from the short range to hour 84 and from the 16-day model after that, like the maps already did. On past dates the short range hadn't seen, it was 3 to 9% closer on temperature and 10 to 15% on wind, and even on rain.
 - **Ensemble snow chances:** a dusting was forecast about twice as often as airports measure one. That's now close to right; on three December runs left out of the tuning, snow chances are 3 to 7% closer.
 - **CommunicateWeather One, short range, rain near Denver:** our rain and melted snow ran 20% too wet from Denver to Wyoming and western Nebraska, because NOAA's measured map that it learned from does too. Checked against rain gauges on dates and places it never saw, it's now 8% and the average miss is 6% smaller. Mid-September to mid-March only, the rest of the year and the country were right.
