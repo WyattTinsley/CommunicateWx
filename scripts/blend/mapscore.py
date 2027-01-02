@@ -2,9 +2,11 @@
 
 run.py and hires.py leave a small copy of their own fields for the 00Z and 12Z runs (save()). Once a day (mapscore.yml) this program reads the same hours of the
 other models from NOAA's and ECMWF's public files, brings everything to one quarter-degree grid over the lower 48 and scores it against:
-  temperature, dew point, wind, gusts, clouds, visibility, ceiling, 6-hour rain    NOAA's analysis of measurements (URMA)
+  temperature, wind, gusts, clouds, visibility, ceiling, 6-hour rain    NOAA's analysis of measurements (URMA)
   snowfall in 24 hours, runs ending 7 AM ET                                         NOAA's snowfall analysis (NOHRSC)
   rain, snow, sleet or freezing rain near freezing                                  what the airports reported
+  dew point                                                                         what the airports reported, since Jan 2 2027, before the first public grades:
+                                                                                    NOAA's analysis runs 2 F or more too high around midday in dry air
   pressure, 500 mb height and vorticity, 850 mb temperature, winds aloft, moisture  halfway between the GFS and Euro analyses of that hour
   CAPE, shear, helicity                                                             the HRRR's analysis of that hour, which helps the HRRR a little
 Files (map storage, aimodel/maps/): cases.json (every grade, 120 days) and scores.json (what the page shows: the last 30 days)."""
@@ -15,11 +17,12 @@ import extra, feeds, more
 from feeds import LAT, LON, IN, DET, get, crop, ec_list, ec_url, gfs_url
 LEADS = {"cwxai": (24, 48, 72, 120, 168, 240), "cwxhr": (24, 48, 72)}; LAST = {"gfs": 384, "ifs": 360, "aifs": 360, "hrrr": 48}; DAYS = 11
 # field: name on the page, unit, decimals, how it's stored (times this). OVER: places with that much, overlap 0 to 1.
-FIELDS = {"t2": ("2 m temperature", "°F", 1, 100), "d2": ("Dew point", "°F", 1, 100), "ws": ("Wind speed", "mph", 1, 100), "gu": ("Wind gusts", "mph", 1, 100), "tcc": ("Cloud cover", "%", 1, 100),
+FIELDS = {"t2": ("2 m temperature", "°F", 1, 100), "d2": ("Dew point", "°F", 1, 100), "dp": ("Dew point", "°F", 1, 100), "ws": ("Wind speed", "mph", 1, 100), "gu": ("Wind gusts", "mph", 1, 100), "tcc": ("Cloud cover", "%", 1, 100),
           "msl": ("Pressure (MSLP)", "mb", 2, 20), "z500": ("500 mb height", "m", 1, 5), "vort": ("500 mb vorticity", "10⁻⁵/s", 2, 200), "t850": ("850 mb temperature", "°C", 2, 100), "w250": ("250 mb jet", "kt", 1, 50), "w850": ("850 mb wind", "kt", 1, 100), "pwat": ("Moisture (PWAT)", "in", 3, 5000),
           "sb": ("Surface CAPE", "J/kg", 0, 4), "sh6": ("0-6 km shear", "kt", 1, 100), "srh1": ("0-1 km helicity", "m²/s²", 1, 10), "srh3": ("0-3 km helicity", "m²/s²", 1, 10),
           "pr": ("6 hr precipitation", "in", 3, 2000), "sn": ("24 hr snowfall", "in", 2, 400), "vis": ("Visibility", "mi", 1, 1000), "ceil": ("Cloud ceiling", "ft", 0, 1), "type": ("Precipitation type", "share right", 2, 1)}
 OVER = {"pr": (.05, .5, 1), "sn": (1, 3, 6), "gu": (30,), "sb": (500, 1500), "sh6": (40,), "vis": (-3,), "ceil": (-1000,), "vort": (20,)}      # minus: at or under
+AT = {"dp": "d2"}; KEPT = {"d2"}                                      # graded at the airports, from this field; only kept, not graded
 NO_MISS = {"vis", "ceil", "type"}                                      # the average miss says little here
 WT = (np.cos(np.deg2rad(LAT))[:, None] * np.ones(len(LON)))[IN]
 F_ = lambda k: (k - 273.15) * 1.8 + 32
@@ -157,18 +160,25 @@ def snowfall(v):
     if np.nanmax(x, initial=0) > 150: raise ValueError("snowfall in unknown units")
     return extra.mean(*np.meshgrid(a[a.dims[0]].values, a[a.dims[1]].values, indexing="ij"), x)
 def airports(v, text=None):
-    """[(row, column, kind)]: what fell at airports between 27 and 39 F within half an hour of this time, one report each."""
+    """([(row, column, kind)], dew points): what fell at airports between 27 and 39 F within half an hour of this time, one report each; and the average dew point (F) of the
+    airports in each square, each airport's report closest to the hour, nothing where there is none."""
     import requests
-    if text is None: r = requests.get("https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py", params={"data": ["tmpf", "wxcodes"], "sts": (v - timedelta(minutes=25)).strftime("%Y-%m-%dT%H:%MZ"), "ets": (v + timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%MZ"), "tz": "Etc/UTC", "format": "onlycomma", "missing": "empty", "latlon": "yes", "report_type": [3, 4]}, headers={"User-Agent": "model-scorecard"}, timeout=120); r.raise_for_status(); text = r.text
-    S = {}
+    if text is None: r = requests.get("https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py", params={"data": ["tmpf", "dwpf", "wxcodes"], "sts": (v - timedelta(minutes=25)).strftime("%Y-%m-%dT%H:%MZ"), "ets": (v + timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%MZ"), "tz": "Etc/UTC", "format": "onlycomma", "missing": "empty", "latlon": "yes", "report_type": [3, 4]}, headers={"User-Agent": "model-scorecard"}, timeout=120); r.raise_for_status(); text = r.text
+    S = {}; E = {}
     for q in csv.DictReader(io.StringIO(text)):
         w = " ".join(x for x in (q["wxcodes"] or "").split() if not x.startswith(("VC", "BL", "DR")))
         k = 3 if "PL" in w else 2 if "FZRA" in w or "FZDZ" in w else (-1 if "RA" in w or "DZ" in w else 1) if "SN" in w or "SG" in w else 0 if "RA" in w or "DZ" in w else -1
         try: t, a, o = float(q["tmpf"]), float(q["lat"]), float(q["lon"])
         except (TypeError, ValueError): continue
         i, j = round((LAT[IN[0]][0] - a) * 4), round((o - LON[IN[1]][0]) * 4)
-        if k >= 0 and 27 <= t <= 39 and (k or t > 31) and 0 <= i < WT.shape[0] and 0 <= j < WT.shape[1] and 24 < a < 49.5: S[i, j] = k
-    return [(i, j, k) for (i, j), k in S.items()]
+        if not (0 <= i < WT.shape[0] and 0 <= j < WT.shape[1] and 24 < a < 49.5): continue
+        if k >= 0 and 27 <= t <= 39 and (k or t > 31): S[i, j] = k
+        try: d = float(q["dwpf"]); off = abs((datetime.strptime(q["valid"], "%Y-%m-%d %H:%M") - v).total_seconds())
+        except (KeyError, TypeError, ValueError): continue
+        if -60 < d <= t + 1 and t - d < 90 and off < E.get(q["station"], (1e9,))[0]: E[q["station"]] = off, i, j, d
+    n, D = np.zeros(WT.shape), np.zeros(WT.shape)
+    for _, i, j, d in E.values(): n[i, j] += 1; D[i, j] += d
+    return [(i, j, k) for (i, j), k in S.items()], np.where(n, D / np.maximum(n, 1), np.nan)
 def truth(v):
     """({field: map}, [airport reports]). None while the measurements aren't in."""
     import score
@@ -188,7 +198,7 @@ def truth(v):
         try: s = snowfall(v)
         except Exception as e: s = None; print("  no snowfall analysis:", type(e).__name__, str(e)[:100], flush=True)
         if s is not None: T["sn"] = s[IN]
-    try: P = airports(v)
+    try: P, T["dp"] = airports(v)
     except Exception as e: P = []; print("  no airport reports:", type(e).__name__, str(e)[:100], flush=True)
     return T, P
 
@@ -197,15 +207,15 @@ def grade(M, T, P):
     """{field: {model: [sum of misses, weight, both, either, both, either...]}}, all models on the same squares. M: {model: common fields}."""
     G = {}
     for k in FIELDS:
-        have = {m: F[k] for m, F in M.items() if k in F}
+        have = {m: F[AT.get(k, k)] for m, F in M.items() if AT.get(k, k) in F}
         if k == "type":
             if P and have: G[k] = {m: [sum(int(np.nan_to_num(a[i, j], nan=-1)) == q for i, j, q in P), len(P)] + [x for n in (1, 2, 3) for x in (sum(q == n and int(np.nan_to_num(a[i, j], nan=-1)) == n for i, j, q in P), sum(q == n or int(np.nan_to_num(a[i, j], nan=-1)) == n for i, j, q in P))] for m, a in have.items()}
             continue
-        if k not in T or not have: continue
+        if k not in T or k in KEPT or not have: continue
         ok = np.isfinite(T[k]) & np.all([np.isfinite(a) for a in have.values()], 0); t = np.nan_to_num(T[k])
         if k == "sn": near = np.max([t] + [np.nan_to_num(a) for a in have.values()], 0) >= 1; w = WT * ok * near      # only where 1 inch or more fell or was forecast
         elif k == "pr": w = WT * ok * (np.max([t] + [np.nan_to_num(a) for a in have.values()], 0) >= .05)
-        else: w = WT * ok
+        else: w = (ok if k in AT else WT * ok)
         G[k] = {}
         for m, a in have.items():
             a = np.nan_to_num(a); r = [float((abs(a - t) * w).sum()), float(w.sum())]
@@ -219,7 +229,7 @@ def summary(C, now, days=30):
         for h in leads:
             Q = [g for key, g in C.items() if key.split("|")[0] == mid and int(key.split("|")[2]) == h and key.split("|")[3] >= cut]
             for k, (label, unit, dec, *_) in FIELDS.items():
-                G = [g[k] for g in Q if k in g and mid in g[k]]
+                G = [g[k] for g in Q if k in g and mid in g[k]] if k not in KEPT else []
                 if not G: continue
                 ms = [m for m in (mid, "gfs", "ifs", "aifs", "hrrr") if sum(m in g for g in G) >= .8 * len(G)]; G = [g for g in G if all(m in g for m in ms)]
                 if not G: continue
