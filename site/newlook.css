@@ -1540,7 +1540,7 @@ html.nl[data-theme=dark]{--rg:#3b5168}
 /* cards */
 html.nl.nl :is(.cwm-a,.cwm-c,.ha,.an,.hs,.ht>a,.latest,.mem,.homefoot,.card,.lsec,.help,.n18in,.dgrid,.trend,.editorial,.sim,.glance,.tpick,.wlist,.yw-now,.yw-alerts,.wk,.vwrap>.side,.mstage,.fshare,.town-more,.nl-townpick,
   .pr-main,.pr-side,.pr-cards>article,.pr-event,.pr-town,.ab-sec,.ab-hero,.ab-card,.wn-day,.nl-ltopic,.nl-lprog,.nl-lquiz,.nl-lpath,.nl-lhero,.nl-rcard,.rscope,.nl-rchero,.rc-next,.rc-rbox,.rc-out,.rc-sched,.nl-rc72,
-  .tr-card,.tr-ban,.hv-graph,.hv-list,.sb-card,.acc-card,.sb-steps>li,.ol-key,.ol-tip,.nl-olc,.nl-obwrap,.tool-list a,.mj-help,.ap-card,.sv-help,.fc-more>summary){border-color:transparent;border-radius:14px!important;box-shadow:var(--cs)!important}
+  .tr-card,.tr-ban,.hv-graph,.hv-list,.sb-card,.acc-card,.sb-steps>li,.ol-key,.ol-tip,.nl-olc,.nl-obwrap,.tool-list a,.mj-help,.st-card,.ap-card,.sv-help,.fc-more>summary){border-color:transparent;border-radius:14px!important;box-shadow:var(--cs)!important}
 html.nl.nl .an{background:var(--yw)}
 /* cards inside cards, and the map's floating panels */
 html.nl.nl :is(.mem button,.nl-w,.sn-two>div,.nl-rcd,.nl-rcbox,.tr-out,.wb-ex,.gcard,.ab-social a,.ob-exr button,.ol-fig,.sc-ans,.al-list .al,.al-ok,.nl-abd,.lm-live,.on-live,.tr-live,.pr-model,.im-card){border-color:transparent;border-radius:10px!important;box-shadow:var(--is)!important}

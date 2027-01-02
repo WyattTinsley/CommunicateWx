@@ -314,7 +314,7 @@ const TELE_INFO={AO:["Arctic Oscillation","Pressure over the Arctic. Negative le
   AAO:["Antarctic Oscillation","The Southern Hemisphere's version of the AO, around Antarctica."],
   ENSO:["El Niño & La Niña","Water temperatures in the tropical Pacific that tilt whole seasons. El Niño often means a stormier southern US in winter; La Niña, a drier South and colder North."]};
 function mjo(){
-  const T=M.panels.filter(p=>p.group==="Tropics"),S=M.panels.filter(p=>p.group==="Stratosphere");
+  const T=M.panels.filter(p=>p.group==="Tropics");
   const P=M.panels.filter(p=>p.group==="Teleconnections"),key=p=>p.title.split(" ")[0],rk=p=>/deterministic/.test(p.title)?0:/ensemble forecast/.test(p.title)?1:/observed/.test(p.title)?2:3;
   const EN=M.panels.filter(p=>p.group==="ENSO"),names=["AO","NAO","PNA","AAO"].filter(n=>P.some(p=>key(p)===n)).concat(EN.length?["ENSO"]:[]);
   const subs=[...new Set(T.map(p=>p.tab||"Other"))].concat(window.mjoAI?["Our AI","Extended"]:[]),hash=decodeURIComponent(location.hash.slice(1));
@@ -330,7 +330,7 @@ function mjo(){
         h("p",{},[h("b",{text:"Right side, significance: "}),"how likely that pattern is just chance. Purple and blue (low %) mean the signal is real and reliable; red and orange (high %) mean don't lean on it."]),
         h("p",{},[h("b",{text:"How to use it: "}),"check which phase the MJO forecasts show it heading into (the Observed and model tabs), then look at that phase here for the current season."])])):null,
       h("div",{class:"grid"+(sub==="Phase Composites"?" one":"")},T.filter(p=>(p.tab||"Other")===sub).map(card)));
-    else if(top==="Stratosphere")box.append(h("p",{class:"lede",text:"GFS 10 mb height for watching the polar vortex."}),h("div",{class:"grid"},S.map(card)));
+    else if(top==="Stratosphere")box.append(window.stratTab?window.stratTab():h("p",{class:"note",text:"The stratosphere maps didn't load. Reload the page to try again."}));
     else{const I=TELE_INFO[tsel]||[tsel,""];
       box.append(tabbed(names,tsel,n=>{tsel=n;location.hash=n;draw()}),h("section",{class:"tsec"},[h("h2",{text:`${tsel} · ${I[0]}`}),glossify(h("p",{class:"lede",text:I[1]})),
         tsel==="ENSO"?h("div",{class:"grid"},EN.map(card)):h("div",{class:"grid one"},P.filter(p=>key(p)===tsel).sort((a,b)=>rk(a)-rk(b)).map(card))]))}
