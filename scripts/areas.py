@@ -1,14 +1,17 @@
-"""Areas and models that only the interactive map shows (site/imap.js): Alaska and Hawaii, and more models over Europe.
+"""Areas and models that only the interactive map shows (site/imap.js): Alaska and Hawaii, more models over Europe, and the world: what the
+global models' own numbers leave out (grids.py), so every one of their maps goes all the way around and south of the equator. The world comes last.
 No pictures are drawn, only the numbers are written, so an hour takes seconds. The rules of scripts/europe.py apply: a run is
 done here only after its US maps are on the site, and the machines stop within seconds when the US needs the room.
 
   python scripts/areas.py INDEX COUNT         one of COUNT machines (.github/workflows/areas.yml)
 
-In storage: PREFIX + lane/h/MODEL/RUN/..., PREFIX + live/lane-MODEL.json, with PREFIX "ak/" or "eun/" (eu/ belongs to europe.py)."""
+In storage: PREFIX + lane/h/MODEL/RUN/..., PREFIX + live/lane-MODEL.json, with PREFIX "ak/", "eun/" or "wd/" (eu/ belongs to europe.py)."""
 import datetime as dt, os, signal, subprocess, sys, time
 
 JOBS = [("ak", "gfs"), ("ak", "ifs"), ("ak", "nbm"), ("ak", "hrrrak"), ("eu", "aigfs"), ("eu", "aifs"), ("eu", "ukmo"), ("eu", "iconeu"), ("eu", "ukv"), ("eu", "icond2"), ("eu", "arome")]      # most wanted first among those that have waited equally long (due)
-PREFIX = {"ak": "ak/", "eu": "eun/"}
+WORLD = ("gfs", "ifs", "aifs", "aigfs", "gefs", "icon", "gdps", "ukmo", "eps", "geps", "aigefs", "aifsens", "gfsplus", "ifsplus", "gfswave", "gfssat", "gefsx", "cfs")
+JOBS += [("wd", m) for m in WORLD]
+PREFIX = {"ak": "ak/", "eu": "eun/", "wd": "wd/"}
 OWN = {"hrrrak", "iconeu", "ukv", "icond2", "arome"}                                              # models the site has no US maps of: due as soon as the run is complete
 KEEP = {"hrrrak": 4, "icond2": 2, "ukv": 2, "arome": 2}                                          # older runs for the Run menu, otherwise 3
 
@@ -44,7 +47,7 @@ def due():
             mark = r2read.get_json(f"{PREFIX[area]}live/lane-{mid}-v.json") or {}
             if not lanes.finished(mark, run): out.append((area, mid, run, turn(mark, run)))
         except Exception as e: print("areas:", area, mid, type(e).__name__, str(e)[:120], flush=True)
-    return [x[:3] for x in sorted(out, key=lambda x: x[3])]
+    return [x[:3] for x in sorted(out, key=lambda x: (x[0] == "wd", x[3]))]
 
 def main():
     if sys.argv[1] == "newest": print(newest(sys.argv[2], sys.argv[3], dt.datetime.utcnow()).isoformat()); return
@@ -55,7 +58,7 @@ def main():
         if why: print("not now:", why, flush=True); return
         if time.time() > end - 60: return
         print(f"{area}: {mid} {run:%Y-%m-%d %HZ}", flush=True); p = test + PREFIX[area]
-        env = dict(os.environ, CWX_AREA=area, CWX_NUMBERS="1", RUN=run.isoformat(), LANE_PREFIX=p, CWX_PREFIX=p, LANE_SHARE="1", LANE_KEEP=str(KEEP.get(mid, 3)), LANE_MINUTES=str(max(1, min(20, (end - time.time()) / 60))),
+        env = dict(os.environ, CWX_AREA=area, CWX_NUMBERS="1", RUN=run.isoformat(), LANE_PREFIX=p, CWX_PREFIX=p, LANE_SHARE="1", LANE_KEEP=str(1 if area == "wd" else KEEP.get(mid, 3)), LANE_MINUTES=str(max(1, min(20, (end - time.time()) / 60))),
                    LANE_WORK=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lanework", area))
         q = subprocess.Popen([sys.executable, "-u", os.path.join(os.path.dirname(os.path.abspath(__file__)), "lane.py"), mid, i, n], env=env, start_new_session=True)
         while q.poll() is None:

@@ -369,8 +369,8 @@ REGIONS = dict(BASE_REGIONS)
 # Europe: its own set of maps, drawn only by scripts/europe.py (CWX_AREA=eu), which works after the US maps of a run are done.
 # Everything else (site build, server, fast lanes) never sees these regions.
 AREA = os.environ.get("CWX_AREA", "")
-# Areas that only the interactive map has (scripts/areas.py): no pictures are drawn, only the numbers are written (grids.py). "ak" is Alaska and Hawaii.
-NUMBERS = AREA == "ak" or os.environ.get("CWX_NUMBERS") == "1"
+# Areas that only the interactive map has (scripts/areas.py): no pictures are drawn, only the numbers are written (grids.py). "ak" is Alaska and Hawaii, "wd" the rest of the world.
+NUMBERS = AREA in ("ak", "wd") or os.environ.get("CWX_NUMBERS") == "1"
 # Since Jan 1, 2027 no map is drawn as a finished picture: every map on the site is the interactive one, made in the visitor's browser from
 # the numbers. CWX_PICTURES=1 (or True here) draws the pictures too, as before; the site then needs its old viewer back (site/app.js, mapx.js).
 PICTURES = os.environ.get("CWX_PICTURES") == "1"
@@ -3000,7 +3000,7 @@ def work(args):
     try:
         _ens.MISSED.clear()
         F = S.load(run, f, vort_fields(need))
-        if not F: return done, [f"f{f:03d}: not published yet"], None
+        if not F and not (AREA == "wd" and F is not None and set(need) <= set(_acc.KEYS + _acc.WEEK)): return done, [f"f{f:03d}: not published yet"], None      # (a model with nothing but totals has nothing to load)
         if _ens.MISSED:                                        # part of this hour did not arrive: leave it for the next build, unless it keeps happening
             what = ", ".join(_ens.MISSED[:6])
             if f"{f}" not in os.environ.get("CWX_AS_IS", "").split(","): return done, [f"f{f:03d}: incomplete ({what}), will be drawn again"], None
@@ -3115,6 +3115,9 @@ def work(args):
                     notes.append(f"f{f:03d} {p['id']}/{region}: {type(e).__name__}: {str(e)[:100]}")
                     if os.environ.get("MODEL_TRACE"): traceback.print_exc()
         far = far_ids(S) if gs else ()
+        if AREA == "wd":                                       # south of the equator storms turn the other way: their spin counts as spin there too
+            for k in F:
+                if re.match(r"vort\d|hlcy\d", k): F[k] = F[k] * np.where(F[k].latitude < 0, -1, 1)[:, None]
         for g in gs:
             try:
                 nd = _grids.needs(g, PBYID); storms = sorted(F[nd[0]]) if isinstance(F.get(nd[0]), ByRegion) else [None]
@@ -3122,7 +3125,7 @@ def work(args):
                     b = _grids.make(g, F, PBYID.get(g[2:]) if g.startswith("x_") else None, normal, far=True)
                     if b: d = outroot / mid / "gridnh" / g; d.mkdir(parents=True, exist_ok=True); (d / f"{f:03d}.webp").write_bytes(b); done.append((g, "gridnh"))
                 for sid in storms if AREA or _draws("conus") else ():
-                    b = _grids.make(g, F, PBYID.get(g[2:]) if g.startswith("x_") else None, normal, sid); gn = f"{g}@{sid}" if sid else g
+                    b = _grids.make(g, F, PBYID.get(g[2:]) if g.startswith("x_") else None, normal, sid, far=AREA == "wd" and world_part(S, g)); gn = f"{g}@{sid}" if sid else g
                     if b:
                         d = outroot / mid / "grid" / gn; d.mkdir(parents=True, exist_ok=True)
                         (d / f"{f:03d}.webp").write_bytes(b); done.append((gn, "grid"))       # (not a picture; named like the frames so it is packed and cleaned up with them)
@@ -3198,7 +3201,7 @@ def model_params(S):
     keys |= {f"vort{l}" for l in VORT_LEVELS if f"u{l}" in keys and f"v{l}" in keys and f"z{l}" in keys}
     keys |= {k for k, ins in DYN.items() if all(x in keys for x in ins)}
     if S.id in MEM_SNOW: keys.add("snow_mem")                  # ensembles whose member snow totals are kept: member snowfall maps
-    if S.id in AVG_MODELS and not AREA: keys |= set(AVG_DAYS)
+    if S.id in AVG_MODELS and AREA in ("", "wd"): keys |= set(AVG_DAYS)
     if S.id in _chg.MODELS and not AREA: keys |= set(_chg.KEYS)              # newest run minus the last one
     if "snod" not in S.fields: keys.discard("snod_chg")
     if "tmax" not in S.fields: keys -= {"tmax24", "tmin24"}
@@ -3213,6 +3216,10 @@ FAR = {"gfs", "ifs", "gdps", "icon", "ukmo", "aifs", "aigfs", "gefs", "eps", "ge
 def far_ids(S):
     """Numbers for the whole hemisphere, from whoever draws its pictures: the global models."""
     return _grids.far_ids(model_params(S), STATE_PARAMS) if S.id in FAR and not AREA and _draws("nh") else set()
+
+def world_part(S, g):
+    """What the world files (scripts/areas.py) bring of these numbers: the southern half if the run already has the northern one, else the whole globe."""
+    return "south" if S.id in FAR and g in _grids.far_ids(model_params(S)) else "world"
 
 def _sig(run, ids):
     # run + map style only: adding a new map (like vorticity) must not throw away the hours already drawn for this run;
@@ -3257,6 +3264,7 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=Fal
     if not (PICTURES or AREA or _draws("conus")):                   # someone else makes the US numbers: only what the hemisphere's need is loaded
         far = far_ids(S); gids = [g for g in gids if g in far]; ids = [i for i in ids if far & set(_grids.ids([PBYID[i]]))]
     parts = 1
+    if AREA == "wd" and getattr(S, "ens", False): split = False      # every share would download all the members again
     if split and todo and np_ >= 2 * len(todo) and len(ids) > 8:
         chg = [i for i in ids if i.startswith("d_")]                # change maps stay in one share: they read the last run's records once, and need the totals too
         tot = [i for i in ids if any(k in _acc.KEYS + _acc.WEEK + tuple(AVG_DAYS) for k in PBYID[i]["need"])]; rest = [i for i in ids if i not in tot and i not in chg]
