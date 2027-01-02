@@ -168,6 +168,15 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - Test (project files, ai-blend/proof-test/, 180 evenings, July to December 2026, only reports in by then; the model retrained on runs before July): day 1 high / low miss 2.36 / 2.39 to 1.87 / 2.02 F, National Weather Service 1.96 / 2.12; day 2 2.58 / 2.47 to 2.06 / 2.13 (2.26 / 2.27). Holds in Aug to Oct and in Nov to Dec. Live scores still have to show it.
 - Rain at these towns is about 20% too heavy on average (Euro AI 8%), mostly light summer rain. Not changed: times 0.85 helps under 0.5 in but catches fewer 1 in+ days (day 1 score .488 to .478, day 2 .449 to .408).
 
+### Teleconnections: the Chart desk (Jan 2 2027)
+- Wyatt picked "Chart desk" from three mocks and asked for our own forecast in it, free to read (no Plus). `scripts/blend/tele.py` (workflow tele.yml, daily 08:50Z, about 3 minutes) writes aimodel/tele/live.json, track.json and {ours,GEFS,EPS,AIFS}_{day}.webp; `site/tele.js` draws it, called from `mjo()` in app.js. If live.json is missing the page shows NOAA's charts as before.
+- AO, NAO, PNA: weights on ERA5 heights learned (ridge, 80 patterns, 12 times of the year) from NOAA CPC's own daily values 1979 to 2022, in data/tele.npz. Unseen years 2013 to 2022: correlation .99, .96, .89 (PNA worst in summer). CPC's published recipe rebuilt by hand only gave .94, .83, .80. EPO and WPO: NOAA PSL's 500 mb boxes.
+- Ours = `shares()` (Euro AI ensemble most, EPS 25% and GEFS 10% fading out by day 15, single AIFS 15% to day 9) + `nudge()` (half the average miss of the last 3 days NOAA has measured, fading over 6 days). CPC's values come about 3 days late, the test counts with that.
+- Test, 546 runs Jul 2025 to Jan 2027 (data/tele-tests.json), smaller miss on days 1-5, 6-10, 11-15: GEFS 14, 14, 8%; EPS 6, 7, 4%; AIFS ensemble 5, 2, 0%. Jul to Dec 2025 alone the EPS was 3% better than ours on days 11-15. The mix was picked looking at 2026, so that year flatters it a little.
+- No gain: AIGEFS (10 members), GFS, learned weights by month, older runs, damping to normal, correcting for longer past misses.
+- The shading and the odds come from the test's real misses (`band`, `win`; winter and the rest of the year apart). track.json keeps the first forecast of every day; "Since it went live" shows by itself once 15 runs can be graded.
+- Training and test scripts: project files, ai-blend/teleconnections/.
+
 ### Stratosphere tab (Jan 2 2027)
 - `scripts/strat.py` (workflow strat.yml, from the 00Z and 12Z runs; each start makes only models with a newer finished run) writes R2 `strat/live.json` and `strat/{model}/{run}/{field}.bin` (gzip, one byte per point, 181 x 181 polar grid from 20N, 95W down). `site/strat.js` draws everything on canvases; `site/strat-geo.json` = coasts in the same grid. Test without storage: `python scripts/strat.py out/ gfs,eps`.
 - Normals (2000 to 2019) are in scripts/strat-clim.npz from NOAA's GEFS reanalysis (`strat_clim.py`); its wind reversals match the known warmings (2006, 2009, 2013, 2018, 2019).
