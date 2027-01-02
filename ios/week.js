@@ -10,10 +10,8 @@ let NEAR={};const nearN=c=>{const k=c.la+","+c.lo;if(NEAR[k])return NEAR[k];cons
   o.t=L.find(s=>s[3].some(d=>d[0]!=null));o.q=L.find(s=>s[3].some(d=>d[2]!=null));o.s=L.find(s=>s[3].some(d=>d[3]!=null));return NEAR[k]=o};
 const norm=(c,k)=>{const N=nearN(c),i=EXTRA.norm?EXTRA.norm.days.indexOf(k):-1,v=(s,j)=>s&&i>=0&&s[3][i]?s[3][i][j]:null;return{hi:v(N.t,0),lo:v(N.t,1),q:v(N.q,2),s:v(N.s,3)}},hasN=n=>n.hi!=null&&n.lo!=null;
 const inside=(x,y,R)=>{let c=false;for(const r of R)for(let i=0,j=r.length-1;i<r.length;j=i++){const[a,b]=r[i],[d,e]=r[j];if((b>y)!==(e>y)&&x<(d-a)*(y-b)/(e-b)+a)c=!c}return c};
-// a town on the coast or on a seam can sit just outside the smoothed shapes, which cover the whole country: take the nearest one within about 10 miles (same as olNear in site/outlooks.js)
-const nearBy=(x,y,L)=>{const kx=Math.cos(y*Math.PI/180);let best=null,bd=.15;for(const f of L)for(const r of f.r)for(let i=1;i<r.length;i++){const ax=(r[i-1][0]-x)*kx,ay=r[i-1][1]-y,dx=(r[i][0]-x)*kx-ax,dy=r[i][1]-y-ay,t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(ax+t*dx,ay+t*dy);if(d<bd){bd=d;best=f}}return best};
 // {k: Above, Below, Normal or "" (no lean), p: lowest chance of its band}
-const outlook=c=>{const O=EXTRA.ol,f=v=>{const L=O&&O["c814"+v];if(!L||!L.length)return null;const x=L.filter(q=>inside(c.lo,c.la,q.r)).sort((a,b)=>(b.p||0)-(a.p||0))[0]||nearBy(c.lo,c.la,L);return{k:x?x.k:"",p:x&&x.p||0,s:L[0].s,e:L[0].e}},t=f("t");
+const outlook=c=>{const O=EXTRA.ol,f=v=>{const L=O&&O["c814"+v];if(!L||!L.length)return null;const x=L.filter(q=>inside(c.lo,c.la,q.r)).sort((a,b)=>(b.p||0)-(a.p||0))[0];return{k:x?x.k:"",p:x&&x.p||0,s:L[0].s,e:L[0].e}},t=f("t");
   return t&&Date.parse(new Date(t.e))+864e5>Date.now()?{t,p:f("p")}:null};
 
 // ---- the days
