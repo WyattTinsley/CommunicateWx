@@ -22,5 +22,5 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11", cache: pip }
       - run: sudo apt-get update && sudo apt-get install -y libeccodes-dev
-      - run: pip install -r requirements.txt boto3
+      - run: pip install -c requirements-lock.txt -r requirements.txt boto3
       - run: python scripts/sound.py

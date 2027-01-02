@@ -39,6 +39,8 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - Visitor stats: Cloudflare Web Analytics (Cloudflare → Analytics & Logs → Web Analytics). Support: https://buymeacoffee.com/communicateweather.
 
 ## Testing
+- Every pip install in the workflows has `-c requirements-lock.txt` (exact versions; how to remake it is at its top). After adding a package or taking a Dependabot update, remake the file. The map server only installs when requirements.txt itself changes.
+- server/alerts.py only answers Cloudflare's addresses (`CLOUDFLARE`), so calling the server's own address directly never works. Plus backups: `srv/plus/{day}-{code}.bin`, 14 days (plus.py `tidy`).
 - **check.yml** runs on every pull request and on main: `scripts/checks/check_site.py` (scripts readable, .json whole, files there), Python names, the server and proof tests, the app still packs, and `scripts/checks/open_pages.js` (every page, desktop and phone, no script crashes). update.yml runs check_site.py before publishing: if the newest site files fail, it publishes the last version that passes and leaves an error on the run.
 - The site's script files share names across a page (forecast.js calls `next18` in app.js), so look in every file before deleting something that looks unused.
 - One-time probes were deleted Dec 30 2026 (23 files; get one back from git history). Names of deleted probes further down are history.
