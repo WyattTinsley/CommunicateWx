@@ -62,54 +62,154 @@ const OTABS_ALL=[
     tip:"Hurricane season runs June 1 to November 30 in the Atlantic. The cone shows where the center may go, not how big the storm is: impacts often reach well outside it.",
     src:["National Hurricane Center","https://www.nhc.noaa.gov/"]}],
   ["long","Long range",{lede:"The slow patterns that steer the weather weeks ahead."}]];
+/* ---------- The page itself (new look, Jan 2 2027): buttons that show today's risk, one big map we draw from the official shapes (data/ol.json), a town or tapped spot, and the forecasters' own words.
+   Winter, fronts and drought have no shapes, so they show the agencies' pictures in the same layout. If a day's shapes are missing, its official picture takes the map's place. ---------- */
+const OV_T=p=>p===0?"#a9b4bf":p>0?(p>=90?"#7d1410":p>=80?"#a51f17":p>=70?"#c8321f":p>=60?"#e0552c":p>=50?"#ee8142":p>=40?"#f6ab66":"#fbd3a0"):(p<=-70?"#173f86":p<=-60?"#1d4fa8":p<=-50?"#3b76cf":p<=-40?"#74a5e6":"#b3d0f5");
+const OV_P=p=>p===0?"#a9b4bf":p>0?(p>=70?"#0e6a35":p>=60?"#23904b":p>=50?"#4fb56c":p>=40?"#8ed39a":"#c8ecc8"):(p<=-60?"#6b4216":p<=-50?"#95601f":p<=-40?"#c08a45":"#e6c796");
+// Level of one shape: -1 = not in any. Fire: 0 = dry lightning only.
+const SPC_LV={TSTM:0,MRGL:1,SLGT:2,ENH:3,MDT:4,HIGH:5},ERO_LV={Marginal:1,Slight:2,Moderate:3,High:4};
+const fireLv=f=>{const x=`${f.k||""} ${f.n||""}`.toLowerCase();return /extreme/.test(x)?3:/dry|thunder|iso|sct|scatt/.test(x)?0:/crit/.test(x)?2:/elev/.test(x)?1:-1};
+const cpcLv=f=>f.k==="Normal"?0:(f.k==="Above"?1:-1)*(f.p||33);
+const OV={
+  severe:{k:["spc1","spc2","spc3"],lv:f=>SPC_LV[f.k]??-1,of:5,col:["#c1e9c1","#66a366","#ffe066","#ffa366","#e06666","#ee99ee"],nm:["Thunderstorms","Marginal","Slight","Enhanced","Moderate","High"],
+    about:["Not expected to be severe","Isolated severe storms","Scattered severe storms","Numerous severe storms","Widespread severe storms","A major outbreak"],none:"No thunderstorms expected",low:"Storms, not severe",empty:"No severe risk areas",
+    say:["No thunderstorms are expected WHEN","No severe storms are expected WHEN","Isolated severe storms are possible WHEN","Scattered severe storms are possible WHEN","Numerous severe storms are possible WHEN","Widespread severe storms are likely WHEN","A major severe weather outbreak is expected WHEN"],
+    haz:[["h_torn","Tornado"],["h_wind","Wind"],["h_hail","Hail"]],drawn:6},
+  rain:{k:["ero1","ero2","ero3","ero4","ero5"],lv:f=>ERO_LV[String(f.k||"").split(" ")[0]]??-1,of:4,col:[0,"#7fff00","#ffa500","#ff3b30","#ff4dff"],nm:[0,"Marginal","Slight","Moderate","High"],
+    about:[0,"5%+ chance, isolated flash floods","15%+ chance, scattered flash floods","40%+ chance, numerous flash floods","70%+ chance, widespread and severe"],none:"No flooding rain expected",empty:"No flood risk areas",
+    say:["No flooding rain is expected WHEN",0,"Isolated flash flooding is possible WHEN","Scattered flash flooding is possible WHEN","Numerous flash floods are likely WHEN","Widespread, severe flash flooding is expected WHEN"]},
+  fire:{k:["fire1","fire2","fire3"],lv:fireLv,of:3,col:["#c08040","#e8c199","#ff8c00","#ff00ff"],nm:["Dry thunderstorms","Elevated","Critical","Extremely critical"],
+    about:["Lightning with little rain can start fires","Fires could spread if they start","Fires can spread quickly","Any fire could grow out of control"],none:"No fire weather concern",low:"Dry lightning",empty:"No fire risk areas",
+    say:["No fire weather areas are drawn WHEN","Lightning with little rain could start fires WHEN","Any fire that starts could spread WHEN","Fires can spread quickly WHEN","Extremely dangerous fire weather is expected WHEN"],drawn:2},
+  temps:{k:["c610t","c814t"],lv:cpcLv,cpc:["warmer","colder"],c:OV_T,ramp:[-60,-50,-40,-33,0,33,40,50,60,70,80,90]},
+  precip:{k:["c610p","c814p"],lv:cpcLv,cpc:["wetter","drier"],c:OV_P,ramp:[-60,-50,-40,-33,0,33,40,50,60,70]}};
+const ovCol=(o,l)=>o.c?o.c(l):o.col[l];
+const olPath=rs=>rs.map(r=>"M"+r.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join("L")+"Z").join("");
 function outlooksPage(){
-  const OTABS=OTABS_ALL.filter(t=>t[0]!=="tropics");        // the tropics have their own tab now (Tropical, coming soon)
-  const nl=true;if(nl)OTABS.push(["town","Your town",{}]);
-  let tab=(location.hash.slice(1))||"severe";if(tab==="tropics"){location.replace("tropical.html");return}if(!OTABS.some(t=>t[0]===tab))tab="severe";
-  const bust="?t="+Math.floor(Date.now()/9e5),box=h("div"),tabs=h("div",{class:"tabs otabs",role:"tablist"});
-  if(nl)box.addEventListener("click",e=>{const t=e.target.closest(".nl-olside h3");if(t&&document.documentElement.classList.contains("phone"))t.parentElement.classList.toggle("nl-open")});
-  if(nl){box.className="nl-olbox";app.replaceChildren(h("div",{class:"nl-oltitle"},[h("h1",{text:"NWS Outlooks"}),h("p",{class:"lede",text:"The official forecasts from the National Weather Service's national centers, explained."})]),tabs,box)}
-  else app.replaceChildren(h("h1",{text:"NWS Outlooks"}),h("p",{class:"lede",text:"The official forecasts from the National Weather Service's national centers, explained: severe storms, flooding, snow and ice, fire weather, fronts and the weeks ahead. People make these, not a computer model on its own."}),tabs,box);
-  const PH=nl&&document.documentElement.classList.contains("phone"),SHORT={"Severe storms":"Severe","Rain & flooding":"Rain","Fire weather":"Fire","Fronts & hazards":"Fronts","Warm or cold ahead":"Warm/cold","Long range":"Long range"};
-  const shortCap=c=>c.replace(/^Today \((Day 1)\)$/,"$1").replace(/^Tomorrow \((Day 2)\)$/,"$1").replace(/^Today: chance of (a |large |damaging )?/,"").replace(/^./,x=>x.toUpperCase());
-  function draw(){tabs.replaceChildren(...OTABS.map(([k,n])=>h("button",{text:PH&&SHORT[n]||n,role:"tab","aria-selected":String(k===tab),"aria-current":k===tab?"true":false,onclick(){tab=k;history.replaceState(null,"","#"+k);draw()}})));
-    const [,name,o]=OTABS.find(t=>t[0]===tab);
-    if(tab==="town"){olTown(box,k=>{tab=k;history.replaceState(null,"","#"+k);draw();scrollTo({top:0,behavior:"smooth"})});return}
-    if(tab==="long"&&nl){const wk=`${CPC}WK34/gifs/WK34temp.gif`,bust2="?t="+Math.floor(Date.now()/9e5);
-      box.replaceChildren(h("p",{class:"nl-ollede",text:o.lede}),h("div",{class:"nl-ollong"},[["🌀","MJO","mjo.html","The tropical pulse: what it suggests for the next 2 to 6 weeks."],["🧭","Stratospheric warming","mjo.html#Stratosphere","Is the polar vortex about to break down? Maps, a 3D view and the chance of it from three ensembles."],["🔗","Teleconnections","mjo.html#Teleconnections","The AO, NAO and PNA: the big patterns that tilt the next few weeks warm or cold, wet or dry."],["🌊","ENSO: El Niño & La Niña","enso.html","Where the Pacific is headed and what that usually means for the season ahead."]].map(([ic,t,u,d])=>h("a",{href:u},[h("span",{class:"nl-lti",text:ic}),h("div",{},[h("b",{text:t+" ›"}),h("span",{text:d})])]))),
-        h("div",{class:"nl-ol34"},[h("figure",{class:"ol-fig"},[h("a",{href:wk,target:"_blank",rel:"noopener"},[h("img",{src:wk+bust2,alt:"Week 3-4 temperature outlook",loading:"lazy",onerror(){this.closest("figure").classList.add("ol-miss")}})]),h("figcaption",{text:"Furthest official outlook: weeks 3 and 4"})]),
-          h("div",{class:"ol-tip nl-oltip"},[h("h3",{text:"Good to know"}),h("p",{text:"Past about two weeks, nobody can forecast a single storm. These patterns tilt the odds for a whole stretch of weeks, warm or cold, wet or dry."})])]));return}
-    if(tab==="long"){box.replaceChildren(h("p",{class:"lede",text:o.lede}),h("div",{class:"tool-list ol-long"},[
-      h("a",{href:"mjo.html"},[h("b",{text:"MJO"}),h("span",{text:"The tropical pulse: what it suggests for the next 2 to 6 weeks."})]),
-      h("a",{href:"mjo.html#Stratosphere"},[h("b",{text:"Stratospheric warming"}),h("span",{text:"Is the polar vortex about to break down? Maps, a 3D view and the chance of it from three ensembles."})]),
-      h("a",{href:"mjo.html#Teleconnections"},[h("b",{text:"Teleconnections"}),h("span",{text:"The AO, NAO and PNA: the big patterns that tilt the next few weeks warm or cold, wet or dry."})]),
-      h("a",{href:"mjo.html#ENSO"},[h("b",{text:"ENSO: El Niño & La Niña"}),h("span",{text:"Where the Pacific is headed and what that usually means for the season ahead."})])]));return}
-    const imgs=nl?o.imgs.slice(0,6):o.imgs,extra=nl?o.imgs.slice(6):[];
-    const grid=h("div",{class:"ol-grid"},imgs.map(([u,cap])=>h("figure",{class:"ol-fig"},[h("a",{href:u,target:"_blank",rel:"noopener"},[h("img",{src:u+bust,alt:cap,loading:"lazy",onerror(){this.closest("figure").classList.add("ol-miss")}})]),h("figcaption",{text:cap})])));
-    const key=o.key?h("div",{class:"ol-key"},[h("h3",{text:o.keyTitle||"What the colors mean"}),h("ul",{},o.key.map(([c,n,t])=>h("li",{},[h("i",{style:"background:"+c}),h("b",{text:n}),h("span",{text:" "+t})])))]):null;
-    const storms=tab==="tropics"?h("div",{class:"ol-storms"}):null;
-    let dtabs=null;if(PH&&imgs.length>1){const figs=[...grid.children];let on=0;dtabs=h("div",{class:"nl-oldays"});
-      const pick=i=>{on=i;figs.forEach((f,j)=>f.classList.toggle("nl-on",j===i));dtabs.querySelectorAll("button").forEach((b,j)=>b.setAttribute("aria-pressed",String(j===i)))};
-      dtabs.append(...imgs.map(([,c],i)=>h("button",{text:shortCap(c),onclick(){pick(i)}})));grid.classList.add("nl-one");pick(0)}
-    if(nl){box.replaceChildren(h("p",{class:"nl-ollede",text:o.lede}),...(dtabs?[dtabs]:[]),grid,h("div",{class:"nl-olside"},[...(key?[key]:[]),h("div",{class:"ol-tip nl-oltip"},[h("h3",{text:"Good to know"}),h("p",{text:o.tip}),h("small",{},["Source: ",h("a",{href:o.src[1],target:"_blank",rel:"noopener",text:o.src[0]}),". Tap a map for full size."])])]),
-      ...(extra.length?[h("div",{class:"nl-olextra"},[h("span",{text:"Also on this tab:"}),...extra.map(([u,cap])=>h("a",{href:u,target:"_blank",rel:"noopener",text:cap}))])]:[]));return}
-    box.replaceChildren(h("p",{class:"lede",text:o.lede}),...(storms?[storms]:[]),grid,...(key?[key]:[]),h("p",{class:"ol-tip"},[h("b",{text:"Good to know: "}),o.tip]),
-      h("p",{class:"note"},["Source: ",h("a",{href:o.src[1],target:"_blank",rel:"noopener",text:o.src[0]}),". Images update on NOAA's schedule; tap one for full size."]));
-    if(storms)fetch("data/tropics.json?t="+Math.floor(Date.now()/3e5)).then(r=>r.json()).then(j=>{const S=j.activeStorms||[];
-      if(!S.length){storms.replaceChildren(h("p",{class:"al-none",text:"No active tropical storms or hurricanes right now."}));return}
-      storms.replaceChildren(h("h3",{text:"Active storms"}),...S.map(s=>{const bas=(s.id||"").slice(0,2).toLowerCase(),num=(s.id||"").slice(2,4),dir={al:"AT",ep:"EP",cp:"CP"}[bas]||"AT",
-        cone=`${NHC}storm_graphics/${dir}${num}/${(s.id||"").toUpperCase()}_5day_cone_with_line_and_wind.png`;
-        return h("div",{class:"ol-storm"},[h("img",{src:cone+bust,alt:"Forecast cone for "+s.name,loading:"lazy",onerror(){this.remove()}}),
-          h("div",{},[h("b",{text:`${s.classification==="HU"?"Hurricane":s.classification==="TS"?"Tropical Storm":s.classification==="TD"?"Tropical Depression":"Storm"} ${s.name}`}),
-            h("div",{text:[s.intensity?`Winds ${Math.round(s.intensity*1.15)} mph`:"",s.pressure?`${s.pressure} mb`:"",s.movementDir!=null&&s.movementSpeed!=null?`moving ${["N","NE","E","SE","S","SW","W","NW"][Math.round(s.movementDir/45)%8]} at ${Math.round(s.movementSpeed*1.15)} mph`:""].filter(Boolean).join(" · ")}),
-            ...(s.publicAdvisory&&s.publicAdvisory.url?[h("a",{href:s.publicAdvisory.url,target:"_blank",rel:"noopener",text:"Latest advisory →"})]:[])])])}))}).catch(()=>storms.remove())}
+  const Q=Object.fromEntries(OTABS_ALL.map(([k,n,o])=>[k,{n,...o}])),T3=Q.temps.imgs;
+  Q.temps={...Q.temps,n:"Warm or cold",lede:"The Climate Prediction Center's odds of a warmer or colder stretch than normal.",imgs:T3.filter(i=>/^Temp/.test(i[1])),tip:"These are odds, not temperatures. 60% warmer than normal still leaves a 40% chance that it isn't."};
+  Q.precip={...Q.temps,n:"Wet or dry",lede:"The Climate Prediction Center's odds of a wetter or drier stretch than normal.",imgs:T3.filter(i=>/^Prec/.test(i[1])),tip:"These are odds, not rain amounts. They cover the whole stretch of days, so a wet outlook can still include dry days."};
+  Q.town={n:"All outlooks for your town"};
+  // the flood pictures come after the rain totals in the list above
+  Q.rain.imgs=[...Q.rain.imgs.slice(4),...Q.rain.imgs.slice(0,4)];
+  const MAIN=["severe","rain","winter","fire","temps","precip"],ALSO=["fronts","drought","long","town"];
+  let tab=location.hash.slice(1)||"severe";if(tab==="tropics"){location.replace("tropical.html");return}if(!Q[tab]||tab==="tropics")tab="severe";
+  let day=0,haz="",pic=0,spot=null,town=null,OL=null,GEO=null,ready=false;
+  const bust="?t="+Math.floor(Date.now()/9e5),tabs=h("div",{class:"ov-tabs",role:"tablist","aria-label":"Outlooks"}),also=h("div",{class:"ov-also"}),box=h("div",{class:"ov-box"});
+  app.replaceChildren(h("div",{class:"ov-title"},[h("h1",{text:"NWS Outlooks"}),h("p",{text:"What the National Weather Service's national centers expect, in plain English."})]),tabs,also,box);
+  const go=k=>{tab=k;day=0;haz="";pic=0;history.replaceState(null,"","#"+k);draw()};
+  addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(Q[k]&&k!=="tropics"&&k!==tab)go(k)});
+
+  // ---- shapes on our map
+  const PX={};                                                  // each day's shapes on the map: [{l: level, r: rings in map pixels, b: bounds}], mildest first
+  const proj=(lo,la)=>{const r=Math.PI/180,s0=Math.sin(29.5*r),n=(s0+Math.sin(45.5*r))/2,R=Math.sqrt(1+s0*(2*n-s0)-2*n*Math.sin(la*r))/n,t=n*(lo+96)*r,[k,tx,ty]=GEO.p;return[tx+k*R*Math.sin(t),ty+k*R*Math.cos(t)]};
+  const inUS=(lo,la)=>lo>-130&&lo<-60&&la>22&&la<52,o=()=>OV[tab];
+  const px=k=>PX[k]||(PX[k]=(OL[k]||[]).map(f=>{const r=f.r.filter(r=>r.every(p=>inUS(p[0],p[1]))).map(r=>r.map(p=>proj(p[0],p[1]))),X=r.flatMap(q=>q.map(p=>p[0])),Y=r.flatMap(q=>q.map(p=>p[1]));
+    return{l:/^h_/.test(k)?Math.round(parseFloat(f.k)*100)||0:Object.values(OV).find(q=>q.k.includes(k)).lv(f),r,b:[Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)]}}).filter(f=>f.r.length).sort((a,b)=>Math.abs(a.l)-Math.abs(b.l)));
+  const best=L=>L.reduce((m,f)=>m===null||Math.abs(f.l)>Math.abs(m.l)?f:m,null),have=k=>!!(GEO&&OL&&OL[k]),top=k=>have(k)?px(k).reduce((m,f)=>Math.max(m,f.l),-1):null;
+  let CELLS=null;const cells=()=>{if(CELLS)return CELLS;CELLS=[];const S=GEO.cell;GEO.cells.forEach((row,j)=>{let x=0;row.split(" ").forEach(t=>{const[a,n]=t.split(".");for(let i=0;i<+n;i++,x++)if(a!=="")CELLS.push([x*S+S/2,j*S+S/2,parseInt(a,36)])})});return CELLS};
+  // for every map square in the lower 48: the level it is in (or null)
+  const LV={},levels=k=>LV[k]||(LV[k]=cells().map(([x,y])=>{const f=best(px(k).filter(f=>x>=f.b[0]&&x<=f.b[2]&&y>=f.b[1]&&y<=f.b[3]&&olInside([x,y],f.r)));return f?f.l:null}));
+  const statesAt=(k,ok)=>{const n={};levels(k).forEach((l,i)=>{if(l!==null&&ok(l)){const s=GEO.names[cells()[i][2]];n[s]=(n[s]||0)+1}});return Object.entries(n).sort((a,b)=>b[1]-a[1]).map(e=>e[0])};
+  const list=(L,max=5)=>{const A=L.length>max?[...L.slice(0,max),`${L.length-max} more state${L.length-max>1?"s":""}`]:L;return A.length<2?A.join(""):A.slice(0,-1).join(", ")+" and "+A.at(-1)};
+  const parts=(L,max)=>L.length?`parts of ${list(L,max)}`:"a small area";
+
+  // ---- words
+  const tx=k=>(OL&&OL.tx&&OL.tx[k])||null,clock=d=>d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}).replace(":00",""),wday=d=>d.toLocaleDateString("en-US",{weekday:"long"});
+  const dayEnd=i=>{const e=tx(o().k[0])?.end;return e?new Date(Date.parse(e)+i*864e5):null};
+  function dayName(i){if(o().cpc){const f=(OL&&OL[o().k[i]]||[])[0],d=(t,m)=>new Date(t).toLocaleDateString("en-US",{timeZone:"UTC",...(m?{month:"long"}:{}),day:"numeric"});
+      if(!f||!f.s||!f.e)return i?"8 to 14 days":"6 to 10 days";return`${d(f.s,1)} to ${d(f.e,new Date(f.s).getUTCMonth()!==new Date(f.e).getUTCMonth())}`}
+    const e=dayEnd(i);if(!e)return["Today","Tomorrow","Day 3","Day 4","Day 5"][i];const st=new Date(+e-864e5),now=new Date();
+    return i===0&&e>now?(st.toDateString()===now.toDateString()||st>now?"Today":"Tonight"):wday(st)}
+  const when=i=>{const n=dayName(i);return/^To|^Day/.test(n)?n.toLowerCase().replace("day ","on day "):n};
+  const pc=(k,ok)=>{const L=levels(k);return L.filter(l=>l!==null&&ok(l)).length/L.length};
+  function cpcSay(k){const[u,d]=o2(k).cpc,w=pc(k,l=>l>0),c=pc(k,l=>l<0),C=x=>x[0].toUpperCase()+x.slice(1);
+    const big=(x,p)=>p>=.99?`${C(x)} than normal is favored across the lower 48`:`${C(x)} than normal is favored for most of the country`;
+    return w>=.5?big(u,w):c>=.5?big(d,c):w>=.2&&c>=.2?`Some of the country leans ${u}, some leans ${d}`:w>=.2?`Part of the country leans ${u} than normal`:c>=.2?`Part of the country leans ${d} than normal`:"Most of the country has no strong lean"}
+  const o2=k=>Object.values(OV).find(q=>q.k.includes(k));
+  function cpcSub(k){const[u,d]=o2(k).cpc,out=[];for(const[w,sg]of[[u,1],[d,-1]]){const m=levels(k).reduce((a,l)=>l===null?a:Math.max(a,l*sg),0);if(m>=40)out.push(`Best odds of ${w}, ${m}% or more: ${parts(statesAt(k,l=>l*sg===m),4)}.`)}return out.join(" ")||"The odds are close to even everywhere."}
+  function tileText(k){const q=OV[k];if(k==="winter")return["Chances of snow and ice"];if(!ready)return["Loading…"];if(!q||!GEO||!have(q.k[0]))return["See the official maps"];
+    if(q.cpc){const s=cpcSay(q.k[0]).toLowerCase(),[u,d]=q.cpc,C=x=>x[0].toUpperCase()+x.slice(1);return[/^some/.test(s)?`${C(u)} and ${d} areas`:/^most/.test(s)?"No strong lean":`${/^part/.test(s)?"Partly":"Mostly"} ${s.includes(u)?u:d}`]}
+    const e=tx(q.k[0])?.end;if(e&&Date.parse(e)<Date.now())return["Waiting for the new outlook"];
+    const l=top(q.k[0]);return l<1?[l===0?q.low:"No risk today",0]:[`Level ${l} of ${q.of}, ${q.nm[l]}`,l]}
+
+  // ---- the map
+  const SV=(k,big,label)=>{const q=o(),hz=/^h_/.test(k),t=h("div",{class:big?"ov-svg":"ov-th"});      // every piece is our own file or a number, never outside text
+    t.innerHTML=`<svg viewBox="0 0 ${GEO.w} ${GEO.h}" ${big?'role="img"':'aria-hidden="true"'}>${big?`<path class="ov-land" d="${GEO.land}"/>`:""}<path class="ov-us" d="${GEO.us}"/><g clip-path="url(#ov-clip)">${px(k).filter(f=>hz||q.cpc||f.l>=0).map(f=>`<path class="ov-a" fill="${hz?hzCol(k,f.l):ovCol(q,f.l)}" d="${olPath(f.r)}"/>`).join("")}</g><path class="ov-st" d="${GEO.st}"/></svg>`;
+    if(label)t.firstChild.setAttribute("aria-label",label);return t};
+  const hzCol=(k,p)=>k==="h_torn"?(p>=30?"#ff80ff":p>=15?"#ff8080":p>=10?"#ffe066":p>=5?"#c5a392":"#79ba7a"):(p>=60?"#aa80ff":p>=45?"#ff80ff":p>=30?"#ff8080":p>=15?"#ffe066":"#dcb29d");
+  const clip=()=>{if(document.getElementById("ov-clip"))return;const d=h("div",{class:"ov-defs","aria-hidden":"true"});d.innerHTML=`<svg width="0" height="0"><clipPath id="ov-clip"><path d="${GEO.us}"/></clipPath></svg>`;document.body.append(d)};
+  const img=(u,cap,cls)=>h("figure",{class:cls},[h("a",{href:u,target:"_blank",rel:"noopener"},[h("img",{src:u+bust,alt:cap,loading:"lazy",onerror(){this.closest("figure").classList.add("ol-miss")}})]),...(cls==="ol-fig"?[h("figcaption",{text:cap})]:[])]);
+  const pin=()=>{const m=box.querySelector(".ov-in");if(!m||!GEO)return;m.querySelector(".ov-pin")?.remove();const p=spot||(town&&inUS(town.lon,town.lat)&&!/^(AK|HI)$/.test(town.st)?proj(town.lon,town.lat):null);if(!p)return;
+    const e=h("i",{class:"ov-pin",style:`left:${p[0]/GEO.w*100}%;top:${p[1]/GEO.h*100}%`});e.innerHTML='<svg viewBox="0 0 24 31" aria-hidden="true"><path d="M12 1a11 11 0 0 0-11 11c0 8 11 18 11 18s11-10 11-18A11 11 0 0 0 12 1Z" fill="#dc3325" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#fff"/></svg>';m.append(e)};
+
+  // ---- your town, or the spot tapped on the map
+  const TC=h("div",{class:"ov-card ov-town"}),th=h("h3",{text:"Your town"}),tn=h("div",{class:"ov-tn"}),ans=h("div",{class:"ov-ans","aria-live":"polite"}),pickBox=h("div",{class:"ov-pick"});TC.append(th,tn,pickBox,ans);
+  let pickOpen=false;
+  (async()=>{const X=olTowns();if(!X)return;const set=async id=>{let a=withPlace(X.all.find(x=>x.id===id));if(!a)return;if(a.lat==null)try{const q=(await X.loadState(a.st))[id];a={...a,lat:q.lat,lon:q.lon}}catch(e){return}town={id,n:a.place?a.n:`${a.n}, ${a.st}`,st:a.place?a.place.st||a.st:a.st,lat:a.lat,lon:a.lon};spot=null;pickOpen=false;answer();pin()};
+    pickBox.append(townPicker(X.all,savedAp(),id=>{try{localStorage.setItem("meteoAirport",id)}catch(e){}set(id)},X.loadState,true).el);const a=savedAp();if(X.all.some(x=>x.id===a))await set(a);answer()})();
+  function answer(){const q=o(),who=spot?"Spot you tapped":town?town.n:"";
+    tn.replaceChildren(...(who?[h("b",{text:who}),h("button",{class:"ov-b",text:spot&&town?"Back to my town":pickOpen?"Close":town?"Change town":"Pick my town",onclick(){if(spot&&town){spot=null;answer();pin()}else{pickOpen=!pickOpen;answer()}}})]:[]));
+    pickBox.hidden=!!(who&&!pickOpen);ans.replaceChildren();
+    if(tab==="winter"&&(town&&!spot)){const me=town,ul=h("ul",{class:"ov-rows"},[h("li",{text:"Checking…"})]);ans.append(ul);winterRows(me.lat,me.lon).then(W=>{if(town===me)ul.replaceChildren(...W.map((v,i)=>h("li",{},[h("i",{style:"background:"+v.c}),h("span",{text:["Today","Tomorrow",wday(new Date(Date.now()+2*864e5))][i]}),h("b",{text:v.t})])))}).catch(()=>ul.replaceChildren(h("li",{text:"The local forecast isn't available right now."})));return}
+    if(!q||!who||!ready)return;const k=haz||q.k[day];let c="#9fb0c0",t;
+    if(!OL[k])t="Not available right now";
+    else{const L=spot?px(k):OL[k].map(f=>({l:haz?Math.round(parseFloat(f.k)*100)||0:q.lv(f),r:f.r})),p=spot||[town.lon,town.lat];let f=best(L.filter(f=>olInside(p,f.r)));if(!f&&q.cpc)f=spot?olNear(p,L,1,3.2):olNear(p,L);
+      if(haz){const n=q.haz.find(z=>z[0]===haz)[1].toLowerCase();t=f?`${f.l}% ${n} chance`:`No ${n} risk area here`;if(f)c=hzCol(k,f.l)}
+      else if(q.cpc){if(f&&f.l){t=`Leaning ${q.cpc[f.l>0?0:1]} (${Math.abs(f.l)}% chance)`;c=q.c(f.l)}else t=f?"Near normal":"Outside this outlook's map"}
+      else if(f&&f.l>=0){t=f.l?`Level ${f.l} of ${q.of}: ${q.nm[f.l]}`:q.nm[0]+" possible";t=t.replace("Dry thunderstorms possible","Dry lightning possible");c=q.col[f.l]}else t=q.none}
+    ans.append(h("div",{class:"ov-a1"},[h("i",{style:"background:"+c}),h("div",{},[h("b",{text:t}),h("span",{text:dayName(day)})])]),...(box.querySelector(".ov-svg")?[h("p",{class:"ov-hint",text:"Or tap anywhere on the map to check that spot."})]:[]))}
+
+  const card=(t,kids,cls="")=>h("section",{class:"ov-card "+cls},[h("h3",{text:t}),...kids]);
+  const src=()=>{const q=Q[tab];return h("a",{href:q.src[1],target:"_blank",rel:"noopener",text:"See the official maps"})};
+  const more=L=>L.length?h("section",{class:"ov-more"},[h("h2",{text:"More official maps"}),h("div",{class:"ol-grid"},L.map(([u,c])=>img(u,c,"ol-fig")))]):null;
+  const thumbs=(n,sel,mk,name,sub,pick)=>h("div",{class:"ov-days ov-n"+Math.min(n,6)},Array.from({length:n},(_,i)=>h("button",{"aria-pressed":String(i===sel),"data-i":i,onclick(){pick(i);draw();box.querySelector(`.ov-days [data-i="${i}"]`)?.focus({preventScroll:true})}},[mk(i),h("div",{},[h("b",{text:name(i)}),...(sub(i)?[h("span",{text:sub(i)})]:[])])])));
+  // the agencies' own pictures in the same layout
+  function picPage(q){const L=q.imgs,main=h("section",{class:"ov-card ov-main"},[h("div",{class:"ov-head"},[h("h2",{text:L[pic][1]}),h("p",{text:q.lede})]),img(L[pic][0],L[pic][1],"ov-pic"),
+      ...(L.length>1?[thumbs(L.length,pic,i=>h("div",{class:"ov-th"},[h("img",{src:L[i][0]+bust,alt:"",loading:"lazy",onerror(){this.remove()}})]),i=>L[i][1],()=>"",i=>pic=i)]:[])]);
+    const key=q.key?card(q.keyTitle||"What the colors mean",[h("ul",{class:"ov-lad"},q.key.map(([c,n,t])=>h("li",{},[h("i",{style:"background:"+c}),h("div",{},[h("b",{text:n}),h("span",{text:t})])])))]):null;
+    return[main,h("aside",{class:"ov-side"},[...(tab==="winter"?[TC]:[]),...(key?[key]:[]),card("Good to know",[h("p",{text:q.tip}),h("p",{class:"ov-src"},[q.src[0]+". ",src()])])])]}
+  function mapPage(q){const v=o(),K=v.k.filter((k,i)=>i<(v.cpc?2:3)||have(k));if(day>=K.length)day=0;const k=K[day],t=top(k),x=tx(k),L=GEO&&have(k);
+    let title,sub="";const e=v.cpc?null:dayEnd(day),now=new Date();
+    if(!L){title=q.imgs[Math.min(day,q.imgs.length-1)][1];sub="Our own map isn't available right now, so this is the official one."}
+    else if(v.cpc){title=cpcSay(k);sub=cpcSub(k)}
+    else{title=(v.say[t+1]||v.say[0]).replace("WHEN",when(day));const m=t>0?statesAt(k,l=>l===t):t===0?statesAt(k,l=>l===0):[];
+      if(t>0)sub=`${v.of>3||t>1?"Highest risk":"At risk"}: ${parts(m)}. `;else if(t===0)sub=`${tab==="fire"?"Dry lightning":"Ordinary thunderstorms"} possible in ${parts(m)}. `;
+      if(e)sub+=e<now?`This outlook ended ${clock(e)} ${wday(e)}. The next one isn't in yet.`:day===0?`Good through ${clock(e)} ${wday(e)}.`:`${clock(new Date(+e-864e5))} ${wday(new Date(+e-864e5))} to ${clock(e)} ${wday(e)}.`}
+    let mp;if(L){const hk=haz&&have(haz)?haz:k,ht=haz&&have(haz)?Math.max(0,...px(haz).map(f=>f.l)):0;const inn=h("div",{class:"ov-in",onclick(ev){const r=this.querySelector("svg").getBoundingClientRect(),a=(ev.clientX-r.left)/r.width*GEO.w,b=(ev.clientY-r.top)/r.height*GEO.h;if(a<0||b<0||a>GEO.w||b>GEO.h)return;spot=[a,b];answer();pin()}},[SV(hk,true,title)]);mp=h("div",{class:"ov-map"},[inn]);
+      const F=px(hk).filter(f=>haz?f.l===ht:!v.cpc&&t>0&&f.l===t),R=F.flatMap(f=>f.r).filter(r=>r.some(p=>p[0]>0&&p[0]<GEO.w)).map(r=>{const X=r.map(p=>p[0]),Y=r.map(p=>p[1]);return[Math.min(...X),Math.max(...X),Math.min(...Y),Math.max(...Y)]}).sort((a,b)=>(b[1]-b[0])*(b[3]-b[2])-(a[1]-a[0])*(a[3]-a[2]))[0];
+      if(R)inn.append(h("span",{class:"ov-tag",style:`left:${Math.min(90,Math.max(10,(R[0]+R[1])/2/GEO.w*100))}%;top:${Math.min(94,Math.max(6,(R[3]-R[2]<90?(R[2]>60?R[2]-24:R[3]+24):(R[2]+R[3])/2)/GEO.h*100))}%`,text:haz?`${ht}% ${v.haz.find(z=>z[0]===haz)[1].toLowerCase()}`:v.nm[t]}));
+      else if(!v.cpc&&(haz||t<1))inn.append(h("span",{class:"ov-none",text:haz?"No risk area":v.empty}));
+      if(v.haz&&day===0&&v.haz.some(z=>have(z[0])))mp.append(h("div",{class:"ov-haz"},[["",t>0?"All":"Overall"],...v.haz.filter(z=>have(z[0]))].map(([z,n])=>{const m=z?Math.max(0,...px(z).map(f=>f.l)):0;return h("button",{class:"ov-b","aria-pressed":String(haz===z),"data-z":z,text:z?`${n} ${m?m+"%":"none"}`:n,onclick(){haz=z;draw();box.querySelector(`[data-z="${z}"]`)?.focus({preventScroll:true})}})})))}
+    else mp=img(...q.imgs[Math.min(day,q.imgs.length-1)],"ov-pic");
+    const tt=i=>{const a=top(K[i]);return v.cpc?"":a===null?"Not available":a<0?"No risk":a===0?v.low:`Level ${a} of ${v.of}`};
+    const days=GEO&&OL?thumbs(K.length,day,i=>have(K[i])?SV(K[i]):h("div",{class:"ov-th"}),dayName,tt,i=>{day=i;haz=""}):null;
+    let ahead=null;if(L&&!v.cpc&&day===0){const A=K.map(top),m=Math.max(...A.slice(1).map(a=>a??-1)),i=A.indexOf(m,1);if(m>Math.max(1,t))ahead=h("button",{class:"ov-ahead",onclick(){day=i;haz="";draw();box.scrollIntoView({block:"start"})}},[h("b",{text:`Bigger risk ahead: Level ${m} of ${v.of} ${when(i)}`}),h("span",{text:(s=>s[0].toUpperCase()+s.slice(1))(parts(statesAt(K[i],l=>l===m)))+"."})])}
+    const key=v.cpc?card("What the colors mean",[h("div",{class:"ov-ramp"},v.ramp.map(r=>h("i",{style:"background:"+v.c(r)}))),h("div",{class:"ov-rl"},[h("span",{text:v.cpc[1][0].toUpperCase()+v.cpc[1].slice(1)+" favored"}),h("span",{text:"Near normal"}),h("span",{text:v.cpc[0][0].toUpperCase()+v.cpc[0].slice(1)+" favored"})]),h("p",{text:"Darker means forecasters are more confident."})])
+      :card("Risk levels",[h("ul",{class:"ov-lad"},v.nm.map((n,i)=>n?h("li",{class:L&&i===t&&t>0?"ov-now":""},[h("i",{style:"background:"+v.col[i]}),h("div",{},[...(L&&i===t&&t>0?[h("em",{text:"Highest "+when(day)})]:[]),h("b",{text:i?`${i} ${n}`:n}),h("span",{text:v.about[i]})])]):null).filter(Boolean).reverse())]);
+    const at=x&&x.at?new Date(x.at):null,chk=OL&&OL.at?new Date(OL.at):null,credit=h("p",{class:"ov-src"},[`${q.src[0]}. `,...(at?[`Issued ${clock(at)} ${wday(at)}. `]:chk?[`Checked ${clock(chk)}. `]:[]),src()]);
+    return[h("section",{class:"ov-card ov-main"},[h("div",{class:"ov-head"},[h("h2",{text:title}),h("p",{text:sub})]),mp,...(days?[days]:[]),...(ahead?[ahead]:[])]),
+      h("aside",{class:"ov-side"},[TC,key,...(x&&x.q?[card("In the forecasters' words",[h("blockquote",{text:`“${x.q}”`}),credit])]:[]),card("Good to know",[h("p",{text:q.tip}),...(x&&x.q?[]:[credit])])])]}
+  function longPage(){const wk=`${CPC}WK34/gifs/WK34temp.gif`;return[h("p",{class:"nl-ollede",text:Q.long.lede}),h("div",{class:"nl-ollong"},[["🌀","MJO","mjo.html","The tropical pulse: what it suggests for the next 2 to 6 weeks."],["🧭","Stratospheric warming","mjo.html#Stratosphere","Is the polar vortex about to break down? Maps, a 3D view and the chance of it from three ensembles."],["🔗","Teleconnections","mjo.html#Teleconnections","The AO, NAO and PNA: the big patterns that tilt the next few weeks warm or cold, wet or dry."],["🌊","ENSO: El Niño & La Niña","enso.html","Where the Pacific is headed and what that usually means for the season ahead."]].map(([ic,t,u,d])=>h("a",{href:u},[h("span",{class:"nl-lti",text:ic}),h("div",{},[h("b",{text:t+" ›"}),h("span",{text:d})])]))),h("div",{class:"nl-ol34"},[img(wk,"Furthest official outlook: weeks 3 and 4","ol-fig"),
+      h("div",{class:"ol-tip nl-oltip"},[h("h3",{text:"Good to know"}),h("p",{text:"Past about two weeks, nobody can forecast a single storm. These patterns tilt the odds for a whole stretch of weeks, warm or cold, wet or dry."})])])]}
+  function draw(){
+    const was=document.activeElement?.dataset?.k;
+    tabs.replaceChildren(...MAIN.map(k=>{const[t,l]=tileText(k),q=OV[k];return h("button",{role:"tab","data-k":k,"aria-selected":String(k===tab),onclick(){go(k)}},[h("b",{text:Q[k].n}),h("span",{text:t}),...(l!=null?[h("div",{class:"ov-pips","aria-hidden":"true"},Array.from({length:q.of},(_,i)=>h("i",i<l?{class:"on",style:`--c:${q.col[l]}`}:{})))]:[])])}));
+    also.replaceChildren(h("span",{text:"Also:"}),...ALSO.map(k=>h("button",{class:"ov-b","data-k":k,"aria-pressed":String(k===tab),text:Q[k].n,onclick(){go(k)}})));
+    if(was)app.querySelector(`[data-k="${was}"]`)?.focus({preventScroll:true});
+    if(tab==="town"||tab==="long"){box.className="nl-olbox";if(tab==="town")olTown(box,k=>{go(k);scrollTo({top:0,behavior:"smooth"})});else box.replaceChildren(...longPage());return}
+    box.className="ov-box";const q=Q[tab],v=OV[tab];
+    if(v&&!ready){box.replaceChildren(h("p",{class:"note",text:"Loading the outlooks…"}));return}
+    const rest=v?more(q.imgs.slice(v.drawn||(v.cpc?2:3))):null;
+    box.replaceChildren(h("div",{class:"ov-two"},v?mapPage(q):picPage(q)),...(rest?[rest]:[]));answer();if(v&&GEO)pin()}
   draw();
+  Promise.all([fetch("data/ol.json"+bust),fetch("mapgeo/us48.json?v=1")].map(p=>p.then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>null))).then(([a,b])=>{OL=a||{};GEO=b;ready=true;if(GEO)clip();draw()});
 }
 // New look: every outlook for one town, in plain words. Shapes come from data/ol.json (built from SPC, WPC and CPC every 15 minutes).
 function olInside(pt,rings){let c=false;const[x,y]=pt;for(const r of rings)for(let i=0,j=r.length-1;i<r.length;j=i++){const[xi,yi]=r[i],[xj,yj]=r[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
 // The Climate Prediction Center's shapes cover the whole country, but they are smoothed, so a town on the coast or on a seam can sit just outside all of them (Boston did).
 // Such a town takes the nearest shape within about 10 miles.
-function olNear([x,y],L){const kx=Math.cos(y*Math.PI/180);let best=null,bd=.15;for(const f of L)for(const r of f.r)for(let i=1;i<r.length;i++){
+function olNear([x,y],L,kx=Math.cos(y*Math.PI/180),bd=.15){let best=null;for(const f of L)for(const r of f.r)for(let i=1;i<r.length;i++){
   const ax=(r[i-1][0]-x)*kx,ay=r[i-1][1]-y,dx=(r[i][0]-x)*kx-ax,dy=r[i][1]-y-ay,t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(ax+t*dx,ay+t*dy);if(d<bd){bd=d;best=f}}return best}
 // Snow and ice for the town, day by day, from the local National Weather Service office's own forecast grid (api.weather.gov)
 async function winterRows(lat,lon,a){
@@ -120,12 +220,13 @@ async function winterRows(lat,lon,a){
   const sn=sum("snowfallAmount"),ic=sum("iceAccumulation");
   return D.map((_,i)=>{const s=sn[i],z=ic[i],ice=z>=.01?`ice ${z<.1?"under 0.1":z.toFixed(1)} in`:"",r=s<.1?"":s<1?"under 1 in of snow":s<2?"about 1 in of snow":`about ${Math.round(s)} in of snow`;
     return{t:r||ice?(x=>x[0].toUpperCase()+x.slice(1))([r,ice].filter(Boolean).join(", ")):"No snow or ice expected",c:z>=.25?"#c400c4":z>=.01?"#d8438f":s>=6?"#1b3f9c":s>=1?"#2467c9":s>=.1?"#6fa8e8":"#8aa0b3"}})}
+// every town with model data, and how to load a state's towns
+function olTowns(){const D=((typeof M!=="undefined"&&M.models)||[]).filter(m=>m.meteo&&m.meteo.length)[0];
+  return D?{all:D.meteo.flatMap(s=>s.airports.map(a=>({...a,st:s.st,sn:s.name}))),loadState:st=>fetch(`${D.mbase||"data/meteo/"+D.id}/${st}.json?t=${encodeURIComponent(D.v||"")}`).then(r=>r.json()).then(X=>X.airports)}:null}
 async function olTown(box,goTab){
-  const DET=((typeof M!=="undefined"&&M.models)||[]).filter(m=>m.meteo&&m.meteo.length);
-  if(!DET.length){box.replaceChildren(h("p",{class:"note",text:"Town data isn't loaded yet. Try again in a minute."}));return}
-  const all=DET[0].meteo.flatMap(s=>s.airports.map(a=>({...a,st:s.st,sn:s.name})));
+  const X=olTowns();if(!X){box.replaceChildren(h("p",{class:"note",text:"Town data isn't loaded yet. Try again in a minute."}));return}
+  const all=X.all,loadState=X.loadState;
   let ap=savedAp();if(!all.some(a=>a.id===ap))ap="";
-  const loadState=st=>fetch(`${DET[0].mbase||"data/meteo/"+DET[0].id}/${st}.json?t=${encodeURIComponent(DET[0].v||"")}`).then(r=>r.json()).then(X=>X.airports);
   const head=h("div",{class:"nl-town"}),pick=h("div",{class:"nl-townpick",hidden:true}),cards=h("div",{class:"nl-olcards"}),foot=h("p",{class:"note"});
   const TP=townPicker(all,ap,id=>{ap=id;try{localStorage.setItem("meteoAirport",id)}catch(e){}pick.hidden=true;run()},loadState,true);pick.append(TP.el);
   box.replaceChildren(head,pick,cards,foot);
@@ -158,7 +259,7 @@ async function olTown(box,goTab){
       wBox,
       card("Fire weather","fire","🔥",fr.map((v,i)=>row(days[i],v)),fr.some(v=>v.lv>=2)?"Critical or higher: a fire could spread fast. Skip burning and anything that throws sparks.":null),
       card("Warm or cold ahead","temps","🌡",[row("6–10 days",cpc("c610t","warmer","colder")),row("8–14 days",cpc("c814t","warmer","colder"))],"Compared with normal for this time of year, not exact temperatures."),
-      card("Wet or dry ahead","temps","💧",[row("6–10 days",cpc("c610p","wetter","drier")),row("8–14 days",cpc("c814p","wetter","drier"))],null));
+      card("Wet or dry ahead","precip","💧",[row("6–10 days",cpc("c610p","wetter","drier")),row("8–14 days",cpc("c814p","wetter","drier"))],null));
     winterRows(lat,lon,a).then(W=>wBox.querySelector("ul").replaceChildren(...W.map((v,i)=>row(days[i],v)))).catch(()=>wBox.querySelector("ul").replaceChildren(...days.map(d=>row(d,{t:"Not available right now",c:"#8aa0b3"}))));
     foot.replaceChildren("From the local National Weather Service office, the Storm Prediction Center, Weather Prediction Center and Climate Prediction Center. Checked ",new Date(Date.parse(OL.at)||Date.now()).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}),". Tap a card for the full map.")}
   run()}
