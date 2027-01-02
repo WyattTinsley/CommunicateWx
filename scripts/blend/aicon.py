@@ -21,11 +21,17 @@ def ours(b):
     try: v = eccodes.codes_get_values(h)
     finally: eccodes.codes_release(h)
     k, w, _ = grid(); return (v[k] * w).sum(1).reshape(len(LAT), len(LON)).astype("f4")
-DOWN = os.path.join(tempfile.gettempdir(), "aicon-down")       # made when a file failed: then nobody asks again for 10 minutes. On Jan 1 2027 a bad quarter of an hour at DWD made a run 3 times as slow
+DOWN = os.path.join(tempfile.gettempdir(), "aicon-down")       # when files failed, one time a line. After three in 5 minutes nobody asks for 4 minutes: a bad quarter of an hour at DWD once made a run 3 times as slow. One failure is just a slow moment (12Z Jan 1 2027 lost AICON on most hours to that)
+def down():
+    try: t = [float(x) for x in open(DOWN).read().split()][-3:]
+    except (OSError, ValueError): return False
+    return len(t) == 3 and time.time() - t[0] < 540 and t[2] - t[0] < 300 and time.time() - t[2] < 240
 def field(a):
-    if os.path.exists(DOWN) and time.time() - os.path.getmtime(DOWN) < 600: raise IOError("aicon left out, its server is failing")
+    if down(): raise IOError("aicon left out, its server is failing")
     try: b = get(url(*a), None, 3, 20)                         # DWD's server is sometimes very slow, and nothing may wait for it
-    except IOError: open(DOWN, "w").close(); raise
+    except IOError:
+        with open(DOWN, "a") as f: f.write(f"{time.time():.0f}\n")
+        raise
     if b is None: raise IOError(f"aicon {a[1:]} isn't there")
     return ours(b)
 
