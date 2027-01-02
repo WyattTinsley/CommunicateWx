@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **iPhone and Android apps, week view (next version):** coastal towns like Boston get their 8 to 14 day outlook instead of "no lean", the same fix as on the website.
 - **New NWS Outlooks page:** the buttons show today's risk before you click, and one big map replaces the rows of small pictures. We draw it from the official risk areas, with small maps to switch days, flooding out to day 5, and tornado, wind and hail for today. Pick a town or tap the map to see the risk there. A plain headline says what's expected and where, with the forecasters' own sentence and when it was issued. Winter, fronts and drought use the official pictures in the same layout, and every map from the old page is still there. If our map can't be drawn, the official one takes its place.
 - **NWS Outlooks, Your town:** about 50 towns on the coast, like Boston, were told "No lean either way" for the 6 to 10 and 8 to 14 day outlooks because they sat just outside the smoothed map shapes. They now get the outlook that covers them.
 - **CommunicateWeather One, 16-day maps, pressure lines over the Rockies:** they were ragged because the GFS's are. Now they're about as smooth as the short range's. Clouds now also cover every place where our maps have real rain.
