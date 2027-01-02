@@ -43,9 +43,9 @@ function addLane(P,L){const e=L&&L.models&&L.models[0],ms=P.models||[],i=e?ms.fi
 // Our AI model may use Google's WeatherNext 3, whose terms don't allow offering it in these countries, so it isn't on the page there. Cloudflare says which country the visitor is in.
 const NO_AI=["JP","KR","ID","CU","IR","KP","UA"];let ownAt;
 const ownGet=async()=>{const c=await(ownAt=ownAt||fetch("/cdn-cgi/trace",within(6)).then(r=>r.ok?r.text():"").then(t=>(/^loc=(\w+)/m.exec(t)||[])[1]).catch(()=>""));if(NO_AI.includes(c))return null;
-  const [a,b,c1]=await Promise.all(["aimodel","aimodel-hr","aimodel-net"].map(k=>fetch(`https://maps.communicatewx.com/${k}/live.json?t=${Date.now()}`,within(10,{cache:"no-store"})).then(r=>r.ok?r.json():null).catch(()=>null)));
-  const L=[...(a&&a.models||[]),...(b&&b.models||[]),...(c1&&c1.models||[])];
-  return {models:L}};   // our own AI model, its short-range version and the AI run (scripts/blend/run.py, hires.py and net.py)
+  const [a,b]=await Promise.all(["aimodel","aimodel-hr"].map(k=>fetch(`https://maps.communicatewx.com/${k}/live.json?t=${Date.now()}`,within(10,{cache:"no-store"})).then(r=>r.ok?r.json():null).catch(()=>null)));
+  const L=[...(a&&a.models||[]),...(b&&b.models||[])];
+  return {models:L}};   // our own AI model and its short-range version (scripts/blend/run.py, hires.py). The AI run (cwxnet, net.py) is off the site since Jan 2 2027: add "aimodel-net" here to bring it back
 const hasPlus=()=>{try{return!!localStorage.getItem("cwx.plus")}catch(e){return false}},plusUrl=async k=>{if(!window.PLUS)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="plusid.js";s.onload=ok;s.onerror=no;document.head.append(s)});return PLUS.url(k)},
   plusHours=X=>{if(X.more&&hasPlus())X.h={...X.h,...X.more};return X};
 const ownOn=()=>["models","meteo","one","pricing","home"].includes(document.body.dataset.page);

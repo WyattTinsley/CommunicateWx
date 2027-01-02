@@ -5,7 +5,7 @@
 {
 const ONE="CommunicateWeather One",ONES="CW One",FAKE=window.cwxPretend;   // the name, in one place. The short one is only for the tab
 const nat=(k,v)=>FAKE?FAKE.native(k,v):native(k,v);
-const RUNS={gl:{t:"Global",src:"aimodel",id:"cwxai"},hr:{t:"Short range",src:"aimodel-hr",id:"cwxhr"},ai:{t:"AI"},ens:{t:"Ensemble",src:"aimodel",id:"cwxaiens"}};   // the AI run isn't being made yet
+const RUNS={gl:{t:"Global",src:"aimodel",id:"cwxai"},hr:{t:"Short range",src:"aimodel-hr",id:"cwxhr"},ens:{t:"Ensemble",src:"aimodel",id:"cwxaiens"}};
 // the thirteen core models: name, the map that shows it (the first one a run has), its anomaly and its spread
 const CORE=[["Ptype",["ptype"]],["Snowfall",["snow_ai","snow_tot"]],["2 m Temp",["t2m"],"t2m_anom","t2m_spread"],["10 m Wind",["wind10"]],["MSLP",["mslp"],"mslp_anom","mslp_spread"],["PWAT",["pwat"],"pwat_anom"],["CAPE",["cape"]],["0\u20136 km Shear",["shear6"]],["850 mb Temp",["t850"],"t850_anom","t850_spread"],["500 mb Vort",["vort500"]],["500 mb Height",["z500"],"z500_anom","z500_spread"],["250 mb Jet",["jet250"]],["Clouds",["cloud"]]];
 const areaOf=(c,A)=>{const a=!c||c.lo>-66||c.la>50||c.la<24?"conus":c.lo<-117&&c.la>42?"nwest":c.lo<-114?"calnev":c.lo<-109&&c.la<37.5?"swest":c.lo<-102?"rockies":c.lo<-95?"central":c.la>39&&c.lo>-80?"neast":c.la>40?"glakes":c.la<37.5?"seast":"east";return A.includes(a)?a:"conus"};
