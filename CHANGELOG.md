@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **"Use my location" names the right place:** outside a town it used to take the nearest town's name, sometimes in the wrong state. Now it shows your county, like "Santa Rosa County, FL", and My Forecast adds how far the nearest town is. If the county can't be looked up it says "Near" that town. The web app does the same, and the iPhone and Android apps will with their next version.
+- **Meteograms in Simple view** show run times on your own clock ("6 PM Jan 1 run"). Expert view keeps Z times.
 - **CommunicateWeather One, short range, 4 AM, 10 AM and 4 PM Eastern:** the model had never trained on these hours and its 4 PM temperatures ran almost a degree too cold. We added 150 past runs at those hours. On dates it never saw, the average 4 PM temperature miss is 15% smaller, and dew points, wind, gusts, low clouds and fog are 1 to 3% better at those hours. The other hours are unchanged.
 - **CommunicateWeather One Ensemble, more honest:** all its forecasts now spread around one middle, our best estimate mixed with the Euro AI ensemble's average, and as wide as the real misses call for. Less false drizzle too. On past dates left out of the tuning, its chances missed by 2 to 5% less for temperature to day 10, 4 to 36% less at 500 mb to day 10 and 1 to 6% less for rain.
 - **Our 16-day model, dew point maps:** the same correction as at the towns, for the air that was too humid where it's dry. On three past runs the maps got 4% closer to the airports on days 3 to 7 and 2% on days 8 to 10.

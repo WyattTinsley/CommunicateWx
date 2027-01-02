@@ -399,6 +399,13 @@ function placeMatches(P,q){const plain=s=>s.toLowerCase().replace(/[.'’]/g,"")
   if(!PKEY.has(P))PKEY.set(P,new Map(P.map(r=>[r,key(r[0])])));const K=PKEY.get(P),kn=key(name),kq=key(q),exact=r=>{const n=K.get(r);return n===kn||n===kq?0:1},out=[];
   for(const[r,n]of K){if(st&&r[1]!==st?n===kq:n.startsWith(kn))out.push(r)}
   return out.sort((a,b)=>exact(a)-exact(b)||b[4]-a[4]).slice(0,8)}
+// What to call the visitor's own spot: the town they are in (bigger towns reach further, like the pins in imap.js), otherwise their county from the National Weather
+// Service and how far the nearest town is (by). If the county can't be found it is "Near" that town. mi: miles to the nearest town. null when no town list loads.
+async function spotName(la,lo){let b=null,d=1e9;for(const r of await loadPlaces()){const x=Math.hypot(r[2]/100-la,(r[3]/100-lo)*Math.cos(la*Math.PI/180));if(x<d){d=x;b=r}}
+  if(!b)return null;const mi=d*69;if(mi<=2+.8*Math.sqrt(b[4]||1))return{n:b[0],st:b[1],mi};
+  const way=["north","northeast","east","southeast","south","southwest","west","northwest"][(Math.round(Math.atan2((lo-b[3]/100)*Math.cos(la*Math.PI/180),la-b[2]/100)*4/Math.PI)+8)%8],km=typeof UNITS==="function"&&UNITS()==="metric",by=`${Math.round(km?mi*1.609344:mi)} ${km?"km":"miles"} ${way} of ${b[0]}, ${b[1]}`;
+  try{const o={signal:AbortSignal.timeout(6000)},r=await fetch(`https://api.weather.gov/points/${+la.toFixed(3)},${+lo.toFixed(3)}`,o),k=r.ok&&((await r.json()).properties.county||"").split("/").pop(),n=k&&(await fetch("counties.json",o).then(r=>r.json()))[k];if(n)return{n,st:k.slice(0,2),mi,by}}catch(e){}
+  return{n:"Near "+b[0],st:b[1],mi}}
 function townPicker(all,cur,onPick,loadState,withGeo,onFar){
   const byState=[...new Map(all.map(a=>[a.st,a.sn])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
   const zin=h("input",{type:"search",inputmode:"search",autocomplete:"off",spellcheck:"false",placeholder:"City, town or ZIP",class:"zipin cityin","aria-label":"City, town or ZIP code",role:"combobox","aria-expanded":"false","aria-controls":"tpsug","aria-autocomplete":"list"});
@@ -420,11 +427,11 @@ function townPicker(all,cur,onPick,loadState,withGeo,onFar){
   async function nearest(la,lo,st){const r=nearPoint(all,la,lo);if(r)return{id:r.a.id,mi:r.mi};
     if(loadState&&st)try{const A=await loadState(st),q=nearPoint(Object.entries(A||{}).map(([id,a])=>({id,lat:a.lat,lon:a.lon})),la,lo);if(q)return{id:q.a.id,mi:q.mi}}catch(e){}
     return null}
-  async function usePlace(n,st,la,lo){const b=await nearest(la,lo,st);
+  async function usePlace(n,st,la,lo,by){const b=await nearest(la,lo,st);
     if(!b||b.mi>NEAR_MI){zin.value="";hideSug();if(onFar){savePlace(n,st,la,lo,"");zmsg.textContent="";onFar(PLACE.get())}
       else zmsg.replaceChildren(`No model forecast for ${n}, ${st} yet. `,h("a",{href:wxGov({lat:la,lon:lo}),target:"_blank",rel:"noopener",text:"See it on weather.gov"}));return}
     const a=all.find(x=>x.id===b.id);savePlace(n,st,la,lo,b.id);
-    zmsg.textContent=`${n}, ${st}. Model numbers come from the nearest airport with model data: ${a?a.n:b.id} (${b.id}, ${Math.round(b.mi)} mi away).`;
+    zmsg.textContent=`${n}, ${st}${by?", "+by:""}. Model numbers come from the nearest airport with model data: ${a?a.n:b.id} (${b.id}, ${Math.round(b.mi)} mi away).`;
     zin.value="";hideSug();sync(b.id);onPick(b.id)}
   let opts=[],act=-1;
   const hideSug=()=>{sug.hidden=true;zin.setAttribute("aria-expanded","false");act=-1};
@@ -449,15 +456,15 @@ function townPicker(all,cur,onPick,loadState,withGeo,onFar){
     let P;try{P=await loadPlaces()}catch(e){zmsg.textContent="Couldn't load the town list. Pick your state and airport below instead.";return}
     const r=placeMatches(P,q)[0];if(!r){zmsg.textContent="No town by that name. Check the spelling or try a ZIP code.";return}
     usePlace(r[0],r[1],r[2]/100,r[3]/100)}
-  // GPS: your exact spot, named after the closest town in the list
+  // GPS: your exact spot, named by spotName
   const geo=withGeo?h("button",{class:"btn2",text:"Use my location",onclick(){if(!navigator.geolocation)return;geo.textContent="Finding you…";
-    navigator.geolocation.getCurrentPosition(async p=>{geo.textContent="Use my location";const la=p.coords.latitude,lo=p.coords.longitude;
-      let n="My location",st="";try{const P=await loadPlaces();let bd=1e9;P.forEach(r=>{const d=(r[2]/100-la)**2+((r[3]/100-lo)*Math.cos(la*Math.PI/180))**2;if(d<bd){bd=d;n=r[0];st=r[1]}})}catch(e){}
-      usePlace(n,st,la,lo)},()=>{geo.textContent="Use my location";zmsg.textContent="Location is off. Search your town instead."},{timeout:10000})}}):null;
+    navigator.geolocation.getCurrentPosition(async p=>{const la=p.coords.latitude,lo=p.coords.longitude;
+      let s=null;try{s=await spotName(la,lo)}catch(e){}
+      geo.textContent="Use my location";usePlace(s?s.n:"My location",s?s.st:"",la,lo,s&&s.by)},()=>{geo.textContent="Use my location";zmsg.textContent="Location is off. Search your town instead."},{timeout:10000})}}):null;
   if(cur)sync(cur);else fill(ss.value);
   {const p=PLACE.get();if(p&&p.ap===cur){const a=all.find(x=>x.id===cur);if(a)zmsg.textContent=`${p.n}, ${p.st}. Model numbers come from ${a.n} (${a.id}), the nearest airport with model data.`}}
   return{el:h("div",{class:"tpick"},[h("div",{class:"tprow"},[h("label",{class:"tplab",text:"Your town"}),wrap,go,geo]),zmsg,
-    h("p",{class:"privacy",text:"What you type never leaves your device. The site downloads the town and ZIP lists once and finds your spot right in your browser. We don't store, send or track it. Only the town you pick is remembered, on this device, so the page opens there next time."}),
+    h("p",{class:"privacy",text:"What you type never leaves your device. The site downloads the town and ZIP lists once and finds your spot right in your browser. We don't store, send or track it. If you tap Use my location outside a town, the National Weather Service tells your browser which county you're in. Only the town you pick is remembered, on this device, so the page opens there next time."}),
     h("div",{class:"tprow"},[h("label",{class:"tplab",text:"Or pick an airport"}),ss,as])]),sync}}
 
 // ---------------------------------------------------------------- shared header pieces (called from app.js shell())
