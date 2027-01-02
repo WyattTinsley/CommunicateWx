@@ -13,7 +13,7 @@ class Look:
 st = Look(); t = time.time(); towns.airports(models); A = models.AIRPORTS; ids = [a["id"] for a in A]; L = json.loads(st.get("live.json")); e = next(m for m in L["models"] if m["id"] == "cwxai"); tag = e["mruns"][0]; run = datetime.strptime(tag, "%Y%m%d%H")
 la, lo, el = (np.array([np.nan if a[k] is None else a[k] for a in A], float) for k in ("lat", "lon", "elev"))
 _a = highlow.abroad
-def abroad(*a): t = time.time(); o = _a(*a); print("Canada and ICON:", {m: sum(k[0] == m for k in o) for m in "ci"}, "hours,", round(time.time() - t), "s;", {k: [round(float(np.nanmin(v)) - 273.15, 1), round(float(np.nanmax(v)) - 273.15, 1), round(float(np.isnan(v).mean()), 3)] for k, v in o.items() if k in ("c_t_42", "i_t_42")}); return o
+def abroad(*a): t = time.time(); o = _a(*a); print("Canada and ICON:", {m: sum(k[0] == m for k in o) for m in "cdi"}, "hours,", round(time.time() - t), "s;", {k: [round(float(np.nanmin(v)) - 273.15, 1), round(float(np.nanmax(v)) - 273.15, 1), round(float(np.isnan(v).mean()), 3)] for k, v in o.items() if k in ("c_t_42", "i_t_42")}); return o
 highlow.abroad = abroad
 G, U = highlow.forecast(st, run, ids, la, lo, el * .3048, daily.reports, datetime.utcnow(), 7); print(tag, len(ids), "airports,", round(time.time() - t), "s; missing", np.isnan(G).mean((2)).round(3).tolist())
 print("usual miss, high and low:", np.nanmean(U, 1).round(2).tolist(), np.isnan(U).sum()); O = json.loads(st.new["daily/obs.json"])["d"]; print("measured:", {d: len(o) for d, o in list(O.items())[-6:]}); D0 = highlow.first(run).replace(hour=0); E = [[], []]
