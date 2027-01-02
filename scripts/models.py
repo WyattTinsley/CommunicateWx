@@ -28,21 +28,21 @@ def exact(colors):
     cm = ListedColormap(colors[:-1]); cm.own_over = colors[-1]
     return cm
 
-TEMP_F = [(-60, "#f0e8ff"), (-40, "#b9a2e8"), (-20, "#6c4bc4"), (-5, "#3a5fd0"), (10, "#2d8fe0"), (25, "#4fc3e8"),
-          (32, "#9be0d0"), (40, "#59b86a"), (50, "#b6d94a"), (60, "#f2e04a"), (70, "#f5a93a"), (80, "#ee6a2a"),
-          (90, "#d62a22"), (100, "#a0141c"), (110, "#6b0a38"), (125, "#c46bd0")]
-TEMP_C = [(-50, "#f0e8ff"), (-30, "#6c4bc4"), (-18, "#3a5fd0"), (-8, "#2d8fe0"), (0, "#9be0d0"), (6, "#59b86a"),
-          (12, "#b6d94a"), (18, "#f2e04a"), (24, "#f5a93a"), (30, "#ee6a2a"), (36, "#d62a22"), (44, "#6b0a38")]
+# One temperature scale in °F for every temperature map. 32 is listed twice on purpose: pale blue below it, green above, so the freezing line is an edge.
+TEMP_F = [(-40, "#f6ecff"), (-30, "#dcbcff"), (-20, "#b98af0"), (-10, "#8a4fd6"), (0, "#5a30b4"), (10, "#2c46c4"), (20, "#2580e4"), (27, "#55b8f2"), (32, "#d2f3ff"),
+          (32, "#8ad68c"), (40, "#4fb95e"), (49, "#2b9448"), (51, "#8cc63f"), (55, "#b9d63a"), (60, "#f8e53c"), (70, "#f9a928"), (80, "#ef6320"), (90, "#cf2226"), (100, "#8e0c2e"), (110, "#5a0638"), (120, "#2e0320")]
+TEMP_C = [((f - 32) * 5 / 9, c) for f, c in TEMP_F]
+# Dew point has colours of its own: brown is dry, green is moist, blue to purple is muggy
+DEW = [(-40, "#3c2514"), (-10, "#754c2b"), (10, "#b0844f"), (25, "#dcc092"), (32, "#f4ebd3"), (40, "#cfeab0"), (50, "#7cca6a"), (55, "#45aa50"), (60, "#1d8945"), (65, "#1fa2a8"), (70, "#1f78d1"), (75, "#4a3fc4"), (80, "#a22fc0")]
 ANOM = [(-1, "#2b2f9e"), (-.66, "#3a7be0"), (-.33, "#9ad0f5"), (-.08, "#f2f6fa"), (.08, "#f2f6fa"), (.33, "#fbc78a"),
         (.66, "#e5532a"), (1, "#8f0e1a")]          # anchored on fraction of the range; remapped below
 PRECIP = [(0, "#ffffff"), (.01, "#c6f0c0"), (.1, "#6fce6a"), (.25, "#2a9a3c"), (.5, "#1c6fc0"), (1, "#5a3fc4"),
           (2, "#b03fc4"), (4, "#e0408a"), (8, "#f2d24a")]
-WIND = [(0, "#f5f7fa"), (10, "#b9e0f2"), (20, "#6fb8e8"), (30, "#4fc36a"), (40, "#f2e04a"), (55, "#f2a03a"),
-        (70, "#e0402a"), (90, "#a0141c"), (120, "#c46bd0")]
-JET = [(0, "#f5f7fa"), (40, "#b9e0f2"), (70, "#6fb8e8"), (100, "#4fc36a"), (130, "#f2e04a"), (160, "#f2a03a"),
-       (190, "#e0402a"), (230, "#a0141c"), (280, "#c46bd0")]
-HGT = [(480, "#6c4bc4"), (510, "#3a5fd0"), (535, "#2d8fe0"), (555, "#59b86a"), (570, "#f2e04a"), (585, "#f2a03a"),
-       (600, "#d62a22"), (615, "#6b0a38")]
+# Wind and gusts in mph, one colour for each 5: calm fades to white, green from 30, yellow 40, orange 50, red 60, purple 75
+WIND_C = ["#fbfcfd", "#eef2f5", "#dbe5ec", "#b7d9f0", "#84bfec", "#4d9fe3", "#37b36b", "#8fd04a", "#f5e83c", "#fbbf2b", "#f7901e", "#ec5f1c", "#d92b20", "#b31322", "#8b0d2e", "#a02a8c", "#7a2ab0", "#c07ae0", "#ecd0ff"]
+WIND = [(5 * i + 2.5, c) for i, c in enumerate(WIND_C)]
+JET = [(30, "#f7f9fb"), (50, "#e3eaf0"), (70, "#bcd9ef"), (85, "#6fb2ea"), (99, "#2f7fd6"), (100, "#35b26a"), (118, "#a6d645"), (125, "#f7e53c"), (145, "#f9a627"), (165, "#ec5a1e"), (180, "#cc1f24"), (200, "#8b0d3a"), (220, "#a33bc0"), (240, "#e2b8f5")]
+HGT = [(480, "#e6d0ff"), (498, "#9a5fdc"), (513, "#5233b4"), (525, "#2a50cc"), (537, "#3d97ea"), (546, "#8fd6f2"), (550, "#4fbf9a"), (557, "#3aa655"), (564, "#a9d245"), (570, "#f7e544"), (576, "#fabb33"), (582, "#f48425"), (588, "#e04a22"), (594, "#b81a26"), (600, "#7d0b32")]
 PRES = [(950, "#f0e8ff"), (980, "#6c4bc4"), (992, "#3a5fd0"), (1004, "#2d8fe0"), (1012, "#9be0d0"), (1020, "#f2e04a"),
         (1030, "#f2a03a"), (1045, "#d62a22"), (1065, "#6b0a38")]
 CAPE = [(0, "#ffffff"), (100, "#c6f0c0"), (500, "#6fce6a"), (1000, "#f2e04a"), (2000, "#f2a03a"), (3000, "#e0402a"),
@@ -74,6 +74,8 @@ def _refc_cmap():
     c.set_over("#fdfdfd"); return c
 REFC_CMAP = _refc_cmap()
 CH_SNOW = [(10, "#dbe9fb"), (30, "#8fbaf0"), (50, "#3f7fe0"), (70, "#2a3fb8"), (90, "#6a1fa8"), (100, "#a040c8")]
+CH_ICE = [(5, "#ffd6e6"), (20, "#ff8ab8"), (40, "#e8286e"), (60, "#a00a3c"), (80, "#6a0a7a"), (100, "#c08ae8")]
+CH_SLEET = [(5, "#eadcff"), (20, "#b88cf0"), (40, "#8646d6"), (60, "#561aa6"), (80, "#2a0a6a"), (100, "#e090f0")]
 CH_RAIN = [(10, "#dff3d6"), (30, "#9ad88a"), (50, "#3fae4a"), (70, "#1f7a3a"), (90, "#f2c230"), (100, "#e07a20")]
 def P(id, group, label, units, need, fill, levels, cmap, contour=None, cont_levels=None, wind=None, anom=None, extend="both", labels=False, ptype=False, na=False, detail=False):
     return dict(na=na, ptype=ptype, detail=detail, labels=labels, id=id, group=group, label=label, units=units, need=need, fill=fill, levels=levels, cmap=cmap, contour=contour,
@@ -81,15 +83,10 @@ def P(id, group, label, units, need, fill, levels, cmap, contour=None, cont_leve
 
 # Precipitation type: rate in inches per hour (6 h average), one colour family per type, in the style of the usual model sites
 PT_LV = [0.01, 0.02, 0.03, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5]   # starts at .01 in/hr: lighter drizzle smeared whole regions on smooth AI models
-PT_RAMPS = {"rain": [(0.003, "#a6eb9a"), (0.03, "#3cbf3c"), (0.075, "#0b7a1e"), (0.1, "#f5f03a"), (0.2, "#f59a1c"), (0.3, "#e8281a"), (0.5, "#8c0a0a")],
-            "snow": [(0.003, "#c4e6ff"), (0.02, "#76b8f5"), (0.05, "#2d7be0"), (0.1, "#1a46b8"), (0.2, "#1a2280"), (0.5, "#7a2ab0")],
-            "sleet": [(0.003, "#e6d0ff"), (0.03, "#b78af0"), (0.1, "#8a46d6"), (0.5, "#4a1090")],
-            "frzr": [(0.003, "#ffc4dc"), (0.03, "#ff74aa"), (0.1, "#e0206e"), (0.5, "#8a0038")]}
-def _pastel(r, t=.3):
-    from matplotlib.colors import to_rgb, to_hex
-    return [(v, to_hex(tuple(c + (1 - c) * t for c in to_rgb(h)))) for v, h in r]
-PT_RAMPS_D = dict(PT_RAMPS)                                # full-strength colours, for the detailed map (ptype_d)
-PT_RAMPS = {k: _pastel(v) for k, v in PT_RAMPS.items()}   # broadcast look: softer precip-type colours
+PT_C = {"rain": ["#b9f0ac", "#82e077", "#48c648", "#1f9e33", "#0b7423", "#f7ee3c", "#fbc02a", "#f58a1e", "#e6361f", "#b50f1c", "#7d0a3a"],
+        "snow": ["#cdeaff", "#93cdfb", "#57a8f3", "#2a7fe6", "#1c58cf", "#1b3fb4", "#1a2c94", "#152078", "#10175e", "#0c1048", "#0a0b36"],
+        "sleet": ["#dfc6ff", "#c99ffa", "#b27af0", "#9b59e4", "#8440d2", "#6f2cbd", "#5c1fa5", "#4c178d", "#3f1177", "#330c63", "#280850"],
+        "frzr": ["#ffc2da", "#ff96bf", "#ff6aa3", "#f5428a", "#e0206e", "#c20f5c", "#a3084c", "#86063e", "#6b0433", "#540329", "#420220"]}          # one colour per step of PT_LV, the last one everything above
 CITY_AMT = {"qpf_tot"}   # totals: amount at each city
 # Totals, coloured like the WeatherBell-style accumulation maps: greys for traces, then green, blue, yellow, red, purple
 QPF_LV = [0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 15, 20]
@@ -113,10 +110,10 @@ a_t, a_t_cm = anom_cmap(30, 3); a_c, a_c_cm = anom_cmap(16, 2); a_z, a_z_cm = an
 PARAMS = [
     P("t2m", "Surface · Temperature", "2 m Temperature", "°F", ["t2m"], lambda f: K2F(f["t2m"]), T_LV, ramp(TEMP_F, T_LV), labels=True),
     P("t2m_anom", "Surface · Temperature", "2 m Temperature Anomaly", "°F", ["t2m"], None, a_t, a_t_cm, anom=("t2m", lambda f, c: (f["t2m"] - c) * 1.8)),
-    P("d2m", "Surface · Temperature", "2 m Dew Point", "°F", ["d2m"], lambda f: K2F(f["d2m"]), lv(-20, 80, 4), ramp([(-20, "#8a6a3a"), (10, "#c8b070"), (32, "#b0d890"), (50, "#4fc36a"), (60, "#1aa66a"), (70, "#2a8fd0"), (80, "#5a3fc4")], lv(-20, 80, 4)), labels=True),
+    P("d2m", "Surface · Temperature", "2 m Dew Point", "°F", ["d2m"], lambda f: K2F(f["d2m"]), lv(-20, 80, 4), ramp(DEW, lv(-20, 80, 4)), labels=True),
     P("mslp", "Surface · Pressure & Wind", "Mean Sea Level Pressure", "hPa", ["msl"], lambda f: f["msl"] / 100, lv(950, 1070, 4), ramp(PRES, lv(950, 1070, 4)), contour=lambda f: f["msl"] / 100, cont_levels=lv(940, 1080, 4)),
     P("wind10", "Surface · Pressure & Wind", "10 m Wind Speed", "mph", ["u10", "v10"], lambda f: np.hypot(f["u10"], f["v10"]) * 2.23694, lv(0, 80, 4), ramp(WIND, lv(0, 80, 4)), wind=("u10", "v10"), extend="max"),
-    P("gust", "Surface · Pressure & Wind", "10 m Wind Gust", "mph", ["gust"], lambda f: f["gust"] * 2.23694, lv(0, 90, 5), ramp(WIND, lv(0, 90, 5)), extend="max"),
+    P("gust", "Surface · Pressure & Wind", "10 m Wind Gust", "mph", ["gust"], lambda f: f["gust"] * 2.23694, lv(0, 90, 5), exact(WIND_C), extend="max"),
     P("refc", "Surface · Precipitation", "Simulated Composite Reflectivity", "dBZ", ["refc"], lambda f: np.where(f["refc"] >= 5, f["refc"], np.nan), REFC_LV, REFC_CMAP, extend="max"),
     P("precip1", "Surface · Precipitation", "1 hr Precipitation", "in", ["apcp1"], lambda f: f["apcp1"] / 25.4, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2], ramp(PRECIP, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2]), extend="max"),
     P("precip6", "Surface · Precipitation", "6 hr Precipitation", "in", ["apcp"], lambda f: f["apcp"] / 25.4, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2, 3], ramp(PRECIP, [0.01, .02, .05, .1, .15, .25, .35, .5, .75, 1, 1.5, 2, 3]), extend="max"),
@@ -131,6 +128,7 @@ PARAMS = [
     P("snow_kuch", "Surface · Winter", "Total Snowfall (Kuchera)", "in", ["snow_kuch"], lambda f: f["snow_kuch"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("snow_hi24", "Surface · Winter", "24 hr Snowfall, High End (1 in 10 Chance of More)", "in", ["snow_hi24"], lambda f: f["snow_hi24"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     *[P(f"ps{n}_24", "Surface · Winter", f'Chance of {n}"+ Snow in 24 Hours', "%", [f"ps{n}_24"], (lambda k: lambda f: f[k] * 100)(f"ps{n}_24"), lv(10, 100, 10), ramp(CH_SNOW, lv(10, 100, 10)), extend="max") for n in (3, 6, 12)],
+    *[P(f"p{k}_24", "Surface · Winter", f"Chance of {lab} in 24 Hours" + " (East of the Rockies)" * (k == "pl"), "%", [f"p{k}_24"], (lambda k: lambda f: f[k] * 100)(f"p{k}_24"), [5] + lv(10, 100, 10), ramp(c, [5] + lv(10, 100, 10)), extend="max") for k, lab, c in (("fz", "Freezing Rain", CH_ICE), ("pl", "Sleet", CH_SLEET))],
     P("snow24", "Surface · Winter", "24 hr Snowfall (10:1)", "in", ["snow24"], lambda f: f["snow24"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("snow6", "Surface · Winter", "6 hr Snowfall (10:1)", "in", ["snow6"], lambda f: f["snow6"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
     P("snow7d", "Surface · Winter", "7 Day Snowfall (10:1)", "in", ["snow7d"], lambda f: f["snow7d"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
@@ -152,6 +150,7 @@ PARAMS = [
     P("pwat", "Surface · Moisture", "Precipitable Water", "in", ["pwat"], lambda f: f["pwat"] / 25.4, PWAT_LV, exact(PWAT_C), extend="max"),
     P("cape", "Surface · Convection", "CAPE", "J/kg", ["cape"], lambda f: f["cape"], [50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500], ramp(CAPE, [50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500]), extend="max"),
     P("cloud", "Surface · Clouds", "Total Cloud Cover", "%", ["tcc"], lambda f: f["tcc"], lv(0, 100, 10), ramp(CLOUD, lv(0, 100, 10)), extend="neither"),
+    P("t925", "Upper Air · 925 mb", "925 mb Temperature", "°C", ["t925"], lambda f: f["t925"] - 273.15, T850_LV, ramp(TEMP_C, T850_LV), labels=True),
     P("t850", "Upper Air · 850 mb", "850 mb Temperature", "°C", ["t850"], lambda f: f["t850"] - 273.15, T850_LV, ramp(TEMP_C, T850_LV), labels=True),
     P("t850_anom", "Upper Air · 850 mb", "850 mb Temperature Anomaly", "°C", ["t850"], None, a_c, a_c_cm, anom=("t850", lambda f, c: f["t850"] - c)),
     P("z500", "Upper Air · 500 mb", "500 mb Height", "dam", ["z500"], lambda f: f["z500"] / 10, Z5_LV, ramp(HGT, Z5_LV), contour=lambda f: f["z500"] / 10, cont_levels=lv(480, 600, 6)),
@@ -359,7 +358,7 @@ US_REGIONS = {  # id: (label, [west, east, south, north]) -- East Coast and cent
 CLOSE_UPS = False
 SMALL_AREAS = {"dakotas", "deepsouth", "ilin", "ilmo", "midatl", "newengland", "ncentral", "nplains", "carolinas", "ohvalley", "shenandoah", "scentral", "sapps", "umidwest"}
 if not CLOSE_UPS: US_REGIONS = {k: v for k, v in US_REGIONS.items() if k not in SMALL_AREAS}
-REGION_PARAMS = ["snow_hi24", "ps3_24", "ps6_24", "ps12_24", "d_snow_tot", "d_qpf_tot", "simir", "ps1", "ps3", "ps6", "pq05", "pq1", "ph1", "ph2", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "wind10", "z500_anom", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "frzr_tot",
+REGION_PARAMS = ["snow_hi24", "ps3_24", "ps6_24", "ps12_24", "pfz_24", "ppl_24", "d_snow_tot", "d_qpf_tot", "simir", "ps1", "ps3", "ps6", "pq05", "pq1", "ph1", "ph2", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "wind10", "z500_anom", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "frzr_tot",
                  "stp", "uh", "wchill", "snod_chg", "hiday", "loday", "smoke", "vort500", "wave_h", "wave_p", "swell_h", "pr_refc40", "pr_uh75", "pr_wind35", "pr_q24", "pr_s24"]; REGION_MAXH = 999
 STATE_PARAMS = ["t2m", "t2m_anom", "precip6", "ptype", "wind10", "qpf_tot", "snow_ai", "snow_tot"]; STATE_MAXH = 999
 CITY_PARAMS = ["snow_tot", "ptype", "t2m"]; CITY_MODELS = ("hrrr",)      # city close-ups: only the 3 km HRRR has the detail for them
@@ -375,7 +374,7 @@ NUMBERS = AREA == "ak" or os.environ.get("CWX_NUMBERS") == "1"
 # Since Jan 1, 2027 no map is drawn as a finished picture: every map on the site is the interactive one, made in the visitor's browser from
 # the numbers. CWX_PICTURES=1 (or True here) draws the pictures too, as before; the site then needs its old viewer back (site/app.js, mapx.js).
 PICTURES = os.environ.get("CWX_PICTURES") == "1"
-EU_PARAMS = ["t2m", "t2m_anom", "wchill", "mslp", "wind10", "gust", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot", "snod_chg", "cloud", "cape", "z500_anom", "vort500", "t850"]
+EU_PARAMS = ["t2m", "t2m_anom", "wchill", "mslp", "wind10", "gust", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_tot", "snow_kuch", "frzr_tot", "snod_chg", "cloud", "cape", "z500_anom", "vort500", "t925", "t850"]
 EU_REGIONS = {  # id: (label, [west, east, south, north], size). The view is widened until it fills the picture.
     "eu": ("Europe", [-13, 41, 34.5, 70.5], (10.4, 8.6)),
     "eu_uk": ("UK and Ireland", [-11, 2.5, 49.4, 60.6], (8.4, 8.6)),
@@ -680,7 +679,8 @@ class GEFS:
               "u10": ":UGRD:10 m above ground", "v10": ":VGRD:10 m above ground", "apcp": ":APCP:surface",
               "pwat": ":PWAT:entire atmosphere", "tcc": ":TCDC:entire atmosphere", "t850": ":TMP:850 mb", "z500": ":HGT:500 mb",
               "z1000": ":HGT:1000 mb", "u250": ":UGRD:250 mb", "v250": ":VGRD:250 mb",
-              "crain": ":CRAIN:surface", "csnow": ":CSNOW:surface", "cicep": ":CICEP:surface", "cfrzr": ":CFRZR:surface", **VORT_NCEP}
+              "crain": ":CRAIN:surface", "csnow": ":CSNOW:surface", "cicep": ":CICEP:surface", "cfrzr": ":CFRZR:surface", "t925": ":TMP:925 mb", **VORT_NCEP}
+    acc_need = ["apcp", "crain", "csnow", "cicep", "cfrzr", "t2m", "t850"]      # the 925 mb temperature is only for its own map: the totals stay as they were
     @staticmethod
     def H(run, f, member="avg"):
         from herbie import Herbie
@@ -937,6 +937,7 @@ class AIGFS:
               "tpacc": ("sfc", None), "t700": ("pres", ":TMP:700 mb:"),
               **{k: ("pres", v + ":") for k, v in VORT_NCEP.items()}}
     acc = True
+    acc_need = ["apcp", "tpacc", "crain", "csnow", "cicep", "cfrzr", "t2m", "t850", "t700"]      # (the Kuchera snow here has never used 925 mb)
     @classmethod
     def url(cls, run, f, kind): return f"{cls.B}/aigfs.{run:%Y%m%d}/{run:%H}/model/atmos/grib2/aigfs.t{run:%H}z.{kind}.f{f:03d}.grib2"
     @classmethod
@@ -1006,7 +1007,7 @@ class AIGFS:
             except Exception as e: print(f"  [aigfs f{f:03d}] {k}: {type(e).__name__}: {str(e)[:90]}", flush=True); _ens.missed(k)
         if "apcp" in out and all(k in out for k in ("t2m", "t850", "t925", "z500", "z1000")):
             cls.ptype(out)
-        out.pop("t925", None)
+        if "t925" not in need: out.pop("t925", None)
         return out
     @staticmethod
     def ptype(out):
@@ -1213,13 +1214,13 @@ class HRRR(_Regridded):
     keep_hours = 12                                              # older runs kept on R2: the last 12 hours of runs, not a count
     @classmethod
     def hours_for(cls, run): return list(HRRR.hours) if run.hour % 6 == 0 else list(range(0, 19))
-    params_only = ["refc", "t2m", "ptype", "ptype_d", "precip1", "wind10", "gust", "mslp", "cape", "d2m", "shear6", "srh1", "srh3", "stp", "uh", "hail", "wchill", "simir", "smoke", "smoke_col",
+    params_only = ["refc", "t2m", "ptype", "ptype_d", "precip1", "wind10", "gust", "mslp", "cape", "d2m", "shear6", "srh1", "srh3", "stp", "uh", "hail", "wchill", "simir", "smoke", "smoke_col", "t925",
                    "qpf_tot", "snow_tot", "frzr_tot"]             # run totals straight from the model's own running totals (no adding up here)
     regions_only = ["conus"] + [k for k in US_REGIONS if k not in ("ak", "hi")] + ["c_" + k for k in ("buffalo", "nyc", "boston", "chicago", "minneapolis", "denver", "detroit", "philly", "dc", "pittsburgh", "cleveland", "saltlake")]
     fields = {"t2m": ":TMP:2 m above ground", "d2m": ":DPT:2 m above ground", "msl": ":MSLMA:mean sea level",
               "u10": ":UGRD:10 m above ground", "v10": ":VGRD:10 m above ground", "gust": ":GUST:surface", "cape": ":CAPE:surface",
               "pwat": ":PWAT:entire atmosphere", "tcc": ":TCDC:entire atmosphere", "z500": ":HGT:500 mb", "z1000": ":HGT:1000 mb",
-              "t850": ":TMP:850 mb", "refc": ":REFC:entire atmosphere", "apcp": "APCP", "apcp1": "APCP",
+              "t850": ":TMP:850 mb", "t925": ":TMP:925 mb", "refc": ":REFC:entire atmosphere", "apcp": "APCP", "apcp1": "APCP",
               "crain": ":CRAIN:surface", "csnow": ":CSNOW:surface", "cicep": ":CICEP:surface", "cfrzr": ":CFRZR:surface",
               "hlcy1": ":HLCY:1000-0 m above ground", "hlcy3": ":HLCY:3000-0 m above ground",
               "ushr6": ":VUCSH:0-6000 m above ground", "vshr6": ":VVCSH:0-6000 m above ground",
@@ -1431,7 +1432,7 @@ class ICON:
     # standard key -> (DWD variable, pressure level in Pa or None)
     fields = {"t2m": ("T_2M", None), "d2m": ("TD_2M", None), "msl": ("PMSL", None), "u10": ("U_10M", None), "v10": ("V_10M", None),
               "gust": ("VMAX_10M", None), "tcc": ("CLCT", None), "cape": ("CAPE_ML", None), "apcp": ("TOT_PREC", None),
-              "t850": ("T", 85000), "z500": ("FI", 50000), "z1000": ("FI", 100000), "u250": ("U", 25000), "v250": ("V", 25000),
+              "t925": ("T", 92500), "t850": ("T", 85000), "z500": ("FI", 50000), "z1000": ("FI", 100000), "u250": ("U", 25000), "v250": ("V", 25000),
               **{f"{c}{l}": (c.upper(), l * 100) for c in "uv" for l in VORT_LEVELS}, "z700": ("FI", 70000), "z850": ("FI", 85000)}
     LAT = np.arange(-90, 90.01, 0.2); LON = np.arange(0, 360, 0.2)
     _idx = None
@@ -1711,8 +1712,8 @@ class RRFSPlus(RRFS):
     id, name = "rrfsplus", "RRFS More Maps"
     acc = False; extras = True; parent = "rrfs"; hourly_points = False; keep_runs = 1
     regions_only = list(_BIG)
-    params_only = ["mlcape", "mucape", "cin", "shear6", "srh1", "srh3", "scp", "stp", "uh", "hail", "lapse75", "snow_own", "fgen700", "tadv850", "t850", "z500", "vort500", "jet250", "rhmid", "pwat", "simir", "smoke"]
-    fields = {**RRFS.fields, "cin": ("2dfld", ":CIN:surface:"), "mlcape": ("2dfld", ":CAPE:90-0 mb above ground:"), "mucape": ("2dfld", ":CAPE:255-0 mb above ground:"),
+    params_only = ["mlcape", "mucape", "cin", "shear6", "srh1", "srh3", "scp", "stp", "uh", "hail", "lapse75", "snow_own", "fgen700", "tadv850", "t925", "t850", "z500", "vort500", "jet250", "rhmid", "pwat", "simir", "smoke"]
+    fields = {**RRFS.fields, "t925": ("prslev", ":TMP:925 mb:"), "cin": ("2dfld", ":CIN:surface:"), "mlcape": ("2dfld", ":CAPE:90-0 mb above ground:"), "mucape": ("2dfld", ":CAPE:255-0 mb above ground:"),
               "hlcy1": ("2dfld", ":HLCY:1000-0 m above ground:"), "hlcy3": ("2dfld", ":HLCY:3000-0 m above ground:"), "ushr6": ("2dfld", ":VUCSH:0-6000 m above ground:"), "vshr6": ("2dfld", ":VVCSH:0-6000 m above ground:"),
               "uh": ("2dfld", ":MXUPHL:5000-2000 m above ground:"), "hail": ("2dfld", ":HAIL:surface:"), "asnow_tot": ("2dfld", "ASNOW"), "sbt": ("2dfld", ":BRTEMP:top of atmosphere:"), "smoke": ("2dfld", ":MASSDEN:8 m above ground:"),
               **{f"{k}{p}": ("prslev", f":{v}:{p} mb:") for p in (250, 300, 500, 700, 850) for k, v in (("t", "TMP"), ("u", "UGRD"), ("v", "VGRD"), ("z", "HGT"), ("r", "RH"))}}
@@ -1733,13 +1734,13 @@ class REFS(_Regridded):
     run_step = 6; short = True; spread = True
     regions_only = HRRR.regions_only
     derived = ("z1000",)
-    params_only = ["refc", "precip1", "ptype", "ptype_d", "t2m", "d2m", "wind10", "mslp", "cape", "pwat", "cloud", "srh3", "uh", "wchill", "t2m_spread", "mslp_spread",
+    params_only = ["refc", "precip1", "ptype", "ptype_d", "t2m", "d2m", "wind10", "mslp", "cape", "pwat", "cloud", "srh3", "uh", "wchill", "t925", "t2m_spread", "mslp_spread",
                    "pr_refc40", "pr_uh75", "pr_ltng", "pr_wind35", "pr_q6", "pr_q24", "pr_s6", "pr_s24", "pr_s24b", "pr_frz"]
     B = "https://nomads.ncep.noaa.gov/pub/data/nccf/com/refs/prod"
     # key -> (file kind, [texts that must all be in the .idx line]); {w1} {w6} {w24} = the 1, 6 and 24 hour windows ending at this hour
     fields = {"t2m": ("mean", [":TMP:2 m above ground:"]), "d2m": ("mean", [":DPT:2 m above ground:"]), "msl": ("mean", [":MSLET:mean sea level:"]),
               "u10": ("mean", [":UGRD:10 m above ground:"]), "v10": ("mean", [":VGRD:10 m above ground:"]), "cape": ("mean", [":CAPE:surface:"]),
-              "pwat": ("mean", [":PWAT:entire atmosphere"]), "tcc": ("mean", [":TCDC:entire atmosphere"]), "z500": ("mean", [":HGT:500 mb:"]),
+              "pwat": ("mean", [":PWAT:entire atmosphere"]), "tcc": ("mean", [":TCDC:entire atmosphere"]), "z500": ("mean", [":HGT:500 mb:"]), "t925": ("mean", [":TMP:925 mb:"]),
               "hlcy3": ("mean", [":HLCY:3000-0 m above ground:"]),
               "crain": ("mean", [":CRAIN:surface:"]), "csnow": ("mean", [":CSNOW:surface:"]), "cicep": ("mean", [":CICEP:surface:"]), "cfrzr": ("mean", [":CFRZR:surface:"]),
               "apcp": ("mean", [":APCP:surface:{w1} acc fcst:"]), "apcp1": ("pmmn", [":APCP:surface:{w1} acc fcst:"]),
@@ -1820,7 +1821,7 @@ class UKMO:
               "gust": ("wind_gust_at_10m", None), "tcc": ("cloud_amount_of_total_cloud", None), "cape": ("CAPE_surface", None),
               "wspd": ("wind_speed_at_10m", None), "wdir": ("wind_direction_at_10m", None),
               "z500": ("geopotential_height_on_pressure_levels", 50000), "z1000": ("geopotential_height_on_pressure_levels", 100000),
-              "t850": ("temperature_on_pressure_levels", 85000), "w250": ("wind_speed_on_pressure_levels", 25000), "d250": ("wind_direction_on_pressure_levels", 25000)}
+              "t925": ("temperature_on_pressure_levels", 92500), "t850": ("temperature_on_pressure_levels", 85000), "w250": ("wind_speed_on_pressure_levels", 25000), "d250": ("wind_direction_on_pressure_levels", 25000)}
     @classmethod
     def url(cls, run, f, name):
         v = run + dt.timedelta(hours=f)
@@ -2087,7 +2088,7 @@ class _Regional:
     meteo = False; hourly_points = False; acc = False; run_step = 6; short = True
     derived = ("crain", "csnow", "cicep", "cfrzr", "apcp", "apcp1", "qpf_tot", "snow_tot")
     WET = {"crain", "csnow", "cicep", "cfrzr", "apcp", "apcp1"}
-    params_only = ["refc", "t2m", "t2m_anom", "d2m", "ptype", "ptype_d", "precip1", "wind10", "gust", "mslp", "cape", "cloud", "wchill", "tcwind", "qpf_tot", "snow_tot", "frzr_tot", "uh", "z500", "z500_anom", "vort500", "t850", "t850_anom", "jet250", "pwat"]
+    params_only = ["refc", "t2m", "t2m_anom", "d2m", "ptype", "ptype_d", "precip1", "wind10", "gust", "mslp", "cape", "cloud", "wchill", "tcwind", "qpf_tot", "snow_tot", "frzr_tot", "uh", "z500", "z500_anom", "vort500", "t925", "t850", "t850_anom", "jet250", "pwat"]
     @staticmethod
     def kinds(out, pr, snow, hours):
         """One hour's amount (mm) and its melted snow: the rate, and rain, snow, mix or freezing rain by the snow's share."""
@@ -2160,7 +2161,7 @@ class ICOND2(ICONEU):
     B = "https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/p/"
     LAT = np.arange(43.2, 58.11, .02); LON = np.arange(-3.9, 20.31, .03); FAR = .03
     MORE = {"frzr_tot": "FRZ_RAIN", "uh": "UH_MAX"}; derived = _Regional.derived + ("frzr_tot", "uh")
-    fields = {**ICONEU.fields, "refc": ("DBZ_CMAX", None)}
+    fields = {**{k: v for k, v in ICONEU.fields.items() if k != "t925"}, "refc": ("DBZ_CMAX", None)}
     _idx = None
 
 class UKV(_Regional, UKMO):
@@ -2462,7 +2463,7 @@ def color_keys():
     K = {}
     for p in PARAMS:
         try:
-            if p["ptype"]: K[p["id"]] = [x for nm in ("rain", "frzr", "sleet", "snow") for x in bands(ramp((PT_RAMPS_D if p.get("detail") else PT_RAMPS)[nm], p["levels"]), p["levels"], nm)]
+            if p["ptype"]: K[p["id"]] = [x for nm in ("rain", "frzr", "sleet", "snow") for x in bands(exact(PT_C[nm]), p["levels"], nm)]
             elif p["levels"] is not None and p["cmap"] is not None: K[p["id"]] = bands(p["cmap"], list(p["levels"]))
         except Exception as e: print("colour key", p["id"], e)
     # our ensemble's own maps (scripts/blend/maps.py), in inches of rain or melted snow
@@ -2470,30 +2471,18 @@ def color_keys():
     rain, snow, ice = ["#c4edbd", "#8fdc86", "#4fbf55", "#0f6b28", "#f2d43a", "#e8792a", "#c0141c", "#7d0a3c"], ["#d3e6fb", "#9cc9f5", "#5fa2ea", "#2f6fd0", "#1c4bb0", "#3a2a94", "#6a1fa0", "#3d0d63"], ["#fbd3e6", "#f5a8cd", "#ee78b0", "#dd4a92", "#c02a78", "#9c1a60", "#780f49", "#520833"]
     K["stories"] = own([.02, .05, .1, .25, .5, .75, 1, 1.5], {"rain": rain, "snow": snow, "frzr": ice, "sleet": ice}); a, b = rain[1:7], ["#9cc9f5", "#5fa2ea", "#1c4bb0", "#3a2a94", "#6a1fa0", "#3d0d63"]
     K["mem24"] = own([.1, .25, .5, 1, 1.5, 2], {"rain": a, "snow": b, "frzr": b, "sleet": b}); K["lows"] = K.get("mslp", [])
-    K["t2m@bc"] = bands(BC_CMAP, BC_LV, even=True); K["d2m@bc"] = K["wchill@bc"] = K["t2m@bc"]; K["t850@bc"] = bands(BC_CMAP_C, BC_LV_C, even=True)
+    K["t2m@bc"] = bands(BC_CMAP, BC_LV, even=True); K["d2m@bc"] = bands(BC_CMAP_DEW, BC_LV, even=True); K["wchill@bc"] = K["t2m@bc"]; K["t850@bc"] = K["t925@bc"] = bands(BC_CMAP_C, BC_LV_C, even=True)
     return K
 
 # Broadcast-style 2 m temperature: one continuous ramp in 1 degree steps, land only, city temperatures.
-BC_STOPS = [(-40, "#f2e6ff"), (-30, "#e3ccff"), (-20, "#c9a6ef"), (-10, "#9b6fd9"), (0, "#6f4fc4"), (10, "#4064d0"), (20, "#3f9ae0"), (28, "#7ad0f0"),
-            (32, "#d8f2fb"), (33, "#cfeec4"), (40, "#8fd27d"), (50, "#3fae4f"), (55, "#9fd14a"), (60, "#f2e14a"), (70, "#f6b23a"), (80, "#ee7a2c"),
-            (90, "#d8392b"), (100, "#a8102e"), (110, "#6c0a3a"), (120, "#3d0626")]
 BC_LV = list(range(-40, 121))
-def _bc_cmap():
-    from matplotlib.colors import LinearSegmentedColormap
-    lo, hi = BC_STOPS[0][0], BC_STOPS[-1][0]
-    cm = LinearSegmentedColormap.from_list("bcast", [((v - lo) / (hi - lo), c) for v, c in BC_STOPS], N=len(BC_LV) - 1)
-    cm.set_under(BC_STOPS[0][1]); cm.set_over(BC_STOPS[-1][1]); return cm
-BC_CMAP = _bc_cmap()
-# the same look for 850 mb temperature in °C: the 2 m ramp's colours at the same temperatures (32 °F = 0 °C ...)
+def _bc_cmap(stops, lv_):
+    cm = ramp(stops, lv_); cm.set_under(stops[0][1]); cm.set_over(stops[-1][1]); return cm
+BC_CMAP, BC_CMAP_DEW = _bc_cmap(TEMP_F, BC_LV), _bc_cmap(DEW, BC_LV)
+# the same look for 850 mb temperature in °C: the same colours at the same temperatures (32 °F = 0 °C ...)
 BC_LV_C = list(range(-40, 50))
-def _bc_cmap_c():
-    from matplotlib.colors import LinearSegmentedColormap
-    st = [((f - 32) * 5 / 9, c) for f, c in BC_STOPS]; lo, hi = BC_LV_C[0], BC_LV_C[-1]
-    pts = [(min(max((v - lo) / (hi - lo), 0), 1), c) for v, c in st]; pts[0] = (0, pts[0][1]); pts[-1] = (1, pts[-1][1])
-    cm = LinearSegmentedColormap.from_list("bcastc", pts, N=len(BC_LV_C) - 1)
-    cm.set_under(BC_STOPS[0][1]); cm.set_over(BC_STOPS[-1][1]); return cm
-BC_CMAP_C = _bc_cmap_c()
-BC_STYLE = {"t2m": ("F", True), "d2m": ("F", True), "wchill": ("F", True), "hiday": ("F", True), "loday": ("F", True), "t850": ("C", False)}   # id -> (scale, land only)
+BC_CMAP_C = _bc_cmap(TEMP_C, BC_LV_C)
+BC_STYLE = {"t2m": ("F", True), "d2m": ("F", True), "wchill": ("F", True), "hiday": ("F", True), "loday": ("F", True), "t850": ("C", False), "t925": ("C", False)}   # id -> (scale, land only)
 CITIES = [("Seattle", 47.61, -122.33), ("Portland", 45.52, -122.68), ("San Francisco", 37.77, -122.42), ("Los Angeles", 34.05, -118.24), ("San Diego", 32.72, -117.16),
           ("Sacramento", 38.58, -121.49), ("Las Vegas", 36.17, -115.14), ("Phoenix", 33.45, -112.07), ("Tucson", 32.22, -110.97), ("Salt Lake City", 40.76, -111.89),
           ("Boise", 43.62, -116.2), ("Spokane", 47.66, -117.43), ("Reno", 39.53, -119.81), ("Denver", 39.74, -104.99), ("Albuquerque", 35.08, -106.65), ("El Paso", 31.76, -106.49),
@@ -2716,7 +2705,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
     pcs = {}
     bcast = P_["id"] in BC_STYLE and R["ext"] is not None             # broadcast-style temperature map (2 m temperature, dew point, 850 mb)
     bc_scale, bc_land = BC_STYLE.get(P_["id"], ("F", True))
-    bc_lv, bc_cm = (BC_LV, BC_CMAP) if bc_scale == "F" else (BC_LV_C, BC_CMAP_C)
+    bc_lv, bc_cm = (BC_LV, BC_CMAP_DEW if P_["id"] == "d2m" else BC_CMAP) if bc_scale == "F" else (BC_LV_C, BC_CMAP_C)
     if P_.get("ptype"):
         pr, masks, hl = arr; fz, ic, sn, rn = masks[3], masks[2], masks[1], masks[0]
         cat = np.ones(np.shape(pr), dtype="uint8")                   # one type per box; untyped precipitation counts as rain
@@ -2724,7 +2713,7 @@ def draw_map(P_, region, arr, cont, wind, lon, lat, title_l, title_r, path, fiel
         sel = {"rain": cat == 1, "frzr": cat == 2, "sleet": cat == 3, "snow": cat == 4}
         for nm in ("rain", "frzr", "sleet", "snow"):
             z = np.where(sel[nm], np.nan_to_num(pr), 0.0)
-            pcs[nm] = ax.contourf(X, Y, z, levels=P_["levels"], extend="max", antialiased=True, zorder=2, **_bands(ramp((PT_RAMPS_D if detail else PT_RAMPS)[nm], P_["levels"]), P_["levels"]))
+            pcs[nm] = ax.contourf(X, Y, z, levels=P_["levels"], extend="max", antialiased=True, zorder=2, **_bands(exact(PT_C[nm]), P_["levels"]))
         cs = pcs["rain"]
         import matplotlib.patheffects as pe
         if detail:                                                  # pressure every 2 mb and dashed 1000-500 mb thickness (blue at and below 540, red above)

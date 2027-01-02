@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import Pool, get_context
 from scipy.ndimage import uniform_filter as uf, maximum_filter as mf, minimum_filter as nf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import feeds, extra, lock, towns, quicktrees, nowcast, hires_feat as feat, hires_more as more
+import feeds, extra, lock, towns, quicktrees, nowcast, hires_abroad, hires_feat as feat, hires_more as more
 from feeds import get, gfs_url, ec_url
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"
 LAT = np.arange(24, 50.01, .03); LON = np.arange(-126, -64.99, .03); LAST = 48; SHOW = [*range(1, 25), *range(27, 49, 3)]      # the lower 48 states. reach() sets the hours
@@ -62,6 +62,21 @@ def euro(d, h):
             if k and q["levtype"] == "sfc" and k not in o: o[k] = where.coarse(get(u + ".grib2", (q["_offset"], q["_offset"] + q["_length"] - 1)))
         return {"n_" + k: v - 273.15 if k in ("t2", "d2") else v / 100 - 1000 if k == "msl" else v for k, v in o.items()} if {"t2", "d2", "u", "v", "msl"} <= set(o) else {}
     except Exception as e: print("  no Euro for hour", h, type(e).__name__, str(e)[:80], flush=True); return {}
+WITH = dict(hgre=("ic",), hgrea=("ic", "ca"))      # the RDPS is out 4 hours after the run time, ICON after 3
+ABROAD = None      # ICON and Canada's regional model (hires_abroad.Abroad) when they are in this version: hgrea and now
+def nudge3(own, F, h):
+    """Our temperature, dew point, wind and gust moved by what ICON and Canada's regional model (RDPS) still add, and the Euro when it's there: small trees on what our
+    own had wrong, from how far each model is from us and from the models' mean. 204 runs since October 3 2026, dates left out, miss smaller on day 1 / day 2 / days 3
+    and 4: temperature 1.4 / 2.1 / 3.6%, dew point 2.6 / 3.2 / 3.7%, wind 1.3 / 2.2 / 3.4%, gusts 1.1 / 2.0 / 3.2%; with the Euro 4.3, 4.5, 3.7 and 4.0% on days 3 and 4.
+    The 4-hour version with ICON alone: temperature 2.2 / 3.5 / 7.6%, dew point 4.2 / 4.8 / 7.7%, wind 1.4 / 2.5 / 4.7%, gusts 1.1 / 2.4 / 5.0%.
+    Returns how much the strong side of wind (half of it, else 25 mph is drawn a third too often) and gusts moves: gusts of 30 mph and more then overlap .371 instead of
+    .345 on days 3 and 4, .435 / .420 on day 2."""
+    M = ABROAD.surface(h)
+    if EURO and value("n_t2", h) is not None: g = value("n_gu", h); M["eu"] = dict(t2=value("n_t2", h), d2=value("n_d2", h), ws=np.hypot(value("n_u", h), value("n_v", h)), gu=np.full(where.lat.size, np.nan, "f4") if g is None else g)
+    Q = (("t2", "t", "t2"), ("d2", "d", "d2"), ("ws", "s", "ws"), ("gust", "g", "gu")); G = {f"{m}_{v}": M[m][v] - F[q + "m"] for m in M for _, q, v in Q}; G.update(lead=np.full(where.lat.size, h, "f4"), **{k: F[k] for k in ("oro", "land", "gx", "gy", "cy")}); up = {}
+    for k, q, v in Q:
+        n = ("me" if "eu" in M else "mx" if "ca" in M else "ix") + k; up[k] = ask(n, {**G, "add": own[k] - F[q + "m"], "own": own[k], **{m + "_own": M[m][v] - own[k] for m in M}}, learned(n).feature_name()); own[k] = own[k] + up[k]
+    e = np.clip((h - 18) / 12, 0, 1); return {"ws": .5 * e * up["ws"], "gust": e * up["gust"]}
 def nudge(own, F, h, get=None):
     """Our temperature, dew point, wind and gust moved by what the Euro still adds (small trees on what our own had wrong). 282 runs since August 13 2026, dates left
     out, miss smaller on days 3 and 4: temperature 2.2%, dew point 2.5%, wind 1.6%, gusts 2.3%. Days 1 and 2: 0.4 to 1.5%. Rain didn't gain.
@@ -154,7 +169,7 @@ def ours(C, k, h, last):
     """How far our k is from the base model's at hour h, between our two nearest looks."""
     a, b, f = around(h, last); m = "h" if h <= 48 else "r"; g = lambda c: c.get(f"c_{m}_{k}", c.get("c_" + k)); return g(C[a]) if f == 0 else (1 - f) * g(C[a]) + f * g(C[b])
 
-_m = {}; TREES = ("t2", "d2", "gust", "gusthi", "ws", "wshi", "pr", "type", "snow", *("o" + k for k in feat.ODDS)); SPECIAL = ("prfar", "snowbig", "ceil", "vis", *more.STORM)      # SPECIAL: only the versions with the RRFS and REFS have these
+_m = {}; TREES = ("t2", "d2", "gust", "gusthi", "ws", "wshi", "pr", "type", "snow", *("o" + k for k in feat.ODDS)); SPECIAL = ("prfar", "snowbig", "ceil", "vis", *more.STORM, *more.ICE)      # SPECIAL: only the versions with the RRFS and REFS have these
 def learned(k):
     if k not in _m:
         f = f"{DATA}hr-{k}-{SET}.txt.gz"
@@ -163,6 +178,11 @@ def learned(k):
             import lightgbm as lgb
             _m[k] = lgb.Booster(model_str=gzip.open(f, "rt").read())
     return _m[k]
+def network(k):
+    """The small neural network that our trees for k are mixed with (hires_more.Network), or None when this version has none. PROJECT_NOTES.md, "A network next to the trees"."""
+    f = f"{DATA}hr-net-{k}-{SET}.npz"
+    if "net-" + k not in _m: _m["net-" + k] = more.Network(f) if os.path.exists(f) else None
+    return _m["net-" + k]
 def ask(k, F, names, at=None, fill=0., n=2):
     """What a set of trees says. at: only these points matter, the others get fill (saves a third of the work)."""
     m = learned(k)
@@ -192,14 +212,20 @@ def step2(h):
         if value(m + "_t2", h) is None or (m == "r" and h < 48): continue
         o.update({f"c_{m}_{k}": -F[m + q] for k, q in (("t2", "t"), ("d2", "d"), ("ws", "s"), ("gust", "g"))})
     own = {k: F[q + "m"] + ask(k, F, nm(k)) for k, q in (("t2", "t"), ("d2", "d"), ("ws", "s"), ("gust", "g"))}
-    up = {"gust": nudge(own, F, h) if EURO else 0}
+    if N := network("surface"):
+        for (k, q, w), v in zip((("t2", "t", .65), ("d2", "d", .65), ("ws", "s", 0), ("gust", "g", .5)), N(F).T): own[k] = (1 - w) * own[k] + w * (F[q + "m"] + v)
+    up = nudge3(own, F, h) if ABROAD else {"gust": nudge(own, F, h) if EURO else 0}
     for k, q, *w in (("ws", "s", 10, 10, 18), ("gust", "g", 20, 12, 30)): own[k] = lean(own[k], F[q + "m"] + ask(k + "hi", F, nm(k + "hi"), own[k] > (2.5 if k == "ws" else 4)) + up.get(k, 0), h, *w)
     for k in o: o[k] = (o[k] + own[k.split("_")[2]]).astype("f4")
     del F; o.update(special(h, when))
     if h % 6 == 0:
         F = more.rain(value, where.P, *when); old = more.rain(lambda k, x: None if k[0] in "re" else value(k, x), where.P, *when)      # without the RRFS and REFS: they made freezing rain worse, and heavy rain after hour 60
-        q = np.maximum(ask("pr", F, nm("pr")) if h <= 60 else ask("prfar", old, nm("prfar")), 0) ** 2; o["q"] = q.astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hrga" if np.isfinite(F[m + "p"]).any()]); o["sum"] = {k: F[k].astype("f2") for k in more.SUM}
+        k, G = ("pr", F) if h <= 60 else ("prfar", old); q = ask(k, G, nm(k))
+        if N := network(k): j = np.flatnonzero((q > .03) | (np.nan_to_num(G["px3"]) > .02)); q[j] = .5 * q[j] + .5 * N({x: G[x][j] for x in {*N.names, *N.minus.values()}})[:, 0]      # dry places (six in ten) stay the trees': same score, far less work
+        if ABROAD: q = hires_abroad.rain(ABROAD, q, h)
+        q = np.maximum(q, 0) ** 2; o["q"] = q.astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hrga" if np.isfinite(F[m + "p"]).any()]); o["sum"] = {k: F[k].astype("f2") for k in more.SUM}
         o["type"] = ask("type", old, nm("type"), (q > .02) | (np.nan_to_num(F["px3"]) > .1), np.nan).astype("f4"); o["type"] = netted(h, o["type"], F["tm3"])
+        if "r" in SET: at = (np.nan_to_num(F["px3"]) > .1) & (F["tm3"] > -14) & (F["tm3"] < 6); o.update({k: ask(k, F, nm(k), at).astype("f4") for k in more.ICE})
     Z.clear(); return h, o
 def step(h):
     """Our own temperature, dew point and gust every 3 hours, and the 6 hours' precipitation and snowfall."""
@@ -241,8 +267,11 @@ def snow_all(C, last):
     for e in ends:          # what the maps show. The last, short day takes its lift from the 24 hours before the end
         W = list(range(e - 18, e + 1, 6)); mine = [x for x in W if x > (e - 1) // 24 * 24]; o = sum(raw[x] for x in W); R = [C[x]["sum"]["eas"].astype("f4") / 25.4 for x in W]; ok = np.isfinite(np.stack(R)).all(0); r = np.where(ok, sum(np.nan_to_num(q) for q in R), o); v = more.day(o, big[e], r, e)
         k = np.where(o < .1, 1, 0) * (r > .1)          # shares of the four steps: ours, or the REFS's where we have next to nothing
+        if ABROAD: new, T = hires_abroad.snow(ABROAD, v, W); t = sum(T.values())
         for x, q in zip(W, R):
-            if x in mine: s = np.where(k, np.nan_to_num(q) / np.maximum(r, .1), raw[x] / np.maximum(o, 1e-6)); C[x]["snow"] = np.where(np.abs(v - o) > 1e-3, v * s, raw[x]).astype("f4")
+            if x not in mine: continue
+            s = np.where(k, np.nan_to_num(q) / np.maximum(r, .1), raw[x] / np.maximum(o, 1e-6)); C[x]["snow"] = np.where(np.abs(v - o) > 1e-3, v * s, raw[x]).astype("f4")
+            if ABROAD: C[x].setdefault("snow0", C[x]["snow"]); C[x]["snow"] = np.where(np.abs(new - v) > 1e-3, new * np.where((o < .1) & (r <= .1), T[x] / np.maximum(t, 1e-6), s), C[x]["snow"]).astype("f4")      # the odds keep what they learned from; where neither we nor the REFS have snow, theirs say when
 def snowy(a):
     """Inches in the 24 hours ending at e, from trees trained only on days with 2 in or more around. ours: the 6-hour trees' total."""
     e, S, ours = a; F = more.odds(lambda k: np.stack([s[k].astype("f4") for s in S], 1), ours, where.P["oro"], where.P["oro"] - where.P["oro41"], e, [m for m in "hga" if m in SET])
@@ -258,11 +287,16 @@ def special(h, when):
     """Ceiling, visibility, CAPE, shear and helicity, on every second point (they need the most trees)."""
     sub = second(); P = {k: v[sub] for k, v in where.P.items()}; get = lambda k, x: (lambda v: v if v is None or v.size == sub.size else v[sub])(value(k, x)); o = {}
     F = more.sky(get, P, *when)
-    for k in ("ceil", "vis"): o["x_" + k] = height(k, np.cumsum(ask(k, F, learned(k).feature_name()), 1)[:, :-1])
+    N = network("sky"); N = N(F) if N else None
+    for j, k in enumerate(("ceil", "vis")): p = np.cumsum(ask(k, F, learned(k).feature_name()), 1)[:, :-1]; o["x_" + k] = height(k, p if N is None else .5 * p + .5 * N[:, 7 * j:7 * j + 7])
     if h % 6 == 0:
         F = more.storm(get, P, *when)
-        for k, b in more.STORM.items():
-            a = F[b] + ask(k, F, learned(k).feature_name()); o["x_" + k] = storms(k, np.where(np.fmax(F[b], a) < 25, 0, np.maximum(a, 0)) if k in ("ml", "mu", "sb") else a, h).astype("f4")
+        N = network("storm"); N = N(F) if N else None
+        for j, (k, b) in enumerate(more.STORM.items()):
+            a = F[b] + ask(k, F, learned(k).feature_name()); cap = k in ("ml", "mu", "sb"); a = np.where(np.fmax(F[b], a) < 25, 0, np.maximum(a, 0)) if cap else a
+            if N is not None:      # half the network, but for CAPE nothing of it from 2,500 up: it draws the extremes too low
+                v = F[b] + N[:, j]; v = np.maximum(v, 0) if cap else v; m = a + (.5 * np.clip((2500 - np.maximum(a, v)) / 1500, 0, 1) if cap else .5) * (v - a); a = np.where(np.maximum(a, m) < 25, 0, m) if cap else m
+            o["x_" + k] = storms(k, a, h).astype("f4")
     return o
 def full(v):
     """From every second point to all of them."""
@@ -284,6 +318,7 @@ def odds(a):
     if SET == "hgrea" and j.size and (M := more.ensemble(DIR, e, where.lat[j], where.lon[j])):      # the chance of 6 inches also from 25 Euro AI ensemble members. Totals and the other odds didn't gain from them
         G = {k: v[j] for k, v in F.items()} | M; o["p6"][j] = ask("op6e", G, learned("op6e").feature_name())
     for k in o: o[k] = np.where(dry, 0, np.maximum(o[k], ours) if k == "hi" else np.clip(o[k], 0, 1))
+    if ABROAD and "ca" in ABROAD.models: o["p3"] = hires_abroad.odds3(ABROAD, o["p3"], ours, e)
     o["p6"] = np.minimum(o["p6"], o["p3"]); o["p12"] = np.minimum(o["p12"], o["p6"]); return e, o
 
 def spread(q, parts):
@@ -384,9 +419,14 @@ def radar(r, p, H):
     return np.where((p > 1) & (o < 15), np.maximum(10 * np.log10(200 * np.maximum(p, 1) ** 1.6) - 5, 15), o).astype("f4")
 def make(new=0, seen=0):
     """({hour: fields} for hours 1 to 48, hours to the newer HRRR run in it or 0). new, seen: from newest()."""
+    global ABROAD
     b = time.time(); say = lambda x: print(f"  {x} {time.time() - b:.0f} s", flush=True)
-    done = f"{DIR}/trees"; W = get_context("fork").Process(target=lambda: open(done, "w").write(str(quicktrees.translate([f"{DATA}hr-{k}-{s}.txt.gz" for s in {SET, *(["h"] if new else [])} for k in TREES + SPECIAL * ("r" in s) + ("op6e",) * (s == "hgrea") + ("eut2", "eud2", "euws", "eugust") * EURO * (s == SET)], 2)))); W.start()
+    done = f"{DIR}/trees"; W = get_context("fork").Process(target=lambda: open(done, "w").write(str(quicktrees.translate([f"{DATA}hr-{k}-{s}.txt.gz" for s in {SET, *(["h"] if new else [])} for k in TREES + SPECIAL * ("r" in s) + ("op6e",) * (s == "hgrea") + tuple((("me" if EURO else "mx" if "ca" in ABROAD.models else "ix") if ABROAD else "eu") + k for k in ("t2", "d2", "ws", "gust")) * bool(EURO or ABROAD) * (s == SET)], 2)))); W.start(); came = f"{DIR}/abroad"
+    if ABROAD: A = get_context("fork").Process(target=lambda: ABROAD.fetch() and open(came, "w").close()); A.start()
     with Pool(4, feeds.fresh) as P: P.map(read, range(1, LAST + 1), chunksize=1)
+    if ABROAD:
+        A.join(420); A.terminate() if A.is_alive() else None      # never holds up a forecast
+        ABROAD = ABROAD if os.path.exists(came) else None
     say("read"); W.join(); say(f"trees ready, {open(done).read() if os.path.exists(done) else 'none'} translated")
     with Pool(2) as P: C = dict(P.map(step, range(3, LAST + 1, 3), chunksize=1))
     say("steps"); snow_all(C, LAST); say("snowfall")
@@ -413,7 +453,7 @@ def make(new=0, seen=0):
             c = kind(C[e - 6]["type"] if e > 6 else None, ty, (h - e + 6) / 6, t); frz = c == 2; wetp = p > .1; tot = tot + p; snow = snow + sn * 2.54; ice = ice + p * frz
             T[h] = keep(h, dict(t2m=t, d2m=d, gust=g, u10=u, v10=v, msl=base("msl", h), refc=r, z500=base("z5", h), z1000=base("z10", h), **(shown(C, h) if "r" in SET else {"cape": z("h_cape", h)}), apcp=6 * p, apcp1=p, crain=(c == 0) & wetp, csnow=(c == 1) & wetp, cfrzr=(c == 2) & wetp, cicep=(c == 3) & wetp, qpf_tot=tot, snow_ai=snow, frzr_tot=ice, **plain))
         if e in O:
-            day = sum(S6[x] for x in w4(e)); T[e].update(keep(e, dict(snow24_ai=day * 2.54, snow_hi24=np.maximum(O[e]["hi"], day) * 2.54, **{f"ps{n}_24": O[e][f"p{n}"] for n in (3, 6, 12)})))
+            day = sum(S6[x] for x in w4(e)); T[e].update(keep(e, dict(snow24_ai=day * 2.54, snow_hi24=np.maximum(O[e]["hi"], day) * 2.54, **{f"ps{n}_24": O[e][f"p{n}"] for n in (3, 6, 12)}, **({f"p{k[1:]}_24": more.ice(k, np.stack([C[x][k] for x in w4(e)]), where.lon) for k in more.ICE} if "r" in SET else {}))))
         for h in hrs:
             Z.pop(h - 1, None)
             if h > 1: os.remove(f"{DIR}/in{h - 1}.npz")
@@ -461,8 +501,8 @@ def source(T):
     quick(maps.models)
     class HR:
         id, name, res, ai, ens, meteo, short, hours = "cwxhr", "CommunicateWeather One Short Range", "2 mi", True, False, False, True, sorted(T); extras = True
-        params_only = ["refc", "t2m", "d2m", "ptype", "ptype_d", "precip1", "wind10", "gust", "mslp", "wchill", "qpf_tot", "snow_ai", "snow24_ai", "snow_hi24", "ps3_24", "ps6_24", "ps12_24", "frzr_tot", "ceil", "vis", "cape", "mlcape", "mucape", "shear6", "srh1", "srh3", "stp"]; regions_only = REG
-        fields = {k: 1 for k in ("t2m", "d2m", "gust", "u10", "v10", "msl", "refc", "z500", "z1000", "apcp", "apcp1", "crain", "csnow", "cfrzr", "cicep", "qpf_tot", "snow_ai", "snow24_ai", "snow_hi24", "ps3_24", "ps6_24", "ps12_24", "frzr_tot", "ceil", "vis", "cape", "mlcape", "mucape", "ushr6", "vshr6", "hlcy1", "hlcy3")}
+        params_only = ["refc", "t2m", "d2m", "ptype", "ptype_d", "precip1", "wind10", "gust", "mslp", "wchill", "qpf_tot", "snow_ai", "snow24_ai", "snow_hi24", "ps3_24", "ps6_24", "ps12_24", "pfz_24", "ppl_24", "frzr_tot", "ceil", "vis", "cape", "mlcape", "mucape", "shear6", "srh1", "srh3", "stp"]; regions_only = REG
+        fields = {k: 1 for k in ("t2m", "d2m", "gust", "u10", "v10", "msl", "refc", "z500", "z1000", "apcp", "apcp1", "crain", "csnow", "cfrzr", "cicep", "qpf_tot", "snow_ai", "snow24_ai", "snow_hi24", "ps3_24", "ps6_24", "ps12_24", "pfz_24", "ppl_24", "frzr_tot", "ceil", "vis", "cape", "mlcape", "mucape", "ushr6", "vshr6", "hlcy1", "hlcy3")}
         @classmethod
         def load(cls, r, f, need):
             import xarray as xr
@@ -526,7 +566,7 @@ def wanted(name, r, t):
     """The versions a start by name stands for. The ones without the RRFS and REFS are only for when those are missing."""
     late = (t - r).total_seconds() / 3600; return {"hg": ["hgre"] + ["hg"] * (late > 4.4), "hga": ["hgrea"] + ["hga"] * (late > 5.9), "": [s for s in SETS if (s != "hg" or late > 4.4) and (s != "hga" or late > 5.9)]}.get(name, [name])
 def main():
-    global run, where, SET, DIR, EURO
+    global run, where, SET, DIR, EURO, ABROAD
     from run import Store, now
     a = sys.argv[1:] + ["", "", ""]; st = None
     if os.environ.get("R2_ENDPOINT"): st = Store(a[1]); st.p = a[1] + "aimodel-hr/"
@@ -540,7 +580,7 @@ def main():
     run, stage = todo; reach(trees(stage)); DIR = os.environ.get("BLEND_DIR") or f"/tmp/aimodel/{run:%Y%m%d%H}-hr-{stage}"; os.makedirs(f"{DIR}/out", exist_ok=True); b = time.time(); print("making", run, stage, flush=True); where = Place(run)
     if stage != "h":
         import icenet; from types import SimpleNamespace; icenet.J = SimpleNamespace(dir=DIR, run=run); icenet.fetch()
-    part = int(os.environ.get("PART") or 0); fresh = [int(x) for x in os.environ["FRESH"].split(",")] if os.environ.get("FRESH") else [*newest(), int(trees(stage) == "hgrea" and bool(feeds.there([ec_url(run, h, "ifs", "fc") + ".index" for h in (3, 84)])))]; EURO = len(fresh) > 2 and bool(fresh[2]); print("newest HRRR and readings, hours after the run:", *fresh[:2], "with the regular Euro" if EURO else "without the regular Euro", flush=True); parts = ask_help(st, a[1], stage, fresh) if st and not part else []
+    part = int(os.environ.get("PART") or 0); fresh = [int(x) for x in os.environ["FRESH"].split(",")] if os.environ.get("FRESH") else [*newest(), int(trees(stage) == "hgrea" and bool(feeds.there([ec_url(run, h, "ifs", "fc") + ".index" for h in (3, 84)]))), int(hires_abroad.out(run, WITH[trees(stage)])) if trees(stage) in WITH else 0]; EURO = len(fresh) > 2 and bool(fresh[2]); ABROAD = hires_abroad.Abroad(run, where.lat, where.lon, DIR, WITH[trees(stage)]) if len(fresh) > 3 and fresh[3] else None; print("newest HRRR and readings, hours after the run:", *fresh[:2], "with the regular Euro" if EURO else "without the regular Euro", "with " + " and ".join({"ic": "ICON", "ca": "Canada"}[m] for m in ABROAD.models) if ABROAD else "without ICON", flush=True); parts = ask_help(st, a[1], stage, fresh) if st and not part else []
     T, new = make(*fresh[:2]); print("made", round(time.time() - b), "s", flush=True)
     if st and not part and stage != "now":
         try: share(st, T, stage)
@@ -552,8 +592,10 @@ def main():
         publish(st, e, stage); import maps; towns.short(st, maps.models.SOURCES["cwxhr"], run, stage, SETS, SHOW, maps.models, DIR); import grade; p6 = lambda h: sum(T[x]["g_p"] for x in range(h - 5, h + 1)) if h % 6 == 0 else None
         grade.save(st, "cwxhr", run, stage, sorted(T), LAT, LON, lambda h: {"t": T[h]["g_t"], "u": T[h]["g_u"], "v": T[h]["g_v"], "p": p6(h)})
         import mapscore; mapscore.save(st, "cwxhr", run, mapscore.oursHR(T, LAT, LON))
+        if not a[1]: hires_abroad.ask(run)
     return True
-if __name__ == "__main__":
+if __name__ == "__main__" and os.environ.get("PART") == "icon": hires_abroad.keep(datetime.strptime(sys.argv[1], "%Y%m%d%H"))
+elif __name__ == "__main__":
     end = time.time() + (2400 if len(sys.argv) > 3 and sys.argv[3] else 0)      # a version asked for by name waits up to 40 minutes for its data; by then one without the RRFS and REFS will do
     while not main():
         if time.time() > end: print("nothing new"); break

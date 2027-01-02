@@ -24,7 +24,7 @@ def shared(t2, msl, z5, t85, pr): return {"t2m": t2, "msl": msl, "z500": z5, "t8
 
 class Run:
     id, name, res, ai, ens, meteo, hours = "cwxai", "CommunicateWeather One Global", "0.25°", True, False, False, []
-    fields = {k: 1 for k in ("t2m", "msl", "z500", "z1000", "t850", "apcp", "crain", "csnow", "cicep", "cfrzr", "qpf_tot", "snow_tot", "qpf24", "snow24", "snow6", "snow_kuch", "snow_ai", "snow24_ai", "frzr_tot", "qpf7d", "snow7d", "d2m", "u10", "v10", "gust", "pwat", "cape", "tcc", "t500", "t700", "z700", "z850", "ushr6", "vshr6", "hlcy3", *(c + l for c in "uv" for l in ("250", "500", "700", "850")))}
+    fields = {k: 1 for k in ("t2m", "msl", "z500", "z1000", "t850", "apcp", "crain", "csnow", "cicep", "cfrzr", "qpf_tot", "snow_tot", "qpf24", "snow24", "snow6", "snow_kuch", "snow_ai", "snow24_ai", "frzr_tot", "qpf7d", "snow7d", "d2m", "u10", "v10", "gust", "pwat", "cape", "tcc", "t500", "t700", "t925", "z700", "z850", "ushr6", "vshr6", "hlcy3", *(c + l for c in "uv" for l in ("250", "500", "700", "850")))}
     extras = True
     @classmethod
     def load(cls, run, f, need):

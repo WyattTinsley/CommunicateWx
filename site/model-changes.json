@@ -1,249 +1,75 @@
 [
- {
-  "date": "2027-01-01",
-  "title": "Storms of our own in the 16-day maps",
-  "added": true,
-  "say": "On 27 past fall runs, half-inch rain overlap went from 13% to 16% on day 3 and 10% to 13% on day 5. Pressure was off by 2 to 7% less through day 8. The cost: storms at 500 mb look flatter later on, 74% of their real strength on day 10, down from 86%."
- },
- {
-  "date": "2027-01-01",
-  "title": "Four neural networks in the updated 16-day maps",
-  "added": true,
-  "say": "On 49 past runs, the 500 mb miss got 1 to 4% smaller on most days. In the fall runs, day 5 got 1% worse."
- },
- {
-  "date": "2027-01-01",
-  "title": "The Euro on top of that",
-  "added": false,
-  "say": "It helped by 1 to 7% on day 3, but the maps would come out more than an hour later."
- },
- {
-  "date": "2027-01-01",
-  "title": "Freezing rain learned from four older winters",
-  "added": true,
-  "say": "In the short range, freezing rain overlap went from 24% to 26% on recent runs, and from 27% to 28% on 2023 and 2024 storms. The cost: it now calls freezing rain 1.39 times as often as it’s seen, up from 1.27, and sleet on those older storms got worse, 8% to 6%."
- },
- {
-  "date": "2027-01-01",
-  "title": "Better odds of big snow in the short range",
-  "added": true,
-  "say": "Since December 31 the odds had learned from one fall only, and were too low in big storms. On a skill score where 0 is no help and 1 is perfect, 3 inches went from .37 to .50, 6 inches from .29 to .43 and 12 inches from 0 to .30. In fall 2026 alone, the 12 inch odds still had no skill."
- },
- {
-  "date": "2027-01-01",
-  "title": "25 Euro AI ensemble forecasts in the odds of 6 inches",
-  "added": true,
-  "say": "The skill went from .44 to .45. The gain is east of the Rockies."
- },
- {
-  "date": "2027-01-01",
-  "title": "Ensembles for snow totals and the odds of 12 inches",
-  "added": false,
-  "say": "The GFS and Euro AI ensembles didn’t make either one better."
- },
- {
-  "date": "2027-01-01",
-  "title": "The Euro AI’s air in the rain, snow and ice network",
-  "added": false,
-  "say": "It was no better than using the GFS’s."
- },
- {
-  "date": "2027-01-01",
-  "title": "One set of storms all the way in the 16-day maps",
-  "added": true,
-  "say": "On 11 past runs, half-inch rain on day 4 overlapped with what fell 43% of the time, up from 21% and the same as the GFS. It costs a little: the pressure miss got 3 to 5% bigger."
- },
- {
-  "date": "2027-01-01",
-  "title": "A network for rain, snow and ice in the short range",
-  "added": true,
-  "say": "On 647,901 airport reports, its freezing rain overlap went from 23% to 25% and sleet from 7% to 12%. Rain and snow stayed about the same. Ice is still hard to forecast."
- },
- {
-  "date": "2027-01-01",
-  "title": "The same network in the 16-day model",
-  "added": true,
-  "say": "Freezing rain overlap went from 27% to 30% in the first two days, on only 447 reports. Rain and snow didn’t change."
- },
- {
-  "date": "2027-01-01",
-  "title": "That network for towns on days 3 to 7",
-  "added": false,
-  "say": "It was slightly better on days 3 and 5, but worse by day 7, and its odds were worse on all three."
- },
- {
-  "date": "2027-01-01",
-  "title": "Our ensemble closer to our best forecast",
-  "added": true,
-  "say": "Its pressure error got 8 to 10% smaller on days 1 to 5, and 5% smaller on day 7, on 25 past runs."
- },
- {
-  "date": "2027-01-01",
-  "title": "The chance of 1 and 2 inches of rain",
-  "added": true,
-  "say": "On 100 past runs, places given about 34% for an inch got it 36% of the time. The 2 inch map stops at 40%, because higher numbers didn’t hold up."
- },
- {
-  "date": "2027-01-01",
-  "title": "The heavy rain network on the main rain map",
-  "added": false,
-  "say": "It placed 2 inch rain better, but the average rain miss got 1 to 3% worse."
- },
- {
-  "date": "2027-01-01",
-  "title": "Easing days 7 to 14 toward normal temperatures",
-  "added": false,
-  "say": "Every day got worse. On day 14 the miss went from 5.7° to 5.8°."
- },
- {
-  "date": "2027-01-01",
-  "title": "NOAA’s AI ensemble inside our ensemble",
-  "added": false,
-  "say": "On 9 past runs its error changed by less than 1% either way, so we left it out."
- },
- {
-  "date": "2026-12-31",
-  "title": "Three more models after day 3 in the early 16-day maps",
-  "added": true,
-  "say": "On 23 past runs, the day 5 temperature miss went from 3.2° to 2.8° and pressure from 3.0 to 2.6 mb."
- },
- {
-  "date": "2026-12-31",
-  "title": "Germany’s AI model on top of those three",
-  "added": false,
-  "say": "It added nothing."
- },
- {
-  "date": "2026-12-31",
-  "title": "The Canadian model past day 9",
-  "added": false,
-  "say": "It made the forecast worse, so it fades out between days 7 and 9."
- },
- {
-  "date": "2026-12-31",
-  "title": "Bigger snow totals in the short range",
-  "added": true,
-  "say": "We drew big snow too light. Overlap for 6 inches or more went from 14% to 24% at hours 54 to 60. Where an inch or more fell, the average miss got a bit worse, 1.43 to 1.44 inches."
- },
- {
-  "date": "2026-12-31",
-  "title": "Less snow in the ensemble",
-  "added": true,
-  "say": "Its totals ran 48% too high in November and December. Now it’s 3%."
- },
- {
-  "date": "2026-12-31",
-  "title": "The short range out to 84 hours",
-  "added": true,
-  "say": "With two more NOAA models in it, the temperature miss went from 1.61° to 1.58° on the first day and from 2.2° to 2.1° at hours 51 to 60."
- },
- {
-  "date": "2026-12-31",
-  "title": "Google’s WeatherNext out, two ensembles in",
-  "added": true,
-  "say": "The next day’s temperature miss got 6% smaller in the test. Rain in the first 12 hours is a step behind the version with Google."
- },
- {
-  "date": "2026-12-31",
-  "title": "One run, made once",
-  "added": true,
-  "say": "Each run waits for all its data and isn’t redrawn. Leaving out the Euro cost 0.02° to day 5 in the test and up to 0.07° after that."
- },
- {
-  "date": "2026-12-30",
-  "title": "Its own wind in the short-range model",
-  "added": true,
-  "say": "The wind miss went from the HRRR’s 2.8 mph to 2.2 mph in the test."
- },
- {
-  "date": "2026-12-30",
-  "title": "Its own wind, gusts and dew point in the 16-day model",
-  "added": true,
-  "say": "Next-day wind miss 2.2 to 1.8 mph, gusts 4.1 to 2.5 mph, dew point 2.3° to 1.7° in the test."
- },
- {
-  "date": "2026-12-30",
-  "title": "Wind, clouds and snow cover in the 16-day model",
-  "added": true,
-  "say": "The first day’s temperature miss went from 1.13° to 1.07° in the test."
- },
- {
-  "date": "2026-12-30",
-  "title": "The same for its rain",
-  "added": false,
-  "say": "It placed the rain no better on 30 past forecasts."
- },
- {
-  "date": "2026-12-30",
-  "title": "Ground and sky in the short-range model",
-  "added": true,
-  "say": "With snow cover, soil, sunshine and clouds, the temperature miss went from 2.00° to 1.97° in the test."
- },
- {
-  "date": "2026-12-30",
-  "title": "Rain from the hours before and after",
-  "added": false,
-  "say": "It placed the short-range model’s rain no better."
- },
- {
-  "date": "2026-12-30",
-  "title": "Learning from 5,000 stations around the world",
-  "added": true,
-  "say": "Outside the US, the next day’s temperature miss went from 2.5° to 2.2° in the test. The US maps didn’t change."
- },
- {
-  "date": "2026-12-30",
-  "title": "Hundreds of older snowstorms, and 12 levels of the air",
-  "added": false,
-  "say": "We tried both to forecast snowfall better. Neither made it more accurate."
- },
- {
-  "date": "2026-12-30",
-  "title": "Learning each town’s habits",
-  "added": true,
-  "say": "Our highs and lows got closer in the test, by about half a degree on highs.",
-  "test": {
-   "hi": [
-    2.36,
-    1.87,
-    1.96
-   ],
-   "lo": [
-    2.39,
-    2.02,
-    2.12
-   ]
-  },
-  "note": "Average miss one day ahead, August to December 2026. The model takes out its own average miss in each town from the last 30 days. This is a test on past forecasts. The live grades will show if it holds."
- },
- {
-  "date": "2026-12-30",
-  "title": "Fresh readings between runs",
-  "added": true,
-  "say": "Three hours ahead, our short-range model’s temperature miss went from 1.6° to 1.3° in the test."
- },
- {
-  "date": "2026-12-30",
-  "title": "Extra short-range runs in between",
-  "added": false,
-  "say": "They were no better than the runs we already make."
- },
- {
-  "date": "2026-12-30",
-  "title": "Less rain in every forecast",
-  "added": false,
-  "say": "It helped on light rain and hurt on days with an inch or more."
- },
- {
-  "date": "2026-12-29",
-  "title": "Google’s WeatherNext in the mix",
-  "added": true,
-  "say": "The next day’s temperature miss went from 1.2° to 1.1° in the test."
- },
- {
-  "date": "2026-12-29",
-  "title": "The UK Met Office model in the mix",
-  "added": false,
-  "say": "It made almost no difference."
- }
+ {"date": "2027-01-01", "title": "A rain network for day 3, trained on our PC", "added": false, "say": "On 197 past runs the average rain miss got 1% smaller, but it placed half an inch or more no better than the map we have. Its odds of 2 inches look promising, with too few cases to trust yet.", "model": "Short range", "kind": "Rain", "score": {"what": "Half an inch or more in the right place", "before": 35.5, "after": 35.3, "unit": "%", "better": "higher"}},
+ {"date": "2027-01-01", "title": "A snow network trained on our PC", "added": false, "say": "It sees the whole map at once. Mixed into today’s snow map it placed 6 inches or more a little worse, and the average miss got 1% bigger. It did help the odds of 6 inches a bit, but not surely enough yet.", "model": "Short range", "kind": "Snow and ice", "score": {"what": "6 inches or more in the right place", "before": 30.3, "after": 29.2, "unit": "%", "better": "higher"}},
+ {"date": "2027-01-01", "title": "Rain and snow for the AI that makes its own forecast", "added": true, "say": "A network trained on our own PC works out what falls between two daily maps. Across 49 past forecasts its rain was closer than the GFS and the Euro on every day we checked, out to day 10. Snow was behind the Euro on days 1 to 3.", "model": "AI test", "kind": "Rain"},
+ {"date": "2027-01-01", "title": "Hourly temperatures that match the day’s high and low", "added": true, "say": "On My Forecast, the hour-by-hour line now reaches the high and low we forecast. Before, it was each hourly model’s own.", "model": "Towns", "kind": "Temperature", "score": {"what": "Daytime hours, average miss", "before": 3.1, "after": 2.51, "unit": "°", "better": "lower"}},
+ {"date": "2027-01-01", "title": "The Weather Service’s blend of models in our combined forecast", "added": false, "say": "No change on 120 past evenings. The combined forecast already had what it knows.", "model": "Towns", "kind": "Temperature", "score": {"what": "Next day’s high, average miss", "before": 1.49, "after": 1.49, "unit": "°", "better": "lower"}},
+ {"date": "2027-01-01", "title": "Both ensembles on days 1 and 2", "added": false, "say": "Highs got 1 to 2% closer and lows stayed the same. Too small to be worth another piece that can break.", "model": "Towns", "kind": "Temperature", "score": {"what": "Day 2 high, average miss", "before": 1.74, "after": 1.71, "unit": "°", "better": "lower"}},
+ {"date": "2027-01-01", "title": "Airport readings taken after a run starts", "added": false, "say": "They only helped a night that is already over when the run comes out.", "model": "Towns", "kind": "Temperature"},
+ {"date": "2027-01-01", "title": "Maps for the chance of freezing rain and sleet", "added": true, "say": "Where the map says 38%, freezing rain happened 41% of the time in the test. Sleet stays blank in the West, where reports mix it up with snow pellets.", "model": "Short range", "kind": "Snow and ice"},
+ {"date": "2027-01-01", "title": "ICON and Canada for low clouds and fog", "added": false, "say": "Less than 1% better, so the clouds and fog maps stay as they were.", "model": "Short range", "kind": "Moisture"},
+ {"date": "2027-01-01", "title": "The Euro AI ensemble average on days 3 and 4", "added": false, "say": "With ICON, Canada and the regular Euro already in, it was worth less than half a percent.", "model": "Short range", "kind": "Temperature"},
+ {"date": "2027-01-01", "title": "Germany’s ICON and Canada’s regional model", "added": true, "say": "The biggest short-range gain of the day. Temperature, wind and gusts are 3 to 4% closer on days 3 and 4, and snow totals almost 6% closer. Six inches or more didn’t change.", "model": "Short range", "kind": "Snow and ice", "score": {"what": "3 inches or more in the right place", "before": 37, "after": 39.5, "unit": "%", "better": "higher"}},
+ {"date": "2027-01-01", "title": "Small neural networks next to the decision trees", "added": true, "say": "Temperature got 2 to 3% closer, rain about 1%. Wind didn’t gain, so it still uses the trees alone.", "model": "Short range", "kind": "Temperature"},
+ {"date": "2027-01-01", "title": "Small airports learn from their own reports", "added": true, "say": "About 1,000 small airports have no official daily report. They now learn from their own hourly readings.", "model": "Towns", "kind": "Temperature", "score": {"what": "Next day’s high, average miss", "before": 1.88, "after": 1.7, "unit": "°", "better": "lower"}},
+ {"date": "2027-01-01", "title": "The regular Euro in two updates a day", "added": true, "say": "Gusts of 30 mph or more land in the right place more often on days 3 and 4. It only arrives in time for the morning and evening runs.", "model": "Short range", "kind": "Wind", "score": {"what": "30 mph gusts in the right place", "before": 34, "after": 35.6, "unit": "%", "better": "higher"}},
+ {"date": "2027-01-01", "title": "Gusts that don’t fade after day 3", "added": true, "say": "On day 7 our map used to show 35 mph gusts over much too small an area. The cost: the average gust miss got 1 to 6% bigger.", "model": "16-day", "kind": "Wind", "score": {"what": "Share of the real 35 mph area, day 7", "before": 38, "after": 96, "unit": "%", "better": "higher"}},
+ {"date": "2027-01-01", "title": "Town highs and lows out to day 7", "added": true, "say": "The GFS ensemble and ten Euro AI forecasts help with the later days.", "model": "Towns", "kind": "Temperature", "score": {"what": "Day 3 high, average miss", "before": 2.12, "after": 2.04, "unit": "°", "better": "lower"}},
+ {"date": "2027-01-01", "title": "Heavy rain drawn at its real size", "added": true, "say": "After day 3, half an inch or more now covers close to the area it really falls on. The average rain miss got 1 to 2% bigger.", "model": "16-day", "kind": "Rain", "score": {"what": "Share of the real half-inch area", "before": 65, "after": 89, "unit": "%", "better": "higher"}},
+ {"date": "2027-01-01", "title": "Strong highs, lows and ridges that hold together", "added": true, "say": "They used to fade after day 5, because averaging smooths them out. The cost: the average miss is up to 5% bigger, a bit more by day 10.", "model": "16-day", "kind": "Upper air", "score": {"what": "Strong ridges in the right place, day 7", "before": 38.6, "after": 44.7, "unit": "%", "better": "higher"}},
+ {"date": "2027-01-01", "title": "A fifth network, trained on our own PC", "added": true, "say": "It now has half the say in CW One AI (test). Inside our main model it was worth less than 1%.", "model": "AI test", "kind": "Upper air"},
+ {"date": "2027-01-01", "title": "Highs and lows trained at every airport", "added": true, "say": "Days 1 to 3, on past forecasts from July to December 2026 for 114 towns. Lows went from 2.03° to 1.63°.", "model": "Towns", "kind": "Temperature", "score": {"what": "Tomorrow’s high, average miss", "before": 1.86, "after": 1.5, "unit": "°", "better": "lower"}, "top": 1},
+ {"date": "2027-01-01", "title": "Moisture from NOAA’s AI model in the early maps", "added": true, "say": "Total moisture is 13 to 17% closer, and dew point 11 to 13% closer on days 3 to 7.", "model": "16-day", "kind": "Moisture"},
+ {"date": "2027-01-01", "title": "Heavy rain, gusts and storm energy at full strength", "added": true, "say": "One inch of rain in 6 hours lands in the right place more often on days 3 and 4. There was no rain gain in summer.", "model": "Short range", "kind": "Severe", "score": {"what": "One inch in the right place, days 3 and 4", "before": 16.8, "after": 21.7, "unit": "%", "better": "higher"}},
+ {"date": "2027-01-01", "title": "All 50 Euro AI ensemble forecasts", "added": true, "say": "Day 10 came out 2 to 3% closer.", "model": "16-day", "kind": "Upper air"},
+ {"date": "2027-01-01", "title": "Fronts and wind that follow our own storms", "added": true, "say": "On days 3 to 7, temperature is 5 to 7% closer, wind 5 to 11% and total moisture 12 to 21%.", "model": "16-day", "kind": "Wind"},
+ {"date": "2027-01-01", "title": "Storm maps learned from 99,000 weather balloons", "added": true, "say": "Storm energy, shear and rotation now come from balloon readings, out to day 10. Before is the GFS’s own map.", "model": "16-day", "kind": "Severe", "score": {"what": "High storm energy in the right place, days 5 and 6", "before": 35.5, "after": 61.2, "unit": "%", "better": "higher"}, "top": 3},
+ {"date": "2027-01-01", "title": "More say for the AI models on where it rains", "added": true, "say": "Rain is placed 3 to 11% better on days 3 to 10.", "model": "16-day", "kind": "Rain"},
+ {"date": "2027-01-01", "title": "NOAA’s AI model in the short range", "added": false, "say": "Its saved forecasts are from a newer version than the one we can get live, so the gain can’t be trusted.", "model": "Short range", "kind": "Temperature"},
+ {"date": "2027-01-01", "title": "Neural networks for snow totals", "added": false, "say": "Only 1% better, and all of it on totals under 3 inches.", "model": "Short range", "kind": "Snow and ice"},
+ {"date": "2027-01-01", "title": "Eight other mixes for 6 inches of snow or more", "added": false, "say": "None of them beat what we already had.", "model": "16-day", "kind": "Snow and ice"},
+ {"date": "2027-01-01", "title": "The Euro’s own ensemble", "added": false, "say": "It helps, but it lands more than 8 hours after run time. The maps would be too late.", "model": "16-day", "kind": "Upper air"},
+ {"date": "2027-01-01", "title": "The Weather Service’s blend in the town forecast", "added": false, "say": "No gain on top of what’s already in there.", "model": "Towns", "kind": "Temperature"},
+ {"date": "2027-01-01", "title": "Storms of our own in the 16-day maps", "added": true, "say": "On 27 past fall runs, half-inch rain overlap went from 13% to 16% on day 3 and 10% to 13% on day 5. Pressure was off by 2 to 7% less through day 8. The cost: storms at 500 mb look flatter later on, 74% of their real strength on day 10, down from 86%.", "model": "16-day", "kind": "Rain", "score": {"what": "Half-inch rain in the right place, day 3", "before": 13, "after": 16, "unit": "%", "better": "higher"}},
+ {"date": "2027-01-01", "title": "Four neural networks in the updated 16-day maps", "added": true, "say": "On 49 past runs, the 500 mb miss got 1 to 4% smaller on most days. In the fall runs, day 5 got 1% worse.", "model": "16-day", "kind": "Upper air"},
+ {"date": "2027-01-01", "title": "The Euro next to the four networks", "added": false, "say": "It helped by 1 to 7% on day 3, but the maps would come out more than an hour later.", "model": "16-day", "kind": "Upper air"},
+ {"date": "2027-01-01", "title": "Freezing rain learned from four older winters", "added": true, "say": "In the short range, freezing rain overlap went from 24% to 26% on recent runs, and from 27% to 28% on 2023 and 2024 storms. The cost: it now calls freezing rain 1.39 times as often as it’s seen, up from 1.27, and sleet on those older storms got worse, 8% to 6%.", "model": "Short range", "kind": "Snow and ice", "score": {"what": "Freezing rain in the right place", "before": 24, "after": 26, "unit": "%", "better": "higher"}},
+ {"date": "2027-01-01", "title": "Better odds of big snow in the short range", "added": true, "say": "Since December 31 the odds had learned from one fall only, and were too low in big storms. On a skill score where 0 is no help and 1 is perfect, 3 inches went from .37 to .50, 6 inches from .29 to .43 and 12 inches from 0 to .30. In fall 2026 alone, the 12 inch odds still had no skill.", "model": "Short range", "kind": "Snow and ice", "score": {"what": "Skill, odds of 6 inches", "before": 0.29, "after": 0.43, "unit": "", "better": "higher"}},
+ {"date": "2027-01-01", "title": "25 Euro AI ensemble forecasts in the odds of 6 inches", "added": true, "say": "The skill went from .44 to .45. The gain is east of the Rockies.", "model": "Short range", "kind": "Snow and ice", "score": {"what": "Skill, odds of 6 inches", "before": 0.44, "after": 0.45, "unit": "", "better": "higher"}},
+ {"date": "2027-01-01", "title": "Ensembles for snow totals and the odds of 12 inches", "added": false, "say": "The GFS and Euro AI ensembles didn’t make either one better.", "model": "Short range", "kind": "Snow and ice"},
+ {"date": "2027-01-01", "title": "The Euro AI’s air in the rain, snow and ice network", "added": false, "say": "It was no better than using the GFS’s.", "model": "Short range", "kind": "Snow and ice"},
+ {"date": "2027-01-01", "title": "One set of storms all the way in the 16-day maps", "added": true, "say": "On 11 past runs, half-inch rain on day 4 overlapped with what fell 43% of the time, up from 21% and the same as the GFS. It costs a little: the pressure miss got 3 to 5% bigger.", "model": "16-day", "kind": "Rain", "score": {"what": "Half-inch rain in the right place, day 4", "before": 21, "after": 43, "unit": "%", "better": "higher"}, "top": 2},
+ {"date": "2027-01-01", "title": "A network for rain, snow and ice in the short range", "added": true, "say": "On 647,901 airport reports, its freezing rain overlap went from 23% to 25% and sleet from 7% to 12%. Rain and snow stayed about the same. Ice is still hard to forecast.", "model": "Short range", "kind": "Snow and ice", "score": {"what": "Sleet in the right place", "before": 7, "after": 12, "unit": "%", "better": "higher"}},
+ {"date": "2027-01-01", "title": "The rain, snow and ice network in the 16-day model", "added": true, "say": "Freezing rain overlap went from 27% to 30% in the first two days, on only 447 reports. Rain and snow didn’t change.", "model": "16-day", "kind": "Snow and ice", "score": {"what": "Freezing rain in the right place", "before": 27, "after": 30, "unit": "%", "better": "higher"}},
+ {"date": "2027-01-01", "title": "The rain, snow and ice network for towns, days 3 to 7", "added": false, "say": "It was slightly better on days 3 and 5, but worse by day 7, and its odds were worse on all three.", "model": "Towns", "kind": "Snow and ice"},
+ {"date": "2027-01-01", "title": "Our ensemble closer to our best forecast", "added": true, "say": "Its pressure error got 8 to 10% smaller on days 1 to 5, and 5% smaller on day 7, on 25 past runs.", "model": "Ensemble", "kind": "Upper air"},
+ {"date": "2027-01-01", "title": "The chance of 1 and 2 inches of rain", "added": true, "say": "On 100 past runs, places given about 34% for an inch got it 36% of the time. The 2 inch map stops at 40%, because higher numbers didn’t hold up.", "model": "Ensemble", "kind": "Rain"},
+ {"date": "2027-01-01", "title": "The heavy rain network on the main rain map", "added": false, "say": "It placed 2 inch rain better, but the average rain miss got 1 to 3% worse.", "model": "16-day", "kind": "Rain"},
+ {"date": "2027-01-01", "title": "Easing days 7 to 14 toward normal temperatures", "added": false, "say": "Every day got worse. On day 14 the miss went from 5.7° to 5.8°.", "model": "16-day", "kind": "Temperature", "score": {"what": "Day 14 temperature miss", "before": 5.7, "after": 5.8, "unit": "°", "better": "lower"}},
+ {"date": "2027-01-01", "title": "NOAA’s AI ensemble inside our ensemble", "added": false, "say": "On 9 past runs its error changed by less than 1% either way, so we left it out.", "model": "Ensemble", "kind": "Upper air"},
+ {"date": "2026-12-31", "title": "Evening data in the combined town forecast", "added": true, "say": "This is our model and the Weather Service’s forecast put together. On 120 past evenings the Weather Service alone missed by 2.00°.", "model": "Towns", "kind": "Temperature", "score": {"what": "Next high, average miss", "before": 1.69, "after": 1.62, "unit": "°", "better": "lower"}},
+ {"date": "2026-12-31", "title": "Retrained rain, snow and ice lines", "added": true, "say": "A small gain near freezing in the first 48 hours. Sleet went from never caught to rarely caught.", "model": "16-day", "kind": "Snow and ice", "score": {"what": "Right type near freezing", "before": 82.0, "after": 82.5, "unit": "%", "better": "higher"}},
+ {"date": "2026-12-31", "title": "Sharper looking rain maps", "added": false, "say": "Every version that looked sharper put the rain in the right spot 1.5 to 13% less often.", "model": "16-day", "kind": "Rain"},
+ {"date": "2026-12-31", "title": "Three more models after day 3 in the early 16-day maps", "added": true, "say": "On 23 past runs, the day 5 temperature miss went from 3.2° to 2.8° and pressure from 3.0 to 2.6 mb.", "model": "16-day", "kind": "Temperature", "score": {"what": "Day 5 temperature miss", "before": 3.2, "after": 2.8, "unit": "°", "better": "lower"}, "top": 2},
+ {"date": "2026-12-31", "title": "Germany’s AI model in the early 16-day maps", "added": false, "say": "It added nothing.", "model": "16-day", "kind": "Temperature"},
+ {"date": "2026-12-31", "title": "The Canadian model past day 9", "added": false, "say": "It made the forecast worse, so it fades out between days 7 and 9.", "model": "16-day", "kind": "Temperature"},
+ {"date": "2026-12-31", "title": "Bigger snow totals in the short range", "added": true, "say": "We drew big snow too light. Overlap for 6 inches or more went from 14% to 24% at hours 54 to 60. Where an inch or more fell, the average miss got a bit worse, 1.43 to 1.44 inches.", "model": "Short range", "kind": "Snow and ice", "score": {"what": "6 inches or more in the right place", "before": 14, "after": 24, "unit": "%", "better": "higher"}, "top": 1},
+ {"date": "2026-12-31", "title": "Less snow in the ensemble", "added": true, "say": "Its totals ran 48% too high in November and December. Now it’s 3%.", "model": "Ensemble", "kind": "Snow and ice", "score": {"what": "Snow totals too high by", "before": 48, "after": 3, "unit": "%", "better": "lower"}, "top": 3},
+ {"date": "2026-12-31", "title": "The short range out to 84 hours", "added": true, "say": "With two more NOAA models in it, the temperature miss went from 1.61° to 1.58° on the first day and from 2.2° to 2.1° at hours 51 to 60.", "model": "Short range", "kind": "Temperature", "score": {"what": "Temperature miss, hours 51 to 60", "before": 2.2, "after": 2.1, "unit": "°", "better": "lower"}},
+ {"date": "2026-12-31", "title": "Google’s WeatherNext out, two ensembles in", "added": true, "say": "The next day’s temperature miss got 6% smaller in the test. Rain in the first 12 hours is a step behind the version with Google.", "model": "16-day", "kind": "Temperature"},
+ {"date": "2026-12-31", "title": "One run, made once", "added": true, "say": "Each run waits for all its data and isn’t redrawn. Leaving out the Euro cost 0.02° to day 5 in the test and up to 0.07° after that.", "model": "16-day", "kind": "Speed"},
+ {"date": "2026-12-30", "title": "Its own wind in the short-range model", "added": true, "say": "The wind miss went from the HRRR’s 2.8 mph to 2.2 mph in the test.", "model": "Short range", "kind": "Wind", "score": {"what": "Wind miss", "before": 2.8, "after": 2.2, "unit": " mph", "better": "lower"}, "top": 2},
+ {"date": "2026-12-30", "title": "Its own wind, gusts and dew point in the 16-day model", "added": true, "say": "Next-day wind miss 2.2 to 1.8 mph, gusts 4.1 to 2.5 mph, dew point 2.3° to 1.7° in the test.", "model": "16-day", "kind": "Wind", "score": {"what": "Next-day gust miss", "before": 4.1, "after": 2.5, "unit": " mph", "better": "lower"}, "top": 1},
+ {"date": "2026-12-30", "title": "Wind, clouds and snow cover in the 16-day model", "added": true, "say": "The first day’s temperature miss went from 1.13° to 1.07° in the test.", "model": "16-day", "kind": "Temperature", "score": {"what": "First day temperature miss", "before": 1.13, "after": 1.07, "unit": "°", "better": "lower"}},
+ {"date": "2026-12-30", "title": "Wind, clouds and snow cover for the 16-day rain", "added": false, "say": "It placed the rain no better on 30 past forecasts.", "model": "16-day", "kind": "Rain"},
+ {"date": "2026-12-30", "title": "Ground and sky in the short-range model", "added": true, "say": "With snow cover, soil, sunshine and clouds, the temperature miss went from 2.00° to 1.97° in the test.", "model": "Short range", "kind": "Temperature", "score": {"what": "Temperature miss", "before": 2.0, "after": 1.97, "unit": "°", "better": "lower"}},
+ {"date": "2026-12-30", "title": "Rain from the hours before and after", "added": false, "say": "It placed the short-range model’s rain no better.", "model": "Short range", "kind": "Rain"},
+ {"date": "2026-12-30", "title": "Learning from 5,000 stations around the world", "added": true, "say": "Outside the US, the next day’s temperature miss went from 2.5° to 2.2° in the test. The US maps didn’t change.", "model": "16-day", "kind": "Temperature", "score": {"what": "Next-day miss outside the US", "before": 2.5, "after": 2.2, "unit": "°", "better": "lower"}},
+ {"date": "2026-12-30", "title": "Hundreds of older snowstorms, and 12 levels of the air", "added": false, "say": "We tried both to forecast snowfall better. Neither made it more accurate.", "model": "Short range", "kind": "Snow and ice"},
+ {"date": "2026-12-30", "title": "Learning each town’s habits", "added": true, "say": "Our highs and lows got closer in the test, by about half a degree on highs.", "model": "Towns", "kind": "Temperature", "test": {"hi": [2.36, 1.87, 1.96], "lo": [2.39, 2.02, 2.12]}, "note": "Average miss one day ahead, August to December 2026. The model takes out its own average miss in each town from the last 30 days. This is a test on past forecasts. The live grades will show if it holds."},
+ {"date": "2026-12-30", "title": "Fresh readings between runs", "added": true, "say": "Three hours ahead, our short-range model’s temperature miss went from 1.6° to 1.3° in the test.", "model": "Short range", "kind": "Temperature", "score": {"what": "Miss three hours ahead", "before": 1.6, "after": 1.3, "unit": "°", "better": "lower"}, "top": 3},
+ {"date": "2026-12-30", "title": "Extra short-range runs in between", "added": false, "say": "They were no better than the runs we already make.", "model": "Short range", "kind": "Speed"},
+ {"date": "2026-12-30", "title": "Less rain in every forecast", "added": false, "say": "It helped on light rain and hurt on days with an inch or more.", "model": "16-day", "kind": "Rain"},
+ {"date": "2026-12-29", "title": "Google’s WeatherNext in the mix", "added": true, "say": "The next day’s temperature miss went from 1.2° to 1.1° in the test.", "model": "16-day", "kind": "Temperature", "score": {"what": "Next-day temperature miss", "before": 1.2, "after": 1.1, "unit": "°", "better": "lower"}, "top": 1},
+ {"date": "2026-12-29", "title": "The UK Met Office model in the mix", "added": false, "say": "It made almost no difference.", "model": "16-day", "kind": "Temperature"}
 ]

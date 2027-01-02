@@ -52,6 +52,7 @@ Wants=network-online.target
 
 [Service]
 User=cwx
+AmbientCapabilities=CAP_NET_BIND_SERVICE
 EnvironmentFile=/etc/cwx.env
 WorkingDirectory=$APP
 ExecStart=$APP/.venv/bin/python -u $APP/server/watcher.py
