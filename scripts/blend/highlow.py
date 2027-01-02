@@ -3,7 +3,7 @@
 They see the GFS, the Euro AI and the HRRR of the same run time (never the Weather Service's forecast): each one's own high and low, the temperatures
 through the day, dew point, clouds, sun, wind, snow on the ground, the air above, and each model's usual miss at the airport and around it over
 the last 30 days. Learned from March 2025 to December 2026 at 1,147 airports, all four run times (data/hl-*.txt.gz; training: project files
-ai-blend/highlow/). Scores: PROJECT_NOTES.md, "Town highs and lows". daily.py puts the numbers into the airport files.
+ai-blend/highlow/). Days 1 and 2 also use both ensembles, Canada's regional model and Germany's ICON. Scores: PROJECT_NOTES.md, "Town highs and lows". daily.py puts the numbers into the airport files.
 
 Hours are counted so that 18 is 06 UTC on the first whole day, whatever the run time. A day is 06 to 06 UTC; the HRRR also gets each airport's own
 midnight to midnight, which is what the climate reports use."""
@@ -12,7 +12,8 @@ from datetime import timedelta
 MODELS, CORE, DAYS, FEW = ("g", "a", "h"), ("a", "g", "h"), 30, 5      # GFS, Euro AI, HRRR
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 F_ = lambda k: (k - 273.15) * 1.8 + 32
-FAR, MEMBERS = range(2, 7), range(1, 51, 5)                     # days 3 to 7 also see the GFS ensemble's average and ten of the Euro AI's 50 forecasts
+FAR, MEMBERS = range(2, 7), range(1, 51, 5)                     # all seven days also see the GFS ensemble's average and ten of the Euro AI's 50 forecasts; days 3 to 7 have trees of their own
+MORE = ("c", "i")                                               # days 1 and 2 also listen to Canada's regional model (RDPS) and Germany's ICON
 def first(run): return run + timedelta(hours=(6 - run.hour) % 24)
 # ---- reading
 T2, T10 = "2 m above ground", "10 m above ground"
@@ -21,7 +22,7 @@ GFS = {"t": ("TMP", T2, ""), "mx": ("TMAX", T2, ""), "mn": ("TMIN", T2, ""), "d"
 AI = {"2t": "t", "2d": "d", "tcc": "c", "10u": "u", "10v": "v", "t925": "t925"}
 def jobs(run):
     s = 18 - (6 - run.hour) % 24
-    return [("g", q, q - s) for q in range(18, 187, 6)] + [("a", q, q - s) for q in range(18, 187, 6)] + [("h", q, q - s) for q in range(18, 67) if q - s <= 48] + [("E", q, q - s) for q in range(72, 187, 6)] + [("N", q, q - s) for q in range(66, 187, 6)]
+    return [("g", q, q - s) for q in range(18, 187, 6)] + [("a", q, q - s) for q in range(18, 187, 6)] + [("h", q, q - s) for q in range(18, 67) if q - s <= 48] + [("E", q, q - s) for q in range(24, 187, 6) if q > s] + [("N", q, q - s) for q in range(18, 187, 6)]
 def wants(m, q): return ("t", "z") if m == "h" and q == 24 else ("t",) if m == "h" else ("t", *(("d", "c", "u", "v", "t925") if 18 < q <= 66 else ())) if m == "a" else ("t",) if q == 18 else ("mx", "mn", *(("t", "d", "c", "u", "v", "s", "t925") if q <= 66 else ()), *(("sn", "z", "l") if q == 24 else ()))
 def fetch(run, la, lo):
     """{model_field_hour: value at every airport}. What can't be read is left out."""
@@ -59,6 +60,30 @@ def fetch(run, la, lo):
         for (m, q, _), o in zip(J, X.map(read, J)):
             for k, b in o.items():
                 if b: O[f"{m}_{k}_{q}"] = point(b, m)
+    return {**O, **abroad(run, la, lo)}
+def abroad(run, la, lo):
+    """Temperatures of the RDPS (every hour) and ICON (every third) for days 1 and 2, in K, from where the short range gets them (hires_abroad.py). Without one of them the forecast does without it."""
+    import io, tempfile; O = {}; s = 18 - (6 - run.hour) % 24; la, lo = np.asarray(la, float), np.asarray(lo, float)
+    try: import hires_abroad as ab
+    except Exception as e: print("RDPS and ICON:", type(e).__name__, str(e)[:80], flush=True); return O
+    def canada():
+        import omfiles, requests
+        H = ab.hours(run); b = requests.get(ab.base(run) + "temperature_2m.om", timeout=90); b.raise_for_status(); (y0, x0), (y1, x1), (y, x) = ab.turned(*ab.ENDS[0]), ab.turned(*ab.ENDS[1]), ab.turned(la, lo)
+        y = (y - y0) / (y1 - y0) * (ab.SIZE[0] - 1); x = ((x0 - x) % 360) / (x0 - x1) * (ab.SIZE[1] - 1); ok = (y >= 0) & (y < ab.SIZE[0] - 1) & (x >= 0) & (x < ab.SIZE[1] - 1); y, x = (np.where(ok, v, 1) for v in (y, x)); Y, X = y.astype(int), x.astype(int); a, c = (y - Y)[:, None], (x - X)[:, None]; r, k = Y.min(), X.min()
+        with tempfile.NamedTemporaryFile() as t: t.write(b.content); t.flush(); v = omfiles.OmFileReader(t.name)[slice(int(r), int(Y.max() + 2)), slice(int(k), int(X.max() + 2)), :]
+        Y, X = Y - r, X - k; v = (v[Y, X] * (1 - c) + v[Y, X + 1] * c) * (1 - a) + (v[Y + 1, X] * (1 - c) + v[Y + 1, X + 1] * c) * a; v[~ok] = np.nan; H = H[-v.shape[1]:]
+        return {f"c_t_{h + s}": (v[:, n] + 273.15).astype("f4") for n, h in enumerate(H) if 18 <= h + s <= 66}
+    def icon():
+        from scipy.spatial import cKDTree; from concurrent.futures import ThreadPoolExecutor
+        M = np.load(ab.MESH); r = np.radians; u = lambda a, o: np.c_[np.cos(r(a)) * np.cos(r(o)), np.cos(r(a)) * np.sin(r(o)), np.sin(r(a))]; d, i = cKDTree(u(M["lat"], M["lon"])).query(u(la, lo), k=3); w = 1 / (d + 1e-5); w /= w.sum(1, keepdims=True); H = [h for h in range(0, 67 - s, 3) if h + s >= 18]
+        if ab.kept(run): z = np.load(io.BytesIO(ab.store().get(f"{run:%Y%m%d%H}.npz")))["T_2M"]; F = [z[:, h // 3] for h in H]
+        else:
+            g = lambda h: ab.icon(run, "T_2M", h)[M["id"]]; F = [g(H[0])]      # a server that's down is found out here, once
+            with ThreadPoolExecutor(6) as X: F += X.map(g, H[1:])
+        return {f"i_t_{h + s}": np.where(d[:, 0] < .01, (f[i] * w).sum(1), np.nan).astype("f4") for h, f in zip(H, F)}
+    for n, f in (("RDPS", canada), ("ICON", icon)):
+        try: O.update(f())
+        except Exception as e: print("highs and lows:", n, type(e).__name__, str(e)[:80], flush=True)
     return O
 # ---- one run's numbers by day
 def zone(lo): return np.select([lo > -85.5, lo > -101.5, lo > -114.1], [5, 6, 7], 8)
@@ -78,6 +103,8 @@ def by_day(z, lo):
         put(f"g_lo{l}b", [f"g_mn_{36 + 24 * l}", f"g_mn_{42 + 24 * l}"], lambda A: F_(np.min(A, 0)))
         put(f"h_hi{l}", [f"h_t_{h}" for h in range(18 + 24 * l, 43 + 24 * l)], lambda A: F_(np.max(A, 0))); put(f"h_lo{l}", [f"h_t_{h}" for h in range(18 + 24 * l, 43 + 24 * l)], lambda A: F_(np.min(A, 0)))
         put(f"h_lo{l}b", [f"h_t_{h}" for h in range(32 + 24 * l, 43 + 24 * l)], lambda A: F_(np.min(A, 0)))
+        for m, n in (("c", 1), ("i", 3)):
+            for v, f in (("hi", np.max), ("lo", np.min)): put(f"{m}_{v}{l}", [f"{m}_t_{h}" for h in range(18 + 24 * l, 43 + 24 * l, n)], lambda A: F_(f(A, 0)))
         W = {t: [f"h_t_{h}" for h in range(12 + t + 24 * l, 37 + t + 24 * l) if h >= 18] for t in (5, 6, 7, 8)}
         if all(k in z for w in W.values() for k in w):
             for n, f in (("hi", np.max), ("lo", np.min)): o[f"hL_{n}{l}"] = F_(np.select([TZ == t for t in W], [f([z[k] for k in w], 0) for w in W.values()])).astype("f4")
@@ -90,9 +117,9 @@ def by_day(z, lo):
     put("h_hi1p", [f"h_t_{h}" for h in range(42, 61)], lambda A: F_(np.max(A, 0))); put("h_lo1p", [f"h_t_{h}" for h in range(42, 55)], lambda A: F_(np.min(A, 0))); put("snow", ["g_sn_24"], lambda A: A[0])
     return {**o, **many(z)}
 def many(z):
-    """Days 3 to 7 from the two ensembles: the GFS's average (E), and the mean (N) and spread (Ns) of the Euro AI members' own highs and lows."""
+    """The two ensembles: the GFS's average (E), and the mean (N) and spread (Ns) of the Euro AI members' own highs and lows."""
     o = {}
-    for l in FAR:
+    for l in range(7):
         for v, k, f in (("hi", "mx", np.max), ("lo", "mn", np.min)):
             A = [z.get(f"E_{k}_{h}") for h in range(24 + 24 * l, 43 + 24 * l, 6)]
             if all(a is not None for a in A): o[f"E_{v}{l}"] = F_(f(A, 0)).astype("f4")
@@ -104,11 +131,15 @@ def weights():
     with np.load(f"{HERE}/hl-far.npz") as z: return z["w"]
 def blend(o, v, l, w=None):
     """Fixed weights on the GFS, its ensemble's average, the Euro AI and its members' mean; None when one of them is missing."""
-    A = [o.get(k) for k in (name("g", v, l), f"E_{v}{l}", name("a", v, l), f"N_{v}{l}")]; w = weights()[int(v == "lo"), l - 2] if w is None else w
-    return None if l not in FAR or any(a is None for a in A) else (np.stack(A, -1) @ w[:4] + w[4]).astype("f4")
+    A = [o.get(k) for k in (name("g", v, l), f"E_{v}{l}", name("a", v, l), f"N_{v}{l}")]; w = weights()[int(v == "lo"), l] if w is None else w
+    return None if any(a is None for a in A) else (np.stack(A, -1) @ w[:4] + w[4]).astype("f4")
 def less(p, s, k, sn, kn):
     """That blend less its usual miss at the airport, or at its neighbors where nothing is measured."""
     return p - np.where(k > 0, s / (k + FEW), sn / (kn + 10))
+PULL = (((.08, .12), .125, .165), ((.10, .12), .15, .185)), (((.135, .055), .145, .095), ((.14, .085), .155, .12))      # [high, low][day]: (RDPS, ICON) when both are in, RDPS alone, ICON alone
+def nudge(D, q, l):
+    """How far the RDPS and ICON (both less their usual miss) pull a high (q 0) or low (1) of day l + 1. D: how far each is from ours. One of them missing: the other one counts for more."""
+    a, b = (np.clip(d, -15, 15) for d in D); both, c, i = PULL[q][l]; A, B = np.isfinite(a), np.isfinite(b); return np.where(A & B, both[0] * np.nan_to_num(a) + both[1] * np.nan_to_num(b), np.where(A, c * np.nan_to_num(a), np.where(B, i * np.nan_to_num(b), 0)))
 def further(o, X, h, own, v, l): return np.concatenate([X, np.stack([o[f"E_{v}{l}"] - h, o[f"N_{v}{l}"] - h, o[f"Ns_{v}{l}"], own - h], -1).astype("f4")], -1)
 def name(m, v, l): return f"{m}_{v}{l}" if l < 2 or m != "a" else f"a_{v[0]}s{l}"
 # ---- what the trees see
@@ -145,9 +176,9 @@ def start():
     """What the last 30 days of past runs got wrong at the 1,147 airports it learned from: counts less every day and is gone after 30."""
     with np.load(f"{HERE}/hl-start.npz") as z: return {k: z[k] for k in z.files}
 def pack(o, n):
-    """[model, high or low, day, airport]; the last "model" is blend()."""
-    no = np.full(n, np.nan); B = [[blend(o, v, l) if l in FAR else None for l in range(7)] for v in ("hi", "lo")]
-    return np.stack([[[o.get(name(m, v, l), no) for l in range(7)] for v in ("hi", "lo")] for m in MODELS] + [[[no if b is None else b for b in x] for x in B]])
+    """[model, high or low, day, airport]: MODELS, blend(), MORE."""
+    no = np.full(n, np.nan); B = [[blend(o, v, l) for l in range(7)] for v in ("hi", "lo")]
+    return np.stack([[[o.get(name(m, v, l), no) for l in range(7)] for v in ("hi", "lo")] for m in MODELS] + [[[no if b is None else b for b in x] for x in B]] + [[[o.get(name(m, v, l), no) for l in range(7)] for v in ("hi", "lo")] for m in MORE])
 def ghcn(year, ids, since):
     """{day: {airport: [high, low]}} F from NOAA's daily station file, for the airports that have no climate report (public domain; two or three days behind)."""
     import requests, zlib
@@ -215,12 +246,12 @@ def measured(st, day, reports, now, lon=None):
 def misses(st, run, ids, obs):
     """M for columns(), by [high or low][lead][model]: the same run time's misses on the days that were over and reported when the run was made."""
     import io
-    d0 = first(run).replace(hour=0); at = {i: k for k, i in enumerate(ids)}; n = len(ids); A = np.zeros((4, 4, 2, 7, n)); z = start(); c = run.hour // 6; end = z["end"].item()
+    d0 = first(run).replace(hour=0); at = {i: k for k, i in enumerate(ids)}; n = len(ids); A = np.zeros((4, 4 + len(MORE), 2, 7, n)); z = start(); c = run.hour // 6; end = z["end"].item()
     F = {k: run.strptime(k[9:19], "%Y%m%d%H") for k in st.keys("daily/hl/")}; F = {k: first(r).replace(hour=0) for k, r in F.items() if r.hour == run.hour and r < run}
     for k, s0 in F.items():
         if (d0 - s0).days > 39: continue
         with np.load(io.BytesIO(st.get(k))) as q: f, I = q["f"] / 10., [at.get(i, -1) for i in q["ids"]]
-        f = np.where(f < -3000, np.nan, f); f = f if len(f) == 4 else np.concatenate([f, f[:1] * np.nan]); J = np.array([j for j in I if j >= 0]); f = f[..., [j >= 0 for j in I]]
+        f = np.where(f < -3000, np.nan, f); f = np.concatenate([f, np.full((A.shape[1] - len(f), *f.shape[1:]), np.nan)]); J = np.array([j for j in I if j >= 0]); f = f[..., [j >= 0 for j in I]]
         for l in range(7):
             old = (d0 - s0).days - l - 2; o = obs.get((s0 + timedelta(days=l)).strftime("%Y-%m-%d"))
             if not 0 <= old < 30 or not o: continue
@@ -260,8 +291,12 @@ def predict(z, A, run, S, days=7):
     for q, v in enumerate(("hi", "lo")):
         for l in range(days):
             M = {m: [s[j, q, l], k[j, q, l], s8[j, q, l], k8[j, q, l], *((s[j, q, l][NB].sum(-1), k[j, q, l][NB].sum(-1)) if NB is not None else (0 * s[j, q, l],) * 2)] for j, m in enumerate(MODELS)}
-            _, X, h = columns(z, v, l, M, S, run, first(run) + timedelta(days=l)); p = blend(z, v, l) if l in FAR else None
-            if p is not None:                                   # halfway between the trees and the blend less its usual miss did best in the test; where nothing is measured the trees count for more
-                B = (s[3, q, l], k[3, q, l]); own = less(p, *B, *((x[NB].sum(-1) for x in B) if NB is not None else (0 * p, 0 * p))); g = np.where(k[3, q, l] > 0, .5, .25); out[q, l] = g * own + (1 - g) * (h + np.clip(trees(f"far-{v}").predict(further(z, X, h, own, v, l), num_threads=2), -15, 15))
+            _, X, h = columns(z, v, l, M, S, run, first(run) + timedelta(days=l)); p = blend(z, v, l); usual = lambda p, j: less(p, s[j, q, l], k[j, q, l], *((s[j, q, l][NB].sum(-1), k[j, q, l][NB].sum(-1)) if NB is not None else (0 * p, 0 * p)))
+            if l not in FAR:
+                t = [h + np.clip(trees(f"{v}{l}").predict(X, num_threads=2), -15, 15)]
+                if p is not None: own = usual(p, 3); Y = further(z, X if l else np.pad(X, ((0, 0), (0, 1)), constant_values=np.nan), h, own, v, l); t += [h + np.clip(trees(f"near{i}-{v}").predict(Y, num_threads=2), -15, 15) for i in ("", "2")]
+                t = np.mean(t, 0); D = [usual(z[name(m, v, l)], j) - t if name(m, v, l) in z else np.full(n, np.nan) for j, m in enumerate(MORE, 4)]; out[q, l] = t + nudge(D, q, l)
+            elif p is not None:                                   # halfway between the trees and the blend less its usual miss did best in the test; where nothing is measured the trees count for more
+                own = usual(p, 3); g = np.where(k[3, q, l] > 0, .5, .25); out[q, l] = g * own + (1 - g) * (h + np.clip(trees(f"far-{v}").predict(further(z, X, h, own, v, l), num_threads=2), -15, 15))
             elif l < 3: out[q, l] = h + np.clip(trees(f"{v}{l}").predict(X, num_threads=2), -15, 15)
     return out
