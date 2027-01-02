@@ -35,6 +35,39 @@ def values(models, F):
     p = models.point_values(F)
     if "snow_ai" in F: p["snowai"] = models._point_totals({"qpf_tot": F["snow_ai"], "snow_tot": F["snow_ai"]}, *(np.array([a[k] for a in models.AIRPORTS]) for k in ("lat", "lon")))["snow"]
     return {k: v for k, v in p.items() if np.isfinite(v).any()}
+def squares(models, la, lo):
+    import maps; from feeds import LAT, LON; iy, ix, _, _ = models._grid_idx(maps.da(maps.ORO), la, lo); return iy, ix
+def shares(models):
+    """What an airport gets of its map square (17 miles wide, so mountains next door count too): [share of the water, usual gap of the snow, the same for
+    the ensemble's rule], and its own height and the square's in meters. Learned from four winters of gauges and snow reports (data/airports-water.json;
+    airports without reports get their side of the Rockies' average). Test: PROJECT_NOTES.md, "Rain and snow at the towns"."""
+    if "water" not in _t:
+        import maps
+        t = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "airports-water.json"))); A = models.AIRPORTS; la, lo = (np.array([a[k] for a in A], float) for k in ("lat", "lon")); q = np.asarray(maps.ORO, float)[squares(models, la, lo)]
+        el = np.array([np.nan if a.get("elev") is None else a["elev"] * .3048 for a in A]); _t["water"] = np.array([t.get(a["id"], t["side"][0 if a["lon"] < -103 else 1]) for a in A]).T, np.where(np.isfinite(el), el, q), q
+    return _t["water"]
+def cold(v):
+    """The shares were learned from November to mid-April: all of them then, none from mid-May to October."""
+    d = v.timetuple().tm_yday; return float(np.interp(d, (105, 135, 274, 305), (1, 0, 0, 1)))
+def depth(t2, t925, t850, t700, pr, o, v):
+    """Inches of snow for each inch of water (ptype.inches) at points of height o. Temperatures in C, pr in mm."""
+    import gzip, lightgbm as lgb, terrain
+    if "tree" not in _t: _t["tree"] = lgb.Booster(model_str=gzip.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "snow.txt.gz"), "rt").read())
+    T = {"t925": t925, "t850": t850, "t700": t700}; n = len(t2); f = t2 * 1.8 + 32; s = np.where(o > 1200, f <= 34, (t850 <= 0) & (f <= 35)).astype("f4"); no = np.full(n, np.nan); d = v.timetuple().tm_yday
+    warm = np.max([t2] + [np.where(o > terrain.LEVEL[l], -99, T[l]) for l in T], 0); k = np.clip(_t["tree"].predict(np.stack([t2, t925, t850, t700, warm, o, np.zeros(n), s, s, no, np.log1p(pr), np.full(n, d if d < 200 else d - 365)], 1).astype("f4"), num_threads=1), 0, 40); return np.where((k < .5) | (t2 > 6), 0, k)
+def wet(models, P, T, run):
+    """P, {hour: values()}, with each airport's own share of the rain and snow. T: {hour: 2 m temperature (F) on the map}, before the usual gaps were put in."""
+    (w, k, _), el, q = shares(models); C = lambda f: (f - 32) / 1.8; old, new, P = {}, {}, {h: dict(p) for h, p in P.items()}
+    for h in sorted(P):
+        p = P[h]; v = run + timedelta(hours=h); c = cold(v); r = 1 + c * (w - 1); pr = p["apcp"] * 25.4; m = {"qpft": r, "sn6": r, "snow": r, "snowk": r, "zr": r, "ip": r}
+        if "snowai" in p and all(x in p for x in ("t925", "t850", "t700")):
+            a = [C(p[x]) for x in ("t925", "t850", "t700")]; t2 = C(T[h]); x, y = depth(t2, *a, pr, q, v), depth(t2 + np.clip(q - el, -600, 600) * .0065, *a, pr * w, el, v)
+            m["snowai"] = 1 + c * (np.where(x > 0, np.clip(y / np.maximum(x, .5), 0, 2), (y > 0) * 1.) * w * k - 1)
+        p["apcp"] = p["apcp"] * r
+        for n, f in m.items():
+            if n in p and n != "sn6": b = old.get(n, 0); old[n] = p[n]; new[n] = new.get(n, 0) + np.maximum(p[n] - b, 0) * f; p[n] = new[n]
+        if "sn6" in p: p["sn6"] = p["sn6"] * r
+    return P
 def put(st, models, mid, run, stage, order, points, where, usual=None):
     """points: {hour: values()}. usual: daily.usual(), goes in as "usual". Writes the files, uploads them and tells the page (live.json) where they are."""
     b = time.time(); tag = f"{run:%Y%m%d%H}"; d = Path(where) / "towns"; idx = models.write_meteo(mid, run, d / "maps", points); F = sorted((d / "meteo" / mid).glob("*.json"))
@@ -58,8 +91,10 @@ def world(st, J, R, maps, more, order):
     """Our 16-day run."""
     m = maps.models
     try:
-        airports(m); t = {h: R[h]["t2"] for h in R}; need = set(ALL); P = {}
-        for h in sorted(R): F = maps.Run.load(J.run, h, need); F.update({k: maps.da(v) for k, v in highs(J, more, h, t).items()}); P[h] = at_airports(m, values(m, F), J.run + timedelta(hours=h), 0)
+        airports(m); t = {h: R[h]["t2"] for h in R}; need = set(ALL); P, T = {}, {}
+        for h in sorted(R): F = maps.Run.load(J.run, h, need); F.update({k: maps.da(v) for k, v in highs(J, more, h, t).items()}); p = values(m, F); T[h] = p["t2m"]; P[h] = at_airports(m, p, J.run + timedelta(hours=h), 0)
+        try: P = wet(m, P, T, J.run)
+        except Exception as e: print("towns keep the map's rain and snow:", type(e).__name__, str(e)[:200], flush=True)
         ids, lon = [a["id"] for a in m.AIRPORTS], np.array([a["lon"] for a in m.AIRPORTS]); H = daily.days(P, J.run, ids)
         if st: daily.prepare(st, J.run, ids); daily.trained(st, J.run, ids, m.AIRPORTS, P); daily.apply(P, J.run, lon)
         put(st, m, "cwxai", J.run, J.stage, order, P, J.dir, daily.usual(ids))
@@ -75,6 +110,9 @@ def members(st, J, maps):
         for h in (h for h in J.hours if h <= 360):
             o, ok = J.ens(h); iy, ix, _, _ = m._grid_idx(maps.da(o["t2"][0]), la, lo); g = {k: v[ok][:, iy, ix].astype("f4") for k, v in o.items()}; gap = (fix(m, J.run + timedelta(hours=h), 0) + daily.shift(J.run, h, lo)[0]) / 1.8
             P[h] = {"_members": names[ok], "t2m": g["t2"] + gap, "t850": g["t85"], "z500": g["z5"], "apcp": g["pr"], "snow": g["pr"] * maps.settled(o["t2"][ok], o["t85"][ok])[:, iy, ix]}
+            try:                                                # each airport's own share, like wet()
+                (w, _, k), el, q = shares(m); c = cold(J.run + timedelta(hours=h)); pr = g["pr"] * w; P[h].update(apcp=g["pr"] * (1 + c * (w - 1)), snow=P[h]["snow"] * (1 - c) + c * pr * k * maps.settled(g["t2"] + np.clip(q - el, -600, 600) * .0065, g["t85"], el))
+            except Exception as e: print("members keep the map's rain and snow:", type(e).__name__, str(e)[:200], flush=True)
         d = Path(J.dir) / "towns-ens"; e = E.write_points("cwxaiens", J.run, d, P, m.AIRPORTS); tag = e["tag"]; F = [f for f in d.rglob("*.json")]; print("members at the airports:", len(F), "files,", round(time.time() - b), "s", flush=True)
         if not st: return
         def up(f): z = gzip.compress(f.read_bytes(), 6); st.c.put_object(Bucket=st.b, Key=lock.name(f"{st.p}ens/{f.relative_to(d)}") if lock.on() and f.name != "index.json" else f"{st.p}ens/{f.relative_to(d)}", Body=z, ContentType="application/json", ContentEncoding="gzip", CacheControl="public, max-age=300"); return len(z)
