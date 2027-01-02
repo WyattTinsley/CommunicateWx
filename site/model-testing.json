@@ -1,15 +1,10 @@
 {
- "asof": "2027-01-02T10:41:00Z",
+ "asof": "2027-01-02T11:12:00Z",
  "now": [
   {
    "state": "Testing",
-   "title": "The last days of our 16-day model",
-   "say": "We’re looking at practice runs hour by hour to make sure storms stay the same storms to hour 384."
-  },
-  {
-   "state": "Testing",
-   "title": "Our ensemble, day by day",
-   "say": "We’re checking its spread and its chances on past dates against what really happened."
+   "title": "Our ensemble’s snow",
+   "say": "It has too much snow on days 5 to 14. We’re testing a correction on past winter runs."
   }
  ]
 }
