@@ -12,7 +12,7 @@ python run.py [early|live|first|full] [YYYYMMDDHH] [test/ folder prefix]"""
 import os, sys, json, signal, time, numpy as np
 from datetime import datetime, timedelta, timezone
 import multiprocessing; from multiprocessing import Pool
-multiprocessing.set_start_method("fork"); os.environ.setdefault("OMP_NUM_THREADS", "1")
+multiprocessing.set_start_method("fork", force=True); os.environ.setdefault("OMP_NUM_THREADS", "1")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from feeds import *
 import aicon, air, extra, icenet, lock, model, more, networks, onward, ptype, rainnet, recent, second, solo, towns

@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **CommunicateWeather One, town highs and lows:** the full version reads the saved copy of Germany's ICON again. It had fallen back to fetching every hour from the German weather service, which is slower but gave the same numbers.
 - **CommunicateWeather One Global, the whole world:** its interactive maps no longer stop at the equator. The southern half comes in last with each full run, so nothing else gets slower.
 - **CommunicateWeather One, town forecasts after hour 84, snow:** our fix for false drizzle also took away light snow, so towns got less than half of what falls. Now days with a dusting come up about as often as they really happen and land in the right place more often (20 past runs). The average miss is 3 to 6% larger, and big snows that far out are still too low.
 - **CommunicateWeather One Ensemble, snow late in the run:** it had 45 to 70% too much on days 8 to 14. Every member's snow is now lowered there. On 14 past runs the amounts come out right on average, and it was closer in 19 of 27 checks.
