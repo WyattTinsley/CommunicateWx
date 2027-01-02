@@ -11,7 +11,7 @@ Town forecasts and town grades keep the best estimate (show(maps, None)). Test: 
 import io, os, time, numpy as np
 from datetime import datetime, timedelta, timezone
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates, maximum_filter
-import feeds, icenet, lock, model, more, ptype, storm
+import feeds, icenet, lock, model, more, onward, ptype, storm
 J = None                                                        # set by run.py
 # The trial (Wyatt, Dec 31 2026: "just have it run just like the gfs", the short range for the first 84 hours and then the model on its own).
 # run.py's stage "trial" goes with the GFS and AI GFS as they post, and never waits for the Euro AI. TRIAL = False ends it: then the
@@ -95,7 +95,12 @@ def trial(a):
     if (r := one((h, B))[1]) is None: raise IOError(f"hour {h}: no single storm track")
     storm.put(J, h)                                             # CAPE, shear and helicity to day 10
     if N or D and h in EASE: r = near(h, r, N, D)
-    S = J.single(h); r["pr"] = capped(agreed(heavier(crisp(r["pr"], S["gfs"]["pr"]), r["t85"], h), B["pr"], S.get("aifs", B)["pr"] if "aifs" in J.last else None, r["t85"], h), h, [x["pr"] for n, x in S.items() if n in ("gfs", "aifs", "aigfs")] + [B["pr"]]); icenet.after(h, r["t2"], r["t85"]); return h, r
+    S = J.single(h); r["pr"] = capped(agreed(heavier(crisp(r["pr"], S["gfs"]["pr"]), r["t85"], h), B["pr"], S.get("aifs", B)["pr"] if "aifs" in J.last else None, r["t85"], h), h, [x["pr"] for n, x in S.items() if n in ("gfs", "aifs", "aigfs")] + [B["pr"]]); icenet.after(h, r["t2"], r["t85"]); overcast(h, r["pr"]); return h, r
+def overcast(h, p):
+    """Clouds wherever our finished rain is, mm in 6 hours. The clouds are mostly the GFS's: on Jan 2 2027 a fifth of our wet squares at hour 24 had under 40% cloud, along the Gulf Coast."""
+    f = f"{J.dir}/d/show{h}.npz"
+    with np.load(f) as z: M = {k: z[k] for k in z.files}
+    if "tcc" in M: M["tcc"] = np.maximum(M["tcc"], 95 * np.clip(p / 1.5, 0, 1)).astype("f4"); np.savez(f, **M)
 def crisp(r, A, S=(.5, 1, 2), top=1.6, n=3):
     """Rain as sharp as the GFS draws it (A), on every hour: our own small features, in bands of S grid cells, get the strength that size has in the GFS. Where
     the rain is and its amounts stay. AI models, averages and the short range laid on the coarser grid are all softer. Test: PROJECT_NOTES.md, "Sharper rain"."""
@@ -125,7 +130,7 @@ def agreed(r, b, a, t85, h):
     for g, z in ((k, k > 0), (1 - k, k < 1)):                     # cold and warm air keep their own amounts, or snow would lose water to rain
         if z.any(): x = np.zeros_like(r); x[z] = put(m[z], np.sort(r[z])); o += g * x
     return crisp(o, r).astype("f4")
-AGREE = ((168, 240), (.5, .7)), ((120, 168), (.25, 0))
+AGREE = ((168, 240, 312), (.5, .7, .4)), ((120, 168), (.25, 0))      # less again from day 10 to 13, so the rain stays with the lows that are drawn
 DRY = 1.                                                         # mm in 6 hours: lighter rain than this is thinned
 def capped(r, h, F, cell=.25):
     """No spot gets more than 1.3 times the heaviest rain any of the maps F (the GFS, the AI model, our best estimate) has within about 100 miles. Amounts are ranked over the whole map,
@@ -176,12 +181,15 @@ def storms(A, I, h, cell=.25, last=384):
 PART = .85                                                        # the AI model's share in where the rain is
 STORMY = {"msl", "z5", *(f"z{l}" for l in (500, 700, 850, 1000)), *(f"{c}{l}" for c in "uv" for l in (250, 500, 700, 850)),
           "t2", "t2m", "d2m", "u10", "v10", "pwat", "t85", *(f"t{l}" for l in (500, 700, 850, 925))}      # fronts, wind and moisture go with the same storms as the pressure. Test: PROJECT_NOTES.md, "Fronts of our own"
-def wide(h): return float(np.interp(h, (24, 72, 168), (6, 10, 14)))      # how wide (in quarter degrees) a pattern has to be to come from our best estimate. What's smaller is the GFS's own
+def wide(h):
+    """How wide (in quarter degrees) a pattern has to be to come from our best estimate. What's smaller is the storm track's own. Much wider after day 10: by then our best
+    estimate is so much of an average that it flattened the lows while the rain stayed strong (Wyatt, Jan 2 2027: "funny stuff towards the end"). Test: PROJECT_NOTES.md, "The end of the run"."""
+    return float(np.interp(h, (24, 72, 168, 240, 312), (6, 10, 14, 14, 34)))
 def moved(A, B, h, cell=.25, finer={}):
     """The GFS's fields A with their wide pattern moved to B, our best estimate. Fields only B has stay B's.
     Rain keeps its shape, only its amounts are brought to ours. 11 past runs, overlap at 0.1 and 0.5 in, average / this / GFS: hour 72 .78 .42 / .86 .66 / .83 .61, hour 96 .61 .21 / .72 .43 / .71 .43, hour 168 .42 .19 / .49 .24 / .46 .23.
     Sliding the rain toward our best estimate scored .03 better on days 7 and 8, but it folded the rain into hooks and red spots (Wyatt: "doing some weird shit")."""
-    s = wide(h) * .25 / cell; t = float(np.interp(h, (24, 72, 168), (1.5, 4.5, 6.3))) * .25 / cell; g = lambda a, q: gaussian_filter(np.asarray(a, "f4"), q, mode="nearest"); o = dict(B)
+    s = wide(h) * .25 / cell; t = float(np.interp(h, (24, 72, 168, 240, 312), (1.5, 4.5, 6.3, 6.3, 20))) * .25 / cell; g = lambda a, q: gaussian_filter(np.asarray(a, "f4"), q, mode="nearest"); o = dict(B)
     for k in B:
         if k not in A: continue
         if k in ("pr", "apcp"):
@@ -240,13 +248,20 @@ def drier(t, d, h):
     """The maps' dew point without what it runs too high in dry air, over land (towns.drier; the short range takes its own off). Kelvin. Three past runs at the airports: average
     miss 4% smaller on days 3 to 7, 2% on days 8 to 10."""
     import towns; d = np.minimum(d, t); return (d - towns.drier(t * 1.8, d * 1.8, np.broadcast_to(feeds.LON, d.shape), J.run + timedelta(hours=h), h) / 1.8 * (model.ORO > 1)).astype("f4")
+def eta(F, A, e, k="msl", cell=.25):
+    """Our pressure map without the GFS's ragged pressure over mountains. The GFS brings its pressure down to sea level in two ways; the plain one (PRMSL, what our storms take their
+    detail from) is all bumps over the Rockies, the other (MSLET, e) is smooth like the short range's. Only the bumps go: how high the
+    pressure is over the whole range stays. F: our fields, A: the GFS's. Test: PROJECT_NOTES.md, "Pressure over the Rockies"."""
+    if e is not None: d = e - A[k]; F[k] = (F[k] + d - gaussian_filter(d, .75 / cell, mode="nearest")).astype("f4")
+    return F
 def one(a):
     """Our maps' fields at one hour: the main ones are returned, the rest saved next to more.py's. a: (hour, our best estimate)."""
     h, B = a
     try:
-        more.read((h, "gfs")); G = saved(h); S = J.single(h); n = "aifs" if "aifs" in J.last else "aigfs"; last = J.last.get(n, 384)
-        t = J.run + timedelta(hours=h); F = sized(moved(storms(S["gfs"], S.get(n, {}), h, last=last), B, h), S["gfs"], h, t, n == "aigfs"); W = {k: v for k, v in more.saved(h, "gfs").items() if k in G}; M = speeds(sized(moved(storms(W, more.saved(h, n), h, last=last), G, h, finer=FINER), W, h, t, n == "aigfs"), W, h, n == "aigfs")
-        if n == "aifs": M = aloft(M, more.saved(h, n), h)
+        more.read((h, "gfs")); G = saved(h); S = J.single(h); n = "aifs" if "aifs" in J.last else "aigfs"; last = J.last.get(n, 384); I, X = S.get(n, {}), more.saved(h, n)
+        if n == "aifs" and onward.there(J): last = onward.LAST; I, X = onward.saved(J, h) if h > 360 else (I, X)      # the Euro AI's storms to the end
+        t = J.run + timedelta(hours=h); F = sized(moved(storms(S["gfs"], I, h, last=last), B, h), S["gfs"], h, t, n == "aigfs"); W = more.saved(h, "gfs"); F = eta(F, S["gfs"], W.get("emsl")); W = {k: v for k, v in W.items() if k in G}; M = speeds(sized(moved(storms(W, X, h, last=last), G, h, finer=FINER), W, h, t, n == "aigfs"), W, h, n == "aigfs")
+        if n == "aifs": M = aloft(M, X, h)
         if "tcc" in M: M["tcc"] = np.maximum(M["tcc"], 95 * np.clip(F["pr"] / 1.5, 0, 1) * second(h, last)).astype("f4")      # the GFS's clouds, and clouds wherever our rain is
         if "d2m" in M: M["d2m"] = drier(F["t2"], M["d2m"], h)
         if "u500" in M and "u10" in M: M["ushr6"] = M["u500"] - M["u10"]; M["vshr6"] = M["v500"] - M["v10"]
