@@ -6,7 +6,8 @@ The Interactive map adds them to the run it has open (sideRuns in site/imap.js).
 Part "pt", rain, snow or ice that fell in 1 and in 3 hours:
 - the short range (hires.py hands over its own hours): every hour, and every third, to hour 84.
 - the 16-day run (python side.py RUN STAGE [prefix], started by run.py at its very end): every hour to 120 and every third to 384, like the GFS has them. Every 6 hours stay
-  exactly the run's own precipitation map; when inside those hours it falls comes from our short range to hour 84 and otherwise from the GFS."""
+  exactly the run's own precipitation map; when inside those hours it falls comes from our short range to hour 84 and otherwise from the GFS.
+Part "up", the 16-day run's maps of the layers between its own: side_up.py."""
 import hashlib, io, json, os, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -124,4 +125,8 @@ def whole_run(run, prefix="", stage=""):
         for o in P.map(six, N): H.update(o)
     print(f"1 and 3 hour maps made, {time.time() - b:.0f} s", flush=True); put(st, "pt", "cwxai", run, H, [dict(p, needs=["x_" + p["id"]]) for p in PT], stage); return True
 if __name__ == "__main__":
-    a = sys.argv[1:] + ["", "", ""]; whole_run(datetime.strptime(a[0], "%Y%m%d%H"), a[2], a[1]) or sys.exit("that run isn't online")
+    a = sys.argv[1:] + ["", "", ""]; r = datetime.strptime(a[0], "%Y%m%d%H"); import side_up, traceback; bad = []
+    for n, f in (("pt", whole_run), ("up", side_up.whole_run)):
+        try: f(r, a[2], a[1]) or bad.append(n)
+        except Exception: traceback.print_exc(); bad.append(n)
+    bad and sys.exit("not made: " + ", ".join(bad))

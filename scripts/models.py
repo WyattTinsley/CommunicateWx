@@ -2484,9 +2484,11 @@ def color_keys():
         out = [[r(lv[i]), r(lv[i + 1]), to_hex(cm(nm((lv[i] + lv[i + 1]) / 2)))] for i in range(len(lv) - 1)]
         out.append([r(lv[-1]), None, to_hex(cm(nm(lv[-1] + (lv[-1] - lv[-2]) / 2)))])
         return [x + [tag] for x in out] if tag else out
+    import sidemaps
     K = {}
-    for p in PARAMS:
+    for p in PARAMS + [p for L in sidemaps.PARTS.values() for p in L]:
         try:
+            if p["id"] in ("simir", "uh", "hail") and p["id"] in K: continue
             if p["ptype"]: K[p["id"]] = [x for nm in ("rain", "frzr", "sleet", "snow") for x in bands(exact(PT_C[nm]), p["levels"], nm)]
             elif p["levels"] is not None and p["cmap"] is not None: K[p["id"]] = bands(p["cmap"], list(p["levels"]))
         except Exception as e: print("colour key", p["id"], e)

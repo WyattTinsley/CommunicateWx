@@ -303,6 +303,16 @@ Wyatt: "just have it run just like the gfs ... use the short range for the first
 - Short range: its own hours, 1 to 84. 16-day run: every hour to 120, every third to 384. The six hours always add up to the run's own 6-hour map. To hour 84 in the lower 48 the short range says when in the six hours it falls, elsewhere the GFS.
 - The GFS's timing is smoothed over about 70 miles first. 7 December runs against NOAA's hourly analysis (URMA), hourly overlap at hours 24 / 48 / 84 / 120: six equal hours .351 / .307 / .258 / .230, the GFS's own hours .351 / .295 / .234 / .198, smoothed .372 / .330 / .270 / .219. So after about day 4 single hours are no better than an even split; they show how the storm moves, and the map's explanation says so.
 
+### Maps from the layers in between (Jan 2 2027, Wyatt: "go ahead and add it all")
+- 39 more maps for the 16-day run, every 6 hours to 384: `scripts/blend/side_up.py` (part "up" of side.py, about 2 minutes, 110 MB a run), names and colours in `scripts/sidemaps.py` (read by models.color_keys; never in models.PARAMS, so no other model draws them), layers in SP and texts in learn.js.
+- Our own numbers are what the run published. The layers between come from the GFS, moved by how far the two are apart at the levels both have. Lift, soil moisture and the three cloud layers are the GFS's own (no layer has more cloud than our whole sky).
+- Checked with GFS numbers in (36 h, Jan 2 06Z): lifted index r .998 with the GFS's own and 1.000 with MetPy, 2 PVU pressure .91 and wind .98 with the GFS's own, freezing level within 300 ft on 79% (ours is the LOWEST level; the GFS picks a higher one over cold ground), frontogenesis, potential vorticity, divergence, Okubo-Weiss, temperature advection, dew point and IVT .999 to 1.000 with MetPy.
+- Trap: isentropic winds are `w_uis300`, because `w_u300` is the 300 mb wind.
+
+### High-detail maps of the short range (Jan 2 2027)
+- `scripts/blend/side_hr.py`, part "hr" of side.py, called at the end of hires.py: 19 maps. Snow depth, both satellite maps, storm tops, VIL, lightning, rotation, hail, updraft and low-level CAPE are the HRRR's own, hourly to 48, on our grid. Radar by kind, strongest gust and 0-1 km EHI are ours, to hour 84. About 300 MB a run, 3 runs kept.
+- "So far" maps stop at the first missing hour, so they never leave a storm out without saying so. `simir`, `uh` and `hail` use the ids and colours the other models have.
+
 ## Open to-do list
 - **Dec 25, phone app** (site/phone.html, phone.js, phone.css; get-it page site/app.html = communicatewx.com/app; getapp.js/css):
   - No server and no build step: the phone reads api.weather.gov, IEM and R2 itself. Radar is smooth.js with the IEM mosaic as backup, future hours are IEM's HRRR tiles. Next 2 hours borrows `radarAround` / `radarMotion` from forecast.js, and the NWS hourly forecast wins when it says 60% or more every hour (radar misses lake effect snow).

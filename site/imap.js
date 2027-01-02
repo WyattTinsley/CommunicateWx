@@ -12,8 +12,18 @@ const WU=["i_u","j_v"],SP={
   jet250:{f:["w_u250","w_v250"],on:["wind"]},shear6:{f:["w_ushr6","w_vshr6"],on:["wind"]},wave_h:{on:["wind"]},mslp_anom:{on:["press","hl"]},z500_anom:{on:["hgt"]},
   refc:{},simir:{},cape:{},cloud:{},wave_p:{},swell_h:{},lows:{f:"g_msl",r:["x_lows"],on:["press"]},mem24:{x:["x_mem24_p"],on:["press"]},stories:{x:["x_stories_p"],on:["press"]},pwat:{},uh:{},hail:{},stp:{},srh1:{},srh3:{},
   rh2:{},the2:{w:WU,on:["press","wind"]},wetb:{on:["nums"]},feels:{on:["nums"]},tchg24:{},qpf12:{},snow12:{on:["nums"]},snow_kuch24:{on:["nums"]},lclh:{},fosb:{},z12:{on:["hgt"]},z500_sd:{on:["hgt"]},mslp_sd:{on:["press","hl"]},pwat_sd:{},
+  // high-detail maps of our short range (scripts/blend/side_hr.py)
+  snod:{on:["nums"]},snodp:{on:["nums"]},wvsat:{},refpt:{on:["press"]},ehi1:{},cape3:{},etop:{},vil:{},ltg:{},uh3:{},uhrun:{},hailrun:{},gustrun:{on:["nums"]},refrun:{},updraft:{},ref10:{},
+  // from the layers between (scripts/blend/side_up.py)
+  soilw:{},lcc:{},mcc:{},hcc:{},dgzw:{},sqp:{on:["press"]},
+  cross:{},ehi3:{},li:{},frzl:{on:["nums"]},tmaxc:{on:["nums"]},kratio:{on:["nums"]},
+  wind200:{f:["w_u200","w_v200"],h:"n_z200",on:["wind","hgt"]},wind300:{f:["w_u300","w_v300"],h:"n_z300",on:["wind","hgt"]},wind925:{f:["w_u925","w_v925"],h:"n_z925",on:["wind","hgt"]},t500n:{w:["w_u500","w_v500"],on:["hgt","wind"]},t700n:{h:"l_z700",w:["w_u700","w_v700"],on:["hgt","wind"]},rh925:{h:"n_z925",w:["w_u925","w_v925"],on:["hgt","wind"]},
+  rh850:{h:"m_z850",w:["w_u850","w_v850"],on:["hgt","wind"]},rh700:{h:"l_z700",w:["w_u700","w_v700"],on:["hgt","wind"]},rh500:{w:["w_u500","w_v500"],on:["hgt","wind"]},rh300:{h:"n_z300",w:["w_u300","w_v300"],on:["hgt","wind"]},rh200:{h:"n_z200",w:["w_u200","w_v200"],on:["hgt","wind"]},td925:{h:"n_z925",w:["w_u925","w_v925"],on:["hgt","wind"]},
+  td850:{h:"m_z850",w:["w_u850","w_v850"],on:["hgt","wind"]},omg850:{h:"m_z850",on:["hgt"]},omg700:{h:"l_z700",on:["hgt"]},omg500:{on:["hgt"]},tadv700:{h:"l_z700",w:["w_u700","w_v700"],on:["hgt","wind"]},fgen850:{h:"m_z850",on:["hgt"]},
+  okubo:{h:"m_z850",on:["hgt"]},qdiv:{h:"n_z300",on:["hgt"]},lap03:{on:["hgt"]},pv2p:{w:["w_upv","w_vpv"],on:["wind"]},pv330:{w:["w_uis330","w_vis330"],on:["wind"]},isen290:{w:["w_uis290","w_vis290"],on:["wind"]},
+  isen300:{w:["w_uis300","w_vis300"],on:["wind"]},ivt:{w:["w_uivt","w_vivt"],on:["wind"]},pv2t:{},
   wind500:{f:["w_u500","w_v500"],on:["wind","hgt"]},wind700:{f:["w_u700","w_v700"],h:"l_z700",on:["wind","hgt"]},wind850:{f:["w_u850","w_v850"],h:"m_z850",on:["wind","hgt"]}};
-const HGT={h_z500:["500 mb heights",6],l_z700:["700 mb heights",3],m_z850:["850 mb heights",3]};
+const HGT={h_z500:["500 mb heights",6],l_z700:["700 mb heights",3],m_z850:["850 mb heights",3],n_z925:["925 mb heights",3],n_z300:["300 mb heights",12],n_z200:["200 mb heights",12]};
 const OLD={snow:"snow_tot",rain:"qpf_tot",vort:"vort500"};                                  // names in links shared before every map was here
 const LAYERS={press:"Pressure lines",hl:"Highs and lows",hgt:"500 mb heights",thk:"Thickness (1000-500 mb)",frz:"Freezing line",wind:"Moving wind",nums:"Numbers at towns",county:"County lines",dark:"Dark map"};
 const PLAIN=["press","hl","hgt","frz","wind","nums","county","dark"];                      // layers offered in Simple view
@@ -41,7 +51,7 @@ const met=UNITS()==="metric",dg=v=>Math.round(met?(v-32)*5/9:v)+0+"°",mph=v=>Ma
   snowIn=v=>{const x=met?v*2.54:v;return(v<.1?"0":x<9.95?x.toFixed(1):Math.round(x))+(met?" cm":" in")},rainIn=v=>(v<.01?"0":met?(v*25.4).toFixed(v*25.4<9.95?1:0):v.toFixed(2))+(met?" mm":" in");
 Object.assign(VIEWS,Object.fromEntries(Object.values(AREAS).map(([n,...x])=>[n,fitBox(x)])));const VIEWS_CA=Object.fromEntries(Object.entries({"Canada, south":[-140,-52,42,63],"British Columbia":[-140,-113,47.5,60.5],Prairies:[-121,-88,48,60.5],Ontario:[-96,-73,41,57],Quebec:[-80.5,-56,44,59],"Atlantic Canada":[-70,-51.5,42.8,55]}).map(([n,x])=>[n,fitBox(x)]));
 const VIEWS_ST={};          // each state's view, worked out from its towns once they are in
-const isSnow=m=>/^sno/.test(m),isDiff=m=>/_(anom|spread|sd)$|^(tchg24|z12)$/.test(m),plus=(m,s)=>/_(anom|sd)$|^(tchg24|z12)$/.test(m)&&!/^[-0]/.test(s)?"+"+s:s;
+const isSnow=m=>/^sno/.test(m),isDiff=m=>/_(anom|spread|sd)$|^(tchg24|z12|vil|ltg|tadv700|fgen850|pv330|qdiv|lap03)$/.test(m),plus=(m,s)=>/_(anom|sd)$|^(tchg24|z12|tadv700|qdiv|omg\d+)$/.test(m)&&!/^[-0]/.test(s)?"+"+s:s;
 // a map's value in the units on screen: [number, unit]
 function inUnits(m,v){const u=(P(m)||{}).units||"";if(u==="hPa")return[v,"mb"];if(!met)return[v,u];return u==="°F"?[isDiff(m)?v*5/9:(v-32)*5/9,"°C"]:u==="in"?(isSnow(m)?[v*2.54,"cm"]:[v*25.4,"mm"]):u==="in/hr"?[v*25.4,"mm/hr"]:u==="mph"?[v*1.609344,"km/h"]:u==="ft"?[v*.3048,"m"]:[v,u]}
 const scaleNo=(m,v)=>{const[x]=inUnits(m,v),a=Math.abs(x);return met?String(+x.toFixed(a<10&&a%1>.04?1:0)):String(v)},unitOf=m=>inUnits(m,0)[1];
@@ -139,7 +149,7 @@ function copies(k=id){const m=mine(k),out=[];if(!m)return out;
 const tags=(k=id)=>[...new Set(copies(k).map(c=>c.tag))].slice(0,13);
 const entry=(k=id)=>{const m=mine(k);return m&&(m.live||m)};
 P=p=>{const m=entry();for(const e of[m,m&&m.alt,m&&m.older])if(e){const q=(e.params||[]).find(x=>x.id===p);if(q)return q}return null};
-const TWO=/^(ptype|mem24|stories)/,SHEET=/^(snow_mem|mem24|stories)$/;                // TWO: colored by the kind of precipitation. SHEET: one small map per member (implus.js)
+const TWO=/^(ptype|refpt|mem24|stories)/,SHEET=/^(snow_mem|mem24|stories)$/;                // TWO: colored by the kind of precipitation. SHEET: one small map per member (implus.js)
 // The AI run's points are 100 miles apart: its near-ground wind and wind chill are colors only, never a town's number, and it has no town chart
 const rough=V=>!!V&&(V.id||id)==="cwxnet",ROUGH="Too coarse for one town's number";
 const spec=(m=map)=>{const s=SP[m]||{},f=[].concat(s.f||"x_"+m),a=[...f,...(s.r||[])];return{f,a,all:[...a,...(s.x||[])],k:s.k||1,h:s.h||"h_z500",w:s.w||(s.f&&s.f[1]&&Array.isArray(s.f)?s.f:WU),on:s.on||["nums"]}};
@@ -168,7 +178,7 @@ async function openRun(t,mid=id){let best=null,nh=null;
     const hours=Object.keys(at).map(Number).sort((a,b)=>a-b);if(hours.length&&(!best||hours.length>best.hours.length))best={id:mid,tag:t,run:X.run,base:c.base,at,hours,all:X,locked:X.locked}}
   if(best&&!area&&SIDE[mid])[best.nh]=await Promise.all([nh||(mid==="cwxai"?farRun(t,mid):null),Promise.race([sideRuns(best),new Promise(ok=>setTimeout(ok,2500))])]);else if(best&&!area)best.nh=nh;return best}
 // Maps our own models make beside a run, a little after its normal ones (scripts/blend/side.py): added to the run that is open. SIDE: model -> parts
-const SIDE={cwxai:["pt"],cwxhr:["pt"]},sideL=new Map();
+const SIDE={cwxai:["pt","up"],cwxhr:["pt","hr"]},sideL=new Map();
 async function sideRuns(r){const m=entry(r.id),b=m&&m.base;let added=false;if(b)await Promise.all(SIDE[r.id].map(async part=>{const u=`${b}/side/${part}`,k=sideL.get(u);let p=k&&Date.now()-k.t<6e4?k.p:null;
     if(!p){p=fetch(`${u}/live.json?t=${Math.floor(Date.now()/3e4)}`,{cache:"no-store"}).then(x=>x.ok?x.json():null).catch(()=>null);sideL.set(u,{t:Date.now(),p})}
   const e=((await p)||{runs:{}}).runs[r.tag];if(!e||(r.side||{})[part]===e.v)return;const X=await readIndex({base:u,tag:r.tag,v:e.v},r.id);if(!X)return;
@@ -341,10 +351,10 @@ function extremes(g){if(g.hl)return g.hl;const v=g.v,o=[],q=.25/g.dx,qy=.25/g.dy
     if(ok&&!o.some(p=>p[2]===s&&Math.hypot((p[0]-x)/q,(p[1]-y)/qy)<14))o.push([x,y,s,c*g.st+g.off])}}
   return g.hl=o}
 // a value in words; short: only the number, for the map
-function show(m,D,v,lo,la,short){if(/^(mem24|stories)$/.test(m))return v<.01?short?"":"Dry":short?rainIn(v).split(" ")[0]:["","Rain","Snow","Ice or sleet","Ice or sleet"][typeAt(D["x_"+m],lo,la)]+", "+rainIn(v)+(m==="mem24"?" in 24 hours":" in 6 hours");if(/^ptype[13]$/.test(m)){if(v<.005)return short?"":"Dry";return short?rainIn(v).split(" ")[0]:TYPE[typeAt(D["x_"+m],lo,la)]+", "+rainIn(v)+(m==="ptype1"?" in 1 hour":" in 3 hours")}if(/^ptype/.test(m)){if(v<.01)return short?"":"Dry";return short?rainIn(v).split(" ")[0]:TYPE[typeAt(D.b_ptype,lo,la)]+", "+rainIn(v)+"/hr"}
+function show(m,D,v,lo,la,short){if(short&&/^(dgzw|sqp|ehi\d|uh\w*|hail\w*|etop|vil|ltg|updraft|ref\d+|refrun|cape3)$/.test(m)&&v<(keyOf(m)[0]||[0])[0])return"";if(/^(mem24|stories)$/.test(m))return v<.01?short?"":"Dry":short?rainIn(v).split(" ")[0]:["","Rain","Snow","Ice or sleet","Ice or sleet"][typeAt(D["x_"+m],lo,la)]+", "+rainIn(v)+(m==="mem24"?" in 24 hours":" in 6 hours");if(/^ptype[13]$/.test(m)){if(v<.005)return short?"":"Dry";return short?rainIn(v).split(" ")[0]:TYPE[typeAt(D["x_"+m],lo,la)]+", "+rainIn(v)+(m==="ptype1"?" in 1 hour":" in 3 hours")}if(m==="refpt")return v<5?short?"":"No rain or snow":short?String(Math.round(v)):TYPE[typeAt(D.x_refpt,lo,la)]+", "+Math.round(v)+" dBZ";if(/^ptype/.test(m)){if(v<.01)return short?"":"Dry";return short?rainIn(v).split(" ")[0]:TYPE[typeAt(D.b_ptype,lo,la)]+", "+rainIn(v)+"/hr"}
   const p=P(m)||{},u=p.units;let s;if(isSnow(m))s=snowIn(v);else if(u==="in")s=rainIn(Math.max(0,v));else if(u==="mph")s=mph(Math.max(0,v));else if(u==="°F"&&!isDiff(m))s=dg(v);
-  else{const[x,q]=inUnits(m,v),a=Math.abs(x);if(m==="refc"&&v<5)return short?"":"No rain or snow";s=(m==="lclh"?Math.round(x/(met?50:100))*(met?50:100):+x.toFixed(u===""&&m!=="fosb"||u==="ft"&&a<10||isDiff(m)&&a<10?1:0)+0)+(q[0]==="°"?short?"°":q:q==="%"?"%":q?" "+q:"")}
-  s=plus(m,s);if(!short)return s;s=s.replace(/ .*$/,"");return s==="0"&&(u==="in"||u==="%"||u==="J/kg")?"":s}
+  else{if(u==="%"&&v>100)v=100;const[x,q]=inUnits(m,v),a=Math.abs(x);if(/^(refc|refrun|ref10)$/.test(m)&&v<5)return short?"":"No rain or snow";s=(/^(lclh|frzl)$/.test(m)?Math.round(x/(met?50:100))*(met?50:100):+x.toFixed(u===""&&m!=="fosb"||u==="ft"&&a<10||isDiff(m)&&a<10?1:0)+0)+(q[0]==="°"?short?"°":q:q==="%"?"%":q?" "+q:"")}
+  s=plus(m,s);if(!short)return s;s=s.replace(/ .*$/,"");return s==="0"&&(u==="in"||u==="%"||u==="J/kg"||m==="okubo")?"":s}
 // Where a model that covers only a part ends: grayed outside, so an empty place there doesn't read as a dry one. [lon,lat,...]
 const EDGE={hrrrak:[-180,50,-180,71.9,-176.2,73,-125,73,-125,64,-126.9,58.2,-128.4,51.7,-141.6,51.6,-147.1,51.1,-153.3,50],icond2:[-.48,43.2,-3.9,56.54,-3.9,57.44,4.92,58.1,14.73,58.1,20.28,57.78,20.28,56.6,17.79,43.32],arome:[-8.15,37.5,-12,54.67,-6.25,55.15,-.5,55.38,7.83,55.27,16,54.67,12.2,37.5],ukv:[-17,46,-17,62.5,9,62.5,9,46]},EP={};
 function shadeOut(oc){const e=area&&EDGE[id];if(!e)return;if(!EP[id]){const p=new Path2D(),q=(x,y,m)=>p[m?"moveTo":"lineTo"](mx(x)*1e3,my(y)*1e3),r=(L)=>{L.forEach(([x,y],i)=>q(x,y,!i));p.closePath()};
