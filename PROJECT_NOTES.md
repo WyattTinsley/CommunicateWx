@@ -168,7 +168,6 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - Test (project files, ai-blend/proof-test/, 180 evenings, July to December 2026, only reports in by then; the model retrained on runs before July): day 1 high / low miss 2.36 / 2.39 to 1.87 / 2.02 F, National Weather Service 1.96 / 2.12; day 2 2.58 / 2.47 to 2.06 / 2.13 (2.26 / 2.27). Holds in Aug to Oct and in Nov to Dec. Live scores still have to show it.
 - Rain at these towns is about 20% too heavy on average (Euro AI 8%), mostly light summer rain. Not changed: times 0.85 helps under 0.5 in but catches fewer 1 in+ days (day 1 score .488 to .478, day 2 .449 to .408).
 
-<<<<<<< HEAD
 ### Teleconnections: the Chart desk (Jan 2 2027)
 - Wyatt picked "Chart desk" from three mocks and asked for our own forecast in it, free to read (no Plus). `scripts/blend/tele.py` (workflow tele.yml, daily 08:50Z, about 3 minutes) writes aimodel/tele/live.json, track.json and {ours,GEFS,EPS,AIFS}_{day}.webp; `site/tele.js` draws it, called from `mjo()` in app.js. If live.json is missing the page shows NOAA's charts as before.
 - AO, NAO, PNA: weights on ERA5 heights learned (ridge, 80 patterns, 12 times of the year) from NOAA CPC's own daily values 1979 to 2022, in data/tele.npz. Unseen years 2013 to 2022: correlation .99, .96, .89 (PNA worst in summer). CPC's published recipe rebuilt by hand only gave .94, .83, .80. EPO and WPO: NOAA PSL's 500 mb boxes.
@@ -177,12 +176,11 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - No gain: AIGEFS (10 members), GFS, learned weights by month, older runs, damping to normal, correcting for longer past misses.
 - The shading and the odds come from the test's real misses (`band`, `win`; winter and the rest of the year apart). track.json keeps the first forecast of every day; "Since it went live" shows by itself once 15 runs can be graded.
 - Training and test scripts: project files, ai-blend/teleconnections/.
-=======
+
 ### Stratosphere tab (Jan 2 2027)
 - `scripts/strat.py` (workflow strat.yml, from the 00Z and 12Z runs; each start makes only models with a newer finished run) writes R2 `strat/live.json` and `strat/{model}/{run}/{field}.bin` (gzip, one byte per point, 181 x 181 polar grid from 20N, 95W down). `site/strat.js` draws everything on canvases; `site/strat-geo.json` = coasts in the same grid. Test without storage: `python scripts/strat.py out/ gfs,eps`.
 - Normals (2000 to 2019) are in scripts/strat-clim.npz from NOAA's GEFS reanalysis (`strat_clim.py`); its wind reversals match the known warmings (2006, 2009, 2013, 2018, 2019).
 - A reversal = the 10 mb wind averaged around 60N under zero. Chances count members that do it on any day to day 15, the same for all three ensembles.
->>>>>>> origin/main
 
 ### Our MJO forecast (Dec 29 2026, retrained Dec 31 2026, no GEFS)
 - `scripts/blend/mjo.py` (workflow mjo.yml, daily 08:20Z) builds the Wheeler-Hendon RMM index from average OLR, 850 and 200 mb wind, 15S to 15N, minus the season and the last 120 days. Wyatt, Dec 29 2026: no GEFS here. Sources: the 00Z Euro (51 members, 15 days), the winds of ECMWF's AI ensemble (50 members, 55% of the wind, out about 06:25Z) and the 00Z CFS (4 members, 43 days; yesterday's if late). The run goes on without the AI ensemble or the CFS when they're missing. Writes R2 aimodel/mjo/live.json (members and plain = Euro, fixed = its usual error removed, ours) and keep files. site/mjo-ai.js draws the tabs.

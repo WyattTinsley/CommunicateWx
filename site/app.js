@@ -330,14 +330,10 @@ function mjo(){
         h("p",{},[h("b",{text:"Right side, significance: "}),"how likely that pattern is just chance. Purple and blue (low %) mean the signal is real and reliable; red and orange (high %) mean don't lean on it."]),
         h("p",{},[h("b",{text:"How to use it: "}),"check which phase the MJO forecasts show it heading into (the Observed and model tabs), then look at that phase here for the current season."])])):null,
       h("div",{class:"grid"+(sub==="Phase Composites"?" one":"")},T.filter(p=>(p.tab||"Other")===sub).map(card)));
-<<<<<<< HEAD
-    else if(top==="Stratosphere")box.append(h("p",{class:"lede",text:"GFS 10 mb height for watching the polar vortex."}),h("div",{class:"grid"},S.map(card)));
+    else if(top==="Stratosphere")box.append(window.stratTab?window.stratTab():h("p",{class:"note",text:"The stratosphere maps didn't load. Reload the page to try again."}));
     else if(window.teleDesk){const noaa=n=>{const C=n==="ENSO"?EN:P.filter(p=>key(p)===n).sort((a,b)=>rk(a)-rk(b)),I=TELE_INFO[n];if(!C.length)return null;
         return h("div",{},[...(desk.includes(n)?[]:[h("h2",{text:`${n} · ${I[0]}`}),glossify(h("p",{class:"lede",text:I[1]}))]),h("div",{class:"grid"+(n==="ENSO"?"":" one")},C.map(card))])};
       box.append(window.teleDesk(tsel,names.filter(n=>!desk.includes(n)),noaa,n=>{tsel=n;location.hash=n}))}
-=======
-    else if(top==="Stratosphere")box.append(window.stratTab?window.stratTab():h("p",{class:"note",text:"The stratosphere maps didn't load. Reload the page to try again."}));
->>>>>>> origin/main
     else{const I=TELE_INFO[tsel]||[tsel,""];
       box.append(tabbed(names,tsel,n=>{tsel=n;location.hash=n;draw()}),h("section",{class:"tsec"},[h("h2",{text:`${tsel} · ${I[0]}`}),glossify(h("p",{class:"lede",text:I[1]})),
         tsel==="ENSO"?h("div",{class:"grid"},EN.map(card)):h("div",{class:"grid one"},P.filter(p=>key(p)===tsel).sort((a,b)=>rk(a)-rk(b)).map(card))]))}
