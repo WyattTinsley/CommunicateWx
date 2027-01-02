@@ -255,9 +255,9 @@ def often(u, rng=None, tries=30):
         try: return load(u, rng, tries=1)
         except OSError:
             if k == tries - 1: raise
-def members(run, last, folder, wait=180):
+def members(run, last, folder, wait=270):
     """Snow of 25 Euro AI ensemble members since the run's start, every 6 hours, on the quarter-degree map. Amazon's copy is out about 5 h 50 after the run time, the other 5 minutes to 2 hours
-    later, so a run that gets here first waits up to three minutes. Returns how many hours came."""
+    later, so a run that gets here first waits up to four and a half minutes (00Z Jan 2 2027: the last hours came after 3 min 50). Returns how many hours came."""
     def one(h):
         g = ec_url(run, h, "aifs-ens", "pf"); U = [g.replace(feeds.EC, AWS), g]; f = f"{folder}/ens{h}.npy"
         for u in U:
