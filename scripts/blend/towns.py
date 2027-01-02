@@ -190,7 +190,22 @@ def members(st, J, maps):
         runs = sorted({tag, *((x.get("ensmeteo") or {}).get("runs") or [])}, reverse=True)[:3]; x["ensmeteo"] = {**e, "runs": runs}; st.put("live.json", json.dumps(L, separators=(",", ":")))
         st.drop([k for k in st.keys("ens/") if k.split("/")[2] not in runs]); print("members at the airports online,", round(n / 1e6), "MB,", round(time.time() - b), "s", flush=True)
     except Exception as e: print("no member files:", type(e).__name__, str(e)[:200], flush=True)
-def short(st, S, run, stage, order, hours, m, where):
+def one_place(P, share):
+    """The short range's hours with each 6 hours' rain at the share one place should expect ({6, 12, ...: share}, hires_more.spot()). Snow stays the map's."""
+    was, T = {}, {}
+    for h in sorted(P):
+        p = P[h]; r = share.get(-(-h // 6) * 6)
+        if r is None: r = 1
+        for k in ("qpft", "zr", "ip"):
+            if k in p: inc = np.maximum(p[k] - was.get(k, 0), 0); was[k] = p[k]; T[k] = T.get(k, 0) + inc * r; p[k] = T[k]
+        for k in ("apcp", "p1"):
+            if k in p: p[k] = p[k] * r
+    return P
+def short(st, S, run, stage, order, hours, m, where, share=None):
     """The short-range run, hour by hour."""
-    try: airports(m); put(st, m, "cwxhr", run, stage, order, {h: at_airports(m, values(m, S.load(run, h, None)), run + timedelta(hours=h), 1) for h in hours}, where)
+    try:
+        airports(m); P = {h: at_airports(m, values(m, S.load(run, h, None)), run + timedelta(hours=h), 1) for h in hours}
+        try: P = one_place(P, share(*(np.array([a[k] for a in m.AIRPORTS], float) for k in ("lat", "lon")))) if share else P
+        except Exception as e: print("towns keep the map's rain:", type(e).__name__, str(e)[:200], flush=True)
+        put(st, m, "cwxhr", run, stage, order, P, where)
     except Exception as e: print("no town files:", type(e).__name__, str(e)[:200], flush=True)
