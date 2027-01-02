@@ -251,6 +251,7 @@ def summary(C, now, days=30):
 def main(prefix="", most=100):
     from run import Store
     st = Store(prefix); C = json.loads(st.get("maps/cases.json") or b"{}"); now = datetime.utcnow(); t0 = time.time(); have = set(st.keys("maps/")); K = kept(have); print(len(have), "files,", sorted(K), flush=True); T0 = now.replace(minute=0, second=0, microsecond=0); T0 -= timedelta(hours=T0.hour % 12); done = 0
+    for o in st.c.list_objects_v2(Bucket=st.b, Prefix=st.p + "maps/").get("Contents", []): print(o["Key"][-44:-26], o["Size"], o["LastModified"], [(m, str(T0 - timedelta(hours=12 * b))) for m in LEADS for b in range(-2, 9) if name(m, T0 - timedelta(hours=12 * b)).split("-")[-1] == o["Key"].split("/")[-1]], flush=True)
     want = {}
     for mid, leads in LEADS.items():
         for b in range(2, 2 * DAYS + 4):

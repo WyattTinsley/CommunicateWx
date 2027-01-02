@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **CommunicateWeather One, 16-day maps, pressure lines over the Rockies:** they were ragged because the GFS's are. Now they're about as smooth as the short range's. Clouds now also cover every place where our maps have real rain.
+- **CommunicateWeather One, 16-day maps, the last days:** lows faded out after day 12 while the rain stayed strong, and after hour 336 the storms turned into other storms. Now lows keep close to their real strength, and our own network carries the same storms on to hour 384. On 11 past runs the last day's maps came 5 to 11% closer than the GFS's. The price: on days 13 to 15 the average miss is 4 to 11% larger than with the flat maps, still well below the Euro AI's. Storms that far out are a guess for every model.
 - **Safety tune-up:** our server only answers visitors who come through Cloudflare, our builds use fixed versions of the add-ons they need, and the encrypted Plus backup is kept for 14 days under a hidden name.
 - **CommunicateWeather One, 16-day maps, rain after hour 84:** where it rains now follows more of the forecasts we combine, while the amounts stay as strong as before. On 17 past runs the average rain miss is 2% smaller on days 4 to 7 and 6% on days 8 to 10, and rain of a tenth of an inch to an inch is in the right place more often. Small details are a little softer.
 - **CommunicateWeather One, 16-day maps, wind aloft:** after hour 84 the 850 mb wind goes half way to the Euro AI's, which was closer. On 15 past runs the miss is 3 to 6% smaller on days 5 to 10 and strong wind is better placed. The jet stream on day 5 is 5% closer.

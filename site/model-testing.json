@@ -1,10 +1,15 @@
 {
- "asof": "2027-01-02T10:04:00Z",
+ "asof": "2027-01-02T10:41:00Z",
  "now": [
   {
    "state": "Testing",
-   "title": "Our 16-day model after hour 84",
-   "say": "We’re grading every kind of map on days 5, 7 and 10 against the GFS, the Euro and the Euro AI, and working on the weakest."
+   "title": "The last days of our 16-day model",
+   "say": "We’re looking at practice runs hour by hour to make sure storms stay the same storms to hour 384."
+  },
+  {
+   "state": "Testing",
+   "title": "Our ensemble, day by day",
+   "say": "We’re checking its spread and its chances on past dates against what really happened."
   }
  ]
 }
