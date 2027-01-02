@@ -370,6 +370,18 @@ def outlook_shapes():
                 j = get(f"https://mapservices.weather.noaa.gov/vector/rest/services/outlooks/{svc}/MapServer/{lay}/query?where=1%3D1&outFields=cat,prob,start_date,end_date&maxAllowableOffset=0.05&geometryPrecision=2&f=geojson").json()
                 out[key + var] = [{"k": f["properties"].get("cat"), "p": f["properties"].get("prob"), "s": f["properties"].get("start_date"), "e": f["properties"].get("end_date"), "r": _rings(f["geometry"])} for f in j["features"] if f.get("geometry")]
             except Exception as e: print("cpc", key, var, e)
+    for hz in ("torn", "wind", "hail"):                            # today's severe threats, one by one
+        try:
+            j = get(f"https://www.spc.noaa.gov/products/outlook/day1otlk_{hz}.lyr.geojson").json()
+            out["h_" + hz] = [{"k": f["properties"].get("LABEL"), "r": _rings(f["geometry"])} for f in j["features"] if f.get("geometry")]
+        except Exception as e: print("spc", hz, e)
+    for d in (4, 5):                                               # flooding goes out to day 5
+        try:
+            j = get(f"https://www.wpc.ncep.noaa.gov/exper/eromap/geojson/Day{d}_Latest.geojson").json()
+            out[f"ero{d}"] = [{"k": f["properties"].get("OUTLOOK"), "r": _rings(f["geometry"])} for f in j["features"] if f.get("geometry") and f["geometry"]["type"] != "Point"]
+        except Exception as e: print("ero", d, e)
+    try: import outlook_text; out["tx"] = outlook_text.fetch(get)
+    except Exception as e: print("outlook text:", type(e).__name__, str(e)[:120])
     print("outlook shapes by product (KB):", {k: len(json.dumps(v, separators=(",", ":"))) // 1024 for k, v in out.items() if k != "at"})
     (OUT / "ol.json").write_text(json.dumps(out, separators=(",", ":")))
     print("outlook shapes:", (OUT / "ol.json").stat().st_size // 1024, "KB")
