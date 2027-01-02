@@ -16,10 +16,24 @@ multiprocessing.set_start_method("fork"); os.environ.setdefault("OMP_NUM_THREADS
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from feeds import *
 import aicon, air, extra, icenet, lock, model, more, networks, ptype, rainnet, recent, second, solo, towns
-from model import blend, bias, pmm, sm
+from model import blend, bias, kind, pmm, sm
 WT = np.cos(np.deg2rad(LAT))[:, None]; STAGES = ("early", "live", "trial", "first", "full"); FMOD = ("gfs", "ifs", "aifs")
 now = lambda: datetime.now(timezone.utc).replace(tzinfo=None)
 
+WIDE = {"t2": ((36, 72, 96, 120), (1.4, 1.2, 1.2, 1)), "t85": ((168, 200), (.85, 1)), "msl": ((96, 144, 200), (.7, .85, 1))}; WIDE["z5"] = WIDE["msl"]
+def gather(x, ok, best, h, k):
+    """The ensembles' members around one middle: our best estimate and the Euro AI ensemble's average (3 to 1 at 2 m, half and half above; only the latter from hour 336). Each
+    family's own average is taken off first, because the GFS ensemble's is well off the others. Then the spread it really needs (WIDE): more at 2 m to day 4, less at 500 mb
+    to day 7. Chances' error (CRPS), 5 past runs and 2 left out: 2 m 3 to 6 and 2 to 5% smaller to day 10, 500 mb 3 to 29% to day 7. PROJECT_NOTES.md, "The members' middle"."""
+    F = [(FAM == f) & ok for f in (0, 1, 2)]; ai = x[F[2] if F[2].any() else ok].mean(0); w = float(np.interp(h, (312, 336), (.75 if k == "t2" else .5, 0))); c = w * best + (1 - w) * ai; a = float(np.interp(h, *WIDE[k]))
+    for q in F:
+        if q.any(): x[q] = c + a * (x[q] - x[q].mean(0))
+
+DROP = np.array([0, .01, .04, .1, .25, .5, 1, 2, 10]) * 25.4, (.2, .2, .45, .8, 1.05, 1.15, 1.15, 1.1, 1)      # mm in 6 hours, and what's left of it
+def drops(p, t2, t85):
+    """Members' rain: less drizzle, a little more heavy rain, the same water in all. They had 0.01 in a day on 40% of the chances where 27% was measured, and 1 in too seldom. Chances'
+    error for a day's rain at the gauges, 2 runs left out: 1 to 7% smaller. Not where it's snow."""
+    return np.where(kind(t2, t85)[0], p, p * np.interp(p, *DROP)).astype("f4")
 class Job:
     def __init__(s, stage, run):
         s.stage, s.run = stage, run; big = run.hour in (0, 12); s.hours = s.whole = list(range(6, 385, 6)); s.fam = (0, 2) if stage == "full" else ()
@@ -40,12 +54,12 @@ class Job:
         z = np.load(f"{s.dir}/d/det{h}.npz"); R = {}
         for q in z.files: m, k = q.split("_"); R.setdefault(m, {})[k] = z[q]
         return R
-    best = None                                                # the finished best estimate. From then on the members' temperatures move half of the way their average is off it, pressure and 500 mb height .7, less after
-                                                               # hour 168, none from 300. 9 past runs: chances' error (CRPS) 3 to 8% smaller on days 1 to 4, 5, 4 and 1% on days 5 to 7, at 850 mb 10 to 2%, pressure and height 10 to 3% on 25 runs; still honest (PROJECT_NOTES.md)
+    best = None                                                # the finished best estimate: what the members gather around from then on
     def ens(s, h):
         e = np.load(f"{s.dir}/d/ens{h}.npz"); o = {k: unpack(k, e[k]) for k in KEYS}; o["t2"] += np.stack([bias(m, (s.run + timedelta(hours=h)).hour) for m in FMOD])[FAM]
-        if s.best is not None and h in s.best and h < 300:
-            for k in ("t2", "t85", "msl", "z5"): o[k] += float(np.interp(h, (120, 168, 192, 300), (.7 if k in ("msl", "z5") else .5, .5, .5, 0))) * (s.best[h][k] - o[k][e["ok"]].mean(0))
+        if s.best is not None and h in s.best:
+            for k in ("t2", "t85", "msl", "z5"): gather(o[k], e["ok"], s.best[h][k], h, k)
+            o["pr"] = drops(o["pr"], o["t2"], o["t85"])
         return o, e["ok"]
 J = None
 
