@@ -26,6 +26,7 @@ DAY = 86400; CODE_TIME = 600; TRIES = 5; CODES_HOUR = 5; MAILS_DAY = 400; FRESH 
 KEYS = re.compile(r"(aimodel|aimodel-hr)/[A-Za-z0-9_./-]{1,200}\.(pk|json)")
 MAPS = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstrip("/")
 IDP = {"google": (("https://accounts.google.com", "accounts.google.com"), "https://www.googleapis.com/oauth2/v3/certs"), "apple": (("https://appleid.apple.com",), "https://appleid.apple.com/auth/keys")}      # who signs, and their public keys
+HOOK = "https://alerts.communicatewx.com:8443/v1/plus/stripe"      # where Stripe sends its messages
 OVER = 1 << 62                                         # the time stamp of a Stripe plan that has ended: nothing later can bring that one back
 P = None                                               # the running Plus, or None while it is off
 
@@ -206,6 +207,35 @@ class Plus:
             with self.mailer(): log("the code emails' sign-in works")
         except Exception as x: log("the code emails' sign-in failed:", type(x).__name__)
 
+    def rehearse(self):
+        """Buys and cancels Plus with this server's real secrets, in a list that is thrown away: no account, payment or email is touched. The log says if each step works."""
+        import urllib.error
+        t = Plus(":memory:", self.conf, self.s3, self.root); mail = []; t.post = lambda to, c: mail.append(c); now = int(time.time()); who = "rehearsal@example.com"; step = "the emailed code"
+        def sign(ev): b = json.dumps(ev).encode(); return b, f"t={now},v1=" + hmac.new(self.conf.get("stripe_secret", "").encode(), b"%d." % now + b, hashlib.sha256).hexdigest()
+        def plan(kind, at, **k): t.stripe(*sign({"type": "customer.subscription." + kind, "created": now + at, "data": {"object": {"id": "sub_rehearsal", "status": "active", "items": {"data": [{"price": {"product": self.conf["stripe_product"]}, "current_period_start": now, "current_period_end": now + 30 * DAY}]}, **k}}}))
+        def want(on, renews=None):
+            m = t.me(me)
+            if (m["plus"], m["renews"]) != (on, renews): raise ValueError("state")
+        try:
+            t.code({"email": who}); a = t.signin({"email": who, "code": mail[0]}); me = {"token": a["token"]}; want(False)
+            step = "buying"
+            for link in self.conf["stripe_links"]: t.stripe(*sign({"type": "checkout.session.completed", "created": now, "data": {"object": {"payment_link": link, "subscription": "sub_rehearsal", "client_reference_id": a["id"], "customer_details": {"email": "other@example.com"}}}}))
+            plan("created", 0); want(True, True)
+            step = "the locked maps"; top = "aimodel/h/cwxai/"; b = os.environ.get("R2_BUCKET", "wyattsweather")
+            run = max(x["Prefix"] for x in self.s3.list_objects_v2(Bucket=b, Prefix=top, Delimiter="/")["CommonPrefixes"]); X = json.loads(self.s3.get_object(Bucket=b, Key=run + "index.json")["Body"].read())
+            k = f"{run}{X['more'][max(X['more'], key=int)][0]}.pk"; self.s3.head_object(Bucket=b, Key=t.files({**me, "keys": [k]})["urls"][k][len(MAPS) + 1:])
+            step = "cancelling"; plan("updated", 1, cancel_at_period_end=True); want(True, False); plan("deleted", 2, status="canceled"); want(False)
+            try: t.files({**me, "keys": [k]}); raise ValueError("still open")
+            except No as x:
+                if x.why != "plus": raise
+            step = "deleting"; t.delete(me); log("rehearsal: the emailed code, buying, the locked maps, cancelling and deleting all work")
+        except Exception as x: log(f"rehearsal: {step} failed:", type(x).__name__, x if isinstance(x, (No, ValueError, KeyError)) else "")
+        finally: t.db.close()
+        try:                                                 # a message signed like Stripe's, sent to the address Stripe uses. It is about nothing, so nothing changes
+            body, sig = sign({"type": "rehearsal", "data": {"object": {}}})
+            with urllib.request.urlopen(urllib.request.Request(HOOK, body, {"Stripe-Signature": sig, "User-Agent": "CommunicateWeather"}), timeout=15) as r: log("rehearsal: a signed message to Stripe's address got", r.status)
+        except Exception as x: log("rehearsal: a signed message to Stripe's address failed:", x.code if isinstance(x, urllib.error.HTTPError) else type(x).__name__)
+
     def signin(self, j):
         e = self.email(j["email"]); c = re.sub(r"\s", "", str(j["code"])); now = int(time.time())
         with self.lock:                                       # counted before it is looked at, so guesses sent together don't get extra tries
@@ -352,4 +382,4 @@ def start(state, s3, conf=None):
     if not db.exists(): os.close(os.open(db, os.O_WRONLY | os.O_CREAT, 0o600))
     conf["free"] = [*conf.get("free", []), *plus_key.testers(state, conf.get("free_sealed", []))]
     P = Plus(db, {**conf, **(plus_key.fetch(state, s3) or {})}, client()); log("on,", len(conf["free"]), "free accounts")
-    if P.conf.get("mail_host"): threading.Thread(target=P.mail_check, daemon=True).start()
+    if P.conf.get("mail_host"): threading.Thread(target=lambda q=P: (q.mail_check(), time.sleep(20), q.rehearse()), daemon=True).start()      # by then the web server answers

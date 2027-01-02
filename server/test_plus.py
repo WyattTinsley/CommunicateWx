@@ -177,6 +177,14 @@ class T(unittest.TestCase):
         try: plus_key.main()
         finally: alerts_key.r2 = keep
         self.assertNotIn(b"whsec_abc", s3.f[alerts_key.BUCKET, plus_key.SEALED]); self.assertEqual(plus_key.fetch(d, s3), {"stripe_secret": "whsec_abc", "mail_user": "u", "mail_pass": "pw123", "files": lock.key()}); self.assertFalse(plus_key.sent(s3))
+    def test_rehearsal(self):
+        run = "aimodel/h/cwxai/2027010100/"; f = "120-ab"; B = "wyattsweather"; s3 = self.s3; L = []; keep = plus.HOOK, plus.log; s3.f[B, run + "index.json"] = json.dumps({"locked": 48, "h": {}, "more": {"60": ["060-x", [1]], "120": [f, [1]]}}).encode()
+        s3.list_objects_v2 = lambda **k: {"CommonPrefixes": [{"Prefix": "aimodel/h/cwxai/2026123118/"}, {"Prefix": run}]}; s3.head_object = lambda Bucket, Key: s3.f[Bucket, Key]; plus.log = lambda *a: L.append(" ".join(map(str, a)))
+        web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), alerts.Signup); threading.Thread(target=web.serve_forever, daemon=True).start(); plus.HOOK = f"http://127.0.0.1:{web.server_port}/v1/plus/stripe"; plus.P = self.p; before = "\n".join(self.p.db.iterdump())
+        try:
+            self.p.rehearse(); self.assertIn("the locked maps failed", L[0]); s3.f[B, lock.name(run + f + ".pk", CONF["files"])] = b"x"; self.p.rehearse(); self.assertIn("all work", L[2]); self.assertIn("got 200", L[3])
+            self.p.conf = {**CONF, "stripe_secret": ""}; self.p.rehearse(); self.assertIn("buying failed", L[4]); self.assertIn("failed: 400", L[5]); self.assertEqual("\n".join(self.p.db.iterdump()), before); self.assertEqual(self.sent, [])
+        finally: plus.HOOK, plus.log = keep; plus.P = None; web.shutdown(); web.server_close()
     def test_server(self):
         web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), alerts.Signup); threading.Thread(target=web.serve_forever, daemon=True).start()
         def post(path, body, **head):
