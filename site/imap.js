@@ -10,7 +10,9 @@ const WU=["i_u","j_v"],SP={
   gust:{f:"e_gust",on:["wind"]},mslp:{f:"g_msl",on:["press","hl"]},wind10:{f:WU,on:["wind"]},tcwind:{f:WU,k:1/1.15078,on:["press","wind"]},z500:{f:"h_z500",on:["hgt"]},
   vort500:{f:"f_vort",w:["w_u500","w_v500"],on:["hgt"]},vort700:{h:"l_z700",w:["w_u700","w_v700"],on:["hgt"]},vort850:{h:"m_z850",w:["w_u850","w_v850"],on:["hgt"]},
   jet250:{f:["w_u250","w_v250"],on:["wind"]},shear6:{f:["w_ushr6","w_vshr6"],on:["wind"]},wave_h:{on:["wind"]},mslp_anom:{on:["press","hl"]},z500_anom:{on:["hgt"]},
-  refc:{},simir:{},cape:{},cloud:{},wave_p:{},swell_h:{},lows:{f:"g_msl",r:["x_lows"],on:["press"]},mem24:{x:["x_mem24_p"],on:["press"]},stories:{x:["x_stories_p"],on:["press"]},pwat:{},uh:{},hail:{},stp:{},srh1:{},srh3:{}};
+  refc:{},simir:{},cape:{},cloud:{},wave_p:{},swell_h:{},lows:{f:"g_msl",r:["x_lows"],on:["press"]},mem24:{x:["x_mem24_p"],on:["press"]},stories:{x:["x_stories_p"],on:["press"]},pwat:{},uh:{},hail:{},stp:{},srh1:{},srh3:{},
+  rh2:{},the2:{w:WU,on:["press","wind"]},wetb:{on:["nums"]},feels:{on:["nums"]},tchg24:{},qpf12:{},snow12:{on:["nums"]},snow_kuch24:{on:["nums"]},lclh:{},fosb:{},z12:{on:["hgt"]},z500_sd:{on:["hgt"]},mslp_sd:{on:["press","hl"]},pwat_sd:{},
+  wind500:{f:["w_u500","w_v500"],on:["wind","hgt"]},wind700:{f:["w_u700","w_v700"],h:"l_z700",on:["wind","hgt"]},wind850:{f:["w_u850","w_v850"],h:"m_z850",on:["wind","hgt"]}};
 const HGT={h_z500:["500 mb heights",6],l_z700:["700 mb heights",3],m_z850:["850 mb heights",3]};
 const OLD={snow:"snow_tot",rain:"qpf_tot",vort:"vort500"};                                  // names in links shared before every map was here
 const LAYERS={press:"Pressure lines",hl:"Highs and lows",hgt:"500 mb heights",thk:"Thickness (1000-500 mb)",frz:"Freezing line",wind:"Moving wind",nums:"Numbers at towns",county:"County lines",dark:"Dark map"};
@@ -39,7 +41,7 @@ const met=UNITS()==="metric",dg=v=>Math.round(met?(v-32)*5/9:v)+0+"°",mph=v=>Ma
   snowIn=v=>{const x=met?v*2.54:v;return(v<.1?"0":x<9.95?x.toFixed(1):Math.round(x))+(met?" cm":" in")},rainIn=v=>(v<.01?"0":met?(v*25.4).toFixed(v*25.4<9.95?1:0):v.toFixed(2))+(met?" mm":" in");
 Object.assign(VIEWS,Object.fromEntries(Object.values(AREAS).map(([n,...x])=>[n,fitBox(x)])));const VIEWS_CA=Object.fromEntries(Object.entries({"Canada, south":[-140,-52,42,63],"British Columbia":[-140,-113,47.5,60.5],Prairies:[-121,-88,48,60.5],Ontario:[-96,-73,41,57],Quebec:[-80.5,-56,44,59],"Atlantic Canada":[-70,-51.5,42.8,55]}).map(([n,x])=>[n,fitBox(x)]));
 const VIEWS_ST={};          // each state's view, worked out from its towns once they are in
-const isSnow=m=>/^sno/.test(m),isDiff=m=>/_(anom|spread)$/.test(m),plus=(m,s)=>/_anom$/.test(m)&&!/^[-0]/.test(s)?"+"+s:s;
+const isSnow=m=>/^sno/.test(m),isDiff=m=>/_(anom|spread|sd)$|^(tchg24|z12)$/.test(m),plus=(m,s)=>/_(anom|sd)$|^(tchg24|z12)$/.test(m)&&!/^[-0]/.test(s)?"+"+s:s;
 // a map's value in the units on screen: [number, unit]
 function inUnits(m,v){const u=(P(m)||{}).units||"";if(u==="hPa")return[v,"mb"];if(!met)return[v,u];return u==="°F"?[isDiff(m)?v*5/9:(v-32)*5/9,"°C"]:u==="in"?(isSnow(m)?[v*2.54,"cm"]:[v*25.4,"mm"]):u==="in/hr"?[v*25.4,"mm/hr"]:u==="mph"?[v*1.609344,"km/h"]:u==="ft"?[v*.3048,"m"]:[v,u]}
 const scaleNo=(m,v)=>{const[x]=inUnits(m,v),a=Math.abs(x);return met?String(+x.toFixed(a<10&&a%1>.04?1:0)):String(v)},unitOf=m=>inUnits(m,0)[1];
@@ -332,7 +334,7 @@ function extremes(g){if(g.hl)return g.hl;const v=g.v,o=[],q=.25/g.dx,qy=.25/g.dy
 // a value in words; short: only the number, for the map
 function show(m,D,v,lo,la,short){if(/^(mem24|stories)$/.test(m))return v<.01?short?"":"Dry":short?rainIn(v).split(" ")[0]:["","Rain","Snow","Ice or sleet","Ice or sleet"][typeAt(D["x_"+m],lo,la)]+", "+rainIn(v)+(m==="mem24"?" in 24 hours":" in 6 hours");if(/^ptype/.test(m)){if(v<.01)return short?"":"Dry";return short?rainIn(v).split(" ")[0]:TYPE[typeAt(D.b_ptype,lo,la)]+", "+rainIn(v)+"/hr"}
   const p=P(m)||{},u=p.units;let s;if(isSnow(m))s=snowIn(v);else if(u==="in")s=rainIn(Math.max(0,v));else if(u==="mph")s=mph(Math.max(0,v));else if(u==="°F"&&!isDiff(m))s=dg(v);
-  else{const[x,q]=inUnits(m,v),a=Math.abs(x);if(m==="refc"&&v<5)return short?"":"No rain or snow";s=(+x.toFixed(u===""||u==="ft"&&a<10||isDiff(m)&&a<10?1:0)+0)+(q[0]==="°"?short?"°":q:q==="%"?"%":q?" "+q:"")}
+  else{const[x,q]=inUnits(m,v),a=Math.abs(x);if(m==="refc"&&v<5)return short?"":"No rain or snow";s=(m==="lclh"?Math.round(x/(met?50:100))*(met?50:100):+x.toFixed(u===""&&m!=="fosb"||u==="ft"&&a<10||isDiff(m)&&a<10?1:0)+0)+(q[0]==="°"?short?"°":q:q==="%"?"%":q?" "+q:"")}
   s=plus(m,s);if(!short)return s;s=s.replace(/ .*$/,"");return s==="0"&&(u==="in"||u==="%"||u==="J/kg")?"":s}
 // Where a model that covers only a part ends: grayed outside, so an empty place there doesn't read as a dry one. [lon,lat,...]
 const EDGE={hrrrak:[-180,50,-180,71.9,-176.2,73,-125,73,-125,64,-126.9,58.2,-128.4,51.7,-141.6,51.6,-147.1,51.1,-153.3,50],icond2:[-.48,43.2,-3.9,56.54,-3.9,57.44,4.92,58.1,14.73,58.1,20.28,57.78,20.28,56.6,17.79,43.32],arome:[-8.15,37.5,-12,54.67,-6.25,55.15,-.5,55.38,7.83,55.27,16,54.67,12.2,37.5],ukv:[-17,46,-17,62.5,9,62.5,9,46]},EP={};
