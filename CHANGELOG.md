@@ -5,7 +5,11 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+<<<<<<< HEAD
 - **New Teleconnections page with our own forecast:** AO, NAO, PNA, and now EPO and WPO, on one chart desk (MJO & Teleconnections page). CommunicateWeather One has its own line next to the GEFS, the Euro ensemble and the Euro AI ensemble, with every member, run to run, odds, a height map for each day and the usual winter temperatures. On 546 past runs it missed by 8 to 14% less than the GEFS and 4 to 7% less than the Euro ensemble. It beat the Euro AI ensemble by 5% on days 1 to 5 and 2% on days 6 to 10, and tied it after that. NOAA's own charts are still there, under ours (site/tele.js, scripts/blend/tele.py, .github/workflows/tele.yml, once a day).
+=======
+- **Stratospheric warming maps:** the Stratosphere tab (NWS Outlooks, MJO) is new. Seven polar maps with a day slider, a play button and Save picture: temperature 19 miles up, its difference from normal, the polar vortex, its wind, the lower stratosphere, the weather level, and the vortex in 3D. They come from the GFS, the Euro, the Euro AI and their ensembles. Charts show the vortex wind in every ensemble forecast, the chance that it reverses (a major warming) and how that chance changed from run to run, the polar cap from the ground up, and the temperature over the pole. It updates after the 00Z and 12Z runs. The old plain GFS pictures are gone.
+>>>>>>> origin/main
 - **Safety tune-up:** our server only answers visitors who come through Cloudflare, our builds use fixed versions of the add-ons they need, and the encrypted Plus backup is kept for 14 days under a hidden name.
 - **CommunicateWeather One, 16-day maps, rain after hour 84:** where it rains now follows more of the forecasts we combine, while the amounts stay as strong as before. On 17 past runs the average rain miss is 2% smaller on days 4 to 7 and 6% on days 8 to 10, and rain of a tenth of an inch to an inch is in the right place more often. Small details are a little softer.
 - **CommunicateWeather One, 16-day maps, wind aloft:** after hour 84 the 850 mb wind goes half way to the Euro AI's, which was closer. On 15 past runs the miss is 3 to 6% smaller on days 5 to 10 and strong wind is better placed. The jet stream on day 5 is 5% closer.

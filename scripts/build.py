@@ -104,34 +104,6 @@ def oni_chart():
         add("ENSO", "ONI: El Niño / La Niña (observed)", [{"label": "", "img": "data/img/oni.png"}], CFG["oni_url"])
     safe("oni", one)
 
-# 3) GFS maps rendered from NOAA open data (AWS), subset by GRIB index via Herbie
-def gfs_maps():
-    import cartopy.crs as ccrs, cartopy.feature as cf
-    from herbie import Herbie
-    run = None
-    t = now.replace(minute=0, second=0, microsecond=0) - dt.timedelta(hours=5)
-    for k in range(6):
-        cand = t.replace(hour=(t.hour // 6) * 6) - dt.timedelta(hours=6 * k)
-        try:
-            H = Herbie(cand.replace(tzinfo=None), model="gfs", product="pgrb2.1p00", fxx=0, verbose=False)
-            if H.grib: run = cand; break
-        except Exception: pass
-    if run is None: raise RuntimeError("no recent GFS run found")
-    tag = run.strftime("%Y-%m-%d %HZ")
-    st = []
-    for f in CFG["gfs_hours"]:
-        H = Herbie(run.replace(tzinfo=None), model="gfs", product="pgrb2.1p00", fxx=f, verbose=False)
-        valid = (run + dt.timedelta(hours=f)).strftime("%a %d %b %HZ")
-        s = H.xarray(":HGT:10 mb").gh / 10
-        fig = plt.figure(figsize=(7, 7), dpi=110)
-        ax = fig.add_subplot(1, 1, 1, projection=ccrs.NorthPolarStereo()); ax.set_extent([-180, 180, 20, 90], ccrs.PlateCarree())
-        ax.add_feature(cf.COASTLINE, lw=.5)
-        c = ax.contourf(s.longitude, s.latitude, s, levels=range(2600, 3200, 20), cmap="viridis", extend="both", transform=ccrs.PlateCarree())
-        fig.colorbar(c, shrink=.7, label="10 mb height (dam)"); ax.set_title(f"GFS {tag} +{f}h  valid {valid}\n10 mb height (dam)", fontsize=10)
-        fn = f"gfs_z10_{f:03d}.png"; fig.savefig(IMG / fn, bbox_inches="tight"); plt.close(fig)
-        st.append({"label": f"+{f}h  {valid}", "img": f"data/img/{fn}"})
-    add("Stratosphere", f"GFS 10 mb height: polar vortex (run {tag})", st, "https://registry.opendata.aws/noaa-gfs-bdp-pds/")
-
 IDX = [("ao", "z1000"), ("nao", "z500"), ("pna", "z500"), ("aao", "z700")]
 RUN_COLORS = ["#e8741a", "#b5121b", "#0a8a3a", "#7fd13b", "#1aa6a6", "#3b78e7", "#7b3fc4", "#6b6b6b"]
 CSV = "https://ftp.cpc.ncep.noaa.gov/cwlinks/norm.daily.{n}.{m}.{lv}.120days.csv"
@@ -333,7 +305,7 @@ def models_step():
             if m.get("pack") or m.get("hp"): m["base"] = base
     (ROOT / "r2_delete.txt").write_text("".join(p + "\n" for p in DELETE))
 
-for name, fn in [("cpc images", cpc_images), ("mjo composites", mjo_composites), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("gfs strat", gfs_maps), ("model maps", models_step)]:
+for name, fn in [("cpc images", cpc_images), ("mjo composites", mjo_composites), ("oni", oni_chart), ("tele forecasts", tele_forecasts), ("model maps", models_step)]:
     safe(name, fn)
 import shutil as _sh; _sh.rmtree(OUT / "ens", ignore_errors=True)   # ensemble JSON lives on R2 only
 (OUT / "live.json").write_text(json.dumps({"generated": stamp, "app": CODE_V, "v": {m["id"]: m.get("v", "") for m in MODELS}}, separators=(",", ":")))
