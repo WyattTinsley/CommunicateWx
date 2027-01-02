@@ -10,7 +10,7 @@ compare how the GFS and the Euro run). 11 past runs, strength of 500 mb systems 
 Town forecasts and town grades keep the best estimate (show(maps, None)). Test: PROJECT_NOTES.md, "One storm track"."""
 import io, os, time, numpy as np
 from datetime import datetime, timedelta, timezone
-from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates, maximum_filter
 import feeds, icenet, lock, more, ptype, storm
 J = None                                                        # set by run.py
 # The trial (Wyatt, Dec 31 2026: "just have it run just like the gfs", the short range for the first 84 hours and then the model on its own).
@@ -95,7 +95,7 @@ def trial(a):
     if (r := one((h, B))[1]) is None: raise IOError(f"hour {h}: no single storm track")
     storm.put(J, h)                                             # CAPE, shear and helicity to day 10
     if N or D and h in EASE: r = near(h, r, N, D)
-    r["pr"] = heavier(crisp(r["pr"], J.single(h)["gfs"]["pr"]), r["t85"], h); icenet.after(h, r["t2"], r["t85"]); return h, r
+    S = J.single(h); r["pr"] = capped(heavier(crisp(r["pr"], S["gfs"]["pr"]), r["t85"], h), h, [x["pr"] for n, x in S.items() if n in ("gfs", "aifs", "aigfs")] + [B["pr"]]); icenet.after(h, r["t2"], r["t85"]); return h, r
 def crisp(r, A, S=(.5, 1, 2), top=1.6, n=3):
     """Rain as sharp as the GFS draws it (A), on every hour: our own small features, in bands of S grid cells, get the strength that size has in the GFS. Where
     the rain is and its amounts stay. AI models, averages and the short range laid on the coarser grid are all softer. Test: PROJECT_NOTES.md, "Sharper rain"."""
@@ -114,8 +114,14 @@ def heavier(r, t85, h):
     6-7 and 8-10: overlap at half an inch .173 .088 .050, now .184 .097 .056; area .65, now .89. Drizzle under
     half a millimeter is thinned too: 0.01 in covered 42% too much of the map, now 28%, the GFS 25 to 30%. Test: PROJECT_NOTES.md, "Heavy rain as often"."""
     if h <= NEAR: return r
-    w = np.clip((t85 - 272) / 4, 0, 1) * np.clip((feeds.LAT - 20) / 6, 0, 1)[:, None]; r = r * (1 - w * (1 - np.clip(r / .5, 0, 1))); x = r * (1 + w * (np.interp(r, *HEAVY) - 1)); l = r * w * np.clip((8 - r) / 5, 0, 1)
+    w = np.clip((t85 - 272) / 4, 0, 1) * np.clip((feeds.LAT - 20) / 6, 0, 1)[:, None]; r = r * (1 - w * (1 - np.clip(r / DRY, 0, 1))); x = r * (1 + w * (np.interp(r, *HEAVY) - 1)); l = r * w * np.clip((8 - r) / 5, 0, 1)
     return (x - l * min(.75 * float((x - r).sum() / max(l.sum(), 1)), .25)).astype("f4")
+DRY = 1.                                                         # mm in 6 hours: lighter rain than this is thinned
+def capped(r, h, F, cell=.25):
+    """No spot gets more rain than the heaviest any of the maps F (the GFS, the AI model, our best estimate) has within about 100 miles. Amounts are ranked over the whole map,
+    so the extremes of a storm at sea could land on a front over land: 9 in in 6 hours on the 18Z run of Jan 1 2027. Test: PROJECT_NOTES.md, "Too much rain"."""
+    if h <= 102: return r                                         # until then the short range has a say, and its storms are finer
+    m = np.max([np.asarray(f, "f4") for f in F], 0); n = int(3 / cell) | 1; return np.minimum(r, np.maximum(gaussian_filter(maximum_filter(m, n), .75 / cell, mode="nearest"), 1)).astype("f4")
 FINER = dict(d2m=.45, u10=.45, v10=.45, u500=.7, v500=.7, u250=.7, v250=.7)      # the GFS's dew point and wind come closer to ours over smaller areas. 19 past runs, days 5, 7 and 10: dew point miss 3 to 5% smaller, 10 m wind 2 to 3%, 500 and 250 mb wind 2 to 6%, as much detail as in the analyses. Not at 850 mb: the strongest wind got too weak
 SIZES = (2, 3, 5, 8, 14, 25); WET = ("pr", "apcp")
 def rank(a, b):
