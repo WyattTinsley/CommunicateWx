@@ -84,7 +84,7 @@ def near(h, F, N, D=None):
     np.savez(f"{J.dir}/d/show{h}.npz", **G); return F
 def left(B, N):
     """How far the short range is from B at its last hour, only the wide pattern of it: that is what fades out over the next day."""
-    G = saved(NEAR); o = {}
+    G = saved(NEAR); o = {}; G.update({"d2m": drier(B["t2"], G["d2m"], NEAR)} if "d2m" in G else {})
     for k in ("t2m", "d2m", "u10", "v10"):
         b = B.get(NAMES.get(k)) if k in NAMES else G.get(k)
         if k in N and b is not None: o[k] = gaussian_filter(np.where(np.isfinite(N[k]), N[k] - b, 0), 6).astype("f4")
@@ -216,6 +216,10 @@ def speeds(O, A, h, early=False):
     if c and "gust" in O and "gust" in A: O["gust"] = np.maximum(O["gust"] + c * (rank(O["gust"], A["gust"]) - O["gust"]), 0).astype("f4")      # gusts fade too. Day 7, over 35 mph: area .38, now .96, in the right place .131, now .165
     if "gust" in O and "u10" in O: O["gust"] = np.maximum(O["gust"], np.hypot(O["u10"], O["v10"])).astype("f4")
     return O
+def drier(t, d, h):
+    """The maps' dew point without what it runs too high in dry air, over land (towns.drier; the short range takes its own off). Kelvin. Three past runs at the airports: average
+    miss 4% smaller on days 3 to 7, 2% on days 8 to 10."""
+    import towns; d = np.minimum(d, t); return (d - towns.drier(t * 1.8, d * 1.8, np.broadcast_to(feeds.LON, d.shape), J.run + timedelta(hours=h), h) / 1.8 * (model.ORO > 1)).astype("f4")
 def one(a):
     """Our maps' fields at one hour: the main ones are returned, the rest saved next to more.py's. a: (hour, our best estimate)."""
     h, B = a
@@ -223,7 +227,7 @@ def one(a):
         more.read((h, "gfs")); G = saved(h); S = J.single(h); n = "aifs" if "aifs" in J.last else "aigfs"; last = J.last.get(n, 384)
         t = J.run + timedelta(hours=h); F = sized(moved(storms(S["gfs"], S.get(n, {}), h, last=last), B, h), S["gfs"], h, t, n == "aigfs"); W = {k: v for k, v in more.saved(h, "gfs").items() if k in G}; M = speeds(sized(moved(storms(W, more.saved(h, n), h, last=last), G, h, finer=FINER), W, h, t, n == "aigfs"), W, h, n == "aigfs")
         if "tcc" in M: M["tcc"] = np.maximum(M["tcc"], 95 * np.clip(F["pr"] / 1.5, 0, 1) * second(h, last)).astype("f4")      # the GFS's clouds, and clouds wherever our rain is
-        if "d2m" in M: M["d2m"] = np.minimum(M["d2m"], F["t2"])
+        if "d2m" in M: M["d2m"] = drier(F["t2"], M["d2m"], h)
         if "u500" in M and "u10" in M: M["ushr6"] = M["u500"] - M["u10"]; M["vshr6"] = M["v500"] - M["v10"]
         np.savez(f"{J.dir}/d/show{h}.npz", **M); return h, F
     except Exception as e: print("one storm track:", h, type(e).__name__, str(e)[:120], flush=True); return h, None

@@ -40,13 +40,13 @@ def at_airports(models, p, v, which):
         if k in p: p[k] = p[k] + (g + fix(models, v - timedelta(hours=6), which)) / 2; p[k] = (np.maximum if k == "tmax" else np.minimum)(p[k], p["t2m"])
     return p
 DRY = (0, 3, 7, 12, 20, 30, 45), np.array([[0] * 8, [0] * 8, [.5, .5, .5, .5, .6, .6, .5, .5], [.8, .5, .3, .8, 1.4, 1.6, 1, .6], [1, .6, .3, 1.1, 2, 2.4, 1.1, .5], [1.1, .7, .4, 1.3, 2.2, 2.6, 1.4, .8], [1.1, .9, .8, 1.2, 1.6, 1.8, 1.6, 1.3]])
-def drier(models, t, d, v, h):
+def drier(t, d, lon, v, h):
     """What comes off the 16-day run's dew points (F): in dry air they run too high, most around midday, because they were learned from NOAA's analysis, which does too. By the
     gap to the temperature and the sun's time (0, 3, ... 21), half of it west of the Rockies, all to day 9, none from day 11. The short range's table (hires_more.drier).
-    Nine past runs, first two days: average miss 7% smaller. PROJECT_NOTES.md, "Dew points at the towns"."""
-    k, T = DRY; lon = np.array([a["lon"] for a in models.AIRPORTS]); a = np.interp(np.nan_to_num(t - d), k, np.arange(7)); i = np.minimum(a.astype(int), 5); a = a - i
+    Nine past runs, first two days: average miss at the airports 7% smaller. PROJECT_NOTES.md, "Dew points at the towns"."""
+    k, T = DRY; a = np.interp(np.nan_to_num(t - d), k, np.arange(7)); i = np.minimum(a.astype(int), 5); a = a - i
     q = ((v.hour + v.minute / 60 + lon / 15) % 24) / 3; j = q.astype(int) % 8; q = q - np.floor(q); e = (j + 1) % 8
-    return ((1 - a) * ((1 - q) * T[i, j] + q * T[i, e]) + a * ((1 - q) * T[i + 1, j] + q * T[i + 1, e])) * np.where(lon < -103, .5, 1) * np.interp(h, (216, 264), (1, 0))
+    return ((1 - a) * ((1 - q) * T[i, j] + q * T[i, e]) + a * ((1 - q) * T[i + 1, j] + q * T[i + 1, e])) * np.interp(lon, (-104, -102), (.5, 1)) * np.interp(h, (216, 264), (1, 0))
 def values(models, F):
     p = models.point_values(F)
     if "snow_ai" in F: p["snowai"] = models._point_totals({"qpf_tot": F["snow_ai"], "snow_tot": F["snow_ai"]}, *(np.array([a[k] for a in models.AIRPORTS]) for k in ("lat", "lon")))["snow"]
@@ -111,7 +111,7 @@ def world(st, J, R, maps, more, order):
         for h in sorted(R): F = maps.Run.load(J.run, h, need); F.update({k: maps.da(v) for k, v in highs(J, more, h, t).items()}); p = values(m, F); T[h] = p["t2m"]; P[h] = at_airports(m, p, J.run + timedelta(hours=h), 0)
         try:
             for h, p in P.items():
-                if "d2m" in p: p["d2m"] = p["d2m"] - drier(m, p["t2m"], p["d2m"], J.run + timedelta(hours=h), h)
+                if "d2m" in p: p["d2m"] = p["d2m"] - drier(p["t2m"], p["d2m"], np.array([a["lon"] for a in m.AIRPORTS]), J.run + timedelta(hours=h), h)
         except Exception as e: print("towns keep the learned dew points:", type(e).__name__, str(e)[:200], flush=True)
         try: P = wet(m, P, T, J.run)
         except Exception as e: print("towns keep the map's rain and snow:", type(e).__name__, str(e)[:200], flush=True)
