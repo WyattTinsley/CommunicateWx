@@ -12,7 +12,8 @@ import datetime as dt, json, os, re, threading, time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import numpy as np
 
-LAT_MIN = 0.0                       # every map region and airport is in the northern hemisphere
+WORLD = os.environ.get("CWX_AREA") == "wd"                     # the whole world's numbers (scripts/areas.py)
+LAT_MIN = -90.0 if WORLD else 0.0   # every other map region and every airport is in the northern hemisphere
 PT_VARS = ("t2m", "apcp", "snow", "tcc", "pwat", "z500", "t850", "gust", "wind", "cape", "tmax", "tmin")   # airport meteograms; a model leaves out what it lacks
 _tls = threading.local()
 
@@ -259,7 +260,7 @@ def _fold(cls, f, items, run=None):
     acc, sq, n, G = {}, {}, {}, None
     cnt, ncnt = {}, {}
     pts = {k: {} for k in PT_VARS}
-    mem_on = run is not None and f > 0 and getattr(cls, "mem_snow", True)
+    mem_on = run is not None and f > 0 and getattr(cls, "mem_snow", True) and not WORLD
     want_tot = mem_on and f % MEM_EVERY == 0
     memtot, membk = {}, {}                                         # member snow maps: running totals / this hour's 6 h buckets
     for m, std, g in items:
@@ -425,7 +426,7 @@ def _match(rows, pats):
 
 class _NcepEns(_Ens):
     throttle = 110; threads = 6
-    procs = 2              # NOMADS limits requests per address, so fewer hours at once lets each one finish sooner
+    procs = 1 if WORLD else 2      # NOMADS limits requests per address, so fewer hours at once lets each one finish sooner (the world's machines draw one at a time)
     want = {}                       # raw key -> (file kind, [patterns]); "{f0}" / "{f}" are filled in
     @classmethod
     def url(cls, run, f, m, kind): raise NotImplementedError
