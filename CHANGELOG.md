@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **CommunicateWeather One Ensemble, more honest:** all its forecasts now spread around one middle, our best estimate mixed with the Euro AI ensemble's average, and as wide as the real misses call for. Less false drizzle too. On past dates left out of the tuning, its chances missed by 2 to 5% less for temperature to day 10, 4 to 36% less at 500 mb to day 10 and 1 to 6% less for rain.
 - **Our 16-day model, dew point maps:** the same correction as at the towns, for the air that was too humid where it's dry. On three past runs the maps got 4% closer to the airports on days 3 to 7 and 2% on days 8 to 10.
 - **Scoreboard, daily map grades:** dew point maps are now checked against the airports' own reports, for every model. NOAA's measured map, used before, reads about 2 degrees too high around midday in dry air.
 - **CommunicateWeather One, short range, dew points in dry air:** our dew points ran about 1.5 degrees too high in the middle of the day, because the NOAA maps our model learned from do too. Checked against the airports' own reports on dates it never saw, the average dew point miss is now 6% smaller, and 13% smaller from 10 AM to 6 PM.
