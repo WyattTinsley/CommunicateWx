@@ -142,7 +142,7 @@ def joined(P, N):
             for k, v in new.items():
                 if k in inc: inc[k] = np.where(ok & np.isfinite(v), v, inc[k])
             for k in (*SAME, "apcp", "tmax", "tmin"):
-                if k in p: p[k] = np.where(ok & np.isfinite(n[k]), n[k], p[k])
+                if k in p or k in ("gust", "cape"): p[k] = np.where(ok & np.isfinite(n[k]), n[k], p.get(k, np.nan))      # the 16-day run's own gusts and CAPE stop at hour 72
             if "sn6" in p and "snow" in inc: p["sn6"] = np.where(ok, inc["snow"], p["sn6"])
         for k, v in inc.items(): T[k] = T.get(k, 0) + v; p[k] = T[k]
     return P
