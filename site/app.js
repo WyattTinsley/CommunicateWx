@@ -316,7 +316,7 @@ const TELE_INFO={AO:["Arctic Oscillation","Pressure over the Arctic. Negative le
 function mjo(){
   const T=M.panels.filter(p=>p.group==="Tropics"),S=M.panels.filter(p=>p.group==="Stratosphere");
   const P=M.panels.filter(p=>p.group==="Teleconnections"),key=p=>p.title.split(" ")[0],rk=p=>/deterministic/.test(p.title)?0:/ensemble forecast/.test(p.title)?1:/observed/.test(p.title)?2:3;
-  const EN=M.panels.filter(p=>p.group==="ENSO"),names=["AO","NAO","PNA","AAO"].filter(n=>P.some(p=>key(p)===n)).concat(EN.length?["ENSO"]:[]);
+  const EN=M.panels.filter(p=>p.group==="ENSO"),desk=window.teleDesk?["AO","NAO","PNA","EPO","WPO"]:[],names=["AO","NAO","PNA","EPO","WPO","AAO"].filter(n=>desk.includes(n)||P.some(p=>key(p)===n)).concat(EN.length?["ENSO"]:[]);
   const subs=[...new Set(T.map(p=>p.tab||"Other"))].concat(window.mjoAI?["Our AI","Extended"]:[]),hash=decodeURIComponent(location.hash.slice(1));
   let top=hash==="Stratosphere"?"Stratosphere":(hash==="Teleconnections"||names.includes(hash))?"Teleconnections":"MJO",sub=subs.includes(hash)?hash:subs[0],tsel=names.includes(hash)?hash:names[0];
   const box=h("div");app.append(h("h1",{text:"MJO & Teleconnections"}),glossify(h("p",{class:"lede",text:"The slow patterns that steer the weather weeks ahead: the MJO in the tropics, the stratosphere over the pole, and the big pressure patterns (AO, NAO, PNA) and ENSO."})),box);
@@ -331,6 +331,9 @@ function mjo(){
         h("p",{},[h("b",{text:"How to use it: "}),"check which phase the MJO forecasts show it heading into (the Observed and model tabs), then look at that phase here for the current season."])])):null,
       h("div",{class:"grid"+(sub==="Phase Composites"?" one":"")},T.filter(p=>(p.tab||"Other")===sub).map(card)));
     else if(top==="Stratosphere")box.append(h("p",{class:"lede",text:"GFS 10 mb height for watching the polar vortex."}),h("div",{class:"grid"},S.map(card)));
+    else if(window.teleDesk){const noaa=n=>{const C=n==="ENSO"?EN:P.filter(p=>key(p)===n).sort((a,b)=>rk(a)-rk(b)),I=TELE_INFO[n];if(!C.length)return null;
+        return h("div",{},[...(desk.includes(n)?[]:[h("h2",{text:`${n} · ${I[0]}`}),glossify(h("p",{class:"lede",text:I[1]}))]),h("div",{class:"grid"+(n==="ENSO"?"":" one")},C.map(card))])};
+      box.append(window.teleDesk(tsel,names.filter(n=>!desk.includes(n)),noaa,n=>{tsel=n;location.hash=n}))}
     else{const I=TELE_INFO[tsel]||[tsel,""];
       box.append(tabbed(names,tsel,n=>{tsel=n;location.hash=n;draw()}),h("section",{class:"tsec"},[h("h2",{text:`${tsel} · ${I[0]}`}),glossify(h("p",{class:"lede",text:I[1]})),
         tsel==="ENSO"?h("div",{class:"grid"},EN.map(card)):h("div",{class:"grid one"},P.filter(p=>key(p)===tsel).sort((a,b)=>rk(a)-rk(b)).map(card))]))}
