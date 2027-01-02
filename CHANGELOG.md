@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **Our 16-day model, dew point maps:** the same correction as at the towns, for the air that was too humid where it's dry. On three past runs the maps got 4% closer to the airports on days 3 to 7 and 2% on days 8 to 10.
 - **Scoreboard, daily map grades:** dew point maps are now checked against the airports' own reports, for every model. NOAA's measured map, used before, reads about 2 degrees too high around midday in dry air.
 - **CommunicateWeather One, short range, dew points in dry air:** our dew points ran about 1.5 degrees too high in the middle of the day, because the NOAA maps our model learned from do too. Checked against the airports' own reports on dates it never saw, the average dew point miss is now 6% smaller, and 13% smaller from 10 AM to 6 PM.
 - **Our 16-day model, hourly temperatures at towns:** a town's hours were pushed as far as its high and low, so fall and winter afternoons came out 1 to 1.5 degrees too warm. They now move about a third as far. On four past runs the average miss over the first two days got about 10% smaller. Highs and lows are unchanged.
