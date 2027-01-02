@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **Home starts with our own model:** CommunicateWeather One's newest rain and snow map, its average temperature miss next to four other models, and the same hour on the GFS and the Euro. Your town comes next, then the app, the tools and the latest maps, as before.
+- **My Forecast, 7 days:** each day's bar is bigger and colored by temperature, with the low and the high written inside it.
 - **Map pins name the right place:** a pin out in the country used to take the name of the nearest town up to about 24 miles away. Now it takes a town's name only inside that town. Anywhere else it shows the county (from the National Weather Service) and how far the nearest town is, like "Santa Rosa County, FL, 12 miles southeast of Brewton, AL". The label under the mouse gives the distance too.
 - **Simple view on the model maps is in plain words and your own time:** "18Z Jan 1" is now "1 PM Jan 1" on the East Coast, "2 m Temperature" is "Temperature", and the time bar says "In 3 hours" instead of "Hour 21". Expert view is unchanged, and so is a saved picture's Z time.
 - **Home and Tropical maps:** the chart for a pinned spot no longer covers the time slider.

@@ -48,7 +48,7 @@ const TYPE=["Dry","Rain","Snow","Sleet","Freezing rain"],TYPE_C=["","#3cae46","#
 let box,ver="";
 const load=async()=>{const s=document.querySelector('script[src^="app.js"]');ver=((s&&s.src||"").split("?v=")[1]||"");
   if(!document.querySelector("link[data-im]"))await new Promise(ok=>{const l=el("link",{rel:"stylesheet",href:"imap.css?v="+ver,"data-im":""});l.onload=l.onerror=ok;document.head.append(l)})};
-let emb=null,grab=false;          // emb: on another page (oneMap in app.js), told which map is on. The wheel scrolls that page until the map has been clicked
+let emb=null,grab=false,lone=false;          // lone: just this one hour, the others aren't loaded ahead. emb: on another page (oneMap in app.js), told which map is on. The wheel scrolls that page until the map has been clicked
 let srcUrl,EU=new Map();          // EU: the Europe entries of the models that have one, kept fresh by app.js
 return async(host,from,still,url,eu)=>{srcUrl=url;EU=eu||EU;emb=from&&from.embed||null;await load();if(!box)box=build(host);if(still())box.start(from);else box.stop();return box};
 
@@ -499,7 +499,7 @@ const edges=()=>run&&run.nh&&!area?LIM_NH:LIM[area];
 function follow(g,st){if(!st){if(mid0){mid0=null;lim=edges();view(home)}else{const l=edges();if(l!==lim){lim=l;clampS()}}return}const lo=g.west+g.dx*(g.W-1)/2,la=g.north-g.dy*(g.H-1)/2,k=run.id+st;
   if(!mid0||mid0.k!==k){lim=[lo-70,lo+70,-60,65];view([lo,la,g.dx*g.W*.8])}else{lim=[lo-70,lo+70,-60,65];S.x+=mx(lo)-mx(mid0.lo);S.y+=my(la)-my(mid0.la);clampS()}mid0={k,lo,la}}
 // Get the hours after this one ready. The 3 km models are big, so only a few hours ahead until someone presses Play.
-async function preload(){if(!V)return;const H=hoursOf(),i=H.indexOf(f),fs=fields(),per=Object.values(V.g).reduce((a,g)=>a+(g?g.v.length*2+(g.nh?g.nh.v.length*2:0):0),0),n=Math.min(per>2.5e6&&!timer?3:999,Math.floor(ROOM*.7/per)),q=[...H.slice(i+1),...H.slice(0,i)].slice(0,n),big=per>2.5e6||n<H.length-1,me=run.tag+run.id+storm+map+fs+H.length+far+(run.nh?run.nh.v:"")+!!timer+(big?f:"");
+async function preload(){if(!V||lone)return;const H=hoursOf(),i=H.indexOf(f),fs=fields(),per=Object.values(V.g).reduce((a,g)=>a+(g?g.v.length*2+(g.nh?g.nh.v.length*2:0):0),0),n=Math.min(per>2.5e6&&!timer?3:999,Math.floor(ROOM*.7/per)),q=[...H.slice(i+1),...H.slice(0,i)].slice(0,n),big=per>2.5e6||n<H.length-1,me=run.tag+run.id+storm+map+fs+H.length+far+(run.nh?run.nh.v:"")+!!timer+(big?f:"");
   if(preload.k===me)return;preload.k=me;const work=async()=>{while(q.length&&active&&preload.k===me){await need(q.shift(),fs).catch(()=>{});marks()}};await Promise.all([work(),work(),work(),work()])}
 function go(x){const H=hoursOf();if(!H.length)return;f=H.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a);return refresh()}
 function step(d){const H=hoursOf();if(!H.length)return;return go(H[(H.indexOf(f)+d+H.length)%H.length])}
@@ -624,7 +624,7 @@ async function borders(a){if(G["ask"+a])return;G["ask"+a]=1;try{const b=await j(
   try{const b=await j("base");for(const k of["land","lakes","states","coast"])G[k]=path(b[k]);G.land.addPath(path(b.us));draw()}catch(e){console.error("borders",e)}
   (async()=>{for(const s of[0,3,10,30]){await new Promise(r=>setTimeout(r,s*1e3));try{places=await loadPlaces();break}catch(e){console.warn("towns",e)}}if(places.length){stateViews();draw()}})();      // the towns, tried again if they don't load
   try{const m=await j("more");G.counties=path(m.counties);G.ponds=path(m.ponds);draw()}catch(e){}})();
-const page={shot,model:()=>picked?id:null,area:()=>area,on:()=>id,lists:()=>{if(active)ui()},start(o={}){active=true;if(o.fresh)V=null;picked=false;$.root.hidden=false;
+const page={shot,model:()=>picked?id:null,area:()=>area,on:()=>id,lists:()=>{if(active)ui()},start(o={}){active=true;lone=!!o.only;if(o.fresh)V=null;picked=false;$.root.hidden=false;
     // a link to a model or area that only this map has: its list comes first
     const own=ONLY[o.model],far=own?own[0]:o.area;if(far&&!o.ready&&!(far==="eu"&&EU.has(o.model))){msg("Loading the map");allMore(1).then(()=>{if(active)page.start({...o,area:far,ready:1})});return}
     allMore().then(()=>{if(active){modelMenu();regions()}});

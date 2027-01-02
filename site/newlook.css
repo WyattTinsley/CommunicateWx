@@ -1317,12 +1317,24 @@ html.nl .vbar .mx-t,html.nl .vbar .mx-b{white-space:nowrap}html.nl .vbar .mx-t[a
 html.nl .rscope:is(.rs-v2,.rs-v4) .rs-top{right:calc(50% + 14px)}.rscope:is(.rs-v2,.rs-v4) .rsmap .leaflet-control-zoom{display:none}
 html.nl.phone .rscope.rs-v2 .rsmap{right:0;bottom:50%}html.nl.phone .rs-v2 .rs-pane{left:0;top:50%;border-left:0;border-top:3px solid #0a1b30}html.nl.phone .rs-phead{top:8px;left:8px;max-width:calc(100% - 16px)}html.nl.phone .rs-phead select{font-size:13px;padding:6px 10px}html.nl.phone .rs-v2 .rs-phead{max-width:calc(100% - 70px)}html.nl.phone .rscope.rs-v2 .rs-top{right:70px}html.nl.phone .rscope.rs-v4 .nl-bm{display:none}html.nl.phone .rs-v4 .rs-p2 .rs-phead{max-width:calc(100% - 66px)}
 
-/* ===== Home (Jan 1 2027): the app first, then your town, the tools, the maps. Flat cards with a thin line, no shadows; pictures are real ones ===== */
+/* ===== Home (Jan 2 2027): our model first, then your town, the app, the tools, the maps. Flat cards with a thin line, no shadows; pictures are real ones ===== */
 html.nl:not(.phone) .home{max-width:none;padding:0 12px 30px}
 .home>*{margin:0 0 12px!important}
+/* our model, and the same hour on three models (homeThree in app.js fills the pictures in) */
+.cwm-a{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1fr);background:var(--pn);overflow:hidden}html.nl .home>.cwm-a{margin-top:12px!important}
+.cwm-w{padding:30px 30px 22px}html.nl .cwm-w h1{font:700 clamp(36px,3.3vw,56px)/1.05 "Barlow Condensed",sans-serif;margin:0 0 12px;text-wrap:balance}.cwm-w>p{font-size:17px;line-height:1.5;margin:0 0 18px;max-width:38em}
+.cwm-b{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 24px}.cwm-b a{padding:12px 18px;font-weight:600;font-size:16px;text-decoration:none}
+html.nl :is(.cwm-s,.cwm-c) h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px}
+.cwm-s>div{display:grid;grid-template-columns:62px minmax(0,1fr) 58px;gap:10px;align-items:center;padding:4px 0;font-size:16px}.cwm-s i{height:12px;border-radius:4px;background:#5d7690}.cwm-s b{font-weight:500}.cwm-s .own,.cwm-s .own b{font-weight:700}.cwm-s .own i{background:#f2a900}.cwm-s p{font-size:14px;line-height:1.5;color:var(--mute);margin:10px 0 0}.cwm-s p a{color:var(--ink)}
+.cwm-m{position:relative;display:grid;place-items:center;min-height:420px;background:#cfdce8;color:#10233a;text-decoration:none}.cwm-m img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:30% 50%}.cwm-n{padding:20px}
+.cwm-t{position:absolute;z-index:1;left:14px;top:14px;display:grid;gap:2px;background:#111c26;color:#c3d0e0;border-radius:10px;padding:10px 14px;font-size:14px}.cwm-t b{font:700 22px/1.1 "Barlow Condensed",sans-serif;color:#fff}.cwm-t small{font-size:14px}
+.cwm-c{background:var(--pn);padding:20px}.cwm-c[hidden]{display:none}.cwm-c>p{margin:0 0 14px;color:var(--mute)}.cwm-c>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.cwm-c a{color:var(--ink);text-decoration:none}.cwm-c a[hidden]{display:none}.cwm-c a:hover b{text-decoration:underline}
+.cwm-c a>span{display:block;aspect-ratio:1.55;border-radius:10px;overflow:hidden;background:#cfdce8}.cwm-c img{display:block;width:100%;height:100%;object-fit:cover}.cwm-c b{display:block;font:700 20px/1.1 "Barlow Condensed",sans-serif;padding:9px 2px 0}
+@media(max-width:900px){.cwm-a{grid-template-columns:minmax(0,1fr)}.cwm-m{min-height:360px}}
+.phone .cwm-w{padding:20px 18px}html.nl.phone .cwm-w h1{font-size:min(35px,9.2vw)}.phone .cwm-b{gap:10px}.phone .cwm-b a{padding:12px 14px;font-size:15px}.phone .cwm-w>p{font-size:16.5px}.phone .cwm-m{min-height:250px}.phone .cwm-c{padding:18px 14px 14px}.phone .cwm-c>div{grid-template-columns:repeat(3,72%);overflow-x:auto;scrollbar-width:none}
 .ha{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);min-height:420px;background:#0a1b30;color:#fff;border-radius:24px;overflow:hidden;margin-top:12px!important}
 .ha-card{align-self:center;padding:36px 32px 36px 44px}
-html.nl .ha h1{font:700 clamp(36px,4.05vw,68px)/1 "Barlow Condensed",sans-serif;color:#fff;margin:0;text-wrap:balance}
+html.nl .ha h2{font:700 clamp(36px,4.05vw,68px)/1 "Barlow Condensed",sans-serif;color:#fff;margin:0;text-wrap:balance}
 .ha-sub{color:#d7e2ee;font-size:18px;line-height:1.5;margin:16px 0 24px;max-width:30em}
 .ha-go{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
 .ha-badge{display:block;border-radius:10px}.ha-badge img{display:block;width:auto;height:56px}
@@ -1388,7 +1400,7 @@ html.nl .homefoot :is(.hf-src,.legal){font-size:14px;line-height:1.5;color:#9fb3
 @media(max-width:900px){html.nl .hs{grid-template-columns:minmax(0,1fr)}.hs-wk{border-left:0;border-top:1px solid var(--ln)}.an{flex-wrap:wrap}.an p{flex:1 1 60%}}
 html.nl.phone .home{padding:0 10px 24px}
 .home>.an:first-child{margin-top:10px!important}
-.phone .ha{display:block;min-height:0;border-radius:20px;margin-top:10px!important}.phone .ha-card{padding:24px 20px 22px}html.nl.phone .ha h1{font-size:min(38px,10vw)}.phone .ha-sub{font-size:16.5px;margin:10px 0 18px}.phone .ha-qr{display:none}
+.phone .ha{display:block;min-height:0;border-radius:20px;margin-top:10px!important}.phone .ha-card{padding:24px 20px 22px}html.nl.phone .ha h2{font-size:min(38px,10vw)}.phone .ha-sub{font-size:16.5px;margin:10px 0 18px}.phone .ha-qr{display:none}
 .phone .ha-sat{height:270px}.phone .ha-ph{width:186px;height:300px;top:24px;right:18px;border-width:5px;border-radius:30px 30px 0 0}.phone .ha-cap{left:12px;bottom:12px;max-width:140px}.phone .ha-cap span{white-space:normal;border-radius:14px;line-height:1.3}html.nl.phone .ha-cap .nl-satplay{display:none}
 .phone .an{display:block;padding:18px 20px 20px}.phone .an p{margin:4px 0 14px;font-size:16px}.phone .an-btn{display:block;text-align:center}.phone .an-btn+.an-btn:not([hidden]){margin-top:8px}.phone .an-btn[hidden]{display:none}
 .phone .hs-now{padding:20px}.phone .hs-t{font-size:92px}html.nl.phone .hs-say{font-size:17px}.phone .hs-go{display:block;text-align:center}.phone .hs-wk{padding:18px 8px 16px}.phone .hs-d{font-size:14px}.phone .hs-wk i{font-size:30px}.phone .hs-bar{height:84px}.phone .hs-bar b{font-size:22px}.phone .hs-bar small{font-size:18px}
@@ -1405,17 +1417,17 @@ html.nl.phone .homefoot .notes{flex-wrap:wrap}html.nl.phone .homefoot .hn-list{f
 .ftabs button{flex:1 0 auto;border:0;background:none;color:#fff;border-radius:999px;padding:11px 16px;font:700 18px/1.1 "Barlow Condensed",sans-serif;cursor:pointer}.ftabs button:hover{background:#21436b}.ftabs button[aria-selected=true]{background:var(--acc);color:#111}
 .fpane[hidden]{display:none}.fpane>*{margin-bottom:12px!important}
 html.nl .fp-week .dgrid,html.nl.phone .fp-week .dgrid{display:block;background:var(--pn);border-radius:var(--r);box-shadow:var(--sh);padding:4px 20px}
-html.nl .fp-week .dcard{display:grid;grid-template-columns:130px 40px minmax(120px,190px) 60px 48px minmax(80px,1fr) 48px 150px 30px;align-items:center;gap:0 12px;background:none;box-shadow:none;border:0;border-radius:0!important;border-top:1px solid var(--ln);padding:0!important;min-height:56px;cursor:pointer}
+html.nl .fp-week .dcard{display:grid;grid-template-columns:130px 40px minmax(120px,190px) 60px minmax(92px,1fr) 150px 30px;position:relative;align-items:center;gap:0 12px;background:none;box-shadow:none;border:0;border-radius:0!important;border-top:1px solid var(--ln);padding:0!important;min-height:56px;cursor:pointer}
 html.nl .fp-week .dcard:first-child{border-top:0}
 html.nl .fp-week :is(.dtop,.dmain,.dmain>div:not(.dbar),.dtemp){display:contents}
 html.nl .fp-week .dtop>div{order:1;flex:none}html.nl .fp-week .dtop h3{font-size:20px}html.nl .fp-week .dico{order:2;font-size:24px}html.nl .fp-week .dkind{order:3;display:block;font-size:15.5px;font-weight:500}
 .fp-week .drain{order:4;font-weight:600;color:#1c64b4}html.nl[data-theme=dark] .fp-week .drain{color:#7db8f3}
-html.nl .fp-week .dtemp :is(.lo,.hi){font:700 23px "Barlow Condensed",sans-serif}html.nl .fp-week .dtemp .lo{order:5;text-align:right;color:#1c64b4}html.nl .fp-week .dtemp .hi{order:7;color:#b8400e}html.nl[data-theme=dark] .fp-week .dtemp .lo{color:#7db8f3}html.nl[data-theme=dark] .fp-week .dtemp .hi{color:#ff9d6b}
-.fp-week .dtemp :is(span,small){display:none}
-.dbar{order:6;position:relative;height:8px;border-radius:999px;background:var(--ln)}.dbar i{position:absolute;top:0;bottom:0;border-radius:999px;background:var(--acc)}
+/* the low and high stand inside the bar; the same numbers stay in the text for screen readers */
+html.nl .fp-week .dtemp>*{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.dbar{--m:92px;order:6;position:relative;height:34px}.dbar i{position:absolute;top:0;bottom:0;left:min(var(--l),100% - var(--m));width:max(var(--w),var(--m));display:flex;justify-content:space-between;align-items:center;box-sizing:border-box;padding:0 10px;border-radius:9px;color:#10233a;font:700 21px/1 "Barlow Condensed",sans-serif}.dbar i span:only-child{margin-left:auto}
 html.nl .fp-week .conf{order:8;text-align:center;font-size:13px;padding:5px 8px}.dmore{order:9;border:0;background:none;color:var(--mute);font-size:18px;cursor:pointer;padding:6px}.nl-open .dmore{transform:rotate(180deg)}
 html.nl .fp-week .dcard>p{display:none;order:10;grid-column:1/-1;margin:0 0 10px;font-size:15px}html.nl .fp-week .dcard.nl-open>p{display:block}
-html.nl.phone .fp-week .dgrid{padding:2px 14px}html.nl.phone .fp-week .dmain>.dbar{margin:0;order:6}html.nl.phone .fp-week .dcard{grid-template-columns:82px 28px 44px 32px minmax(30px,1fr) 32px 24px;gap:0 8px;min-height:52px}html.nl.phone .fp-week :is(.dkind,.conf){display:none}html.nl.phone .fp-week .dcard.nl-open .conf{display:block;order:9;grid-column:1/-1;justify-self:start;margin-bottom:8px}html.nl.phone .fp-week .dtop h3{font-size:18px}html.nl.phone .fp-week .dico{font-size:20px}html.nl.phone .fp-week .dtemp :is(.lo,.hi){font-size:20px}.phone .fp-week .dmore{padding:4px 0}
+html.nl.phone .fp-week .dgrid{padding:2px 14px}html.nl.phone .fp-week .dmain>.dbar{margin:0;order:6}html.nl.phone .fp-week .dcard{grid-template-columns:82px 28px 44px minmax(0,1fr) 24px;gap:0 8px;min-height:52px}html.nl.phone .fp-week :is(.dkind,.conf){display:none}html.nl.phone .fp-week .dcard.nl-open .conf{display:block;order:9;grid-column:1/-1;justify-self:start;margin-bottom:8px}html.nl.phone .fp-week .dtop h3{font-size:18px}html.nl.phone .fp-week .dico{font-size:20px}.phone .dbar{--m:74px;height:30px}.phone .dbar i{padding:0 8px;font-size:19px}.phone .fp-week .dmore{padding:4px 0}
 .fgos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}html.nl .fcast .fgo{display:grid;gap:2px;margin:0;color:var(--ink);text-decoration:none}.fgo b{font:700 20px "Barlow Condensed",sans-serif}.fgo span{color:var(--mute);font-size:14px}.fgo:hover{box-shadow:0 0 0 2px var(--acc)!important}
 html.nl .fp-models #changed{margin-top:0}.phone .fgos{grid-template-columns:1fr}.phone .ftabs button{padding:10px 11px;font-size:16.5px}
 
@@ -1476,6 +1488,7 @@ html.nl.phone .nl-hrleg{flex-wrap:wrap;gap:4px 14px}html.nl.phone .nl-hrleg span
 /* Home: one interactive map with a button for each favorite (homeMap in app.js). A swipe up or down on it still scrolls the page */
 .lm-pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.lm-pick :is(button,a){min-height:44px;box-sizing:border-box;padding:0 18px;border:0;border-radius:99px;background:var(--bg);color:var(--ink);font:600 16px Barlow,sans-serif;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}.lm-pick [aria-pressed=true]{background:#f2a900;color:#111}
 .lp-mine{display:inline-flex}.lm-pick .lp-mine>:first-child{border-radius:99px 0 0 99px;padding-right:8px}.lm-pick .lp-x{border-radius:0 99px 99px 0;padding:0 14px 0 8px;color:var(--mute)}.lm-pick .lp-mine:has([aria-pressed=true]) .lp-x{background:#f2a900;color:#111}
+.lm-live{position:relative}.lm-wait .im{visibility:hidden;max-width:900px}.lm-wait>.note{position:absolute;z-index:1}
 .lm-live{border-radius:20px;overflow:hidden;background:#cfdce8;min-height:580px}.lm-live[hidden]{display:none}.lm-live>.note{padding:20px;margin:0;color:#10233a}.lm-live .im .im-map{min-height:0;height:580px;touch-action:pan-y}.lm-live .im :is(.im-side,.im-foldr,.im-tools){display:none!important}@media(min-width:821px){.lm-live .im .im-time{left:var(--gap);grid-template-columns:auto minmax(60px,1fr) auto}.lm-live .im .im-key{grid-column:1/-1}}.lm-live .im .im-mark{bottom:134px}@media(min-width:821px){.lm-live .im .im-pt{bottom:112px}}
 .lm-open{display:inline-flex;align-items:center;min-height:44px;margin:6px 4px 0;font-weight:600}.lm-open[hidden]{display:none}
 @media(max-width:820px){.lm-live{min-height:300px}.lm-live .im .im-map{height:300px}.lm-live .im .im-mark{bottom:28px}}
@@ -1525,7 +1538,7 @@ html.phone .sv-bar{flex-direction:column;align-items:stretch;margin-top:0}html.p
 html.nl{--yw:#ffc91f;--bk:#141414;--rd:#dc3325;--rg:#fff;--cs:0 0 0 3px var(--rg),0 8px 20px rgba(0,0,0,.3);--is:0 0 0 2px var(--rg),0 4px 12px rgba(0,0,0,.24);--ps:0 0 0 2px #fff,0 4px 10px rgba(0,0,0,.3)}
 html.nl[data-theme=dark]{--rg:#3b5168}
 /* cards */
-html.nl.nl :is(.ha,.an,.hs,.ht>a,.latest,.mem,.homefoot,.card,.lsec,.help,.n18in,.dgrid,.trend,.editorial,.sim,.glance,.tpick,.wlist,.yw-now,.yw-alerts,.wk,.vwrap>.side,.mstage,.fshare,.town-more,.nl-townpick,
+html.nl.nl :is(.cwm-a,.cwm-c,.ha,.an,.hs,.ht>a,.latest,.mem,.homefoot,.card,.lsec,.help,.n18in,.dgrid,.trend,.editorial,.sim,.glance,.tpick,.wlist,.yw-now,.yw-alerts,.wk,.vwrap>.side,.mstage,.fshare,.town-more,.nl-townpick,
   .pr-main,.pr-side,.pr-cards>article,.pr-event,.pr-town,.ab-sec,.ab-hero,.ab-card,.wn-day,.nl-ltopic,.nl-lprog,.nl-lquiz,.nl-lpath,.nl-lhero,.nl-rcard,.rscope,.nl-rchero,.rc-next,.rc-rbox,.rc-out,.rc-sched,.nl-rc72,
   .tr-card,.tr-ban,.hv-graph,.hv-list,.sb-card,.acc-card,.sb-steps>li,.ol-key,.ol-tip,.nl-olc,.nl-obwrap,.tool-list a,.mj-help,.ap-card,.sv-help,.fc-more>summary){border-color:transparent;border-radius:14px!important;box-shadow:var(--cs)!important}
 html.nl.nl .an{background:var(--yw)}
@@ -1533,7 +1546,7 @@ html.nl.nl .an{background:var(--yw)}
 html.nl.nl :is(.mem button,.nl-w,.sn-two>div,.nl-rcd,.nl-rcbox,.tr-out,.wb-ex,.gcard,.ab-social a,.ob-exr button,.ol-fig,.sc-ans,.al-list .al,.al-ok,.nl-abd,.lm-live,.on-live,.tr-live,.pr-model,.im-card){border-color:transparent;border-radius:10px!important;box-shadow:var(--is)!important}
 html.nl.nl.phone .im .im-card{box-shadow:none!important}
 /* every button and pill */
-html.nl.nl :is(.btn,.btn2,.cmpb,.sup-btn,.an-btn,.hs-go,.hs-town,.pr-b,.pr-b2,.sb-btn,.sb-jump a,.sb-pills button,.fsb,.nl-chg,.myp button,.myp-c,.myp-add,.alm-btn,.nl-apbtn,.nl-satplay,.ha-cap span,.nl-tourbtn,.nl-lgo,.nl-lqb,.nl-lread,
+html.nl.nl :is(.btn,.btn2,.cmpb,.sup-btn,.an-btn,.cwm-b a,.hs-go,.hs-town,.pr-b,.pr-b2,.sb-btn,.sb-jump a,.sb-pills button,.fsb,.nl-chg,.myp button,.myp-c,.myp-add,.alm-btn,.nl-apbtn,.nl-satplay,.ha-cap span,.nl-tourbtn,.nl-lgo,.nl-lqb,.nl-lread,
   .nl-lquick button,.nl-lpath>button,.nl-lprog>button,.nl-lqa button,.nl-lnext,.tr-go,.tr-p,.tr-tabs button,.tr-key button,.trseg button,.sn-tabs a,.tabs button,.tabs a,.pbar button,.vbar button,.nl-obchips button,.nl-oldays button,.nl-olextra a,
   .nl-rcpills button,.rs-prods button,.sv-bar button,.sv-tilt button,.im-mods button,.hv-days button,.hv-back,.fc-links a,.lm-pick :is(button,a),.pr-seg button,.on-core button,.ab-chip,.grp>button,.im-fold,.im-modb,.im-chips button,.im-play,.im-btns>button,.im-tb,.im-cm button,
   .rs-tools button,.rs-play,.rs-key,.rs-id,.rs-bottom,.rmode,.nl-obseg,.nl-oblegend,.ftabs,.acc-seg,.mapkind,.satbar,.mrunl,.nl-ropts .rs-opl,.mtabwrap){border-color:transparent!important;border-radius:8px!important;box-shadow:var(--ps)!important}
@@ -1542,9 +1555,9 @@ html.nl.nl :is(.rmode,.nl-obseg,.ftabs,.acc-seg,.mapkind,.modeb) :is(button,span
 html.nl.nl :is(.rs-ib,.nl-obx,.side .pi,.im-grp>button,.rc-lb,.mmenu button){border-radius:6px!important}
 /* other choices: black */
 html.nl.nl :is(.lm-pick,.sb-pills,.nl-rcpills,.rs-prods,.sv-pr,.sv-tilt,.im-mods,.hv-days,.pr-seg,.on-core,.tr-seg,.tr-key,.trseg,.nl-obchips,.nl-oldays,.im-chips,.im-cm,.pbar,.grp,.tabs:not(.big),.tabs.big,.tr-tabs)>:is(button,a),
-html.nl.nl :is(.sn-tabs a,.sb-jump a,.btn2,.cmpb,.pr-b2,.nl-chg,.myp-add,.alm-btn,.hv-back,.nl-lqb,.nl-lread,.nl-lquick button,.nl-olextra a,.fc-links a,.ab-chip,.im-fold,.im-modb){background:var(--bk)!important;color:#fff!important}
+html.nl.nl :is(.sn-tabs a,.sb-jump a,.btn2,.cmpb,.pr-b2,.nl-chg,.myp-add,.alm-btn,.hv-back,.nl-lqb,.nl-lread,.nl-lquick button,.nl-olextra a,.fc-links a,.cwm-b a,.ab-chip,.im-fold,.im-modb){background:var(--bk)!important;color:#fff!important}
 /* main buttons: red */
-html.nl.nl :is(.hs-go,.an-btn,.nl-apbtn,.nl-satplay,.nl-lpath>button,.tprow .btn2:first-of-type,.fc-links a:first-child){background:var(--rd)!important;color:#fff!important}
+html.nl.nl :is(.hs-go,.an-btn,.cwm-b .cwm-go,.nl-apbtn,.nl-satplay,.nl-lpath>button,.tprow .btn2:first-of-type,.fc-links a:first-child){background:var(--rd)!important;color:#fff!important}
 /* picked, and the buttons that were yellow */
 html.nl.nl :is(button,a,span)[aria-pressed=true]:is(.lm-pick *,.sb-pills *,.nl-rcpills *,.rs-prods *,.sv-bar *,.sv-tilt *,.im-mods *,.hv-days *,.pr-seg *,.on-core *,.tr-seg *,.tr-key *,.trseg *,.nl-obchips *,.nl-oldays *,.im-chips *,.im-cm *,.rmode *,.nl-obseg *,.acc-seg *,.mapkind *,.rs-tools *),
 html.nl.nl :is(.tabs,.tr-tabs,.ftabs,.sn-tabs,.grp,.on-core,.im-grp,.pbar)>:is(button,a):is([aria-current]:not([aria-current=false]),[aria-selected=true],[aria-pressed=true]),

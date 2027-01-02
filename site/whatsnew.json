@@ -1,7 +1,7 @@
 [
  {
   "date": "2027-01-02",
-  "items": [["fixed", "A pin on the model maps names the right place. Away from a town it shows the county and how far the nearest town is."], ["improved", "Simple view on the model maps uses plain words and your own time instead of Z times. Expert view hasn’t changed."], ["improved", "On a computer, the hourly chart on My Forecast sits next to the hours."], ["new", "New guide on Learn: how tornadoes form, and what the maps can tell you."]]
+  "items": [["new", "Home starts with CommunicateWeather One: its newest rain and snow map, how far off it was next to the other models, and the same hour on the GFS and the Euro."], ["improved", "The 7-day list on My Forecast has bigger colored bars with the low and high inside them."], ["fixed", "A pin on the model maps names the right place. Away from a town it shows the county and how far the nearest town is."], ["improved", "Simple view on the model maps uses plain words and your own time instead of Z times. Expert view hasn’t changed."], ["improved", "On a computer, the hourly chart on My Forecast sits next to the hours."], ["new", "New guide on Learn: how tornadoes form, and what the maps can tell you."]]
  },
  {
   "date": "2027-01-01",
