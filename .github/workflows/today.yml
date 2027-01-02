@@ -22,10 +22,10 @@ jobs:
       AWS_DEFAULT_REGION: auto
       PREFIX: ${{ inputs.prefix }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ${{ env.pythonLocation }}
           key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt', 'requirements-lock.txt') }}-ai4

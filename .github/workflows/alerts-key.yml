@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: pip install -c requirements-lock.txt -q cryptography boto3 && python server/alerts_key.py
         env:
           P8: ${{ secrets.APNS_KEY_P8 }}
