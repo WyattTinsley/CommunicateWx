@@ -2494,6 +2494,7 @@ def color_keys():
     own = lambda lv, C: [[lv[i], lv[i + 1] if i + 1 < len(lv) else None, c, t] for t in ("rain", "frzr", "sleet", "snow") for i, c in enumerate(C[t])]
     rain, snow, ice = ["#c4edbd", "#8fdc86", "#4fbf55", "#0f6b28", "#f2d43a", "#e8792a", "#c0141c", "#7d0a3c"], ["#d3e6fb", "#9cc9f5", "#5fa2ea", "#2f6fd0", "#1c4bb0", "#3a2a94", "#6a1fa0", "#3d0d63"], ["#fbd3e6", "#f5a8cd", "#ee78b0", "#dd4a92", "#c02a78", "#9c1a60", "#780f49", "#520833"]
     K["stories"] = own([.02, .05, .1, .25, .5, .75, 1, 1.5], {"rain": rain, "snow": snow, "frzr": ice, "sleet": ice}); a, b = rain[1:7], ["#9cc9f5", "#5fa2ea", "#1c4bb0", "#3a2a94", "#6a1fa0", "#3d0d63"]
+    for n, lv_ in ((1, [.01, .02, .05, .1, .15, .2, .3, .4, .5, .75, 1]), (3, [.01, .03, .05, .1, .2, .3, .4, .6, .8, 1, 1.5])): K[f"ptype{n}"] = [x for nm in ("rain", "frzr", "sleet", "snow") for x in bands(exact(PT_C[nm]), lv_, nm)]      # scripts/blend/side.py
     K["mem24"] = own([.1, .25, .5, 1, 1.5, 2], {"rain": a, "snow": b, "frzr": b, "sleet": b}); K["lows"] = K.get("mslp", [])
     K["t2m@bc"] = bands(BC_CMAP, BC_LV, even=True); K["d2m@bc"] = bands(BC_CMAP_DEW, BC_LV, even=True); K["wchill@bc"] = K["t2m@bc"]; K["t850@bc"] = K["t925@bc"] = bands(BC_CMAP_C, BC_LV_C, even=True)
     return K

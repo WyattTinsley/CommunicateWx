@@ -251,7 +251,7 @@ def main():
         if st and len(R) == len(J.hours):
             st.put(lock.name(f"{st.p}score/{run:%Y%m%d%H}-{stage}.npz")[len(st.p):], score.pack(J, R), "application/octet-stream")
             import mapscore; mapscore.save(st, "cwxai", run, mapscore.ours16(maps, maps.R, run))
-        around_done(); print("done in", round(time.time() - t), "s", flush=True); return
+        st and len(R) == len(J.hours) and aside(a[2]); around_done(); print("done in", round(time.time() - t), "s", flush=True); return
     T = {h: {**r, "pr": solo.dried(r["pr"], J.single(h)["gfs"]["pr"], h)} for h, r in R.items()}
     if not J.quick: solo.show(maps, None, T)                   # towns and their grades: the best estimate
     if len(R) == len(J.whole): towns.world(st, J, T, maps, more, STAGES)
@@ -261,8 +261,13 @@ def main():
         try: import grade; M = {h: more.final(h) for h in J.hours}; grade.save(st, "cwxai", run, stage, J.hours, maps.LAT, maps.LON, lambda h: {"t": R[h]["t2"], "u": M[h].get("u10"), "v": M[h].get("v10"), "p": T[h]["pr"]})
         except Exception as e: print("not handed to the scorecard:", type(e).__name__, str(e)[:100], flush=True)
         if stage == "full" and not shown: import mapscore; solo.show(maps, S, R); mapscore.save(st, "cwxai", run, mapscore.ours16(maps, maps.R, run))      # the maps people see
-    around_done(); lost and sys.exit("the ensemble maps are missing"); print("done in", round(time.time() - t), "s", flush=True)
+    st and not shown and aside(a[2]); around_done(); lost and sys.exit("the ensemble maps are missing"); print("done in", round(time.time() - t), "s", flush=True)
 
+def aside(prefix):
+    """The maps that come after everything else (side.py). Whatever goes wrong there stays there."""
+    import subprocess
+    try: subprocess.run([sys.executable, "-u", os.path.join(os.path.dirname(os.path.abspath(__file__)), "side.py"), f"{J.run:%Y%m%d%H}", J.stage, prefix], timeout=1500)
+    except Exception as e: print("no side maps:", type(e).__name__, str(e)[:150], flush=True)
 def by_trial(st, run):
     """Is a newer run's map set online already? Then this one's maps aren't drawn again. Otherwise they replace the fast ones (Wyatt, Jan 1 2027: the fast maps come
     out with the GFS and are updated once, when the Euro AI is in)."""

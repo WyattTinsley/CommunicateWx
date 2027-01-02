@@ -298,6 +298,11 @@ Wyatt: "just have it run just like the gfs ... use the short range for the first
 - Cost: about .1 s and .4 MB a forecast hour. All 375 files the run made before came out identical.
 - `scripts/blend/data/swing.npz`: the usual swing (standard deviation) for every 15 days of the year, ERA5 1990 to 2019 at 1.5 degrees, smoothed over neighbouring dates.
 
+### 1 and 3 hour rain, snow or ice maps (Jan 2 2027, Wyatt: "just do 1 hour and 3 hour ptype maps just like weather bell has it")
+- `scripts/blend/side.py` makes maps beside a run, after everything else, in their own folder (`aimodel/side/pt/`, `aimodel-hr/side/pt/`), so they can never hold up or break the normal maps. `sideRuns` in site/imap.js adds them to the run that is open. New groups of maps: a new part name there and in `SIDE`.
+- Short range: its own hours, 1 to 84. 16-day run: every hour to 120, every third to 384. The six hours always add up to the run's own 6-hour map. To hour 84 in the lower 48 the short range says when in the six hours it falls, elsewhere the GFS.
+- The GFS's timing is smoothed over about 70 miles first. 7 December runs against NOAA's hourly analysis (URMA), hourly overlap at hours 24 / 48 / 84 / 120: six equal hours .351 / .307 / .258 / .230, the GFS's own hours .351 / .295 / .234 / .198, smoothed .372 / .330 / .270 / .219. So after about day 4 single hours are no better than an even split; they show how the storm moves, and the map's explanation says so.
+
 ## Open to-do list
 - **Dec 25, phone app** (site/phone.html, phone.js, phone.css; get-it page site/app.html = communicatewx.com/app; getapp.js/css):
   - No server and no build step: the phone reads api.weather.gov, IEM and R2 itself. Radar is smooth.js with the IEM mosaic as backup, future hours are IEM's HRRR tiles. Next 2 hours borrows `radarAround` / `radarMotion` from forecast.js, and the NWS hourly forecast wins when it says 60% or more every hour (radar misses lake effect snow).
