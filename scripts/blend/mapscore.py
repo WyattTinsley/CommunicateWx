@@ -44,7 +44,7 @@ def common(F):
 # ---- our own runs
 def name(mid, run):
     """The file's name. Nobody can guess it from outside: these are the numbers of our maps."""
-    return f"maps/{mid}-{run:%Y%m%d%H}-" + hmac.new(os.environ.get("AWS_SECRET_ACCESS_KEY", "-").encode(), f"{mid}/{run:%Y%m%d%H}".encode(), hashlib.sha256).hexdigest()[:32] + ".npz"
+    return "maps/" + hmac.new(os.environ.get("AWS_SECRET_ACCESS_KEY", "-").encode(), f"{mid}/{run:%Y%m%d%H}".encode(), hashlib.sha256).hexdigest()[:32] + ".npz"
 def save(st, mid, run, field):
     """field(h) -> one hour of our run in the site's names, or None. Never raises."""
     if run.hour % 12: return
@@ -55,9 +55,6 @@ def save(st, mid, run, field):
             for k, v in (common(F) if F else {}).items(): o[f"{h}_{k}"] = np.where(np.isfinite(v), np.clip(np.nan_to_num(v) * FIELDS[k][3], -32000, 32000).round(), -32768).astype("i2")
         b = io.BytesIO(); np.savez_compressed(b, **o); st.c.put_object(Bucket=st.b, Key=root(st) + name(mid, run), Body=b.getvalue(), ContentType="application/octet-stream", CacheControl="no-store"); print("kept for the map grades:", len(o), "fields", len(b.getvalue()) // 1024, "KB", round(time.time() - t), "s", flush=True)
     except Exception as e: print("not kept for the map grades:", type(e).__name__, str(e)[:120], flush=True)
-def kept(have):
-    """{(model, run tag): file} of what's stored. Found by the front of the name, so a changed key doesn't lose them."""
-    return {tuple(k[5:].split("-")[:2]): k for k in have if k.count("-") == 2 and k.endswith(".npz")}
 root = lambda st: st.p.replace("aimodel-hr/", "aimodel/")
 def kinds(F, wet):
     """0 rain, 1 snow, 2 freezing rain, 3 sleet, -1 nothing, from a model's yes/no fields. The rarer kind wins, like on our maps."""
@@ -250,17 +247,14 @@ def summary(C, now, days=30):
 
 def main(prefix="", most=100):
     from run import Store
-    st = Store(prefix); C = json.loads(st.get("maps/cases.json") or b"{}"); now = datetime.utcnow(); t0 = time.time(); have = set(st.keys("maps/")); K = kept(have); print(len(have), "files,", sorted(K), flush=True); T0 = now.replace(minute=0, second=0, microsecond=0); T0 -= timedelta(hours=T0.hour % 12); done = 0
-    for o in st.c.list_objects_v2(Bucket=st.b, Prefix=st.p + "maps/").get("Contents", []): print(o["Key"][-44:-26], o["Size"], o["LastModified"], [(m, str(T0 - timedelta(hours=12 * b))) for m in LEADS for b in range(-2, 9) if name(m, T0 - timedelta(hours=12 * b)).split("-")[-1] == o["Key"].split("/")[-1]], flush=True)
+    st = Store(prefix); C = json.loads(st.get("maps/cases.json") or b"{}"); now = datetime.utcnow(); t0 = time.time(); have = set(st.keys("maps/")); T0 = now.replace(minute=0, second=0, microsecond=0); T0 -= timedelta(hours=T0.hour % 12); done = 0
     want = {}
     for mid, leads in LEADS.items():
         for b in range(2, 2 * DAYS + 4):
             run = T0 - timedelta(hours=12 * b)
-            old = "maps/" + name(mid, run).split("-")[-1]      # files from before Jan 2 2027
-            if old in have: K.setdefault((mid, f"{run:%Y%m%d%H}"), old)
             for h in leads:
                 v = run + timedelta(hours=h)
-                if now - v < timedelta(hours=16) or now - v > timedelta(days=4) or f"{mid}|{run:%Y%m%d%H}|{h}|{v:%Y%m%d%H}" in C or (mid, f"{run:%Y%m%d%H}") not in K: continue
+                if now - v < timedelta(hours=16) or now - v > timedelta(days=4) or f"{mid}|{run:%Y%m%d%H}|{h}|{v:%Y%m%d%H}" in C or name(mid, run) not in have: continue
                 want.setdefault(v, []).append((mid, run, h))
     print(len(want), "times to grade", sum(map(len, want.values())), "forecasts", flush=True); packs = {}
     for v in sorted(want):
@@ -274,11 +268,11 @@ def main(prefix="", most=100):
                 try: x = common(f(run, h)); x and other[run, h].__setitem__(m, x)
                 except Exception as e: print("  ", m, run, h, type(e).__name__, str(e)[:100], flush=True)
         for mid, run, h in want[v]:
-            if (mid, run) not in packs: packs[mid, run] = np.load(io.BytesIO(st.get(K[mid, f"{run:%Y%m%d%H}"])))
+            if (mid, run) not in packs: packs[mid, run] = np.load(io.BytesIO(st.get(name(mid, run))))
             z = packs[mid, run]; own = {k[len(f"{h}_"):]: np.where(z[k] == -32768, np.nan, z[k] / FIELDS[k[len(f"{h}_"):]][3]) for k in z.files if k.startswith(f"{h}_")}
             if own: C[f"{mid}|{run:%Y%m%d%H}|{h}|{v:%Y%m%d%H}"] = grade({mid: own, **other[run, h]}, *t); done += 1
         print(v, "graded", len(want[v]), round(time.time() - t0), "s", flush=True)
     C = {k: v for k, v in sorted(C.items(), key=lambda x: x[0].split("|")[3]) if k.split("|")[3] >= f"{now - timedelta(days=120):%Y%m%d%H}"}
     if done: st.put("maps/cases.json", json.dumps(C, separators=(",", ":"))); st.put("maps/scores.json", json.dumps(summary(C, now), separators=(",", ":")), cache="public, max-age=600")
-    st.drop(sorted(f for (m, t), f in K.items() if t < f"{T0 - timedelta(days=DAYS + 4):%Y%m%d%H}")); print("done", done, "graded", flush=True)
+    keep = {name(m, T0 - timedelta(hours=12 * b)) for m in LEADS for b in range(-1, 2 * DAYS + 8)} | {"maps/cases.json", "maps/scores.json"}; st.drop(sorted(have - keep)); print("done", done, "graded", flush=True)
 if __name__ == "__main__": main(*(sys.argv[1:2]))
