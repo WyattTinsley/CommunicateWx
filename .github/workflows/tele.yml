@@ -1,0 +1,31 @@
+name: Our teleconnections forecast
+# Once a day, after the 00Z GEFS, Euro and Euro AI ensembles are out (all by about 8:30Z): scripts/blend/tele.py makes the Chart desk of mjo.html#Teleconnections.
+# About 2 GB of short reads from Google's open copies (Amazon's if one is missing), 3 minutes. It never touches the model maps' own jobs.
+on:
+  schedule:
+    - cron: "50 8 * * *"
+  workflow_dispatch:
+    inputs:
+      day: { description: "Run date like 2027-01-02 (empty: today)", default: "" }
+      prefix: { description: "Folder for a test, like ttest/ (empty: the real one)", default: "" }
+concurrency: { group: tele, cancel-in-progress: false }
+permissions:
+  contents: read
+jobs:
+  tele:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120      # it waits for a late Euro, up to 1 h 30
+    env:
+      R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
+      R2_BUCKET: wyattsweather
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      DAY: ${{ inputs.day }}
+      PREFIX: ${{ inputs.prefix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -c requirements-lock.txt boto3 requests numpy eccodes scipy matplotlib pillow
+      - run: python -u scripts/blend/tele.py "$DAY" "$PREFIX"
