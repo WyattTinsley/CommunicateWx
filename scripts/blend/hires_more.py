@@ -220,6 +220,15 @@ def windy(where, land):
     423,000 forecasts for 89 days of fall 2026. Dates left out: 1.4% smaller miss at the airports' own reports. Gusts did not gain there. PROJECT_NOTES.md, "Places that always run too windy"."""
     from scipy.ndimage import map_coordinates
     with np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "hr-windmap.npz")) as z: return (map_coordinates(z["ws"] / 100, ((where.lat - z["lat0"]) / z["step"], (where.lon - z["lon0"]) / z["step"]), order=1, mode="constant") * np.clip(land, 0, 1)).astype("f4")
+def gauged(q, where, when):
+    """6 hours of precipitation (mm), less of it between Denver, Wyoming and western Nebraska: NOAA's map our trees learned from runs about 50% too wet there against 1.2 million rain gauge
+    readings (airports' own gauges: 40%). Up to 30% off light amounts, nothing from 0.2 in up, mid-September to mid-March (in summer our total is right). Dates and gauges left out,
+    188,572 readings: total 1.20 / 1.08 times what fell, average miss 6% smaller, 0.1 in overlap .519 / .532. PROJECT_NOTES.md, "Too wet near Denver"."""
+    d = when.timetuple().tm_yday; s = float(np.clip(max((d - 227) / 30, (105 - d) / 30), 0, 1))
+    if not s: return q
+    from scipy.ndimage import map_coordinates
+    with np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "hr-gauge.npz")) as z: m = map_coordinates(z["m"] / 250., ((where.lat - z["lat0"]) / z["step"], (where.lon - z["lon0"]) / z["step"]), order=1, mode="constant")
+    return (q * (1 - .3 * s * m * np.clip((.2 - q / 25.4) / .15, 0, 1))).astype("f4")
 def dust(v, low, lon):
     """24 hours of snow (inches) with less dusting: an average of many forecasts lays a little snow on far too much of the map. A tenth of an inch off up to a quarter inch, nothing from half an
     inch up. In western valleys (low: meters below the land around) a tenth off any amount. 475,645 measured days of two winters, before / now: 0.1 in on 1.29 / 1.14 times the area where it fell,
