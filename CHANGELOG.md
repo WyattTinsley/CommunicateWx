@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **One CommunicateWeather One forecast:** in the lower 48, town numbers now come from the short range to hour 84 and from the 16-day model after that, like the maps already did. On past dates the short range hadn't seen, it was 3 to 9% closer on temperature and 10 to 15% on wind, and even on rain.
 - **Ensemble snow chances:** a dusting was forecast about twice as often as airports measure one. That's now close to right; on three December runs left out of the tuning, snow chances are 3 to 7% closer.
 - **"Use my location" names the right place:** outside a town it used to take the nearest town's name, sometimes in the wrong state. Now it shows your county, like "Santa Rosa County, FL", and My Forecast adds how far the nearest town is. If the county can't be looked up it says "Near" that town. The web app does the same, and the iPhone and Android apps will with their next version.
 - **Meteograms in Simple view** show run times on your own clock ("6 PM Jan 1 run"). Expert view keeps Z times.
