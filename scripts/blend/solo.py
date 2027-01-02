@@ -216,6 +216,16 @@ def speeds(O, A, h, early=False):
     if c and "gust" in O and "gust" in A: O["gust"] = np.maximum(O["gust"] + c * (rank(O["gust"], A["gust"]) - O["gust"]), 0).astype("f4")      # gusts fade too. Day 7, over 35 mph: area .38, now .96, in the right place .131, now .165
     if "gust" in O and "u10" in O: O["gust"] = np.maximum(O["gust"], np.hypot(O["u10"], O["v10"])).astype("f4")
     return O
+ALOFT = {"850": ((84, 120), (0, .5)), "500": ((84, 120, 144, 168), (0, .25, .25, 0)), "250": ((84, 120, 168), (0, .5, 0))}
+def aloft(M, I, h):
+    """The wind up there goes part of the way to the Euro AI's own (I), which was closer than ours past the short range. 15 past runs, days 5 / 7 / 10, before / now:
+    850 mb wind miss 4.16 6.06 7.92 / 3.90 5.84 7.69 kt, 35 kt and more in the right place .397 .265 .165 / .429 .303 .178; 250 mb, day 5, 10.18 / 9.72 kt.
+    Not for the early maps: the AI GFS wasn't tested. Test: PROJECT_NOTES.md, "Wind from the Euro AI"."""
+    for l, x in ALOFT.items():
+        w = float(np.interp(h, *x)); K = ("u" + l, "v" + l)
+        if w and all(k in M and k in I for k in K):
+            for k in K: M[k] = ((1 - w) * M[k] + w * I[k]).astype("f4")
+    return M
 def drier(t, d, h):
     """The maps' dew point without what it runs too high in dry air, over land (towns.drier; the short range takes its own off). Kelvin. Three past runs at the airports: average
     miss 4% smaller on days 3 to 7, 2% on days 8 to 10."""
@@ -226,6 +236,7 @@ def one(a):
     try:
         more.read((h, "gfs")); G = saved(h); S = J.single(h); n = "aifs" if "aifs" in J.last else "aigfs"; last = J.last.get(n, 384)
         t = J.run + timedelta(hours=h); F = sized(moved(storms(S["gfs"], S.get(n, {}), h, last=last), B, h), S["gfs"], h, t, n == "aigfs"); W = {k: v for k, v in more.saved(h, "gfs").items() if k in G}; M = speeds(sized(moved(storms(W, more.saved(h, n), h, last=last), G, h, finer=FINER), W, h, t, n == "aigfs"), W, h, n == "aigfs")
+        if n == "aifs": M = aloft(M, more.saved(h, n), h)
         if "tcc" in M: M["tcc"] = np.maximum(M["tcc"], 95 * np.clip(F["pr"] / 1.5, 0, 1) * second(h, last)).astype("f4")      # the GFS's clouds, and clouds wherever our rain is
         if "d2m" in M: M["d2m"] = drier(F["t2"], M["d2m"], h)
         if "u500" in M and "u10" in M: M["ushr6"] = M["u500"] - M["u10"]; M["vshr6"] = M["v500"] - M["v10"]
