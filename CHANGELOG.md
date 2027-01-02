@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **CommunicateWeather One, short range, 4 AM, 10 AM and 4 PM Eastern:** the model had never trained on these hours and its 4 PM temperatures ran almost a degree too cold. We added 150 past runs at those hours. On dates it never saw, the average 4 PM temperature miss is 15% smaller, and dew points, wind, gusts, low clouds and fog are 1 to 3% better at those hours. The other hours are unchanged.
 - **Our 16-day model, dew point maps:** the same correction as at the towns, for the air that was too humid where it's dry. On three past runs the maps got 4% closer to the airports on days 3 to 7 and 2% on days 8 to 10.
 - **Scoreboard, daily map grades:** dew point maps are now checked against the airports' own reports, for every model. NOAA's measured map, used before, reads about 2 degrees too high around midday in dry air.
 - **CommunicateWeather One, short range, dew points in dry air:** our dew points ran about 1.5 degrees too high in the middle of the day, because the NOAA maps our model learned from do too. Checked against the airports' own reports on dates it never saw, the average dew point miss is now 6% smaller, and 13% smaller from 10 AM to 6 PM.
