@@ -61,3 +61,4 @@ jobs:
             /tmp/aimodel/*/d/more*.npz
             /tmp/aimodel/*/d/show*.npz
             /tmp/aimodel/*/d/type*.npz
+            /tmp/aimodel/*/towns-ens/
