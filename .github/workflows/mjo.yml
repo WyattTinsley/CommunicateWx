@@ -24,8 +24,8 @@ jobs:
       DAY: ${{ inputs.day }}
       PREFIX: ${{ inputs.prefix }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - run: pip install -c requirements-lock.txt boto3 requests numpy eccodes netCDF4
       - run: python -u scripts/blend/mjo.py "$DAY" "$PREFIX"

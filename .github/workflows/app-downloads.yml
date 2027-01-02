@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: pip install -c requirements-lock.txt -q boto3 && python3 ios/downloads.py
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}

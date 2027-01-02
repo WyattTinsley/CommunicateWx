@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: "17" }
       - run: python3 ios/prepare.py --android
       - name: Build it
@@ -56,11 +56,11 @@ jobs:
           tail -n 60 "$RUNNER_TEMP/emulator.txt" || true; free -m; pgrep -af qemu | cut -c1-120 || echo "the simulated phone is gone"
           sudo dmesg | grep -iE 'oom|killed|segfault' | tail || true
           timeout 20 adb logcat -d -b crash | tail -n 60 || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: android-pictures, path: android/shots, retention-days: 7, if-no-files-found: ignore }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: android-test-copy, path: android/app/build/outputs/apk/debug/*.apk, retention-days: 7, if-no-files-found: ignore }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: android-for-google-play-unsigned, path: android/app/build/outputs/bundle/release/*.aab, retention-days: 30 }

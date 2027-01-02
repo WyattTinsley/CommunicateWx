@@ -15,8 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.11" }
       - run: python scripts/checks/check_site.py
       - run: pip install -c requirements-lock.txt -q ruff==0.14.0 -r server/requirements.txt numpy scipy requests pillow boto3 fonttools brotli
@@ -33,6 +33,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: cd "$RUNNER_TEMP" && npm init -y >/dev/null && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i --silent playwright@1.57.0 leaflet@1.9.4   # the browser is the Chrome GitHub's machines come with
       - run: BROWSER_CHANNEL=chrome NODE_PATH="$RUNNER_TEMP/node_modules" node scripts/checks/open_pages.js
