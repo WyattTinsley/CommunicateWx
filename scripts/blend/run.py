@@ -254,6 +254,7 @@ def main():
             import mapscore; mapscore.save(st, "cwxai", run, mapscore.ours16(maps, maps.R, run))
         st and len(R) == len(J.hours) and aside(a[2]); around_done(); print("done in", round(time.time() - t), "s", flush=True); return
     T = {h: {**r, "pr": solo.dried(r["pr"], J.single(h)["gfs"]["pr"], h)} for h, r in R.items()}
+    if not J.quick and S: T = {h: {**r, "pr": solo.wintry(r["pr"], R[h]["pr"], S[h]["pr"], r["t2"], h)} for h, r in T.items()}
     if not J.quick: solo.show(maps, None, T)                   # towns and their grades: the best estimate
     if len(R) == len(J.whole): towns.world(st, J, T, maps, more, STAGES)
     if J.fam and len(R) == len(J.whole): towns.members(st, J, maps)

@@ -3142,7 +3142,7 @@ def work(args):
                     notes.append(f"f{f:03d} {p['id']}/{region}: {type(e).__name__}: {str(e)[:100]}")
                     if os.environ.get("MODEL_TRACE"): traceback.print_exc()
         far = far_ids(S) if gs else ()
-        if AREA == "wd":                                       # south of the equator storms turn the other way: their spin counts as spin there too
+        if AREA in ("wd", "sh"):                               # south of the equator storms turn the other way: their spin counts as spin there too
             for k in F:
                 if re.match(r"vort\d|hlcy\d", k): F[k] = F[k] * np.where(F[k].latitude < 0, -1, 1)[:, None]
         for g in gs:

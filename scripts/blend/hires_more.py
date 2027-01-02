@@ -244,6 +244,11 @@ def between(D, h):
     a = max((x for x in D if x <= h), default=None); b = min((x for x in D if x >= h), default=None)
     if a is None or b is None or a == b: return 0 if a is None and b is None else D[b if a is None else a]
     return D[a] + (h - a) / (b - a) * (D[b] - D[a])
+def spot(v, q):
+    """The share of the map's 6 hours of precipitation v (mm) that one place should expect. The map draws heavy rain as strong and as wide as it really falls, but where exactly is
+    never sure, so at one place it ran too heavy. From 2 mm up (fully from 6) half of the way to the trees' own q, above 20 mm up to .8 of it. 219,532 cases since October 2026 left
+    out, at one place: miss 3 / 4 / 5% smaller on day 1 / day 2 / days 3 and 4, in every resampled spell."""
+    k = np.clip((v - 2) / 4, 0, 1) * .5 + np.clip((v - 20) / 20, 0, 1) * .3; return (1 - k * np.maximum(v - q, 0) / np.maximum(v, 1e-3)).astype("f2")
 def downpours(q, parts, lon):
     """6 hours of precipitation (mm): where ours or the second largest model has an inch or so, half way up to the average of the two largest models. An average of forecasts keeps too little
     of a downpour: 2 in fell on twice the area we drew. 592 reports of 2 in, storms left out, before / now: overlap 1 in .241 / .243, 1.5 in .143 / .147, 2 in .075 / .082, average miss the
