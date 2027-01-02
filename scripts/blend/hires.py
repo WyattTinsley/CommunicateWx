@@ -106,7 +106,7 @@ class Place:
         v, l0 = feeds.values(b); y = (90 - s.lat) * 4; x = ((s.lon - l0) % 360) * 4; i = y.astype(int); j = x.astype(int); a = y - i; c = x - j; n = v.shape[1]
         return (v[i, j % n] * (1 - a) * (1 - c) + v[i + 1, j % n] * a * (1 - c) + v[i, (j + 1) % n] * (1 - a) * c + v[i + 1, (j + 1) % n] * a * c).astype("f4")
 
-run = where = None; Z = {}; SET = "hga"; DIR = ""
+run = where = None; SPOT = {}; Z = {}; SET = "hga"; DIR = ""
 def read(h):
     """NOAA puts HRRR hours online out of order, so an early hour can come after the last one: wait up to 10 minutes for it."""
     for i in range(21):
@@ -459,7 +459,7 @@ def make(new=0, seen=0):
     say("brought up to date"); seen_rain = nowcast.Radar(run + timedelta(hours=new or 0), where.lat, where.lon); say("live radar")
     DP = [{x: C[x][n] for x in range(6, LAST + 1, 6) if n in C.get(x, {})} for n in ("dp", "dpr")]
     for e in range(6, LAST + 1, 6):
-        P6 = amounts(C[e]["q"], C[e]["parts"], e, C[e].get("heavy")); hrs = range(e - 5, e + 1); H = [fell(z, h) for h in hrs]; w = {h: x + 1e-6 for h, x in zip(hrs, hourly(H, P6))}; s = sum(w.values()); S6[e] = 0; M = {}
+        P6 = amounts(C[e]["q"], C[e]["parts"], e, C[e].get("heavy")); SPOT[e] = more.spot(P6, C[e]["q"]); hrs = range(e - 5, e + 1); H = [fell(z, h) for h in hrs]; w = {h: x + 1e-6 for h, x in zip(hrs, hourly(H, P6))}; s = sum(w.values()); S6[e] = 0; M = {}
         for h, x in zip(hrs, H):
             t, (u, v), p = own("t2", h), blow(h), P6 * w[h] / s; plain = dict(g_t=t, g_u=u, g_v=v, g_p=p)      # graded like every other model: only what the run knew from its own time
             M[h] = plain, *F.mix(h, t, own("d2", h), own("gust", h), u, v, base("refc", h), p, C[e]["snow"] * w[h] / s, C[e]["type"], x)
@@ -606,7 +606,7 @@ def main():
     e = draw({h: T[h] for h in SHOW}, stage, st, parts, part); print("drawn", round(time.time() - b), "s", flush=True)
     if st and not part:
         if new: e["fresh"] = f"{run + timedelta(hours=new):%Y%m%d%H}"      # the page says which HRRR the next hours come from
-        publish(st, e, stage); import maps; towns.short(st, maps.models.SOURCES["cwxhr"], run, stage, SETS, SHOW, maps.models, DIR); import grade; p6 = lambda h: sum(T[x]["g_p"] for x in range(h - 5, h + 1)) if h % 6 == 0 else None
+        publish(st, e, stage); import maps; towns.short(st, maps.models.SOURCES["cwxhr"], run, stage, SETS, SHOW, maps.models, DIR, lambda la, lo: {e: v.reshape(where.shape)[np.abs(la[:, None] - LAT).argmin(1), np.abs(lo[:, None] - LON).argmin(1)].astype(float) for e, v in SPOT.items()}); import grade; p6 = lambda h: sum(T[x]["g_p"] for x in range(h - 5, h + 1)) if h % 6 == 0 else None
         grade.save(st, "cwxhr", run, stage, sorted(T), LAT, LON, lambda h: {"t": T[h]["g_t"], "u": T[h]["g_u"], "v": T[h]["g_v"], "p": p6(h)})
         import mapscore; mapscore.save(st, "cwxhr", run, mapscore.oursHR(T, LAT, LON))
         if not a[1]: hires_abroad.ask(run)

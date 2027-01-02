@@ -190,7 +190,18 @@ def members(st, J, maps):
         runs = sorted({tag, *((x.get("ensmeteo") or {}).get("runs") or [])}, reverse=True)[:3]; x["ensmeteo"] = {**e, "runs": runs}; st.put("live.json", json.dumps(L, separators=(",", ":")))
         st.drop([k for k in st.keys("ens/") if k.split("/")[2] not in runs]); print("members at the airports online,", round(n / 1e6), "MB,", round(time.time() - b), "s", flush=True)
     except Exception as e: print("no member files:", type(e).__name__, str(e)[:200], flush=True)
-def short(st, S, run, stage, order, hours, m, where):
+def one_place(P, share):
+    """The short range's hours with each 6 hours' rain at the share one place should expect ({6, 12, ...: share}, hires_more.spot()). Snow stays the map's."""
+    P = {h: dict(p) for h, p in P.items()}; was, T = {}, {}
+    for h in sorted(P):
+        p = P[h]; r = share.get(-(-h // 6) * 6)
+        if r is None: r = 1
+        for k in ("qpft", "zr", "ip"):
+            if k in p: inc = np.maximum(p[k] - was.get(k, 0), 0); was[k] = p[k]; T[k] = T.get(k, 0) + inc * r; p[k] = T[k]
+        for k in ("apcp", "p1"):
+            if k in p: p[k] = p[k] * r
+    print("town rain:", round(float(100 * np.nansum(T["qpft"]) / max(np.nansum(was["qpft"]), 1e-6))), "% of the map's in all, at least", round(100 * min(float(np.min(v)) for v in share.values())), "%", flush=True) if "qpft" in T else None; return P
+def short(st, S, run, stage, order, hours, m, where, share=None):
     """The short-range run, hour by hour, each day's high and low as highlow.early() has them."""
     try:
         airports(m); P = {h: at_airports(m, values(m, S.load(run, h, None)), run + timedelta(hours=h), 1) for h in hours}
@@ -201,5 +212,7 @@ def short(st, S, run, stage, order, hours, m, where):
                 G = highlow.early(q, run, [a["id"] for a in A], la, lo, el * .3048, "h" if stage == "h" else "agh" if "a" in stage or stage == "now" else "gh"); old = np.stack([P[h]["t2m"] for h in hours]); N = daily.near({h: dict(p) for h, p in P.items()}, run, G); d = np.stack([N[h]["t2m"] for h in hours]) - old; x = np.nanmean(abs(d)); P = N if x < 5 else P
                 print("short range highs and lows:", np.isfinite(G).sum(-1).tolist(), "airports by day; the hours moved", x.round(2), "F, on average", np.nanmean(d).round(2), "" if x < 5 else "(too much, not used)", round(time.time() - b), "s", flush=True)
         except Exception as e: print("the short range keeps its own highs and lows:", type(e).__name__, str(e)[:200], flush=True)
+        try: P = one_place(P, share(*(np.array([a[k] for a in m.AIRPORTS], float) for k in ("lat", "lon")))) if share else P
+        except Exception as e: print("towns keep the map's rain:", type(e).__name__, str(e)[:200], flush=True)
         put(st, m, "cwxhr", run, stage, order, P, where)
     except Exception as e: print("no town files:", type(e).__name__, str(e)[:200], flush=True)
