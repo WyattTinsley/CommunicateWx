@@ -125,7 +125,7 @@ def agreed(r, b, a, t85, h):
     for g, z in ((k, k > 0), (1 - k, k < 1)):                     # cold and warm air keep their own amounts, or snow would lose water to rain
         if z.any(): x = np.zeros_like(r); x[z] = put(m[z], np.sort(r[z])); o += g * x
     return crisp(o, r).astype("f4")
-AGREE = ((168, 240), (.5, .7)), ((120, 168), (.25, 0))
+AGREE = ((168, 240, 312), (.5, .7, .4)), ((120, 168), (.25, 0))      # less again from day 10 to 13, so the rain stays with the lows that are drawn
 DRY = 1.                                                         # mm in 6 hours: lighter rain than this is thinned
 def capped(r, h, F, cell=.25):
     """No spot gets more than 1.3 times the heaviest rain any of the maps F (the GFS, the AI model, our best estimate) has within about 100 miles. Amounts are ranked over the whole map,
@@ -176,12 +176,15 @@ def storms(A, I, h, cell=.25, last=384):
 PART = .85                                                        # the AI model's share in where the rain is
 STORMY = {"msl", "z5", *(f"z{l}" for l in (500, 700, 850, 1000)), *(f"{c}{l}" for c in "uv" for l in (250, 500, 700, 850)),
           "t2", "t2m", "d2m", "u10", "v10", "pwat", "t85", *(f"t{l}" for l in (500, 700, 850, 925))}      # fronts, wind and moisture go with the same storms as the pressure. Test: PROJECT_NOTES.md, "Fronts of our own"
-def wide(h): return float(np.interp(h, (24, 72, 168), (6, 10, 14)))      # how wide (in quarter degrees) a pattern has to be to come from our best estimate. What's smaller is the GFS's own
+def wide(h):
+    """How wide (in quarter degrees) a pattern has to be to come from our best estimate. What's smaller is the storm track's own. Much wider after day 10: by then our best
+    estimate is so much of an average that it flattened the lows while the rain stayed strong (Wyatt, Jan 2 2027: "funny stuff towards the end"). Test: PROJECT_NOTES.md, "The end of the run"."""
+    return float(np.interp(h, (24, 72, 168, 240, 312), (6, 10, 14, 14, 34)))
 def moved(A, B, h, cell=.25, finer={}):
     """The GFS's fields A with their wide pattern moved to B, our best estimate. Fields only B has stay B's.
     Rain keeps its shape, only its amounts are brought to ours. 11 past runs, overlap at 0.1 and 0.5 in, average / this / GFS: hour 72 .78 .42 / .86 .66 / .83 .61, hour 96 .61 .21 / .72 .43 / .71 .43, hour 168 .42 .19 / .49 .24 / .46 .23.
     Sliding the rain toward our best estimate scored .03 better on days 7 and 8, but it folded the rain into hooks and red spots (Wyatt: "doing some weird shit")."""
-    s = wide(h) * .25 / cell; t = float(np.interp(h, (24, 72, 168), (1.5, 4.5, 6.3))) * .25 / cell; g = lambda a, q: gaussian_filter(np.asarray(a, "f4"), q, mode="nearest"); o = dict(B)
+    s = wide(h) * .25 / cell; t = float(np.interp(h, (24, 72, 168, 240, 312), (1.5, 4.5, 6.3, 6.3, 20))) * .25 / cell; g = lambda a, q: gaussian_filter(np.asarray(a, "f4"), q, mode="nearest"); o = dict(B)
     for k in B:
         if k not in A: continue
         if k in ("pr", "apcp"):
