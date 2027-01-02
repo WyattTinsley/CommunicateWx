@@ -6,6 +6,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 ## January 2, 2027
 
 - **Fewer big misses on highs and lows:** CommunicateWeather One's highs and lows for the next two days now also use Canada's regional model, Germany's ICON and both ensembles. On past days it never trained on, misses of 5 degrees or more dropped by 7 to 21%.
+- **CW One AI (test) has a map every 6 hours**, 40 instead of 10, so you can follow a storm and see day and night. A network we trained ourselves fills in the hours between its daily maps. On 33 past forecasts those hours beat the GFS over the US for 500 mb height, temperature and pressure on days 1, 3, 5 and 8. The Euro is clearly better on day 1. Rain and snow are still 24-hour totals. How it did is on the CW One page.
 - **Home starts with our own model:** CommunicateWeather One's newest rain and snow map, its average temperature miss next to four other models, and the same hour on the GFS and the Euro. Your town comes next, then the app, the tools and the latest maps, as before.
 - **My Forecast, 7 days:** each day's bar is bigger and colored by temperature, with the low and the high written inside it.
 - **Map pins name the right place:** a pin out in the country used to take the name of the nearest town up to about 24 miles away. Now it takes a town's name only inside that town. Anywhere else it shows the county (from the National Weather Service) and how far the nearest town is, like "Santa Rosa County, FL, 12 miles southeast of Brewton, AL". The label under the mouse gives the distance too.
