@@ -35,6 +35,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 - `radar.js`: radar (IEM NEXRAD single site/mosaic, HRRR future, warnings/zones, map style menu, county lines).
 - `models.html` / app.js: model maps (Share, Trend, Compare, color strength, Run + Region dropdowns above the map, favorites; Long Range tab).
 - `meteo.js`: Meteograms (deterministic editorial charts; ensemble Member View & Mean grids, plumes, spread, multi-run).
+- NWS Outlooks (Jan 2 2027): `outlooks.js`, styles `.ov-*` at the end of newlook.css. Maps are drawn from `data/ol.json` (build.py `outlook_shapes`; quotes, issue times and day ends from `scripts/outlook_text.py`) on `mapgeo/us48.json` (made by `scripts/checks/make_us48.mjs`; raise `?v=` in outlooks.js if it changes). Missing shapes fall back to the official picture.
 - `outlooks.js`, `learn.js` (glossary, help text), `about.html` (bio, links, legal), `tropical.html` (coming soon), `whatsnew.html`.
 - Visitor stats: Cloudflare Web Analytics (Cloudflare → Analytics & Logs → Web Analytics). Support: https://buymeacoffee.com/communicateweather.
 
