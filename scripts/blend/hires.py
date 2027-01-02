@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import Pool, get_context
 from scipy.ndimage import uniform_filter as uf, maximum_filter as mf, minimum_filter as nf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import feeds, extra, lock, towns, quicktrees, nowcast, hires_abroad, hires_feat as feat, hires_more as more
+import feeds, extra, lock, towns, quicktrees, nowcast, hires_abroad, hires_rain, hires_feat as feat, hires_more as more
 from feeds import get, gfs_url, ec_url
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"
 LAT = np.arange(24, 50.01, .03); LON = np.arange(-126, -64.99, .03); LAST = 48; SHOW = [*range(1, 25), *range(27, 49, 3)]      # the lower 48 states. reach() sets the hours
@@ -226,6 +226,7 @@ def step2(h):
         if N := network(k): j = np.flatnonzero((q > .03) | (np.nan_to_num(G["px3"]) > .02)); q[j] = .5 * q[j] + .5 * N({x: G[x][j] for x in {*N.names, *N.minus.values()}})[:, 0]      # dry places (six in ten) stay the trees': same score, far less work
         if ABROAD: q = hires_abroad.rain(ABROAD, q, h)
         q = np.maximum(q, 0) ** 2; o["q"] = q.astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hrga" if np.isfinite(F[m + "p"]).any()]); o["sum"] = {k: F[k].astype("f2") for k in more.SUM}
+        if "a" in SET and (p := hires_rain.chances(run, h, v, where.lat, where.lon)) is not None: o["heavy"] = p
         o["type"] = ask("type", old, nm("type"), (q > .02) | (np.nan_to_num(F["px3"]) > .1), np.nan).astype("f4"); o["type"] = netted(h, o["type"], F["tm3"])
         if "r" in SET: at = (np.nan_to_num(F["px3"]) > .1) & (F["tm3"] > -14) & (F["tm3"] < 6); o.update({k: ask(k, F, nm(k), at).astype("f4") for k in more.ICE})
     Z.clear(); return h, o
@@ -347,10 +348,10 @@ def often(k, v, h):
     i = np.interp(h, r["hours"], range(len(r["hours"]))); a = int(i); b = min(a + 1, len(r["hours"]) - 1); x = np.array(r["ours"]); y = (1 - i + a) * np.array(r["falls"][a]) + (i - a) * np.array(r["falls"][b])
     if k == "rain": x, y = np.r_[0, x], np.r_[0, y]
     return np.where(v > x[-1], v + y[-1] - x[-1], np.interp(v, x, y)).astype("f4")
-def amounts(q, parts, h):
+def amounts(q, parts, h, heavy=None):
     """The precipitation of the 6 hours ending at h, halfway between halves() and often(). halves() alone drew 1 inch on 5 to 6 tenths of the area where it
     fell. PROJECT_NOTES.md, "Heavier rain"."""
-    o = halves(q, parts); n = often("rain", q, h); o = more.downpours(o if n is None else .5 * o + .5 * n, parts, where.lon); return more.gauged(o, where, run + timedelta(hours=h))
+    o = halves(q, parts); n = often("rain", q, h); o = more.downpours(o if n is None else .5 * o + .5 * n, parts, where.lon); o = o if heavy is None else hires_rain.steer(o, heavy, where.lon, h); return more.gauged(o, where, run + timedelta(hours=h))
 def storms(k, v, h):
     """CAPE as often as at the balloons; for helicity half of the way and only the strong end."""
     n = often(k, v, h); return v if n is None else n if k in ("ml", "mu", "sb") else v if k == "s6" else v + .5 * (n - v) * np.clip((v - 50) / 50, 0, 1)
@@ -390,7 +391,7 @@ class Fresh:
             snow_all(C, 18)
             z = value
             for e in (6, 12, 18):
-                P6 = amounts(C[e]["q"], C[e]["parts"], e); hrs = range(e - 5, e + 1); H = {h: fell(z, h) for h in hrs}; w = {h: x + 1e-6 for h, x in zip(hrs, hourly(list(H.values()), P6))}; q = sum(w.values())
+                P6 = amounts(C[e]["q"], C[e]["parts"], e, C[e].get("heavy")); hrs = range(e - 5, e + 1); H = {h: fell(z, h) for h in hrs}; w = {h: x + 1e-6 for h, x in zip(hrs, hourly(list(H.values()), P6))}; q = sum(w.values())
                 for h in hrs:
                     if h + s.off > LAST: continue
                     a, b, f = around(h, 18); cor = lambda k: (1 - f) * C[a]["c_" + k] + f * C[b]["c_" + k]
@@ -455,7 +456,7 @@ def make(new=0, seen=0):
     except Exception as x: print("no measured temperatures:", type(x).__name__, str(x)[:200], flush=True)
     say("brought up to date"); seen_rain = nowcast.Radar(run + timedelta(hours=new or 0), where.lat, where.lon); say("live radar")
     for e in range(6, LAST + 1, 6):
-        P6 = amounts(C[e]["q"], C[e]["parts"], e); hrs = range(e - 5, e + 1); H = [fell(z, h) for h in hrs]; w = {h: x + 1e-6 for h, x in zip(hrs, hourly(H, P6))}; s = sum(w.values()); S6[e] = 0; M = {}
+        P6 = amounts(C[e]["q"], C[e]["parts"], e, C[e].get("heavy")); hrs = range(e - 5, e + 1); H = [fell(z, h) for h in hrs]; w = {h: x + 1e-6 for h, x in zip(hrs, hourly(H, P6))}; s = sum(w.values()); S6[e] = 0; M = {}
         for h, x in zip(hrs, H):
             t, (u, v), p = own("t2", h), blow(h), P6 * w[h] / s; plain = dict(g_t=t, g_u=u, g_v=v, g_p=p)      # graded like every other model: only what the run knew from its own time
             M[h] = plain, *F.mix(h, t, own("d2", h), own("gust", h), u, v, base("refc", h), p, C[e]["snow"] * w[h] / s, C[e]["type"], x)
@@ -592,6 +593,7 @@ def main():
     run, stage = todo; reach(trees(stage)); DIR = os.environ.get("BLEND_DIR") or f"/tmp/aimodel/{run:%Y%m%d%H}-hr-{stage}"; os.makedirs(f"{DIR}/out", exist_ok=True); b = time.time(); print("making", run, stage, flush=True); where = Place(run)
     if stage != "h":
         import icenet; from types import SimpleNamespace; icenet.J = SimpleNamespace(dir=DIR, run=run); icenet.fetch()
+    if SET == "hgrea": hires_rain.J = DIR; hires_rain.fetch()
     part = int(os.environ.get("PART") or 0); fresh = [int(x) for x in os.environ["FRESH"].split(",")] if os.environ.get("FRESH") else [*newest(), int(trees(stage) == "hgrea" and bool(feeds.there([ec_url(run, h, "ifs", "fc") + ".index" for h in (3, 84)]))), int(hires_abroad.out(run, WITH[trees(stage)])) if trees(stage) in WITH else 0]; EURO = len(fresh) > 2 and bool(fresh[2]); ABROAD = hires_abroad.Abroad(run, where.lat, where.lon, DIR, WITH[trees(stage)]) if len(fresh) > 3 and fresh[3] else None; print("newest HRRR and readings, hours after the run:", *fresh[:2], "with the regular Euro" if EURO else "without the regular Euro", "with " + " and ".join({"ic": "ICON", "ca": "Canada"}[m] for m in ABROAD.models) if ABROAD else "without ICON", flush=True); parts = ask_help(st, a[1], stage, fresh) if st and not part else []
     T, new = make(*fresh[:2]); print("made", round(time.time() - b), "s", flush=True)
     if st and not part and stage != "now":
