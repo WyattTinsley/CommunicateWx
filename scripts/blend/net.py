@@ -3,7 +3,7 @@
 Four ArchesWeather networks (by researchers at INRIA, BSD 3-Clause: site/arches-license.txt), used as published, and a fifth (ec-orig) that started
 as one of them and was trained further on our PC on the Euro's maps. Averaged, half the weight on ours. They start from the
 Euro's own 00Z maps of today and yesterday (ECMWF open data, CC BY 4.0) and step one day at a time to day 10, on a 1.5 degree grid.
-One map a day. Rain and snow come from a network of our own (rain() below). Moisture, shear and wind chill are worked out from what they do make.
+The networks make one map a day; another of our own fills in hours 6, 12 and 18 (between() below). Rain and snow, 24 h at a time, come from a third (rain()). Moisture, shear and wind chill are worked out from what they do make.
 Scores on past forecasts and where the weights came from: project files, night-results.md and ai-blend/super/arches/.
 
 Weights: R2 model/arches-*.onnx (173 MB each). One run a day, about 25 minutes on a GitHub machine with 4 cores.
@@ -90,7 +90,7 @@ def at_height(H, V, h):
     return b + np.clip((h - lo) / (hi - lo), 0, 1) * (a - b)
 def more(x):
     """Worked out from the networks' own levels: 10 m wind, precipitable water, humidity aloft and the wind change from 10 m to 6 km."""
-    c = {p: x[4 + 13 * i:17 + 13 * i] for i, p in enumerate(PL)}; H, q, p = c["gh"] / G, c["q"].clip(0), np.array(LV, "f8"); zs = TER["z"]
+    c = {p: x[4 + 13 * i:17 + 13 * i] for i, p in enumerate(PL)}; H, q, p = c["gh"] / G, c["q"].clip(0), np.array(LV, "f8"); zs = TER["z"][:x.shape[1]]
     ps = np.where(zs > H[-1], np.exp(at_height(H, np.broadcast_to(np.log(p)[:, None, None], H.shape), zs)), 1000 * np.exp((H[-1] - zs) / 8000)); e = [0, *((p[1:] + p[:-1]) / 2), 1100]
     o = {"u10": x[0], "v10": x[1], "pwat": sum(q[k] * (np.minimum(ps, e[k + 1]) - e[k]).clip(0) * 100 / G for k in range(13))}      # only the air above the ground
     for l in (300, 500, 700):                                          # the Euro's own definition: over water when warm, over ice below -23 C, mixed in between
@@ -113,6 +113,24 @@ def rain(d, x, a, f):
     P, S = np.stack(P), np.stack(S)
     if not (np.isfinite(P).all() and P.max() < 600 and .3 < P.mean() < 8): raise ValueError(f"impossible rain: mean {P.mean():.2f}, most {P.max():.0f} mm")
     print(f"rain and snow: mean {P.mean():.2f} and {S.mean():.2f} mm a day, most {P.max():.0f} mm", flush=True); return P, S
+MID = "arches-mid-1.onnx"; MC = ["z1000", "z850", "z700", "z500", "z250", "t925", "t850", "t700", "t500", "t300", "q1000", "q925", "q850", "q700", "q500", "q300", "u850", "u700", "u500", "u250", "v850", "v700", "v500", "v250", "msl", "t2m", "u10", "v10"]
+def sun(d):
+    """Height of the sun over the hemisphere on day d at 03, 06, ... 18Z (6 x 61 x 240), the same way the network learned it."""
+    g = 2 * np.pi * (d.timetuple().tm_yday - 1) / 365.25; e = .006918 - .399912 * np.cos(g) + .070257 * np.sin(g) - .006758 * np.cos(2 * g) + .000907 * np.sin(2 * g); la, lo = np.radians(90 - 1.5 * np.arange(61))[:, None], np.radians(1.5 * np.arange(240))[None]
+    return np.stack([(np.sin(la) * np.sin(e) + np.cos(la) * np.cos(e) * np.cos(lo + np.pi * (h / 12 - 1))).clip(-.2) for h in (3, 6, 9, 12, 15, 18)]).astype("f4")
+def between(d, x, a, f):
+    """{hour: 82 x 61 x 240 from the pole} 6, 12 and 18 hours after each daily map, from that map and the next one. Straight lines in time, plus what a
+    network of our own adds (how weather moves, and day and night). It learned from ERA5, 2015 to 2021. Levels it doesn't make get its change from the levels around them."""
+    import onnxruntime as ort
+    m = np.concatenate([x, a])[:, :, :61].astype("f4"); I = [{"msl": 3, "t2m": 2, "u10": 0, "v10": 1}.get(c) if c in ("msl", "t2m", "u10", "v10") else 4 + 13 * "zuvtqw".index(c[0]) + LV.index(int(c[1:])) for c in MC]; s = ort.InferenceSession(str(f), providers=["CPUExecutionProvider"]); R = {}
+    for k in range(len(a)):
+        o = s.run(None, {"a": m[k:k + 1, I], "b": m[k + 1:k + 2, I], "s": sun(d + timedelta(days=k))[None]})[0][0]
+        for i, w in enumerate((.25, .5, .75)):
+            y = m[k] * (1 - w) + m[k + 1] * w; c = o[i] - y[I]; y[I[-4:]] += c[-4:]
+            for v in "zuvtq":
+                J = [j for j, n in enumerate(MC) if n[0] == v and n[1:].isdigit() and int(n[1:]) > 10]; J.sort(key=lambda j: int(MC[j][1:])); P = np.log([int(MC[j][1:]) for j in J]); W = np.stack([np.interp(np.log(LV), P, e) for e in np.eye(len(J))], 1); b = 4 + 13 * "zuvtq".index(v); y[b:b + 13] += np.tensordot(W, c[J], 1).astype("f4")
+            R[24 * k + 6 * (i + 1)] = y
+    z = np.stack(list(R.values())); sane(z); print(f"hours in between: {len(R)}", flush=True); return R
 # ---- the maps, with the site's own code
 def fine(a, k=3):
     """1.5 to 0.5 degrees with smooth curves, all the way around the globe."""
@@ -129,10 +147,11 @@ class Net:
         def wet(k, h): v = fine(np.sqrt(F[h][k]))[:181].clip(0) ** 2; return v.astype("f4")      # mm; smoothing the root keeps it from going below zero
         D = {k: v for k, v in F[f].items() if k not in ("_p", "_s")} | {n + t: sum(wet(k, h) for h in ([f] if t == "24" else range(24, f + 1, 24))) for n, k in (("qpf", "_p"), ("snow", "_s")) if k in F[f] for t in ("24", "_tot")}
         return {k: xr.DataArray(v if v.shape[1] == 720 else fine(v)[:181], coords={"latitude": 90 - np.arange(181) * .5, "longitude": np.arange(720) * .5}, dims=("latitude", "longitude")) for k, v in D.items()}
-def make(run, a, wet=None):
+def make(run, a, wet=None, mid=None):
     """Draws every day and packs them. Returns the model's entry for the page; the files are in DIR/out."""
     import models, pack
     F.update({24 * (k + 1): fields(x) | more(x) for k, x in enumerate(a)})
+    F.update({h: fields(x) | more(x) for h, x in (mid or {}).items()}); Net.hours = sorted(F)
     if wet: [F[24 * (k + 1)].update(_p=wet[0][k], _s=wet[1][k]) for k in range(len(a))]
     else: Net.params_only = [p for p in Net.params_only if p[:4] not in ("qpf2", "qpf_", "snow")]
     models.SOURCES[Net.id] = Net; models.FAR.add(Net.id); w = DIR / "maps"; tag = f"{run:%Y%m%d%H}"
@@ -158,7 +177,7 @@ def publish(st, e):
     st.drop([x for x in st.keys("h/") if x.split("/")[2] not in tags]); print("online:", e["tag"], flush=True)
 def weights():
     import r2read; out = {}
-    for n, w in {**NETS, RAIN[7:-5]: 0}.items():
+    for n, w in {**NETS, RAIN[7:-5]: 0, MID[7:-5]: 0}.items():
         f = DIR / f"arches-{n}.onnx"
         if not f.exists():
             b = r2read.get_bytes(f"model/{f.name}")
@@ -176,8 +195,10 @@ def main():
         time.sleep(300)
     p = start(d - timedelta(days=1))
     if p is None: raise SystemExit("yesterday's Euro maps are gone")
-    print(f"starting maps read, {time.time() - t:.0f} s", flush=True); N = weights(); R = DIR / RAIN; N.pop(R); a = forecast(d, x, p, N); average(st, d, a)
+    print(f"starting maps read, {time.time() - t:.0f} s", flush=True); N = weights(); R, M = DIR / RAIN, DIR / MID; N.pop(R); N.pop(M); a = forecast(d, x, p, N); average(st, d, a)
     try: wet = rain(d, x, a, R)
     except Exception as e: wet = None; print("no rain and snow this time:", type(e).__name__, str(e)[:150], flush=True)
-    publish(st, make(d, a, wet)); print(f"done in {time.time() - t:.0f} s", flush=True)
+    try: mid = between(d, x, a, M)
+    except Exception as e: mid = None; print("only the daily maps this time:", type(e).__name__, str(e)[:150], flush=True)
+    publish(st, make(d, a, wet, mid)); print(f"done in {time.time() - t:.0f} s", flush=True)
 if __name__ == "__main__": main()
