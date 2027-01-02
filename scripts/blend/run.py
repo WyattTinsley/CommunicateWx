@@ -30,10 +30,11 @@ def gather(x, ok, best, h, k):
         if q.any(): x[q] = c + a * (x[q] - x[q].mean(0))
 
 DROP = np.array([0, .01, .04, .1, .25, .5, 1, 2, 10]) * 25.4, (.2, .2, .45, .8, 1.05, 1.15, 1.15, 1.1, 1)      # mm in 6 hours, and what's left of it
+FLAKE = np.array([.01, .02, .03, .05, .1]) * 25.4, (0, .3, .6, .9, 1)                                            # the same for snow, in water
 def drops(p, t2, t85):
-    """Members' rain: less drizzle, a little more heavy rain, the same water in all. They had 0.01 in a day on 40% of the chances where 27% was measured, and 1 in too seldom. Chances'
-    error for a day's rain at the gauges, 2 runs left out: 1 to 7% smaller. Not where it's snow."""
-    return np.where(kind(t2, t85)[0], p, p * np.interp(p, *DROP)).astype("f4")
+    """Members' rain: less drizzle, a little more heavy rain, the same water in all. Snow: no dusting under a tenth of an inch, which airports don't measure. Before, 0.01 in of rain
+    came on 40% of the chances where 27% was measured, and a dusting twice as often as measured. Runs left out: a day's rain chances 0 to 10% closer, snow 3 to 7%."""
+    return (p * np.where(kind(t2, t85)[0], np.interp(p, *FLAKE), np.interp(p, *DROP))).astype("f4")
 class Job:
     def __init__(s, stage, run):
         s.stage, s.run = stage, run; big = run.hour in (0, 12); s.hours = s.whole = list(range(6, 385, 6)); s.fam = (0, 2) if stage == "full" else ()
