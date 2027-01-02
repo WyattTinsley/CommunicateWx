@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **CommunicateWeather One, short range, rain near Denver:** our rain and melted snow ran 20% too wet from Denver to Wyoming and western Nebraska, because NOAA's measured map that it learned from does too. Checked against rain gauges on dates and places it never saw, it's now 8% and the average miss is 6% smaller. Mid-September to mid-March only, the rest of the year and the country were right.
 - **CommunicateWeather One, short range, 4 AM, 10 AM and 4 PM Eastern:** the model had never trained on these hours and its 4 PM temperatures ran almost a degree too cold. We added 150 past runs at those hours. On dates it never saw, the average 4 PM temperature miss is 15% smaller, and dew points, wind, gusts, low clouds and fog are 1 to 3% better at those hours. The other hours are unchanged.
 - **CommunicateWeather One Ensemble, more honest:** all its forecasts now spread around one middle, our best estimate mixed with the Euro AI ensemble's average, and as wide as the real misses call for. Less false drizzle too. On past dates left out of the tuning, its chances missed by 2 to 5% less for temperature to day 10, 4 to 36% less at 500 mb to day 10 and 1 to 6% less for rain.
 - **Our 16-day model, dew point maps:** the same correction as at the towns, for the air that was too humid where it's dry. On three past runs the maps got 4% closer to the airports on days 3 to 7 and 2% on days 8 to 10.

@@ -348,7 +348,7 @@ def often(k, v, h):
 def amounts(q, parts, h):
     """The precipitation of the 6 hours ending at h, halfway between halves() and often(). halves() alone drew 1 inch on 5 to 6 tenths of the area where it
     fell. PROJECT_NOTES.md, "Heavier rain"."""
-    o = halves(q, parts); n = often("rain", q, h); return o if n is None else .5 * o + .5 * n
+    o = halves(q, parts); n = often("rain", q, h); return more.gauged(o if n is None else .5 * o + .5 * n, where, run + timedelta(hours=h))
 def storms(k, v, h):
     """CAPE as often as at the balloons; for helicity half of the way and only the strong end."""
     n = often(k, v, h); return v if n is None else n if k in ("ml", "mu", "sb") else v if k == "s6" else v + .5 * (n - v) * np.clip((v - 50) / 50, 0, 1)
