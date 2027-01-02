@@ -3,6 +3,14 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## January 2, 2027
+
+- **Map pins name the right place:** a pin out in the country used to take the name of the nearest town up to about 24 miles away. Now it takes a town's name only inside that town. Anywhere else it shows the county (from the National Weather Service) and how far the nearest town is, like "Santa Rosa County, FL, 12 miles southeast of Brewton, AL". The label under the mouse gives the distance too.
+- **Simple view on the model maps is in plain words and your own time:** "18Z Jan 1" is now "1 PM Jan 1" on the East Coast, "2 m Temperature" is "Temperature", and the time bar says "In 3 hours" instead of "Hour 21". Expert view is unchanged, and so is a saved picture's Z time.
+- **Home and Tropical maps:** the chart for a pinned spot no longer covers the time slider.
+- **My Forecast, Hourly, on a computer:** the chart and the hours are side by side.
+- **New guide on Learn: How tornadoes form, and what the maps can tell you.**
+
 ## January 1, 2027
 
 - **CW One AI (test) has rain and snow maps:** 24-hour and total precipitation and snowfall, from a network we trained ourselves. On 49 past forecasts its 24-hour precipitation miss over the lower 48 was smaller than the GFS's and the Euro's from day 1 to day 10. Snow is behind the Euro on days 1 to 3. How it did is on the CW One page.
