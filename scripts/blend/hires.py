@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import Pool, get_context
 from scipy.ndimage import uniform_filter as uf, maximum_filter as mf, minimum_filter as nf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import feeds, extra, lock, towns, quicktrees, nowcast, hires_abroad, hires_rain, hires_feat as feat, hires_more as more
+import feeds, extra, lock, towns, quicktrees, nowcast, hires_abroad, hires_rain, hires_temp, hires_feat as feat, hires_more as more
 from feeds import get, gfs_url, ec_url
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"
 LAT = np.arange(24, 50.01, .03); LON = np.arange(-126, -64.99, .03); LAST = 48; SHOW = [*range(1, 25), *range(27, 49, 3)]      # the lower 48 states. reach() sets the hours
@@ -215,6 +215,7 @@ def step2(h):
     if N := network("surface"):
         for (k, q, w), v in zip((("t2", "t", .65), ("d2", "d", .65), ("ws", "s", 0), ("gust", "g", .5)), N(F).T): own[k] = (1 - w) * own[k] + w * (F[q + "m"] + v)
     up = nudge3(own, F, h) if ABROAD else {"gust": nudge(own, F, h) if EURO else 0}
+    if "a" in SET: own["t2"] = own["t2"] + hires_temp.move(run, h, own["t2"], F, where.lat, where.lon, ask)
     own["d2"] = own["d2"] - more.drier(own["t2"], own["d2"], when[1], where, F["land"])
     b = more.windy(where, F["land"]); own["ws"] = np.maximum(own["ws"] + b, 0); b = np.where(b > 0, b / 2, b); up["ws"] = up.get("ws", 0) + b      # the strong side goes up half as far
     for k, q, *w in (("ws", "s", 10, 10, 18), ("gust", "g", 20, 18, 30)): own[k] = lean(own[k], F[q + "m"] + ask(k + "hi", F, nm(k + "hi"), own[k] > (2.5 if k == "ws" else 4)) + up.get(k, 0), h, *w)
@@ -361,8 +362,8 @@ def keep(h, F):
     """An hour's finished fields go to disk: all of them don't fit in memory. Hours without maps keep what the grading needs."""
     o = {}
     for k, v in F.items():
-        if v is None or not (h in SHOW or k.startswith("g_")): continue
-        f = f"{DIR}/{k}-{h}.npy"; np.save(f, np.where(where.none, np.nan, v).reshape(where.shape).astype("f4")); o[k] = np.load(f, mmap_mode="r")
+        if v is None or not (h in SHOW or k[:2] in ("g_", "s_")): continue
+        f = f"{DIR}/{k}-{h}.npy"; np.save(f, v.reshape(where.shape) if k == "s_k" else np.where(where.none, np.nan, v).reshape(where.shape).astype("f2" if k in ("s_p", "s_g") else "f4")); o[k] = np.load(f, mmap_mode="r")
     return o
 def kind(a, b, f, t):
     """0 rain, 1 snow, 2 freezing rain, 3 sleet, for an hour a share f of the way between two 6-hourly looks. t: our 2 m temperature (K)."""
@@ -467,7 +468,7 @@ def make(new=0, seen=0):
         for h in hrs:
             plain, t, d, g, u, v, r, p, sn, ty, x = M.pop(h); p, sn = Q * w[h] / s, N6 * w[h] / s; q = seen_rain.mix(h - (new or 0), p); sn = sn if q is p else sn * np.clip(q / np.maximum(p, .02), 0, 4); p = q; r = radar(r, p, x); d = np.minimum(d, t); g = np.maximum(g, np.hypot(u, v)); S6[e] = S6[e] + sn
             c = kind(C[e - 6]["type"] if e > 6 else None, ty, (h - e + 6) / 6, t); frz = c == 2; wetp = p > .1; tot = tot + p; snow = snow + sn * 2.54; ice = ice + p * frz
-            T[h] = keep(h, dict(t2m=t, d2m=d, gust=g, u10=u, v10=v, msl=base("msl", h) + more.between(DP[h > 48], h), refc=r, z500=base("z5", h), z1000=base("z10", h), **(shown(C, h) if "r" in SET else {"cape": z("h_cape", h)}), apcp=6 * p, apcp1=p, crain=(c == 0) & wetp, csnow=(c == 1) & wetp, cfrzr=(c == 2) & wetp, cicep=(c == 3) & wetp, qpf_tot=tot, snow_ai=snow, frzr_tot=ice, **plain))
+            T[h] = keep(h, dict(t2m=t, d2m=d, gust=g, u10=u, v10=v, msl=base("msl", h) + more.between(DP[h > 48], h), refc=r, z500=base("z5", h), z1000=base("z10", h), **(shown(C, h) if "r" in SET else {"cape": z("h_cape", h)}), apcp=6 * p, apcp1=p, crain=(c == 0) & wetp, csnow=(c == 1) & wetp, cfrzr=(c == 2) & wetp, cicep=(c == 3) & wetp, qpf_tot=tot, snow_ai=snow, frzr_tot=ice, s_p=p, s_k=c.astype("u1"), s_m=None if h in SHOW else base("msl", h) + more.between(DP[h > 48], h), s_g=g, **plain))      # s_: for the maps made beside the run (side.py, side_hr.py)
         if e in O:
             day = sum(S6[x] for x in w4(e)); T[e].update(keep(e, dict(snow24_ai=day * 2.54, snow_hi24=np.maximum(O[e]["hi"], day) * 2.54, **{f"ps{n}_24": O[e][f"p{n}"] for n in (3, 6, 12)}, **({f"p{k[1:]}_24": more.ice(k, np.stack([C[x][k] for x in w4(e)]), where.lon) for k in more.ICE} if "r" in SET else {}))))
         for h in hrs:
@@ -596,7 +597,7 @@ def main():
     run, stage = todo; reach(trees(stage)); DIR = os.environ.get("BLEND_DIR") or f"/tmp/aimodel/{run:%Y%m%d%H}-hr-{stage}"; os.makedirs(f"{DIR}/out", exist_ok=True); b = time.time(); print("making", run, stage, flush=True); where = Place(run)
     if stage != "h":
         import icenet; from types import SimpleNamespace; icenet.J = SimpleNamespace(dir=DIR, run=run); icenet.fetch()
-    if SET == "hgrea": hires_rain.J = DIR; hires_rain.fetch()
+    if SET == "hgrea": hires_rain.J = hires_temp.J = DIR; hires_rain.fetch(); hires_temp.fetch()
     part = int(os.environ.get("PART") or 0); fresh = [int(x) for x in os.environ["FRESH"].split(",")] if os.environ.get("FRESH") else [*newest(), int(trees(stage) == "hgrea" and bool(feeds.there([ec_url(run, h, "ifs", "fc") + ".index" for h in (3, 84)]))), int(hires_abroad.out(run, WITH[trees(stage)])) if trees(stage) in WITH else 0]; EURO = len(fresh) > 2 and bool(fresh[2]); ABROAD = hires_abroad.Abroad(run, where.lat, where.lon, DIR, WITH[trees(stage)]) if len(fresh) > 3 and fresh[3] else None; print("newest HRRR and readings, hours after the run:", *fresh[:2], "with the regular Euro" if EURO else "without the regular Euro", "with " + " and ".join({"ic": "ICON", "ca": "Canada"}[m] for m in ABROAD.models) if ABROAD else "without ICON", flush=True); parts = ask_help(st, a[1], stage, fresh) if st and not part else []
     T, new = make(*fresh[:2]); print("made", round(time.time() - b), "s", flush=True)
     if st and not part and stage != "now":
@@ -609,6 +610,10 @@ def main():
         publish(st, e, stage); import maps; towns.short(st, maps.models.SOURCES["cwxhr"], run, stage, SETS, SHOW, maps.models, DIR, lambda la, lo: {e: v.reshape(where.shape)[np.abs(la[:, None] - LAT).argmin(1), np.abs(lo[:, None] - LON).argmin(1)].astype(float) for e, v in SPOT.items()}); import grade; p6 = lambda h: sum(T[x]["g_p"] for x in range(h - 5, h + 1)) if h % 6 == 0 else None
         grade.save(st, "cwxhr", run, stage, sorted(T), LAT, LON, lambda h: {"t": T[h]["g_t"], "u": T[h]["g_u"], "v": T[h]["g_v"], "p": p6(h)})
         import mapscore; mapscore.save(st, "cwxhr", run, mapscore.oursHR(T, LAT, LON))
+        try: import side; side.short(st, T, run, stage, LAT, LON)
+        except Exception as x: print("no 1 and 3 hour maps:", type(x).__name__, str(x)[:200], flush=True)
+        try: import side_hr; side_hr.short(st, T, run, stage, LAT, LON, where, pieces, DIR)
+        except Exception as x: print("no high-detail maps:", type(x).__name__, str(x)[:200], flush=True)
         if not a[1]: hires_abroad.ask(run)
     return True
 if __name__ == "__main__" and os.environ.get("PART") == "icon": hires_abroad.keep(datetime.strptime(sys.argv[1], "%Y%m%d%H"))

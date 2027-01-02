@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import models, pack, grids                                             # noqa: E402  (the site's map code)
 from feeds import LAT, LON, FAM
 from model import kind, late, settled, sm, ORO
-import more, ptype, rainnet, terrain
+import derive, more, ptype, rainnet, terrain
 models._acc.load = lambda mid, tag, h, _f=models._acc.load: {"t": R[h]["t2"], "lat": LAT, "lon": LON + 360} if mid == "cwxai" else _f(mid, tag, h)      # for the 5, 7 and 10 day averages
 models.AVG_MODELS.add("cwxai")
 BIG = ("tadv850", "fgen700", "pwat_anom", "heatidx", "lapse75")
@@ -24,7 +24,7 @@ def shared(t2, msl, z5, t85, pr): return {"t2m": t2, "msl": msl, "z500": z5, "t8
 
 class Run:
     id, name, res, ai, ens, meteo, hours = "cwxai", "CommunicateWeather One Global", "0.25°", True, False, False, []
-    fields = {k: 1 for k in ("t2m", "msl", "z500", "z1000", "t850", "apcp", "crain", "csnow", "cicep", "cfrzr", "qpf_tot", "snow_tot", "qpf24", "snow24", "snow6", "snow_kuch", "snow_ai", "snow24_ai", "frzr_tot", "qpf7d", "snow7d", "d2m", "u10", "v10", "gust", "pwat", "cape", "tcc", "t500", "t700", "t925", "z700", "z850", "ushr6", "vshr6", "hlcy3", *(c + l for c in "uv" for l in ("250", "500", "700", "850")))}
+    fields = {k: 1 for k in ("t2m", "msl", "z500", "z1000", "t850", "apcp", "crain", "csnow", "cicep", "cfrzr", "qpf_tot", "snow_tot", "qpf24", "snow24", "snow6", "snow_kuch", "snow_ai", "snow24_ai", "frzr_tot", "qpf7d", "snow7d", "d2m", "u10", "v10", "gust", "pwat", "cape", "tcc", "t500", "t700", "t925", "z700", "z850", "ushr6", "vshr6", "hlcy3", *derive.FIELDS, *(c + l for c in "uv" for l in ("250", "500", "700", "850")))}
     extras = True
     @classmethod
     def load(cls, run, f, need):
@@ -36,6 +36,8 @@ class Run:
         if TOT[f][2] is not None: F["snow_kuch"] = TOT[f][2]
         F["snow_ai"] = TOT[f][4]
         if f - 24 in TOT or f == 24: F["snow24_ai"] = TOT[f][4] - (TOT[f - 24][4] if f > 24 else 0)
+        try: F.update(derive.fields(f, run, {**M, **F}, R, TOT, need))
+        except Exception as e: print("worked-out maps", f, type(e).__name__, str(e)[:150], flush=True)      # the other maps go on without them
         return {k: da(v) for k, v in F.items()}
 
 class Ens:

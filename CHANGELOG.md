@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **CommunicateWeather One, town highs and lows:** the full version reads the saved copy of Germany's ICON again. It had fallen back to fetching every hour from the German weather service, which is slower but gave the same numbers.
 - **CommunicateWeather One Global, the whole world:** its interactive maps no longer stop at the equator. The southern half comes in last with each full run, so nothing else gets slower.
 - **CommunicateWeather One, town forecasts after hour 84, snow:** our fix for false drizzle also took away light snow, so towns got less than half of what falls. Now days with a dusting come up about as often as they really happen and land in the right place more often (20 past runs). The average miss is 3 to 6% larger, and big snows that far out are still too low.
 - **CommunicateWeather One Ensemble, snow late in the run:** it had 45 to 70% too much on days 8 to 14. Every member's snow is now lowered there. On 14 past runs the amounts come out right on average, and it was closer in 19 of 27 checks.
@@ -25,6 +26,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 - **Safety tune-up:** our server only answers visitors who come through Cloudflare, our builds use fixed versions of the add-ons they need, and the encrypted Plus backup is kept for 14 days under a hidden name.
 - **CommunicateWeather One, 16-day maps, rain after hour 84:** where it rains now follows more of the forecasts we combine, while the amounts stay as strong as before. On 17 past runs the average rain miss is 2% smaller on days 4 to 7 and 6% on days 8 to 10, and rain of a tenth of an inch to an inch is in the right place more often. Small details are a little softer.
 - **CommunicateWeather One, 16-day maps, wind aloft:** after hour 84 the 850 mb wind goes half way to the Euro AI's, which was closer. On 15 past runs the miss is 3 to 6% smaller on days 5 to 10 and strong wind is better placed. The jet stream on day 5 is 5% closer.
+- **CommunicateWeather One, short range, temperature:** three neural networks trained on Wyatt's PC now nudge the temperature forecast at every hour to 84. On past dates the miss is 1 to 4% smaller, depending on the hour.
 - **CommunicateWeather One, short range, town rain:** heavy rain amounts for a single town ran too high, because the map draws how hard it will rain somewhere nearby. Town numbers now account for that and miss by 3 to 5% less on past dates.
 - **CommunicateWeather One, short range, pressure:** the pressure map no longer follows one NOAA model alone. It's now mixed with the GFS and the Euro AI, and misses airport readings by 35% less on day 1 and about 45% less on days 2 to 4. Highs and lows land closer to where they really are.
 - **CommunicateWeather One, short range, where the heaviest rain falls:** six neural networks trained on Wyatt's PC now help place an inch and more in 6 hours, out to hour 84, east of the Rockies. On 259 past forecasts they never trained on, 1.5 inches is placed 8 to 9% better to hour 60 and better on day 4 too. Lighter rain is unchanged.
@@ -57,6 +59,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 - **New guide on Learn: How tornadoes form, and what the maps can tell you.**
 
 - **How CommunicateWeather One is doing, live:** its page now shows the real grades since the first day next to the Weather Service, the Euro AI, the Euro, the HRRR and the GFS, and updates by itself. The tests on past forecasts moved below it. The scoreboard has the same comparison day by day, and snow.
+- **iPhone and Android apps, week view (next version):** coastal towns like Boston get their 8 to 14 day outlook instead of "no lean", the same fix as on the website.
 
 ## January 1, 2027
 

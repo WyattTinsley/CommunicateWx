@@ -5,7 +5,7 @@ import json, math, os, sys, numpy as np
 from datetime import timedelta
 import extra, feeds, more as global_more
 from feeds import DET, IN, crop, gfs_url
-KEY = {"6-60": ("model/hr-rain-near-1.onnx", 66724211), "66-84": ("model/hr-rain-far-1.onnx", 66648144)}; J = None; _s = {}      # J: the run's folder, set by hires.py
+KEY = {"6-60": ("model/hr-rain-near-1.onnx", 66724211), "66-84": ("model/hr-rain-far-1.onnx", 66648144)}; J = None; _s, _f = {}, {}      # J: the run's folder, set by hires.py
 M = ("pw", "u850", "v850", "msl")
 X = {"6-60": ("gfs_pr", "gfs_t2", "aifs_pr", "aifs_t2", None, None, "hrrr_pr", "hrrr_t2", *(f"gfs_{k}" for k in M), *(f"aifs_{k}" for k in M)), "66-84": tuple(f"{m}_{k}" for m in ("gfs", "aifs") for k in ("pr", "t2", *M))}; SC = {"t2": (5, 273.15), "msl": (.1, 1e5)}      # whole numbers in training
 USUAL = {"6-60": [[[2.708, 2.944, 3.157, 3.35, 3.584, 3.829, 4.111], [-3.093, -2.633, -2.213, -1.843, -1.505, -1.214, -0.99]], [[2.708, 2.944, 3.157, 3.35, 3.584, 3.829, 4.111], [-4.285, -4.162, -4.007, -3.831, -3.619, -3.413, -3.138]]], "66-84": [[[2.708, 2.944, 3.157, 3.35, 3.584, 3.829], [-2.983, -2.485, -2.092, -1.67, -1.352, -1.126]], [[2.708, 2.944, 3.157, 3.35, 3.584, 3.829], [-4.327, -4.152, -3.95, -3.607, -3.315, -3.186]]]}      # by our amount (log of mm + 1): the usual log of the chance + .01, for 1 and 2 inches
@@ -24,15 +24,16 @@ def fetch():
         except Exception as e: print("no heavy rain network for hours", p, type(e).__name__, str(e)[:100], flush=True)
 def fields(d, h):
     """What the networks read, as in their training (rainfetch.py in the project files): {name: 121 x 253 in K, mm, m/s, Pa}."""
+    if _f.get("at") == (d, h): return _f["F"]      # the temperature network reads the same
     F = {}; want = ("pwat", "u850", "v850", "msl")
     for m in ("gfs", "aifs"):
         b = feeds.single(d, h, m); u = global_more.ncep(gfs_url(d, h), h, crop, only=want) if m == "gfs" else global_more.ecmwf(d, h, DET[m], "fc", only=want)
         F.update({f"{m}_{n}": a[IN] for n, a in (("pr", b["pr"]), ("t2", b["t2"]), ("pw", u["pwat"]), ("u850", u["u850"]), ("v850", u["v850"]), ("msl", u["msl"]))})
     if h <= 48: r = extra.noaa("hrrr", d, h); F.update(hrrr_pr=r["pr"][IN], hrrr_t2=r["t2"][IN])
-    return F
-def stack(F, p):
-    o = np.full((1, len(X[p]), 121, 253), -9990, "f4")
-    for i, n in enumerate(X[p]):
+    _f.update(at=(d, h), F=F); return F
+def stack(F, X):
+    o = np.full((1, len(X), 121, 253), -9990, "f4")
+    for i, n in enumerate(X):
         if n in F: s, z = SC.get(n.split("_")[1], (10, 0)); o[0, i] = np.nan_to_num(np.round((F[n] - z) * s), nan=-9990)
     return o
 def run(x, v, h):
@@ -47,7 +48,7 @@ def chances(d, h, lat, lon):
     if not J or not part(h) or not os.path.exists(file(part(h))): return None
     try:
         from scipy.ndimage import map_coordinates
-        n = run(stack(fields(d, h), part(h)), d + timedelta(hours=h), h)
+        n = run(stack(fields(d, h), X[part(h)]), d + timedelta(hours=h), h)
         if not np.isfinite(n).all(): raise ValueError("gaps")
         return np.stack([map_coordinates(a, ((52 - lat) * 4, (lon + 128) * 4), order=1, mode="nearest") for a in n]).astype("f4")
     except Exception as e: print("  heavy rain network left out at hour", h, type(e).__name__, str(e)[:100], flush=True); return None
