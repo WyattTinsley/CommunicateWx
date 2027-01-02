@@ -256,8 +256,13 @@ def snow_all(C, last):
     J = []; N_ = more.NEAR if "r" in SET else feat.NEAR
     for h in range(6, last + 1, 6): e = min((h + 23) // 24 * 24, max(last, 24)); W = [x for x in range(e - 18, e + 1, 6)]; J.append((h, [{k: C[x]["sum"][k] if x in C else np.full(where.lat.size, np.nan, "f4") for k in N_} for x in W]))
     with Pool(2) as P: [C[h].update(snow=s) for h, s in P.map(snowfall, J, chunksize=1)]
-    if "e" not in SET: return
-    raw = {x: C[x]["snow"] for x in C if "snow" in C[x]}; ends = [*range(24, last + 1, 24), *([last] if last % 24 else [])]
+    raw = {x: C[x]["snow"] for x in C if "snow" in C[x]}; ends = [*range(24, last + 1, 24), *([last] if last % 24 else [])]; less = lambda v: more.dust(v, where.P["oro41"] - where.P["oro"], where.lon) / np.maximum(v, 1e-6)
+    if "e" not in SET:
+        for e in ends if "g" in SET and last >= 24 else ():          # the odds keep the trees' own total ("snow0")
+            g = less(sum(raw[x] for x in range(e - 18, e + 1, 6)))
+            for x in range(e - 18, e + 1, 6):
+                if x > (e - 1) // 24 * 24: C[x]["snow0"] = raw[x]; C[x]["snow"] = (raw[x] * g).astype("f4")
+        return
     with Pool(2) as P: big = dict(P.map(snowy, [(e, [C[x]["sum"] for x in range(e - 18, e + 1, 6)], sum(raw[x] for x in range(e - 18, e + 1, 6))) for e in ends], chunksize=1))
     for e in range(24, last + 24, 24):          # the odds were learned from a day's total that leans to the REFS: that one stays theirs ("snow0")
         W = [x for x in range(e - 18, e + 1, 6) if x in C and np.isfinite(C[x]["sum"]["eas"]).any()]
@@ -268,10 +273,12 @@ def snow_all(C, last):
         W = list(range(e - 18, e + 1, 6)); mine = [x for x in W if x > (e - 1) // 24 * 24]; o = sum(raw[x] for x in W); R = [C[x]["sum"]["eas"].astype("f4") / 25.4 for x in W]; ok = np.isfinite(np.stack(R)).all(0); r = np.where(ok, sum(np.nan_to_num(q) for q in R), o); v = more.day(o, big[e], r, e)
         k = np.where(o < .1, 1, 0) * (r > .1)          # shares of the four steps: ours, or the REFS's where we have next to nothing
         if ABROAD: new, T = hires_abroad.snow(ABROAD, v, W); t = sum(T.values())
+        g = less(new if ABROAD else v)
         for x, q in zip(W, R):
             if x not in mine: continue
             s = np.where(k, np.nan_to_num(q) / np.maximum(r, .1), raw[x] / np.maximum(o, 1e-6)); C[x]["snow"] = np.where(np.abs(v - o) > 1e-3, v * s, raw[x]).astype("f4")
             if ABROAD: C[x].setdefault("snow0", C[x]["snow"]); C[x]["snow"] = np.where(np.abs(new - v) > 1e-3, new * np.where((o < .1) & (r <= .1), T[x] / np.maximum(t, 1e-6), s), C[x]["snow"]).astype("f4")      # the odds keep what they learned from; where neither we nor the REFS have snow, theirs say when
+            C[x].setdefault("snow0", C[x]["snow"]); C[x]["snow"] = (C[x]["snow"] * g).astype("f4")
 def snowy(a):
     """Inches in the 24 hours ending at e, from trees trained only on days with 2 in or more around. ours: the 6-hour trees' total."""
     e, S, ours = a; F = more.odds(lambda k: np.stack([s[k].astype("f4") for s in S], 1), ours, where.P["oro"], where.P["oro"] - where.P["oro41"], e, [m for m in "hga" if m in SET])
