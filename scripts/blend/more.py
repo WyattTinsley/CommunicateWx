@@ -71,7 +71,7 @@ def water(d, h, s):
             k = K.get((l[3], l[4])) if K else int(l[4].split()[0]) if l[3] == "SPFH" and l[4].endswith(" mb") else None
             if k and k not in W: W[k] = (u, (int(l[1]), int(L[a + 1][1]) - 1 if a + 1 < len(L) else ""), 1)
     Q = fetch(W, crop); O = model.ORO
-    if Q["p"].shape != O.shape: O = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "oro-nh.npz"))["z"].astype("f4")      # the hemisphere's grid
+    if Q["p"].shape != O.shape: O = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", f"oro-{'sh' if feeds.SOUTH else 'nh'}.npz"))["z"].astype("f4")      # the hemisphere's grid
     z = .0065 * O; t = Q.pop("t"); ps = Q.pop("p") / 100 * (1 - z / (t + z)) ** 5.257; L = sorted(Q); o = 0; g = Q[L[-1]]
     if len(L) < 13: raise IOError(f"only levels {L}")
     for a, b in zip(L, L[1:]): b_ = np.minimum(b, ps); q = Q[a] + (Q[b] - Q[a]) * np.clip((b_ - a) / (b - a), 0, 1); o = o + np.maximum(b_ - a, 0) * (Q[a] + q) / 2
@@ -103,6 +103,7 @@ def one(d, h, who, skip=CLOUDS):
     elif who > 99: o = ncep(gefs_url(d, h, who - 99), h, half, SHORT + tuple(skip))
     else: o = ecmwf(d, h, "ifs" if who < 50 else "aifs-ens", "ef" if who < 50 else "pf", who % 50 + 1, skip=skip)
     if "tcc" in o and o["tcc"].max() <= 1.5: o.update({k: o[k] * 100 for k in ("tcc", "tcc_s", "lcc", "mcc", "hcc") if k in o})      # a share, not percent
+    if feeds.SOUTH: o.update({v: -o[v] for _, v in PAIRS if v in o})
     return o
 
 def read(a):

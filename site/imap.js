@@ -172,17 +172,19 @@ const WD=new Map();
 async function worldRun(t,mid){try{let q=WD.get(mid);if(!q||Date.now()-q.at>55e3)WD.set(mid,q={at:Date.now(),p:fetch(`https://maps.communicatewx.com/wd/live/lane-${mid}.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)});
   const e=((await q.p||{}).models||[])[0],c=e&&[e,...(e.prev||[])].find(x=>x.tag===t);if(!c)return null;const X=await readIndex({base:c.base||e.base,tag:t,v:c.v},mid);if(!X)return null;const at={};
   for(const[hh,[name,len]]of Object.entries(X.h)){let o=0;len.forEach((n,i)=>{if(n)(at[hh]=at[hh]||{})[X.keys[i].slice(5)]=[name,o,n];o+=n})}return{id:mid,tag:t,base:c.base||e.base,at,v:"w"+c.v,n:Object.keys(at).length,all:1}}catch(e){return null}}
+// Our own model keeps its southern half beside its northern one (aimodel/sh/)
+const worldOf=(t,k)=>k==="cwxai"?farRun(t,k,"sh"):worldRun(t,k);
 // Looked up once the map is on screen, so it never waits for this
-async function south(){const r=run,me=opening;if(!r||area||storm||!goesFar(r.id)||r.id==="cwxai")return;const n=await worldRun(r.tag,r.id);if(!n||r!==run||me!==opening)return;const o=r.nh&&(r.nh.all?r.nh:r.nh.s);const same=o&&o.v===n.v;if(same&&lim===edges())return;
+async function south(){const r=run,me=opening;if(!r||area||storm||!goesFar(r.id)||r.id==="cwxai"&&!r.nh)return;const n=await worldOf(r.tag,r.id);if(!n||r!==run||me!==opening)return;const o=r.nh&&(r.nh.all?r.nh:r.nh.s);const same=o&&o.v===n.v;if(same&&lim===edges())return;
   if(r.nh&&!r.nh.all)r.nh.s=n;else r.nh=n;farLand();lim=edges();regions();if(VIEWS_WD[spot]){far=deep=true;if(w)view(home)}if(far&&!same)refresh()}
 // A run's world numbers come in hours after its US maps. Someone looking at the south gets the newest run that has them.
-const worldTag=async k=>{if(goesFar(k))for(const t of tags(k))if(await worldRun(t,k))return t;return null};
+const worldTag=async k=>{if(goesFar(k))for(const t of tags(k))if(await worldOf(t,k))return t;return null};
 async function goWorld(n){const me=opening,t=await worldTag(id);if(me!==opening||!active)return;if(!t){regions();say("The world maps of this model aren't in yet. Try again later.");return}
   const was=run&&R0()+f*36e5,other=t!==tag;far=deep=true;spot=n;home=VIEWS_WD[n];if(!other){await south();lim=edges();regions();view(home);return refresh()}tag=t;say(`The newest run with world maps: ${runName(t)}`);open(was,true)}
-let farAt=0,farL=null;            // what is online of the hemisphere, asked for at most once a minute
-async function farRun(t,mid){try{const b=(entry(mid)||{}).base;if(!b)return null;if(!farL||Date.now()-farAt>6e4){farAt=Date.now();farL=fetch(`${b}/nh/live.json?t=${farAt}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)}
-  const e=((await farL)||{runs:{}}).runs[t];if(!e)return null;const base=b+"/nh",X=await readIndex({base,tag:t,v:e.v},mid);if(!X)return null;const at={};
-  for(const[hh,[name,len]]of Object.entries({...X.h,...X.more})){let o=0;len.forEach((n,i)=>{if(n)(at[hh]=at[hh]||{})[X.keys[i].slice(5)]=[name,o,n];o+=n})}return{id:mid,tag:t,base,at,v:e.v,locked:X.locked,n:Object.keys(at).length}}catch(e){return null}}
+const farQ={};                    // what is online of our own model's hemispheres (nh, sh), asked for at most once a minute
+async function farRun(t,mid,half="nh"){try{const b=(entry(mid)||{}).base;if(!b)return null;let q=farQ[half];if(!q||Date.now()-q.at>6e4)farQ[half]=q={at:Date.now(),p:fetch(`${b}/${half}/live.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)};
+  const e=((await q.p)||{runs:{}}).runs[t];if(!e)return null;const base=`${b}/${half}`,X=await readIndex({base,tag:t,v:e.v},mid);if(!X)return null;const at={};
+  for(const[hh,[name,len]]of Object.entries({...X.h,...X.more})){let o=0;len.forEach((n,i)=>{if(n)(at[hh]=at[hh]||{})[X.keys[i].slice(5)]=[name,o,n];o+=n})}return{id:mid,tag:t,base,at,v:half[0]+e.v,locked:X.locked,n:Object.keys(at).length}}catch(e){return null}}
 const hoursOf=(m=map)=>run?run.hours.filter(x=>spec(m).a.every(g=>has(x,g))):[];
 
 // ---------------------------------------------------------------- numbers
@@ -208,7 +210,7 @@ async function decode(b){const d=new DataView(b.buffer,b.byteOffset,b.byteLength
   const v=new Uint16Array(n);for(let y=0,i=0;y<H;y++){let s=0;for(let x=0;x<W;x++,i++){s=(s+(z[i]<<8|z[n+i]))&65535;v[i]=s}}
   return{W,H,west,north,dx,dy,off,st,v,t:d.getUint8(32)?z.subarray(2*n):null}}
 // Get several fields of one hour; fields next to each other in the file come in one request
-async function need(x,gs,r=run){if(far&&r.nh&&!r.nh.all&&!r.nh.s&&r.id!=="cwxai")r.nh.s=await worldRun(r.tag,r.id)||undefined;const N=far&&r.nh,s=N&&N.s&&N.s.at[x],gw=s?gs.filter(g=>s[g]&&(deep||WHOLE(g)||!(N.at[x]||{})[g])):[];
+async function need(x,gs,r=run){if(far&&r.nh&&!r.nh.all&&!r.nh.s)r.nh.s=await worldOf(r.tag,r.id)||undefined;const N=far&&r.nh,s=N&&N.s&&N.s.at[x],gw=s?gs.filter(g=>s[g]&&(deep||WHOLE(g)||!(N.at[x]||{})[g])):[];
   const[a,b,c]=await Promise.all([need1(x,gs,r),N&&N.at[x]?need1(x,gs,N).catch(()=>null):null,gw.length?need1(x,gw,N.s).catch(()=>null):null]);
   if(b)for(const g of gs)if(a[g]&&b[g])a[g].nh=b[g];if(c)for(const g of gw)if(a[g]&&c[g]){if(c[g].north>1)a[g].nh=c[g];else if(b&&b[g])join(b[g],c[g])}return a}
 // The southern half goes under the northern one, as if they had come in one file
@@ -589,7 +591,7 @@ async function open(when,asked){const n=++opening,mid=area+id;++want;listed="";m
   else{let few=null;const wt=deep&&!area&&(VIEWS_WD[spot]||ia(S.y)<5)?await worldTag(id):null;if(n!==opening)return;for(const t of wt?[wt,...tags().filter(t=>t<wt)]:tags()){const x=await openRun(t);if(n!==opening)return;if(!x){none.add(mid+t);continue}if(!young(x)){r=x;break}few=few||x}r=r||few}
   if(n!==opening)return;
   if(!r){if(asked)none.add(mid+tag);run=null;V=null;ui();draw();$.h.textContent=nameOf(id);$.sub.textContent="";$.prog.textContent="";$.pt.hidden=true;msg(copies().length?(area?"These maps come in after the US ones. Try again later.":"This run isn't saved for this map. Pick another run, or another model."):"This model's maps aren't available right now. Pick another model.");return}
-  if(deep&&r.nh&&!r.nh.all&&!r.nh.s&&id!=="cwxai"){r.nh.s=await worldRun(r.tag,id)||undefined;if(n!==opening)return}
+  if(deep&&r.nh&&!r.nh.all&&!r.nh.s){r.nh.s=await worldOf(r.tag,id)||undefined;if(n!==opening)return}
   run=r;tag=r.tag;seen=stamp();const st=[...new Set(r.hours.flatMap(x=>Object.keys(r.at[x]).map(k=>k.split("@")[1]).filter(Boolean)))];storm=st.includes(askStorm)?askStorm:st.includes(storm)?storm:st[0]||null;askStorm=null;if(storm&&!G.world&&!G.asking)world();if(r.nh){farLand();if(!area&&!storm&&(VIEWS_NH[spot]||VIEWS_WD[spot]||VIEWS_AK[spot]||VIEWS_EU[spot])&&(!far||lim!==edges())){lim=edges();far=true;if(w)view(home)}}if(storm){pin=null;$.pt.hidden=true}
   $.src.textContent=CREDIT[fam(id)]||"NOAA "+nameOf(id).replace(/^NOAA /,"");$.src.href=srcUrl(id);
   if(when!=null)f=Math.max(0,Math.round((when-R0())/36e5));if(SHEET.test(asked0)&&canShow(asked0)&&!X){setMap(asked0);setTimeout(()=>toolOn!=="mem"&&map===asked0&&tool("mem"),0)}else if(!canShow(map)||asked0!==map){const L=mapList().map(p=>p.id);setMap([asked0,"ptype","t2m","tcwind","wave_h","snow_tot"].find(x=>L.includes(x))||L[0]||map)}
@@ -637,7 +639,7 @@ setInterval(async()=>{if(active&&!document.hidden&&area)allMore();if(!active||do
   for(const t of latest){none.delete(mid+t);const x=await openRun(t);if(mid!==area+id||me!==opening)return;if(x&&(!run||!young(x))&&!timer){const was=run?R0()+f*36e5:Date.now();open(was);return}}
   if(!run)return;const x=await openRun(tag);if(mid!==area+id||me!==opening||!x||x.tag!==tag)return;if(x.hours.length>run.hours.length){if(x.nh&&run.nh&&!x.nh.all)x.nh.s=run.nh.s;run=x;ui();labels();preload()}},5000);
 setInterval(()=>{if(active&&!document.hidden&&!timer)south()},60500);
-setInterval(async()=>{const r=run,me=opening;if(!active||document.hidden||!r||area||id!=="cwxai"||r.id!==id||timer)return;const n=await farRun(r.tag,id);if(me!==opening||r!==run||!n||r.nh&&r.nh.v===n.v)return;r.nh=n;farLand();ui();refresh()},61000);
+setInterval(async()=>{const r=run,me=opening;if(!active||document.hidden||!r||area||id!=="cwxai"||r.id!==id||timer)return;const n=await farRun(r.tag,id);if(me!==opening||r!==run||!n||r.nh&&r.nh.v===n.v)return;if(r.nh)n.s=r.nh.s;r.nh=n;farLand();ui();refresh()},61000);
 const j=n=>fetch("mapgeo/"+n+".json?v="+ver).then(r=>{if(!r.ok)throw Error(n);return r.json()});
 async function world(){G.asking=1;try{const b=await j("world");G.wb=path(b.borders);G.world=path(b.land);draw()}catch(e){console.error("borders",e);G.asking=0}}
 async function farLand(){for(const a of["ak","eu"])if(!G[a])borders(a);if(G.hemi||G.askH)return;G.askH=1;try{const b=await j("hemi");G.hemi={land:path(b.land),lakes:path(b.lakes),borders:path(b.borders),towns:b.towns};G.allT=null;draw()}catch(e){console.error("borders",e);G.askH=0}}

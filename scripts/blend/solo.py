@@ -140,10 +140,20 @@ def capped(r, h, F, cell=.25):
 def dried(p, g, h):
     """Our best estimate's rain p with less drizzle, for the town numbers after hour 84. An average of many forecasts is wet nearly everywhere late in the run: days 8 to 11
     had 0.01 in or more in 28% of the 6 hours, days 14 to 16 in 41%, and 14 to 18% is real. Now it's as wide as 8 tenths of the GFS's rain g, which is a bit too wide itself.
-    Half of the water taken away goes back to the rain nearby. Test: PROJECT_NOTES.md, "Drizzle at the towns"."""
+    The water taken away goes back to the rain nearby: only half of it did until Jan 2 2027, and the towns ran 25 to 45% too dry after day 7.
+    Test: PROJECT_NOTES.md, "Drizzle at the towns"."""
     c = float(np.quantile(p, 1 - .8 * float((g >= .254).mean())))
     if h <= NEAR or c <= .254: return p
-    x = np.where(p > 3 * c, p, np.interp(p, [0, .5 * c, c, 3 * c], [0, 0, .254, 3 * c])); return (x * (.5 + .5 * np.clip(model.sm(p, 21) / np.maximum(model.sm(x, 21), 1e-3), .5, 2.5))).astype("f4")
+    x = np.where(p > 3 * c, p, np.interp(p, [0, .5 * c, c, 3 * c], [0, 0, .254, 3 * c])); return back(p, x)
+def back(p, x):
+    """x, which is p without its lightest rain, with as much water around every place as p had."""
+    return (x * np.clip(model.sm(p, 21) / np.maximum(model.sm(x, 21), 1e-3), .5, 2.5)).astype("f4")
+def wintry(d, p, m, t2, h):
+    """d, the towns' rain (dried()), where it's cold enough for snow: half our map m and half our best estimate p, full to day 7, none from day 10. Most snow is light, so
+    an average of many forecasts with the drizzle taken out left a quarter of it. Test: PROJECT_NOTES.md, "Snow at the towns after hour 84"."""
+    c = float(np.interp(h, (NEAR, NEAR + 1, 168, 240), (0, 1, 1, 0)))
+    if not c: return d
+    y = .5 * m + .5 * p; c = c / (1 + np.exp((t2 - 274.15) / .6)); return ((1 - c) * d + c * back(y, np.where(y < .25, 0, y))).astype("f4")
 FINER = dict(d2m=.45, u10=.45, v10=.45, u500=.7, v500=.7, u250=.7, v250=.7)      # the GFS's dew point and wind come closer to ours over smaller areas. 19 past runs, days 5, 7 and 10: dew point miss 3 to 5% smaller, 10 m wind 2 to 3%, 500 and 250 mb wind 2 to 6%, as much detail as in the analyses. Not at 850 mb: the strongest wind got too weak
 SIZES = (2, 3, 5, 8, 14, 25); WET = ("pr", "apcp")
 def rank(a, b):
@@ -205,6 +215,7 @@ ALSO = {"t2": "t2m", "t85": "t850", "z5": "z500"}; SAY = {}
 def usual(k, t):
     """The 1990-2019 normal of field k at time t on this map's grid (ERA5, data/normals.npz), or None."""
     k = ALSO.get(k, k)
+    if feeds.SOUTH: return None                                # the file ends at the equator
     if not SAY:
         with np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "normals.npz")) as z:
             for n in z.files:

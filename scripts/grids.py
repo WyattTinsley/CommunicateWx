@@ -20,7 +20,7 @@ precipitation type (1 rain, 2 snow, 3 sleet, 4 freezing rain)."""
 import os, struct, zlib
 import numpy as np
 
-WEST, EAST, SOUTH, NORTH = {"eu": (-32, 56, 29, 73), "ak": (-180, -125, 15, 73), "nh": (-180, 180, 0, 90), "wd": (-180, 180, -90, 90)}.get(os.environ.get("CWX_AREA"), (-145, -50, 15, 65))      # the same numbers are in imap.js (LIM)
+WEST, EAST, SOUTH, NORTH = {"eu": (-32, 56, 29, 73), "ak": (-180, -125, 15, 73), "nh": (-180, 180, 0, 90), "wd": (-180, 180, -90, 90), "sh": (-180, 180, -90, -.4)}.get(os.environ.get("CWX_AREA"), (-145, -50, 15, 65))      # the same numbers are in imap.js (LIM)
 TYPES = ("crain", "csnow", "cicep", "cfrzr")
 # id -> (fields needed, value in the units shown, lowest value, step)
 FIELDS = {
@@ -104,7 +104,7 @@ def window(da, far=False):
         k = max(1, round(.5 / abs(float(lon[1] - lon[0])))); j = max(1, round(.5 / abs(float(d.latitude.values[0] - d.latitude.values[1])))); d = d[::j, ::k]; v, lon = v[::j, ::k], lon[::k]
         if part == "south": n = int((d.latitude.values > -.01).sum()); d, v = d[n:], v[n:]
         far = lon[-1] - lon[0] + (lon[1] - lon[0]) * 1.5 > 360
-    if far or os.environ.get("CWX_AREA") == "nh": v = np.concatenate([v, v[:, :1]], 1); lon = np.append(lon, lon[0] + 360)      # all the way around: the last column is the first one again
+    if far or os.environ.get("CWX_AREA") in ("nh", "sh"): v = np.concatenate([v, v[:, :1]], 1); lon = np.append(lon, lon[0] + 360)      # all the way around: the last column is the first one again
     return v, lon, d.latitude.values
 
 def whole(da):

@@ -126,6 +126,11 @@ def settled(t2, t85, oro=ORO):
     t, a = t2 - 273.15, t85 - 273.15; hi = oro > 1200; e = lambda x: 1 / (1 + np.exp(x)); p = e((t * 1.8 - 2.3) / .9) * np.where(hi, 1, e(a / .7)); w = np.where(hi, t, np.maximum(t, a))
     return (p * np.clip(8 - .3 * w, 3, 16) * np.clip((1.5 - t) / 1.5, .2, 1) / 10).astype("f4")
 
+def late(h):
+    """What's taken off each ensemble member's snow late in the run: nothing to day 7, .7 on day 9, .6 from day 11. Uncorrected, the members' average had 1.6 times the snow that
+    fell on days 8 to 10 and 2.1 times on days 11 to 14, while the rain was right. PROJECT_NOTES.md, "Too much snow late in the ensemble"."""
+    return float(np.interp(h, (168, 216, 264), (1, .7, .6)))
+
 def joined(B, S, G, h, v, I=None, last=180, C=None):
     """The trial's mix B with G, the average of NOAA's AI ensemble (out with the AI GFS). It counts most late in the run. Test: PROJECT_NOTES.md, "The
     global run along with the GFS". S: the single forecasts, whose mix of light and heavy amounts the precipitation keeps.

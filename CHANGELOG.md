@@ -5,6 +5,9 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **CommunicateWeather One Global, the whole world:** its interactive maps no longer stop at the equator. The southern half comes in last with each full run, so nothing else gets slower.
+- **CommunicateWeather One, town forecasts after hour 84, snow:** our fix for false drizzle also took away light snow, so towns got less than half of what falls. Now days with a dusting come up about as often as they really happen and land in the right place more often (20 past runs). The average miss is 3 to 6% larger, and big snows that far out are still too low.
+- **CommunicateWeather One Ensemble, snow late in the run:** it had 45 to 70% too much on days 8 to 14. Every member's snow is now lowered there. On 14 past runs the amounts come out right on average, and it was closer in 19 of 27 checks.
 - **Simpler Pricing page:** it now sells two things, Plus (our own model) and a weather widget for your website, free or $15 a month with your name on it. The business plan, trip forecasts and event forecasts are no longer sold.
 - **CommunicateWeather One, today's high and tonight's low:** about once an hour they're now made again with the newest HRRR and the airport's own thermometer. On past October to December days, today's high was 1.4° off on average from the morning run, 1.2° after the late morning update and 0.8° by 3 PM Eastern.
 - **CommunicateWeather One, short range, town highs and lows:** every town now gets a high and low trained on what its airport measured. Before, the lows came straight off the map and ran too warm.
