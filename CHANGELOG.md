@@ -3,6 +3,16 @@
 Every change to the site, newest first, in plain English. A new line is added with each update.
 (The full technical history is under "Commits" on GitHub. Visitors see the highlights on the site's What's new page.)
 
+## January 2, 2027
+
+- **Home starts with our own model:** CommunicateWeather One's newest rain and snow map, its average temperature miss next to four other models, and the same hour on the GFS and the Euro. Your town comes next, then the app, the tools and the latest maps, as before.
+- **My Forecast, 7 days:** each day's bar is bigger and colored by temperature, with the low and the high written inside it.
+- **Map pins name the right place:** a pin out in the country used to take the name of the nearest town up to about 24 miles away. Now it takes a town's name only inside that town. Anywhere else it shows the county (from the National Weather Service) and how far the nearest town is, like "Santa Rosa County, FL, 12 miles southeast of Brewton, AL". The label under the mouse gives the distance too.
+- **Simple view on the model maps is in plain words and your own time:** "18Z Jan 1" is now "1 PM Jan 1" on the East Coast, "2 m Temperature" is "Temperature", and the time bar says "In 3 hours" instead of "Hour 21". Expert view is unchanged, and so is a saved picture's Z time.
+- **Home and Tropical maps:** the chart for a pinned spot no longer covers the time slider.
+- **My Forecast, Hourly, on a computer:** the chart and the hours are side by side.
+- **New guide on Learn: How tornadoes form, and what the maps can tell you.**
+
 ## January 1, 2027
 
 - **Our 16-day model, rain and snow at towns next to mountains:** a town's numbers used to take in the whole 17-mile map square around it, mountains included, so valley towns like Reno got far too much. Now each airport gets its own share, learned from four winters of rain gauges and snow reports, and its own height decides between rain and snow. On 227 winter days it hadn't seen, the average snow miss out West got 17% smaller and the rain miss 13%. In the East they're 1% and 5% smaller. The maps themselves don't change.
