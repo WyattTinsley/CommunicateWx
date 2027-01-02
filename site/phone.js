@@ -136,7 +136,7 @@ let zips,qn=0;async function search(){const q=S.q.trim(),n=++qn,el=$("#res");if(
 function add(n,st,la,lo){const id=(n+"-"+st).toLowerCase().replace(/[^a-z0-9]+/g,"-");S.places[id]={id,n,st,la:+la.toFixed(4),lo:+lo.toFixed(4)};if(!S.mine.includes(id))S.mine.push(id);S.q="";if(S.mine.length>12)drop(S.mine.find(x=>x!==id));go({city:id,tab:"today",sub:""});refresh()}
 function drop(id){S.mine=S.mine.filter(x=>x!==id);delete S.places[id];delete W[id];if(S.city===id)S.city=S.mine[0]||"";save();keep()}
 function gps(){if(!navigator.geolocation)return toast("This phone can't share its location. Type your town.");toast("Finding you…");navigator.geolocation.getCurrentPosition(async p=>{const la=p.coords.latitude,lo=p.coords.longitude;
-  try{await script("learn.js");let b=null;for(const x of await loadPlaces()){const d=Math.hypot(x[2]/100-la,(x[3]/100-lo)*Math.cos(la*Math.PI/180));if(!b||d<b.d)b={d,x}}if(!b||b.d>1.5)return toast("The app covers the US and Canada for now.");add(b.x[0],b.x[1],la,lo)}catch(e){toast("The town list didn't load. Try again.")}},()=>toast("No location. Type your town instead."),{timeout:12000,maximumAge:6e5})}
+  try{await script("learn.js");const s=await spotName(la,lo);if(!s||s.mi>104)return toast("The app covers the US and Canada for now.");add(s.n,s.st,la,lo)}catch(e){toast("The town list didn't load. Try again.")}},()=>toast("No location. Type your town instead."),{timeout:12000,maximumAge:6e5})}
 
 // ---- tools
 const opt=(k,i,v)=>`<select data-pick="${k}|${i}" aria-label="Place">${S.mine.map(id=>S.places[id]).map(c=>`<option value="${c.id}"${c.id===v?" selected":""}>${esc(c.n)}, ${c.st}</option>`).join("")}</select>`;
