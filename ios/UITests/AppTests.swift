@@ -133,8 +133,10 @@ final class AppTests: XCTestCase {
         app.launch()
         see("Hour by hour")   // the town was remembered
         shot("7 reopened")
-        see("How sure is the forecast?", 60)
-        app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'How sure is the forecast'")).firstMatch.tap()
+        // the same card has another title in the copy with the CW One tab (trust.js)
+        let title = app.webViews.buttons["CW One"].firstMatch.exists ? "Do the models agree?" : "How sure is the forecast?"
+        see(title, 60)
+        app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch.tap()
         see("Highs in the models")
         shot("7b how sure")
     }
