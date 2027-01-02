@@ -3000,7 +3000,7 @@ def work(args):
     try:
         _ens.MISSED.clear()
         F = S.load(run, f, vort_fields(need))
-        if not F: return done, [f"f{f:03d}: not published yet"], None
+        if not F and not (AREA == "wd" and F is not None and set(need) <= set(_acc.KEYS + _acc.WEEK)): return done, [f"f{f:03d}: not published yet"], None      # (a model with nothing but totals has nothing to load)
         if _ens.MISSED:                                        # part of this hour did not arrive: leave it for the next build, unless it keeps happening
             what = ", ".join(_ens.MISSED[:6])
             if f"{f}" not in os.environ.get("CWX_AS_IS", "").split(","): return done, [f"f{f:03d}: incomplete ({what}), will be drawn again"], None
@@ -3264,6 +3264,7 @@ def render_hours(mid, outroot, run, hrs, cache, only=None, procs=None, split=Fal
     if not (PICTURES or AREA or _draws("conus")):                   # someone else makes the US numbers: only what the hemisphere's need is loaded
         far = far_ids(S); gids = [g for g in gids if g in far]; ids = [i for i in ids if far & set(_grids.ids([PBYID[i]]))]
     parts = 1
+    if AREA == "wd" and getattr(S, "ens", False): split = False      # every share would download all the members again
     if split and todo and np_ >= 2 * len(todo) and len(ids) > 8:
         chg = [i for i in ids if i.startswith("d_")]                # change maps stay in one share: they read the last run's records once, and need the totals too
         tot = [i for i in ids if any(k in _acc.KEYS + _acc.WEEK + tuple(AVG_DAYS) for k in PBYID[i]["need"])]; rest = [i for i in ids if i not in tot and i not in chg]
