@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - run: pip install -q requests boto3
+      - run: pip install -c requirements-lock.txt -q requests boto3
       - id: p
         env: { WANT: "${{ inputs.run }}" }
         run: |
@@ -62,8 +62,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ${{ env.pythonLocation }}
-          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-v1
-      - run: pip install -q -r requirements.txt
+          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt', 'requirements-lock.txt') }}-v1
+      - run: pip install -c requirements-lock.txt -q -r requirements.txt
       - run: python -u scripts/lane.py gfs ${{ matrix.i }} 5
         env:
           RUN: ${{ needs.plan.outputs.run }}

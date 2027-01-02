@@ -5,7 +5,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    paths: ["site/**", "scripts/**", "server/**", ".github/workflows/**"]
+    paths: ["site/**", "scripts/**", "server/**", ".github/workflows/**", "requirements*.txt"]
   workflow_dispatch:
 concurrency: { group: "check-${{ github.ref }}", cancel-in-progress: true }
 permissions:
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: python scripts/checks/check_site.py
-      - run: pip install -q ruff==0.14.0 -r server/requirements.txt numpy scipy requests pillow boto3 fonttools brotli
+      - run: pip install -c requirements-lock.txt -q ruff==0.14.0 -r server/requirements.txt numpy scipy requests pillow boto3 fonttools brotli
       - name: Python that can't run (typing mistakes, names that don't exist)
         run: ruff check --isolated --select E9,F63,F7,F82 scripts server ios
       - run: python server/test_social.py

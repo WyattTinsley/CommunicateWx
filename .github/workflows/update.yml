@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - run: pip install requests boto3
+      - run: pip install -c requirements-lock.txt requests boto3
       - id: p
         run: python -u scripts/plan.py
         env:   # reads the server heartbeat straight from storage (the public address robot-checks GitHub)
@@ -57,13 +57,13 @@ jobs:
       - uses: actions/cache@v4       # the whole installed Python (cartopy, xarray, eccodes...): restores in seconds instead of a ~25 s install
         with:
           path: ${{ env.pythonLocation }}
-          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-v1
+          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt', 'requirements-lock.txt') }}-v1
       - uses: actions/cache@v4
         with:
           path: mcache
           key: mc-${{ matrix.model }}-s${{ matrix.shard }}-${{ github.run_id }}
           restore-keys: mc-${{ matrix.model }}-s${{ matrix.shard }}-
-      - run: pip install -q -r requirements.txt
+      - run: pip install -c requirements-lock.txt -q -r requirements.txt
       - run: python scripts/shard.py ${{ matrix.model }} ${{ matrix.shard }} ${{ matrix.n }}
         # backstop only: shard.py hands off and stops itself about 2.5 min after SHARD_BUDGET (a stuck download once held a build 80 min)
         timeout-minutes: ${{ contains(fromJSON('["eps","aifsens","geps","aigefs","gefsx","aigfs","ukmo","refs","reps"]'), matrix.model) && 14 || 9 }}
@@ -138,8 +138,8 @@ jobs:
       - uses: actions/cache@v4       # the whole installed Python (cartopy, xarray, eccodes...): restores in seconds instead of a ~25 s install
         with:
           path: ${{ env.pythonLocation }}
-          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-v1
-      - run: pip install -q -r requirements.txt brotli      # (brotli opens the fonts of the share pictures)
+          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt', 'requirements-lock.txt') }}-v1
+      - run: pip install -c requirements-lock.txt -q -r requirements.txt brotli      # (brotli opens the fonts of the share pictures)
       - uses: actions/download-artifact@v4
         with:
           pattern: shard-*
