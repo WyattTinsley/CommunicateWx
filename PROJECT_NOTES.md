@@ -143,6 +143,7 @@ Start a new chat with: "Read PROJECT_NOTES.md and CHANGELOG.md in GitHub repo Wy
 
 ### Us against the Weather Service (Jan 1 2027)
 - `verify.fair_day()` writes `verif/fair.json` (kept for good): sums per day for temperature and wind, only where every model in `FAIR` has that town and hour (00, 06, 12, 18 UTC). Model runs are the ones from 6 hours before the cycle the Weather Service's forecast was saved in. score.json averages every model over its own hours, so never compare us with the Weather Service from that file. The scoreboard's `#fair` part adds highs, lows and rain from proof.json and drops its "too early" wording by itself at 30 days.
+- cwone.html#numbers shows the same live numbers (`since()` in cwone.js); days with under 300 matched next-day forecasts don't count as graded, on both pages.
 - The scoreboard's test table is typed in (`K` in scoreboard.js) with its test date and source; model-changes.json is the list of changes, newest first. Update both when a model change goes live.
 
 ### Locked forecasts (Dec 30 2026)

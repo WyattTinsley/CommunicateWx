@@ -37,6 +37,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 - **My Forecast, Hourly, on a computer:** the chart and the hours are side by side.
 - **New guide on Learn: How tornadoes form, and what the maps can tell you.**
 
+- **How CommunicateWeather One is doing, live:** its page now shows the real grades since the first day next to the Weather Service, the Euro AI, the Euro, the HRRR and the GFS, and updates by itself. The tests on past forecasts moved below it. The scoreboard has the same comparison day by day, and snow.
+
 ## January 1, 2027
 
 - **App, the models side by side (test version with CommunicateWeather One only):** the sentence under the temperature now says when it gets wet and when it dries out, with a line under it that says if the models agree. Tap it for every model's high, rain and snow, town by town. The report card shows how close our own forecasts and eight others came, misses included. Five tools fold under "More tools", and Coffee moved into More.
