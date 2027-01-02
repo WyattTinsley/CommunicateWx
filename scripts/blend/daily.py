@@ -49,6 +49,12 @@ def trained(st, run, ids, airports, P):
         if ok.mean() < .9 or off > 6: raise ValueError(f"look wrong: {ok.mean():.2f} of the airports, {off:.1f} F from the run")
         ok &= (abs(d) < 25).all((0, 1)); n = d.shape[1]; e = np.concatenate([old, np.repeat(old[:, 2:], n - LEADS, 1)], 1); _c["c"] = np.concatenate([np.where(ok, d, e), old[:, 2:]], 1); _c["aim"] = np.where(ok, G, np.nan); print("town highs and lows: trained,", ok.sum(), "airports,", n, "days,", abs(d[..., ok]).mean(2).round(1).tolist(), "F from the run's own", flush=True)
     except Exception as e: print("trained highs and lows not used:", type(e).__name__, str(e)[:150], flush=True)
+def again(P, run, ids):
+    """P was changed after trained(): how far its days are now from the highs and lows aimed at."""
+    if "aim" not in _c: return
+    n = _c["aim"].shape[1]; raw = np.full((2, n, len(ids)), np.nan); at = {i: k for k, i in enumerate(ids)}
+    for i, v in days(P, run, ids, n)[1].items(): raw[:, :len(v[0]), at[i]] = v
+    d = _c["aim"] - raw; c = _c["c"].copy(); c[:, :n] = np.where(np.isfinite(d) & (abs(d) < 25), d, c[:, :n]); _c["c"] = c
 def usual(ids):
     """{airport: [high, low]}: highlow.usual(), for the airport files."""
     u = _c.get("usual"); return {} if u is None else {i: [round(float(x), 1) for x in u[:, k]] for k, i in enumerate(ids) if np.isfinite(u[:, k]).all()}

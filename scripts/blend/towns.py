@@ -103,6 +103,49 @@ def carry(new, old):
     """A new live.json entry keeps pointing at the newest town files until its own are ready."""
     for k in ("mruns", "mst", "mbase", "meteo", "hourly", "ensmeteo"):
         if old and k in old: new[k] = old[k]
+LAST = 84                                                       # the short range's last hour: until then the towns are its own, after it the 16-day run's
+SAME = ("t2m", "d2m", "wind", "wdir", "gust", "cape", "msl")
+def nearby(st, m, run):
+    """The short range's numbers at the airports for this run time, {hour: {name: array}} every 6 hours, from its own town files (practice runs: theirs first, then the real ones).
+    Only from a version that goes to hour 84. {} if there is none."""
+    if not st: return {}
+    tag = f"{run:%Y%m%d%H}"; at = {a["id"]: n for n, a in enumerate(m.AIRPORTS)}; S = sorted({a["st"] for a in m.AIRPORTS}); raw = lambda k: st.c.get_object(Bucket=st.b, Key=k)["Body"].read()
+    def one(base, s):
+        k = f"{base}meteo/cwxhr/{tag}/{s}.json"
+        for n in ((lock.name(k),) if lock.on() else ()) + (k,):
+            try: return json.loads(raw(n))
+            except st.c.exceptions.NoSuchKey: pass
+    for base in dict.fromkeys((st.p.replace("aimodel/", "aimodel-hr/"), "aimodel-hr/")):
+        with ThreadPoolExecutor(8) as X: D = [d for d in X.map(lambda s: one(base, s), S) if d]
+        if len(D) > 40 and min(d["hours"][-1] for d in D) >= LAST: break
+    else: return {}
+    H = D[0]["hours"]; V = {k: np.full((len(H), len(at)), np.nan) for k in (*SAME, "qpft", "snowai", "zr")}
+    for d in D:
+        for i, a in d["airports"].items():
+            if i in at and d["hours"] == H:
+                for k in V:
+                    if k in a["v"]: V[k][:, at[i]] = np.array(a["v"][k], float)
+    out = {}
+    for h in range(6, LAST + 1, 6):
+        j = H.index(h); b = H.index(h - 6) if h > 6 else None; p = {k: V[k][j] for k in SAME}; w = [n for n, x in enumerate(H) if h - 6 <= x <= h]
+        p.update(tmax=np.max(V["t2m"][w], 0), tmin=np.min(V["t2m"][w], 0), **{k: np.maximum(V[n][j] - (V[n][b] if h > 6 else 0), 0) for k, n in (("apcp", "qpft"), ("new", "snowai"), ("ice", "zr"))}); out[h] = p
+    return out
+def joined(P, N):
+    """P, our 16-day run's numbers by hour, with the short range's (N) to hour 84. What falls after that is added to the short range's totals, so they go on without a jump."""
+    P = {h: dict(p) for h, p in P.items()}; T, was = {}, {}
+    for h in sorted(P):
+        p, n = P[h], N.get(h); ok = np.isfinite(n["t2m"]) & np.isfinite(n["apcp"]) if n else None; inc = {k: np.maximum(p[k] - was.get(k, 0), 0) for k in ("qpft", "zr", "snowai", "snow", "snowk", "ip") if k in p}; was.update({k: p[k] for k in inc})
+        if n:
+            s = inc.get("snowai"); r = {k: np.where(s > .05, np.clip(inc[k] / np.maximum(s, .05), .4, 2), 1) for k in ("snow", "snowk") if k in inc and s is not None}      # the other ways to count snow keep their share of it
+            new = {"qpft": n["apcp"], "zr": n["ice"], "snowai": n["new"], **{k: n["new"] * r[k] for k in r}}
+            if "ip" in inc: new["ip"] = np.minimum(inc["ip"], n["apcp"])
+            for k, v in new.items():
+                if k in inc: inc[k] = np.where(ok & np.isfinite(v), v, inc[k])
+            for k in (*SAME, "apcp", "tmax", "tmin"):
+                if k in p or k in ("gust", "cape"): p[k] = np.where(ok & np.isfinite(n[k]), n[k], p.get(k, np.nan))      # the 16-day run's own gusts and CAPE stop at hour 72
+            if "sn6" in p and "snow" in inc: p["sn6"] = np.where(ok, inc["snow"], p["sn6"])
+        for k, v in inc.items(): T[k] = T.get(k, 0) + v; p[k] = T[k]
+    return P
 def world(st, J, R, maps, more, order):
     """Our 16-day run."""
     m = maps.models
@@ -116,7 +159,12 @@ def world(st, J, R, maps, more, order):
         try: P = wet(m, P, T, J.run)
         except Exception as e: print("towns keep the map's rain and snow:", type(e).__name__, str(e)[:200], flush=True)
         ids, lon = [a["id"] for a in m.AIRPORTS], np.array([a["lon"] for a in m.AIRPORTS]); H = daily.days(P, J.run, ids)
-        if st: daily.prepare(st, J.run, ids); daily.trained(st, J.run, ids, m.AIRPORTS, P); daily.apply(P, J.run, lon)
+        if st: daily.prepare(st, J.run, ids); daily.trained(st, J.run, ids, m.AIRPORTS, P)
+        try:
+            if N := nearby(st, m, J.run): np.savez_compressed(f"{J.dir}/d/towns-both.npz", ids=np.array(ids), **{f"{w}_{k}_{h}": v.astype("f4") for w, Q in (("own", P), ("near", N)) for h, p in Q.items() if h <= LAST for k, v in p.items()}); P = joined(P, N); daily.again(P, J.run, ids); print("towns: the short range to hour", max(N), flush=True)
+            else: print("towns: no short range to hour 84 for this run, all from the 16-day run", flush=True)
+        except Exception as e: print("towns keep the 16-day run's own first hours:", type(e).__name__, str(e)[:200], flush=True)
+        if st: daily.apply(P, J.run, lon)
         put(st, m, "cwxai", J.run, J.stage, order, P, J.dir, daily.usual(ids))
         if st: daily.keep(st, J.run, H)
     except Exception as e: print("no town files:", type(e).__name__, str(e)[:200], flush=True)
