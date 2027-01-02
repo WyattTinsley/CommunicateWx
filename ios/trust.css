@@ -1,0 +1,13 @@
+/* trust.js: what each model says, who was closest, and the line under the sentence on Today */
+:root .agl{display:flex;align-items:center;gap:8px;background:none;border:0;color:#dbe6f1;font:600 16px/1.35 Barlow,sans-serif;padding:4px 0 0;text-align:left;min-height:44px}
+:root .agl i{width:11px;height:11px;border-radius:50%;background:#3fbf6b;flex:none}:root .agl.m i{background:#ffc91f}
+:root .xl{margin:10px 0 0;padding-top:10px;border-top:1px solid color-mix(in srgb,currentColor 16%,transparent);line-height:1.4}
+:root .chx{display:flex;gap:7px;margin:10px 0}:root .chx.d{gap:5px;margin-bottom:12px}
+:root .chx button{flex:1;min-width:0;min-height:44px;border:0;border-radius:8px;background:#141414;color:#fff;font:600 15px/1 Barlow,sans-serif;padding:0;box-shadow:0 0 0 2px #fff,0 3px 9px rgba(0,0,0,.28)}
+:root .chx button[aria-pressed=true]{background:#ffc91f;color:#141414;transform:rotate(-2deg)}
+:root .mr{display:grid;grid-template-columns:8.3em 1fr 4.2em;gap:8px;align-items:center;min-height:38px;font-weight:500;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+:root .mr.w{grid-template-columns:1fr 5em 5em}:root .mr>b{text-align:right;white-space:nowrap}
+:root .mr .ln{height:4px;background:color-mix(in srgb,currentColor 16%,transparent);border-radius:4px;position:relative;margin:0 8px}
+:root .mr .ln i{position:absolute;top:50%;width:15px;height:15px;border-radius:50%;background:#2f6da8;transform:translate(-50%,-50%);border:2px solid #fff}
+:root .mr.us{font-weight:700}:root .mr.us .ln i{width:21px;height:21px;background:#ffc91f;border-color:#141414}
+:root .row .lk{flex:none}

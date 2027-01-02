@@ -133,8 +133,10 @@ final class AppTests: XCTestCase {
         app.launch()
         see("Hour by hour")   // the town was remembered
         shot("7 reopened")
-        see("How sure is the forecast?", 60)
-        app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'How sure is the forecast'")).firstMatch.tap()
+        // the same card has another title in the copy with the CW One tab (trust.js)
+        let title = app.webViews.buttons["CW One"].firstMatch.exists ? "Do the models agree?" : "How sure is the forecast?"
+        see(title, 60)
+        app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch.tap()
         see("Highs in the models")
         shot("7b how sure")
     }
@@ -187,6 +189,8 @@ final class AppTests: XCTestCase {
             b.tap()
         }
         guard web.buttons["CW One"].firstMatch.waitForExistence(timeout: 40) else { throw XCTSkip("CommunicateWeather One isn't in this copy") }
+        shot("10a answer first")
+        tap("Do the models agree"); see("What each model says", 60); shot("10b what each model says")   // trust.js
         tap("CW One", sheet: true)
         XCTAssertTrue(web.buttons["Model: Global"].firstMatch.waitForExistence(timeout: 90), "no map")   // the website's map, in a frame (onemap.html)
         sleep(15); shot("10 one")
