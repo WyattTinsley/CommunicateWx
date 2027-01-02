@@ -48,7 +48,7 @@ const TYPE=["Dry","Rain","Snow","Sleet","Freezing rain"],TYPE_C=["","#3cae46","#
 let box,ver="";
 const load=async()=>{const s=document.querySelector('script[src^="app.js"]');ver=((s&&s.src||"").split("?v=")[1]||"");
   if(!document.querySelector("link[data-im]"))await new Promise(ok=>{const l=el("link",{rel:"stylesheet",href:"imap.css?v="+ver,"data-im":""});l.onload=l.onerror=ok;document.head.append(l)})};
-let emb=null,grab=false;          // emb: on another page (oneMap in app.js), told which map is on. The wheel scrolls that page until the map has been clicked
+let emb=null,grab=false,lone=false;          // lone: just this one hour, the others aren't loaded ahead. emb: on another page (oneMap in app.js), told which map is on. The wheel scrolls that page until the map has been clicked
 let srcUrl,EU=new Map();          // EU: the Europe entries of the models that have one, kept fresh by app.js
 return async(host,from,still,url,eu)=>{srcUrl=url;EU=eu||EU;emb=from&&from.embed||null;await load();if(!box)box=build(host);if(still())box.start(from);else box.stop();return box};
 
@@ -147,8 +147,9 @@ const canShow=m=>!!run&&(!M.keys||keyOf(m).length>0)&&run.hours.some(x=>spec(m).
 // Maps to list: the ones this run has numbers for; Simple view keeps to the everyday ones
 const canIn=(r,m)=>(!M.keys||keyOf(m).length>0)&&r.hours.some(x=>spec(m).a.every(g=>r.at[x][g]));
 function mapsOf(k=id){const m=entry(k),r=k===id?run:kin.get(k);if(!m||!r)return[];const all=[],seenM=new Set();for(const e of[m,m.alt,m.older])for(const p of(e&&e.params)||[])if(!seenM.has(p.id)&&!p.memof&&!/^d_/.test(p.id)&&(k===id?canShow(p.id):canIn(r,p.id))){seenM.add(p.id);all.push(k===id?p:{...p,mid:k})}return all}
+const EASY={snow_tot:"Total Snowfall",vort500:"Spin in the Air, 18,000 Feet Up"};      // Simple view's names for the two maps it adds to SIMPLE_MAPS (learn.js)
 function everyday(all){if(!isSimple())return all;const easy=SIMPLE_MAPS.map(([i,n])=>{const p=all.find(q=>q.id===i);return p&&{...p,label:n}}).filter(Boolean);
-  if(!easy.length)return all;for(const i of["snow_tot","vort500",map]){const p=all.find(q=>q.id===i);if(p&&!easy.some(q=>q.id===i))easy.push(p)}return easy}
+  if(!easy.length)return all;for(const i of["snow_tot","vort500",map]){const p=all.find(q=>q.id===i);if(p&&!easy.some(q=>q.id===i))easy.push({...p,label:EASY[i]||p.label})}return easy}
 const mapList=()=>everyday(mapsOf());
 // A model together with its KIN: one list of maps. kin: their newest runs, read once the map on screen is in
 const kin=new Map(),kinOf=()=>area||storm?[]:[fam(id),...Object.keys(KIN).filter(k=>fam(k)===fam(id)&&k!==fam(id))].filter(k=>mine(k));
@@ -421,7 +422,15 @@ const end=e=>{const q=ptr.get(e.pointerId);ptr.delete(e.pointerId);pd=0;if(!ptr.
 $.map.addEventListener("pointerup",end);$.map.addEventListener("pointercancel",end);$.map.addEventListener("pointerleave",()=>{if(!ptr.size)hide()});
 $.map.addEventListener("pointerdown",()=>{grab=true});$.map.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse")grab=false});
 $.map.addEventListener("wheel",e=>{if(!isCv(e)||emb&&!grab&&!e.ctrlKey&&!e.metaKey)return;e.preventDefault();zoomTo(...xy(e),Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.004))},{passive:false});
-function near(lo,la){let b=null,m=.35;for(const p of towns()){const d=Math.hypot((p[3]/100-lo)*Math.cos(la*.01745),p[2]/100-la);if(d<m){m=d;b=p}}return b?b[0]+", "+b[1]:Math.abs(la).toFixed(1)+(la<0?"°S, ":"°N, ")+Math.abs((lo+540)%360-180).toFixed(1)+((lo+540)%360-180>0?"°E":"°W")}
+// What to call a spot: a town only inside it (bigger towns reach further), otherwise how far and which way from the nearest one. {name, by: that town, when the spot is outside it}
+function where(lo,la){let b=null,m=.35;for(const p of towns()){const d=Math.hypot((p[3]/100-lo)*Math.cos(la*.01745),p[2]/100-la);if(d<m){m=d;b=p}}
+  if(!b)return{name:Math.abs(la).toFixed(1)+(la<0?"°S, ":"°N, ")+Math.abs((lo+540)%360-180).toFixed(1)+((lo+540)%360-180>0?"°E":"°W")};
+  const town=b[0]+", "+b[1],mi=m*69;if(mi<=2+.8*Math.sqrt(b[4]||1))return{name:town};
+  const way=["north","northeast","east","southeast","south","southwest","west","northwest"][(Math.round(Math.atan2((lo-b[3]/100)*Math.cos(la*.01745),la-b[2]/100)*4/Math.PI)+8)%8],by=`${Math.round(met?mi*1.609344:mi)} ${met?"km":"miles"} ${way} of ${town}`;return{name:by,by}}
+const near=(lo,la)=>where(lo,la).name;
+// The county of a US spot, from the National Weather Service; null at sea, outside the US or when it doesn't answer
+let counties=null;async function countyOf(lo,la){try{const r=await fetch(`https://api.weather.gov/points/${+la.toFixed(3)},${+wrap(lo).toFixed(3)}`);if(!r.ok)return null;const k=(((await r.json()).properties||{}).county||"").split("/").pop();if(!k)return null;
+  counties=counties||await fetch("counties.json?v="+ver).then(r=>r.ok?r.json():null).catch(()=>null);const n=counties&&counties[k];return n?n+(k.startsWith("DC")?"":", "+k.slice(0,2)):null}catch(e){return null}}
 function tip(x,y){hov=[x,y];const[lo,la]=ll(x,y),V=sideAt(x),v=V&&V.g&&!(X&&X.plain)?val(V.g,V.map,lo,la,V):null;if(v==null){hide();return}const t=$.tip,m=V.map,s=spec(m);
   t.replaceChildren(el("b",{text:rough(V)&&/^(wchill|wind10)/.test(m)?ROUGH:V.say?V.say(v):show(m,V.g,v,lo,la)}));if(X&&X.V2)t.append(el("div",{text:nameOf(V.id)}));
   for(const[l,n,k]of[["press","g_msl",v=>"Pressure "+Math.round(v)+" mb"],["frz","a_t2m",v=>"Temperature "+dg(v)],["hgt",s.h,v=>HGT[s.h][0].replace("heights","height")+" "+Math.round(v)+" dam"],["thk","k_thk",v=>"Thickness "+Math.round(v)+" dam"]]){const q=on.has(l)&&n!==s.f[0]&&at(V.g[n],lo,la,bsp);if(q!=null&&q!==false)t.append(el("div",{text:k(q)}))}
@@ -430,10 +439,11 @@ function hide(){hov=null;$.tip.hidden=true}
 
 // ---------------------------------------------------------------- chart for a clicked spot: 7 days of temperature and precipitation, or (Expert) the map on screen
 let CD=null,chartMap=false;
-async function setPin(lo,la,name){pin={lo,la,name:name||near(lo,la)};draw();$.pt.hidden=false;if(!$.snd.hidden)sounding();$.run.classList.remove("open");$.when.setAttribute("aria-expanded","false");await chartData()}
+const pinName=()=>{$.pn.replaceChildren(pin.name,...(pin.sub?[el("small",{text:pin.sub})]:[]))};
+async function setPin(lo,la,name){const at=name?{name}:where(lo,la),p=pin={lo,la,...at};if(at.by)countyOf(lo,la).then(c=>{if(c&&pin===p){p.name=c;p.sub=at.by;pinName()}});draw();$.pt.hidden=false;if(!$.snd.hidden)sounding();$.run.classList.remove("open");$.when.setAttribute("aria-expanded","false");await chartData()}
 const sets=()=>{const any=g=>run.hours.some(x=>has(x,g)),one=a=>a.find(any);return{t:id==="cwxnet"?null:one(["0_t2m","a_t2m"]),p:one(["0_ptype","b_ptype"])}};      // the 3 km models have small copies for this
 async function chartData(){if(!pin||!run)return;const n=++want2,p=pin,r=run,m=map,Q=sets(),own=!Q.t||(chartMap&&!isSimple()&&!/^(t2m|ptype|ptype_d)$/.test(m)),F=own?[...spec(m).f,...(/^ptype/.test(m)?["b_ptype"]:[])]:[Q.t,Q.p].filter(Boolean);
-  $.pn.textContent=p.name;$.ps.textContent="Loading the chart";$.pc.replaceChildren();CD=null;$.ty.hidden=own||!Q.p;$.cm.hidden=!Q.t||isSimple()||/^(t2m|ptype|ptype_d)$/.test(m);$.cm.replaceChildren(...[["Temperature and rain",false],[title1(m),true]].map(([t,v])=>btn(t,()=>{chartMap=v;chartData()},{"aria-pressed":String(own===v)})));
+  pinName();$.ps.textContent="Loading the chart";$.pc.replaceChildren();CD=null;$.ty.hidden=own||!Q.p;$.cm.hidden=!Q.t||isSimple()||/^(t2m|ptype|ptype_d)$/.test(m);$.cm.replaceChildren(...[["Temperature and rain",false],[title1(m),true]].map(([t,v])=>btn(t,()=>{chartMap=v;chartData()},{"aria-pressed":String(own===v)})));
   if(id==="cwxnet"&&/^(t2m|wchill|wind10)/.test(m)){$.ps.textContent="No chart for this model: its points are about 100 miles apart. Pick another model for a chart here.";return}
   const H=(own?hoursOf(m):r.hours).filter(x=>(own||x<=168)&&(x<=(r.locked??1e9)||hasPlus())&&F.slice(0,1).every(g=>has(x,g)));if(!H.length){$.ps.textContent="Nothing to chart for this run yet.";return}
   if(own&&H.reduce((a,x)=>a+F.reduce((b,g)=>b+(r.at[x][gn(g)]||[0,0,0])[2],0),0)>14e6){$.ps.textContent="This model is too detailed to chart every hour of this map. Pick Temperature and rain, or hover over the map hour by hour.";return}
@@ -445,7 +455,7 @@ async function chartData(){if(!pin||!run)return;const n=++want2,p=pin,r=run,m=ma
   catch(e){if(n===want2)$.ps.textContent="The chart did not load. Click the map to try again."}}
 function chart(){if(!CD||!pin||$.pt.hidden)return;const{D,snow,rain,own,m:cm}=CD,q=$.pc.clientWidth;if(!q||!D.length)return;const last=D[D.length-1].x,X1=Math.max(own?1:24,last),t=D.map(e=>e.t),a=Math.min(...t),b=Math.max(...t),r=Date.parse(CD.r.run+"Z"),base=own?190:108,tall=own?158:76;
   const say=v=>own?show(cm,{},v,0,0):dg(v),brief=v=>own?say(v).replace(/ (?!to).*$/,""):dg(v),all=Math.max(0,...((entry()||{}).all||[])),full=last>=Math.min(own?1e4:168,all),span=full?(own?"Whole run":last>=48?`Next ${Math.round(last/24)} days`:`Next ${last} hours`):`Through ${loc(new Date(r+last*36e5))} (${CD.r.locked!=null&&last>=CD.r.locked?"later days are in Plus":"the rest of this run is still coming in"})`;
-  $.ps.textContent=own?`${title1(cm)}. ${span}: highest ${say(b)}, lowest ${say(a)}.`:`${span}: high ${dg(b)}, low ${dg(a)}`+(rain==null?"":`, ${rainIn(rain)} of precipitation`)+(snow==null?"":`, ${snow<.1?"no":snowIn(snow)+" of"} snow${id==="nbm"?"":" (10:1)"}`)+".";
+  $.ps.textContent=own?`${title1(cm)}. ${span}: highest ${say(b)}, lowest ${say(a)}.`:`${span}: high ${dg(b)}, low ${dg(a)}`+(rain==null?"":`, ${rainIn(rain)} of precipitation`)+(snow==null?"":`, ${snow<.1?"no":snowIn(snow)+" of"} snow${id==="nbm"||isSimple()?"":" (10:1)"}`)+".";
   const X=x=>18+x*(q-36)/X1,Y=v=>base-(v-a)/Math.max(own?1e-6:8,b-a)*tall,m=Math.max(.1,...D.map(e=>e.a)),B=v=>v/m*62;let o="";
   const d0=new Date(r);d0.setHours(24,0,0,0);for(let d=new Date(d0),p=0;;){const x=(d-r)/36e5,e=Math.min(x,X1);if(X(e)-X(p)>=30)o+=`<text x="${(X(p)+X(e))/2}" y="228" text-anchor="middle">${new Date(r+(p+e)/2*36e5).toLocaleDateString([],{weekday:"short"})}</text>`;if(x>=X1)break;o+=`<line x1="${X(x)}" x2="${X(x)}" y1="16" y2="206" class="im-g"/>`;p=x;d.setDate(d.getDate()+1)}
   if(!own&&a<32&&b>32)o+=`<line x1="18" x2="${q-18}" y1="${Y(32)}" y2="${Y(32)}" stroke="#d90d66" stroke-dasharray="4 4"/><text x="20" y="${Y(32)-5}">${dg(32)}</text>`;
@@ -463,9 +473,13 @@ new MutationObserver(()=>{if($.pt.hidden&&!$.snd.hidden){$.snd.hidden=true;sndTe
 $.pc.onclick=e=>{if(!CD)return;const x=(e.clientX-$.pc.getBoundingClientRect().left-18)/($.pc.clientWidth-36)*Math.max(CD.own?1:24,CD.D[CD.D.length-1].x);stop();go(x)};
 
 // ---------------------------------------------------------------- controls
-const loc=d=>d.toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric"}),runName=t=>{if(!t)return"";const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8)));return t.slice(8)+"Z "+d.toLocaleDateString([],{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"})};
+const loc=d=>d.toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric"}),zRun=t=>{if(!t)return"";const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8)));return t.slice(8)+"Z "+d.toLocaleDateString([],{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"})},
+  // Simple view: the run's start on the visitor's own clock. The no-break space keeps "1 PM" together where the tools cut a run's name at its first space
+  runName=t=>{if(!t||!isSimple())return zRun(t);const d=new Date(Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10)));return d.toLocaleTimeString([],{hour:"numeric"}).replace(/\s/g,"\u00a0")+" "+d.toLocaleDateString([],{weekday:"short",month:"short",day:"numeric"})},
+  // "in 3 hours", "in 2 days", "5 hours ago"
+  away=ms=>{const h=Math.round((ms-Date.now())/36e5),a=Math.abs(h),n=a<36?a:Math.round(a/24),t=`${n} ${a<36?"hour":"day"}${n===1?"":"s"}`;return!h?"About now":h>0?"In "+t:t+" ago"};
 const nameOf=i=>({ifs:"Euro (ECMWF)"}[i=fam(i)]||((M.models||[]).find(m=>m.id===i)||{}).name||(ONLY[i]||[])[1]||i);
-function labels(){const H=hoursOf(),i=H.indexOf(f);$.hr.max=Math.max(1,H.length-1);$.hr.value=Math.max(0,i);if(!run)return;const d=mapDay(map,run.run,f)||loc(vt(f));$.when.replaceChildren(d,el("small",{},"Hour "+f,...(isSimple()?[]:[ico(DOWN,14)])));$.hr.setAttribute("aria-valuetext",d);runPanel()}
+function labels(){const H=hoursOf(),i=H.indexOf(f);$.hr.max=Math.max(1,H.length-1);$.hr.value=Math.max(0,i);if(!run)return;const d=mapDay(map,run.run,f)||loc(vt(f));$.when.replaceChildren(d,el("small",{},...(isSimple()?[mapDay(map,run.run,f)?"":away(+vt(f))]:["Hour "+f,ico(DOWN,14)])));$.hr.setAttribute("aria-valuetext",d);runPanel()}
 function title(){if(!V)return;if(X&&X.title){X.title();return}$.h.textContent=title1(V.map);$.sub.textContent=`${nameOf(V.id)}, ${runName(V.tag)} run`+(isSimple()||mapDay(V.map,run.run,V.f)?"":`. Valid ${vt(V.f).toISOString().slice(11,13)}Z`);if(V.map==="lows")$.sub.append(el("span",{class:"im-lowk"},...FAMS.map(([n,c])=>{const b=el("b");b.style.background=c;return el("i",{},b,n)}),"Each mark is one member's low, 1010 mb or deeper."))}
 const layerSets=(l,m)=>({press:["g_msl"],hl:["g_msl"],hgt:[spec(m).h],thk:["k_thk"],frz:["a_t2m"],wind:spec(m).w}[l]||[]);
 const fields=(m=map)=>[...new Set([...spec(m).all,...[...on].flatMap(l=>layerSets(l,m))])];
@@ -485,7 +499,7 @@ const edges=()=>run&&run.nh&&!area?LIM_NH:LIM[area];
 function follow(g,st){if(!st){if(mid0){mid0=null;lim=edges();view(home)}else{const l=edges();if(l!==lim){lim=l;clampS()}}return}const lo=g.west+g.dx*(g.W-1)/2,la=g.north-g.dy*(g.H-1)/2,k=run.id+st;
   if(!mid0||mid0.k!==k){lim=[lo-70,lo+70,-60,65];view([lo,la,g.dx*g.W*.8])}else{lim=[lo-70,lo+70,-60,65];S.x+=mx(lo)-mx(mid0.lo);S.y+=my(la)-my(mid0.la);clampS()}mid0={k,lo,la}}
 // Get the hours after this one ready. The 3 km models are big, so only a few hours ahead until someone presses Play.
-async function preload(){if(!V)return;const H=hoursOf(),i=H.indexOf(f),fs=fields(),per=Object.values(V.g).reduce((a,g)=>a+(g?g.v.length*2+(g.nh?g.nh.v.length*2:0):0),0),n=Math.min(per>2.5e6&&!timer?3:999,Math.floor(ROOM*.7/per)),q=[...H.slice(i+1),...H.slice(0,i)].slice(0,n),big=per>2.5e6||n<H.length-1,me=run.tag+run.id+storm+map+fs+H.length+far+(run.nh?run.nh.v:"")+!!timer+(big?f:"");
+async function preload(){if(!V||lone)return;const H=hoursOf(),i=H.indexOf(f),fs=fields(),per=Object.values(V.g).reduce((a,g)=>a+(g?g.v.length*2+(g.nh?g.nh.v.length*2:0):0),0),n=Math.min(per>2.5e6&&!timer?3:999,Math.floor(ROOM*.7/per)),q=[...H.slice(i+1),...H.slice(0,i)].slice(0,n),big=per>2.5e6||n<H.length-1,me=run.tag+run.id+storm+map+fs+H.length+far+(run.nh?run.nh.v:"")+!!timer+(big?f:"");
   if(preload.k===me)return;preload.k=me;const work=async()=>{while(q.length&&active&&preload.k===me){await need(q.shift(),fs).catch(()=>{});marks()}};await Promise.all([work(),work(),work(),work()])}
 function go(x){const H=hoursOf();if(!H.length)return;f=H.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a);return refresh()}
 function step(d){const H=hoursOf();if(!H.length)return;return go(H[(H.indexOf(f)+d+H.length)%H.length])}
@@ -503,7 +517,7 @@ function keyBar(){const q=$.key.clientWidth;if(!q||!run)return;$.key.dataset.m=i
 let hoursKey="";
 function runPanel(){$.run.hidden=!run||isSimple();if(!run)return;
   const m=entry(),all=m&&m.tag===tag&&m.all&&m.all.length?[...m.all].sort((a,b)=>a-b):run.hours,end=all[all.length-1],last=run.hours[run.hours.length-1],done=last>=end&&run.hours.length>=all.length-1,have=new Set(hoursOf());
-  for(const p of[$.prog,$.prog2]){p.textContent=done?`All ${end} hours are in`:`Coming in: ${run.hours.length} of ${all.length} hours`}
+  for(const p of[$.prog,$.prog2]){const long=h=>h<72?h+" hours":Math.round(h/24)+" days";p.textContent=isSimple()?done?`Forecast goes out ${long(end)}`:`Still coming in: ${long(last)} of ${long(end)} so far`:done?`All ${end} hours are in`:`Coming in: ${run.hours.length} of ${all.length} hours`}
   $.runh.querySelector(".im-n").textContent=`${last}/${end}`;$.rname.textContent=`${nameOf(id)} ${runName(tag)} run`;$.rwhen.replaceChildren(el("b",{text:`(+${f} hr) `}),mapDay(map,run.run,f)||loc(vt(f)));
   const k=[id,area,tag,storm,map,all.length,have.size].join();if(k!==hoursKey){hoursKey=k;$.eun.replaceChildren(...(["ifs","eps"].includes(id)?[euroNote()]:[]));
     $.hrs.replaceChildren(...[...new Set([...all,...have])].sort((a,b)=>a-b).map(x=>{const b=btn(String(x).padStart(3,"0"),()=>{stop();go(x)},{"data-f":x,title:have.has(x)?mapDay(map,run.run,x)||loc(vt(x)):"Not out yet"});b.disabled=!have.has(x);return b}))}
@@ -523,7 +537,7 @@ function maps(){const F=familyMaps(),L=everyday(F),easy=isSimple(),find=$.mapq.v
   $.mapsel.replaceChildren(...bySection(L).map(([s,l])=>el("optgroup",{label:short(s)},...l.map(p=>{const o=el("option",{value:p.id,text:p.label});o.selected=p.id===map;return o}))));
   $.root.classList.toggle("im-expert",!easy);
   // phones: the maps people open most, one tap each; everything else is in the menu under them
-  $.chips.replaceChildren(...[["ptype","Precip type"],["t2m","Temperature"],["qpf_tot","Total precip"],["snow_tot","Snowfall"],["refc","Radar"],["gust","Gusts"],["z500","500 mb"]].filter(([i])=>L.some(p=>p.id===i)).map(([i,t])=>btn(t,()=>choose(L.find(p=>p.id===i)),{"aria-pressed":String(i===map)})));const n=F.length;$.more.hidden=!easy||n<=L.length;$.more.replaceChildren("Simple view shows the most-used maps. ",btn(`Show all ${n} maps (Expert view)`,()=>{stop();setMode("expert")},{class:"im-link"}))}
+  $.chips.replaceChildren(...(easy?[["ptype","Rain or snow"],["t2m","Temperature"],["qpf_tot","Total rain"],["snow_tot","Snowfall"],["refc","Future radar"],["gust","Wind gusts"],["z500","Pattern"]]:[["ptype","Precip type"],["t2m","Temperature"],["qpf_tot","Total precip"],["snow_tot","Snowfall"],["refc","Radar"],["gust","Gusts"],["z500","500 mb"]]).filter(([i])=>L.some(p=>p.id===i)).map(([i,t])=>btn(t,()=>choose(L.find(p=>p.id===i)),{"aria-pressed":String(i===map)})));const n=F.length;$.more.hidden=!easy||n<=L.length;$.more.replaceChildren("Simple view shows the most-used maps. ",btn(`Show all ${n} maps (Expert view)`,()=>{stop();setMode("expert")},{class:"im-link"}))}
 const short=s=>s.replace(/^Surface › /,""),bySection=L=>{const by=new Map();for(const p of[...L].sort((a,b)=>(b.id==="ptype")-(a.id==="ptype"))){const s=sectionOf(p.group)[0];by.set(s,[...(by.get(s)||[]),p])}return[...by].sort((a,b)=>{const i=x=>{const j=SECTIONS.findIndex(y=>y[0]===x[0]);return j<0?99:j};return i(a)-i(b)})};
 $.mapq.oninput=maps;$.mapsel.onchange=()=>choose(everyday(familyMaps()).find(p=>p.id===$.mapsel.value));
 function regions(){const m=entry(),st=m&&run?(m.regions||[]).filter(r=>/^tc/.test(r.id)&&run.hours.some(x=>Object.keys(run.at[x]).some(k=>k.endsWith("@"+r.id)))):[],o=(v,t,on)=>{const x=el("option",{value:v,text:t});x.selected=on;return x};$.areaT.textContent=st.length?"Storm":"Region";
@@ -531,7 +545,7 @@ function regions(){const m=entry(),st=m&&run?(m.regions||[]).filter(r=>/^tc/.tes
   const mine=o("","Your view",!spot),grp=(a,V,t)=>el("optgroup",{label:t},...Object.keys(V).map(n=>o(a+"|"+n,n,a===area&&n===spot)));mine.hidden=true;
   if(goesFar(id)&&!area)return $.area.replaceChildren(mine,grp("",VIEWS,"US"),...(Object.keys(VIEWS_ST).length?[grp("",VIEWS_ST,"States")]:[]),grp("",VIEWS_CA,"Canada"),...(run&&run.nh?[grp(areaIds("ak").includes(id)?"ak":"",VIEWS_AK,"Alaska and Hawaii"),(()=>{const g=grp("",VIEWS_NH,"Hemisphere");g.prepend(o("pole|","Northern Hemisphere, from above",toolOn==="pole"));return g})(),grp(areaIds("eu").includes(id)?"eu":"",VIEWS_EU,"Europe")]:[]));
   $.area.replaceChildren(mine,grp("",VIEWS,"US"),...(Object.keys(VIEWS_ST).length?[grp("",VIEWS_ST,"States")]:[]),grp("",VIEWS_CA,"Canada"),...(areaIds("ak").length?[grp("ak",VIEWS_AK,"Alaska and Hawaii")]:[]),...(areaIds("eu").length?[grp("eu",VIEWS_EU,"Europe")]:[]))}
-function ui(){modelMenu();starred();maps();regions();runPanel();for(const i of $.lays.querySelectorAll("input")){const l=i.dataset.l;i.checked=on.has(l);i.parentElement.hidden=isSimple()&&!PLAIN.includes(l)||!canLayer(l);if(l==="hgt")i.nextSibling.textContent=HGT[spec().h][0]}$.map.classList.toggle("dk",on.has("dark"));
+function ui(){modelMenu();starred();maps();regions();runPanel();for(const i of $.lays.querySelectorAll("input")){const l=i.dataset.l;i.checked=on.has(l);i.parentElement.hidden=isSimple()&&!PLAIN.includes(l)||!canLayer(l);if(l==="hgt")i.nextSibling.textContent=isSimple()?"Upper-air height lines":HGT[spec().h][0]}$.map.classList.toggle("dk",on.has("dark"));
   const newest=tags()[0];$.runs.replaceChildren(...tags().filter(t=>!none.has(area+id+t)).map(t=>{const o=el("option",{value:t,text:runName(t).replace(/ \w+,/,""),title:t===newest?"Newest run":""});o.selected=t===tag;return o}));$.runs.disabled=!run;hash()}
 const hash=()=>{if(emb){if(active)emb(id,map,V&&V.map===map&&V.id===id?V.f:null,tag);return}if(active)history.replaceState(null,"",`#interactive/${id}/${map}${area?"/"+area:""}`)};
 function setMap(m){map=m;on=new Set([...spec(m).on,...["county","dark"].filter(l=>on.has(l))])}
@@ -575,7 +589,7 @@ async function copyLink(){pop("");const u=linkTo();if(matchMedia("(pointer:coars
 async function drawing(){if(!V||!$.key.firstChild)throw Error("no map");const c=document.createElement("canvas"),W=$.base.width,H=$.base.height,q=Math.max(1,W/1100),A=Math.round(64*q),B=Math.round(56*q),x=c.getContext("2d");c.width=W;c.height=A+H+B;
   const s=$.key.firstChild.cloneNode(true),kw=+s.getAttribute("width");s.setAttribute("xmlns","http://www.w3.org/2000/svg");s.setAttribute("viewBox",`0 0 ${kw} 36`);s.insertAdjacentHTML("afterbegin","<style>text{font:600 12.5px Arial,sans-serif;fill:#10233a}</style>");const im=new Image();im.src="data:image/svg+xml,"+encodeURIComponent(s.outerHTML);await im.decode();
   x.fillStyle="#fff";x.fillRect(0,0,W,c.height);gliding=false;base();paint();if(X&&X.paint)X.paint();const sh=X&&X.sheet&&X.sheet();if(sh){const z=Math.min(W/sh.width,H/sh.height);x.drawImage(sh,(W-sh.width*z)/2,A,sh.width*z,sh.height*z)}else{for(const k of["base","gl","pic","wind"])x.drawImage($[k],0,A);bare=true;over();bare=false;x.drawImage($.over,0,A)}if(X&&X.V2){x.fillStyle="#10233a";x.fillRect(X.cut()*dpr-2,A,4,H)}
-  x.fillStyle="#10233a";x.textBaseline="middle";x.font=`700 ${26*q}px "Barlow Condensed",Arial,sans-serif`;x.fillText(X&&X.name?X.name():title1(V.map),18*q,24*q);x.font=`${15*q}px Barlow,Arial,sans-serif`;x.fillText(`${X&&X.about?X.about():`${nameOf(V.id)}, ${runName(V.tag)} run`}, valid ${mapDay(V.map,run.run,V.f)||loc(vt(V.f))} (hour ${V.f})`,18*q,48*q);
+  x.fillStyle="#10233a";x.textBaseline="middle";x.font=`700 ${26*q}px "Barlow Condensed",Arial,sans-serif`;x.fillText(X&&X.name?X.name():title1(V.map),18*q,24*q);x.font=`${15*q}px Barlow,Arial,sans-serif`;x.fillText(`${X&&X.about?X.about():`${nameOf(V.id)}, ${zRun(V.tag)} run`}, valid ${mapDay(V.map,run.run,V.f)||loc(vt(V.f))} (hour ${V.f})`,18*q,48*q);
   x.textAlign="right";x.font=`700 ${20*q}px "Barlow Condensed",Arial,sans-serif`;x.fillText("communicatewx.com",W-18*q,32*q);const z=Math.min((W-36*q)/kw,(B-12*q)/36);x.drawImage(im,18*q,A+H+9*q,kw*z,36*z);draw();
   return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error("picture")),"image/png"))}
 // The map alone as a small picture, once it is drawn: the home page's Models button, and the tall forecast card (forecast.js)
@@ -610,7 +624,7 @@ async function borders(a){if(G["ask"+a])return;G["ask"+a]=1;try{const b=await j(
   try{const b=await j("base");for(const k of["land","lakes","states","coast"])G[k]=path(b[k]);G.land.addPath(path(b.us));draw()}catch(e){console.error("borders",e)}
   (async()=>{for(const s of[0,3,10,30]){await new Promise(r=>setTimeout(r,s*1e3));try{places=await loadPlaces();break}catch(e){console.warn("towns",e)}}if(places.length){stateViews();draw()}})();      // the towns, tried again if they don't load
   try{const m=await j("more");G.counties=path(m.counties);G.ponds=path(m.ponds);draw()}catch(e){}})();
-const page={shot,model:()=>picked?id:null,area:()=>area,on:()=>id,lists:()=>{if(active)ui()},start(o={}){active=true;if(o.fresh)V=null;picked=false;$.root.hidden=false;
+const page={shot,model:()=>picked?id:null,area:()=>area,on:()=>id,lists:()=>{if(active)ui()},start(o={}){active=true;lone=!!o.only;if(o.fresh)V=null;picked=false;$.root.hidden=false;
     // a link to a model or area that only this map has: its list comes first
     const own=ONLY[o.model],far=own?own[0]:o.area;if(far&&!o.ready&&!(far==="eu"&&EU.has(o.model))){msg("Loading the map");allMore(1).then(()=>{if(active)page.start({...o,area:far,ready:1})});return}
     allMore().then(()=>{if(active){modelMenu();regions()}});

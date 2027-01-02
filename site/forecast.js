@@ -117,7 +117,7 @@ async function forecastPage(){
     const ns="http://www.w3.org/2000/svg",el=(n,a,txt)=>{const e=document.createElementNS(ns,n);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e};
     // New look: the bigger graph from the Final mockup (shaded temperature line, bubbles every 6 hours, rounded chance bars, day lines)
     let graph;{
-      const ph=isPhone(),W2=ph?344:1000,H2=ph?210:230,L2=ph?28:40,R2=ph?14:16,T2=30,B2=28,pw2=W2-L2-R2,ph2=H2-T2-B2,n=rows.length,X2=i=>L2+pw2*(i+.5)/n,bw=Math.max(4,pw2/n*.62);
+      const ph=isPhone(),side=!ph&&innerWidth>=1100,W2=ph?344:side?700:1000,H2=ph?210:side?440:230,L2=ph?28:40,R2=ph?14:16,T2=30,B2=28,pw2=W2-L2-R2,ph2=H2-T2-B2,n=rows.length,X2=i=>L2+pw2*(i+.5)/n,bw=Math.max(4,pw2/n*.62);
       let lo2=Math.floor((Math.min(...ts)-3)/10)*10,hi2=Math.ceil((Math.max(...ts)+3)/10)*10;if(hi2-lo2<20)hi2=lo2+20;
       const Y2=v=>T2+(hi2-v)/(hi2-lo2)*ph2*.78,base=T2+ph2;
       const g=el("svg",{viewBox:`0 0 ${W2} ${H2}`,class:"hr-graph nl-hrsvg",role:"img","aria-label":"Temperature and chance of precipitation for the next 48 hours"});
@@ -150,9 +150,8 @@ async function forecastPage(){
         h("span",{class:"hr-ch"+(r.ch>=50?" hi":""),text:(r.ch<5?"<5":r.ch)+"%"}),
         h("span",{class:"hr-w",text:r.W==null?"":r.W<1?"Calm":`${dir(r.wd)} ${Math.round(r.W)} mph`})]);
       list.append(row,det);if(i>=12)det.classList.add("hr-more")});
-    const sec=h("section",{class:"wk hourly",id:"hourly"},[h("h2",{text:"Hourly"}),h("p",{class:"note",text:"Hour by hour from the newest model that covers each hour. Temperatures follow the highs and lows of CommunicateWeather One where it covers the day. The chance of precipitation comes from about 150 ensemble runs (and the HRRR and RRFS for the first 18 hours). Tap an hour for more."}),graph,list]);
-    sec._rows=rows;
-    sec.append(h("button",{class:"hv-open",text:`All ${rows.length} hours →`,onclick:openHourly}));graph.addEventListener("click",openHourly);
+    const sec=h("section",{class:"wk hourly",id:"hourly"},[h("h2",{text:"Hourly"}),h("p",{class:"note",text:"Hour by hour from the newest model that covers each hour. Temperatures follow the highs and lows of CommunicateWeather One where it covers the day. The chance of precipitation comes from about 150 ensemble runs (and the HRRR and RRFS for the first 18 hours). Tap an hour for more."}),h("div",{class:"hr-two"},[graph,h("div",{},[list,h("button",{class:"hv-open",text:`All ${rows.length} hours →`,onclick:openHourly})])])]);
+    sec._rows=rows;graph.addEventListener("click",openHourly);
     return sec}
   // ---- All 48 hours page (Final phone mockup): back button, graph card, day buttons, one card per hour (tap for details)
   function hourlyPage(rows,a,tz){
@@ -220,7 +219,9 @@ async function forecastPage(){
     days.forEach(d=>{if(d.es.length>=20)d.snE=pct(d.es,.5)});
     // turn each day into words
     const outdoor=[];
-    const LOS=days.slice(0,7).map(d=>d.lo).filter(v=>v!=null),HIS=days.slice(0,7).map(d=>d.hi).filter(v=>v!=null),wkLo=Math.min(...LOS,...HIS),wkHi=Math.max(...HIS),at=v=>(v-wkLo)/Math.max(1,wkHi-wkLo)*100;   // the week's range, for the bar on each day
+    const LOS=days.slice(0,7).map(d=>d.lo).filter(v=>v!=null),HIS=days.slice(0,7).map(d=>d.hi).filter(v=>v!=null),wkLo=Math.min(...LOS,...HIS),wkHi=Math.max(...HIS),at=v=>(v-wkLo)/Math.max(1,wkHi-wkLo)*100,
+      warm=v=>[[20,"#9db4ff"],[32,"#8fd0ff"],[45,"#8fe3dc"],[55,"#b9e59a"],[65,"#ffe27a"],[75,"#ffc061"],[90,"#ff8f6b"]].reduce((a,c)=>Math.abs(c[0]-v)<Math.abs(a[0]-v)?c:a)[1],
+      bar=(lo,hi)=>{const a=lo==null?hi:Math.min(lo,hi),b=lo==null?hi:Math.max(lo,hi);return h("div",{class:"dbar","aria-hidden":"true"},[h("i",{style:`--l:${at(a)}%;--w:${at(b)-at(a)}%;background:linear-gradient(90deg,${warm(a)},${warm((a+b)/2)},${warm(b)})`},[lo==null?null:h("span",{text:Math.round(a)+"°"}),h("span",{text:Math.round(b)+"°"})])])};   // the week's range, for the bar on each day
     const cards=days.map((d,di)=>{const x=d,dd=d.use;if(!dd.length)return null;
       const hi=d.hi,lo=d.lo,hiR=[Math.min(...dd.map(z=>z.hi)),Math.max(...dd.map(z=>z.hi))];
       const q=d.q,sv=dd.filter(z=>z.s!=null),sn=d.sn,zr=med(dd.map(z=>z.z||0)),cl=med(dd.map(z=>z.c).filter(v=>v!=null));
@@ -258,7 +259,7 @@ async function forecastPage(){
       if(!why.length&&di>=5)why.push("This far out, trust the general idea more than the exact numbers.");
       return h("article",{class:"dcard"},[h("div",{class:"dtop"},[h("div",{},[h("h3",{text:d.label}),h("div",{class:"dsub",text:d.full})]),h("span",{class:"conf c"+conf[0],title:"How much the models and ensemble runs agree",text:conf+" confidence"})]),
         h("div",{class:"dmain"},[h("span",{class:"dico","aria-hidden":"true"},[wxi(icon)]),h("div",{},[h("div",{class:"dkind",text:kind}),h("div",{class:"dtemp",title:`High ${Math.round(hi)}°, then ${lo==null?"":Math.round(lo)+"° "}low ${di===0?"tonight":d.label.replace(/^Tomorrow$/,"tomorrow")+" night"}`},[h("b",{class:"hi",text:Math.round(hi)+"°"}),h("span",{text:" / "}),h("b",{class:"lo",text:lo==null?"–":Math.round(lo)+"°"}),h("small",{class:"dlo",text:di===0?" low tonight":" low "+(di===1?"tomorrow":d.label)+" night"})])]),
-          h("span",{class:"drain",text:chance>=.1?Math.round(chance*100)+"%":"Dry",title:"Chance of rain or snow"}),lo==null?h("div",{class:"dbar"}):h("div",{class:"dbar","aria-hidden":"true"},h("i",{style:`left:${at(Math.min(lo,hi))}%;width:${Math.max(3,at(hi)-at(Math.min(lo,hi)))}%`})),
+          h("span",{class:"drain",text:chance>=.1?Math.round(chance*100)+"%":"Dry",title:"Chance of rain or snow"}),bar(lo,hi),
           h("button",{class:"dmore",type:"button","aria-expanded":"false","aria-label":"Details for "+d.label,text:"▾"})]),
         ...lines.map(t=>h("p",{text:t})),why.length?h("p",{class:"why"},[h("b",{text:"What could change: "}),why.join(" ")]):null])}).filter(Boolean);
     // week headline + trend from the last two ensemble runs

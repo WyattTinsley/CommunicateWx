@@ -240,13 +240,14 @@ const SRC_URL={cwxai:"cwone.html#about",cwxhr:"cwone.html#short",cwxaiens:"cwone
   geps:"https://eccc-msc.github.io/open-data/msc-data/nwp_geps/readme_geps_en/",reps:"https://eccc-msc.github.io/open-data/msc-data/nwp_reps/readme_reps_en/",
   ukmo:"https://registry.opendata.aws/met-office-global-deterministic/",gfswave:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gfssat:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",gfsplus:"https://registry.opendata.aws/noaa-gfs-bdp-pds/",ifsplus:"https://www.ecmwf.int/en/forecasts/datasets/open-data",rrfsplus:"https://nomads.ncep.noaa.gov/",refs:"https://nomads.ncep.noaa.gov/",hafs:"https://registry.opendata.aws/noaa-nws-hafs-pds/",hafsb:"https://registry.opendata.aws/noaa-nws-hafs-pds/"};
 const srcUrl=id=>SRC_URL[id]||"https://registry.opendata.aws/noaa-gfs-bdp-pds/";
+const runAt=t=>/^\d{10}$/.test(t||"")?Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8)):null;      // a run's name as a time
 async function models(){
   const MS=M.models||[],EU=new Map(),euLoad=async id=>{const L=await euGet(id),e=L&&L.models&&L.models[0];if(e&&(e.params||[]).length&&e.nh)EU.set(id,{...e,area:"eu"});return EU.get(id)};
   if(!MS.length){app.append(h("h1",{text:"Models"}),h("p",{class:"note",text:"The model maps didn't load. Try again in a minute."}));return}
   const hp=decodeURIComponent(location.hash.slice(1)).split("/");if(hp[0]==="classic")hp.shift();
   if(isEu(hp[1])&&EU_IDS.includes(hp[0])||hp[0]==="interactive"&&hp[3]==="eu")await Promise.all(EU_IDS.map(euLoad));
   addEventListener("hashchange",()=>{const id=decodeURIComponent(location.hash.slice(1)).split("/")[0];if(id&&(id==="interactive"||id==="classic"||MS.some(x=>x.id===id)))location.reload()});   // a pasted map link opens it
-  const runAt=t=>/^\d{10}$/.test(t||"")?Date.UTC(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8),+t.slice(8)):null,hour=x=>+(/^f(\d+)$/.exec(x||"")||[])[1];
+  const hour=x=>+(/^f(\d+)$/.exec(x||"")||[])[1];
   const box=h("div",{class:"imbox"}),bar=()=>document.documentElement.style.setProperty("--bar",Math.round(box.getBoundingClientRect().top+scrollY)+"px");let map=null,o;
   app.append(h("h1",{text:"Models"}),box);document.documentElement.classList.add("im-on");new ResizeObserver(bar).observe(document.querySelector(".top"));addEventListener("resize",bar);bar();
   if(hp[0]==="interactive"){const t=runAt(hp[5]),F=hour(hp[4]);o={model:hp[1]||"gfs",map:hp[2]||"ptype",when:t&&F>=0?t+F*36e5:Date.now(),run:t?hp[5]:null,area:/^(eu|ak)$/.test(hp[3]||"")?hp[3]:"",tool:hp[6]}}
@@ -829,6 +830,18 @@ async function oneMap(host,map,told=()=>{}){
   await get();await imLoad();const box=await window.openInteractive(host,{model:"cwxai",map,when:Date.now()+12*36e5,embed:told},()=>true,src);
   setInterval(()=>{if(!document.hidden)get().then(()=>box.lists()).catch(()=>{})},3e5);
   return map=>box.start({model:"cwxai",map})}
+// The top of Home: our model's rain and snow map, then the same hour on the GFS and the Euro. They are pictures of the page's one interactive map, taken
+// before it turns to the visitor's own pick. The hour is the next 7 AM, 1 PM, 7 PM or 1 AM Eastern at least 12 hours out, which every model has and is free in ours.
+async function homeThree(host){
+  const at=Math.ceil((Date.now()+12*36e5)/216e5)*216e5,when=new Date(at).toLocaleString([],{weekday:"long",month:"short",day:"numeric",hour:"numeric"}),hero=document.getElementById("cwmMap"),row=document.getElementById("cwmThree"),ids=["cwxai","gfs","ifs"].filter(k=>(M.models||[]).some(m=>m.id===k));
+  let map=null,got=0,now=[];
+  for(const id of ids)try{const o={model:id,map:"ptype",when:at,place:"conus",only:1};if(map)map.start(o);else map=await window.openInteractive(host,{...o,embed:(...a)=>now=a},()=>true,()=>"about.html");
+    const u=await map.shot(),[m,p,f,tag]=now;if(!u)break;if(m!==id||p!=="ptype"||f==null||runAt(tag)+f*36e5!==at)continue;      // never another model's picture, or another hour's
+    const link=`models.html#interactive/${id}/ptype/us/f${f}/${tag}`,pic=()=>h("img",{src:u,alt:`Rain, snow or ice on ${when}, from ${id==="cwxai"?"CommunicateWeather One":id==="gfs"?"the GFS":"the Euro"}`}),a=row.querySelector(`[data-m=${id}]`);
+    a.href=link;a.firstElementChild.replaceChildren(pic());got++;if(id==="cwxai"){hero.href=link;hero.querySelector(".cwm-n").replaceWith(pic());document.getElementById("cwmWhen").textContent="CommunicateWeather One, "+when}}
+  catch(e){console.warn("home map:",id,e.message)}
+  const n=hero.querySelector(".cwm-n");if(n)n.textContent="The map didn't load. Open it on the Models page.";
+  row.querySelectorAll("a").forEach(a=>a.hidden=!a.querySelector("img"));row.hidden=got<2;document.getElementById("cwmHour").textContent=when+". ";return map}
 // The home page's map: the visitor's starred maps and a few favorites as buttons, all on one interactive map.
 // hasIn: what a model's numbers cover besides the US ("nh" the hemisphere, "mem" every ensemble member), from scripts/pack.py
 const hasIn=(id,k)=>{const m=((M&&M.models)||[]).find(x=>x.id===id);return!!m&&[m,m.live,m.alt,m.older].some(e=>e&&(e.has||[]).includes(k))};
@@ -844,7 +857,7 @@ async function homeMap(){const box=document.getElementById("latest"),row=documen
     row.replaceChildren(...mine.map(x=>h("span",{class:"lp-mine"},[h("button",{type:"button","data-k":x.m+x3(x),text:x.t,onclick(){show(x)}}),
       h("button",{class:"lp-x",type:"button",text:"✕","aria-label":`Remove ${x.t} from your maps`,title:"Remove",onclick(){saveFavs(favs().filter(y=>y.k!==x.k));list()}})])),...pick.map(x=>h("button",{type:"button","data-k":x.m+x3(x),text:x.t,onclick(){show(x)}})));mark();return[...mine,...pick]};
   const first=list()[0];if(!first){host.hidden=go.hidden=true;return}show(first);
-  try{await imLoad();const x=cur;map=await window.openInteractive(host,{...opt(x),embed:()=>{}},()=>true,()=>"about.html");document.getElementById("lmSay")?.remove();if(cur!==x)map.start(opt(cur));
+  try{await imLoad();const x=cur;host.classList.add("lm-wait");await homeThree(host).catch(e=>console.warn("home models:",e.message));map=await window.openInteractive(host,{...opt(cur||x),embed:()=>{}},()=>true,()=>"about.html");host.classList.remove("lm-wait");document.getElementById("lmSay")?.remove();
     setInterval(()=>{if(!document.hidden)loadManifest().then(m=>{M=m;map.lists()}).catch(()=>{})},3e5);
     const u=await map.shot();if(u)document.getElementById("htModels")?.replaceChildren(h("img",{src:u,alt:""}))}
   catch(e){console.warn("home map:",e.message);host.hidden=go.hidden=true}}
@@ -937,7 +950,7 @@ async function init(){
   shell();legalFoot();phoneTabs();nlInit();applyPhone();unitsWatch();almWatch();
   if(D.page==="home"){document.getElementById("tick").remove();
     nlHome();
-    homeNew();
+    homeNew();document.querySelectorAll(".cwm-s i").forEach(i=>i.style.width=i.dataset.w+"%");
     photoFallback(".homefoot .photo");
     const sky=document.getElementById("heroSky"),cap=document.getElementById("heroCap");      // live satellite hero, refreshed every 10 min
     if(sky){let looping=false;const G="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/",upd=()=>{if(looping)return;const q="?t="+Math.floor(Date.now()/600000);   // the page already loads the newest picture (NOAA sends no-cache), so only refresh from the next 10 min on
