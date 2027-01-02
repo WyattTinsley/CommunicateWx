@@ -44,7 +44,9 @@ _X = object()
 MAPS = {"t2m": ["a_t2m"], "ptype": ["b_ptype", "g_msl", "k_thk"], "ptype_d": ["b_ptype", "g_msl", "k_thk"], "snow_tot": ["c_snow"], "qpf_tot": ["d_rain"], "gust": ["e_gust"],
         "mslp": ["g_msl"], "wind10": ["i_u", "j_v"], "z500": ["h_z500"], "vort500": ["f_vort", "h_z500", "w_u500", "w_v500"], "jet250": ["w_u250", "w_v250"],
         "shear6": ["w_ushr6", "w_vshr6"], "tcwind": ["i_u", "j_v", "g_msl"], "wave_h": [_X, "i_u", "j_v"], "mslp_anom": [_X, "g_msl"], "z500_anom": [_X, "h_z500"],
-        "vort700": [_X, "l_z700", "w_u700", "w_v700"], "vort850": [_X, "m_z850", "w_u850", "w_v850"]}
+        "vort700": [_X, "l_z700", "w_u700", "w_v700"], "vort850": [_X, "m_z850", "w_u850", "w_v850"],
+        "wind500": ["w_u500", "w_v500", "h_z500"], "wind700": ["w_u700", "w_v700", "l_z700"], "wind850": ["w_u850", "w_v850", "m_z850"], "z12": [_X, "h_z500"],
+        "z500_sd": [_X, "h_z500"], "mslp_sd": [_X, "g_msl"], "the2": [_X, "g_msl", "i_u", "j_v"]}
 
 # The 3 km models have about 15 times more points than the global ones. Their 7-day chart reads these small copies (every third
 # point) instead, and their pressure, height and thickness are smoothed and thinned, which also keeps the lines clean.
@@ -68,7 +70,7 @@ def far_ids(params, more=()):
 
 def names(pid):
     """The numbers a map's colours come from: one set, or the two parts of a wind."""
-    n = ["x_" + pid if g is _X else g for g in MAPS.get(pid, [_X])]; return n[:2] if n[0] in ("i_u", "w_u250", "w_ushr6") else n[:1]
+    n = ["x_" + pid if g is _X else g for g in MAPS.get(pid, [_X])]; return n[:2] if n[0] == "i_u" or n[0].startswith("w_u") else n[:1]
 
 def maps_in(have, params):
     """Which maps can be drawn from the numbers there are. have: {"grid/a_t2m": [hours], "gridnh/a_t2m": [...], "grid/x_gust@tc14l": [...]}

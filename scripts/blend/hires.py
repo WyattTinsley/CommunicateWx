@@ -362,8 +362,8 @@ def keep(h, F):
     """An hour's finished fields go to disk: all of them don't fit in memory. Hours without maps keep what the grading needs."""
     o = {}
     for k, v in F.items():
-        if v is None or not (h in SHOW or k.startswith("g_")): continue
-        f = f"{DIR}/{k}-{h}.npy"; np.save(f, np.where(where.none, np.nan, v).reshape(where.shape).astype("f4")); o[k] = np.load(f, mmap_mode="r")
+        if v is None or not (h in SHOW or k[:2] in ("g_", "s_")): continue
+        f = f"{DIR}/{k}-{h}.npy"; np.save(f, v.reshape(where.shape) if k == "s_k" else np.where(where.none, np.nan, v).reshape(where.shape).astype("f2" if k in ("s_p", "s_g") else "f4")); o[k] = np.load(f, mmap_mode="r")
     return o
 def kind(a, b, f, t):
     """0 rain, 1 snow, 2 freezing rain, 3 sleet, for an hour a share f of the way between two 6-hourly looks. t: our 2 m temperature (K)."""
@@ -468,7 +468,7 @@ def make(new=0, seen=0):
         for h in hrs:
             plain, t, d, g, u, v, r, p, sn, ty, x = M.pop(h); p, sn = Q * w[h] / s, N6 * w[h] / s; q = seen_rain.mix(h - (new or 0), p); sn = sn if q is p else sn * np.clip(q / np.maximum(p, .02), 0, 4); p = q; r = radar(r, p, x); d = np.minimum(d, t); g = np.maximum(g, np.hypot(u, v)); S6[e] = S6[e] + sn
             c = kind(C[e - 6]["type"] if e > 6 else None, ty, (h - e + 6) / 6, t); frz = c == 2; wetp = p > .1; tot = tot + p; snow = snow + sn * 2.54; ice = ice + p * frz
-            T[h] = keep(h, dict(t2m=t, d2m=d, gust=g, u10=u, v10=v, msl=base("msl", h) + more.between(DP[h > 48], h), refc=r, z500=base("z5", h), z1000=base("z10", h), **(shown(C, h) if "r" in SET else {"cape": z("h_cape", h)}), apcp=6 * p, apcp1=p, crain=(c == 0) & wetp, csnow=(c == 1) & wetp, cfrzr=(c == 2) & wetp, cicep=(c == 3) & wetp, qpf_tot=tot, snow_ai=snow, frzr_tot=ice, **plain))
+            T[h] = keep(h, dict(t2m=t, d2m=d, gust=g, u10=u, v10=v, msl=base("msl", h) + more.between(DP[h > 48], h), refc=r, z500=base("z5", h), z1000=base("z10", h), **(shown(C, h) if "r" in SET else {"cape": z("h_cape", h)}), apcp=6 * p, apcp1=p, crain=(c == 0) & wetp, csnow=(c == 1) & wetp, cfrzr=(c == 2) & wetp, cicep=(c == 3) & wetp, qpf_tot=tot, snow_ai=snow, frzr_tot=ice, s_p=p, s_k=c.astype("u1"), s_m=None if h in SHOW else base("msl", h) + more.between(DP[h > 48], h), s_g=g, **plain))      # s_: for the maps made beside the run (side.py, side_hr.py)
         if e in O:
             day = sum(S6[x] for x in w4(e)); T[e].update(keep(e, dict(snow24_ai=day * 2.54, snow_hi24=np.maximum(O[e]["hi"], day) * 2.54, **{f"ps{n}_24": O[e][f"p{n}"] for n in (3, 6, 12)}, **({f"p{k[1:]}_24": more.ice(k, np.stack([C[x][k] for x in w4(e)]), where.lon) for k in more.ICE} if "r" in SET else {}))))
         for h in hrs:
@@ -610,6 +610,10 @@ def main():
         publish(st, e, stage); import maps; towns.short(st, maps.models.SOURCES["cwxhr"], run, stage, SETS, SHOW, maps.models, DIR, lambda la, lo: {e: v.reshape(where.shape)[np.abs(la[:, None] - LAT).argmin(1), np.abs(lo[:, None] - LON).argmin(1)].astype(float) for e, v in SPOT.items()}); import grade; p6 = lambda h: sum(T[x]["g_p"] for x in range(h - 5, h + 1)) if h % 6 == 0 else None
         grade.save(st, "cwxhr", run, stage, sorted(T), LAT, LON, lambda h: {"t": T[h]["g_t"], "u": T[h]["g_u"], "v": T[h]["g_v"], "p": p6(h)})
         import mapscore; mapscore.save(st, "cwxhr", run, mapscore.oursHR(T, LAT, LON))
+        try: import side; side.short(st, T, run, stage, LAT, LON)
+        except Exception as x: print("no 1 and 3 hour maps:", type(x).__name__, str(x)[:200], flush=True)
+        try: import side_hr; side_hr.short(st, T, run, stage, LAT, LON, where, pieces, DIR)
+        except Exception as x: print("no high-detail maps:", type(x).__name__, str(x)[:200], flush=True)
         if not a[1]: hires_abroad.ask(run)
     return True
 if __name__ == "__main__" and os.environ.get("PART") == "icon": hires_abroad.keep(datetime.strptime(sys.argv[1], "%Y%m%d%H"))
