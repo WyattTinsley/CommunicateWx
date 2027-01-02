@@ -52,13 +52,14 @@ def trained(st, run, ids, airports, P):
 def usual(ids):
     """{airport: [high, low]}: highlow.usual(), for the airport files."""
     u = _c.get("usual"); return {} if u is None else {i: [round(float(x), 1) for x in u[:, k]] for k, i in enumerate(ids) if np.isfinite(u[:, k]).all()}
+HOURLY = .35    # how much of it the temperature at the hour itself gets: a day's high is mostly above our 6-hourly numbers because it falls between them. PROJECT_NOTES.md, "Hours between the high and the low"
 def shift(run, h, lon):
     """What to add to the temperature, the 6 hours' high and their low at hour h: the high's part counts in the afternoon, the low's at dawn;
     the third day's usual miss holds to day 5 and fades out by day 10. Days aimed at a trained number don't fade."""
     if "c" not in _c: return 0, 0, 0
     k = max((h - (6 - run.hour) % 24 - 1) // 24, 0); n = _c["aim"].shape[1] if "aim" in _c else 0; C = _c["c"][:, min(k, _c["c"].shape[1] - 1)] * (1. if k < n else float(np.clip((240 - h) / 120, 0, 1)))
     w = lambda x: np.interp((run.hour + x + lon / 15) % 24, [0, 4, 5, 7, 11, 12.5, 18, 21, 24], [.35, .05, 0, 0, .8, 1, 1, .6, .35]); f = lambda q: q * C[0] + (1 - q) * C[1]
-    W = np.stack([w(h - x) for x in range(7)]); return f(W[0]), f(W.max(0)), f(W.min(0))
+    W = np.stack([w(h - x) for x in range(7)]); return HOURLY * f(W[0]), f(W.max(0)), f(W.min(0))
 def apply(P, run, lon):
     for h, p in P.items():
         a, b, c = shift(run, h, lon); p["t2m"] = p["t2m"] + a

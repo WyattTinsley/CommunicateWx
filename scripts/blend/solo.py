@@ -11,7 +11,7 @@ Town forecasts and town grades keep the best estimate (show(maps, None)). Test: 
 import io, os, time, numpy as np
 from datetime import datetime, timedelta, timezone
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates, maximum_filter
-import feeds, icenet, lock, more, ptype, storm
+import feeds, icenet, lock, model, more, ptype, storm
 J = None                                                        # set by run.py
 # The trial (Wyatt, Dec 31 2026: "just have it run just like the gfs", the short range for the first 84 hours and then the model on its own).
 # run.py's stage "trial" goes with the GFS and AI GFS as they post, and never waits for the Euro AI. TRIAL = False ends it: then the
@@ -122,6 +122,13 @@ def capped(r, h, F, cell=.25):
     so the extremes of a storm at sea could land on a front over land: 9 in in 6 hours on the 18Z run of Jan 1 2027. Test: PROJECT_NOTES.md, "Too much rain"."""
     if h <= 102: return r                                         # until then the short range has a say, and its storms are finer
     m = np.max([np.asarray(f, "f4") for f in F], 0); n = int(3 / cell) | 1; return np.minimum(r, np.maximum(1.3 * gaussian_filter(maximum_filter(m, n), .75 / cell, mode="nearest"), 1)).astype("f4")
+def dried(p, g, h):
+    """Our best estimate's rain p with less drizzle, for the town numbers after hour 84. An average of many forecasts is wet nearly everywhere late in the run: days 8 to 11
+    had 0.01 in or more in 28% of the 6 hours, days 14 to 16 in 41%, and 14 to 18% is real. Now it's as wide as 8 tenths of the GFS's rain g, which is a bit too wide itself.
+    Half of the water taken away goes back to the rain nearby. Test: PROJECT_NOTES.md, "Drizzle at the towns"."""
+    c = float(np.quantile(p, 1 - .8 * float((g >= .254).mean())))
+    if h <= NEAR or c <= .254: return p
+    x = np.where(p > 3 * c, p, np.interp(p, [0, .5 * c, c, 3 * c], [0, 0, .254, 3 * c])); return (x * (.5 + .5 * np.clip(model.sm(p, 21) / np.maximum(model.sm(x, 21), 1e-3), .5, 2.5))).astype("f4")
 FINER = dict(d2m=.45, u10=.45, v10=.45, u500=.7, v500=.7, u250=.7, v250=.7)      # the GFS's dew point and wind come closer to ours over smaller areas. 19 past runs, days 5, 7 and 10: dew point miss 3 to 5% smaller, 10 m wind 2 to 3%, 500 and 250 mb wind 2 to 6%, as much detail as in the analyses. Not at 850 mb: the strongest wind got too weak
 SIZES = (2, 3, 5, 8, 14, 25); WET = ("pr", "apcp")
 def rank(a, b):
