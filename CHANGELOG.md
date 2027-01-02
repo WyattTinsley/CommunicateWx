@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **CommunicateWeather One, short range, less dusting on the snow map:** our snow is an average of many forecasts, and that laid a little snow on 29% more of the map than really got a dusting. Now it's 14%. Western valley towns like Reno also get a little less: they had 19% too much. On 475,645 measured days from two winters the average miss is 2% smaller, and 4% on the runs since October. Amounts of half an inch and more are the same as before outside those valleys. The odds of 6 inches also read the Euro AI ensemble more reliably.
 - **Home starts with our own model:** CommunicateWeather One's newest rain and snow map, its average temperature miss next to four other models, and the same hour on the GFS and the Euro. Your town comes next, then the app, the tools and the latest maps, as before.
 - **My Forecast, 7 days:** each day's bar is bigger and colored by temperature, with the low and the high written inside it.
 - **Map pins name the right place:** a pin out in the country used to take the name of the nearest town up to about 24 miles away. Now it takes a town's name only inside that town. Anywhere else it shows the county (from the National Weather Service) and how far the nearest town is, like "Santa Rosa County, FL, 12 miles southeast of Brewton, AL". The label under the mouse gives the distance too.

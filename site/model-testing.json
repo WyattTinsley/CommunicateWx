@@ -1,10 +1,10 @@
 {
- "asof": "2027-01-02T02:33:00Z",
+ "asof": "2027-01-02T04:15:00Z",
  "now": [
   {
    "state": "Training",
-   "title": "Ice and sleet in finer detail",
-   "say": "Learning from 1,022 times with ice or sleet, and the thin layers of warm air the HRRR saw."
+   "title": "A second version of CW One AI",
+   "say": "The same network, now learning from the Euro’s own weather maps. It’s training on our PC overnight."
   }
  ]
 }
