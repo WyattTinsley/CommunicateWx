@@ -209,6 +209,10 @@ def day(first, snowy, refs, e):
     f = np.clip((first - 10) / 10, 0, 1); snowy = (1 - f) * snowy + f * np.maximum(snowy, first)      # trees can't go far past what they learned from: from 10 to 20 in they stop holding the biggest totals down
     r = lambda a, b: np.clip((np.maximum(a, b) - 1.5) / 2, 0, 1); k = .5 * r(first, snowy); v = (1 - k) * first + k * snowy; k = .3 * r(v, refs); v = (1 - k) * v + k * refs
     u = np.interp(e, *LIGHT); return v + (6 - u) * np.clip((v / u - .6) / .4, 0, 2)
+def foot(v, second):
+    """24 hours of snow (inches), as a factor on ours: from 7 to 12 in (ours or the second snowiest model's, second) 30% of the way up to that model. 12 in was drawn on .59 of the area where
+    it fell. 2,350 reports of 12 in, storms left out, before / now: overlap .279 / .315 (fall 2026 alone .090 / .130), 6 and 8 in and the average miss the same. PROJECT_NOTES.md, "A foot of snow"."""
+    f = np.clip((np.maximum(v, second) - 7) / 5, 0, 1); return np.where(v > .1, 1 + .3 * f * np.maximum(second - v, 0) / np.maximum(v, .1), 1)
 DRY = (0, 3, 7, 12, 20, 30, 45), np.array([(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), (0.5, 0.5, 0.5, 0.5, 0.6, 0.6, 0.5, 0.5), (0.8, 0.5, 0.3, 0.8, 1.4, 1.6, 1.0, 0.6), (1.0, 0.6, 0.3, 1.1, 2.0, 2.4, 1.1, 0.5), (1.1, 0.7, 0.4, 1.3, 2.2, 2.6, 1.4, 0.8), (1.1, 0.9, 0.8, 1.2, 1.6, 1.8, 1.6, 1.3)])      # F below the dew point we'd give, by how far it is under the temperature (F) and the sun's time (0, 3, ... 21)
 def drier(t, d, hour, where, land):
     """Dew points run too high in dry air, most around midday: our trees learned from NOAA's analysis, which has the same flaw against the airports' own reports. Four fifths
@@ -220,6 +224,13 @@ def windy(where, land):
     423,000 forecasts for 89 days of fall 2026. Dates left out: 1.4% smaller miss at the airports' own reports. Gusts did not gain there. PROJECT_NOTES.md, "Places that always run too windy"."""
     from scipy.ndimage import map_coordinates
     with np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "hr-windmap.npz")) as z: return (map_coordinates(z["ws"] / 100, ((where.lat - z["lat0"]) / z["step"], (where.lon - z["lon0"]) / z["step"]), order=1, mode="constant") * np.clip(land, 0, 1)).astype("f4")
+def downpours(q, parts, lon):
+    """6 hours of precipitation (mm): where ours or the second largest model has an inch or so, half way up to the average of the two largest models. An average of forecasts keeps too little
+    of a downpour: 2 in fell on twice the area we drew. 592 reports of 2 in, storms left out, before / now: overlap 1 in .241 / .243, 1.5 in .143 / .147, 2 in .075 / .082, average miss the
+    same. East of the Rockies only, no gain in the West. PROJECT_NOTES.md, "Downpours"."""
+    if len(parts) < 2: return q
+    t = np.sort(np.nan_to_num(parts), 0)[-2:]; f = np.clip((np.maximum(q, t[0]) - 20) / 20, 0, 1) * np.clip((lon + 103) / 6, 0, 1)
+    return q + .5 * f * np.maximum(t.mean(0) - q, 0)
 def gauged(q, where, when):
     """6 hours of precipitation (mm), less of it between Denver, Wyoming and western Nebraska: NOAA's map our trees learned from runs about 50% too wet there against 1.2 million rain gauge
     readings (airports' own gauges: 40%). Up to 30% off light amounts, nothing from 0.2 in up, mid-September to mid-March (in summer our total is right). Dates and gauges left out,

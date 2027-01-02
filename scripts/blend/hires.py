@@ -266,7 +266,8 @@ def snow_all(C, last):
             for x in range(e - 18, e + 1, 6):
                 if x > (e - 1) // 24 * 24: C[x]["snow0"] = raw[x]; C[x]["snow"] = (raw[x] * g).astype("f4")
         return
-    with Pool(2) as P: big = dict(P.map(snowy, [(e, [C[x]["sum"] for x in range(e - 18, e + 1, 6)], sum(raw[x] for x in range(e - 18, e + 1, 6))) for e in ends], chunksize=1))
+    with Pool(2) as P: A = P.map(snowy, [(e, [C[x]["sum"] for x in range(e - 18, e + 1, 6)], sum(raw[x] for x in range(e - 18, e + 1, 6))) for e in ends], chunksize=1)
+    big, second = ({a[0]: a[i] for a in A} for i in (1, 2))
     for e in range(24, last + 24, 24):          # the odds were learned from a day's total that leans to the REFS: that one stays theirs ("snow0")
         W = [x for x in range(e - 18, e + 1, 6) if x in C and np.isfinite(C[x]["sum"]["eas"]).any()]
         if not W: continue
@@ -276,7 +277,7 @@ def snow_all(C, last):
         W = list(range(e - 18, e + 1, 6)); mine = [x for x in W if x > (e - 1) // 24 * 24]; o = sum(raw[x] for x in W); R = [C[x]["sum"]["eas"].astype("f4") / 25.4 for x in W]; ok = np.isfinite(np.stack(R)).all(0); r = np.where(ok, sum(np.nan_to_num(q) for q in R), o); v = more.day(o, big[e], r, e)
         k = np.where(o < .1, 1, 0) * (r > .1)          # shares of the four steps: ours, or the REFS's where we have next to nothing
         if ABROAD: new, T = hires_abroad.snow(ABROAD, v, W); t = sum(T.values())
-        g = less(new if ABROAD else v)
+        t24 = new if ABROAD else v; g = less(t24) * more.foot(t24, second[e])
         for x, q in zip(W, R):
             if x not in mine: continue
             s = np.where(k, np.nan_to_num(q) / np.maximum(r, .1), raw[x] / np.maximum(o, 1e-6)); C[x]["snow"] = np.where(np.abs(v - o) > 1e-3, v * s, raw[x]).astype("f4")
@@ -285,7 +286,8 @@ def snow_all(C, last):
 def snowy(a):
     """Inches in the 24 hours ending at e, from trees trained only on days with 2 in or more around. ours: the 6-hour trees' total."""
     e, S, ours = a; F = more.odds(lambda k: np.stack([s[k].astype("f4") for s in S], 1), ours, where.P["oro"], where.P["oro"] - where.P["oro41"], e, [m for m in "hga" if m in SET])
-    b = ask("snowbig", F, learned("snowbig").feature_name(), (F["mx"] >= 2) | (ours >= 1.5), np.nan); return e, np.where(np.isfinite(b), np.maximum(b, 0), ours).astype("f4")
+    b = ask("snowbig", F, learned("snowbig").feature_name(), (F["mx"] >= 2) | (ours >= 1.5), np.nan); two = np.sort(np.nan_to_num(np.stack([F[k] for k in ("hr", "gf", "ai", "rr", "er") if k in F])), 0)[-2]
+    return e, np.where(np.isfinite(b), np.maximum(b, 0), ours).astype("f4"), two.astype("f4")
 OFTEN = {}      # what falls as often as our trees say this much (data/hr-often.json)
 CUTS = {}      # ceiling and visibility: how likely "below this" has to be before the map says so (data/hr-sky.json)
 def height(k, p):
@@ -348,7 +350,7 @@ def often(k, v, h):
 def amounts(q, parts, h):
     """The precipitation of the 6 hours ending at h, halfway between halves() and often(). halves() alone drew 1 inch on 5 to 6 tenths of the area where it
     fell. PROJECT_NOTES.md, "Heavier rain"."""
-    o = halves(q, parts); n = often("rain", q, h); return more.gauged(o if n is None else .5 * o + .5 * n, where, run + timedelta(hours=h))
+    o = halves(q, parts); n = often("rain", q, h); o = more.downpours(o if n is None else .5 * o + .5 * n, parts, where.lon); return more.gauged(o, where, run + timedelta(hours=h))
 def storms(k, v, h):
     """CAPE as often as at the balloons; for helicity half of the way and only the strong end."""
     n = often(k, v, h); return v if n is None else n if k in ("ml", "mu", "sb") else v if k == "s6" else v + .5 * (n - v) * np.clip((v - 50) / 50, 0, 1)
