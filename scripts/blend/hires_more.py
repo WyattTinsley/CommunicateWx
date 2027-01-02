@@ -209,6 +209,12 @@ def day(first, snowy, refs, e):
     f = np.clip((first - 10) / 10, 0, 1); snowy = (1 - f) * snowy + f * np.maximum(snowy, first)      # trees can't go far past what they learned from: from 10 to 20 in they stop holding the biggest totals down
     r = lambda a, b: np.clip((np.maximum(a, b) - 1.5) / 2, 0, 1); k = .5 * r(first, snowy); v = (1 - k) * first + k * snowy; k = .3 * r(v, refs); v = (1 - k) * v + k * refs
     u = np.interp(e, *LIGHT); return v + (6 - u) * np.clip((v / u - .6) / .4, 0, 2)
+DRY = (0, 3, 7, 12, 20, 30, 45), np.array([(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0), (0.5, 0.5, 0.5, 0.5, 0.6, 0.6, 0.5, 0.5), (0.8, 0.5, 0.3, 0.8, 1.4, 1.6, 1.0, 0.6), (1.0, 0.6, 0.3, 1.1, 2.0, 2.4, 1.1, 0.5), (1.1, 0.7, 0.4, 1.3, 2.2, 2.6, 1.4, 0.8), (1.1, 0.9, 0.8, 1.2, 1.6, 1.8, 1.6, 1.3)])      # F below the dew point we'd give, by how far it is under the temperature (F) and the sun's time (0, 3, ... 21)
+def drier(t, d, hour, where, land):
+    """Dew points run too high in dry air, most around midday: our trees learned from NOAA's analysis, which has the same flaw against the airports' own reports. Four fifths
+    of the typical gap comes off. 126,000 forecasts of three seasons; learned on earlier dates only, 99,245 forecasts: average miss 6% smaller, 13% from 10 AM to 6 PM. PROJECT_NOTES.md, "Dew points in dry air"."""
+    k, T = DRY; a = np.interp(np.nan_to_num(t - d) * 1.8, k, np.arange(len(k))); i = np.minimum(a.astype(int), len(k) - 2); a = a - i; h = ((hour + where.lon / 15) % 24) / 3; j = h.astype(int) % 8; h = h - np.floor(h); e = (j + 1) % 8
+    return (((1 - a) * ((1 - h) * T[i, j] + h * T[i, e]) + a * ((1 - h) * T[i + 1, j] + h * T[i + 1, e])) * np.clip(land, 0, 1) / 1.8).astype("f4")
 def windy(where, land):
     """Places whose wind we miss the same way run after run, in m/s: our average miss against NOAA's analysis around each place (within about 25 km, held back where there are few),
     423,000 forecasts for 89 days of fall 2026. Dates left out: 1.4% smaller miss at the airports' own reports. Gusts did not gain there. PROJECT_NOTES.md, "Places that always run too windy"."""
