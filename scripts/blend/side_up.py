@@ -68,7 +68,7 @@ def build(g, C, lat, lon):
     o["soilw"] = np.where(g["soil"] <= 1, g["soil"] * 100, np.nan)                           # water comes as 9999
     warm = np.where(up, T, -1e9); o["tmaxc"] = np.maximum(np.where(pw >= 500, warm, -1e9).max(0), t2) - 273.15
     low = np.maximum(np.where(pw >= 700, warm, -1e9).max(0), np.where(ps < 925, t2, -1e9)); o["kratio"] = np.where(o["tmaxc"] < 1.5, np.clip(kuchera(np.where(low < 0, t2, low)), 0, 30), np.nan)
-    Tg, Zg = np.where(up, T, t2), np.maximum(Z, zs); fz = np.where(t2 > 273.15, np.nan, zs); done = np.isfinite(fz); below, zb = t2, zs       # the lowest height where it drops under freezing
+    Tg = np.where(up, T, t2); fz = np.where(t2 > 273.15, np.nan, zs); done = np.isfinite(fz); below, zb = t2, zs       # the lowest height where it drops under freezing
     for i in range(len(PL)): c = ~done & up[i] & (below > 273.15) & (T[i] <= 273.15); fz = np.where(c, zb + (Z[i] - zb) * (below - 273.15) / np.maximum(below - T[i], .01), fz); done |= c; below, zb = np.where(up[i], T[i], below), np.where(up[i], Z[i], zb)
     o["frzl"] = fz * 3.28084
     w = np.stack([g[f"w{p}"] if f"w{p}" in g else nil for p in PL]); o["dgzw"] = np.where((T > 255.15) & (T < 261.15) & up & (RH > 80), -w * 10, 0).max(0)

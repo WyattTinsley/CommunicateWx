@@ -262,6 +262,9 @@ def main():
         try: import grade; M = {h: more.final(h) for h in J.hours}; grade.save(st, "cwxai", run, stage, J.hours, maps.LAT, maps.LON, lambda h: {"t": R[h]["t2"], "u": M[h].get("u10"), "v": M[h].get("v10"), "p": T[h]["pr"]})
         except Exception as e: print("not handed to the scorecard:", type(e).__name__, str(e)[:100], flush=True)
         if stage == "full" and not shown: import mapscore; solo.show(maps, S, R); mapscore.save(st, "cwxai", run, mapscore.ours16(maps, maps.R, run))      # the maps people see
+    if st and J.fam and not lost and len(R) == len(J.whole):
+        try: import side_ens; side_ens.whole_run(st, J, stage)
+        except Exception as e: print("no extra ensemble maps:", type(e).__name__, str(e)[:200], flush=True)
     st and not shown and aside(a[2]); around_done(); lost and sys.exit("the ensemble maps are missing"); print("done in", round(time.time() - t), "s", flush=True)
 
 def aside(prefix):

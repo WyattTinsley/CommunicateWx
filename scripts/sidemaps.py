@@ -1,7 +1,7 @@
 """The maps that are made beside our own models' normal ones (scripts/blend/side*.py): names, groups, colours. Kept out of models.PARAMS, so no
 other model ever draws them. PARTS: part name -> its maps; the Models page gets their colours through models.color_keys."""
 import models as M
-from models import P, lv, ramp, exact, ListedColormap
+from models import P, lv, ramp, exact
 PARTS = {}
 
 def A(part, id, group, label, units, levels, cmap, **k): PARTS.setdefault(part, []).append(P(id, group, label, units, ["side"], lambda f: f["side"], levels, cmap, **k))
@@ -70,3 +70,21 @@ _p = next(p for p in M.PARAMS if p["id"] == "gust"); A("hr", "gustrun", PR, "Str
 A("hr", "refrun", HR, "Strongest Radar Echoes (So Far This Run)", "dBZ", M.REFC_LV, M.REFC_CMAP, extend="max")
 _L = [5, 10, 15, 20, 25, 30, 40, 50, 60, 80]; A("hr", "updraft", HR, "Strongest Updraft (1 hr max)", "mph", _L, ramp([(5, "#eef2f6"), (15, "#8fd6b0"), (25, "#f2e04a"), (40, "#e0402a"), (80, "#5a1b8a")], _L), extend="max")
 A("hr", "ref10", HR, "Radar at the -10 °C Level (Lightning Clue)", "dBZ", M.REFC_LV, M.REFC_CMAP, extend="max")
+
+# ---- part "ens", our ensemble (scripts/blend/side_ens.py)
+RA, CH, TY, FD, AV = "Ensemble · Range", "Ensemble · Probabilities", "Ensemble · Precipitation Type", "Ensemble · 5 Day Averages", "Ensemble · Average"
+_Q, _PC = M.ListedColormap(M.QPF_C), [5, *lv(10, 100, 10)]
+for _q, _n in ((10, "Low End (10th Percentile)"), (50, "Middle (50th Percentile)"), (90, "High End (90th Percentile)")):
+    A("ens", f"q24p{_q}", RA, f"24 hr Precipitation, {_n}", "in", M.QPF_LV, _Q, extend="max")
+A("ens", "q24pmm", RA, "24 hr Precipitation, Sharp Average (Probability-Matched)", "in", M.QPF_LV, _Q, extend="max")
+for _q, _n in ((10, "Low End (10th Percentile)"), (50, "Middle (50th Percentile)"), (90, "High End (90th Percentile)")): A("ens", f"snop{_q}", RA, f"24 hr Snowfall, {_n}", "in", M.SNOW_LV, M.SNOW_CM, extend="max")
+A("ens", "snopmm", RA, "24 hr Snowfall, Sharp Average (Probability-Matched)", "in", M.SNOW_LV, M.SNOW_CM, extend="max")
+A("ens", "snomax", RA, "24 hr Snowfall, Snowiest Member", "in", M.SNOW_LV, M.SNOW_CM, extend="max")
+for _k, _n in (("t2p10", "Cold End (10th Percentile)"), ("t2p90", "Warm End (90th Percentile)")): A("ens", _k, RA, f"2 m Temperature, {_n}", "°F", M.T_LV, ramp(M.TEMP_F, M.T_LV))
+for _k, _n, _r in (("p_sn1", 'Chance of 1"+ Snow in 24 Hours', M.CH_SNOW), ("p_sn3", 'Chance of 3"+ Snow in 24 Hours', M.CH_SNOW), ("p_sn6", 'Chance of 6"+ Snow in 24 Hours', M.CH_SNOW), ("p_sn12", 'Chance of 12"+ Snow in 24 Hours', M.CH_SNOW),
+                   ("p_q05", 'Chance of 0.5"+ Precipitation in 24 Hours', M.CH_RAIN), ("p_q1", 'Chance of 1"+ Precipitation in 24 Hours', M.CH_RAIN), ("p_q2", 'Chance of 2"+ Precipitation in 24 Hours', M.CH_RAIN),
+                   ("p_frz", "Chance of Freezing (32°F or Colder)", M.CH_COLD), ("p_zero", "Chance of 0°F or Colder", M.CH_COLD), ("p_hot", "Chance of 90°F or Hotter", M.CH_SEV), ("p_w25", "Chance of 25 mph+ Wind (GFS Members)", M.CH_WIND), ("p_c500", "Chance of CAPE 500 or More (GFS Members)", M.CH_SEV)): A("ens", _k, CH, _n, "%", _PC, ramp(_r, _PC), extend="max")
+for _k, _n, _r in (("p_tyr", "Chance of Rain", M.CH_RAIN), ("p_tys", "Chance of Snow", M.CH_SNOW), ("p_tyi", "Chance of Ice or Sleet", M.CH_ICE)): A("ens", _k, TY, _n, "%", _PC, ramp(_r, _PC), extend="max")
+A("ens", "q7an", "Surface · Precipitation", "7 Day Precipitation vs Normal", "in", [-5, -4, -3, -2, -1, -.5, -.25, .25, .5, 1, 2, 3, 4, 5, 7, 10], M._chg_cmap(["#f3e6cf", "#e3c998", "#cda35f", "#ae7a35", "#8a5a1f", "#643d11", "#432608"], ["#d8f0d4", "#a9dca4", "#70c070", "#3a9f4a", "#1c7d35", "#0c5a26", "#053a18"]))
+A("ens", "z5d", FD, "500 mb Height vs Normal, 5 Day Average", "dam", M.a_z, M.a_z_cm); A("ens", "t85d", FD, "850 mb Temperature vs Normal, 5 Day Average", "°C", M.a_c, M.a_c_cm); A("ens", "msl5d", FD, "Sea Level Pressure vs Normal, 5 Day Average", "hPa", M.a_p, M.a_p_cm)
+A("ens", "ej250", AV, "250 mb Wind, Average of the GFS Members", "kt", _J, ramp(M.JET, _J), extend="max"); A("ens", "epw", AV, "Precipitable Water, Average of the GFS Members", "in", M.PWAT_LV, exact(M.PWAT_C), extend="max"); A("ens", "ecl", AV, "Cloud Cover, Average of the GFS Members", "%", TEN, ramp(M.CLOUD, TEN), extend="neither")

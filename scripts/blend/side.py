@@ -8,9 +8,9 @@ Part "pt", rain, snow or ice that fell in 1 and in 3 hours:
 - the 16-day run (python side.py RUN STAGE [prefix], started by run.py at its very end): every hour to 120 and every third to 384, like the GFS has them. Every 6 hours stay
   exactly the run's own precipitation map; when inside those hours it falls comes from our short range to hour 84 and otherwise from the GFS.
 Part "up", the 16-day run's maps of the layers between its own: side_up.py."""
-import hashlib, io, json, os, sys, time
+import hashlib, json, os, sys, time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime
 import numpy as np
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import lock
@@ -76,7 +76,7 @@ def unpack(b):
 
 def gfs(run, h, lat, lon):
     """{apcp: mm since the last 6-hour mark, msl, csnow, cicep, cfrzr} of one GFS hour on our grid, from single fields of NOAA's file."""
-    import feeds, extra
+    import feeds
     u = feeds.gfs_url(run, h); s = (h - 1) // 6 * 6; W = {"apcp": ("APCP", "surface", f"{s}-{h} hour acc fcst"), "msl": ("PRMSL", "mean sea level", f"{h} hour fcst"), **{c.lower(): (c, "surface", f"{h} hour fcst") for c in ("CSNOW", "CICEP", "CFRZR")}}; o = {}
     L = [x.split(":") for x in feeds.get(u + ".idx").decode().strip().split("\n")]
     i, j = np.rint((90 - lat) * 4).astype(int), np.rint((lon % 360) * 4).astype(int) % 1440

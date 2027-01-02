@@ -335,6 +335,10 @@ Wyatt: "just have it run just like the gfs ... use the short range for the first
 - `scripts/blend/side_hr.py`, part "hr" of side.py, called at the end of hires.py: 19 maps. Snow depth, both satellite maps, storm tops, VIL, lightning, rotation, hail, updraft and low-level CAPE are the HRRR's own, hourly to 48, on our grid. Radar by kind, strongest gust and 0-1 km EHI are ours, to hour 84. About 300 MB a run, 3 runs kept.
 - "So far" maps stop at the first missing hour, so they never leave a storm out without saying so. `simir`, `uh` and `hail` use the ids and colours the other models have.
 
+### More ensemble maps and the order of the list (Jan 2 2027)
+- `scripts/blend/side_ens.py`, part "ens", runs inside the full run (only it has the 80 members on disk): 33 maps. Ranges, chances, types and 5-day averages are from our own members; wind, CAPE, jet, moisture and clouds from the 30 GFS members (wind moved to our own wind map's middle). `data/rainnorm.npz`: normal 7-day rain, ERA5 1990 to 2019.
+- The Expert list's order and small headings: MAP_ORDER in learn.js. A new map that isn't in it shows up last in its section.
+
 ## Open to-do list
 - **Dec 25, phone app** (site/phone.html, phone.js, phone.css; get-it page site/app.html = communicatewx.com/app; getapp.js/css):
   - No server and no build step: the phone reads api.weather.gov, IEM and R2 itself. Radar is smooth.js with the IEM mosaic as backup, future hours are IEM's HRRR tiles. Next 2 hours borrows `radarAround` / `radarMotion` from forecast.js, and the NWS hourly forecast wins when it says 60% or more every hour (radar misses lake effect snow).
