@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import Pool, get_context
 from scipy.ndimage import uniform_filter as uf, maximum_filter as mf, minimum_filter as nf
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import feeds, extra, lock, towns, quicktrees, nowcast, hires_abroad, hires_rain, hires_feat as feat, hires_more as more
+import feeds, extra, lock, towns, quicktrees, nowcast, hires_abroad, hires_rain, hires_temp, hires_feat as feat, hires_more as more
 from feeds import get, gfs_url, ec_url
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"
 LAT = np.arange(24, 50.01, .03); LON = np.arange(-126, -64.99, .03); LAST = 48; SHOW = [*range(1, 25), *range(27, 49, 3)]      # the lower 48 states. reach() sets the hours
@@ -215,6 +215,7 @@ def step2(h):
     if N := network("surface"):
         for (k, q, w), v in zip((("t2", "t", .65), ("d2", "d", .65), ("ws", "s", 0), ("gust", "g", .5)), N(F).T): own[k] = (1 - w) * own[k] + w * (F[q + "m"] + v)
     up = nudge3(own, F, h) if ABROAD else {"gust": nudge(own, F, h) if EURO else 0}
+    if "a" in SET: own["t2"] = own["t2"] + hires_temp.move(run, h, own["t2"], F, where.lat, where.lon, ask)
     own["d2"] = own["d2"] - more.drier(own["t2"], own["d2"], when[1], where, F["land"])
     b = more.windy(where, F["land"]); own["ws"] = np.maximum(own["ws"] + b, 0); b = np.where(b > 0, b / 2, b); up["ws"] = up.get("ws", 0) + b      # the strong side goes up half as far
     for k, q, *w in (("ws", "s", 10, 10, 18), ("gust", "g", 20, 18, 30)): own[k] = lean(own[k], F[q + "m"] + ask(k + "hi", F, nm(k + "hi"), own[k] > (2.5 if k == "ws" else 4)) + up.get(k, 0), h, *w)
@@ -596,7 +597,7 @@ def main():
     run, stage = todo; reach(trees(stage)); DIR = os.environ.get("BLEND_DIR") or f"/tmp/aimodel/{run:%Y%m%d%H}-hr-{stage}"; os.makedirs(f"{DIR}/out", exist_ok=True); b = time.time(); print("making", run, stage, flush=True); where = Place(run)
     if stage != "h":
         import icenet; from types import SimpleNamespace; icenet.J = SimpleNamespace(dir=DIR, run=run); icenet.fetch()
-    if SET == "hgrea": hires_rain.J = DIR; hires_rain.fetch()
+    if SET == "hgrea": hires_rain.J = hires_temp.J = DIR; hires_rain.fetch(); hires_temp.fetch()
     part = int(os.environ.get("PART") or 0); fresh = [int(x) for x in os.environ["FRESH"].split(",")] if os.environ.get("FRESH") else [*newest(), int(trees(stage) == "hgrea" and bool(feeds.there([ec_url(run, h, "ifs", "fc") + ".index" for h in (3, 84)]))), int(hires_abroad.out(run, WITH[trees(stage)])) if trees(stage) in WITH else 0]; EURO = len(fresh) > 2 and bool(fresh[2]); ABROAD = hires_abroad.Abroad(run, where.lat, where.lon, DIR, WITH[trees(stage)]) if len(fresh) > 3 and fresh[3] else None; print("newest HRRR and readings, hours after the run:", *fresh[:2], "with the regular Euro" if EURO else "without the regular Euro", "with " + " and ".join({"ic": "ICON", "ca": "Canada"}[m] for m in ABROAD.models) if ABROAD else "without ICON", flush=True); parts = ask_help(st, a[1], stage, fresh) if st and not part else []
     T, new = make(*fresh[:2]); print("made", round(time.time() - b), "s", flush=True)
     if st and not part and stage != "now":
