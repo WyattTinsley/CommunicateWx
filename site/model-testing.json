@@ -1,4 +1,10 @@
 {
- "asof": "2027-01-02T11:55:00Z",
- "now": []
+ "asof": "2027-01-02T15:04:00Z",
+ "now": [
+  {
+   "state": "Training",
+   "title": "Heaviest rain in the short range",
+   "say": "The networks that place our heaviest rain are learning on our PC from a year of older forecasts too. They only go live if they beat the ones we use now."
+  }
+ ]
 }
