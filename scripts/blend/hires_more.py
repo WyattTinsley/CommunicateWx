@@ -209,6 +209,11 @@ def day(first, snowy, refs, e):
     f = np.clip((first - 10) / 10, 0, 1); snowy = (1 - f) * snowy + f * np.maximum(snowy, first)      # trees can't go far past what they learned from: from 10 to 20 in they stop holding the biggest totals down
     r = lambda a, b: np.clip((np.maximum(a, b) - 1.5) / 2, 0, 1); k = .5 * r(first, snowy); v = (1 - k) * first + k * snowy; k = .3 * r(v, refs); v = (1 - k) * v + k * refs
     u = np.interp(e, *LIGHT); return v + (6 - u) * np.clip((v / u - .6) / .4, 0, 2)
+def windy(where, land):
+    """Places whose wind we miss the same way run after run, in m/s: our average miss against NOAA's analysis around each place (within about 25 km, held back where there are few),
+    423,000 forecasts for 89 days of fall 2026. Dates left out: 1.4% smaller miss at the airports' own reports. Gusts did not gain there. PROJECT_NOTES.md, "Places that always run too windy"."""
+    from scipy.ndimage import map_coordinates
+    with np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "hr-windmap.npz")) as z: return (map_coordinates(z["ws"] / 100, ((where.lat - z["lat0"]) / z["step"], (where.lon - z["lon0"]) / z["step"]), order=1, mode="constant") * np.clip(land, 0, 1)).astype("f4")
 def dust(v, low, lon):
     """24 hours of snow (inches) with less dusting: an average of many forecasts lays a little snow on far too much of the map. A tenth of an inch off up to a quarter inch, nothing from half an
     inch up. In western valleys (low: meters below the land around) a tenth off any amount. 475,645 measured days of two winters, before / now: 0.1 in on 1.29 / 1.14 times the area where it fell,

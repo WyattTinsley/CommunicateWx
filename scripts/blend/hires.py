@@ -215,6 +215,7 @@ def step2(h):
     if N := network("surface"):
         for (k, q, w), v in zip((("t2", "t", .65), ("d2", "d", .65), ("ws", "s", 0), ("gust", "g", .5)), N(F).T): own[k] = (1 - w) * own[k] + w * (F[q + "m"] + v)
     up = nudge3(own, F, h) if ABROAD else {"gust": nudge(own, F, h) if EURO else 0}
+    b = more.windy(where, F["land"]); own["ws"] = np.maximum(own["ws"] + b, 0); b = np.where(b > 0, b / 2, b); up["ws"] = up.get("ws", 0) + b      # the strong side goes up half as far
     for k, q, *w in (("ws", "s", 10, 10, 18), ("gust", "g", 20, 12, 30)): own[k] = lean(own[k], F[q + "m"] + ask(k + "hi", F, nm(k + "hi"), own[k] > (2.5 if k == "ws" else 4)) + up.get(k, 0), h, *w)
     for k in o: o[k] = (o[k] + own[k.split("_")[2]]).astype("f4")
     del F; o.update(special(h, when))
