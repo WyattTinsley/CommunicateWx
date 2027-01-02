@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **Our 16-day model, hourly temperatures at towns:** a town's hours were pushed as far as its high and low, so fall and winter afternoons came out 1 to 1.5 degrees too warm. They now move about a third as far. On four past runs the average miss over the first two days got about 10% smaller. Highs and lows are unchanged.
+- **Our 16-day model, dew points at towns:** they ran too humid in dry air, most around midday, because the measured map they were learned from does too. Corrected to day 10. On 9 past runs the average miss over the first two days got 7% smaller, 14% from 10 AM to 6 PM. The West gains little.
 - **Our 16-day model, less false drizzle at towns:** late in the run a town had light rain in the forecast about twice as often as it falls. From day 4 on it's now close to how often it really rains. On a past run it hadn't seen, the average rain miss got 1 to 9% smaller. The price: totals after day 7 come out lower, and they ran low on that run already.
 - **Our 16-day model, wind at towns:** each airport now gets its own usual share of the wind around it, learned from two years of reports. On 36 past forecasts it hadn't seen, the average wind miss got 2 to 4% smaller on days 1 to 6, and wind of 20 mph or more is in the right place 13 to 27% more often. Gusts didn't gain, so they stay.
 - **CommunicateWeather One, short range, gusts of 30 mph:** our map drew them on 20% more area than they really covered. Now it's within 3%, they land in the right place a little more often, and the average gust miss is about 1% smaller. Gusts of 40 mph and more are unchanged.
