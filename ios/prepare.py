@@ -15,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 SITE, WWW, VENDOR = HERE.parent / "site", HERE / "www", HERE / "vendor"
-FILES = ["phone.css", "phone.js", "smooth.js", "forecast.js", "learn.js", "places.json", "zips.json", "tides.json", "ak.json", "brief.js", "logo-app.svg", "wyatt-sm.jpg"]
+FILES = ["phone.css", "phone.js", "smooth.js", "forecast.js", "learn.js", "places.json", "counties.json", "zips.json", "tides.json", "ak.json", "brief.js", "logo-app.svg", "wyatt-sm.jpg"]
 SCANS = "https://unidata-nexrad-level3.s3.amazonaws.com"   # the nearest radar's own scans (scope.js)
 MRMS = "https://noaa-mrms-pds.s3.amazonaws.com"             # radar for Alaska, Hawaii, Puerto Rico and Guam (north.js)
 EPA = "https://data.epa.gov"                               # the UV index (more.js)
@@ -150,7 +150,7 @@ if PLUS:   # the CW One tab's map: the website's own (imap.js), with the pieces 
     (WWW / "onemap.js").write_text("\n".join(pieces) + "\n" + (HERE / "onemap.js").read_text())
     (WWW / "onemap.html").write_text(sub('(?<=content=")CSP', CSP, (HERE / "onemap.html").read_text()))
     (WWW / "onemap.css").write_text((SITE / "imap.css").read_text() + (HERE / "onemap.css").read_text())
-    shutil.copy(HERE / "onestart.js", WWW / "onestart.js"); (WWW / "imap.js").write_text(sub(r'cwxai:"CW One Global",cwxhr:"CW One Short Range",cwxaiens:"CW One Ensemble"', 'cwxai:"Global",cwxhr:"Short range",cwxaiens:"Ensemble"', (SITE / "imap.js").read_text())); shutil.copytree(SITE / "mapgeo", WWW / "mapgeo"); shutil.copy(SITE / "counties.json", WWW / "counties.json")
+    shutil.copy(HERE / "onestart.js", WWW / "onestart.js"); (WWW / "imap.js").write_text(sub(r'cwxai:"CW One Global",cwxhr:"CW One Short Range",cwxaiens:"CW One Ensemble"', 'cwxai:"Global",cwxhr:"Short range",cwxaiens:"Ensemble"', (SITE / "imap.js").read_text())); shutil.copytree(SITE / "mapgeo", WWW / "mapgeo")
 if ANDROID:   # MainActivity.kt measures the status bar and the gesture bar, because older Android web views don't tell the page
     for f in ("phone.css", "extras.css"):
         t = (WWW / f).read_text()
