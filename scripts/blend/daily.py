@@ -84,6 +84,26 @@ def apply(P, run, lon):
         for k, q, best, cut in (("tmax", 0, np.argmax, np.fmin), ("tmin", 1, np.argmin, np.fmax)):
             G = _c["aim"][q][l]; V = np.stack([P[h][k] for h in S]); n = best(V, 0); V = cut(V, G); V[n, np.arange(V.shape[1])] = np.where(np.isfinite(G), G, V[n, np.arange(V.shape[1])])
             for h, x in zip(S, V): P[h][k] = (np.maximum if k == "tmax" else np.minimum)(x, P[h]["t2m"])
+LATER = .7      # days after the last trained one keep this much of its change
+def near(P, run, G):
+    """P, the short range's hourly airport numbers, with each day's (06 to 06 UTC) warmest and coldest hour moved to the trained high and low, G [high or low, day, airport] (highlow.early()).
+    Hours in between get a straight line between the two changes, the first hours grow into it, and nothing goes past the day's high or low."""
+    H = np.array(sorted(P)); T = np.stack([P[h]["t2m"] for h in H]).astype(float); n = T.shape[1]; a = (6 - run.hour) % 24; J = np.arange(n); X, V, old = [], [], np.zeros((2, n)); lim = []
+    for l in range((H[-1] - a) // 24 + 1):
+        s = a + 24 * l; w = np.flatnonzero((H >= s) & (H <= s + 24))
+        if len(w) < 4: break
+        whole = H[w[-1]] == s + 24; W = T[w]; g = G[:, l] if l < G.shape[1] and whole else np.full((2, n), np.nan); ok = np.isfinite(g).all(0) & np.isfinite(W).all(0); hi, lo = np.nanargmax(np.nan_to_num(W, nan=-99), 0), np.nanargmin(np.nan_to_num(W, nan=199), 0)
+        d = np.stack([g[0] - W[hi, J], g[1] - W[lo, J]]); ok &= (abs(d) < 25).all(0); d = np.where(ok, d, LATER * old); old = np.where(ok, d, old); lim.append((w, np.where(ok, g, np.nan)))
+        X += [H[w][hi], H[w][lo]]; V += [d[0], d[1]]
+    if not X: return P
+    X, V = np.array(X, float), np.array(V); o = np.argsort(X, 0, kind="stable"); X, V = np.take_along_axis(X, o, 0), np.take_along_axis(V, o, 0); D = np.stack([np.interp(H, np.r_[0, X[:, j]] if X[0, j] > 0 else X[:, j], np.r_[0, V[:, j]] if X[0, j] > 0 else V[:, j]) for j in range(n)], 1); N = T + D
+    for w, g in lim: N[w] = np.fmax(np.fmin(N[w], np.fmax(g[0], g[1])), g[1])
+    for w, g in lim:
+        for x, best in ((g[0], np.argmax), (g[1], np.argmin)): k = w[1:-1][best(N[w[1:-1]], 0)]; N[k, J] = np.where(np.isfinite(x), x, N[k, J])
+    for k, h in enumerate(H):
+        P[h]["t2m"] = np.where(np.isfinite(N[k]), N[k], P[h]["t2m"])
+        if "d2m" in P[h]: P[h]["d2m"] = np.minimum(P[h]["d2m"], P[h]["t2m"])
+    return P
 def keep(st, run, H, now=None):
     """Leaves this run's own numbers and works out the misses of the days that are over. Never stops a run from going out."""
     try:

@@ -24,7 +24,7 @@ def jobs(run):
     s = 18 - (6 - run.hour) % 24
     return [("g", q, q - s) for q in range(18, 187, 6)] + [("a", q, q - s) for q in range(18, 187, 6)] + [("h", q, q - s) for q in range(18, 67) if q - s <= 48] + [("E", q, q - s) for q in range(24, 187, 6) if q > s] + [("N", q, q - s) for q in range(18, 187, 6)]
 def wants(m, q): return ("t", "z") if m == "h" and q == 24 else ("t",) if m == "h" else ("t", *(("d", "c", "u", "v", "t925") if 18 < q <= 66 else ())) if m == "a" else ("t",) if q == 18 else ("mx", "mn", *(("t", "d", "c", "u", "v", "s", "t925") if q <= 66 else ()), *(("sn", "z", "l") if q == 24 else ()))
-def fetch(run, la, lo):
+def fetch(run, la, lo, only=None):
     """{model_field_hour: value at every airport}. What can't be read is left out."""
     import feeds, eccodes; from extra import HRRR; from concurrent.futures import ThreadPoolExecutor; at = {}; O = {}
     def point(b, m):
@@ -55,12 +55,12 @@ def fetch(run, la, lo):
                 if k in W and k not in o: o[k] = feeds.get(u + ".grib2", (r["_offset"], r["_offset"] + r["_length"] - 1), tries=3)
             return o
         except Exception as e: print("highs and lows:", m, h, type(e).__name__, str(e)[:80], flush=True); return {}
-    J = jobs(run)
+    J = [j for j in jobs(run) if only is None or j[0] in only]
     with ThreadPoolExecutor(12) as X:
         for (m, q, _), o in zip(J, X.map(read, J)):
             for k, b in o.items():
                 if b: O[f"{m}_{k}_{q}"] = point(b, m)
-    return {**O, **abroad(run, la, lo)}
+    return {**O, **(abroad(run, la, lo) if only is None else {})}
 def abroad(run, la, lo):
     """Temperatures of Canada's and Germany's models in K: the RDPS (every hour, days 1 and 2), the GDPS (00Z and 12Z runs, days 3 to 7) and ICON (every third hour, to hour 180, 120 from 06Z and 18Z).
     Without one of them the forecast does without it."""
@@ -207,10 +207,9 @@ def ghcn(year, ids, since):
                 q = x.decode().split(","); i = W.get(q[0])
                 if i and not q[5] and q[7] in ("", "2400") and (t := f"{q[1][:4]}-{q[1][4:6]}-{q[1][6:]}") >= since: O.setdefault(t, {}).setdefault(i, [None, None])[q[2] == "TMIN"] = round(int(q[3]) * .18 + 32)
     return O
-def readings(st, now, lon):
-    """{day: {airport: [high, low]}} F from the airports' own reports, for the days that are over: most small airports have no daily report. The Weather Service keeps the last
-    24 hours of every airport's reports; each run adds them to R2 daily/hours.npz (three days, warmest and coldest of each hour). Reports miss the very top and bottom, by 0.7
-    and 0.4 F when there is one an hour (measured at 1,147 airports), so that is put back, half of it where they come every 20 minutes. lon: {airport: longitude}."""
+def hours(st, now, lon):
+    """([warmest, coldest, reports], airport, hour) of the last three days in F from the airports' own reports, and the first hour. The Weather Service keeps the last 24 hours of
+    every airport's reports; each call adds them to R2 daily/hours.npz. lon: {airport: longitude}, in the order of sorted(lon)."""
     import io, re, requests; from concurrent.futures import ThreadPoolExecutor; from datetime import datetime
     get = lambda h: requests.get(f"https://tgftp.nws.noaa.gov/data/observations/metar/cycles/{h:02d}Z.TXT", timeout=40).text
     def safe(h):
@@ -228,6 +227,11 @@ def readings(st, now, lon):
             g = int((datetime.strptime(str(z["t0"]), "%Y%m%d%H") - t0).total_seconds() // 3600); P = z["a"].astype(float); P[:2] = np.where(P[:2] < -9000, np.nan, P[:2] / 10); n = P.shape[2]; J = [(j, at[i]) for j, i in enumerate(z["ids"]) if i in at]; u, w = max(g, 0), min(g + n, H)
         if J and u < w: j, k = np.array(J).T; Q = P[:, j, u - g:w - g]; A[0][k, u:w] = np.fmax(A[0][k, u:w], Q[0]); A[1][k, u:w] = np.fmin(A[1][k, u:w], Q[1]); A[2][k, u:w] = np.maximum(A[2][k, u:w], Q[2])
     b = io.BytesIO(); np.savez_compressed(b, t0=np.array(f"{t0:%Y%m%d%H}"), ids=np.array(ids), a=np.stack([*np.nan_to_num(np.round(A[:2] * 10), nan=-9999), A[2]]).astype("i2")); st.put("daily/hours.npz", b.getvalue(), "application/octet-stream")
+    return A, t0
+def readings(st, now, lon):
+    """{day: {airport: [high, low]}} F from hours(), for the days that are over: most small airports have no daily report. Reports miss the very top and bottom, by 0.7
+    and 0.4 F when there is one an hour (measured at 1,147 airports), so that is put back, half of it where they come every 20 minutes."""
+    A, t0 = hours(st, now, lon); ids = sorted(lon); H = A.shape[2]
     O = {}; z0 = np.round(-np.array([lon[i] for i in ids]) / 15).astype(int)
     for n in range(4):
         d = (now - timedelta(days=n)).replace(hour=0, minute=0, second=0, microsecond=0); o = {}
@@ -284,7 +288,29 @@ def forecast(st, run, ids, la, lo, el, reports, now, days=7):
     if not all(np.isfinite(f[m]).any(-1).all() for m in (0, 1)): raise IOError("the GFS or the Euro AI isn't whole")
     A = misses(st, run, ids, measured(st, first(run) - timedelta(days=2), reports, now, dict(zip(ids, map(float, lo)))))
     b = io.BytesIO(); np.savez_compressed(b, f=np.nan_to_num(np.round(f * 10), nan=-32000).astype("i2"), ids=np.array(ids)); st.put(f"daily/hl/{run:%Y%m%d%H}.npz", b.getvalue(), "application/octet-stream"); st.drop([k for k in st.keys("daily/hl/") if k[9:19] < f"{run - timedelta(days=42):%Y%m%d%H}"])
-    S = S_(raw, la, lo, el); return predict(z, A, run, S, days), usual(A, S)
+    S = S_(raw, la, lo, el); G = predict(z, A, run, S, days)
+    try: b = io.BytesIO(); np.savez_compressed(b, g=np.nan_to_num(np.round(G * 10), nan=-32000).astype("i2"), ids=np.array(ids)); st.put(f"daily/aim/{run:%Y%m%d%H}.npz", b.getvalue(), "application/octet-stream"); st.drop([k for k in st.keys("daily/aim/") if k[10:20] < f"{run - timedelta(days=3):%Y%m%d%H}"])      # for the short range (early())
+    except Exception as e: print("highs and lows not left for the short range:", type(e).__name__, str(e)[:80], flush=True)
+    return G, usual(A, S)
+def early(st, run, ids, la, lo, el, models):
+    """[high or low, day, airport] in F for the short range, whose versions come out before the 16-day run: that run's own numbers when they are in, else from the same run's models that are
+    (models: "h" HRRR alone, day 1, from 06Z also day 2; "gh" with the GFS, "agh" with the Euro AI too, days 1 to 3). st: the 16-day run's storage, only read. NaN where there is none."""
+    import io
+    if b := st.get(f"daily/aim/{run:%Y%m%d%H}.npz"):
+        with np.load(io.BytesIO(b)) as z: g = np.where(z["g"] < -3000, np.nan, z["g"] / 10.); at = {i: k for k, i in enumerate(z["ids"])}; k = np.array([at.get(i, -1) for i in ids]); print("short range highs and lows: the 16-day run's", flush=True); return np.where(k >= 0, g[..., k], np.nan)
+    K = json.loads(st.get("daily/obs.json") or b'{"d":{}}'); obs = {t: {**K.get("s", {}).get(t, {}), **{i: v for i, v in K["d"].get(t, {}).items() if None not in v}} for t in {*K.get("s", {}), *K["d"]}}
+    raw = fetch(run, la, lo, models); z = by_day(raw, lo); S = S_(raw, la, lo, el); s, k, s8, k8 = misses(st, run, ids, obs); had = np.flatnonzero(k[2, 0, 0] > 0); n = len(ids); out = np.full((2, 3, n), np.nan)
+    if len(had) <= 20: return out
+    NB = circle(S, had)
+    for q, v in enumerate(("hi", "lo")):
+        for l in range(3):
+            M = {m: (s[j, q, l], k[j, q, l], s8[j, q, l], k8[j, q, l], s[j, q, l][NB].sum(-1), k[j, q, l][NB].sum(-1)) for j, m in enumerate(MODELS) if name(m, v, l) in z}
+            if not {*models} - ({"h"} if len(models) > 1 else {""}) <= {*M}: continue      # the HRRR stops at hour 48: it's in when it reaches
+            names, X, h = columns(z, v, l, M, S, run, first(run) + timedelta(days=l)); t = trees(f"{v}{l}" if "a" in models else f"{models}-{v}")
+            if "a" not in models:
+                X = np.concatenate([X, np.full((n, 1), l, "f4")], -1) if "lead" not in names else X; names = names + ["lead"] * ("lead" not in names); at = {x: i for i, x in enumerate(names)}; X = np.stack([X[:, at[x]] if x in at else np.full(n, np.nan, "f4") for x in t.feature_name()], -1)
+            out[q, l] = h + np.clip(t.predict(X, num_threads=2), -15, 15)
+    return out
 def S_(z, la, lo, el):
     """Where the airports are, and how high and how much land the two models think they have there."""
     no = np.full(len(la), np.nan, "f4"); gz, hz = z.get("g_z_24", no), z.get("h_z_24", no); return dict(la=np.asarray(la, "f4"), lo=np.asarray(lo, "f4"), el=np.where(np.isfinite(el), el, hz).astype("f4"), gz=gz, hz=hz, gl=z.get("g_l_24", no))

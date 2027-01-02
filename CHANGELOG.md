@@ -5,6 +5,9 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **CommunicateWeather One, today's high and tonight's low:** about once an hour they're now made again with the newest HRRR and the airport's own thermometer. On past October to December days, today's high was 1.4° off on average from the morning run, 1.2° after the late morning update and 0.8° by 3 PM Eastern.
+- **CommunicateWeather One, short range, town highs and lows:** every town now gets a high and low trained on what its airport measured. Before, the lows came straight off the map and ran too warm.
+- **CommunicateWeather One, town highs and lows on days 3 to 7:** they now also listen to Canada's and Germany's global models. On past dates lows were 3 to 6% closer, and misses of 5° or more came up to 16% less often.
 - **Safety tune-up:** our server only answers visitors who come through Cloudflare, our builds use fixed versions of the add-ons they need, and the encrypted Plus backup is kept for 14 days under a hidden name.
 - **CommunicateWeather One, 16-day maps, rain after hour 84:** where it rains now follows more of the forecasts we combine, while the amounts stay as strong as before. On 17 past runs the average rain miss is 2% smaller on days 4 to 7 and 6% on days 8 to 10, and rain of a tenth of an inch to an inch is in the right place more often. Small details are a little softer.
 - **CommunicateWeather One, 16-day maps, wind aloft:** after hour 84 the 850 mb wind goes half way to the Euro AI's, which was closer. On 15 past runs the miss is 3 to 6% smaller on days 5 to 10 and strong wind is better placed. The jet stream on day 5 is 5% closer.

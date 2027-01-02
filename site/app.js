@@ -407,8 +407,12 @@ const FC={
   covEnd:X=>Date.parse(X.run+"Z")+Math.max(...X.hours)*36e5,
   // Every model's numbers for one airport. A run that is still coming in doesn't reach the end of the week yet: its last complete run is used.
   // CommunicateWeather One's numbers for the airport (its first 48 hours are free), with the trained highs and lows (scripts/blend/highlow.py)
-  async one(a){try{const J=(u,o)=>fetch(u,within(5,o)).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),L=await J("https://maps.communicatewx.com/aimodel/live.json?t="+Date.now(),{cache:"no-store"}),m=L.models.find(x=>x.id==="cwxai"),
-      D=await J(`${m.mbase}/${a.st}.json?t=${encodeURIComponent((m.mst||{})[(m.mruns||[])[0]]+(m.v||""))}`),A=D.airports[a.id];return A&&A.usual&&Date.now()-Date.parse(D.run+"Z")<30*36e5?{m:{id:"cwxai",name:"CommunicateWeather One"},D,A}:null}catch(e){return null}},
+  async one(a){try{const J=(u,o)=>fetch(u,within(5,o)).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),now=FC.today(a,J),L=await J("https://maps.communicatewx.com/aimodel/live.json?t="+Date.now(),{cache:"no-store"}),m=L.models.find(x=>x.id==="cwxai"),
+      D=await J(`${m.mbase}/${a.st}.json?t=${encodeURIComponent((m.mst||{})[(m.mruns||[])[0]]+(m.v||""))}`),A=D.airports[a.id];return A&&A.usual&&Date.now()-Date.parse(D.run+"Z")<30*36e5?{m:{id:"cwxai",name:"CommunicateWeather One"},D,A,now:await now}:null}catch(e){return null}},
+  // Today's high, tonight's low and tomorrow's high, made again about every hour with the newest HRRR and the airport's own readings (scripts/blend/today.py).
+  // {day: [high, low]}; an older file than 3 hours isn't used
+  async today(a,J){try{const T=await J("https://maps.communicatewx.com/aimodel/today.json?t="+Math.floor(Date.now()/3e5)),x=T.a[a.id];if(!x||Date.now()-Date.parse(T.t)>3*36e5)return null;
+    return{[x[0]]:[x[1],x[2]],[new Date(Date.parse(x[0]+"T12:00Z")+864e5).toISOString().slice(0,10)]:[x[3],x[4]]}}catch(e){return null}},
   async load(a){const own=FC.one(a),J=u=>fetch(u,within(20)).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),MS=(M&&M.models)||[],covEnd=FC.covEnd;
     const prevRun=m=>m.nh!=null&&m.all_n&&m.nh<m.all_n?(m.mruns||[]).find(t=>t<(m.tag||"")):null;
     const runBase=(m,t)=>/\d{10}\/?$/.test(m.mbase||"")?m.mbase.replace(/\d{10}\/?$/,t):`${m.base}/meteo/${m.id}/${t}`;
@@ -480,7 +484,8 @@ const FC={
         if(f>0&&V.zr&&V.zr[i]!=null&&i>0&&V.zr[i-1]!=null)p.z+=Math.max(0,V.zr[i]-V.zr[i-1])});
       if(x===own){Object.entries(per).forEach(([k,o])=>{const d=D[k];if(!d)return;let t0=Date.parse(k+"T00:00Z");while(dayKey(t0,tz)!==k)t0+=36e5;const at=h=>t0+h*36e5;      // midnight on the town's clock
           if(o.hi.length&&own0<=at(3)&&own1>=at(18)&&(d.i>0||FC.hourOf(now,tz)<11))d.oneHi=Math.max(...o.hi);
-          if(o.lo.length&&own0<=at(27)&&own1>=at(30))d.oneLo=Math.min(...o.lo)});return}
+          if(o.lo.length&&own0<=at(27)&&own1>=at(30))d.oneLo=Math.min(...o.lo)});
+        if(x.now)days.forEach((d,k)=>{const t=x.now[d.key],n=days[k+1]&&x.now[days[k+1].key];if(t&&t[0]!=null&&(k>0||FC.hourOf(now,tz)<17))d.oneHi=t[0];if(n&&n[1]!=null)d.oneLo=n[1]});return}
       Object.entries(per).forEach(([k,o])=>{if(D[k]&&o.hi.length>=2)D[k].det.push({m:m.name,hi:Math.max(...o.hi),lo:o.lo.length?Math.min(...o.lo):null,q:o.q,s:V.sn6?o.s:null,z:o.z,c:o.c.length?o.c.reduce((x,y)=>x+y,0)/o.c.length:null,w:o.w.length?Math.max(...o.w):null,full:o.n>=3&&endK>k})})});
     // hourly highs and lows: only when every hour that matters is there
     const H=FC.hours(dets,hrly),hi={},lo={};
