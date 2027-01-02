@@ -1,0 +1,38 @@
+/* Bubbles that match the website and our X graphics (Wyatt, Jan 1 2027: "add it in to the newest build with the communicateweather one").
+   Tighter corners, white ring, shadow. Picked = yellow, other choices = black, the main button on Today = red. Rings are shadows, so nothing moves.
+   prepare.py adds this file last, and only to the copy with the CW One tab. Every copy: take out the "if PLUS" there. */
+:root #app{--gold:#ffc91f;--ong:#141414;--r:14px;--r2:14px;--rg:#fff;--bk:#141414;--ds:0 0 0 3px var(--rg),0 7px 18px rgba(0,0,0,.24);--is:0 0 0 2px var(--rg),0 3px 10px rgba(0,0,0,.2);--ps:0 0 0 2px #fff,0 3px 9px rgba(0,0,0,.28)}
+:root #app[data-dark="1"]{--rg:#3b5168}
+/* cards */
+:root :is(.card,.jump,.row.jump,.place,.verdict,.alert,.peek,.wline,.mt,.mc){border-radius:14px;box-shadow:var(--ds)}
+:root #app :is(.mt,.mc,.peek,.wline,.whead,.place.navy){box-shadow:0 0 0 3px #fff,0 7px 18px rgba(0,0,0,.24)}
+:root .sh{border-radius:18px 18px 0 0;box-shadow:0 0 0 3px var(--rg)}
+:root .find{border-radius:10px;box-shadow:inset 0 0 0 2px var(--bk),0 4px 12px rgba(0,0,0,.14)}:root [data-dark="1"] .find{box-shadow:inset 0 0 0 2px #9db0c5}
+:root select{border:2px solid var(--bk);border-radius:8px}:root [data-dark="1"] select{border-color:#9db0c5}
+/* boxes inside cards */
+:root :is(.gz,.fkv div,.st4 button,.fend,.stk){border-radius:10px;box-shadow:var(--is)}:root .pk1{border-radius:8px;box-shadow:var(--ps)}:root .stk{box-shadow:var(--ps)}
+:root :is(.ti,.st4 .ti,.dkn .ti){border-radius:8px}:root .row .ck{border-radius:6px}
+/* buttons */
+:root :is(.btn,.rb:not(.ib),.tag,.chips button,.fdays button,.fm button,.bdays button,.pr button,.tilt button,.pick button,.g3 button,.fask button,.mb button,.hop button,.smh button){border-radius:8px;box-shadow:var(--ps)}
+:root #repb{border-radius:8px;box-shadow:var(--ps)}
+:root .cup{border-radius:14px;box-shadow:var(--ps)}
+:root .hd .rb,:root .pg>.btn.q,:root .rb.pl,:root :is(.fdays,.fm,.bdays,.pick,.g3,.fask)>button,:root .smh button{background:var(--bk);color:#fff}
+:root .chips:not(.seg) button,:root :is(.pr,.tilt) button,:root .mb button{background:var(--bk);color:#fff}
+:root .btn.q{background:var(--bk)!important;color:#fff!important}:root .btn.q[data-act=fall]{background:#dc3325!important}
+:root #app :is(.chips:not(.seg),.fdays,.fm,.bdays,.pr,.tilt,.pick,.g3,.mb) button[aria-pressed=true]{background:var(--gold);color:var(--bk)}
+:root #app :is(.chips,.fdays,.fm,.bdays,.pr,.fseg,.rtabs)>button:is([aria-pressed=true],[aria-selected=true]){transform:rotate(-2deg)}
+/* switches with a shared box */
+:root :is(.fseg,.seg,.rtabs){border-radius:10px;box-shadow:var(--ps)}:root [data-dark="1"] :is(.fseg,.seg){box-shadow:0 0 0 2px var(--rg)}
+:root :is(.fseg,.rtabs) button,:root .chips.seg button{border-radius:7px;box-shadow:none}
+/* rows that slide sideways: room for the rings */
+:root :is(.fm,.bdays,.pr,.fdays){padding-top:4px;padding-bottom:6px;margin-top:-4px;margin-bottom:-6px}:root .bdays{margin:8px -16px 6px}
+:root #tabs button[aria-current] span{border-radius:8px;box-shadow:0 0 0 2px #fff,0 3px 8px rgba(0,0,0,.35)}
+:root #tabs{box-shadow:0 -4px 14px rgba(0,0,0,.12)}
+/* the CW One tab and the Plus screen (model.css) */
+:root .aich button,:root .aidy button,:root .aik3 button{border-radius:8px;box-shadow:var(--ps);background:var(--bk);color:#fff}
+:root #app :is(.aich,.aidy,.aik3) button[aria-pressed=true]{background:var(--gold);color:var(--bk)}
+:root .plf :is(input,select){border-radius:8px;border:2px solid var(--bk)}:root [data-dark="1"] .plf :is(input,select){border-color:#9db0c5}
+:root .plw button{border-radius:8px;box-shadow:var(--ps)}:root .aib{border-radius:10px}
+/* the welcome tour */
+:root #tour .tc{border-radius:14px;box-shadow:0 0 0 3px var(--rg),0 14px 40px #0008}:root #tour .th{border-radius:12px}
+:root [data-scr=one] .hd h1{white-space:normal;font-size:21px;line-height:1.1}     /* "One" was hidden behind the Plus button */
