@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **Our 16-day model, less false drizzle at towns:** late in the run a town had light rain in the forecast about twice as often as it falls. From day 4 on it's now close to how often it really rains. On a past run it hadn't seen, the average rain miss got 1 to 9% smaller. The price: totals after day 7 come out lower, and they ran low on that run already.
 - **Our 16-day model, wind at towns:** each airport now gets its own usual share of the wind around it, learned from two years of reports. On 36 past forecasts it hadn't seen, the average wind miss got 2 to 4% smaller on days 1 to 6, and wind of 20 mph or more is in the right place 13 to 27% more often. Gusts didn't gain, so they stay.
 - **Home starts with our own model:** CommunicateWeather One's newest rain and snow map, its average temperature miss next to four other models, and the same hour on the GFS and the Euro. Your town comes next, then the app, the tools and the latest maps, as before.
 - **My Forecast, 7 days:** each day's bar is bigger and colored by temperature, with the low and the high written inside it.
