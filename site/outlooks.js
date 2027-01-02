@@ -107,6 +107,10 @@ function outlooksPage(){
 }
 // New look: every outlook for one town, in plain words. Shapes come from data/ol.json (built from SPC, WPC and CPC every 15 minutes).
 function olInside(pt,rings){let c=false;const[x,y]=pt;for(const r of rings)for(let i=0,j=r.length-1;i<r.length;j=i++){const[xi,yi]=r[i],[xj,yj]=r[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+// The Climate Prediction Center's shapes cover the whole country, but they are smoothed, so a town on the coast or on a seam can sit just outside all of them (Boston did).
+// Such a town takes the nearest shape within about 10 miles.
+function olNear([x,y],L){const kx=Math.cos(y*Math.PI/180);let best=null,bd=.15;for(const f of L)for(const r of f.r)for(let i=1;i<r.length;i++){
+  const ax=(r[i-1][0]-x)*kx,ay=r[i-1][1]-y,dx=(r[i][0]-x)*kx-ax,dy=r[i][1]-y-ay,t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(ax+t*dx,ay+t*dy);if(d<bd){bd=d;best=f}}return best}
 // Snow and ice for the town, day by day, from the local National Weather Service office's own forecast grid (api.weather.gov)
 async function winterRows(lat,lon,a){
   const p=(await nwsJ(`/points/${lat.toFixed(4)},${lon.toFixed(4)}`)).properties,g=(await nwsJ(p.forecastGridData.replace(NWS,""))).properties,tz=p.timeZone;
@@ -139,7 +143,7 @@ async function olTown(box,goTab){
     const spc=d=>{if(!OL["spc"+d])return {t:"Not available right now",c:"#8aa0b3",lv:-1};const f=hit("spc"+d).map(x=>SPC[x.k]).filter(Boolean).sort((a,b)=>b[0]-a[0])[0];return f?{t:f[1],c:f[2],lv:f[0]}:{t:"No storms expected",c:"#8aa0b3",lv:-1}};
     const ERO=[["High",4,"Level 4 of 4: High","#c400c4"],["Moderate",3,"Level 3 of 4: Moderate","#e03a3a"],["Slight",2,"Level 2 of 4: Slight","#e8c000"],["Marginal",1,"Level 1 of 4: Marginal","#2e8b57"]];
     const ero=d=>{if(!OL["ero"+d])return {t:"Not available right now",c:"#8aa0b3",lv:-1};const ks=hit("ero"+d).map(x=>x.k||"");const r=ERO.find(([w])=>ks.some(k=>k.startsWith(w)));return r?{t:r[2],c:r[3],lv:r[1]}:{t:"No flooding rain expected",c:"#8aa0b3",lv:0}};
-    const cpc=(k,up,dn)=>{if(!OL[k])return {t:"Not available right now",c:"#8aa0b3",lv:-1};const f=hit(k).sort((a,b)=>(b.p||0)-(a.p||0))[0];if(!f||f.k==="Normal"||!f.p)return{t:f&&f.k==="Normal"?"Near normal":"No lean either way",c:"#8aa0b3"};
+    const cpc=(k,up,dn)=>{if(!OL[k])return {t:"Not available right now",c:"#8aa0b3",lv:-1};const f=hit(k).sort((a,b)=>(b.p||0)-(a.p||0))[0]||olNear(pt,OL[k]);if(!f||f.k==="Normal"||!f.p)return{t:f&&f.k==="Normal"?"Near normal":"No lean either way",c:"#8aa0b3"};
       const a=f.k==="Above";return{t:`Leaning ${a?up:dn} (${Math.round(f.p)}% chance)`,c:a?(up==="warmer"?"#e0562a":"#2f8f5b"):(up==="warmer"?"#2f6fe0":"#b07a2a")}};
     const days=["Today","Tomorrow","Day 3"],row=(lab,v)=>h("li",{},[h("i",{class:"nl-dot",style:"background:"+v.c}),h("span",{text:lab}),h("b",{text:v.t})]);
     const card=(title,k,icon,rows,note)=>h("button",{class:"nl-olc",onclick(){goTab(k)}},[h("div",{class:"nl-olh"},[h("b",{text:title}),h("span",{class:"nl-olgo",text:"Full map ›"})]),h("ul",{},rows),...(note?[h("p",{text:note})]:[])]);
