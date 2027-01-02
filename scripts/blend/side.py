@@ -62,6 +62,9 @@ class Online:
     """One model's numbers as they are online, this program's own storage key opening the hours that are in Plus."""
     def __init__(s, st, mid, run, d=""):
         s.st, s.mid, s.k = st, mid, f"{d}h/{mid}/{run:%Y%m%d%H}/"; b = st.get(s.k + "index.json"); X = json.loads(b) if b else {"keys": [], "h": {}}; s.keys = X["keys"]; s.h = {int(h): v for h, v in {**X["h"], **X.get("more", {})}.items()}; s.got = {}
+    def fresh(s):
+        """In a worker process: its own connections. Workers that share their parent's garble each other's answers."""
+        import feeds; p = s.st.p; s.st = type(s.st)(""); s.st.p = p; feeds.fresh()
     def has(s, h, g): return h in s.h and "grid/" + g in s.keys[:len(s.h[h][1])] and s.h[h][1][s.keys.index("grid/" + g)] > 0
     def read(s, h, *G):
         """[(values, kinds or None)] and the grid's latitudes and longitudes."""

@@ -58,10 +58,12 @@ def _one(h):
     try: m = more.final(h); u = m.get("u10"); r, W = others(J, h, None if u is None else np.hypot(u, m["v10"])); R.update(r)
     except Exception as e: print("  ensemble hour", h, "wind and the rest:", type(e).__name__, str(e)[:150], flush=True)
     if h >= 120 and h % 12 == 0:                                            # the 5 days that end here, from the anomaly maps the ensemble has online
-        for k, g in (("z5d", "x_z500_anom"), ("t85d", "x_t850_anom"), ("msl5d", "x_mslp_anom")):
+        try:
+          for k, g in (("z5d", "x_z500_anom"), ("t85d", "x_t850_anom"), ("msl5d", "x_mslp_anom")):
             H = range(h - 114, h + 1, 6)
             if all(E.has(x, g) for x in H): v = [E.read(x, g) for x in H]; a = np.mean([x[0][0][0] for x in v], 0); s = sidemaps.step(k); W["x_" + k] = grids.pack(a, v[0][2], v[0][1], -32000 * s, s)
             for x in list(E.got): x < h - 126 and E.got.pop(x)
+        except Exception as e: print("  ensemble hour", h, "5 day averages:", type(e).__name__, str(e)[:150], flush=True)
     F = {}
     for k, v in R.items(): s = sidemaps.step(k); F["x_" + k] = grids.pack(up(v), LON, la, -32000 * s if np.nanmin(v) < 0 else 0, s)
     for k, v in W.items(): F[k] = v if isinstance(v, bytes) else grids.pack(up(v), LON, la, -250, .5)
@@ -71,5 +73,5 @@ def whole_run(st, J, stage):
     import side
     from multiprocessing import get_context
     global _S; b = time.time(); _S = J, side.Online(st, "cwxaiens", J.run)
-    with get_context("fork").Pool(4, maxtasksperchild=8) as P: H = {h: o for h, o in P.imap_unordered(_one, J.hours, chunksize=1) if o}
+    with get_context("fork").Pool(4, lambda: _S[1].fresh(), maxtasksperchild=8) as P: H = {h: o for h, o in P.imap_unordered(_one, J.hours, chunksize=1) if o}
     print(f"more ensemble maps made, {len(H)} hours, {time.time() - b:.0f} s", flush=True); side.put(st, "ens", "cwxaiens", J.run, H, sidemaps.page("ens", lambda k: ["x_" + k] + (["w_uej", "w_vej"] if k == "ej250" else [])), stage)

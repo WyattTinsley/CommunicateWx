@@ -129,5 +129,5 @@ def whole_run(run, prefix="", stage=""):
     global _A, _R
     b = time.time(); st = Store(prefix); _A, _R = side.Online(st, "cwxai", run), run; N = sorted(h for h in _A.h if h and h % 6 == 0 and _A.has(h, "h_z500"))
     if not N: return False
-    with get_context("fork").Pool(4, maxtasksperchild=16) as P: H = {h: o for h, o in P.imap_unordered(_one, N, chunksize=1) if o}
+    with get_context("fork").Pool(4, lambda: _A.fresh(), maxtasksperchild=16) as P: H = {h: o for h, o in P.imap_unordered(_one, N, chunksize=1) if o}
     print(f"maps of the layers in between made, {len(H)} of {len(N)} hours, {time.time() - b:.0f} s", flush=True); H and side.put(st, "up", "cwxai", run, H, sidemaps.page("up", names), stage); return bool(H)

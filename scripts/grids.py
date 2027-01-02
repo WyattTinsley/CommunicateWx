@@ -9,6 +9,8 @@ They travel inside the hour packs, under the made-up region "grid" ("grid/a_t2m"
 CONUS for an hour (server, fast lane or site build) also writes these, and upload, run menu and clean-up work as for any map.
 The rest of the northern hemisphere, Alaska and Hawaii included, goes under "gridnh" at half a degree, from whoever draws that hour's
 hemisphere (far_ids says which maps). The browser reads it once someone moves past the North America numbers.
+What is still missing of the world then comes from scripts/areas.py (CWX_AREA=wd), after the US maps, in files of its own: the southern half
+of the maps above, in the same half-degree rows, and the whole globe for maps the hemisphere doesn't have (totals, and models without one).
 The first letter keeps fields that are read together next to each other in the pack: one request gets both.
 
 File: b"CWG1", uint16 width, uint16 height, float32 x6 (west, north, step east, step south, offset, scale), uint8 has type,
@@ -18,7 +20,7 @@ precipitation type (1 rain, 2 snow, 3 sleet, 4 freezing rain)."""
 import os, struct, zlib
 import numpy as np
 
-WEST, EAST, SOUTH, NORTH = {"eu": (-32, 56, 29, 73), "ak": (-180, -125, 15, 73), "nh": (-180, 180, 0, 90)}.get(os.environ.get("CWX_AREA"), (-145, -50, 15, 65))      # the same numbers are in imap.js (LIM)
+WEST, EAST, SOUTH, NORTH = {"eu": (-32, 56, 29, 73), "ak": (-180, -125, 15, 73), "nh": (-180, 180, 0, 90), "wd": (-180, 180, -90, 90)}.get(os.environ.get("CWX_AREA"), (-145, -50, 15, 65))      # the same numbers are in imap.js (LIM)
 TYPES = ("crain", "csnow", "cicep", "cfrzr")
 # id -> (fields needed, value in the units shown, lowest value, step)
 FIELDS = {
@@ -94,13 +96,15 @@ def _step(p):
     return min(d, {"\u00b0F": .2, "\u00b0C": .1, "%": .5}.get(p["units"], d))
 
 def window(da, far=False):
-    """The North America (or Europe) part of a field: values with north first, longitudes -180..180, latitudes. far: the hemisphere, half a degree or coarser."""
-    west, east, south, north = (-180, 180, 0, 90) if far else (WEST, EAST, SOUTH, NORTH)
+    """The North America (or Europe) part of a field: values with north first, longitudes -180..180, latitudes. far: the hemisphere, half a degree
+    or coarser; "world": both halves; "south": the rows that go on where the hemisphere's end."""
+    west, east, south, north = (-180, 180, 0 if far is True else -90, 90) if far else (WEST, EAST, SOUTH, NORTH); part = far
     d = da.assign_coords(longitude=(np.asarray(da.longitude.values, "float64") + 180) % 360 - 180).sortby("longitude").sortby("latitude", ascending=False)
     d = d.sel(longitude=slice(west - .01, east + .01), latitude=slice(north + .01, south - .01))
     v, lon = np.asarray(d.values, "float64"), d.longitude.values
     if far:
         k = max(1, round(.5 / abs(float(lon[1] - lon[0])))); j = max(1, round(.5 / abs(float(d.latitude.values[0] - d.latitude.values[1])))); d = d[::j, ::k]; v, lon = v[::j, ::k], lon[::k]
+        if part == "south": n = int((d.latitude.values > -.01).sum()); d, v = d[n:], v[n:]
         far = lon[-1] - lon[0] + (lon[1] - lon[0]) * 1.5 > 360
     if far or os.environ.get("CWX_AREA") == "nh": v = np.concatenate([v, v[:, :1]], 1); lon = np.append(lon, lon[0] + 360)      # all the way around: the last column is the first one again
     return v, lon, d.latitude.values
