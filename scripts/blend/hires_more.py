@@ -224,6 +224,26 @@ def windy(where, land):
     423,000 forecasts for 89 days of fall 2026. Dates left out: 1.4% smaller miss at the airports' own reports. Gusts did not gain there. PROJECT_NOTES.md, "Places that always run too windy"."""
     from scipy.ndimage import map_coordinates
     with np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "hr-windmap.npz")) as z: return (map_coordinates(z["ws"] / 100, ((where.lat - z["lat0"]) / z["step"], (where.lon - z["lon0"]) / z["step"]), order=1, mode="constant") * np.clip(land, 0, 1)).astype("f4")
+PRESSURE = {True: ((.29, .67), (.22, .74)), False: ((.6, 0), (.6, 0))}      # with the Euro AI or without: how much of the GFS and the Euro AI, to hour 48 and after
+def pressure(run, h, base, where, ai):
+    """What to add to the 2-mile model's sea level pressure (Pa): its wide pattern moves to the GFS's and the Euro AI's, its own detail stays. None when they can't be read.
+    1,129 airports, 43 runs since October 4 2026, average miss before / now (mb): day 1 .94 / .61, day 2 1.37 / .70, days 3 and 4 1.88 / 1.03; above 2,000 ft 2.6 / 1.6."""
+    try:
+        from scipy.ndimage import map_coordinates, uniform_filter
+        import more as wide, feeds
+        own = uniform_filter(base.reshape(where.shape), 15, mode="nearest").ravel(); o = 0
+        for m, w in zip(("gfs", "aifs"), PRESSURE[ai][h > 48]):
+            if not w: continue
+            f = (wide.ncep(feeds.gfs_url(run, h), h, feeds.crop, only=("msl",)) if m == "gfs" else wide.ecmwf(run, h, feeds.DET[m], "fc", only=("msl",)))["msl"][feeds.IN]
+            o = o + w * (map_coordinates(f, ((52 - where.lat) * 4, (where.lon + 128) * 4), order=1, mode="nearest") - own)
+        if not np.isfinite(o).all() or abs(o).max() > 6000: raise ValueError("gaps or a jump")
+        return o.astype("f4")
+    except Exception as e: print("  pressure stays the 2-mile model's at hour", h, type(e).__name__, str(e)[:100], flush=True)
+def between(D, h):
+    """The same at any hour, between the nearest two of {hour: what to add}."""
+    a = max((x for x in D if x <= h), default=None); b = min((x for x in D if x >= h), default=None)
+    if a is None or b is None or a == b: return 0 if a is None and b is None else D[b if a is None else a]
+    return D[a] + (h - a) / (b - a) * (D[b] - D[a])
 def downpours(q, parts, lon):
     """6 hours of precipitation (mm): where ours or the second largest model has an inch or so, half way up to the average of the two largest models. An average of forecasts keeps too little
     of a downpour: 2 in fell on twice the area we drew. 592 reports of 2 in, storms left out, before / now: overlap 1 in .241 / .243, 1.5 in .143 / .147, 2 in .075 / .082, average miss the
