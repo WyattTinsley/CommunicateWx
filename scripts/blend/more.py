@@ -13,7 +13,7 @@ LV = {("UGRD", "u"): (250, 500, 700, 850), ("VGRD", "v"): (250, 500, 700, 850), 
 PL = {(n, f"{l} mb"): f"{c}{l}" for (n, c), ls in LV.items() for l in ls}
 NCEP = {("DPT", "2 m above ground"): "d2m", ("RH", "2 m above ground"): "rh", ("UGRD", "10 m above ground"): "u10", ("VGRD", "10 m above ground"): "v10",
         ("GUST", "surface"): "gust", ("CAPE", "surface"): "cape", ("HLCY", "3000-0 m above ground"): "hlcy3", ("TCDC", "entire atmosphere"): "tcc", ("TMAX", "2 m above ground"): "tmax", ("TMIN", "2 m above ground"): "tmin",
-        ("LCDC", "low cloud layer"): "lcc", ("MCDC", "middle cloud layer"): "mcc", ("HCDC", "high cloud layer"): "hcc", ("RH", "700 mb"): "rh700", ("RH", "850 mb"): "rh850", **PL}
+        ("LCDC", "low cloud layer"): "lcc", ("MCDC", "middle cloud layer"): "mcc", ("HCDC", "high cloud layer"): "hcc", ("RH", "700 mb"): "rh700", ("RH", "850 mb"): "rh850", ("MSLET", "mean sea level"): "emsl", **PL}
 EC_SFC = {"2d": "d2m", "10u": "u10", "10v": "v10", "10fg": "gust", "10fg3": "gust", "10fg6": "gust", "mucape": "cape", "tcc": "tcc", "lcc": "lcc", "mcc": "mcc", "hcc": "hcc", "2t": "t2m"}
 EC_PL = {("u", "u"): LV["UGRD", "u"], ("v", "v"): LV["VGRD", "v"], ("gh", "z"): LV["HGT", "z"], ("z", "z"): LV["HGT", "z"], ("t", "t"): LV["TMP", "t"]}
 EC_PL = {(p, str(l)): f"{c}{l}" for (p, c), ls in EC_PL.items() for l in ls}
@@ -21,7 +21,7 @@ EC_PL = {(p, str(l)): f"{c}{l}" for (p, c), ls in EC_PL.items() for l in ls}
 # average ("gem") and ten members of the Euro AI ensemble ("ae"): only these fields, z500, t850 and msl among them.
 UA = {"z500": ("z500",), "t850": ("t850",), "msl": ("msl",), "pwat": ("pwat",), "tcc": ("tcc",), "wind250": ("u250", "v250"), "wind500": ("u500", "v500"), "wind850": ("u850", "v850")}
 UA_K = {k for ks in UA.values() for k in ks}; UA_N = {("HGT", "500 mb"): "z500", ("TMP", "850 mb"): "t850", ("PRMSL", "mean sea level"): "msl"}; UA_E = {("gh", "500"): "z500", ("z", "500"): "z500", ("t", "850"): "t850"}
-CLOUDS = ("lcc", "mcc", "hcc", "rh700", "rh850", "t2m", "tcc_s")      # only for our own cloud cover (clouds()), never a map of their own
+CLOUDS = ("lcc", "mcc", "hcc", "rh700", "rh850", "t2m", "tcc_s", "emsl")      # only for our own cloud cover (clouds()) and pressure (solo.eta()), never a map of their own
 AG_K = ("z500", "z1000", "t850", "u250", "v250", "u500", "v500", "u850", "v850")
 PAIRS = [("u10", "v10")] + [(f"u{l}", f"v{l}") for l in LV["UGRD", "u"]]
 SHORT = ("gust", "cape", "hlcy3")                              # only to hour 72
