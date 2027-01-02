@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 1, 2027
 
+- **CW One AI (test) has rain and snow maps:** 24-hour and total precipitation and snowfall, from a network we trained ourselves. On 49 past forecasts its 24-hour precipitation miss over the lower 48 was smaller than the GFS's and the Euro's from day 1 to day 10. Snow is behind the Euro on days 1 to 3. How it did is on the CW One page.
 - **New page: Model testing, day by day** (communicatewx.com/testing.html). Every change we test on CommunicateWeather One, what it did to the numbers, and whether it went live or was left out. The list on the scoreboard has the same tests, including 25 that were missing. Linked from the scoreboard, CW One and search.
 - **App, new bubbles (test version with CommunicateWeather One only):** the same look the website got today. Tighter corners, white outlines and shadows, the picked button yellow, other choices black, and the main button on Today red. It covers every screen and the CW One map, in light and dark. The App Store version and the web app keep the old look for now.
 - **City numbers that went missing on the model maps:** on CommunicateWeather One Global, the GFS and the other worldwide models, the numbers at cities stayed off for the whole visit if the town list loaded a moment late. They now show up as soon as the list is in, and the page tries again if it doesn't load. European cities also show their numbers on those models.
