@@ -79,8 +79,8 @@ const ecSee=async(la,lo)=>{const k=la+","+lo;return ecSeen[k]??=await ecPic("RAD
 
 // ---- the Coffee tab: Apple only allows a link to pay outside the app in its US store, so it shows once the phone says that is where the app came from.
 // The website link goes too, because the site has the same tip button. On Android android.js takes the tab out for everyone.
-let usStore=!!window.cwxTest,tipTab=null,tipFind=null;
-if(!window.cwxTest&&!/Android/.test(navigator.userAgent)){const tip=on=>{usStore=on;const i=TABS.findIndex(t=>t[0]==="coffee"),j=PLACES2.findIndex(p=>p[2]==="coffee");if(!on&&i>=0){[tipTab]=TABS.splice(i,1);[tipFind]=PLACES2.splice(j,1);if(S.tab==="coffee")S.tab="today"}else if(on&&i<0){TABS.splice(-1,0,tipTab);PLACES2.push(tipFind)}else return;return 1};
+let usStore=!!window.cwxTest,tipTab=null,tipFind=null,tipInMore=0;   // tipInMore: trust.js moved it into the More page
+if(!window.cwxTest&&!/Android/.test(navigator.userAgent)){let shown=true;const tip=on=>{usStore=on;if(on===shown)return;shown=on;const i=TABS.findIndex(t=>t[0]==="coffee"),j=PLACES2.findIndex(p=>p[2]==="coffee"||p[3]==="coffee");if(!on){if(i>=0)[tipTab]=TABS.splice(i,1);[tipFind]=PLACES2.splice(j,1);if(S.tab==="coffee")S.tab="today";if(S.sub==="coffee")S.sub=""}else{if(!tipInMore)TABS.splice(-1,0,tipTab);PLACES2.push(tipFind)}return 1};
   let was="";try{was=localStorage.getItem("cwxapp1.store")||""}catch(e){}tip(was==="USA");native("store").then(v=>{try{localStorage.setItem("cwxapp1.store",v)}catch(e){}if(tip(v==="USA"))draw(1)}).catch(()=>{});
   const f=PG.more;PG.more=()=>usStore?f():f().replace(/<a[^>]*href="[^"]*index\.html"(?:(?!<\/a>).)*<\/a>/s,"")}
 
