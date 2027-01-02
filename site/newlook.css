@@ -1415,7 +1415,7 @@ html.nl.phone .homefoot .notes{flex-wrap:wrap}html.nl.phone .homefoot .hn-list{f
 .fcast{position:relative}
 .ftabs{display:flex;gap:4px;background:#0a1b30;border-radius:999px;padding:5px;margin:0 0 12px;overflow-x:auto;scrollbar-width:none}
 .ftabs button{flex:1 0 auto;border:0;background:none;color:#fff;border-radius:999px;padding:11px 16px;font:700 18px/1.1 "Barlow Condensed",sans-serif;cursor:pointer}.ftabs button:hover{background:#21436b}.ftabs button[aria-selected=true]{background:var(--acc);color:#111}
-.fpane[hidden]{display:none}.fpane>*{margin-bottom:12px!important}
+.fpane[hidden]{display:none}.fpane>*{margin-bottom:26px!important}
 html.nl .fp-week .dgrid,html.nl.phone .fp-week .dgrid{display:block;background:var(--pn);border-radius:var(--r);box-shadow:var(--sh);padding:4px 20px}
 html.nl .fp-week .dcard{display:grid;grid-template-columns:130px 40px minmax(120px,190px) 60px minmax(92px,1fr) 150px 30px;position:relative;align-items:center;gap:0 12px;background:none;box-shadow:none;border:0;border-radius:0!important;border-top:1px solid var(--ln);padding:0!important;min-height:56px;cursor:pointer}
 html.nl .fp-week .dcard:first-child{border-top:0}
@@ -1534,15 +1534,13 @@ html.phone .sv-bar{flex-direction:column;align-items:stretch;margin-top:0}html.p
 
 /* ---------- Bubbles that match our X graphics (Jan 1 2027, Wyatt picked "New bubbles") ----------
    The whole bubble style lives here. Tighter corners, a white ring, a shadow. Picked = yellow, other choices = black, main buttons = red.
-   Rings are box-shadows, so nothing on a page moves and the keyboard focus outline still shows. A new card or button: add it to a list below. */
-html.nl{--yw:#ffc91f;--bk:#141414;--rd:#dc3325;--rg:#fff;--cs:0 0 0 3px var(--rg),0 8px 20px rgba(0,0,0,.3);--is:0 0 0 2px var(--rg),0 4px 12px rgba(0,0,0,.24);--ps:0 0 0 2px #fff,0 4px 10px rgba(0,0,0,.3)}
-html.nl[data-theme=dark]{--rg:#3b5168}
+   Rings and the thick lower edge (the 3D look, Wyatt picked "Deep bubbles" Jan 2 2027) are box-shadows, so the keyboard focus outline still shows. --k is a button's edge colour, --ed a card's. deepBubbles() in app.js tips cards (.deep) while you scroll. A new card or button: add it to a list below. */
+html.nl{--yw:#ffc91f;--bk:#141414;--rd:#dc3325;--rg:#fff;--ed:#93a8bd;--cs:0 0 0 3px var(--rg),0 4px 0 3px var(--ed),0 7px 0 3px var(--ed),0 20px 28px rgba(10,27,48,.34);--is:0 0 0 2px var(--rg),0 3px 0 2px var(--ed),0 5px 0 2px var(--ed),0 14px 18px rgba(10,27,48,.28)}
+html.nl[data-theme=dark]{--rg:#3b5168;--ed:#1d2f43}
 /* cards */
 html.nl.nl :is(.cwm-a,.cwm-c,.ha,.an,.hs,.ht>a,.latest,.mem,.homefoot,.card,.lsec,.help,.n18in,.dgrid,.trend,.editorial,.sim,.glance,.tpick,.wlist,.yw-now,.yw-alerts,.wk,.vwrap>.side,.mstage,.fshare,.town-more,.nl-townpick,
   .pr-main,.pr-side,.pr-cards>article,.pr-event,.pr-town,.ab-sec,.ab-hero,.ab-card,.wn-day,.nl-ltopic,.nl-lprog,.nl-lquiz,.nl-lpath,.nl-lhero,.nl-rcard,.rscope,.nl-rchero,.rc-next,.rc-rbox,.rc-out,.rc-sched,.nl-rc72,
-  .tr-card,.tr-ban,.hv-graph,.hv-list,.sb-card,.acc-card,.sb-steps>li,.ol-key,.ol-tip,.nl-olc,.nl-obwrap,.tool-list a,.mj-help,.ap-card,.sv-help,.tc-card,.fc-more>summary){border-color:transparent;border-radius:14px!important;box-shadow:var(--cs)!important}
-
-  .tr-card,.tr-ban,.hv-graph,.hv-list,.sb-card,.acc-card,.sb-steps>li,.ol-key,.ol-tip,.nl-olc,.nl-obwrap,.tool-list a,.mj-help,.st-card,.ap-card,.sv-help,.fc-more>summary){border-color:transparent;border-radius:14px!important;box-shadow:var(--cs)!important}
+  .tr-card,.tr-ban,.hv-graph,.hv-list,.sb-card,.acc-card,.sb-steps>li,.ol-key,.ol-tip,.nl-olc,.nl-obwrap,.tool-list a,.mj-help,.st-card,.ap-card,.sv-help,.tc-card,.fc-more>summary){border-color:transparent;border-radius:14px!important;box-shadow:var(--cs)!important}
 html.nl.nl .an{background:var(--yw)}
 /* cards inside cards, and the map's floating panels */
 html.nl.nl :is(.mem button,.nl-w,.sn-two>div,.nl-rcd,.nl-rcbox,.tr-out,.wb-ex,.gcard,.ab-social a,.ob-exr button,.ol-fig,.sc-ans,.al-list .al,.al-ok,.nl-abd,.lm-live,.on-live,.tr-live,.pr-model,.im-card){border-color:transparent;border-radius:10px!important;box-shadow:var(--is)!important}
@@ -1551,19 +1549,19 @@ html.nl.nl.phone .im .im-card{box-shadow:none!important}
 html.nl.nl :is(.btn,.btn2,.cmpb,.sup-btn,.an-btn,.cwm-b a,.hs-go,.hs-town,.pr-b,.pr-b2,.sb-btn,.sb-jump a,.sb-pills button,.fsb,.nl-chg,.myp button,.myp-c,.myp-add,.alm-btn,.nl-apbtn,.nl-satplay,.ha-cap span,.nl-tourbtn,.nl-lgo,.nl-lqb,.nl-lread,
   .nl-lquick button,.nl-lpath>button,.nl-lprog>button,.nl-lqa button,.nl-lnext,.tr-go,.tr-p,.tr-tabs button,.tr-key button,.trseg button,.sn-tabs a,.tabs button,.tabs a,.pbar button,.vbar button,.nl-obchips button,.nl-oldays button,.nl-olextra a,
   .nl-rcpills button,.rs-prods button,.sv-bar button,.sv-tilt button,.im-mods button,.hv-days button,.hv-back,.fc-links a,.lm-pick :is(button,a),.pr-seg button,.on-core button,.ab-chip,.grp>button,.im-fold,.im-modb,.im-chips button,.im-play,.im-btns>button,.im-tb,.im-cm button,
-  .rs-tools button,.rs-play,.rs-key,.rs-id,.rs-bottom,.rmode,.nl-obseg,.nl-oblegend,.ftabs,.acc-seg,.mapkind,.satbar,.mrunl,.nl-ropts .rs-opl,.mtabwrap,.tc button){border-color:transparent!important;border-radius:8px!important;box-shadow:var(--ps)!important}
+  .rs-tools button,.rs-play,.rs-key,.rs-id,.rs-bottom,.rmode,.nl-obseg,.nl-oblegend,.ftabs,.acc-seg,.mapkind,.satbar,.mrunl,.nl-ropts .rs-opl,.mtabwrap,.tc button){border-color:transparent!important;border-radius:8px!important;--k:#93a8bd;box-shadow:0 0 0 2px #fff,0 2px 0 2px var(--k),0 5px 0 2px var(--k),0 10px 12px rgba(0,0,0,.28)!important;transition:transform .12s,box-shadow .12s}
 html.nl.nl :is(.top nav a[aria-current],.top button,.ptab .pti,.psheet .pti,.modeb){border-radius:8px!important;box-shadow:0 0 0 2px #fff!important}
 html.nl.nl :is(.rmode,.nl-obseg,.ftabs,.acc-seg,.mapkind,.modeb) :is(button,span){border-radius:6px!important}
 html.nl.nl :is(.rs-ib,.nl-obx,.side .pi,.im-grp>button,.rc-lb,.mmenu button){border-radius:6px!important}
 /* other choices: black */
 html.nl.nl :is(.lm-pick,.sb-pills,.nl-rcpills,.rs-prods,.sv-pr,.sv-tilt,.im-mods,.hv-days,.pr-seg,.on-core,.tr-seg,.tr-key,.trseg,.nl-obchips,.nl-oldays,.im-chips,.im-cm,.pbar,.grp,.tabs:not(.big),.tabs.big,.tr-tabs)>:is(button,a),
-html.nl.nl :is(.sn-tabs a,.sb-jump a,.btn2,.cmpb,.pr-b2,.nl-chg,.myp-add,.alm-btn,.hv-back,.nl-lqb,.nl-lread,.nl-lquick button,.nl-olextra a,.fc-links a,.cwm-b a,.ab-chip,.im-fold,.im-modb,.tc button){background:var(--bk)!important;color:#fff!important}
+html.nl.nl :is(.sn-tabs a,.sb-jump a,.btn2,.cmpb,.pr-b2,.nl-chg,.myp-add,.alm-btn,.hv-back,.nl-lqb,.nl-lread,.nl-lquick button,.nl-olextra a,.fc-links a,.cwm-b a,.ab-chip,.im-fold,.im-modb,.tc button){background:var(--bk)!important;color:#fff!important;--k:#000!important}
 /* main buttons: red */
-html.nl.nl :is(.hs-go,.an-btn,.cwm-b .cwm-go,.nl-apbtn,.nl-satplay,.nl-lpath>button,.tprow .btn2:first-of-type,.fc-links a:first-child){background:var(--rd)!important;color:#fff!important}
+html.nl.nl :is(.hs-go,.an-btn,.cwm-b .cwm-go,.nl-apbtn,.nl-satplay,.nl-lpath>button,.tprow .btn2:first-of-type,.fc-links a:first-child){background:var(--rd)!important;color:#fff!important;--k:#8d1a10!important}
 /* picked, and the buttons that were yellow */
 html.nl.nl :is(button,a,span)[aria-pressed=true]:is(.lm-pick *,.sb-pills *,.nl-rcpills *,.rs-prods *,.sv-bar *,.sv-tilt *,.im-mods *,.hv-days *,.pr-seg *,.on-core *,.tr-seg *,.tr-key *,.trseg *,.nl-obchips *,.nl-oldays *,.im-chips *,.im-cm *,.rmode *,.nl-obseg *,.acc-seg *,.mapkind *,.rs-tools *),
 html.nl.nl :is(.tabs,.tr-tabs,.ftabs,.sn-tabs,.grp,.on-core,.im-grp,.pbar)>:is(button,a):is([aria-current]:not([aria-current=false]),[aria-selected=true],[aria-pressed=true]),
-html.nl.nl :is(.btn,.sup-btn,.pr-b,.sb-btn,.fsb,.tr-go,.nl-lgo,.nl-tourbtn,.myp-c,.im-play,.rs-play,.top .nl-coffee,.top nav a[aria-current],.ptab.on .pti,.ptab.open .pti){background:var(--yw)!important;color:var(--bk)!important}
+html.nl.nl :is(.btn,.sup-btn,.pr-b,.sb-btn,.fsb,.tr-go,.nl-lgo,.nl-tourbtn,.myp-c,.im-play,.rs-play,.top .nl-coffee,.top nav a[aria-current],.ptab.on .pti,.ptab.open .pti){background:var(--yw)!important;color:var(--bk)!important;--k:#a87400!important}
 html.nl.nl.phone .top .nl-searchb{background:var(--yw)!important;color:var(--bk)!important}
 html.nl.nl .top nav a[aria-current],html.nl.nl :is(.lm-pick,.sb-pills,.nl-rcpills,.rs-prods,.rmode,.sv-bar,.hv-days,.nl-obchips,.im-chips,.nl-obseg)>[aria-pressed=true],html.nl.nl :is(.tabs,.tr-tabs,.sn-tabs)>:is([aria-current]:not([aria-current=false]),[aria-selected=true]),
 html.nl.nl.phone .ftabs>[aria-selected=true],html.nl.nl :is(.im-play,.sup-btn,.fsb){transform:rotate(-2deg)}
@@ -1581,6 +1579,35 @@ html.nl.nl.phone .otabs{margin-bottom:9px}html.nl.nl.phone .nl-oldays{margin-bot
 html.nl.nl.phone .nl-obchips{padding:5px;margin:-5px}html.nl.nl.phone .im-chips{padding-top:5px;margin-top:-3px}
 html.nl.nl .hv-days{padding:5px;margin:-5px}html.nl.nl .nl-wl{padding:3px;margin:-3px}
 html.nl.nl.phone .sv-pr{padding:5px;margin:-3px -5px}html.nl.nl.phone .mwrap>.glance{border-radius:0!important;box-shadow:none!important}html.nl.nl.phone .gcards{padding:3px 3px 9px;margin:-3px}
+
+/* ---------- Deep bubbles: what the 3D look adds to the bubbles above (Jan 2 2027) ---------- */
+/* a button goes down when you press it */
+html.nl.nl :is(.ov-tabs button,.ov-b,.btn,.btn2,.sup-btn,.an-btn,.cwm-b a,.hs-go,.hs-town,.pr-b,.pr-b2,.sb-btn,.sb-jump a,.nl-lgo,.nl-lqb,.nl-lread,.sn-tabs a,.fc-links a,.lm-pick button,.tabs button,.tc button,.mem button,.sb-pills button,.nl-oldays button,.hv-days button):active{transform:translateY(4px)!important;box-shadow:0 0 0 2px #fff,0 1px 0 2px var(--k,var(--ed)),0 3px 5px rgba(0,0,0,.3)!important}
+html.nl{overflow-x:clip}
+/* cards that deepBubbles() tips; text and pictures in them float a little */
+.deep{position:relative;transform-style:preserve-3d;transform:perspective(1700px) translateZ(var(--dz,0px)) rotateX(var(--dx,0deg)) rotateY(var(--dy,0deg))}.deep:focus-within{z-index:3}
+.deep :is(h1,h2){transform:translateZ(14px)}
+/* room under each card for its edge and shadow */
+html.nl.nl :is(.ov-side,.nl-ltopics,.yw-grid,.on-two,.nl-rside,.rc-top,.nl-rcbot,.pp,.pr-cards,.ab-people,.nl-ab3,.tr-g,.tr-g2){row-gap:26px}html.nl.nl .nl-rbox{row-gap:22px}
+html.nl.nl main>:is(.nl-lhero,.nl-lprog,.nl-ltopics,.tr-ban,.nl-rchero,.rc-top,.rc-out,.ab-people,.ab-sec,.pr-town,.pr-two,.pp,.nl-obwrap,.tr-g,.tr-g2){margin-bottom:26px}html.nl.nl main>.pr-main,html.nl.nl :is(#onSince,#numbers)>.pr-main{margin-bottom:26px}html.nl.nl .nl-rcbot{margin-top:26px}
+/* the list of charts beside a chart stays flatter: its rows are close together */
+html.nl.nl .side :is(.grp>button,.pbar button,.grp a){box-shadow:0 0 0 2px #fff,0 2px 0 2px var(--k)!important}
+/* Home */
+main.home>*{margin-bottom:26px!important}.home .ht{gap:20px}
+/* About and the guides have class "home" on the body: no gap inside or beside the top bar there */
+html.nl:is(.phone,:not(.phone)) body.home{padding-left:0;padding-right:0}html.nl body.home>:is(.top,.ptabs){margin:0!important}
+html.nl .home :is(.cwm-a,.ha){overflow:visible}html.nl .home .cwm-w,.home .ha-card{transform-style:preserve-3d}
+html.nl.nl .home .cwm-m{margin:18px 18px 22px 0;border-radius:12px;overflow:hidden;box-shadow:var(--is)}html.nl.nl.phone .home .cwm-m{margin:4px 14px 24px}.home .deep .cwm-m{transform:translateZ(30px)}
+@media(max-width:900px){html.nl.nl:not(.phone) .home .cwm-m{margin:0 20px 24px}}
+html.nl.nl .home .cwm-c a>span{box-shadow:var(--is);transition:transform .25s}.home .cwm-c a:hover>span{transform:translateY(-6px)}.home .cwm-c>div{gap:22px}.home .cwm-c b{padding-top:16px}html.nl.phone .home .cwm-c>div{padding:4px 4px 8px;margin:0 -4px}
+html.nl:not(.phone) .home .cwm-b{gap:14px 9px}html.nl:not(.phone) .home .cwm-b a{padding-inline:14px}html.nl.phone .home .cwm-b{gap:16px 9px}html.nl.phone .home .cwm-b a{padding-inline:12px}
+.home .hs-t{text-shadow:0 1px 0 #51657c,0 2px 0 #51657c,0 3px 0 #51657c,0 4px 0 #51657c,0 12px 14px rgba(10,27,48,.3)}.home .hs-bar u{box-shadow:inset -3px 0 0 rgba(120,70,0,.35),0 8px 10px rgba(10,27,48,.3)}
+.home .ha-sat{border-radius:0 14px 14px 0}html.nl.phone .home .ha-sat{border-radius:0 0 14px 14px}html.nl.nl .home :is(.ha,.ht-r,.homefoot){--ed:#02060c}html.nl.nl .home .an{--ed:#b98600}
+.home .lm-pick{margin-bottom:20px}
+/* the phone in the app card, with sides */
+html.nl .ha-sat:has(.ph3){perspective:1100px}html.nl .ha-ph.ph3{overflow:visible;border:0;background:none;transform-style:preserve-3d;transform:rotateY(var(--py,-22deg)) rotateX(5deg) rotateZ(1deg);transform-origin:50% 40%}
+.ph3>*{position:absolute;inset:0;border-radius:36px 36px 0 0}.ph3 i{background:#3c4652}.ph3 i:first-child{box-shadow:-30px 20px 50px #000}.ph3 span{background:#05080c;padding:6px 6px 0;overflow:hidden;box-shadow:inset 0 0 0 1.5px #6a7683}.ph3 span img{border-radius:30px 30px 0 0}
+@media(prefers-reduced-motion:reduce){.deep,.ha-ph.ph3{transition:none}}
 
 /* ===== Hourly on a computer: the chart and the hours side by side (forecast.js draws the taller chart from the same 1100 px) ===== */
 @media(min-width:1100px){html.nl:not(.phone) .hr-two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
@@ -1614,11 +1641,11 @@ html.nl.nl.phone .sv-pr{padding:5px;margin:-3px -5px}html.nl.nl.phone .mwrap>.gl
 html.nl{--ov-so:#eef3f8}html.nl[data-theme=dark]{--ov-so:#172c44}
 .ov-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 18px;margin:4px 0 16px}html.nl .ov-title h1{margin:0;font-size:42px;line-height:1}.ov-title p{margin:0;color:var(--mute);font-size:16.5px}
 .ov-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:13px}
-.ov-tabs button{display:grid;align-content:start;gap:1px;padding:12px 14px 14px;border:0;border-radius:10px;background:var(--bk);color:#fff;text-align:left;cursor:pointer;box-shadow:0 0 0 2px var(--rg),0 5px 12px rgba(0,0,0,.28)}
+.ov-tabs button{display:grid;align-content:start;gap:1px;padding:12px 14px 14px;border:0;border-radius:10px;background:var(--bk);color:#fff;text-align:left;cursor:pointer;box-shadow:0 0 0 2px var(--rg),0 3px 0 2px var(--k,#000),0 6px 0 2px var(--k,#000),0 12px 14px rgba(0,0,0,.28)}
 .ov-tabs b{font:700 21px/1.15 "Barlow Condensed",sans-serif}.ov-tabs span{font:500 15px/1.3 Barlow,sans-serif;color:#d5d9de}
-.ov-tabs [aria-selected=true]{background:var(--yw);color:var(--bk);transform:rotate(-1.2deg)}.ov-tabs [aria-selected=true] span{color:#3a3000}
+.ov-tabs [aria-selected=true]{--k:#a87400;background:var(--yw);color:var(--bk);transform:rotate(-1.2deg)}.ov-tabs [aria-selected=true] span{color:#3a3000}
 .ov-pips{display:flex;gap:4px;margin-top:8px}.ov-pips i{flex:1;height:9px;border-radius:3px;background:#3b3b3b}.ov-pips .on{background:var(--c)}.ov-tabs [aria-selected=true] .ov-pips i{background:#dfab00}.ov-tabs [aria-selected=true] .ov-pips .on{background:var(--bk)}
-.ov-b{min-height:40px;padding:0 14px;border:0;border-radius:8px;background:var(--bk);color:#fff;font:700 16px "Barlow Condensed",sans-serif;cursor:pointer;box-shadow:0 0 0 2px var(--rg),0 3px 8px rgba(0,0,0,.25)}.ov-b[aria-pressed=true]{background:var(--yw);color:var(--bk)}
+.ov-b{min-height:40px;padding:0 14px;border:0;border-radius:8px;background:var(--bk);color:#fff;font:700 16px "Barlow Condensed",sans-serif;cursor:pointer;box-shadow:0 0 0 2px var(--rg),0 2px 0 2px var(--k,#000),0 5px 0 2px var(--k,#000),0 10px 12px rgba(0,0,0,.25)}.ov-b[aria-pressed=true]{--k:#a87400;background:var(--yw);color:var(--bk)}
 .ov-also{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin:16px 0 20px;color:var(--mute)}
 .ov-two{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:20px;align-items:start}.ov-side{display:grid;gap:18px}
 .ov-card{padding:18px 20px;border-radius:14px;background:var(--pn);color:var(--ink);box-shadow:var(--cs)}html.nl .ov-card h3{margin:0 0 10px;font:700 22px/1.15 "Barlow Condensed",sans-serif}.ov-card p{margin:0;font-size:16px;line-height:1.5}.ov-card .ov-src{margin-top:10px;font-size:14.5px;color:var(--mute)}.ov-card blockquote{margin:0;font-size:16px;line-height:1.5}

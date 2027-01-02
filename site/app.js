@@ -953,9 +953,30 @@ function nlHome(){
   const an=document.getElementById("android"),jt=document.getElementById("anTest");if(ANDROID_TEST){jt.href=ANDROID_TEST;jt.hidden=false}
   if(/Android/.test(navigator.userAgent))document.querySelector(".ha").before(an);
   [["#htRadar","radar"],["#htModels","models"]].forEach(([s,k])=>document.querySelector(s)?.append(nlSvg(k,44)))}
+// The 3D look (Wyatt picked "Deep bubbles" Jan 2 2027): cards tip a little as they scroll past and lean to the mouse. newlook.css draws
+// their thickness. Left flat: pages that are a tool (maps, radar, charts), any card with a live map, chart or slider in it, cards taller
+// than the screen (tipping them would blur the reading) and everything for people who ask for less motion.
+const DEEP=".cwm-a,.cwm-c,.hs,.ha,.an,.ht>a,.mem,.homefoot,.ab-hero,.ab-sec,.ab-card,.wn-day,.nl-ltopic,.nl-lprog,.nl-lquiz,.nl-lpath,.nl-lhero,.nl-rcard,.nl-rchero,.rc-next,.pr-main,.pr-side,.pr-cards>article,.sb-card,.sb-steps>li,.tr-card,.tr-ban,.yw-now,.yw-alerts,.ov-card,.card,.lsec",DEEPNOT=".im,.rscope,.leaflet-container,canvas,iframe,video,input[type=range],.scrollx";
+function deepBubbles(){if(["models","radar","meteo","box","plus"].includes(D.page))return;
+  const still=matchMedia("(prefers-reduced-motion:reduce)").matches,main=document.querySelector("main"),ph=document.querySelector(".ha-ph"),shot=ph?.querySelector("img");if(!main)return;
+  if(ph&&shot){const f=h("span");f.append(shot);ph.append(...[-20,-16,-12,-8,-4].map(z=>{const e=h("i");e.style.transform=`translateZ(${z}px)`;return e}),f);ph.classList.add("ph3")}
+  if(still)return;
+  let cards=[],q=0,mx=0,my=0,t=0;
+  const find=()=>{t=0;const H=innerHeight;cards=[...main.querySelectorAll(DEEP)].filter(c=>{const ok=c.offsetHeight&&c.offsetHeight<H*1.15&&!c.parentElement.closest(DEEP)&&!c.querySelector(DEEPNOT);c.classList.toggle("deep",ok);return ok});ask()},
+  place=()=>{q=0;const H=innerHeight,small=innerWidth<821;
+    const at=cards.map(c=>{let y=0,e=c;while(e){y+=e.offsetTop;e=e.offsetParent}return[y-scrollY,c.offsetHeight]});      // offsets, not rects: a rect already has the tip in it
+    cards.forEach((c,i)=>{const[y,hh]=at[i];if(y>H+200||y+hh<-200)return;const k=Math.max(-1,Math.min(1,(y+hh/2-H/2)/(H/2+hh/2))),o=Math.sign(k)*Math.max(0,Math.abs(k)-.15);
+      const dx=-o*(small?16:11)-my*1.8,dy=mx*2.6,R=Math.PI/180;
+      c.style.setProperty("--dx",dx.toFixed(2)+"deg");c.style.setProperty("--dy",dy.toFixed(2)+"deg");
+      c.style.setProperty("--dz",-(hh/2*Math.abs(Math.sin(dx*R))+c.offsetWidth/2*Math.abs(Math.sin(dy*R))).toFixed(1)+"px")});      // pushed back, so the near edge never sticks out past the page
+    if(ph){const b=ph.parentElement.getBoundingClientRect();if(b.bottom>-100&&b.top<H+100)ph.style.setProperty("--py",(-46+Math.max(0,Math.min(1,1-(b.top+b.height/2)/H))*44).toFixed(1)+"deg")}},
+  ask=()=>{if(!q)q=requestAnimationFrame(place)},later=()=>{if(!t)t=setTimeout(find,250)};
+  addEventListener("scroll",ask,{passive:true});addEventListener("resize",later);
+  addEventListener("pointermove",e=>{if(e.pointerType!=="mouse")return;mx=e.clientX/innerWidth*2-1;my=e.clientY/innerHeight*2-1;ask()},{passive:true});
+  new MutationObserver(later).observe(main,{childList:true,subtree:true});find()}
 async function init(){
   if(D.page==="box"){window.boxPage();return}      // the weather box inside other sites (box.html): no header, footer or tabs
-  shell();legalFoot();phoneTabs();nlInit();applyPhone();unitsWatch();almWatch();
+  shell();legalFoot();phoneTabs();nlInit();applyPhone();unitsWatch();almWatch();deepBubbles();
   if(D.page==="home"){document.getElementById("tick").remove();
     nlHome();
     homeNew();document.querySelectorAll(".cwm-s i").forEach(i=>i.style.width=i.dataset.w+"%");

@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **Deep bubbles, the 3D look:** every card and button now has a thick edge, buttons go down when you press them, and on Home and the reading pages cards tip a little as you scroll. Maps, radar and charts stay flat so they work the same. People who ask their device for less motion see no tipping.
 - **Simpler Pricing page:** it now sells two things, Plus (our own model) and a weather widget for your website, free or $15 a month with your name on it. The business plan, trip forecasts and event forecasts are no longer sold.
 - **CommunicateWeather One, today's high and tonight's low:** about once an hour they're now made again with the newest HRRR and the airport's own thermometer. On past October to December days, today's high was 1.4° off on average from the morning run, 1.2° after the late morning update and 0.8° by 3 PM Eastern.
 - **CommunicateWeather One, short range, town highs and lows:** every town now gets a high and low trained on what its airport measured. Before, the lows came straight off the map and ran too warm.
