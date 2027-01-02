@@ -177,9 +177,9 @@ def members(st, J, maps):
         import ens as E; airports(m); la, lo = (np.array([a[k] for a in m.AIRPORTS]) for k in ("lat", "lon")); names = np.array([f"{'GEA'[f]}{(FAM[:i] == f).sum() + 1}" for i, f in enumerate(FAM)]); P = {}
         for h in (h for h in J.hours if h <= 360):
             o, ok = J.ens(h); iy, ix, _, _ = m._grid_idx(maps.da(o["t2"][0]), la, lo); g = {k: v[ok][:, iy, ix].astype("f4") for k, v in o.items()}; gap = (fix(m, J.run + timedelta(hours=h), 0) + daily.shift(J.run, h, lo)[0]) / 1.8
-            P[h] = {"_members": names[ok], "t2m": g["t2"] + gap, "t850": g["t85"], "z500": g["z5"], "apcp": g["pr"], "snow": g["pr"] * maps.settled(o["t2"][ok], o["t85"][ok])[:, iy, ix]}
+            P[h] = {"_members": names[ok], "t2m": g["t2"] + gap, "t850": g["t85"], "z500": g["z5"], "apcp": g["pr"], "snow": g["pr"] * maps.settled(o["t2"][ok], o["t85"][ok])[:, iy, ix] * maps.late(h)}
             try:                                                # each airport's own share, like wet()
-                (w, _, k), el, q = shares(m); c = cold(J.run + timedelta(hours=h)); pr = g["pr"] * w; P[h].update(apcp=g["pr"] * (1 + c * (w - 1)), snow=P[h]["snow"] * (1 - c) + c * pr * k * maps.settled(g["t2"] + np.clip(q - el, -600, 600) * .0065, g["t85"], el))
+                (w, _, k), el, q = shares(m); c = cold(J.run + timedelta(hours=h)); pr = g["pr"] * w; P[h].update(apcp=g["pr"] * (1 + c * (w - 1)), snow=P[h]["snow"] * (1 - c) + c * pr * k * maps.settled(g["t2"] + np.clip(q - el, -600, 600) * .0065, g["t85"], el) * maps.late(h))
             except Exception as e: print("members keep the map's rain and snow:", type(e).__name__, str(e)[:200], flush=True)
         d = Path(J.dir) / "towns-ens"; e = E.write_points("cwxaiens", J.run, d, P, m.AIRPORTS); tag = e["tag"]; F = [f for f in d.rglob("*.json")]; print("members at the airports:", len(F), "files,", round(time.time() - b), "s", flush=True)
         if not st: return

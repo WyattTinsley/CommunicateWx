@@ -10,7 +10,7 @@ os.environ.setdefault("MODEL_SKIP_REGIONS", "na,nh,s_ak,s_hi")              # pa
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import models, pack, grids                                             # noqa: E402  (the site's map code)
 from feeds import LAT, LON, FAM
-from model import kind, settled, sm, ORO
+from model import kind, late, settled, sm, ORO
 import more, ptype, rainnet, terrain
 models._acc.load = lambda mid, tag, h, _f=models._acc.load: {"t": R[h]["t2"], "lat": LAT, "lon": LON + 360} if mid == "cwxai" else _f(mid, tag, h)      # for the 5, 7 and 10 day averages
 models.AVG_MODELS.add("cwxai")
@@ -81,7 +81,7 @@ def ratio(h, r):
 def member_totals():
     """Every member's precipitation and snow since the start, saved per hour (too big to keep in memory)."""
     q = s = n = 0                                              # s: the water that fell as snow (the storm maps), n: snow on the ground, a tenth of it
-    for h in sorted(R): o, _ = J.ens(h); q = q + o["pr"]; s = s + o["pr"] * kind(o["t2"], o["t85"])[0]; n = n + o["pr"] * settled(o["t2"], o["t85"]); np.savez(f"{J.dir}/d/tot{h}.npz", q=q.astype("f2"), s=s.astype("f2"), n=n.astype("f2"))
+    for h in sorted(R): o, _ = J.ens(h); q = q + o["pr"]; s = s + o["pr"] * kind(o["t2"], o["t85"])[0]; n = n + o["pr"] * settled(o["t2"], o["t85"]) * late(h); np.savez(f"{J.dir}/d/tot{h}.npz", q=q.astype("f2"), s=s.astype("f2"), n=n.astype("f2"))
 
 # ---- the two maps drawn here
 FN = ["GFS members", "Euro members", "Euro AI members"]; FC = ["#eb6834", "#2a78d6", "#1baf7a"]; MK = "osD"
