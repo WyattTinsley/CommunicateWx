@@ -1,11 +1,6 @@
 {
- "asof": "2027-01-02T09:53:00Z",
+ "asof": "2027-01-02T10:04:00Z",
  "now": [
-  {
-   "state": "Training",
-   "title": "Rain on days 4 to 10",
-   "say": "A network learns on our PC from about 2,600 past maps where rain falls on days 4 to 10. It only goes live if it beats the maps we draw now."
-  },
   {
    "state": "Testing",
    "title": "Our 16-day model after hour 84",
