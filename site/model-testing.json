@@ -1,0 +1,25 @@
+{
+ "asof": "2027-01-02T01:00:00Z",
+ "now": [
+  {
+   "state": "Training",
+   "title": "Snow that sees the whole map",
+   "say": "A snow network that looks at the full storm, not one spot at a time. Then it gets scored at 5,000 places against today’s map."
+  },
+  {
+   "state": "Last check",
+   "title": "Rain and snow for CW One AI",
+   "say": "On 49 past forecasts its rain beat the GFS and the Euro. Its snow is behind the Euro on days 1 to 3."
+  },
+  {
+   "state": "Next",
+   "title": "Rain on day 3",
+   "say": "Our rain network stops at hour 60. This one would take it to hour 84."
+  },
+  {
+   "state": "Next",
+   "title": "Ice and sleet in finer detail",
+   "say": "Learning from 1,022 times with ice or sleet, and the thin layers of warm air the HRRR saw."
+  }
+ ]
+}
