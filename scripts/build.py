@@ -717,5 +717,5 @@ import re as _re
 _v = CODE_V
 for _f in (ROOT / "site").glob("*.html"):
     _t = _f.read_text()
-    _t2 = _re.sub(r'(src="(?:app|airport|sounding|meteo|radar|smooth|nexrad|learn|forecast|tools|outlooks|tropical|phone|getapp|social-lib|stats|growth|plan|scoreboard|testing|proof|scores|mjo-ai)\.js|href="(?:style|newlook|phone|getapp|stats|scoreboard|testing)\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
+    _t2 = _re.sub(r'(src="(?:app|airport|sounding|meteo|radar|smooth|nexrad|learn|forecast|tools|outlooks|tropical|phone|getapp|social-lib|stats|growth|plan|scoreboard|testing|proof|scores|mjo-ai|tele)\.js|href="(?:style|newlook|phone|getapp|stats|scoreboard|testing)\.css)(\?v=\d+)?"', lambda m: f'{m.group(1)}?v={_v}"', _t)
     if _t2 != _t: _f.write_text(_t2)
