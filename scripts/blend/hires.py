@@ -191,7 +191,7 @@ def ask(k, F, names, at=None, fill=0., n=2):
     return np.concatenate([m.predict(np.stack([F[q][i:i + 250000] for q in names], 1), num_threads=n) for i in range(0, len(F[names[0]]), 250000)])
 def lean(a, hi, h, lo, wide, top, u=2.237):
     """The best guess misses strong wind: from lo mph up it leans to the high side (the 75th percentile). Past day 2 that is still too low for the strongest
-    wind, so it gets up to a fifth more of what is above top mph. 260 runs, five stretches left out: PROJECT_NOTES.md, "Stronger wind"."""
+    wind, so it gets up to a fifth more of what is above top mph. 260 runs, five stretches left out: PROJECT_NOTES.md, "Stronger wind". Gusts lean fully from 38 mph up, not from 32: 30 mph was drawn on 1.2 times the real area."""
     e = np.clip((h - 48) / 15, 0, 1); hi = hi + .2 * e * np.maximum(hi - top / u, 0); r = np.clip((hi * u - lo) / (wide - 2 * e), 0, 1); return a * (1 - r) + np.maximum(hi, a) * r
 def netted(h, T, t):
     """The trees' precipitation types (T) mixed with the network's that reads the GFS's whole maps (icenet.py), where something falls. Without the network or a GFS field the trees' stay.
@@ -216,7 +216,7 @@ def step2(h):
         for (k, q, w), v in zip((("t2", "t", .65), ("d2", "d", .65), ("ws", "s", 0), ("gust", "g", .5)), N(F).T): own[k] = (1 - w) * own[k] + w * (F[q + "m"] + v)
     up = nudge3(own, F, h) if ABROAD else {"gust": nudge(own, F, h) if EURO else 0}
     b = more.windy(where, F["land"]); own["ws"] = np.maximum(own["ws"] + b, 0); b = np.where(b > 0, b / 2, b); up["ws"] = up.get("ws", 0) + b      # the strong side goes up half as far
-    for k, q, *w in (("ws", "s", 10, 10, 18), ("gust", "g", 20, 12, 30)): own[k] = lean(own[k], F[q + "m"] + ask(k + "hi", F, nm(k + "hi"), own[k] > (2.5 if k == "ws" else 4)) + up.get(k, 0), h, *w)
+    for k, q, *w in (("ws", "s", 10, 10, 18), ("gust", "g", 20, 18, 30)): own[k] = lean(own[k], F[q + "m"] + ask(k + "hi", F, nm(k + "hi"), own[k] > (2.5 if k == "ws" else 4)) + up.get(k, 0), h, *w)
     for k in o: o[k] = (o[k] + own[k.split("_")[2]]).astype("f4")
     del F; o.update(special(h, when))
     if h % 6 == 0:
