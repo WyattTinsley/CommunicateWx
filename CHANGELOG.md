@@ -58,6 +58,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 - **New guide on Learn: How tornadoes form, and what the maps can tell you.**
 
 - **How CommunicateWeather One is doing, live:** its page now shows the real grades since the first day next to the Weather Service, the Euro AI, the Euro, the HRRR and the GFS, and updates by itself. The tests on past forecasts moved below it. The scoreboard has the same comparison day by day, and snow.
+- **iPhone and Android apps, week view (next version):** coastal towns like Boston get their 8 to 14 day outlook instead of "no lean", the same fix as on the website.
 
 ## January 1, 2027
 
