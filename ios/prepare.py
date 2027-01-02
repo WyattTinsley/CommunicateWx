@@ -64,7 +64,7 @@ def sub(pattern, new, text):
 def app_script():
     """phone.js with extras.js, picks.js, forecast-tab.js, touch.js, week.js, scope.js, north.js, more.js, beach.js, sun.js, score.js, outside.js, brief.js, drive.js and canada.js inside its block, after its last function and before it starts drawing."""
     t = (SITE / "phone.js").read_text()
-    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "../site/nexrad.js", "scope.js", "north.js", "more.js", "beach.js", "sun.js", "score.js", "outside.js", "brief.js", "drive.js", "canada.js", *(["../site/plusid.js", *(["pretend.js"] if TEST else []), "model.js"] if PLUS else [])))
+    extras = "".join((HERE / f).read_text() for f in ("extras.js", "picks.js", "forecast-tab.js", "touch.js", "week.js", "../site/nexrad.js", "scope.js", "north.js", "more.js", "beach.js", "sun.js", "score.js", "outside.js", "brief.js", "drive.js", "canada.js", *(["../site/plusid.js", *(["pretend.js"] if TEST else []), "model.js", "trust.js"] if PLUS else [])))
     if PLUS:      # Google's and Apple's public numbers for our sign-in
         extras = "window.cwxIds=" + json.dumps({k: json.loads((SITE / "plus.json").read_text())[k] for k in ("google", "apple")}) + ";\n" + extras
     t = sub(r"(?=\n// ---- start: a town already picked)", "\n" + extras, t)
@@ -138,7 +138,7 @@ if ANDROID:
 (WWW / "index.html").write_text(h)
 
 (WWW / "phone.js").write_text(android_script() if ANDROID else app_script())
-(WWW / "extras.css").write_text((HERE / "extras.css").read_text() + (SITE / "brief.css").read_text() + ((HERE / "model.css").read_text() + (HERE / "bubbles.css").read_text() if PLUS else ""))
+(WWW / "extras.css").write_text((HERE / "extras.css").read_text() + (SITE / "brief.css").read_text() + ((HERE / "model.css").read_text() + (HERE / "trust.css").read_text() + (HERE / "bubbles.css").read_text() if PLUS else ""))
 if PLUS:   # the CW One tab's map: the website's own (imap.js), with the pieces of the website's code it leans on
     learn, web = (SITE / "learn.js").read_text(), (SITE / "app.js").read_text()
     def piece(pattern, text):

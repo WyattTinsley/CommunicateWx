@@ -1,5 +1,6 @@
 
 // ---- Forecast report card and What changed (Wyatt's picks, Dec 26 2026). prepare.py puts this file after more.js.
+let gradeOf=null;   // for trust.js
 {
 const deg=d=>S.c?Math.round(Math.abs(d)*5/9):Math.round(Math.abs(d)),deg1=d=>(S.c?d*5/9:d).toFixed(1);
 // ---- report card: data/report.json, made once a day by scripts/report.py from the weather service's own forecast grids and the daily climate reports
@@ -8,7 +9,8 @@ async function cardLoad(){if(RC.busy||Date.now()-RC.at<(RC.d?6*H36:6e5))return;R
 // the closest official climate station within 40 miles; the forecast graded is the one for the station, so it is a fair test
 const cardOf=c=>{if(!RC.d)return null;let b=null;for(const s of RC.d.st){const d=km(c,{la:s[1],lo:s[2]})/1.609;if(d<40&&(!b||d<b.d))b={d,s}}if(!b)return null;
   const D=b.s[3].map((r,i)=>({k:RC.d.days[i],f:r[0],a:r[1],p:r[2],w:r[3]})),H=D.filter(r=>r.f!=null&&r.a!=null).map(r=>({...r,d:r.a-r.f})),P=D.filter(r=>r.p!=null&&r.w!=null).map(r=>({...r,s:r.p>=50?1:0}));if(H.length<10)return null;
-  return{n:b.s[0],d:b.d,H,P,far:b.s[4],good:H.filter(r=>Math.abs(r.d)<=3).length,avg:H.reduce((s,r)=>s+Math.abs(r.d),0)/H.length,right:P.filter(r=>r.s===r.w).length}};
+  return{n:b.s[0],at:{la:b.s[1],lo:b.s[2]},d:b.d,H,P,far:b.s[4],good:H.filter(r=>Math.abs(r.d)<=3).length,avg:H.reduce((s,r)=>s+Math.abs(r.d),0)/H.length,right:P.filter(r=>r.s===r.w).length}};
+gradeOf=cardOf;
 const dn=(k,o={weekday:"long",month:"short",day:"numeric"})=>new Date(k+"T12:00:00Z").toLocaleDateString("en-US",{...o,timeZone:"UTC"}),when=(k,c)=>{const n=Math.round((Date.parse(dkey(Date.now(),c.tz))-Date.parse(k))/864e5);return n===1?"Yesterday":n<7?dn(k,{weekday:"long"}):dn(k,{month:"short",day:"numeric"})};
 const miss=d=>deg(d)?`${deg(d)}° ${d>0?"warmer":"colder"} than forecast`:"Right on";
 B.score=c=>{const x=cardOf(c);if(!x)return"";const r=x.H.at(-1);return`<button class="card tapc" data-sub="score"><h2>Forecast report card</h2><span class="sp"><span><b>The forecast said ${T(r.f)}. It hit ${T(r.a)}.</b><br><span class="mu">${when(r.k,c)}. Within ${S.c?"2":"3"}° on ${x.good} of the last ${x.H.length} days.</span></span>${ic("chev",20)}</span></button>`};
