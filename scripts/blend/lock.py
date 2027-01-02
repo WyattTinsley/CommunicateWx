@@ -5,7 +5,7 @@ whole name and a key that only GitHub and our server have (server/plus.py gives 
 import functools, hashlib, hmac, json, os
 from pathlib import Path
 
-FREE = {"cwxai": 48, "cwxaiens": 0, "cwxhr": 48}              # the last free hour of each model
+FREE = {"cwxai": 48, "cwxaiens": 48, "cwxhr": 48}              # the last free hour of each model
 
 @functools.lru_cache(None)
 def on(): return json.loads((Path(__file__).resolve().parents[2] / "site" / "plus.json").read_text()).get("on") is True
