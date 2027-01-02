@@ -301,6 +301,16 @@ jobs:
           n=$(gh api "repos/$REPO/actions/workflows/aimodel-hr.yml/runs?per_page=20&created=%3E$since" -q "[.workflow_runs[] | select(.display_title == \"Our short-range AI model: $due\" and (.conclusion == null or .conclusion == \"success\"))] | length")
           if [ "$n" -gt 0 ]; then echo "$due was already started"; exit 0; fi
           gh api -X POST "repos/$REPO/actions/workflows/aimodel-hr.yml/dispatches" -f ref=main -f "inputs[set]=$due" && echo "$due started"
+      - name: Update today's highs and lows (today.yml) about once an hour
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          since=$(date -u -d "-50 minutes" +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh api "repos/$REPO/actions/workflows/today.yml/runs?per_page=20&created=%3E$since" -q "[.workflow_runs[] | select(.conclusion == null or .conclusion == \"success\")] | length")
+          if [ "$n" -gt 0 ]; then echo "already started"; exit 0; fi
+          gh api -X POST "repos/$REPO/actions/workflows/today.yml/dispatches" -f ref=main && echo "started"
       - name: Lock today's forecasts (proof.yml) in the evening
         continue-on-error: true
         env:

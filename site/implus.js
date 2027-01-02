@@ -53,12 +53,12 @@ async function chg(o){
   // new minus old, point by point. Totals start at different times, so what the older run had before the newer one began is taken off.
   function minus(a,b,b0){const n=a.v.length,v=new Uint16Array(n),st=Math.max(a.st,b.st),off=-32000*st,same=q=>!q||q.W===a.W&&q.H===a.H&&Math.abs(q.west-a.west)<1e-3&&Math.abs(q.north-a.north)<1e-3;if(!same(b)||!same(b0))throw Error("grids differ");
     for(let i=0;i<n;i++){const p=a.v[i],q=b.v[i],z=b0?b0.v[i]:0;if(p===65535||q===65535||b0&&z===65535){v[i]=65535;continue}const old=q*b.st+b.off-(b0?z*b0.st+b0.off:0),d=p*a.st+a.off-(b0?Math.max(0,old):old);v[i]=Math.max(0,Math.min(65534,Math.round((d-off)/st)))}
-    return{W:a.W,H:a.H,west:a.west,north:a.north,dx:a.dx,dy:a.dy,off,st,v,t:null}}
+    let nh=null;if(a.nh&&b.nh&&(!b0||b0.nh))try{const H=Math.min(a.nh.H,b.nh.H,b0?b0.nh.H:1e9),cut=q=>q.H===H?q:{...q,H,v:q.v.subarray(0,H*q.W)};nh=minus(cut(a.nh),cut(b.nh),b0&&cut(b0.nh))}catch(e){}return{W:a.W,H:a.H,west:a.west,north:a.north,dx:a.dx,dy:a.dy,off,st,v,t:null,nh}}      // (nh: the rest of the world, as far south as both runs have it)
   const unit=(m,v)=>{const u=(K.P(m)||{}).units;if(u==="°F")return K.met?[v*5/9,"°"]:[v,"°"];const[x,q]=K.inUnits(m,v),z=K.inUnits(m,0)[0];return[x-z,q[0]==="°"?"°":q?" "+q:""]};
   const words=m=>(v,short)=>{const[x,u]=unit(m,v),a=Math.abs(x),S=steps(m)[0];if(short&&Math.abs(v)<S)return"";const n=+a.toFixed(a<1&&Math.abs(unit(m,S)[0])<1?2:a<10&&Math.abs(unit(m,S)[0])<2?1:0);return n===0?short?"":"No change":(x>0?"+":"-")+n+(short?u==="°"?u:"":u)};
   const cache=new Map();
   Object.assign(X,{run(){runs=new Map();cache.clear();box()},
-    async build(v,r){note="";const m=v.map,g=spec(m).f[0],k=[r.id,r.tag,old,m,v.f].join(),fail=t=>{note=t;v.g={...v.g,[g]:undefined};v.diff=1e9;v.key=null;box();return v};
+    async build(v,r){note="";const m=v.map,g=spec(m).f[0],k=[r.id,r.tag,old,m,v.f,(v.g[g]&&v.g[g].nh||{}).H].join(),fail=t=>{note=t;v.g={...v.g,[g]:undefined};v.diff=1e9;v.key=null;box();return v};
       if(!old)return fail("");if(!cache.has(k)){const p=await open(old);if(!p)return fail("That run did not load.");const h=(R(r)-R(p))/hrs,x=v.f+h,tot=TOTAL.test(m);
         if(!(p.at[x]&&p.at[x][g]))return fail("The earlier run has no map for this hour. Try another hour or run.");if(tot&&!(p.at[h]&&p.at[h][g]))return fail("These two runs can't be compared for totals. Try another run.");
         const[b,b0]=await Promise.all([K.need(x,[g],p),tot?K.need(h,[g],p):null]);cache.set(k,minus(v.g[g],b[g],b0&&b0[g]));if(cache.size>24)cache.delete(cache.keys().next().value)}
