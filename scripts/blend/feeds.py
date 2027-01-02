@@ -13,7 +13,8 @@ def fresh():
     S = requests.Session(); S.mount("https://", requests.adapters.HTTPAdapter(pool_maxsize=32))
 fresh()
 LAT = np.arange(56, 17.9, -.25); LON = np.arange(-140, -54.9, .25)      # 153 x 341, a little more than the maps show
-if os.environ.get("CWX_AREA") == "nh": LAT = np.arange(90, -.1, -.5); LON = np.arange(-180, 180.1, .5)      # hemi.py: the northern hemisphere, 181 x 721
+SOUTH = os.environ.get("CWX_AREA") == "sh"                      # hemi.py's second part, the southern hemisphere: the world is read upside down and with v turned around, so a low there looks like one up here and everything we do to a run fits
+if os.environ.get("CWX_AREA") in ("nh", "sh"): LAT = np.arange(90, -.1, -.5); LON = np.arange(-180, 180.1, .5)      # hemi.py: the northern hemisphere, 181 x 721
 IN = (slice(16, 137), slice(48, 301))                                  # the part our AI was trained on: 52 to 22 N, 128 to 65 W
 KEYS = ("t2", "msl", "z5", "t85", "pr")
 DET = {"ifs": "ifs", "aifs": "aifs-single"}
@@ -61,7 +62,7 @@ def get(u, rng=None, tries=6, most=90):
 
 def values(b):
     h = eccodes.codes_new_from_message(b)
-    try: return eccodes.codes_get_values(h).reshape(eccodes.codes_get(h, "Nj"), eccodes.codes_get(h, "Ni")), eccodes.codes_get(h, "longitudeOfFirstGridPointInDegrees")
+    try: v = eccodes.codes_get_values(h).reshape(eccodes.codes_get(h, "Nj"), eccodes.codes_get(h, "Ni")); return v[::-1] if SOUTH else v, eccodes.codes_get(h, "longitudeOfFirstGridPointInDegrees")
     finally: eccodes.codes_release(h)
 
 def crop(b, seen=None):

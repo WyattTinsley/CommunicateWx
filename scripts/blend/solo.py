@@ -215,6 +215,7 @@ ALSO = {"t2": "t2m", "t85": "t850", "z5": "z500"}; SAY = {}
 def usual(k, t):
     """The 1990-2019 normal of field k at time t on this map's grid (ERA5, data/normals.npz), or None."""
     k = ALSO.get(k, k)
+    if feeds.SOUTH: return None                                # the file ends at the equator
     if not SAY:
         with np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "normals.npz")) as z:
             for n in z.files:
