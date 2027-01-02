@@ -130,7 +130,7 @@ const msg=t=>{$.msg.textContent=t||"";$.msg.hidden=!t};
 
 // ---------------------------------------------------------------- runs: every copy of a run the site knows about, newest run first
 const idx=new Map();              // index of one copy of a run, or null when it can't be read
-const mine=(k=id)=>area?inArea(area,k):(M.models||[]).find(x=>x.id===k),views=()=>area==="ak"?VIEWS_AK:area?VIEWS_EU:{...VIEWS,...VIEWS_CA,...VIEWS_ST,...(goesFar(id)?{...VIEWS_NH,...VIEWS_AK,...VIEWS_EU}:{})},towns=()=>area==="ak"?akTowns():area?(G.eu?G.eu.towns:[]):run&&run.nh&&G.eu?G.allT=G.allT||[...places,...G.eu.towns]:places,akTowns=()=>G.akT||(places.length?G.akT=places.filter(p=>p[1]==="AK"||p[1]==="HI"):[]);
+const mine=(k=id)=>area?inArea(area,k):(M.models||[]).find(x=>x.id===k),views=()=>area==="ak"?VIEWS_AK:area?VIEWS_EU:{...VIEWS,...VIEWS_CA,...VIEWS_ST,...(goesFar(id)?{...VIEWS_NH,...VIEWS_AK,...VIEWS_EU}:{})},towns=()=>area==="ak"?akTowns():area?(G.eu?G.eu.towns:[]):run&&run.nh&&G.eu&&places.length?G.allT=G.allT||[...places,...G.eu.towns]:places,akTowns=()=>G.akT||(places.length?G.akT=places.filter(p=>p[1]==="AK"||p[1]==="HI"):[]);
 function copies(k=id){const m=mine(k),out=[];if(!m)return out;
   for(const c of[m.live||m,m.alt,m.older,m.older&&m.older.alt])if(c)for(const x of[c,...(c.prev||[])]){const b=x.base||c.base;if(x.tag&&b&&!out.some(o=>o.tag===x.tag&&o.base===b))out.push({tag:x.tag,run:x.run,v:x.v||"",base:b})}
   return out.sort((a,b)=>a.tag<b.tag?1:a.tag>b.tag?-1:/\/srv$/.test(b.base)-/\/srv$/.test(a.base))}
@@ -138,7 +138,7 @@ const tags=(k=id)=>[...new Set(copies(k).map(c=>c.tag))].slice(0,13);
 const entry=(k=id)=>{const m=mine(k);return m&&(m.live||m)};
 P=p=>{const m=entry();for(const e of[m,m&&m.alt,m&&m.older])if(e){const q=(e.params||[]).find(x=>x.id===p);if(q)return q}return null};
 const TWO=/^(ptype|mem24|stories)/,SHEET=/^(snow_mem|mem24|stories)$/;                // TWO: colored by the kind of precipitation. SHEET: one small map per member (implus.js)
-// The AI run's points are 100 miles apart: its near-ground temperature and wind are drawn as maps only, never as a town's number
+// The AI run's points are 100 miles apart: its near-ground wind and wind chill are colors only, never a town's number, and it has no town chart
 const rough=V=>!!V&&(V.id||id)==="cwxnet",ROUGH="Too coarse for one town's number";
 const spec=(m=map)=>{const s=SP[m]||{},f=[].concat(s.f||"x_"+m),a=[...f,...(s.r||[])];return{f,a,all:[...a,...(s.x||[])],k:s.k||1,h:s.h||"h_z500",w:s.w||(s.f&&s.f[1]&&Array.isArray(s.f)?s.f:WU),on:s.on||["nums"]}};
 const keyOf=m=>{const K=M.keys||{};return K[m+"@bc"]||K[m]||[]};
@@ -357,7 +357,7 @@ function dot(){if(pin){const[x,y]=px(pin.lo,pin.la);oc.beginPath();oc.arc(x,y,7,
 const lap=(lo,la)=>{const p=px(lo,la);if(!(run&&run.nh)||p[0]>=0&&p[0]<=w)return p;for(const o of[-360,360]){const q=px(lo+o,la);if(q[0]>=0&&q[0]<=w)return q}return p};      // the same place one trip around the world on, if that is the one in view
 function words(V,d,z){const m=V.map,g=V.g[spec(m).f[0]],PR=V.g.g_msl;
   if(on.has("hl")&&PR&&!(V.diff&&g===PR))for(const[G1,x,y,s,v]of PR.nh?extremes(PR.nh).filter(e=>{const la=PR.nh.north-e[1]*PR.nh.dy;return la<78&&la>12&&(e[2]>0?e[3]>1002:e[3]<1020)})       /* a dent in a big high is not a low */.map(e=>[PR.nh,...e]):extremes(PR).map(e=>[PR,...e])){const[X,Y]=lap(G1.west+x*G1.dx,G1.north-y*G1.dy);if(!free(X,Y+8,18,24))continue;const c=s>0?(d?"#7fb0ff":"#1c4fc4"):(d?"#ff7b7b":"#d01f1f"),b=d?"#0a121d":"#fff";tag_(s>0?"H":"L",X,Y,{s:30,w:700,c,b,h:5});tag_(Math.round(v),X,Y+21,{s:13,c,b})}
-  if(on.has("nums")&&g&&!(rough(V)&&/^(t2m|wchill|wind10)/.test(m))){let n=0;const near=z>22;for(const p of towns()){if(p[4]<2&&z<45)break;const lo=p[3]/100,la=p[2]/100,[x,y]=lap(lo,la);if(x<26||y<16||x>w-26||y>h-16)continue;const v=val(V.g,m,lo,la,V);if(v==null)continue;
+  if(on.has("nums")&&g&&!(rough(V)&&/^(wchill|wind10)/.test(m))){let n=0;const near=z>22;for(const p of towns()){if(p[4]<2&&z<45)continue;const lo=p[3]/100,la=p[2]/100,[x,y]=lap(lo,la);if(x<26||y<16||x>w-26||y>h-16)continue;const v=val(V.g,m,lo,la,V);if(v==null)continue;
       const s=V.say?V.say(v,1):show(m,V.g,v,lo,la,1);
       if(!s||!free(x,y,near?34:17,near?17:11))continue;tag_(s,x,y,{s:15,c:d?"#fff":"#10233a",b:d?"#0a121d":"#fff"});if(near)tag_(p[0],x,y+14,{s:11.5,w:500,c:d?"#cfdbe7":"#33475d",b:d?"#0a121d":"#fff",h:3});if(++n>130)break}}
   const H=spec(m).h;if(on.has("press")&&PR&&!(V.diff&&g===PR))lineLabels(PR,4);if(on.has("hgt")&&V.g[H]&&!(V.diff&&g===V.g[H]))lineLabels(V.g[H],HGT[H][1]);if(on.has("thk")&&V.g.k_thk)lineLabels(V.g.k_thk,6)}
@@ -423,8 +423,8 @@ $.map.addEventListener("pointerdown",()=>{grab=true});$.map.addEventListener("po
 $.map.addEventListener("wheel",e=>{if(!isCv(e)||emb&&!grab&&!e.ctrlKey&&!e.metaKey)return;e.preventDefault();zoomTo(...xy(e),Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.004))},{passive:false});
 function near(lo,la){let b=null,m=.35;for(const p of towns()){const d=Math.hypot((p[3]/100-lo)*Math.cos(la*.01745),p[2]/100-la);if(d<m){m=d;b=p}}return b?b[0]+", "+b[1]:Math.abs(la).toFixed(1)+(la<0?"°S, ":"°N, ")+Math.abs((lo+540)%360-180).toFixed(1)+((lo+540)%360-180>0?"°E":"°W")}
 function tip(x,y){hov=[x,y];const[lo,la]=ll(x,y),V=sideAt(x),v=V&&V.g&&!(X&&X.plain)?val(V.g,V.map,lo,la,V):null;if(v==null){hide();return}const t=$.tip,m=V.map,s=spec(m);
-  t.replaceChildren(el("b",{text:rough(V)&&/^(t2m|wchill|wind10)/.test(m)?ROUGH:V.say?V.say(v):show(m,V.g,v,lo,la)}));if(X&&X.V2)t.append(el("div",{text:nameOf(V.id)}));
-  for(const[l,n,k]of[["press","g_msl",v=>"Pressure "+Math.round(v)+" mb"],["frz","a_t2m",v=>"Temperature "+dg(v)],["hgt",s.h,v=>HGT[s.h][0].replace("heights","height")+" "+Math.round(v)+" dam"],["thk","k_thk",v=>"Thickness "+Math.round(v)+" dam"]]){const q=on.has(l)&&!(l==="frz"&&rough(V))&&n!==s.f[0]&&at(V.g[n],lo,la,bsp);if(q!=null&&q!==false)t.append(el("div",{text:k(q)}))}
+  t.replaceChildren(el("b",{text:rough(V)&&/^(wchill|wind10)/.test(m)?ROUGH:V.say?V.say(v):show(m,V.g,v,lo,la)}));if(X&&X.V2)t.append(el("div",{text:nameOf(V.id)}));
+  for(const[l,n,k]of[["press","g_msl",v=>"Pressure "+Math.round(v)+" mb"],["frz","a_t2m",v=>"Temperature "+dg(v)],["hgt",s.h,v=>HGT[s.h][0].replace("heights","height")+" "+Math.round(v)+" dam"],["thk","k_thk",v=>"Thickness "+Math.round(v)+" dam"]]){const q=on.has(l)&&n!==s.f[0]&&at(V.g[n],lo,la,bsp);if(q!=null&&q!==false)t.append(el("div",{text:k(q)}))}
   t.append(el("div",{text:near(lo,la)}));t.hidden=false;const q=t.offsetWidth;t.style.left=Math.max(6,Math.min(w-q-6,x+16+q>w?x-q-14:x+16))+"px";t.style.top=Math.max(6,Math.min(h-t.offsetHeight-6,y+14))+"px"}
 function hide(){hov=null;$.tip.hidden=true}
 
@@ -434,7 +434,7 @@ async function setPin(lo,la,name){pin={lo,la,name:name||near(lo,la)};draw();$.pt
 const sets=()=>{const any=g=>run.hours.some(x=>has(x,g)),one=a=>a.find(any);return{t:id==="cwxnet"?null:one(["0_t2m","a_t2m"]),p:one(["0_ptype","b_ptype"])}};      // the 3 km models have small copies for this
 async function chartData(){if(!pin||!run)return;const n=++want2,p=pin,r=run,m=map,Q=sets(),own=!Q.t||(chartMap&&!isSimple()&&!/^(t2m|ptype|ptype_d)$/.test(m)),F=own?[...spec(m).f,...(/^ptype/.test(m)?["b_ptype"]:[])]:[Q.t,Q.p].filter(Boolean);
   $.pn.textContent=p.name;$.ps.textContent="Loading the chart";$.pc.replaceChildren();CD=null;$.ty.hidden=own||!Q.p;$.cm.hidden=!Q.t||isSimple()||/^(t2m|ptype|ptype_d)$/.test(m);$.cm.replaceChildren(...[["Temperature and rain",false],[title1(m),true]].map(([t,v])=>btn(t,()=>{chartMap=v;chartData()},{"aria-pressed":String(own===v)})));
-  if(id==="cwxnet"&&/^(t2m|wchill|wind10)/.test(m)){$.ps.textContent=ROUGH+": this model's points are about 100 miles apart. Pick another model for a chart here.";return}
+  if(id==="cwxnet"&&/^(t2m|wchill|wind10)/.test(m)){$.ps.textContent="No chart for this model: its points are about 100 miles apart. Pick another model for a chart here.";return}
   const H=(own?hoursOf(m):r.hours).filter(x=>(own||x<=168)&&(x<=(r.locked??1e9)||hasPlus())&&F.slice(0,1).every(g=>has(x,g)));if(!H.length){$.ps.textContent="Nothing to chart for this run yet.";return}
   if(own&&H.reduce((a,x)=>a+F.reduce((b,g)=>b+(r.at[x][gn(g)]||[0,0,0])[2],0),0)>14e6){$.ps.textContent="This model is too detailed to chart every hour of this map. Pick Temperature and rain, or hover over the map hour by hour.";return}
   try{const D=[],q=H.slice();let bad=0;const work=async()=>{while(q.length&&n===want2){const x=q.shift(),g0=await need(x,F),g=X&&X.part?X.part(g0):g0;if(n!==want2)return;const step=x-(H[H.indexOf(x)-1]??x);
@@ -608,7 +608,7 @@ async function farLand(){for(const a of["ak","eu"])if(!G[a])borders(a);if(G.hemi
 async function borders(a){if(G["ask"+a])return;G["ask"+a]=1;try{const b=await j(a==="ak"?"alaska":"europe"),land=path(b.land),lakes=path(b.lakes);G[a]={land,lakes,ponds:lakes,coast:land,states:path(b.borders),towns:b.towns};draw()}catch(e){console.error("borders",e)}G["ask"+a]=0}
 (async()=>{
   try{const b=await j("base");for(const k of["land","lakes","states","coast"])G[k]=path(b[k]);G.land.addPath(path(b.us));draw()}catch(e){console.error("borders",e)}
-  try{places=await loadPlaces();stateViews();draw()}catch(e){}
+  (async()=>{for(const s of[0,3,10,30]){await new Promise(r=>setTimeout(r,s*1e3));try{places=await loadPlaces();break}catch(e){console.warn("towns",e)}}if(places.length){stateViews();draw()}})();      // the towns, tried again if they don't load
   try{const m=await j("more");G.counties=path(m.counties);G.ponds=path(m.ponds);draw()}catch(e){}})();
 const page={shot,model:()=>picked?id:null,area:()=>area,on:()=>id,lists:()=>{if(active)ui()},start(o={}){active=true;if(o.fresh)V=null;picked=false;$.root.hidden=false;
     // a link to a model or area that only this map has: its list comes first
