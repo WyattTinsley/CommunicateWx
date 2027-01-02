@@ -11,6 +11,7 @@ import io, os, numpy as np
 LAT, LON = (8.0, 78.0), (180.0, 320.0)          # North America incl. Alaska/Hawaii, longitudes 0-360
 EUROPE = os.environ.get("CWX_AREA") == "eu"     # the Europe maps (scripts/europe.py) keep their own records, in their own folder (CWX_PREFIX)
 if EUROPE: LAT, LON = (27.0, 74.0), (-50.0, 78.0)
+WORLD = os.environ.get("CWX_AREA") == "wd"      # the whole world (scripts/areas.py), every half degree: own records in its own folder too
 NEED = ["apcp", "tpacc", "sfacc", "ipacc", "zracc", "snowb", "crain", "csnow", "cicep", "cfrzr", "t2m", "t850", "t925", "t700", "snod", "tmax", "tmin", "fice"]
 KEYS = ("qpf_tot", "qpf24", "snow_tot", "snow24", "snow6", "snow_kuch", "sleet_tot", "frzr_tot", "ice_tot", "snod_chg", "tmax24", "tmin24")
 WEEK = ("qpf7d", "snow7d")          # 7-day totals, only for the long-range model (GEFS Extended)
@@ -35,6 +36,8 @@ def west_east(da):
 
 
 def _crop(da):
+    if WORLD:
+        d = west_east(da); k, j = (max(1, round(.5 / abs(float(x[1] - x[0])))) for x in (d.longitude.values, d.latitude.values)); return d[::j, ::k]
     if EUROPE: return west_east(da).sel(latitude=slice(*LAT), longitude=slice(*LON))
     return da.sortby("latitude").sel(latitude=slice(*LAT), longitude=slice(*LON))
 
