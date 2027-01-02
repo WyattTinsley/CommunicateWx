@@ -11,7 +11,7 @@ Town forecasts and town grades keep the best estimate (show(maps, None)). Test: 
 import io, os, time, numpy as np
 from datetime import datetime, timedelta, timezone
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates, maximum_filter
-import feeds, icenet, lock, model, more, ptype, storm
+import feeds, icenet, lock, model, more, onward, ptype, storm
 J = None                                                        # set by run.py
 # The trial (Wyatt, Dec 31 2026: "just have it run just like the gfs", the short range for the first 84 hours and then the model on its own).
 # run.py's stage "trial" goes with the GFS and AI GFS as they post, and never waits for the Euro AI. TRIAL = False ends it: then the
@@ -247,9 +247,10 @@ def one(a):
     """Our maps' fields at one hour: the main ones are returned, the rest saved next to more.py's. a: (hour, our best estimate)."""
     h, B = a
     try:
-        more.read((h, "gfs")); G = saved(h); S = J.single(h); n = "aifs" if "aifs" in J.last else "aigfs"; last = J.last.get(n, 384)
-        t = J.run + timedelta(hours=h); F = sized(moved(storms(S["gfs"], S.get(n, {}), h, last=last), B, h), S["gfs"], h, t, n == "aigfs"); W = {k: v for k, v in more.saved(h, "gfs").items() if k in G}; M = speeds(sized(moved(storms(W, more.saved(h, n), h, last=last), G, h, finer=FINER), W, h, t, n == "aigfs"), W, h, n == "aigfs")
-        if n == "aifs": M = aloft(M, more.saved(h, n), h)
+        more.read((h, "gfs")); G = saved(h); S = J.single(h); n = "aifs" if "aifs" in J.last else "aigfs"; last = J.last.get(n, 384); I, X = S.get(n, {}), more.saved(h, n)
+        if n == "aifs" and onward.there(J): last = onward.LAST; I, X = onward.saved(J, h) if h > 360 else (I, X)      # the Euro AI's storms to the end
+        t = J.run + timedelta(hours=h); F = sized(moved(storms(S["gfs"], I, h, last=last), B, h), S["gfs"], h, t, n == "aigfs"); W = {k: v for k, v in more.saved(h, "gfs").items() if k in G}; M = speeds(sized(moved(storms(W, X, h, last=last), G, h, finer=FINER), W, h, t, n == "aigfs"), W, h, n == "aigfs")
+        if n == "aifs": M = aloft(M, X, h)
         if "tcc" in M: M["tcc"] = np.maximum(M["tcc"], 95 * np.clip(F["pr"] / 1.5, 0, 1) * second(h, last)).astype("f4")      # the GFS's clouds, and clouds wherever our rain is
         if "d2m" in M: M["d2m"] = drier(F["t2"], M["d2m"], h)
         if "u500" in M and "u10" in M: M["ushr6"] = M["u500"] - M["u10"]; M["vshr6"] = M["v500"] - M["v10"]

@@ -49,21 +49,24 @@ def grid(b):
     finally: eccodes.codes_release(h)
     if v.shape != (721, 1440) or not np.isfinite(v).all() or abs(v).max() > 1e7: raise IOError("unexpected grid or missing values")
     return (WJ @ np.roll(v, int(round(l0 * 4)), 1) @ WI.T).astype("f4")
-def start(d):
-    """The Euro's own map at time d (1 x 82 x 121 x 240, in the networks' units). None if it isn't out, an error if a piece is missing."""
+def start(d, h=0):
+    """The Euro's own map at time d (1 x 82 x 121 x 240, in the networks' units). None if it isn't out, an error if a piece is missing. h: the Euro AI's forecast for hour h of run d instead."""
     from concurrent.futures import ThreadPoolExecutor
-    for m, s in ((m, s) for m in ("aifs-single", "ifs") for s in SRC):      # the Euro AI starts from the same map, and its copy is out 2 hours earlier
-        u = f"{s}/{d:%Y%m%d}/{d:%H}z/{m}/0p25/oper/{d:%Y%m%d%H}0000-0h-oper-fc"; ix = get(u + ".index")
+    for m, s in ((m, s) for m in (("aifs-single",) if h else ("aifs-single", "ifs")) for s in SRC):      # the Euro AI starts from the same map, and its copy is out 2 hours earlier
+        u = f"{s}/{d:%Y%m%d}/{d:%H}z/{m}/0p25/oper/{d:%Y%m%d%H}0000-{h}h-oper-fc"; ix = get(u + ".index")
         if ix: break
     else: return None
-    J = {}
+    J = {}; v = u.replace(f"-{h}h-", "-0h-")                    # the height of the ground is only in hour 0's file
+    for l in (get(v + ".index").decode().strip().split("\n") if h else []):
+        q = json.loads(l)
+        if q["levtype"] == "sfc" and q["param"] == "z": J["z"] = (q["_offset"], q["_offset"] + q["_length"] - 1)
     for l in ix.decode().strip().split("\n"):
         q = json.loads(l); r = (q["_offset"], q["_offset"] + q["_length"] - 1)
         if q["levtype"] == "sfc" and q["param"] in SF + ["z"]: J[q["param"]] = r
         elif q["levtype"] == "pl" and q["param"] in PL: J[q["param"], int(q["levelist"])] = r
     K = SF + [(p, l) for p in PL for l in LV] + ["z"]; miss = [k for k in K if k not in J]
     if miss: raise IOError(f"not in the Euro file for {d}: {miss}")
-    with ThreadPoolExecutor(8) as T: x = np.stack(list(T.map(lambda k: grid(get(u + ".grib2", J[k])), K)))
+    with ThreadPoolExecutor(8) as T: x = np.stack(list(T.map(lambda k: grid(get((v if k == "z" else u) + ".grib2", J[k])), K)))
     TER["z"] = x[-1] / G; x = x[:-1]; x[4:17] *= G; return x[None]
 # ---- the forecast
 def forecast(d, x, p, nets, threads=4):
@@ -99,7 +102,7 @@ def more(x):
         if l > 300: o[f"t{l}"] = t
     return o | {f"{n}shr6": at_height(H, c[n], zs + 6000) - x[i] for i, n in enumerate("uv")}
 RAIN = "arches-rain-1.onnx"; RC = ["z1000", "z850", "z700", "z500", "z250", "t925", "t850", "t700", "t500", "q1000", "q925", "q850", "q700", "q500", "u850", "u700", "u500", "u250", "v850", "v700", "v500", "v250", "w700", "w500"]
-def rain(d, x, a, f):
+def rain(d, x, a, f, first=0):
     """Rain+snow and snow (mm of water, days x 61 x 240 from the pole) in the 24 h before each map, from the map and the one a day earlier.
     The network learned from ERA5 (2015 to 2021) and, over the lower 48, NOAA's radar and gauge totals. net_rain.npz then sets how often each amount
     comes up, by day, as measured on 71 forecasts from 2022: later days are smoother and would rain too little. Scores: PROJECT_NOTES.md."""
@@ -107,9 +110,9 @@ def rain(d, x, a, f):
     I = [4 + 13 * "zuvtqw".index(c[0]) + LV.index(int(c[1:])) for c in RC] + [3, 2, 0, 1]; m = np.concatenate([x, a])[:, I, :61].astype("f4"); s = ort.InferenceSession(str(f), providers=["CPUExecutionProvider"]); P, S = [], []
     with np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "net_rain.npz")) as z: q, us = z["q"].astype("f8"), z["us"].astype("f8")
     def fit(v, t): a, b = np.r_[0, t[0]], np.r_[0, t[1]]; return np.where(v > a[-1], v * b[-1] / a[-1], np.interp(v, a, b))
-    for k in range(DAYS):
+    for k in range(len(a)):
         v = d + timedelta(days=k + 1); g = 2 * np.pi * (v.timetuple().tm_yday - 1) / 365.25; o = s.run(None, {"a": m[k:k + 1], "b": m[k + 1:k + 2], "t": np.array([[np.sin(g), np.cos(g)]], "f4")})[0][0].astype("f8")
-        p = us * fit(((o[0] + o[2]) / 2) ** 2, q[0, k]) + (1 - us) * fit(o[0] ** 2, q[1, k]); P.append(p); S.append(np.minimum(fit(np.minimum(o[1], o[0]) ** 2, q[2, k]), p))
+        p = us * fit(((o[0] + o[2]) / 2) ** 2, q[0, k + first]) + (1 - us) * fit(o[0] ** 2, q[1, k + first]); P.append(p); S.append(np.minimum(fit(np.minimum(o[1], o[0]) ** 2, q[2, k + first]), p))
     P, S = np.stack(P), np.stack(S)
     if not (np.isfinite(P).all() and P.max() < 600 and .3 < P.mean() < 8): raise ValueError(f"impossible rain: mean {P.mean():.2f}, most {P.max():.0f} mm")
     print(f"rain and snow: mean {P.mean():.2f} and {S.mean():.2f} mm a day, most {P.max():.0f} mm", flush=True); return P, S

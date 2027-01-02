@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np, xarray as xr
 from scipy.ndimage import uniform_filter
-import lock, models, pack, feeds, more, solo, world
+import lock, models, pack, feeds, more, onward, solo, world
 from feeds import LAT, LON, KEYS, fresh, single
 from model import pmm
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data") + "/"; STAGES = ("early", "live", "trial", "first", "full"); KEEP = 3
@@ -65,12 +65,13 @@ def track(h, F):
     """The same single storm track as over the US (solo.py)."""
     N = {"t2": "t2m", "msl": "msl", "z5": "z500", "t85": "t850", "pr": "apcp"}
     A = {N[k]: v for k, v in single(J.run, h, "gfs").items() if k in N}; X = more.one(J.run, h, "gfs"); A.update({k: v for k, v in X.items() if k in F and k not in A})
-    n = "aifs" if "aifs" in J.last else "aigfs"; I = {}
+    n = "aifs" if "aifs" in J.last else "aigfs"; I = {}; last = J.last.get(n, 384)
+    if n == "aifs" and onward.there(J): last = onward.LAST; Y, Z = onward.saved(J, h, True); I = {**{N[k]: v for k, v in Y.items()}, **Z}      # the Euro AI's storms to the end
     if h <= J.last.get(n, 0):
         try: I = {N[k]: v for k, v in single(J.run, h, n).items() if k in N}; I.update({k: v for k, v in more.one(J.run, h, n).items() if k not in I})
         except Exception as e: print("hemisphere on the GFS's storms alone:", h, type(e).__name__, str(e)[:80], flush=True)
     W = [x["apcp"] for x in (A, I, F) if "apcp" in x]
-    F = solo.speeds(solo.sized(solo.moved(solo.storms(A, I, h, .5, J.last.get(n, 384)), F, h, .5, solo.FINER), A, h, J.run + timedelta(hours=h), n == "aigfs", .5), A, h, n == "aigfs"); F["apcp"] = solo.capped(solo.heavier(solo.crisp(F["apcp"], A["apcp"], (.5, 1)), F["t850"], h), h, W, .5)
+    F = solo.speeds(solo.sized(solo.moved(solo.storms(A, I, h, .5, last), F, h, .5, solo.FINER), A, h, J.run + timedelta(hours=h), n == "aigfs", .5), A, h, n == "aigfs"); F["apcp"] = solo.capped(solo.heavier(solo.crisp(F["apcp"], A["apcp"], (.5, 1)), F["t850"], h), h, W, .5)
     if "d2m" in F: F["d2m"] = np.minimum(F["d2m"], F["t2m"])
     return F
 def joined(a, us):
