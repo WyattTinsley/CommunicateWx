@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **Stratospheric warming maps:** the Stratosphere tab (NWS Outlooks, MJO) is new. Seven polar maps with a day slider, a play button and Save picture: temperature 19 miles up, its difference from normal, the polar vortex, its wind, the lower stratosphere, the weather level, and the vortex in 3D. They come from the GFS, the Euro, the Euro AI and their ensembles. Charts show the vortex wind in every ensemble forecast, the chance that it reverses (a major warming) and how that chance changed from run to run, the polar cap from the ground up, and the temperature over the pole. It updates after the 00Z and 12Z runs. The old plain GFS pictures are gone.
 - **Safety tune-up:** our server only answers visitors who come through Cloudflare, our builds use fixed versions of the add-ons they need, and the encrypted Plus backup is kept for 14 days under a hidden name.
 - **CommunicateWeather One, 16-day maps, rain after hour 84:** where it rains now follows more of the forecasts we combine, while the amounts stay as strong as before. On 17 past runs the average rain miss is 2% smaller on days 4 to 7 and 6% on days 8 to 10, and rain of a tenth of an inch to an inch is in the right place more often. Small details are a little softer.
 - **CommunicateWeather One, 16-day maps, wind aloft:** after hour 84 the 850 mb wind goes half way to the Euro AI's, which was closer. On 15 past runs the miss is 3 to 6% smaller on days 5 to 10 and strong wind is better placed. The jet stream on day 5 is 5% closer.
@@ -35,6 +36,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 - **Home and Tropical maps:** the chart for a pinned spot no longer covers the time slider.
 - **My Forecast, Hourly, on a computer:** the chart and the hours are side by side.
 - **New guide on Learn: How tornadoes form, and what the maps can tell you.**
+
+- **How CommunicateWeather One is doing, live:** its page now shows the real grades since the first day next to the Weather Service, the Euro AI, the Euro, the HRRR and the GFS, and updates by itself. The tests on past forecasts moved below it. The scoreboard has the same comparison day by day, and snow.
 
 ## January 1, 2027
 
