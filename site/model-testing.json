@@ -1,10 +1,10 @@
 {
- "asof": "2027-01-02T11:12:00Z",
+ "asof": "2027-01-02T11:38:00Z",
  "now": [
   {
    "state": "Testing",
-   "title": "Our ensemble’s snow",
-   "say": "It has too much snow on days 5 to 14. We’re testing a correction on past winter runs."
+   "title": "Town snow and our ensemble’s snow",
+   "say": "Two corrections are on their last practice runs before they go live."
   }
  ]
 }
