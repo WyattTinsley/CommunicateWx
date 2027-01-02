@@ -3,7 +3,7 @@
 Only the pieces we need are downloaded (byte ranges from each file's index). A piece that should be there but isn't
 raises an error, so a run is never made from half of its data."""
 import fcntl, json, os, tempfile, time, threading, numpy as np, requests, eccodes
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor
 GFS = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"; GEFS = "https://noaa-gefs-pds.s3.amazonaws.com"; EC = "https://storage.googleapis.com/ecmwf-open-data"
 NOMADS = "https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod"         # NOAA's own server, for GFS hours the cloud copy is late with
@@ -134,9 +134,9 @@ def aig_url(d, h, kind, src=0): return f"{AIG[src]}/aigfs.{d:%Y%m%d}/{d:%H}/mode
 def mean_url(d, h, kind): return f"{AIG[0].replace('aigfs', 'aigefs')}/aigefs.{d:%Y%m%d}/{d:%H}/ensstat/products/atmos/grib2/aigefs.t{d:%H}z.{kind}.avg.f{h:03d}.grib2"      # the average of NOAA's AI ensemble (31 forecasts)
 def aigfs(d, h):
     """NOAA's AI GFS. NOMADS counts requests, so neighbouring fields are read in one go."""
-    o = {}
+    o = {}; old = (datetime.now(timezone.utc).replace(tzinfo=None) - d.replace(tzinfo=None)).days > 2      # practice runs: only the archive has it, and NOMADS makes them wait
     for kind in ("sfc", "pres"):
-        src, ix = next(((s, x) for s in (0, 1) if (x := get(aig_url(d, h, kind, s) + ".idx"))), (0, None))
+        src, ix = next(((s, x) for s in ((1, 0) if old else (0, 1)) if (x := get(aig_url(d, h, kind, s) + ".idx"))), (0, None))
         if not ix: return {}
         L = [l.split(":") for l in ix.decode().strip().split("\n")]; W = {}; end = lambda a: int(L[a + 1][1]) - 1 if a + 1 < len(L) else ""
         for a, l in enumerate(L):
