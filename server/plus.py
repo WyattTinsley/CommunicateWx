@@ -22,7 +22,7 @@ from email.message import EmailMessage
 HERE = pathlib.Path(__file__).parent
 BUNDLE = "com.communicateweather.app"
 APPLE_ROOT = "63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179"      # Apple Root CA - G3, SHA-256, from support.apple.com/en-ae/149945
-DAY = 86400; CODE_TIME = 600; TRIES = 5; CODES_HOUR = 5; MAILS_DAY = 400; FRESH = 900; DEVICES = 8; IDLE = 180 * DAY; LINK_TIME = 3600
+DAY = 86400; CODE_TIME = 600; TRIES = 5; CODES_HOUR = 5; MAILS_DAY = 400; FRESH = 900; DEVICES = 8; IDLE = 180 * DAY; LINK_TIME = 3600; KEPT = 14
 KEYS = re.compile(r"(aimodel|aimodel-hr)/[A-Za-z0-9_./-]{1,200}\.(pk|json)")
 MAPS = os.environ.get("R2_PUBLIC_URL", "https://maps.communicatewx.com").rstrip("/")
 IDP = {"google": (("https://accounts.google.com", "accounts.google.com"), "https://www.googleapis.com/oauth2/v3/certs"), "apple": (("https://appleid.apple.com",), "https://appleid.apple.com/auth/keys")}      # who signs, and their public keys
@@ -330,13 +330,18 @@ class Plus:
         return {"urls": {k: f"{MAPS}/{name(k)}" for k in K}, "for": LINK_TIME}
 
     def tidy(self):
-        """Twice a day: drops what is no longer needed, and keeps a copy of the payments, encrypted with the key GitHub also has, in the map storage in case this machine is lost.
+        """Twice a day: drops what is no longer needed, and keeps a copy of the payments, encrypted with the key GitHub also has, in the map storage in case this machine is lost: one a day for KEPT days, under names nobody can guess.
         To read one: Fernet(base64.urlsafe_b64encode(bytes.fromhex(lock.key()))).decrypt(...)"""
         now = int(time.time()); self.run("DELETE FROM code WHERE at<?", now - CODE_TIME); self.run("DELETE FROM device WHERE at<?", now - IDLE); self.run("DELETE FROM used WHERE at<?", now - 2 * FRESH)
         if self.s3 and self.conf.get("files"):
             from cryptography.fernet import Fernet
             copy = sqlite3.connect(":memory:"); self.db.backup(copy); data = "\n".join(copy.iterdump()).encode(); copy.close()
-            self.s3.put_object(Bucket=os.environ.get("R2_BUCKET", "wyattsweather"), Key="srv/plus/backup.bin", Body=Fernet(base64.urlsafe_b64encode(bytes.fromhex(self.conf["files"]))).encrypt(data), CacheControl="no-store")
+            b = os.environ.get("R2_BUCKET", "wyattsweather"); day = f"{dt.datetime.now(dt.timezone.utc):%Y%m%d}"
+            self.s3.put_object(Bucket=b, Key=f"srv/plus/{day}-{hmac.new(self.conf['files'].encode(), b'plus backup ' + day.encode(), hashlib.sha256).hexdigest()[:32]}.bin", Body=Fernet(base64.urlsafe_b64encode(bytes.fromhex(self.conf["files"]))).encrypt(data), CacheControl="no-store")
+            old = f"{dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=KEPT):%Y%m%d}"
+            for x in self.s3.list_objects_v2(Bucket=b, Prefix="srv/plus/").get("Contents", []):
+                n = x["Key"].rpartition("/")[2]
+                if n == "backup.bin" or re.fullmatch(r"\d{8}-[0-9a-f]{32}\.bin", n) and n[:8] <= old: self.s3.delete_object(Bucket=b, Key=x["Key"])      # backup.bin: the one copy there was until Jan 2 2027
 
 
 # ------------------------------------------------------------------ the web part, called by alerts.py

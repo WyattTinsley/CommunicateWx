@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q boto3 && python3 ios/downloads.py
+      - run: pip install -c requirements-lock.txt -q boto3 && python3 ios/downloads.py
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KEY_ID: ${{ secrets.ASC_KEY_ID }}

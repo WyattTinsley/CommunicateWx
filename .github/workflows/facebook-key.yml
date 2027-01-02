@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q cryptography boto3 requests && python server/facebook.py
+      - run: pip install -c requirements-lock.txt -q cryptography boto3 requests && python server/facebook.py
         env:
           FB_TOKEN: ${{ secrets.FB_TOKEN }}
           R2_ENDPOINT: https://eb8933f14accfc11030e2935f23405ee.r2.cloudflarestorage.com
