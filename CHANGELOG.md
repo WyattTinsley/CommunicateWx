@@ -5,6 +5,8 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **"Use my location" names the right place:** outside a town it used to take the nearest town's name, sometimes in the wrong state. Now it shows your county, like "Santa Rosa County, FL", and My Forecast adds how far the nearest town is. If the county can't be looked up it says "Near" that town. The web app does the same, and the iPhone and Android apps will with their next version.
+- **Meteograms in Simple view** show run times on your own clock ("6 PM Jan 1 run"). Expert view keeps Z times.
 - **Our 16-day model, less false drizzle at towns:** late in the run a town had light rain in the forecast about twice as often as it falls. From day 4 on it's now close to how often it really rains. On a past run it hadn't seen, the average rain miss got 1 to 9% smaller. The price: totals after day 7 come out lower, and they ran low on that run already.
 - **Our 16-day model, wind at towns:** each airport now gets its own usual share of the wind around it, learned from two years of reports. On 36 past forecasts it hadn't seen, the average wind miss got 2 to 4% smaller on days 1 to 6, and wind of 20 mph or more is in the right place 13 to 27% more often. Gusts didn't gain, so they stay.
 - **CommunicateWeather One, short range, gusts of 30 mph:** our map drew them on 20% more area than they really covered. Now it's within 3%, they land in the right place a little more often, and the average gust miss is about 1% smaller. Gusts of 40 mph and more are unchanged.
