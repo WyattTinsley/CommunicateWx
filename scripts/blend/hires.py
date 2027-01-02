@@ -226,7 +226,7 @@ def step2(h):
         if N := network(k): j = np.flatnonzero((q > .03) | (np.nan_to_num(G["px3"]) > .02)); q[j] = .5 * q[j] + .5 * N({x: G[x][j] for x in {*N.names, *N.minus.values()}})[:, 0]      # dry places (six in ten) stay the trees': same score, far less work
         if ABROAD: q = hires_abroad.rain(ABROAD, q, h)
         q = np.maximum(q, 0) ** 2; o["q"] = q.astype("f4"); o["parts"] = np.stack([F[m + "p"] for m in "hrga" if np.isfinite(F[m + "p"]).any()]); o["sum"] = {k: F[k].astype("f2") for k in more.SUM}
-        if "a" in SET and (p := hires_rain.chances(run, h, v, where.lat, where.lon)) is not None: o["heavy"] = p
+        if "a" in SET and (p := hires_rain.chances(run, h, where.lat, where.lon)) is not None: o["heavy"] = p
         o["type"] = ask("type", old, nm("type"), (q > .02) | (np.nan_to_num(F["px3"]) > .1), np.nan).astype("f4"); o["type"] = netted(h, o["type"], F["tm3"])
         if "r" in SET: at = (np.nan_to_num(F["px3"]) > .1) & (F["tm3"] > -14) & (F["tm3"] < 6); o.update({k: ask(k, F, nm(k), at).astype("f4") for k in more.ICE})
     Z.clear(); return h, o

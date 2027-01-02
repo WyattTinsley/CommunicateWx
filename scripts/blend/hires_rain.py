@@ -2,6 +2,7 @@
 and the HRRR and give the chance of 1 and of 2 inches in 6 hours. Hours 6 to 60 and 66 to 84. Our amount goes up where that chance is higher than usual for it and down where it's lower.
 259 runs since August 13, 2026, dates left out: PROJECT_NOTES.md, "Heavy rain networks". Weights in R2 (KEY). Without them, or a model, the rain stays as it was."""
 import json, math, os, sys, numpy as np
+from datetime import timedelta
 import extra, feeds, more as global_more
 from feeds import DET, IN, crop, gfs_url
 KEY = {"6-60": ("model/hr-rain-near-1.onnx", 66724211), "66-84": ("model/hr-rain-far-1.onnx", 66648144)}; J = None; _s = {}      # J: the run's folder, set by hires.py
@@ -41,12 +42,12 @@ def run(x, v, h):
     a, b = 2 * math.pi * v.hour / 24, 2 * math.pi * v.timetuple().tm_yday / (365.25 if p == "6-60" else 365)
     c = [*((h / 72 - 1, math.log(h / 30)) if p == "6-60" else (h / 84,)), math.sin(a), math.cos(a), math.sin(b), math.cos(b)]
     return np.clip(_s[p].run(None, {"x": x, "clk": np.array([c], "f4")})[0][0][[5, 6]], 0, 1)      # of .25, 1.27, 2.54, 6.35, 12.7, 25.4 and 50.8 mm
-def chances(d, h, v, lat, lon):
+def chances(d, h, lat, lon):
     """The same at our points (2, points), or None. Never raises."""
     if not J or not part(h) or not os.path.exists(file(part(h))): return None
     try:
         from scipy.ndimage import map_coordinates
-        n = run(stack(fields(d, h), part(h)), v, h)
+        n = run(stack(fields(d, h), part(h)), d + timedelta(hours=h), h)
         if not np.isfinite(n).all(): raise ValueError("gaps")
         return np.stack([map_coordinates(a, ((52 - lat) * 4, (lon + 128) * 4), order=1, mode="nearest") for a in n]).astype("f4")
     except Exception as e: print("  heavy rain network left out at hour", h, type(e).__name__, str(e)[:100], flush=True); return None
