@@ -1,10 +1,10 @@
 {
- "asof": "2027-01-02T04:15:00Z",
+ "asof": "2027-01-02T05:42:00Z",
  "now": [
   {
    "state": "Training",
-   "title": "A second version of CW One AI",
-   "say": "The same network, now learning from the Euro’s own weather maps. It’s training on our PC overnight."
+   "title": "CW One AI, days 5 to 10",
+   "say": "A version of the network that learns the later days from the Euro’s own weather maps. It’s training on our PC overnight."
   }
  ]
 }
