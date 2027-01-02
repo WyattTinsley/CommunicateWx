@@ -95,7 +95,7 @@ def trial(a):
     if (r := one((h, B))[1]) is None: raise IOError(f"hour {h}: no single storm track")
     storm.put(J, h)                                             # CAPE, shear and helicity to day 10
     if N or D and h in EASE: r = near(h, r, N, D)
-    S = J.single(h); r["pr"] = capped(heavier(crisp(r["pr"], S["gfs"]["pr"]), r["t85"], h), h, [x["pr"] for n, x in S.items() if n in ("gfs", "aifs", "aigfs")] + [B["pr"]]); icenet.after(h, r["t2"], r["t85"]); return h, r
+    S = J.single(h); r["pr"] = capped(agreed(heavier(crisp(r["pr"], S["gfs"]["pr"]), r["t85"], h), B["pr"], S.get("aifs", B)["pr"] if "aifs" in J.last else None, r["t85"], h), h, [x["pr"] for n, x in S.items() if n in ("gfs", "aifs", "aigfs")] + [B["pr"]]); icenet.after(h, r["t2"], r["t85"]); return h, r
 def crisp(r, A, S=(.5, 1, 2), top=1.6, n=3):
     """Rain as sharp as the GFS draws it (A), on every hour: our own small features, in bands of S grid cells, get the strength that size has in the GFS. Where
     the rain is and its amounts stay. AI models, averages and the short range laid on the coarser grid are all softer. Test: PROJECT_NOTES.md, "Sharper rain"."""
@@ -116,6 +116,16 @@ def heavier(r, t85, h):
     if h <= NEAR: return r
     w = np.clip((t85 - 272) / 4, 0, 1) * np.clip((feeds.LAT - 20) / 6, 0, 1)[:, None]; r = r * (1 - w * (1 - np.clip(r / DRY, 0, 1))); x = r * (1 + w * (np.interp(r, *HEAVY) - 1)); l = r * w * np.clip((8 - r) / 5, 0, 1)
     return (x - l * min(.75 * float((x - r).sum() / max(l.sum(), 1)), .25)).astype("f4")
+def agreed(r, b, a, t85, h):
+    """Where it rains after hour 84 goes half way to our best estimate b (70% by day 10), and on days 4 and 5 a quarter of the way to the Euro AI's own rain a. How much falls stays:
+    our map's own amounts are handed out again in the new order, as crisp as before. 17 past runs, before / now: see PROJECT_NOTES.md, "Rain where more forecasts agree". Not for the early maps (no Euro AI): not tested."""
+    if h <= NEAR or a is None: return r
+    w = float(np.interp(h, *AGREE[0])); c = float(np.interp(h, *AGREE[1])); q = lambda x: np.sqrt(np.maximum(np.asarray(x, "f4") * float(r.mean() / max(x.mean(), 1e-6)), 0))
+    m = (1 - w - c) * q(r) + w * q(b) + c * q(a); k = np.clip((273 - t85) / 4, 0, 1); o = np.zeros_like(r)
+    for g, z in ((k, k > 0), (1 - k, k < 1)):                     # cold and warm air keep their own amounts, or snow would lose water to rain
+        if z.any(): x = np.zeros_like(r); x[z] = put(m[z], np.sort(r[z])); o += g * x
+    return crisp(o, r).astype("f4")
+AGREE = ((168, 240), (.5, .7)), ((120, 168), (.25, 0))
 DRY = 1.                                                         # mm in 6 hours: lighter rain than this is thinned
 def capped(r, h, F, cell=.25):
     """No spot gets more than 1.3 times the heaviest rain any of the maps F (the GFS, the AI model, our best estimate) has within about 100 miles. Amounts are ranked over the whole map,
@@ -216,6 +226,16 @@ def speeds(O, A, h, early=False):
     if c and "gust" in O and "gust" in A: O["gust"] = np.maximum(O["gust"] + c * (rank(O["gust"], A["gust"]) - O["gust"]), 0).astype("f4")      # gusts fade too. Day 7, over 35 mph: area .38, now .96, in the right place .131, now .165
     if "gust" in O and "u10" in O: O["gust"] = np.maximum(O["gust"], np.hypot(O["u10"], O["v10"])).astype("f4")
     return O
+ALOFT = {"850": ((84, 120), (0, .5)), "500": ((84, 120, 144, 168), (0, .25, .25, 0)), "250": ((84, 120, 168), (0, .5, 0))}
+def aloft(M, I, h):
+    """The wind up there goes part of the way to the Euro AI's own (I), which was closer than ours past the short range. 15 past runs, days 5 / 7 / 10, before / now:
+    850 mb wind miss 4.16 6.06 7.92 / 3.90 5.84 7.69 kt, 35 kt and more in the right place .397 .265 .165 / .429 .303 .178; 250 mb, day 5, 10.18 / 9.72 kt.
+    Not for the early maps: the AI GFS wasn't tested. Test: PROJECT_NOTES.md, "Wind from the Euro AI"."""
+    for l, x in ALOFT.items():
+        w = float(np.interp(h, *x)); K = ("u" + l, "v" + l)
+        if w and all(k in M and k in I for k in K):
+            for k in K: M[k] = ((1 - w) * M[k] + w * I[k]).astype("f4")
+    return M
 def drier(t, d, h):
     """The maps' dew point without what it runs too high in dry air, over land (towns.drier; the short range takes its own off). Kelvin. Three past runs at the airports: average
     miss 4% smaller on days 3 to 7, 2% on days 8 to 10."""
@@ -226,6 +246,7 @@ def one(a):
     try:
         more.read((h, "gfs")); G = saved(h); S = J.single(h); n = "aifs" if "aifs" in J.last else "aigfs"; last = J.last.get(n, 384)
         t = J.run + timedelta(hours=h); F = sized(moved(storms(S["gfs"], S.get(n, {}), h, last=last), B, h), S["gfs"], h, t, n == "aigfs"); W = {k: v for k, v in more.saved(h, "gfs").items() if k in G}; M = speeds(sized(moved(storms(W, more.saved(h, n), h, last=last), G, h, finer=FINER), W, h, t, n == "aigfs"), W, h, n == "aigfs")
+        if n == "aifs": M = aloft(M, more.saved(h, n), h)
         if "tcc" in M: M["tcc"] = np.maximum(M["tcc"], 95 * np.clip(F["pr"] / 1.5, 0, 1) * second(h, last)).astype("f4")      # the GFS's clouds, and clouds wherever our rain is
         if "d2m" in M: M["d2m"] = drier(F["t2"], M["d2m"], h)
         if "u500" in M and "u10" in M: M["ushr6"] = M["u500"] - M["u10"]; M["vshr6"] = M["v500"] - M["v10"]
