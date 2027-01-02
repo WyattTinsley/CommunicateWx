@@ -36,7 +36,7 @@ def values(models, F):
     if "snow_ai" in F: p["snowai"] = models._point_totals({"qpf_tot": F["snow_ai"], "snow_tot": F["snow_ai"]}, *(np.array([a[k] for a in models.AIRPORTS]) for k in ("lat", "lon")))["snow"]
     return {k: v for k, v in p.items() if np.isfinite(v).any()}
 def squares(models, la, lo):
-    import maps; from feeds import LAT, LON; iy, ix, _, _ = models._grid_idx(maps.da(maps.ORO), la, lo); return iy, ix
+    import maps; iy, ix, _, _ = models._grid_idx(maps.da(maps.ORO), la, lo); return iy, ix
 def shares(models):
     """What an airport gets of its map square (17 miles wide, so mountains next door count too): [share of the water, usual gap of the snow, the same for
     the ensemble's rule], and its own height and the square's in meters. Learned from four winters of gauges and snow reports (data/airports-water.json;
