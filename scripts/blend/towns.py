@@ -24,8 +24,16 @@ def fix(models, v, which):
     if "fix" not in _t: t = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "airports-fix.json"))); no = [[[0] * 3] * 4] * 2; _t["fix"] = np.array([t.get(a["id"], no) for a in models.AIRPORTS])
     a = v.timetuple().tm_yday * 2 * np.pi / 365.25; T = _t["fix"][:, which] @ np.array([1, np.sin(a), np.cos(a)]); q = (v.hour + v.minute / 60) / 6; i = int(q); return T[:, i] * (i + 1 - q) + T[:, (i + 1) % 4] * (q - i)
 _t = {}
+def windy(models, v):
+    """(a, b) for each airport: its wind in mph is usually a + b times the wind of our 17-mile map square, by time of day. Learned from two years of
+    1,138 airports against NOAA's analysis (data/airports-wind.json); 0 and 1 for the rest. Test: PROJECT_NOTES.md, "Wind at the towns"."""
+    if "wind" not in _t: t = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "airports-wind.json"))); _t["wind"] = np.array([t.get(a["id"], [[0, 1]] * 4) for a in models.AIRPORTS], float)
+    q = (v.hour + v.minute / 60) / 6; i = int(q); return (_t["wind"][:, i] * (i + 1 - q) + _t["wind"][:, (i + 1) % 4] * (q - i)).T
 def at_airports(models, p, v, which):
-    """values() with the airports' usual gap put in. The 6 hours' high and low get the average gap of both ends."""
+    """values() with the airports' usual gap put in. The 6 hours' high and low get the average gap of both ends. The wind's only for the 16-day grid (which 0)."""
+    if which == 0 and "wind" in p:
+        a, b = windy(models, v); p["wind"] = np.maximum(a + b * p["wind"], 0)
+        if "gust" in p: p["gust"] = np.maximum(p["gust"], p["wind"])
     g = fix(models, v, which); p["t2m"] = p["t2m"] + g
     if "d2m" in p: p["d2m"] = np.minimum(p["d2m"], p["t2m"])
     for k in ("tmax", "tmin"):
