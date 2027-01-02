@@ -326,6 +326,31 @@ Wyatt: "just have it run just like the gfs ... use the short range for the first
 - NOAA's AI ensemble (AIGEFS) members in our ensemble, no change (Jan 1 2027, 9 runs, days 3, 5, 7, with the pull in): added to the 44 members they change CRPS by -0.2 to +1%. In place of the GEFS members: pressure and 500 mb 0 to 3% better, 2 m temperature level to 3% worse. Leaving the GEFS out with nothing in its place: pressure and height 2 to 5% better, 2 m temperature 2% worse to 1% better, and the range a bit narrow for temperature on day 7. Small either way, and the snow rule was fitted with the GEFS in, so it stays.
 - The PC's heavy-rain network (100 held-out runs): 2 in overlap .09 to .17 against .05 to .15, but an average miss 1 to 3% worse at five of six hours, so it isn't on the rain map. Since Jan 1 2027 it draws the ensemble's two chance maps (`ph1`, `ph2`: 1 and 2 inches in 6 hours, hours 6 to 60; `rainnet.heavy`, weights R2 `model/rain-net-heavy-1.onnx`, full version only). Held-out check by 5 folds: 1 inch honest as it is, 2 inches capped at 40%; test script night-jan1/hr*.py in project files.
 
+### Maps worked out from our own numbers (Jan 2 2027, Wyatt: "every product map every other model has to offer")
+- `scripts/blend/derive.py`: 18 more maps for the 16-day run without any new data: 2 m humidity, theta-e, wet bulb, feels like, cloud base (LCL), Fosberg fire index, 24 h temperature change, 12 h rain and snow, 24 h Kuchera snow, ice buildup, 12 h 500 mb height change, 500/700/850 mb wind, and "how unusual" (distance from normal divided by the usual swing) for 500 mb, pressure and PWAT. Each needs a field that only this run supplies, so no other model's maps change. A failure there is printed and leaves the normal maps alone.
+- Checked with a second, separate calculation at hour 36 of the 06Z Jan 2 run: humidity .13%, theta-e .13 K, wet bulb .05 F, cloud base 24 ft, the totals and changes exact. Against the GFS: humidity .14% above freezing (below freezing it is 1.8% apart because the GFS counts over ice there), winds within 1.3 kt. Cloud base against the HRRR: 266 m apart on average (the HRRR's is another definition).
+- Cost: about .1 s and .4 MB a forecast hour. All 375 files the run made before came out identical.
+- `scripts/blend/data/swing.npz`: the usual swing (standard deviation) for every 15 days of the year, ERA5 1990 to 2019 at 1.5 degrees, smoothed over neighbouring dates.
+
+### 1 and 3 hour rain, snow or ice maps (Jan 2 2027, Wyatt: "just do 1 hour and 3 hour ptype maps just like weather bell has it")
+- `scripts/blend/side.py` makes maps beside a run, after everything else, in their own folder (`aimodel/side/pt/`, `aimodel-hr/side/pt/`), so they can never hold up or break the normal maps. `sideRuns` in site/imap.js adds them to the run that is open. New groups of maps: a new part name there and in `SIDE`.
+- Short range: its own hours, 1 to 84. 16-day run: every hour to 120, every third to 384. The six hours always add up to the run's own 6-hour map. To hour 84 in the lower 48 the short range says when in the six hours it falls, elsewhere the GFS.
+- The GFS's timing is smoothed over about 70 miles first. 7 December runs against NOAA's hourly analysis (URMA), hourly overlap at hours 24 / 48 / 84 / 120: six equal hours .351 / .307 / .258 / .230, the GFS's own hours .351 / .295 / .234 / .198, smoothed .372 / .330 / .270 / .219. So after about day 4 single hours are no better than an even split; they show how the storm moves, and the map's explanation says so.
+
+### Maps from the layers in between (Jan 2 2027, Wyatt: "go ahead and add it all")
+- 39 more maps for the 16-day run, every 6 hours to 384: `scripts/blend/side_up.py` (part "up" of side.py, about 2 minutes, 110 MB a run), names and colours in `scripts/sidemaps.py` (read by models.color_keys; never in models.PARAMS, so no other model draws them), layers in SP and texts in learn.js.
+- Our own numbers are what the run published. The layers between come from the GFS, moved by how far the two are apart at the levels both have. Lift, soil moisture and the three cloud layers are the GFS's own (no layer has more cloud than our whole sky).
+- Checked with GFS numbers in (36 h, Jan 2 06Z): lifted index r .998 with the GFS's own and 1.000 with MetPy, 2 PVU pressure .91 and wind .98 with the GFS's own, freezing level within 300 ft on 79% (ours is the LOWEST level; the GFS picks a higher one over cold ground), frontogenesis, potential vorticity, divergence, Okubo-Weiss, temperature advection, dew point and IVT .999 to 1.000 with MetPy.
+- Trap: isentropic winds are `w_uis300`, because `w_u300` is the 300 mb wind.
+
+### High-detail maps of the short range (Jan 2 2027)
+- `scripts/blend/side_hr.py`, part "hr" of side.py, called at the end of hires.py: 19 maps. Snow depth, both satellite maps, storm tops, VIL, lightning, rotation, hail, updraft and low-level CAPE are the HRRR's own, hourly to 48, on our grid. Radar by kind, strongest gust and 0-1 km EHI are ours, to hour 84. About 300 MB a run, 3 runs kept.
+- "So far" maps stop at the first missing hour, so they never leave a storm out without saying so. `simir`, `uh` and `hail` use the ids and colours the other models have.
+
+### More ensemble maps and the order of the list (Jan 2 2027)
+- `scripts/blend/side_ens.py`, part "ens", runs inside the full run (only it has the 80 members on disk): 33 maps. Ranges, chances, types and 5-day averages are from our own members; wind, CAPE, jet, moisture and clouds from the 30 GFS members (wind moved to our own wind map's middle). `data/rainnorm.npz`: normal 7-day rain, ERA5 1990 to 2019.
+- The Expert list's order and small headings: MAP_ORDER in learn.js. A new map that isn't in it shows up last in its section.
+
 ## Open to-do list
 - **Dec 25, phone app** (site/phone.html, phone.js, phone.css; get-it page site/app.html = communicatewx.com/app; getapp.js/css):
   - No server and no build step: the phone reads api.weather.gov, IEM and R2 itself. Radar is smooth.js with the IEM mosaic as backup, future hours are IEM's HRRR tiles. Next 2 hours borrows `radarAround` / `radarMotion` from forecast.js, and the NWS hourly forecast wins when it says 60% or more every hour (radar misses lake effect snow).

@@ -322,6 +322,30 @@ EXTRA_PARAMS = [
 ]
 EXTRA_IDS = {p["id"] for p in EXTRA_PARAMS}
 PARAMS += EXTRA_PARAMS
+# ---- Maps our own 16-day run works out from numbers it already has (scripts/blend/derive.py). Each needs a field only that run supplies.
+RH2_LV, THE_LV, SD_LV, Z12_LV = lv(0, 100, 10), lv(250, 366, 4), [-5, -4, -3, -2.5, -2, -1.5, -1, -.5, .5, 1, 1.5, 2, 2.5, 3, 4, 5], [-30, -24, -18, -12, -9, -6, -3, -1, 1, 3, 6, 9, 12, 18, 24, 30]
+WSP_LV, LCL_LV, FOS_LV = [15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70, 80], [500, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 8000, 10000], lv(10, 80, 10)
+_COOL, _WARM = ["#dbe9f6", "#b5d3ec", "#82b6de", "#4f93cb", "#2a6db3", "#164a8c", "#0b2c5e"], ["#f9ddd2", "#f4b9a3", "#ea8c72", "#d95b4a", "#b92f2f", "#8a1420", "#560610"]
+CW_PARAMS = [
+    P("rh2", "Surface · Moisture", "2 m Relative Humidity", "%", ["hum2"], lambda f: f["hum2"], RH2_LV, exact(["#7a4a1c", "#a06a30", "#c89a5c", "#e6c998", "#f5ecd6", "#e0f0d8", "#a9d99a", "#5fb562", "#2a8a48", "#0f5a36", "#0f5a36"]), extend="neither"),
+    P("the2", "Surface · Moisture", "2 m Theta-E & Wind", "K", ["the2"], lambda f: f["the2"], THE_LV,
+      ramp([(250, "#5a2a8a"), (270, "#2f6fd0"), (290, "#9cd3ea"), (305, "#e8f3dc"), (320, "#9fd67f"), (335, "#f2d43a"), (350, "#e8501e"), (366, "#8a0f4a")], THE_LV)),
+    P("wetb", "Surface · Temperature", "2 m Wet-Bulb Temperature", "°F", ["wetb"], lambda f: K2F(f["wetb"]), T_LV, ramp(TEMP_F, T_LV), labels=True),
+    P("feels", "Surface · Temperature", "Feels Like Temperature", "°F", ["feels"], lambda f: K2F(f["feels"]), T_LV, ramp(TEMP_F, T_LV), labels=True),
+    P("tchg24", "Surface · Temperature", "24 hr Temperature Change", "°F", ["tchg24"], lambda f: f["tchg24"] * 1.8, a_t, a_t_cm),
+    P("qpf12", "Surface · Precipitation", "12 hr Precipitation", "in", ["qpf12"], lambda f: f["qpf12"] / 25.4, QPF_LV, ListedColormap(QPF_C), extend="max", na=True),
+    P("snow12", "Surface · Winter", "12 hr Snowfall (10:1)", "in", ["snow12"], lambda f: f["snow12"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
+    P("snow_kuch24", "Surface · Winter", "24 hr Snowfall (Kuchera)", "in", ["snow_kuch24"], lambda f: f["snow_kuch24"] / 25.4 * 10, SNOW_LV, SNOW_CM, extend="max", na=True, labels="amt"),
+    P("lclh", "Surface · Convection", "Cloud Base for Storms (LCL Height)", "ft", ["lclh"], lambda f: f["lclh"] * 3.28084, LCL_LV, ramp([(500, "#1c7d35"), (1500, "#9ad88a"), (3000, "#f2e04a"), (5000, "#f29a3a"), (10000, "#8a5a1f")], LCL_LV), extend="max"),
+    P("fosb", "Surface · Fire Weather", "Fosberg Fire Weather Index", "", ["fosb"], lambda f: f["fosb"], FOS_LV, ramp([(10, "#eef6e8"), (30, "#f2e04a"), (50, "#ee6a2a"), (70, "#a0141c"), (80, "#5a1b8a")], FOS_LV), extend="max"),
+    P("z12", "Upper Air · 500 mb", "500 mb Height Change, 12 hr", "dam", ["z12", "z500"], lambda f: f["z12"] / 10, Z12_LV, _chg_cmap(_COOL, _WARM)),
+    P("z500_sd", "Upper Air · 500 mb", "500 mb Height, How Unusual", "SD", ["z500", "sd_z500"], None, SD_LV, _chg_cmap(_COOL, _WARM), anom=("z500", lambda f, c: (f["z500"] - c) / f["sd_z500"])),
+    P("mslp_sd", "Surface · Pressure & Wind", "Sea Level Pressure, How Unusual", "SD", ["msl", "sd_msl"], None, SD_LV, _chg_cmap(_COOL, _WARM), anom=("msl", lambda f, c: (f["msl"] - c) / f["sd_msl"])),
+    P("pwat_sd", "Surface · Moisture", "Precipitable Water, How Unusual", "SD", ["pwat", "sd_pwat"], None, SD_LV, _chg_cmap(_DRYW, _WETW), anom=("pwat", lambda f, c: (f["pwat"] - c) / f["sd_pwat"])),
+    *(P(f"wind{l}", f"Upper Air · {l} mb", f"{l} mb Wind & Height", "kt", [f"wind{l}", f"u{l}", f"v{l}", f"z{l}"], (lambda l: lambda f: np.hypot(f[f"u{l}"], f[f"v{l}"]) * 1.94384)(l), LV_, ramp(C_, LV_), extend="max")
+      for l, LV_, C_ in ((500, [20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 140, 160, 180], JET), *((l, WSP_LV, [(15, "#e8f3fb"), (25, "#9ccbeb"), (35, "#4f9ad6"), (45, "#f2d44a"), (55, "#ee6a2a"), (70, "#a0141c"), (80, "#5a1b8a")]) for l in (700, 850)))),
+]
+PARAMS += CW_PARAMS
 PBYID.update({p["id"]: p for p in PARAMS})
 POPULAR = {"ice_tot", "t2m_a7", "hiday", "loday", "smoke", "t2m_mon", "simir", "wave_h", "tcwind", "pr_refc40", "pr_s24", "stp", "uh", "snod_chg", "wchill", "ps3", "pq1", "ph1", "ph2", "refc", "precip1", "t2m", "t2m_anom", "mslp", "precip6", "ptype", "ptype_d", "qpf_tot", "snow_ai", "snow_tot", "snow_kuch", "z500", "z500_anom", "t850_anom", "jet250"}
 
@@ -2460,9 +2484,11 @@ def color_keys():
         out = [[r(lv[i]), r(lv[i + 1]), to_hex(cm(nm((lv[i] + lv[i + 1]) / 2)))] for i in range(len(lv) - 1)]
         out.append([r(lv[-1]), None, to_hex(cm(nm(lv[-1] + (lv[-1] - lv[-2]) / 2)))])
         return [x + [tag] for x in out] if tag else out
+    import sidemaps
     K = {}
-    for p in PARAMS:
+    for p in PARAMS + [p for L in sidemaps.PARTS.values() for p in L]:
         try:
+            if p["id"] in ("simir", "uh", "hail") and p["id"] in K: continue
             if p["ptype"]: K[p["id"]] = [x for nm in ("rain", "frzr", "sleet", "snow") for x in bands(exact(PT_C[nm]), p["levels"], nm)]
             elif p["levels"] is not None and p["cmap"] is not None: K[p["id"]] = bands(p["cmap"], list(p["levels"]))
         except Exception as e: print("colour key", p["id"], e)
@@ -2470,6 +2496,7 @@ def color_keys():
     own = lambda lv, C: [[lv[i], lv[i + 1] if i + 1 < len(lv) else None, c, t] for t in ("rain", "frzr", "sleet", "snow") for i, c in enumerate(C[t])]
     rain, snow, ice = ["#c4edbd", "#8fdc86", "#4fbf55", "#0f6b28", "#f2d43a", "#e8792a", "#c0141c", "#7d0a3c"], ["#d3e6fb", "#9cc9f5", "#5fa2ea", "#2f6fd0", "#1c4bb0", "#3a2a94", "#6a1fa0", "#3d0d63"], ["#fbd3e6", "#f5a8cd", "#ee78b0", "#dd4a92", "#c02a78", "#9c1a60", "#780f49", "#520833"]
     K["stories"] = own([.02, .05, .1, .25, .5, .75, 1, 1.5], {"rain": rain, "snow": snow, "frzr": ice, "sleet": ice}); a, b = rain[1:7], ["#9cc9f5", "#5fa2ea", "#1c4bb0", "#3a2a94", "#6a1fa0", "#3d0d63"]
+    for n, lv_ in ((1, [.01, .02, .05, .1, .15, .2, .3, .4, .5, .75, 1]), (3, [.01, .03, .05, .1, .2, .3, .4, .6, .8, 1, 1.5])): K[f"ptype{n}"] = [x for nm in ("rain", "frzr", "sleet", "snow") for x in bands(exact(PT_C[nm]), lv_, nm)]      # scripts/blend/side.py
     K["mem24"] = own([.1, .25, .5, 1, 1.5, 2], {"rain": a, "snow": b, "frzr": b, "sleet": b}); K["lows"] = K.get("mslp", [])
     K["t2m@bc"] = bands(BC_CMAP, BC_LV, even=True); K["d2m@bc"] = bands(BC_CMAP_DEW, BC_LV, even=True); K["wchill@bc"] = K["t2m@bc"]; K["t850@bc"] = K["t925@bc"] = bands(BC_CMAP_C, BC_LV_C, even=True)
     return K

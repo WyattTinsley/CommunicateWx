@@ -6,12 +6,27 @@ const el=(t,a={},...k)=>{const e=document.createElement(t);for(const n in a){if(
 // Every map of every model. Names, units and colour scales come from the site manifest; this table says which numbers a map is
 // drawn from (scripts/grids.py saves them) and which layers go on with it. Not listed: the map's own numbers, "x_" + its id.
 const WU=["i_u","j_v"],SP={
-  t2m:{f:"a_t2m",on:["nums"]},ptype:{f:"b_ptype",on:["press","hl"]},ptype_d:{f:"b_ptype",on:["press","hl","thk"]},snow_tot:{f:"c_snow",on:["nums"]},qpf_tot:{f:"d_rain",on:["nums"]},
+  t2m:{f:"a_t2m",on:["nums"]},ptype:{f:"b_ptype",on:["press","hl"]},ptype_d:{f:"b_ptype",on:["press","hl","thk"]},ptype1:{on:["press","hl"]},ptype3:{on:["press","hl"]},snow_tot:{f:"c_snow",on:["nums"]},qpf_tot:{f:"d_rain",on:["nums"]},
   gust:{f:"e_gust",on:["wind"]},mslp:{f:"g_msl",on:["press","hl"]},wind10:{f:WU,on:["wind"]},tcwind:{f:WU,k:1/1.15078,on:["press","wind"]},z500:{f:"h_z500",on:["hgt"]},
   vort500:{f:"f_vort",w:["w_u500","w_v500"],on:["hgt"]},vort700:{h:"l_z700",w:["w_u700","w_v700"],on:["hgt"]},vort850:{h:"m_z850",w:["w_u850","w_v850"],on:["hgt"]},
   jet250:{f:["w_u250","w_v250"],on:["wind"]},shear6:{f:["w_ushr6","w_vshr6"],on:["wind"]},wave_h:{on:["wind"]},mslp_anom:{on:["press","hl"]},z500_anom:{on:["hgt"]},
-  refc:{},simir:{},cape:{},cloud:{},wave_p:{},swell_h:{},lows:{f:"g_msl",r:["x_lows"],on:["press"]},mem24:{x:["x_mem24_p"],on:["press"]},stories:{x:["x_stories_p"],on:["press"]},pwat:{},uh:{},hail:{},stp:{},srh1:{},srh3:{}};
-const HGT={h_z500:["500 mb heights",6],l_z700:["700 mb heights",3],m_z850:["850 mb heights",3]};
+  refc:{},simir:{},cape:{},cloud:{},wave_p:{},swell_h:{},lows:{f:"g_msl",r:["x_lows"],on:["press"]},mem24:{x:["x_mem24_p"],on:["press"]},stories:{x:["x_stories_p"],on:["press"]},pwat:{},uh:{},hail:{},stp:{},srh1:{},srh3:{},
+  rh2:{},the2:{w:WU,on:["press","wind"]},wetb:{on:["nums"]},feels:{on:["nums"]},tchg24:{},qpf12:{},snow12:{on:["nums"]},snow_kuch24:{on:["nums"]},lclh:{},fosb:{},z12:{on:["hgt"]},z500_sd:{on:["hgt"]},mslp_sd:{on:["press","hl"]},pwat_sd:{},
+  // more of our ensemble (scripts/blend/side_ens.py)
+  q24p10:{},q24p50:{},q24p90:{},q24pmm:{},p_sn1:{},p_sn3:{},p_sn6:{},p_sn12:{},p_q05:{},p_q1:{},p_q2:{},p_frz:{},p_zero:{},p_hot:{},p_w25:{},p_c500:{},p_tyr:{},p_tys:{},p_tyi:{},q7an:{},z5d:{},t85d:{},msl5d:{},epw:{},ecl:{},
+  snop10:{on:["nums"]},snop50:{on:["nums"]},snop90:{on:["nums"]},snopmm:{on:["nums"]},snomax:{on:["nums"]},t2p10:{on:["nums"]},t2p90:{on:["nums"]},ej250:{f:["w_uej","w_vej"],on:["wind"]},
+  // high-detail maps of our short range (scripts/blend/side_hr.py)
+  snod:{on:["nums"]},snodp:{on:["nums"]},wvsat:{},refpt:{on:["press"]},ehi1:{},cape3:{},etop:{},vil:{},ltg:{},uh3:{},uhrun:{},hailrun:{},gustrun:{on:["nums"]},refrun:{},updraft:{},ref10:{},
+  // from the layers between (scripts/blend/side_up.py)
+  soilw:{},lcc:{},mcc:{},hcc:{},dgzw:{},sqp:{on:["press"]},
+  cross:{},ehi3:{},li:{},frzl:{on:["nums"]},tmaxc:{on:["nums"]},kratio:{on:["nums"]},
+  wind200:{f:["w_u200","w_v200"],h:"n_z200",on:["wind","hgt"]},wind300:{f:["w_u300","w_v300"],h:"n_z300",on:["wind","hgt"]},wind925:{f:["w_u925","w_v925"],h:"n_z925",on:["wind","hgt"]},t500n:{w:["w_u500","w_v500"],on:["hgt","wind"]},t700n:{h:"l_z700",w:["w_u700","w_v700"],on:["hgt","wind"]},rh925:{h:"n_z925",w:["w_u925","w_v925"],on:["hgt","wind"]},
+  rh850:{h:"m_z850",w:["w_u850","w_v850"],on:["hgt","wind"]},rh700:{h:"l_z700",w:["w_u700","w_v700"],on:["hgt","wind"]},rh500:{w:["w_u500","w_v500"],on:["hgt","wind"]},rh300:{h:"n_z300",w:["w_u300","w_v300"],on:["hgt","wind"]},rh200:{h:"n_z200",w:["w_u200","w_v200"],on:["hgt","wind"]},td925:{h:"n_z925",w:["w_u925","w_v925"],on:["hgt","wind"]},
+  td850:{h:"m_z850",w:["w_u850","w_v850"],on:["hgt","wind"]},omg850:{h:"m_z850",on:["hgt"]},omg700:{h:"l_z700",on:["hgt"]},omg500:{on:["hgt"]},tadv700:{h:"l_z700",w:["w_u700","w_v700"],on:["hgt","wind"]},fgen850:{h:"m_z850",on:["hgt"]},
+  okubo:{h:"m_z850",on:["hgt"]},qdiv:{h:"n_z300",on:["hgt"]},lap03:{on:["hgt"]},pv2p:{w:["w_upv","w_vpv"],on:["wind"]},pv330:{w:["w_uis330","w_vis330"],on:["wind"]},isen290:{w:["w_uis290","w_vis290"],on:["wind"]},
+  isen300:{w:["w_uis300","w_vis300"],on:["wind"]},ivt:{w:["w_uivt","w_vivt"],on:["wind"]},pv2t:{},
+  wind500:{f:["w_u500","w_v500"],on:["wind","hgt"]},wind700:{f:["w_u700","w_v700"],h:"l_z700",on:["wind","hgt"]},wind850:{f:["w_u850","w_v850"],h:"m_z850",on:["wind","hgt"]}};
+const HGT={h_z500:["500 mb heights",6],l_z700:["700 mb heights",3],m_z850:["850 mb heights",3],n_z925:["925 mb heights",3],n_z300:["300 mb heights",12],n_z200:["200 mb heights",12]};
 const OLD={snow:"snow_tot",rain:"qpf_tot",vort:"vort500"};                                  // names in links shared before every map was here
 const LAYERS={press:"Pressure lines",hl:"Highs and lows",hgt:"500 mb heights",thk:"Thickness (1000-500 mb)",frz:"Freezing line",wind:"Moving wind",nums:"Numbers at towns",county:"County lines",dark:"Dark map"};
 const PLAIN=["press","hl","hgt","frz","wind","nums","county","dark"];                      // layers offered in Simple view
@@ -41,7 +56,7 @@ const met=UNITS()==="metric",dg=v=>Math.round(met?(v-32)*5/9:v)+0+"°",mph=v=>Ma
   snowIn=v=>{const x=met?v*2.54:v;return(v<.1?"0":x<9.95?x.toFixed(1):Math.round(x))+(met?" cm":" in")},rainIn=v=>(v<.01?"0":met?(v*25.4).toFixed(v*25.4<9.95?1:0):v.toFixed(2))+(met?" mm":" in");
 Object.assign(VIEWS,Object.fromEntries(Object.values(AREAS).map(([n,...x])=>[n,fitBox(x)])));const VIEWS_CA=Object.fromEntries(Object.entries({"Canada, south":[-140,-52,42,63],"British Columbia":[-140,-113,47.5,60.5],Prairies:[-121,-88,48,60.5],Ontario:[-96,-73,41,57],Quebec:[-80.5,-56,44,59],"Atlantic Canada":[-70,-51.5,42.8,55]}).map(([n,x])=>[n,fitBox(x)]));
 const VIEWS_ST={};          // each state's view, worked out from its towns once they are in
-const isSnow=m=>/^sno/.test(m),isDiff=m=>/_(anom|spread)$/.test(m),plus=(m,s)=>/_anom$/.test(m)&&!/^[-0]/.test(s)?"+"+s:s;
+const isSnow=m=>/^sno/.test(m),isDiff=m=>/_(anom|spread|sd)$|^(tchg24|z12|vil|ltg|z5d|t85d|msl5d|tadv700|fgen850|pv330|qdiv|lap03)$/.test(m),plus=(m,s)=>/_(anom|sd)$|^(tchg24|z12|z5d|t85d|msl5d|tadv700|qdiv|omg\d+)$/.test(m)&&!/^[-0]/.test(s)?"+"+s:s;
 // a map's value in the units on screen: [number, unit]
 function inUnits(m,v){const u=(P(m)||{}).units||"";if(u==="hPa")return[v,"mb"];if(!met)return[v,u];return u==="°F"?[isDiff(m)?v*5/9:(v-32)*5/9,"°C"]:u==="in"?(isSnow(m)?[v*2.54,"cm"]:[v*25.4,"mm"]):u==="in/hr"?[v*25.4,"mm/hr"]:u==="mph"?[v*1.609344,"km/h"]:u==="ft"?[v*.3048,"m"]:[v,u]}
 const scaleNo=(m,v)=>{const[x]=inUnits(m,v),a=Math.abs(x);return met?String(+x.toFixed(a<10&&a%1>.04?1:0)):String(v)},unitOf=m=>inUnits(m,0)[1];
@@ -139,7 +154,7 @@ function copies(k=id){const m=mine(k),out=[];if(!m)return out;
 const tags=(k=id)=>[...new Set(copies(k).map(c=>c.tag))].slice(0,13);
 const entry=(k=id)=>{const m=mine(k);return m&&(m.live||m)};
 P=p=>{const m=entry();for(const e of[m,m&&m.alt,m&&m.older])if(e){const q=(e.params||[]).find(x=>x.id===p);if(q)return q}return null};
-const TWO=/^(ptype|mem24|stories)/,SHEET=/^(snow_mem|mem24|stories)$/;                // TWO: colored by the kind of precipitation. SHEET: one small map per member (implus.js)
+const TWO=/^(ptype|refpt|mem24|stories)/,SHEET=/^(snow_mem|mem24|stories)$/;                // TWO: colored by the kind of precipitation. SHEET: one small map per member (implus.js)
 // The AI run's points are 100 miles apart: its near-ground wind and wind chill are colors only, never a town's number, and it has no town chart
 const rough=V=>!!V&&(V.id||id)==="cwxnet",ROUGH="Too coarse for one town's number";
 const spec=(m=map)=>{const s=SP[m]||{},f=[].concat(s.f||"x_"+m),a=[...f,...(s.r||[])];return{f,a,all:[...a,...(s.x||[])],k:s.k||1,h:s.h||"h_z500",w:s.w||(s.f&&s.f[1]&&Array.isArray(s.f)?s.f:WU),on:s.on||["nums"]}};
@@ -166,7 +181,16 @@ async function openRun(t,mid=id){let best=null,nh=null;
     if(!X||!X.keys.some(k=>k.startsWith("grid/")))continue;const at={};
     for(const[hh,[name,len]]of Object.entries({...X.h,...X.more})){let o=0;len.forEach((n,i)=>{if(n&&X.keys[i].startsWith("grid/"))(at[hh]=at[hh]||{})[X.keys[i].slice(5)]=[name,o,n];o+=n})}
     const hours=Object.keys(at).map(Number).sort((a,b)=>a-b);if(hours.length&&(!best||hours.length>best.hours.length))best={id:mid,tag:t,run:X.run,base:c.base,at,hours,all:X,locked:X.locked}}
-  if(best&&!area)best.nh=nh||(mid==="cwxai"?await farRun(t,mid):GLOBE.includes(mid)?await worldRun(t,mid):null);return best}
+  const far=()=>nh||(mid==="cwxai"?farRun(t,mid):GLOBE.includes(mid)?worldRun(t,mid):null);
+  if(best&&!area&&SIDE[mid])[best.nh]=await Promise.all([far(),Promise.race([sideRuns(best),new Promise(ok=>setTimeout(ok,2500))])]);else if(best&&!area)best.nh=await far();return best}
+// Maps our own models make beside a run, a little after its normal ones (scripts/blend/side.py): added to the run that is open. SIDE: model -> parts
+const SIDE={cwxai:["pt","up"],cwxhr:["pt","hr"],cwxaiens:["ens"]},sideL=new Map();
+async function sideRuns(r){const m=entry(r.id),b=m&&m.base;let added=false;if(b)await Promise.all(SIDE[r.id].map(async part=>{const u=`${b}/side/${part}`,k=sideL.get(u);let p=k&&Date.now()-k.t<6e4?k.p:null;
+    if(!p){p=fetch(`${u}/live.json?t=${Math.floor(Date.now()/3e4)}`,{cache:"no-store"}).then(x=>x.ok?x.json():null).catch(()=>null);sideL.set(u,{t:Date.now(),p})}
+  const e=((await p)||{runs:{}}).runs[r.tag];if(!e||(r.side||{})[part]===e.v)return;const X=await readIndex({base:u,tag:r.tag,v:e.v},r.id);if(!X)return;
+  for(const[hh,[name,len]]of Object.entries({...X.h,...X.more})){let o=0;len.forEach((n,i)=>{const g=X.keys[i].slice(5);if(n&&(!r.at[hh]||!r.at[hh][g]||r.at[hh][g][3]))(r.at[hh]=r.at[hh]||{})[g]=[name,o,n,u];o+=n})}
+  for(const q of e.params)if(!(m.params||[]).some(z=>z.id===q.id))(m.params=m.params||[]).push(q);
+  r.hours=Object.keys(r.at).map(Number).sort((a,c)=>a-c);(r.side=r.side||{})[part]=e.v;added=true}));return added}
 // The world copy of a run, or null while it isn't made yet. What is online is asked for at most once a minute.
 const WD=new Map();
 async function worldRun(t,mid){try{let q=WD.get(mid);if(!q||Date.now()-q.at>55e3)WD.set(mid,q={at:Date.now(),p:fetch(`https://maps.communicatewx.com/wd/live/lane-${mid}.json?t=${Date.now()}`,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)});
@@ -220,13 +244,14 @@ let deep=false;                   // the map has been moved south of the equator
 let far=false;                    // the map has been moved past the US numbers: the rest of the hemisphere is loaded too
 const wrap=lo=>((lo+180)%360+360)%360-180;
 // Hours after a run's "locked" hour are for Plus: their files have names nobody can guess (scripts/blend/lock.py), and plusid.js asks our server for them.
-const paid=async(r,file)=>{if(!window.PLUS)await script("plusid.js");const k=n=>`${new URL(r.base).pathname.slice(1)}/h/${r.id}/${r.tag}/${n}`;
-  if(PLUS.token())for(const x of r.hours||Object.keys(r.at))if(+x>r.locked)for(const n of new Set(Object.values(r.at[x]).map(a=>a[0])))PLUS.url(k(n+".pk")).catch(()=>{});      // the whole run in one question
-  return PLUS.url(k(file))};
+const paid=async(r,file,base=r.base)=>{if(!window.PLUS)await script("plusid.js");const k=(n,b=r.base)=>`${new URL(b).pathname.slice(1)}/h/${r.id}/${r.tag}/${n}`;
+  if(PLUS.token())for(const x of r.hours||Object.keys(r.at))if(+x>r.locked)for(const u of new Set(Object.values(r.at[x]).map(a=>k(a[0]+".pk",a[3]))))PLUS.url(u).catch(()=>{});      // the whole run in one question
+  return PLUS.url(k(file,base))};
 const hasPlus=()=>{try{return!!localStorage.getItem("cwx.plus")}catch(e){return false}};
-function need1(x,gs,r){const A=r.at[x]||{},miss=gs.filter(g=>A[gn(g)]&&!store.has(gk(x,g,r))).sort((a,b)=>A[gn(a)][1]-A[gn(b)][1]),groups=[];
-  for(const g of miss){const[,o,n]=A[gn(g)],q=groups[groups.length-1];if(q&&q.end===o){q.end+=n;q.g.push(g)}else groups.push({o,end:o+n,g:[g]})}
-  for(const q of groups){const file=A[gn(q.g[0])][0]+".pk",src=x>(r.locked??1e9)?paid(r,file):Promise.resolve(`${r.base}/h/${r.id}/${r.tag}/${file}`),get=()=>src.then(u=>fetch(u,{headers:{Range:`bytes=${q.o}-${q.end-1}`}})),pr=get().catch(e=>{if(e.plus)throw e;return new Promise(ok=>setTimeout(ok,700)).then(get)}).then(async z=>{if(!z.ok)throw Error(z.status);const b=new Uint8Array(await z.arrayBuffer());return z.status===206?b:b.subarray(q.o,q.end)});
+// An entry of run.at is [file, offset, length, folder]; the folder is only there for maps made beside the run (sideRuns)
+function need1(x,gs,r){const A=r.at[x]||{},of=g=>(A[gn(g)][3]||"")+A[gn(g)][0],miss=gs.filter(g=>A[gn(g)]&&!store.has(gk(x,g,r))).sort((a,b)=>of(a)<of(b)?-1:of(a)>of(b)?1:A[gn(a)][1]-A[gn(b)][1]),groups=[];
+  for(const g of miss){const[,o,n]=A[gn(g)],q=groups[groups.length-1];if(q&&q.end===o&&of(q.g[0])===of(g)){q.end+=n;q.g.push(g)}else groups.push({o,end:o+n,g:[g]})}
+  for(const q of groups){const[name,,,dir]=A[gn(q.g[0])],file=name+".pk",base=dir||r.base,src=x>(r.locked??1e9)?paid(r,file,base):Promise.resolve(`${base}/h/${r.id}/${r.tag}/${file}`),get=()=>src.then(u=>fetch(u,{headers:{Range:`bytes=${q.o}-${q.end-1}`}})),pr=get().catch(e=>{if(e.plus)throw e;return new Promise(ok=>setTimeout(ok,700)).then(get)}).then(async z=>{if(!z.ok)throw Error(z.status);const b=new Uint8Array(await z.arrayBuffer());return z.status===206?b:b.subarray(q.o,q.end)});
     for(const g of q.g){const k=gk(x,g,r),[,o,n]=A[gn(g)],p=pr.then(b=>decode(b.subarray(o-q.o,o-q.o+n)));store.set(k,p);p.then(G=>{if(store.get(k)===p){p.n=G.v.length*(G.t?3:2);held+=p.n}},()=>{if(store.get(k)===p)store.delete(k)})}}
   const ks=gs.map(g=>gk(x,g,r)),out=ks.map(k=>{const p=store.get(k);if(p){store.delete(k);store.set(k,p)}return p||null});
   for(const k of[...store.keys()]){if(held<ROOM)break;if(!ks.includes(k)&&store.get(k).n)drop(k)}
@@ -352,10 +377,10 @@ function extremes(g){if(g.hl)return g.hl;const v=g.v,o=[],q=.25/g.dx,qy=.25/g.dy
     if(ok&&!o.some(p=>p[2]===s&&Math.hypot((p[0]-x)/q,(p[1]-y)/qy)<14))o.push([x,y,s,c*g.st+g.off])}}
   return g.hl=o}
 // a value in words; short: only the number, for the map
-function show(m,D,v,lo,la,short){if(/^(mem24|stories)$/.test(m))return v<.01?short?"":"Dry":short?rainIn(v).split(" ")[0]:["","Rain","Snow","Ice or sleet","Ice or sleet"][typeAt(D["x_"+m],lo,la)]+", "+rainIn(v)+(m==="mem24"?" in 24 hours":" in 6 hours");if(/^ptype/.test(m)){if(v<.01)return short?"":"Dry";return short?rainIn(v).split(" ")[0]:TYPE[typeAt(D.b_ptype,lo,la)]+", "+rainIn(v)+"/hr"}
+function show(m,D,v,lo,la,short){if(short&&/^(dgzw|sqp|ehi\d|uh\w*|hail\w*|etop|vil|ltg|updraft|ref\d+|refrun|cape3)$/.test(m)&&v<(keyOf(m)[0]||[0])[0])return"";if(/^(mem24|stories)$/.test(m))return v<.01?short?"":"Dry":short?rainIn(v).split(" ")[0]:["","Rain","Snow","Ice or sleet","Ice or sleet"][typeAt(D["x_"+m],lo,la)]+", "+rainIn(v)+(m==="mem24"?" in 24 hours":" in 6 hours");if(/^ptype[13]$/.test(m)){if(v<.005)return short?"":"Dry";return short?rainIn(v).split(" ")[0]:TYPE[typeAt(D["x_"+m],lo,la)]+", "+rainIn(v)+(m==="ptype1"?" in 1 hour":" in 3 hours")}if(m==="refpt")return v<5?short?"":"No rain or snow":short?String(Math.round(v)):TYPE[typeAt(D.x_refpt,lo,la)]+", "+Math.round(v)+" dBZ";if(/^ptype/.test(m)){if(v<.01)return short?"":"Dry";return short?rainIn(v).split(" ")[0]:TYPE[typeAt(D.b_ptype,lo,la)]+", "+rainIn(v)+"/hr"}
   const p=P(m)||{},u=p.units;let s;if(isSnow(m))s=snowIn(v);else if(u==="in")s=rainIn(Math.max(0,v));else if(u==="mph")s=mph(Math.max(0,v));else if(u==="°F"&&!isDiff(m))s=dg(v);
-  else{const[x,q]=inUnits(m,v),a=Math.abs(x);if(m==="refc"&&v<5)return short?"":"No rain or snow";s=(+x.toFixed(u===""||u==="ft"&&a<10||isDiff(m)&&a<10?1:0)+0)+(q[0]==="°"?short?"°":q:q==="%"?"%":q?" "+q:"")}
-  s=plus(m,s);if(!short)return s;s=s.replace(/ .*$/,"");return s==="0"&&(u==="in"||u==="%"||u==="J/kg")?"":s}
+  else{if(u==="%"&&v>100)v=100;const[x,q]=inUnits(m,v),a=Math.abs(x);if(/^(refc|refrun|ref10)$/.test(m)&&v<5)return short?"":"No rain or snow";s=(/^(lclh|frzl)$/.test(m)?Math.round(x/(met?50:100))*(met?50:100):+x.toFixed(u===""&&m!=="fosb"||u==="ft"&&a<10||isDiff(m)&&a<10?1:0)+0)+(q[0]==="°"?short?"°":q:q==="%"?"%":q?" "+q:"")}
+  s=plus(m,s);if(!short)return s;s=s.replace(/ .*$/,"");return s==="0"&&(u==="in"||u==="%"||u==="J/kg"||m==="okubo")||s==="0%"&&/^Ensemble/.test(p.group||"")?"":s}
 // Where a model that covers only a part ends: grayed outside, so an empty place there doesn't read as a dry one. [lon,lat,...]
 const EDGE={hrrrak:[-180,50,-180,71.9,-176.2,73,-125,73,-125,64,-126.9,58.2,-128.4,51.7,-141.6,51.6,-147.1,51.1,-153.3,50],icond2:[-.48,43.2,-3.9,56.54,-3.9,57.44,4.92,58.1,14.73,58.1,20.28,57.78,20.28,56.6,17.79,43.32],arome:[-8.15,37.5,-12,54.67,-6.25,55.15,-.5,55.38,7.83,55.27,16,54.67,12.2,37.5],ukv:[-17,46,-17,62.5,9,62.5,9,46]},EP={};
 function shadeOut(oc){const e=area&&EDGE[id];if(!e)return;if(!EP[id]){const p=new Path2D(),q=(x,y,m)=>p[m?"moveTo":"lineTo"](mx(x)*1e3,my(y)*1e3),r=(L)=>{L.forEach(([x,y],i)=>q(x,y,!i));p.closePath()};
@@ -464,8 +489,8 @@ let CD=null,chartMap=false;
 const pinName=()=>{$.pn.replaceChildren(pin.name,...(pin.sub?[el("small",{text:pin.sub})]:[]))};
 async function setPin(lo,la,name){const at=name?{name}:where(lo,la),p=pin={lo,la,...at};if(at.by)countyOf(lo,la).then(c=>{if(c&&pin===p){p.name=c;p.sub=at.by;pinName()}});draw();$.pt.hidden=false;if(!$.snd.hidden)sounding();$.run.classList.remove("open");$.when.setAttribute("aria-expanded","false");await chartData()}
 const sets=()=>{const any=g=>run.hours.some(x=>has(x,g)),one=a=>a.find(any);return{t:id==="cwxnet"?null:one(["0_t2m","a_t2m"]),p:one(["0_ptype","b_ptype"])}};      // the 3 km models have small copies for this
-async function chartData(){if(!pin||!run)return;const n=++want2,p=pin,r=run,m=map,Q=sets(),own=!Q.t||(chartMap&&!isSimple()&&!/^(t2m|ptype|ptype_d)$/.test(m)),F=own?[...spec(m).f,...(/^ptype/.test(m)?["b_ptype"]:[])]:[Q.t,Q.p].filter(Boolean);
-  pinName();$.ps.textContent="Loading the chart";$.pc.replaceChildren();CD=null;$.ty.hidden=own||!Q.p;$.cm.hidden=!Q.t||isSimple()||/^(t2m|ptype|ptype_d)$/.test(m);$.cm.replaceChildren(...[["Temperature and rain",false],[title1(m),true]].map(([t,v])=>btn(t,()=>{chartMap=v;chartData()},{"aria-pressed":String(own===v)})));
+async function chartData(){if(!pin||!run)return;const n=++want2,p=pin,r=run,m=map,Q=sets(),own=!Q.t||(chartMap&&!isSimple()&&!/^(t2m|ptype|ptype_d|ptype1|ptype3)$/.test(m)),F=own?[...spec(m).f,...(/^ptype/.test(m)?["b_ptype"]:[])]:[Q.t,Q.p].filter(Boolean);
+  pinName();$.ps.textContent="Loading the chart";$.pc.replaceChildren();CD=null;$.ty.hidden=own||!Q.p;$.cm.hidden=!Q.t||isSimple()||/^(t2m|ptype|ptype_d|ptype1|ptype3)$/.test(m);$.cm.replaceChildren(...[["Temperature and rain",false],[title1(m),true]].map(([t,v])=>btn(t,()=>{chartMap=v;chartData()},{"aria-pressed":String(own===v)})));
   if(id==="cwxnet"&&/^(t2m|wchill|wind10)/.test(m)){$.ps.textContent="No chart for this model: its points are about 100 miles apart. Pick another model for a chart here.";return}
   const H=(own?hoursOf(m):r.hours).filter(x=>(own||x<=168)&&(x<=(r.locked??1e9)||hasPlus())&&F.slice(0,1).every(g=>has(x,g)));if(!H.length){$.ps.textContent="Nothing to chart for this run yet.";return}
   if(own&&H.reduce((a,x)=>a+F.reduce((b,g)=>b+(r.at[x][gn(g)]||[0,0,0])[2],0),0)>14e6){$.ps.textContent="This model is too detailed to chart every hour of this map. Pick Temperature and rain, or hover over the map hour by hour.";return}
@@ -542,7 +567,7 @@ function runPanel(){$.run.hidden=!run||isSimple();if(!run)return;
   for(const p of[$.prog,$.prog2]){const long=h=>h<72?h+" hours":Math.round(h/24)+" days";p.textContent=isSimple()?done?`Forecast goes out ${long(end)}`:`Still coming in: ${long(last)} of ${long(end)} so far`:done?`All ${end} hours are in`:`Coming in: ${run.hours.length} of ${all.length} hours`}
   $.runh.querySelector(".im-n").textContent=`${last}/${end}`;$.rname.textContent=`${nameOf(id)} ${runName(tag)} run`;$.rwhen.replaceChildren(el("b",{text:`(+${f} hr) `}),mapDay(map,run.run,f)||loc(vt(f)));
   const k=[id,area,tag,storm,map,all.length,have.size].join();if(k!==hoursKey){hoursKey=k;$.eun.replaceChildren(...(["ifs","eps"].includes(id)?[euroNote()]:[]));
-    $.hrs.replaceChildren(...[...new Set([...all,...have])].sort((a,b)=>a-b).map(x=>{const b=btn(String(x).padStart(3,"0"),()=>{stop();go(x)},{"data-f":x,title:have.has(x)?mapDay(map,run.run,x)||loc(vt(x)):"Not out yet"});b.disabled=!have.has(x);return b}))}
+    $.hrs.replaceChildren(...[...new Set([...(/^ptype[13]$/.test(map)?[]:all),...have])].sort((a,b)=>a-b).map(x=>{const b=btn(String(x).padStart(3,"0"),()=>{stop();go(x)},{"data-f":x,title:have.has(x)?mapDay(map,run.run,x)||loc(vt(x)):"Not out yet"});b.disabled=!have.has(x);return b}))}
   marks()}
 function marks(){if(!run||$.run.hidden)return;const F=spec(map).f;for(const b of $.hrs.children){const x=+b.dataset.f;b.className=b.disabled?"un":F.every(g=>(store.get(gk(x,g))||{}).n)?"ld":"nl";b.setAttribute("aria-current",String(x===f))}}
 // ---- the lists: models, maps, layers, places
@@ -555,8 +580,8 @@ $.area.onchange=()=>{const[a,n]=$.area.value.split("|");if(a==="pole"){spot="";r
 let listed="",opened={};          // opened: the map groups someone opened or closed; the rest follow the map on screen
 function maps(){const F=familyMaps(),L=everyday(F),easy=isSimple(),find=$.mapq.value.trim().toLowerCase(),k=[id,tag,storm,map,find,JSON.stringify(opened),L.map(p=>p.id+(p.mid||""))].join();if(k===listed)return;listed=k;
   const hit=L.filter(p=>!find||(p.label+" "+p.group).toLowerCase().includes(find)),b=p=>btn(p.label,()=>choose(p),{"data-m":p.id,"aria-pressed":String(p.id===map)}),ord=bySection(hit),at0=$.maps.scrollTop;
-  $.maps.replaceChildren(...ord.map(([s,l])=>{const op=find?true:opened[s]??(l.some(p=>p.id===map)||/(Precipitation|Temperature)$/.test(s));return el("div",{class:"im-grp"},el("button",{type:"button",class:"im-gh","aria-expanded":String(op),"data-g":s,"aria-label":`${short(s)}, ${l.length} maps`,on:{click(){opened[s]=!op;maps();$.maps.querySelector(`[data-g="${s}"]`)?.focus()}}},short(s),ico(DOWN,16)),...(op?l.map(b):[]))}));$.maps.scrollTop=at0;if(!hit.length&&find)$.maps.append(el("p",{class:"im-more",text:"No map by that name on this model."}));
-  $.mapsel.replaceChildren(...bySection(L).map(([s,l])=>el("optgroup",{label:short(s)},...l.map(p=>{const o=el("option",{value:p.id,text:p.label});o.selected=p.id===map;return o}))));
+  $.maps.replaceChildren(...ord.map(([s,l])=>{const op=find?true:opened[s]??(l.some(p=>p.id===map)||/(Precipitation|Temperature)$/.test(s));const parts=easy?[["",l]]:inOrder(s,l);return el("div",{class:"im-grp"},el("button",{type:"button",class:"im-gh","aria-expanded":String(op),"data-g":s,"aria-label":`${short(s)}, ${l.length} maps`,on:{click(){opened[s]=!op;maps();$.maps.querySelector(`[data-g="${s}"]`)?.focus()}}},short(s),...(easy?[]:[el("span",{class:"im-n",text:String(l.length)})]),ico(DOWN,16)),...(op?parts.flatMap(([h,x])=>[...(h&&parts.length>1?[el("p",{class:"im-sh",text:h})]:[]),...x.map(b)]):[]))}));$.maps.scrollTop=at0;if(!hit.length&&find)$.maps.append(el("p",{class:"im-more",text:"No map by that name on this model."}));
+  $.mapsel.replaceChildren(...bySection(L).map(([s,l])=>el("optgroup",{label:short(s)},...(easy?l:inOrder(s,l).flatMap(x=>x[1])).map(p=>{const o=el("option",{value:p.id,text:p.label});o.selected=p.id===map;return o}))));
   $.root.classList.toggle("im-expert",!easy);
   // phones: the maps people open most, one tap each; everything else is in the menu under them
   $.chips.replaceChildren(...(easy?[["ptype","Rain or snow"],["t2m","Temperature"],["qpf_tot","Total rain"],["snow_tot","Snowfall"],["refc","Future radar"],["gust","Wind gusts"],["z500","Pattern"]]:[["ptype","Precip type"],["t2m","Temperature"],["qpf_tot","Total precip"],["snow_tot","Snowfall"],["refc","Radar"],["gust","Gusts"],["z500","500 mb"]]).filter(([i])=>L.some(p=>p.id===i)).map(([i,t])=>btn(t,()=>choose(L.find(p=>p.id===i)),{"aria-pressed":String(i===map)})));const n=F.length;$.more.hidden=!easy||n<=L.length;$.more.replaceChildren("Simple view shows the most-used maps. ",btn(`Show all ${n} maps (Expert view)`,()=>{stop();setMode("expert")},{class:"im-link"}))}
@@ -640,6 +665,7 @@ setInterval(async()=>{if(active&&!document.hidden&&area)allMore();if(!active||do
   if(!run)return;const x=await openRun(tag);if(mid!==area+id||me!==opening||!x||x.tag!==tag)return;if(x.hours.length>run.hours.length){if(x.nh&&run.nh&&!x.nh.all)x.nh.s=run.nh.s;run=x;ui();labels();preload()}},5000);
 setInterval(()=>{if(active&&!document.hidden&&!timer)south()},60500);
 setInterval(async()=>{const r=run,me=opening;if(!active||document.hidden||!r||area||id!=="cwxai"||r.id!==id||timer)return;const n=await farRun(r.tag,id);if(me!==opening||r!==run||!n||r.nh&&r.nh.v===n.v)return;if(r.nh)n.s=r.nh.s;r.nh=n;farLand();ui();refresh()},61000);
+setInterval(async()=>{const r=run,me=opening;if(!active||document.hidden||!r||area||!SIDE[r.id])return;if(await sideRuns(r)&&me===opening&&r===run){ui();labels()}},63000);
 const j=n=>fetch("mapgeo/"+n+".json?v="+ver).then(r=>{if(!r.ok)throw Error(n);return r.json()});
 async function world(){G.asking=1;try{const b=await j("world");G.wb=path(b.borders);G.world=path(b.land);draw()}catch(e){console.error("borders",e);G.asking=0}}
 async function farLand(){for(const a of["ak","eu"])if(!G[a])borders(a);if(G.hemi||G.askH)return;G.askH=1;try{const b=await j("hemi");G.hemi={land:path(b.land),lakes:path(b.lakes),borders:path(b.borders),towns:b.towns};G.allT=null;draw()}catch(e){console.error("borders",e);G.askH=0}}
