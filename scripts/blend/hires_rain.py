@@ -4,8 +4,9 @@ and the HRRR and give the chance of 1 and of 2 inches in 6 hours. Hours 6 to 60 
 import json, math, os, sys, numpy as np
 import extra, feeds, more as global_more
 from feeds import DET, IN, crop, gfs_url
-KEY = {"6-60": ("model/hr-rain-near-1.onnx", 0), "66-84": ("model/hr-rain-far-1.onnx", 0)}; J = None; _s = {}      # J: the run's folder, set by hires.py
-X = ("gfs_pr", "gfs_t2", "aifs_pr", "aifs_t2", None, None, "hrrr_pr", "hrrr_t2", "gfs_pw", "gfs_u850", "gfs_v850", "gfs_msl", "aifs_pw", "aifs_u850", "aifs_v850", "aifs_msl"); SC = {"t2": (5, 273.15), "msl": (.1, 1e5)}      # whole numbers in training
+KEY = {"6-60": ("model/hr-rain-near-1.onnx", 66724211), "66-84": ("model/hr-rain-far-1.onnx", 66648144)}; J = None; _s = {}      # J: the run's folder, set by hires.py
+M = ("pw", "u850", "v850", "msl")
+X = {"6-60": ("gfs_pr", "gfs_t2", "aifs_pr", "aifs_t2", None, None, "hrrr_pr", "hrrr_t2", *(f"gfs_{k}" for k in M), *(f"aifs_{k}" for k in M)), "66-84": tuple(f"{m}_{k}" for m in ("gfs", "aifs") for k in ("pr", "t2", *M))}; SC = {"t2": (5, 273.15), "msl": (.1, 1e5)}      # whole numbers in training
 USUAL = {"6-60": [[[2.708, 2.944, 3.157, 3.35, 3.584, 3.829, 4.111], [-3.093, -2.633, -2.213, -1.843, -1.505, -1.214, -0.99]], [[2.708, 2.944, 3.157, 3.35, 3.584, 3.829, 4.111], [-4.285, -4.162, -4.007, -3.831, -3.619, -3.413, -3.138]]], "66-84": [[[2.708, 2.944, 3.157, 3.35, 3.584, 3.829], [-2.983, -2.485, -2.092, -1.67, -1.352, -1.126]], [[2.708, 2.944, 3.157, 3.35, 3.584, 3.829], [-4.327, -4.152, -3.95, -3.607, -3.315, -3.186]]]}      # by our amount (log of mm + 1): the usual log of the chance + .01, for 1 and 2 inches
 def part(h): return "6-60" if 6 <= h <= 60 else "66-84" if 66 <= h <= 84 else None
 def file(p): return f"{J}/rain-{p}.onnx"
@@ -28,23 +29,24 @@ def fields(d, h):
         F.update({f"{m}_{n}": a[IN] for n, a in (("pr", b["pr"]), ("t2", b["t2"]), ("pw", u["pwat"]), ("u850", u["u850"]), ("v850", u["v850"]), ("msl", u["msl"]))})
     if h <= 48: r = extra.noaa("hrrr", d, h); F.update(hrrr_pr=r["pr"][IN], hrrr_t2=r["t2"][IN])
     return F
-def stack(F):
-    o = np.full((1, 16, 121, 253), -9990, "f4")
-    for i, n in enumerate(X):
+def stack(F, p):
+    o = np.full((1, len(X[p]), 121, 253), -9990, "f4")
+    for i, n in enumerate(X[p]):
         if n in F: s, z = SC.get(n.split("_")[1], (10, 0)); o[0, i] = np.nan_to_num(np.round((F[n] - z) * s), nan=-9990)
     return o
 def run(x, v, h):
     """(2, 121, 253): the chances of 1 and of 2 inches in the 6 hours up to h."""
     p = part(h)
     if p not in _s: import onnxruntime as ort; q = ort.SessionOptions(); q.intra_op_num_threads = 1; _s[p] = ort.InferenceSession(file(p), q, providers=["CPUExecutionProvider"])
-    a, b = 2 * math.pi * v.hour / 24, 2 * math.pi * v.timetuple().tm_yday / 365.25
-    return np.clip(_s[p].run(None, {"x": x, "clk": np.array([[h / 72 - 1, math.log(h / 30), math.sin(a), math.cos(a), math.sin(b), math.cos(b)]], "f4")})[0][0][[5, 6]], 0, 1)
+    a, b = 2 * math.pi * v.hour / 24, 2 * math.pi * v.timetuple().tm_yday / (365.25 if p == "6-60" else 365)
+    c = [*((h / 72 - 1, math.log(h / 30)) if p == "6-60" else (h / 84,)), math.sin(a), math.cos(a), math.sin(b), math.cos(b)]
+    return np.clip(_s[p].run(None, {"x": x, "clk": np.array([c], "f4")})[0][0][[5, 6]], 0, 1)      # of .25, 1.27, 2.54, 6.35, 12.7, 25.4 and 50.8 mm
 def chances(d, h, v, lat, lon):
     """The same at our points (2, points), or None. Never raises."""
     if not J or not part(h) or not os.path.exists(file(part(h))): return None
     try:
         from scipy.ndimage import map_coordinates
-        n = run(stack(fields(d, h)), v, h)
+        n = run(stack(fields(d, h), part(h)), v, h)
         if not np.isfinite(n).all(): raise ValueError("gaps")
         return np.stack([map_coordinates(a, ((52 - lat) * 4, (lon + 128) * 4), order=1, mode="nearest") for a in n]).astype("f4")
     except Exception as e: print("  heavy rain network left out at hour", h, type(e).__name__, str(e)[:100], flush=True); return None
