@@ -20,17 +20,43 @@
 </head>
 <body data-page="home">
 <main id="app" class="home">
+<section class="cwm-a" aria-labelledby="cwm-h">
+  <div class="cwm-w">
+    <h1 id="cwm-h">Our own weather model, next to the big ones.</h1>
+    <p>CommunicateWeather One combines the GFS, the Euro AI, the Canadian and more into one forecast, out to 16 days. Open its maps, put it beside any other model, and see how each one scores.</p>
+    <div class="cwm-b"><a class="cwm-go" href="models.html#interactive/cwxai/ptype">Open the CW One maps</a><a href="models.html#interactive/cwxai/ptype/us/f0/new/cmp-gfs">Compare models</a><a href="learn.html">New to this? Start here</a></div>
+    <div class="cwm-s nounits">
+      <h2>Average miss on temperature, day 1</h2>
+      <div class="own"><span>CW One</span><i data-w="51"></i><b>1.08°F</b></div>
+      <div><span>Euro AI</span><i data-w="77"></i><b>1.63°F</b></div>
+      <div><span>HRRR</span><i data-w="77"></i><b>1.64°F</b></div>
+      <div><span>Euro</span><i data-w="90"></i><b>1.92°F</b></div>
+      <div><span>GFS</span><i data-w="100"></i><b>2.13°F</b></div>
+      <p>Very early: a test on past forecasts from July to December 2026. Shorter is better. <a href="cwone.html#numbers">How it did, and where it loses</a></p>
+    </div>
+  </div>
+  <a class="cwm-m" id="cwmMap" href="models.html#interactive/cwxai/ptype"><span class="cwm-t"><b>Rain, snow or ice</b><small id="cwmWhen">CommunicateWeather One</small></span><span class="cwm-n">Loading the map…</span></a>
+</section>
+
+<section class="cwm-c" id="cwmThree" aria-labelledby="cwm-c-h">
+  <h2 id="cwm-c-h">Same hour, three models</h2>
+  <p><span id="cwmHour"></span>Where they agree, you can trust it more.</p>
+  <div><a data-m="cwxai" href="models.html#interactive/cwxai/ptype"><span></span><b>CW One</b></a><a data-m="gfs" href="models.html#interactive/gfs/ptype"><span></span><b>GFS</b></a><a data-m="ifs" href="models.html#interactive/ifs/ptype"><span></span><b>Euro</b></a></div>
+</section>
+
+<section class="hs" id="yourwx" aria-label="Your weather"><p class="al-none">Pick your town to see its weather, official alerts and 7-day forecast from every model.</p></section>
+
 <section class="ha" aria-labelledby="hero-h">
   <div class="ha-card">
-    <h1 id="hero-h">CommunicateWeather is on the iPhone.</h1>
+    <h2 id="hero-h">CommunicateWeather is on the iPhone.</h2>
     <p class="ha-sub">Hourly forecasts, storm radar and National Weather Service alerts. It's free, with no ads and no account.</p>
     <div class="ha-go">
       <a class="ha-badge" id="haBtn" href="https://apps.apple.com/us/app/communicate-weather/id6852573990"><img src="app-store-badge.svg" alt="Download on the App Store" width="168" height="56"></a>
       <span class="ha-qr"><img src="app-qr.svg" alt="QR code for the app" width="76" height="76"><span>Scan with<br>your phone</span></span>
     </div>
   </div>
-  <div class="ha-sat"><img class="hero-sky" id="heroSky" alt="Live GOES-19 satellite view of the United States" src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/625x375.jpg" srcset="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/625x375.jpg 625w, https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg 1250w" sizes="(max-width:820px) 96vw, 60vw" width="1250" height="750" decoding="async">
-    <span class="ha-ph" aria-hidden="true"><img src="app-today.webp" alt="" width="500" height="900" fetchpriority="high"></span>
+  <div class="ha-sat"><img class="hero-sky" id="heroSky" alt="Live GOES-19 satellite view of the United States" src="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/625x375.jpg" srcset="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/625x375.jpg 625w, https://cdn.star.nesdis.noaa.gov/GOES19/ABI/CONUS/GEOCOLOR/1250x750.jpg 1250w" sizes="(max-width:820px) 96vw, 60vw" width="1250" height="750" loading="lazy" decoding="async">
+    <span class="ha-ph" aria-hidden="true"><img src="app-today.webp" alt="" width="500" height="900" loading="lazy"></span>
     <p class="ha-cap"><span id="heroCap">Live from NOAA's GOES-19 satellite</span></p></div>
 </section>
 
@@ -39,8 +65,6 @@
   <p>The Android app is in testing. Until it's on Google Play, the web app has your forecast and live radar.</p>
   <a class="an-btn" href="app.html">Get the web app</a><a class="an-btn an-test" id="anTest" hidden>Help test the Android app</a>
 </section>
-
-<section class="hs" id="yourwx" aria-label="Your weather"><p class="al-none">Pick your town to see its weather, official alerts and 7-day forecast from every model.</p></section>
 
 <nav class="ht" aria-label="Main tools">
   <a class="ht-r" href="radar.html"><span class="ht-w"><b>Radar</b><small>A new scan every 2 minutes, with every warning drawn on the map.</small></span><span class="ht-p" id="htRadar"></span></a>

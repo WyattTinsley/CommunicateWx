@@ -209,6 +209,16 @@ def day(first, snowy, refs, e):
     f = np.clip((first - 10) / 10, 0, 1); snowy = (1 - f) * snowy + f * np.maximum(snowy, first)      # trees can't go far past what they learned from: from 10 to 20 in they stop holding the biggest totals down
     r = lambda a, b: np.clip((np.maximum(a, b) - 1.5) / 2, 0, 1); k = .5 * r(first, snowy); v = (1 - k) * first + k * snowy; k = .3 * r(v, refs); v = (1 - k) * v + k * refs
     u = np.interp(e, *LIGHT); return v + (6 - u) * np.clip((v / u - .6) / .4, 0, 2)
+def windy(where, land):
+    """Places whose wind we miss the same way run after run, in m/s: our average miss against NOAA's analysis around each place (within about 25 km, held back where there are few),
+    423,000 forecasts for 89 days of fall 2026. Dates left out: 1.4% smaller miss at the airports' own reports. Gusts did not gain there. PROJECT_NOTES.md, "Places that always run too windy"."""
+    from scipy.ndimage import map_coordinates
+    with np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "hr-windmap.npz")) as z: return (map_coordinates(z["ws"] / 100, ((where.lat - z["lat0"]) / z["step"], (where.lon - z["lon0"]) / z["step"]), order=1, mode="constant") * np.clip(land, 0, 1)).astype("f4")
+def dust(v, low, lon):
+    """24 hours of snow (inches) with less dusting: an average of many forecasts lays a little snow on far too much of the map. A tenth of an inch off up to a quarter inch, nothing from half an
+    inch up. In western valleys (low: meters below the land around) a tenth off any amount. 475,645 measured days of two winters, before / now: 0.1 in on 1.29 / 1.14 times the area where it fell,
+    overlap .726 / .750, miss 2% smaller; western valleys' total 1.19 / 1.08 times what fell, miss 6% smaller. PROJECT_NOTES.md, "Less dusting"."""
+    return np.maximum(v - .1 * np.maximum(np.clip((.5 - v) / .25, 0, 1), np.clip((low - 150) / 50, 0, 1) * np.clip((-101 - lon) / 2, 0, 1)), 0)
 SUM = tuple(dict.fromkeys((*feat.SUM, *NEAR, "pm3", "rp", "ep", "esas", "qasnow0.025", "qasnow0.076", "qasnow0.152")))
 def odds(g, ours, oro, v41, lead, have):
     """What the odds of 3, 6 and 12 inches in 24 hours are worked out from. g(name) -> (spots, 4 steps)."""
@@ -233,6 +243,12 @@ def ice(k, P, lon):
     """The chance of any freezing rain, or of any sleet, in 24 hours from the chances in its four 6-hour steps (P: steps, points). Learned at the airports that can report
     it, two winters, dates left out: PROJECT_NOTES.md, "Chance of freezing rain and of sleet". Sleet only east of 103 W: some airports farther west call small snow pellets sleet."""
     lg = lambda p: np.log(np.clip(p, 1e-4, .9999) / (1 - np.clip(p, 1e-4, .9999))); P = np.nan_to_num(P); a, b, c = DAY[k]; q = 1 / (1 + np.exp(-(a + b * lg(1 - np.prod(1 - P, 0)) + c * lg(P.max(0))))); q = np.where(P.max(0) <= 0, 0, np.interp(q, *EVEN[k])); return np.where((k == "ipl") & (lon < -103), np.nan, q).astype("f4")
+def often(u, rng=None, tries=30):
+    """Amazon's copy of the Euro turns down two in three requests, whatever the pace, and takes the next one a second later. None: the file isn't out."""
+    for k in range(tries):
+        try: return load(u, rng, tries=1)
+        except OSError:
+            if k == tries - 1: raise
 def members(run, last, folder, wait=180):
     """Snow of 25 Euro AI ensemble members since the run's start, every 6 hours, on the quarter-degree map. Amazon's copy is out about 5 h 50 after the run time, the other 5 minutes to 2 hours
     later, so a run that gets here first waits up to three minutes. Returns how many hours came."""
@@ -240,9 +256,9 @@ def members(run, last, folder, wait=180):
         g = ec_url(run, h, "aifs-ens", "pf"); U = [g.replace(feeds.EC, AWS), g]; f = f"{folder}/ens{h}.npy"
         for u in U:
             try:
-                ix = load(u + ".index", tries=2); L = sorted((int(q["number"]), q["_offset"], q["_length"]) for q in map(json.loads, ix.decode().strip().split("\n")) if q["param"] == "sf" and int(q["number"]) <= MEM) if ix else []
+                ix = often(u + ".index"); L = sorted((int(q["number"]), q["_offset"], q["_length"]) for q in map(json.loads, ix.decode().strip().split("\n")) if q["param"] == "sf" and int(q["number"]) <= MEM) if ix else []
                 if len(L) < MEM: continue
-                with ThreadPoolExecutor(4) as T: A = np.stack(list(T.map(lambda q: feeds.crop(load(u + ".grib2", (q[1], q[1] + q[2] - 1), tries=3)), L)))
+                with ThreadPoolExecutor(4) as T: A = np.stack(list(T.map(lambda q: feeds.crop(often(u + ".grib2", (q[1], q[1] + q[2] - 1))), L)))
                 np.save(f, A.astype("f4")); return 1
             except Exception as e: print("  Euro AI ensemble hour", h, type(e).__name__, str(e)[:80], flush=True)
         return 0

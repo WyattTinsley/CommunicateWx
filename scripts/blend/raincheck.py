@@ -3,7 +3,7 @@ water, the area with .01, .1, .5 and 1 inch in 6 hours, and how well they overla
 import glob, os, re, sys, numpy as np
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
-import extra
+import extra, solo
 from feeds import LAT, LON, IN, get
 C = (.254, 2.54, 12.7, 25.4); BLOCKS = ((6, 48), (54, 84), (90, 120), (126, 168), (174, 240), (246, 312), (318, 384))
 def truth(v):
@@ -17,6 +17,7 @@ def main(d):
         S = {}
         for h in [h for h in H if a <= h <= b]:
             z = np.load(f"{d}/d/det{h}.npz"); X = {k[:-3]: z[k] for k in z.files if k.endswith("_pr")}; X["our mix"] = np.load(f"{d}/d/best{h}.npz")["pr"]
+            X["our towns"] = solo.dried(X["our mix"], X["gfs"], h)
             if os.path.exists(f"{d}/d/maps{h}.npz"): X["our maps"] = np.load(f"{d}/d/maps{h}.npz")["pr"]
             t = T[h]; ok = IN_ & (t >= 0) if t is not None else IN_; W = w * ok / (w * ok).sum()
             if t is not None: X["measured"] = np.maximum(t, 0)

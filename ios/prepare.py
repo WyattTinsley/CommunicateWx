@@ -150,7 +150,7 @@ if PLUS:   # the CW One tab's map: the website's own (imap.js), with the pieces 
     (WWW / "onemap.js").write_text("\n".join(pieces) + "\n" + (HERE / "onemap.js").read_text())
     (WWW / "onemap.html").write_text(sub('(?<=content=")CSP', CSP, (HERE / "onemap.html").read_text()))
     (WWW / "onemap.css").write_text((SITE / "imap.css").read_text() + (HERE / "onemap.css").read_text())
-    shutil.copy(HERE / "onestart.js", WWW / "onestart.js"); (WWW / "imap.js").write_text(sub(r'cwxai:"CW One Global",cwxhr:"CW One Short Range",cwxaiens:"CW One Ensemble"', 'cwxai:"Global",cwxhr:"Short range",cwxaiens:"Ensemble"', (SITE / "imap.js").read_text())); shutil.copytree(SITE / "mapgeo", WWW / "mapgeo")
+    shutil.copy(HERE / "onestart.js", WWW / "onestart.js"); (WWW / "imap.js").write_text(sub(r'cwxai:"CW One Global",cwxhr:"CW One Short Range",cwxaiens:"CW One Ensemble"', 'cwxai:"Global",cwxhr:"Short range",cwxaiens:"Ensemble"', (SITE / "imap.js").read_text())); shutil.copytree(SITE / "mapgeo", WWW / "mapgeo"); shutil.copy(SITE / "counties.json", WWW / "counties.json")
 if ANDROID:   # MainActivity.kt measures the status bar and the gesture bar, because older Android web views don't tell the page
     for f in ("phone.css", "extras.css"):
         t = (WWW / f).read_text()
