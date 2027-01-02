@@ -5,6 +5,7 @@ Every change to the site, newest first, in plain English. A new line is added wi
 
 ## January 2, 2027
 
+- **Safety tune-up:** our server only answers visitors who come through Cloudflare, our builds use fixed versions of the add-ons they need, and the encrypted Plus backup is kept for 14 days under a hidden name.
 - **CommunicateWeather One, short range, downpours and a foot of snow:** averaging many forecasts waters down the biggest totals. Where at least two models see one, our maps now lean toward them. On storms it never saw, 2 inches of rain in 6 hours is placed 9% better (East only) and a foot of snow in a day 13% better. Both are still hard to place.
 - **One CommunicateWeather One forecast:** in the lower 48, town numbers now come from the short range to hour 84 and from the 16-day model after that, like the maps already did. On past dates the short range hadn't seen, it was 3 to 9% closer on temperature and 10 to 15% on wind, and even on rain.
 - **Ensemble snow chances:** a dusting was forecast about twice as often as airports measure one. That's now close to right; on three December runs left out of the tuning, snow chances are 3 to 7% closer.

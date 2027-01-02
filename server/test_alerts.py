@@ -158,6 +158,12 @@ class T(unittest.TestCase):
         f.kept["u"] = (time.time(), {"maxTemperature": [v("2026-12-27T12:00:00+00:00/PT13H", 0), v("2026-12-28T12:00:00+00:00/PT13H", 5)], "snowfallAmount": [v("2026-12-28T00:00:00+00:00/PT10H", 50.8), v("2026-12-28T10:00:00+00:00/P1DT2H", 0)]})
         hi, snow = f.day(None, dt.date(2026, 12, 28), z); self.assertAlmostEqual(hi, 41); self.assertAlmostEqual(snow, 1); self.assertEqual(f.day(None, dt.date(2026, 12, 29), z), (None, None))
 
+    def test_only_cloudflare(self):
+        v = lambda ip: alerts.Web.verify_request(None, None, (ip, 1)); self.assertEqual([v(x) for x in ("173.245.48.9", "172.71.2.3", "104.16.0.1", "127.0.0.1", "8.8.8.8", "172.15.0.1", "104.32.0.1", "5.161.1.1")], [True] * 4 + [False] * 4)
+        class Gone:
+            def get(self, *a, **k): raise OSError()
+        n, keep, alerts.WEB = len(alerts.CLOUDFLARE), alerts.WEB, Gone(); alerts.newer(); alerts.WEB = keep; self.assertEqual(len(alerts.CLOUDFLARE), n)
+
     def test_signup_server(self):
         import pathlib, subprocess
         s3 = R2(); alerts.request(s3); alerts.request(s3); d = str(alerts.STATE); self.assertIn(b"BEGIN CERTIFICATE REQUEST", s3.f["srv/alerts/request.pem"])

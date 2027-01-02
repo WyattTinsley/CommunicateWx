@@ -34,8 +34,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ${{ env.pythonLocation }}
-          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt') }}-v1
-      - run: pip install -q -r requirements.txt
+          key: py-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('requirements.txt', 'requirements-lock.txt') }}-v1
+      - run: pip install -c requirements-lock.txt -q -r requirements.txt
       - run: python -u scripts/europe.py ${{ matrix.i }} 4
         env:
           AFTER: ${{ inputs.after }}

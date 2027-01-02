@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q cryptography boto3 && python server/alerts_key.py
+      - run: pip install -c requirements-lock.txt -q cryptography boto3 && python server/alerts_key.py
         env:
           P8: ${{ secrets.APNS_KEY_P8 }}
           KEY_ID: ${{ secrets.APNS_KEY_ID }}

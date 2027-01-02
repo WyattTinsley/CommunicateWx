@@ -24,6 +24,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - run: pip install boto3 requests pillow fonttools brotli
+      - run: pip install -c requirements-lock.txt boto3 requests pillow fonttools brotli
       - run: python scripts/checks/test_proof.py
       - run: python scripts/proof.py

@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q -r server/requirements.txt numpy scipy requests pillow && python server/test_alerts.py
+      - run: pip install -c requirements-lock.txt -q -r server/requirements.txt numpy scipy requests pillow && python server/test_alerts.py
   test:
     strategy: { fail-fast: false, matrix: { copy: [app, one] } }      # one: the copy with CommunicateWeather One and pretend purchases, not in the app store version yet
     runs-on: macos-26-intel      # the Arm Macs (macos-26) were full on Dec 25 2026: jobs gave up after 15 minutes in line

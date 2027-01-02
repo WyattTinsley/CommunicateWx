@@ -13,7 +13,7 @@ put on R2 as social/clicks.json for communicatewx.com/stats.html.
 Everything it keeps is in one SQLite file, STATE/alerts.db: no names, no accounts. A phone that deleted the app is removed
 when Apple says so, and one that hasn't checked in for 60 days is removed too.
 Tests: python server/test_alerts.py"""
-import base64, collections, datetime as dt, hashlib, http.server, io, json, os, pathlib, re, sqlite3, ssl, struct, subprocess, sys, threading, time, traceback
+import base64, collections, datetime as dt, hashlib, http.server, io, ipaddress, json, os, pathlib, re, sqlite3, ssl, struct, subprocess, sys, threading, time, traceback
 from zoneinfo import ZoneInfo
 import numpy as np, requests
 from PIL import Image
@@ -193,7 +193,23 @@ def request(s3):
         subprocess.run(["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=alerts.communicatewx.com", "-keyout", str(k), "-out", str(r)], check=True, capture_output=True, umask=0o077)
     s3.put_object(Bucket=alerts_key.BUCKET, Key="srv/alerts/request.pem", Body=r.read_bytes(), ContentType="text/plain", CacheControl="no-store")
 
-class Web(http.server.ThreadingHTTPServer): request_queue_size = 256      # Python's own 5 turns people away when many arrive in the same second
+# Cloudflare's own addresses (www.cloudflare.com/ips-v4, Jan 2 2027; main() adds any newer ones), and this machine itself
+CLOUDFLARE = {ipaddress.ip_network(x) for x in """173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20
+    197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 127.0.0.0/8""".split()}
+def newer():
+    """Cloudflare's list as it is today. If it can't be read, the one above does."""
+    try: r = WEB.get("https://www.cloudflare.com/ips-v4", timeout=10); r.raise_for_status(); CLOUDFLARE.update(ipaddress.ip_network(x) for x in r.text.split())
+    except Exception as e: log("Cloudflare's addresses didn't load, using the saved ones:", type(e).__name__)
+
+class Web(http.server.ThreadingHTTPServer):
+    request_queue_size = 256                                  # Python's own 5 turns people away when many arrive in the same second
+    away, told = 0, 0
+    def verify_request(self, request, client):
+        """Only Cloudflare may talk to us: it checks visitors first, and CF-Connecting-IP, which the limits count by, is only true when it comes from there."""
+        if any(ipaddress.ip_address(client[0]) in n for n in tuple(CLOUDFLARE)): return True
+        Web.away += 1
+        if time.time() - Web.told > 3600: log(Web.away, "visits that didn't come through Cloudflare turned away since the start"); Web.told = time.time()
+        return False
 
 def serve(store):
     """Cloudflare talks to this over HTTPS and checks the certificate (its "Full (strict)" setting)."""
@@ -615,7 +631,7 @@ def main():
     while not key: time.sleep(60); key = alerts_key.fetch(STATE, s3) if alerts_key.sent(s3) else None
     if not CERT.exists(): log("waiting for the certificate")
     while not CERT.exists(): time.sleep(60)
-    subscriptions(s3); store = Store(STATE / "alerts.db"); s = Sender(store, Apple(key)); serve(store); threading.Thread(target=s.calm, daemon=True).start(); log("running,", len(store.phones()), "phones"); k = 0; put = None
+    newer(); subscriptions(s3); store = Store(STATE / "alerts.db"); s = Sender(store, Apple(key)); serve(store); threading.Thread(target=s.calm, daemon=True).start(); log("running,", len(store.phones()), "phones"); k = 0; put = None
     while True:
         t = time.time(); s.step()
         if k % 720 == 0: store.tidy()

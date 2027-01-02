@@ -39,7 +39,7 @@ class R2:
     def put_object(self, Bucket, Key, Body, **k): self.f[Bucket, Key] = Body
     def get_object(self, Bucket, Key): import io; return {"Body": io.BytesIO(self.f[Bucket, Key])}
     def delete_object(self, Bucket, Key): self.f.pop((Bucket, Key))
-    def list_objects_v2(self, Bucket, Prefix): return {"Contents": [1]} if (Bucket, Prefix) in self.f else {}
+    def list_objects_v2(self, Bucket, Prefix): return {"Contents": [{"Key": k} for b, k in sorted(self.f) if b == Bucket and k.startswith(Prefix)]}
 
 class Who:
     """Stands in for Google's and Apple's sign-in."""
@@ -166,7 +166,14 @@ class T(unittest.TestCase):
     def test_delete(self):
         t = self.login(); self.checkout(); self.plan(); self.no("cancel", self.p.delete, {"token": t}); self.p.delete({"token": t, "sure": True})
         self.no("signin", self.p.me, {"token": t}); self.assertNotIn("a@b.co", "\n".join(self.p.db.iterdump()))
-        t = self.login(); self.p.tidy(); b = self.s3.f["wyattsweather", "srv/plus/backup.bin"]; self.assertNotIn(b"a@b.co", b); self.assertIn(b"a@b.co", Fernet(base64.urlsafe_b64encode(bytes.fromhex(CONF["files"]))).decrypt(b)); self.p.run("UPDATE device SET at=1"); self.p.tidy(); self.no("signin", self.p.me, {"token": t})
+        t = self.login(); self.p.tidy(); (b,) = [v for (_, k), v in self.s3.f.items() if k.startswith("srv/plus/")]; self.assertNotIn(b"a@b.co", b); self.assertIn(b"a@b.co", Fernet(base64.urlsafe_b64encode(bytes.fromhex(CONF["files"]))).decrypt(b)); self.p.run("UPDATE device SET at=1"); self.p.tidy(); self.no("signin", self.p.me, {"token": t})
+
+    def test_backup(self):
+        """One a day under a name nobody can guess, 14 days of them. The old public name goes, and nothing else does."""
+        d = lambda n: f"{dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=n):%Y%m%d}"; put = lambda k: self.s3.put_object("wyattsweather", "srv/plus/" + k, b"x")
+        for k in ("backup.bin", "key.bin", f"{d(14)}-{'a' * 32}.bin", f"{d(13)}-{'b' * 32}.bin"): put(k)
+        self.p.tidy(); self.p.tidy(); K = [k[9:] for _, k in sorted(self.s3.f) if k.startswith("srv/plus/")]
+        self.assertEqual([K[0], K[2]], [f"{d(13)}-{'b' * 32}.bin", "key.bin"]); self.assertEqual(len(K), 3); self.assertRegex(K[1], d(0) + r"-[0-9a-f]{32}\.bin")
 
     # ---- the switch, the secrets and the real server
     def test_switched_off(self):
